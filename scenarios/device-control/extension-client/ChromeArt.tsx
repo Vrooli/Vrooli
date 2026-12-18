@@ -2,7 +2,7 @@ import { useId } from "react";
 import { ArrowLeft, ChevronRight, CornerDownLeft, EllipsisVertical, Monitor, Puzzle, RotateCw, Star } from "lucide-react";
 import "./chrome-art.css";
 
-type Scene = "save" | "address" | "developer" | "load" | "ready" | "share" | "desktop";
+type Scene = "save" | "address" | "developer" | "load" | "ready" | "share" | "agent-tabs" | "desktop";
 
 function Cove() {
   return (
@@ -116,6 +116,20 @@ export function ChromeArt({ scene, developer, unpacked }: { scene: Scene; develo
             <ChevronRight x="353" y="90" width="15" height="15" stroke="#116254" />
           </g>
           <Pointer x={305} y={104} motion="to-share" />
+        </>}
+        {scene === "agent-tabs" && <>
+          <circle cx="319" cy="56" r="15" stroke="#226b5d" fill="#ffe5a7" strokeWidth="1.8" />
+          <Puzzle x="310" y="47" width="18" height="18" stroke="#163f38" />
+          <g className="vc-drawing-menu vc-drawing-shadow">
+            <rect x="147" y="73" width="236" height="58" rx="10" fill="#fffffc" stroke="#adc2b7" />
+            <rect x="154" y="79" width="222" height="45" rx="6" fill="#e4f0e8" />
+            <Monitor x="165" y="85" width="16" height="16" stroke="#116254" />
+            <rect x="190" y="88" width="98" height="6" rx="3" fill="#89afa2" />
+            <rect x="190" y="100" width="61" height="5" rx="2.5" fill="#b3c9bf" />
+            <rect x="332" y="93" width="32" height="17" rx="8.5" fill="#1b7167" />
+            <circle cx="355" cy="101.5" r="6" fill="white" className="vc-drawing-switch" />
+          </g>
+          <Pointer x={315} y={103} motion="to-share" />
         </>}
         {scene === "ready" && <>
           <g className="vc-drawing-tab vc-drawing-shadow">

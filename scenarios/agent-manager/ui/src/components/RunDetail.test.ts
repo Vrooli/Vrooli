@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { createElement, type ComponentProps, type ReactNode } from "react";
 import { test, vi } from "vitest";
 import { RunDetail } from "./RunDetail.js";
+import { setDesktopViewport } from "../test-utils/viewport.js";
 import { renderWithProviders } from "../test-utils/index.js";
 import { makeRun } from "../test-utils/fixtures/runs.js";
 import { RunStatus } from "../types.js";
@@ -63,6 +64,7 @@ test("RunDetail renders int64 ProtoJSON tokens and the shared report projection"
 });
 
 test("RunDetail dispatches its desktop lifecycle and investigation actions", async () => {
+  setDesktopViewport();
   const run = makeRun({ id: "action-run", actions: { canStop: true, canInvestigate: true, canApplyInvestigation: true, canRetry: true, canResumeFromFailure: true, canReview: true, canDelete: true } });
   const stop = vi.fn(async () => undefined); const investigate = vi.fn(); const apply = vi.fn();
   const retry = vi.fn(async (value) => value); const resume = vi.fn(); const remove = vi.fn();
@@ -86,10 +88,10 @@ test("RunDetail offers no inline full-run approve/reject and points approvals to
   const run = makeRun({ actions: { canApprove: true, canReject: true } });
   renderRunDetail({ run, initialTab: "diff", taskTitle: "Review task", profileName: "Profile" });
   assert.ok(screen.getByText(/Web Console approvals inbox/));
-  assert.equal(screen.queryByRole("button", { name: "Approve All" }), null);
-  assert.equal(screen.queryByRole("button", { name: "Reject" }), null);
-  assert.equal(screen.queryByRole("button", { name: "Confirm Approval" }), null);
-  assert.equal(screen.queryByRole("button", { name: "Confirm Rejection" }), null);
+  assert.ok(screen.queryByRole("button", { name: "Approve All" }) === null);
+  assert.ok(screen.queryByRole("button", { name: "Reject" }) === null);
+  assert.ok(screen.queryByRole("button", { name: "Confirm Approval" }) === null);
+  assert.ok(screen.queryByRole("button", { name: "Confirm Rejection" }) === null);
 });
 
 test("RunDetail approves only explicitly selected diff files", async () => {
@@ -120,11 +122,11 @@ test("RunDetail explains absent task/diff/usage data and exposes its collapse an
   assert.equal(screen.getByTestId("run-usage-panel").textContent, "usage for no-data-run", "the usage tab reads quota for this run");
   // The panel owns the one empty message, so a cost-less run never shows it beside quota data.
   assert.equal(screen.getByTestId("run-usage-panel").getAttribute("data-has-cost"), "false");
-  assert.equal(screen.queryByText(/No cost events/), null);
+  assert.ok(screen.queryByText(/No cost events/) === null);
   fireEvent.click(screen.getByTitle("Copy run ID: no-data-run"));
   await waitFor(() => assert.deepEqual(clipboard.writeText.mock.calls, [["no-data-run"]]));
   fireEvent.click(screen.getByText("Details"));
-  assert.equal(screen.queryByText("Run Overview"), null);
+  assert.ok(screen.queryByText("Run Overview") === null);
 });
 
 test("RunDetail does not present a missing pending diff count as None", () => {
@@ -144,7 +146,7 @@ test.each([
   assert.equal(changeLabel.nextElementSibling?.textContent, "Unavailable");
   fireEvent.click(screen.getByRole("tab", { name: "Diff" }));
   assert.ok(screen.getByText("Diff evidence is incomplete; changes and file count are unverified."));
-  assert.equal(screen.queryByText("No changes"), null);
+  assert.ok(screen.queryByText("No changes") === null);
 });
 
 test("RunDetail shows None only after a verified empty diff read", () => {
@@ -156,6 +158,7 @@ test("RunDetail shows None only after a verified empty diff read", () => {
 });
 
 test("RunDetail opens sandbox review from an available sandbox and routes desktop review into the review modal", async () => {
+  setDesktopViewport();
   const open = vi.spyOn(window, "open").mockImplementation(() => null);
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     if (String(input).includes("external-url")) {
@@ -182,6 +185,7 @@ test("RunDetail makes a failed report request actionable instead of leaving an e
 });
 
 test("RunDetail lets desktop operators traverse every evidence tab and preserves a useful empty report", async () => {
+  setDesktopViewport();
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     if (String(input).includes("external-url")) return new Response(JSON.stringify({}), { status: 404 });
     return new Response(JSON.stringify({
@@ -222,7 +226,7 @@ test("RunDetail permits cancelling a partial review before selected files are su
   assert.ok(screen.getByText("Select files above, then approve the selected subset."));
   assert.equal((screen.getByRole("button", { name: /Approve Selected/ }) as HTMLButtonElement).disabled, true);
   fireEvent.click(screen.getByRole("button", { name: "Partial Approve" }));
-  assert.equal(screen.queryByText("Select files above, then approve the selected subset."), null);
+  assert.ok(screen.queryByText("Select files above, then approve the selected subset.") === null);
 });
 
 test("RunDetail keeps the partial approval selection accurate when an operator deselects a file", () => {
@@ -254,7 +258,7 @@ test("RunDetail submits only the selected files with the operator's partial-appr
   fireEvent.click(screen.getByRole("button", { name: "Approve Selected (1 file)" }));
 
   await waitFor(() => assert.deepEqual(partialApprove.mock.calls, [[ ["two"], "Ada", "Ship safe subset" ]]));
-  assert.equal(screen.queryByText("Select files above, then approve the selected subset."), null);
+  assert.ok(screen.queryByText("Select files above, then approve the selected subset.") === null);
 });
 
 test("RunDetail distinguishes loading diff and cost evidence from completed evidence", () => {
@@ -263,7 +267,7 @@ test("RunDetail distinguishes loading diff and cost evidence from completed evid
   assert.ok(screen.getByText("Loading diff..."));
   rerender(createElement(RunDetail, { ...props, diffLoading: false, eventsLoading: true, initialTab: "usage" }));
   assert.equal(screen.getByTestId("run-usage-panel").getAttribute("data-cost-loading"), "true");
-  assert.equal(screen.queryByText(/No cost events/), null, "no empty message while cost is loading");
+  assert.ok(screen.queryByText(/No cost events/) === null, "no empty message while cost is loading");
   rerender(createElement(RunDetail, {
     ...props,
     diffLoading: false,
@@ -273,5 +277,5 @@ test("RunDetail distinguishes loading diff and cost evidence from completed evid
   }));
   assert.equal(screen.getByTestId("run-usage-panel").getAttribute("data-has-cost"), "true");
   assert.ok(screen.getAllByText("$0.1250").length >= 1);
-  assert.equal(screen.queryByText("15"), null, "token totals are not re-summed from cost events");
+  assert.ok(screen.queryByText("15") === null, "token totals are not re-summed from cost events");
 });

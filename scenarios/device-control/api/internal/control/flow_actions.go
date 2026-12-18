@@ -228,7 +228,11 @@ func (e *flowStep) sensor(ctx context.Context) error {
 	for _, reading := range readings {
 		old, changed, prior := e.service.observeState(e.deviceID, e.flow.Transport, reading.Name, reading.Value)
 		if changed && prior {
-			e.changed(reading.Name, old, reading.Value, reading.StateClass, reading.ObservedAt)
+			at := time.Now().UTC()
+			if reading.ObservedAt != nil {
+				at = *reading.ObservedAt
+			}
+			e.changed(reading.Name, old, reading.Value, reading.StateClass, at)
 		}
 	}
 	return nil

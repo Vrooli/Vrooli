@@ -53,7 +53,7 @@ test("an on-track window is one quiet line and the strip is absent without windo
   measures.usageForecast.mockRejectedValue(new ConnectError("down", Code.Unavailable));
   renderWithProviders(createElement(DashboardUsageStrip));
   await waitFor(() => assert.ok(measures.usageForecast.mock.calls.length > 1));
-  assert.equal(screen.queryByTestId("dashboard-usage-strip"), null);
+  assert.ok(screen.queryByTestId("dashboard-usage-strip") === null);
 });
 
 test("the run usage panel reads the run's own row and the recommendations that name it", async () => {
@@ -78,11 +78,11 @@ test("a run with neither quota nor cost data shows one empty message, only after
   const { rerender } = renderWithProviders(createElement(RunUsagePanel, { runId: "other-run", hasCost: false, costLoading: true }));
   await waitFor(() => assert.ok(measures.usageBurners.mock.calls.length > 0));
   assert.ok(screen.getByTestId("data-state-skeleton"), "cost still loading: a skeleton, not an empty claim");
-  assert.equal(screen.queryByText("No usage recorded for this run"), null);
+  assert.ok(screen.queryByText("No usage recorded for this run") === null);
   rerender(createElement(RunUsagePanel, { runId: "other-run", ...NO_COST }));
   assert.ok(await screen.findByText("No usage recorded for this run"));
   assert.equal(screen.getAllByText(/No usage recorded|No cost events|No quota attributed/).length, 1);
-  assert.equal(screen.queryByText("Recommendations for this run"), null);
+  assert.ok(screen.queryByText("Recommendations for this run") === null);
 });
 
 test("cost events without attributed quota show the cost, never an empty message beside it", async () => {
@@ -91,5 +91,5 @@ test("cost events without attributed quota show the cost, never an empty message
   renderWithProviders(createElement(RunUsagePanel, { runId: "other-run", hasCost: true, costLoading: false }, createElement("div", { "data-testid": "run-cost" }, "$0.12")));
   assert.ok(await screen.findByTestId("run-cost"));
   await waitFor(() => assert.ok(measures.usageBurners.mock.calls.length > 0));
-  assert.equal(screen.queryByText(/No usage recorded|No cost events|No quota attributed/), null);
+  assert.ok(screen.queryByText(/No usage recorded|No cost events|No quota attributed/) === null);
 });

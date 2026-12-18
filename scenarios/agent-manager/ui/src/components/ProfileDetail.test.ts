@@ -14,13 +14,13 @@ test("ProfileDetail renders operational configuration and dispatches edit/delete
   const profile = {
     id: "profile-1", name: "Investigator", description: "", roleRef: "read-only", profileKey: "investigate",
     maxTurns: 12, effort: "high", sandboxConfig: { mode: SandboxMode.PROTECTED, manualReview: true },
-    networkAccess: 2, features: { enableBrowser: true }, extraFlags: { codex: { flags: ["--fast"] } },
+    networkAccess: 2, features: { browserCapabilityJson: JSON.stringify({ enabled: true, mode: "managed", permissions: { profileMode: "fresh" } }) }, extraFlags: { codex: { flags: ["--fast"] } },
     createdAt: undefined, updatedAt: undefined,
   } as never;
   renderWithProviders(createElement(ProfileDetail, { profile, onEdit, onDelete }));
   assert.ok(screen.getByText("No description provided"));
   assert.ok(screen.getByText("Manual Review"));
-  assert.ok(screen.getByText("Browser"));
+  assert.ok(screen.getByText("Isolated browser"));
   assert.ok(screen.getByText("codex: --fast"));
   assert.ok(screen.getByText("12"));
   await user.click(screen.getByRole("button", { name: "Edit" }));

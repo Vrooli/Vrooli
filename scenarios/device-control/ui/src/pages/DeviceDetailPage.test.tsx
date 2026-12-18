@@ -155,16 +155,15 @@ describe("live device detail", () => {
     expect(await input()).toBeDisabled();
   });
 
-  it("starts view-only, directs remote, media and descriptor controls through a single turn and releases it on exit", async () => {
+  it("takes control automatically on the first remote input and releases it on exit", async () => {
     const { user, actions, calls, unmount } = television(
       {},
       { properties: { night_mode: { status: "available", value: false } } },
     );
-    expect(await button("Up")).toBeDisabled();
+    expect(await button("Up")).toBeEnabled();
     expect(calls.some((path) => path.endsWith("/claim") || path.endsWith("/state"))).toBe(false);
-    await user.click(await button("Take control"));
-    await button("Release control");
     await user.click(await button("Select"));
+    await button("Release control");
     await user.click(await button("Media"));
     await user.click(await button("Play"));
     await user.click(screen.getByText(i18n.t(strings.common.details)));
@@ -180,6 +179,12 @@ describe("live device detail", () => {
     expect(calls.filter((path) => path.endsWith("/claim"))).toHaveLength(1);
     unmount();
     expect(calls.filter((path) => path.endsWith("/release"))).toHaveLength(1);
+  });
+
+  it("keeps desktop control behind the explicit Take control step", async () => {
+    const { calls } = television({ kind: "desktop", capabilities: ["tap", "key", "input"] });
+    expect(await button("Take control")).toBeDisabled();
+    expect(calls.some((path) => path.endsWith("/claim"))).toBe(false);
   });
   it("never borrows a listed human controller", async () => {
     const { calls } = television({ driver: "human", control_id: "another" });

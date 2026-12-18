@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -536,6 +535,7 @@ func (h *Handler) HandleDriverFrameStream(w http.ResponseWriter, r *http.Request
 		return
 	}
 	defer conn.Close()
+	conn.SetReadLimit(websocket.MaxClientBinaryQueueBytes + maxFrameHeaderBytes + 4)
 	// This handler blocks on ReadMessage for the life of the driver stream.
 	// Release admission when the control plane starts maintenance instead of
 	// pinning the scenario behind a closed lifecycle fence.
@@ -572,27 +572,31 @@ func (h *Handler) HandleDriverFrameStream(w http.ResponseWriter, r *http.Request
 
 		processingStart := time.Now()
 
-		frameData, driverHeader, decodeErr := decodeDriverFrame(data)
+		frame, decodeErr := decodeDriverFrame(data)
 		if decodeErr != nil {
 			h.log.WithError(decodeErr).Debug("Rejected invalid recording frame")
 			continue
 		}
-		source := driverHeader.Source
+		source := frame.Source
 		sessionID := source.SessionID
 		streamSessionID = sessionID
 		broadcastStart := time.Now()
 		if source.StreamKind == "recording" {
 			owner, exists := h.recordModeService.GetSession(sessionID)
-			if exists && owner != nil && owner.OwnsHybridFrame(source) {
+			if !exists || owner == nil {
+				continue
+			}
+			var page *viewerPage
+			if owner.OwnsHybridFrame(source) {
 				hybridSessionID = sessionID
-				h.wsHub.BroadcastBinaryFrame(sessionID, hybridViewerFrame(driverHeader, frameData))
 			} else {
-				pageID, title, pageURL, accepted := h.framePageMetadata(sessionID, source)
+				var accepted bool
+				page, accepted = framePageMetadata(owner, source)
 				if !accepted {
 					continue
 				}
-				h.wsHub.BroadcastBinaryFrame(sessionID, viewerFrame(sessionID, pageID, title, pageURL, driverHeader, frameData))
 			}
+			h.wsHub.BroadcastBinaryFrame(sessionID, frame.viewerPacket(page))
 		} else if source.StreamKind == "execution" {
 			executionID, parseErr := uuid.Parse(source.ExecutionID)
 			if parseErr != nil || source.SessionID == "" || source.LeaseID == "" || source.PageID == "" {
@@ -613,11 +617,11 @@ func (h *Handler) HandleDriverFrameStream(w http.ResponseWriter, r *http.Request
 			if !owned {
 				continue
 			}
-			width, height := jpegDimensions(frameData)
-			h.wsHub.BroadcastExecutionFrame(executionID.String(), &websocket.ExecutionFrame{
-				ExecutionID: executionID.String(), SessionID: source.SessionID, Data: base64.StdEncoding.EncodeToString(frameData),
+			width, height := jpegDimensions(frame.jpeg)
+			h.wsHub.BroadcastExecutionFrame(websocket.ExecutionFrame{
+				ExecutionID: executionID.String(), SessionID: source.SessionID, Data: frame.jpeg,
 				MediaType: "image/jpeg", Width: width, Height: height,
-				CapturedAt: driverHeader.CapturedAt.UTC().Format(time.RFC3339Nano),
+				CapturedAt: frame.CapturedAt.UTC().Format(time.RFC3339Nano),
 			})
 		} else {
 			continue
@@ -626,21 +630,21 @@ func (h *Handler) HandleDriverFrameStream(w http.ResponseWriter, r *http.Request
 
 		// Record performance data if driver sent a perf header
 		// (presence of header indicates per-session perf mode is enabled)
-		if driverHeader.Timing != nil {
+		if frame.Timing != nil {
 			if collector == nil {
 				collector = h.perfRegistry.GetOrCreate(sessionID)
 			}
 			timing := &performance.FrameTimings{
-				FrameID:         driverHeader.Timing.FrameID,
+				FrameID:         frame.Timing.FrameID,
 				SessionID:       sessionID,
 				Timestamp:       time.Now(),
-				DriverCaptureMs: driverHeader.Timing.CaptureMs,
-				DriverCompareMs: driverHeader.Timing.CompareMs,
-				DriverWsSendMs:  driverHeader.Timing.WsSendMs,
-				DriverTotalMs:   driverHeader.Timing.CaptureMs + driverHeader.Timing.CompareMs + driverHeader.Timing.WsSendMs,
+				DriverCaptureMs: frame.Timing.CaptureMs,
+				DriverCompareMs: frame.Timing.CompareMs,
+				DriverWsSendMs:  frame.Timing.WsSendMs,
+				DriverTotalMs:   frame.Timing.CaptureMs + frame.Timing.CompareMs + frame.Timing.WsSendMs,
 				APIBroadcastMs:  broadcastMs,
 				APITotalMs:      float64(time.Since(processingStart).Microseconds()) / 1000.0,
-				FrameBytes:      len(frameData),
+				FrameBytes:      len(frame.jpeg),
 				Skipped:         false,
 			}
 			collector.Record(timing)

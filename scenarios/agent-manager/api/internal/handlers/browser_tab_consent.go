@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	BrowserTabConsentBrokerServiceSubject = "browser-automation-studio-browser-tab-consent"
+	BrowserTabConsentBrokerServiceSubject = "device-control-browser-tab-consent"
 	BrowserTabConsentBrokerScope          = "agent-manager:browser-tab-consent"
 )
 
@@ -124,7 +124,7 @@ func (h *Handler) IssueBrowserTabConsent(w http.ResponseWriter, r *http.Request)
 }
 
 // VerifyBrowserTabConsent checks a receipt against the live run permission and
-// exact BAS session/tab binding on each action. A revoked or inactive run, a
+// exact Device Control session/tab binding on each action. A revoked or inactive run, a
 // different lease, or a URL outside the run's origin scope fails closed.
 func (h *Handler) VerifyBrowserTabConsent(w http.ResponseWriter, r *http.Request) {
 	if h == nil || h.browserTabConsents == nil || h.svc.IdentityService == nil || h.svc.RunService == nil {
@@ -167,7 +167,7 @@ func (h *Handler) VerifyBrowserTabConsent(w http.ResponseWriter, r *http.Request
 }
 
 // RevokeBrowserTabConsent removes a receipt from the existing consent owner.
-// The dedicated BAS service identity and the exact run/session binding are
+// The dedicated Device Control service identity and the exact run/session binding are
 // both required; no agent or caller can revoke another session's consent.
 func (h *Handler) RevokeBrowserTabConsent(w http.ResponseWriter, r *http.Request) {
 	if h == nil || h.browserTabConsents == nil {
@@ -214,7 +214,7 @@ func requireBrowserTabConsentBroker(w http.ResponseWriter, r *http.Request) bool
 }
 
 // RegisterPrivateBrowserConsent is exclusively for the workspaceipc listener
-// that authenticates BAS. Run identity and grant checks remain in the handlers.
+// that authenticates Device Control. Run identity and grant checks remain in the handlers.
 func (h *Handler) RegisterPrivateBrowserConsent(mux *http.ServeMux) {
 	register := func(action string, handle http.HandlerFunc) {
 		mux.HandleFunc("POST /api/v1/browser/tab-consent/"+action, func(w http.ResponseWriter, r *http.Request) {

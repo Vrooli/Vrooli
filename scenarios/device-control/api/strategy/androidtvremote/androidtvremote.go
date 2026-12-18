@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/vrooli/platform-go/substrate"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/discovery"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
@@ -203,8 +204,8 @@ func (s *Strategy) Describe(context.Context) (strategy.Declaration, error) {
 	zero, one := 0.0, 1.0
 	return strategy.Declaration{
 		StrategyID: s.ID(), Description: "Google TV / Android TV Remote transport", Status: strategy.StatusAvailable,
-		Operations:      []string{"play", "pause", "stop", "next", "previous", "volume-up", "volume-down", "mute"},
-		SupportedHostOS: []string{"linux", "macos", "windows"}, Promotable: true, EvidenceClass: "transport-fixture",
+		Operations: []string{"play", "pause", "stop", "next", "previous", "volume-up", "volume-down", "mute"},
+		Substrates: []string{string(substrate.Native)}, Promotable: true, EvidenceClass: "transport-fixture",
 		Capabilities: map[string]strategy.Capability{
 			strategy.CapInput:           {Name: strategy.CapInput, Status: strategy.StatusAvailable, InputSteps: []string{"key", "text"}, StateClass: strategy.EventBearing, ProbeEvidence: "Android TV Remote key transport"},
 			strategy.CapControllerState: {Name: strategy.CapControllerState, Status: strategy.StatusAvailable, Reason: "digital D-pad and navigation buttons support explicit press/release; analog axes are unsupported", NextAction: "Use an authorized bridge for analog axes", ProbeEvidence: "Android TV Remote v2 RemoteKeyInject START_LONG/END_LONG directions", ControllerProfile: controllerProfile()},

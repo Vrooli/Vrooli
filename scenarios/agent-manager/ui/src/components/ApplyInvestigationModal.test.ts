@@ -62,7 +62,7 @@ test("ApplyInvestigationModal can collapse categories and intentionally clear th
 
   assert.ok(screen.getByText("2 of 2 selected"));
   fireEvent.click(screen.getByRole("button", { name: /Environment/ }));
-  assert.equal(screen.queryByRole("button", { name: "Repair the local tool" }), null);
+  assert.ok(screen.queryByRole("button", { name: "Repair the local tool" }) === null);
   fireEvent.click(screen.getByRole("button", { name: /Environment/ }));
   assert.ok(screen.getByRole("button", { name: "Repair the local tool" }));
 

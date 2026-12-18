@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/hosttools"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
@@ -670,7 +671,7 @@ func nativeVideoVisible(raw []byte) bool {
 	if err := file.Close(); err != nil {
 		return false
 	}
-	out, err := exec.Command("ffmpeg", "-v", "error", "-i", path, "-vf", "crop=iw:ih*0.8:0:ih*0.1,signalstats,metadata=print:file=-", "-frames:v", "12", "-f", "null", "-").CombinedOutput()
+	out, err := exec.Command(hosttools.Binary("ffmpeg"), "-v", "error", "-i", path, "-vf", "crop=iw:ih*0.8:0:ih*0.1,signalstats,metadata=print:file=-", "-frames:v", "12", "-f", "null", "-").CombinedOutput()
 	if err != nil {
 		return false
 	}

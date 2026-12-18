@@ -4,7 +4,7 @@ Use the extension to share a selected Chrome tab with a Web Console conversation
 
 ## Install or update
 
-1. For direct control, open **Devices → Connect → Browser → My Chrome** in local Device Control. For agent assistance, open **Browser & devices → Connect Chrome** in the Web Console conversation.
+1. For direct control, open **Devices → Connect → Google Chrome** in local Device Control. For agent assistance, open **Browser & devices** in the Web Console conversation and choose **Google Chrome** in **Available**, then **Connect an existing tab** or **Start a new controlled tab**.
 2. Choose **Save extension folder**. Web Console also offers a ZIP. Extract it before loading the extension.
 3. In another tab, open `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select the folder containing `manifest.json`. Pin **Vrooli Device Control**.
 4. Return to the app. Check the offered version and Chrome extension ID `offokopcpedbcbhcpgfclbhgnibkjeem`.
@@ -18,6 +18,8 @@ From a source checkout, **Use the local installation folder** shows `scenarios/d
 ## Control your own tab in Studio
 
 Click **Choose a tab**. Within five minutes, open the extension on the intended page, check that the recipient is Device Control, and choose **Share this tab**. The local operator can view and control this tab for up to eight hours. **Release control** leaves viewing active. **Stop sharing** ends access. Direct sharing grants no agent access. End that share before switching to an agent.
+
+**Start a new controlled tab** in Device Control opens and pairs a background tab in the Vrooli tab group automatically after you turn on **Allow agents to open their own tabs** in the extension. No manual share click is needed after that opt-in.
 
 ## Share a tab with an agent
 
@@ -37,7 +39,7 @@ For a private step, open **View browser** in the conversation and choose **Take 
 
 Reopen the same conversation after your phone sleeps. While the original share is valid, **View browser** restores the handoff. Choose **Release control** when the agent can continue.
 
-Sharing ends after at most five minutes. The agent loses access and the preview closes. If the same run and Chrome tab are still open, finish any sign-in or consent in Chrome. Then choose **Share tab again** in the conversation. This gives the agent a fresh share on the original site. Chrome checks the current page before connecting. Even if the old share could follow links across sites, the new one stays on this site.
+Sharing ends after at most eight hours. The agent loses access and the preview closes. If the same run and Chrome tab are still open, finish any sign-in or consent in Chrome. Then choose **Share tab again** in the conversation. This gives the agent a fresh share on the original site. Chrome checks the current page before connecting. Even if the old share could follow links across sites, the new one stays on this site.
 
 Keep the conversation open on the computer running Chrome. An online browser that received the original request through its registration can also receive a decision with the conversation closed. If you changed sites or restarted Chrome, select the tab again in the extension.
 

@@ -38,6 +38,11 @@ work lands, not while work is still speculative.
 
 | 2026-12-17 | OpenCode | done | Replaced readiness handler dependency bags with typed dependencies, centralized node-agent service identifiers, tightened bootstrap service-result parsing, and documented the CLI omission boundary for closure-shipment RPCs; Bridge CLI suite is green. |
 
+| 2026-12-17 | OpenCode | done | Made the Add-a-Machine operator flow operational: added the canonical guide with exact copyable Linux/macOS/Windows commands, `readiness join-command` for generating commands from the live endpoint/install base, copyable owner CLI approval commands in the Pairing requests panel with placeholder-endpoint guards, and explicit UAC-safe release-channel forwarding in `bridge-node.ps1`. |
+
+| 2026-12-18 | OpenCode | done | Added a fixture-key seam to the native Windows installer and end-to-end PowerShell contract tests (`install/install_test.ps1`) covering signature/checksum verification, flag forwarding, exit codes, tamper rejection, and `bridge-node.ps1` join forwarding; wired Windows node-bootstrap and agent-service tests plus PowerShell installer tests into CI, documented the Windows SSH elevation requirement, and added the real-host Windows qualification checklist and evidence receipt. |
+| 2026-12-18 | OpenCode | done | Centralized copyable machine join/approval commands and profile metadata in `packages/node-join`; Bridge readiness now publishes setup profiles and renders commands server-side for CLI and UI. Added signed `release-info.json` release provenance, installer validation plus durable `release-receipt.json`, and release identity reporting in `vrooli node status`. |
+
 ## Entry Template
 
 | 2026-09-18 | Codex | Documentation-first remote desktop baseline | Added the canonical Bridge/Device Control/Web Console ownership model, interactive channel security and testing contracts, macOS readiness/runbook guidance, and links to the focused implementation plan. |

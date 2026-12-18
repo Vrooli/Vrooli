@@ -100,9 +100,9 @@ func (s *Service) nativeSurface(ctx context.Context, row devices.Record, owner s
 		// The same profile may supply several controls. Do not promote
 		// methods of inactive or unobserved secondary transports.
 		for _, profile := range row.Transports {
-			observed := profile.ObservedAt
-			if observed.IsZero() {
-				observed = row.ObservedAt
+			observed := row.ObservedAt
+			if profile.ObservedAt != nil {
+				observed = *profile.ObservedAt
 			}
 			if !profileAvailable(profile) || !recentRouteObservation(observed, time.Now().UTC()) {
 				continue

@@ -32,7 +32,9 @@
     "missingRecording": "Recording has already stopped. Check History for saved actions.",
     "originChanged": "The page changed. Check the new screen before continuing.",
     "checkAction": "Check the selected action and its fields.",
-    "checkDevice": "The device did not confirm the request. Check its current state before trying again."
+    "checkDevice": "The device did not confirm the request. Check its current state before trying again.",
+    "launcherFailed": "The TV did not apply the launcher change. Make sure it is unlocked and on, then try again.",
+    "launcherUnavailable": "Launcher management needs an Android TV connection with app lifecycle support."
   },
   "health": {
     "error": "Unable to reach the API. Make sure the scenario is running through `vrooli scenario start`.",
@@ -225,16 +227,26 @@
     "availableActions": "Available actions"
   },
   "chrome": {
+    "newControlled": "Start a new controlled tab",
+    "newControlledHint": "Opens a background tab in the Vrooli tab group. Device Control can open, use and close these tabs in Chrome.",
+    "share": "Connect an existing tab",
+    "shareHint": "Go to the tab you want to share, then choose Share this tab in the extension.",
+    "agentTabsHint": "To let agents open and manage their own tabs in the Vrooli tab group, turn on “Allow agents to open their own tabs” in the extension.",
+    "agentTabsTitle": "Allow agents to open tabs in Chrome",
+    "agentTabsLead": "Chrome needs a one-time permission before it can open and manage its own tab.",
+    "agentTabsStep1": "In Chrome, click the Vrooli Device Control extension icon in the toolbar.",
+    "agentTabsStep2": "Turn on “Allow agents to open their own tabs”.",
+    "agentTabsStep3": "Return here. Chrome will open the controlled tab automatically.",
+    "agentTabsPrivacy": "Agents only get tabs they open in the Vrooli group. Your other tabs, passwords and sign-ins stay private.",
+    "agentTabsChecking": "This screen checks automatically.",
+    "openingControlled": "Opening a controlled tab in Chrome…",
     "separate": "New browser",
     "mine": "My Chrome",
-    "share": "Choose a tab",
     "scope": "Device Control operators can see and control one tab you choose for up to 8 hours.",
     "checking": "Looking for the extension…",
-    "available": "Chrome is ready",
-    "local": "Open Device Control in Chrome on the computer running Vrooli. Choose Browser, then My Chrome.",
+    "available": "Choose how to use Chrome",
+    "local": "Open Device Control in Chrome on the computer running Vrooli. Choose Google Chrome.",
     "update": "Update the extension to {{version}}",
-    "choose": "Choose a tab in Chrome",
-    "confirm": "Click “Share this tab”.",
     "install": "Add Vrooli to Chrome",
     "load": "In Extensions, click Load unpacked.",
     "saved": "Select the Vrooli Chrome folder you saved.",
@@ -263,8 +275,6 @@
     "permissionHint": "Chrome asks for debugger access so Vrooli can control the tab you choose.",
     "guide": "Chrome’s setup guide",
     "reload": "After sharing ends, turn on Developer mode and reload Vrooli Device Control. Still out of date? Click Load unpacked.",
-    "openTabHint": "Go to the tab you want to share.",
-    "extension": "Click Extensions, then Vrooli Device Control.",
     "expires": "Time left to choose a tab",
     "private": "Stop anytime. End sharing before entering passwords or approving access.",
     "desktop": "Use Chrome on your computer",
@@ -281,9 +291,19 @@
     "finish": "Load the extension",
     "linkHint": "Open this address in Chrome on the computer running Vrooli.",
     "opened": "I opened Extensions",
-    "unavailable": "Chrome sharing is unavailable here. Try again or open a new browser."
+    "unavailable": "Chrome sharing is unavailable here. Try again or open a new browser.",
+    "shareTitleExisting": "Share an existing tab",
+    "shareTitleNew": "Share the new tab",
+    "shareStep1Existing": "Open the tab you want to control in Chrome. Keep Vrooli open in this window.",
+    "shareStep1New": "The new tab is open in Chrome. Keep that tab in front.",
+    "shareStep2": "Click the Vrooli Device Control extension icon in Chrome's toolbar.",
+    "shareStep3": "Choose “Share this tab”. Vrooli connects automatically when you confirm.",
+    "shareStatus": "Waiting for you to confirm in Chrome…",
+    "sharePrivacy": "Only the tab you confirm is shared. Passwords, approval prompts and other tabs stay with you."
   },
   "connect": {
+    "chrome": "Google Chrome",
+    "chromeHint": "Use a tab already open in Chrome or start one",
     "choose": "Connect a device",
     "browser": "Browser",
     "browserHint": "New or your Chrome",
@@ -653,6 +673,7 @@
     "scroll": "Scroll",
     "rightClick": "Right click",
     "take": "Take control to send input.",
+    "autoTake": "Use any control to take over automatically.",
     "local": "Buttons and sticks can be tested without sending input.",
     "tap": "Tap",
     "host": "This host accepted the command. Verify the result on the device.",
@@ -668,7 +689,65 @@
     "shortcuts": "Keys",
     "hold": "Hold to move",
     "trackpadKeys": "Use the arrow keys to move, Shift to move faster and Enter to click.",
-    "noPlayback": "This connection does not offer playback commands."
+    "noPlayback": "This connection does not offer playback commands.",
+    "controllerStyle": "Controller style",
+    "faceButtons": "Face buttons",
+    "moreControls": "More controls",
+    "styles": {
+      "auto": "Automatic",
+      "generic": "Generic",
+      "xbox": "Xbox",
+      "playstation": "PlayStation",
+      "switch": "Nintendo Switch"
+    }
+  },
+  "launcher": {
+    "title": "Portal TV launcher",
+    "subtitle": "Vrooli's home screen on this Google TV",
+    "states": {
+      "healthy": "Home launcher active",
+      "override": "Home override active",
+      "fallback": "Not the Home app",
+      "permission_needed": "Permission needed",
+      "disconnected": "Override disconnected",
+      "paused": "Recovering",
+      "missing": "Not installed"
+    },
+    "version": "Installed version",
+    "notInstalled": "Not found",
+    "currentHome": "Current Home app",
+    "enableAction": "Make Portal TV Home",
+    "repairAction": "Repair launcher",
+    "disableAction": "Restore Google TV Home",
+    "working": "Updating the TV launcher…",
+    "pill": "Portal TV",
+    "open": "Portal TV launcher: {{status}}. Open details.",
+    "short": {
+      "healthy": "Active",
+      "override": "Active",
+      "fallback": "Inactive",
+      "permission_needed": "Permission",
+      "disconnected": "Reconnect",
+      "paused": "Recovering",
+      "missing": "Not installed",
+      "unavailable": "Unavailable"
+    },
+    "homePortal": "Portal TV",
+    "overrideLabel": "Home override",
+    "overrideStates": {
+      "active": "Active",
+      "off": "Not enabled",
+      "blocked": "Permission needed",
+      "disconnected": "Disconnected",
+      "paused": "Recovering",
+      "unknown": "Unknown"
+    },
+    "details": "Technical details",
+    "homeComponent": "Home component",
+    "roleHolders": "Home role",
+    "refreshStatus": "Refresh status",
+    "statusUnavailable": "Couldn’t read the TV launcher status.",
+    "homeGoogle": "Google TV"
   },
   "preview": {
     "heading": "Device cover",
@@ -967,6 +1046,83 @@
     "pairedHint": "After pairing, the remote can reconnect without a new code.",
     "diagnostics": "Technical details",
     "optional": "Optional"
+  },
+  "status": {
+    "label": "Device status: {{state}}",
+    "open": "Show details",
+    "steps": "Steps",
+    "why": "Why this matters",
+    "technical": "Technical details",
+    "action": {
+      "check": "Check again",
+      "reconnect": "Reconnect",
+      "close": "Close"
+    },
+    "ready": {
+      "state": "Ready",
+      "title": "Ready to control",
+      "summary": "This phone is connected and allowed. You can open it now."
+    },
+    "wirelessOff": {
+      "state": "Wireless off",
+      "title": "Turn on wireless debugging",
+      "summary": "The phone works with the cable. Turn on wireless debugging to reach it without one.",
+      "why": "Wireless debugging lets Device Control reach the phone over Wi-Fi, so you can unplug the cable.",
+      "step1": "On the phone, open Settings, then Developer options.",
+      "step2": "Turn on Wireless debugging.",
+      "step3": "Leave the phone unlocked and on the same Wi-Fi as this computer.",
+      "step4": "Come back here and choose Check again."
+    },
+    "phoneSetup": {
+      "state": "Needs your phone",
+      "title": "Finish setup on your phone",
+      "summary": "The phone is plugged in, but it has not allowed this computer yet.",
+      "why": "Android only lets a trusted computer control it, and it needs USB debugging switched on.",
+      "step1": "Unlock the phone.",
+      "step2": "If you see an Allow USB debugging message, tap Allow, then Always allow.",
+      "step3": "If nothing appears, open Settings, then Developer options, and turn on USB debugging.",
+      "step4": "If Developer options is missing, open Settings, then About phone, and tap Build number seven times.",
+      "step5": "Come back here and choose Check again."
+    },
+    "cable": {
+      "state": "No phone found",
+      "title": "Connect with a USB cable",
+      "summary": "No phone is visible on USB yet. Use a data cable, not a charge-only one.",
+      "why": "A charge-only cable can power the phone but cannot carry a connection.",
+      "step1": "Plug the phone into this computer with a data cable.",
+      "step2": "On the phone, choose File transfer if it asks about the USB mode.",
+      "step3": "Choose Check again."
+    },
+    "tools": {
+      "state": "Setup needed",
+      "title": "Install Android tools",
+      "summary": "This computer cannot talk to Android phones yet.",
+      "why": "Device Control uses Android platform tools (adb) to reach a phone.",
+      "step1": "Run: vrooli resource install android-sdk",
+      "step2": "Choose Check again."
+    },
+    "replug": {
+      "state": "Needs cable",
+      "title": "Plug the phone back in",
+      "summary": "This phone's wireless connection stopped. This happens after the phone restarts, because Android turns wireless debugging off on every restart.",
+      "why": "Plugging the cable back in turns wireless debugging on again. After that you can unplug it.",
+      "step1": "Plug the phone in with a USB cable.",
+      "step2": "Choose Reconnect.",
+      "step3": "Once it is ready, unplug the cable again."
+    },
+    "reconnect": {
+      "state": "Not reachable",
+      "title": "This phone is not reachable",
+      "summary": "Device Control cannot reach the phone right now.",
+      "why": "The phone may be off, asleep, or on a different network.",
+      "step1": "Check the phone is on and on the same Wi-Fi as this computer.",
+      "step2": "Choose Reconnect, or plug it in with a USB cable."
+    },
+    "offline": {
+      "state": "Offline",
+      "title": "This device is offline",
+      "summary": "Device Control cannot reach this device right now."
+    }
   },
   "unlock": {
     "title": "How {{name}} unlocks",

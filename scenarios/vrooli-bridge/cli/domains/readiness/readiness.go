@@ -12,14 +12,23 @@ import (
 	"strings"
 
 	"github.com/vrooli/cli-core/cliapp"
+	nodejoin "github.com/vrooli/vrooli/packages/node-join"
 
 	"vrooli-bridge/cli/internal/session"
 )
 
-// Register returns the `vrooli-bridge readiness status|configure` group.
+// Register returns the `vrooli-bridge readiness` group: host readiness,
+// exact machine-side join command generation, endpoint configuration, and
+// scoped firewall admission.
 func Register(core *cliapp.ScenarioApp, _ []byte) (cliapp.SubcommandGroup, error) {
 	return cliapp.SubcommandGroup{Name: "readiness", Description: "Inspect and configure Bridge host readiness", NeedsAPI: true, Subcommands: []cliapp.Command{
 		{Name: "status", Description: "Show canonical endpoint, local health, and latest candidate admission", NeedsAPI: true, DryRun: cliapp.DryRunUnsupported, RunCtx: status},
+		{Name: "join-command", Description: "Print the exact copyable machine-side join command for a new node", NeedsAPI: true, DryRun: cliapp.DryRunUnsupported, Args: cliapp.ArgSchema{Flags: []cliapp.Flag{
+			{Name: "os", Default: "unix", Description: "Target machine OS: unix (Linux/macOS) or windows"},
+			{Name: "name", Description: "Optional node name embedded in the command"},
+			{Name: "profile", Default: "minimal", Description: "Setup profile embedded in the command"},
+			{Name: "install-base", Description: "Override the install script base URL"},
+		}}, RunCtx: joinCommand},
 		{Name: "configure", Description: "Persist the default advertised endpoint for future onboarding", NeedsAPI: true, DryRun: cliapp.DryRunUnsupported, Args: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "endpoint", Required: true, Description: "Absolute http(s) Bridge base URL"}, {Name: "reachability-mode", Required: true, Description: "lan, tunnel, or manual"}}}, RunCtx: configure},
 		{Name: "firewall-inspect", Description: "Inspect exact UFW admission evidence through the setup-managed broker", NeedsAPI: true, DryRun: cliapp.DryRunUnsupported, Args: firewallArgs(false), RunCtx: firewallAction("inspect", false)},
 		{Name: "firewall-preview", Description: "Preview the exact scoped admission before confirming a mutation", NeedsAPI: true, DryRun: cliapp.DryRunUnsupported, Args: firewallArgs(false), RunCtx: firewallAction("preview", false)},
@@ -42,6 +51,7 @@ type readinessResponse struct {
 	Endpoint       string `json:"endpoint"`
 	Port           int    `json:"port"`
 	EndpointSource string `json:"endpoint_source"`
+	InstallBaseURL string `json:"install_base_url"`
 	Mode           string `json:"reachability_mode"`
 	LocalAPI       bool   `json:"local_api"`
 	LastCandidate  *struct {
@@ -94,11 +104,66 @@ func status(ctx cliapp.RunContext) error {
 		}
 		triage = append(triage, cliapp.TriageGroup{Heading: "Pending machine join", Items: items})
 	}
-	next := []string{"Use `readiness configure --endpoint <url> --reachability-mode <lan|tunnel|manual>` to set the default."}
+	next := []string{
+		"Print the exact machine-side join command: `vrooli-bridge readiness join-command --os unix|windows --name <node>`.",
+		"Use `vrooli-bridge readiness configure --endpoint <url> --reachability-mode <lan|tunnel|manual>` to set the default.",
+	}
 	if result.PendingJoin != nil && result.PendingJoin.SourceIP != "" {
-		next = append(next, fmt.Sprintf("If the firewall blocks the join, run `readiness firewall-allow --candidate-ip %s --confirm true`.", result.PendingJoin.SourceIP))
+		next = append(next, fmt.Sprintf("If the firewall blocks the join, run `vrooli-bridge readiness firewall-allow --candidate-ip %s --confirm true`.", result.PendingJoin.SourceIP))
 	}
 	return ctx.RenderOperational(cliapp.OperationalReport{Status: []string{"Bridge readiness: " + result.Status, strings.Join(lines, "\n")}, Triage: triage, NextSteps: next})
+}
+
+func joinCommand(ctx cliapp.RunContext) error {
+	data, err := session.RESTRequest(ctx.Core(), http.MethodGet, "/readiness", url.Values{}, nil)
+	if err != nil {
+		return fmt.Errorf("get Bridge readiness: %w", err)
+	}
+	var result readinessResponse
+	if err := json.Unmarshal(data, &result); err != nil {
+		return fmt.Errorf("decode Bridge readiness: %w", err)
+	}
+	payload := map[string]string{
+		"os":           ctx.Flag("os"),
+		"name":         ctx.Flag("name"),
+		"profile":      ctx.Flag("profile"),
+		"install_base": ctx.Flag("install-base"),
+	}
+	commandData, err := session.RESTRequest(ctx.Core(), http.MethodPost, "/readiness/join-command", nil, payload)
+	if err != nil {
+		return fmt.Errorf("render Bridge join command: %w", err)
+	}
+	var rendered struct {
+		OS       string `json:"os"`
+		Profile  string `json:"profile"`
+		Commands struct {
+			Unix    string `json:"unix"`
+			Windows string `json:"windows"`
+		} `json:"commands"`
+	}
+	if err := json.Unmarshal(commandData, &rendered); err != nil {
+		return fmt.Errorf("decode Bridge join command: %w", err)
+	}
+	command := rendered.Commands.Unix
+	if strings.EqualFold(strings.TrimSpace(rendered.OS), string(nodejoin.TargetWindows)) {
+		command = rendered.Commands.Windows
+	}
+	if strings.TrimSpace(command) == "" {
+		return fmt.Errorf("Bridge returned no %s join command", strings.TrimSpace(rendered.OS))
+	}
+	return ctx.RenderOperational(cliapp.OperationalReport{
+		Status: []string{
+			"Bridge readiness: " + result.Status,
+			fmt.Sprintf("%s (source: %s; mode: %s)", result.Endpoint, result.EndpointSource, result.Mode),
+			fmt.Sprintf("Setup profile: %s", rendered.Profile),
+			"",
+			"Run this on the new machine:",
+			command,
+		},
+		NextSteps: []string{
+			"When the machine prints its request id and confirmation words, approve it: `vrooli-bridge pair list`.",
+		},
+	})
 }
 
 func firewallAction(action string, mutation bool) func(cliapp.RunContext) error {

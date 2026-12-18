@@ -10,7 +10,8 @@
       "requires_confirmation": "true",
       "routed_isolation": "true",
       "reset": "full",
-      "seed": "bas/seeds/seed.go"
+      "seed": "bas/seeds/seed.go",
+      "seed_keys": "browser_spawn_project"
     }
   },
   "settings": {

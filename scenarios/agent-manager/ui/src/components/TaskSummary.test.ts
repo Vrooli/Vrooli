@@ -24,7 +24,7 @@ test("TaskSummary renders task evidence, scope, rich attachments, and attachment
   assert.ok(screen.getByRole("dialog"));
   assert.equal(screen.getAllByText("logs/run.json").length, 2);
   fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
-  assert.equal(screen.queryByRole("dialog"), null);
+  assert.ok(screen.queryByRole("dialog") === null);
 });
 
 test("TaskSummary makes absent task description explicit", () => {

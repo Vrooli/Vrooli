@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { KeyRound } from "lucide-react";
 
@@ -10,7 +10,7 @@ import { strings } from "../../consts/strings";
 import { formatDate } from "../../i18n/format";
 import { useTranslation } from "../../i18n";
 import { errorMessage } from "../../lib/errorMessage";
-import { buildPairingCodeCommands } from "./commands";
+import { fetchBridgeJoinCommands } from "../../api/readiness";
 import { useBridgeReadinessQuery, useIssuePairingCodeMutation } from "./queries";
 
 /**
@@ -30,14 +30,36 @@ function PairingNodeCommands({
   const { t } = useTranslation();
   const readiness = useBridgeReadinessQuery();
   const [copiedCommand, setCopiedCommand] = useState<"unix" | "windows" | null>(null);
-  const commands = buildPairingCodeCommands({
-    code,
-    controlPlaneUrl: readiness.data?.endpoint ?? "",
-    nodeName,
-    profile,
-    installBase: readiness.data?.install_base_url,
-  });
+  const [commands, setCommands] = useState<{ unix: string; windows: string } | null>(null);
+  const controlPlaneUrl = (readiness.data?.endpoint ?? "").trim();
+  const controlPlaneReady = controlPlaneUrl.length > 0;
+  const installBase = readiness.data?.install_base_url;
+  useEffect(() => {
+    if (!controlPlaneReady) {
+      setCommands(null);
+      return;
+    }
+    let cancelled = false;
+    setCommands(null);
+    void fetchBridgeJoinCommands({
+      name: nodeName,
+      profile,
+      endpoint: controlPlaneUrl,
+      installBase,
+      pairingCode: code,
+    })
+      .then((resolved) => {
+        if (!cancelled) setCommands(resolved.commands);
+      })
+      .catch(() => {
+        if (!cancelled) setCommands(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [code, controlPlaneReady, controlPlaneUrl, installBase, nodeName, profile]);
   const copyCommand = (target: "unix" | "windows", value: string) => {
+    if (!controlPlaneReady || !value) return;
     const clipboard = navigator.clipboard as Clipboard | undefined;
     if (!clipboard) return;
     void clipboard.writeText(value).then(() => {
@@ -55,45 +77,56 @@ function PairingNodeCommands({
           {t(strings.fleet.pairing.nodeCommandHelp)}
         </p>
       </div>
-      {(["unix", "windows"] as const).map((target) => {
-        const label =
-          target === "unix"
-            ? t(strings.fleet.pairing.linuxMacLabel)
-            : t(strings.fleet.pairing.windowsLabel);
-        const value = commands[target];
-        return (
-          <div key={target} className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-medium text-app-foreground">{label}</p>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
+      {!controlPlaneReady ? (
+        <p
+          data-testid={selectors.fleet.pairing.nodeCommandEndpointRequired}
+          role="status"
+          className="rounded-control border border-app-warning/40 bg-app-warning/10 p-2 text-xs text-app-foreground"
+        >
+          {t(strings.fleet.pairing.nodeCommandEndpointRequired)}
+        </p>
+      ) : (
+        (["unix", "windows"] as const).map((target) => {
+          const label =
+            target === "unix"
+              ? t(strings.fleet.pairing.linuxMacLabel)
+              : t(strings.fleet.pairing.windowsLabel);
+          const value = commands?.[target] ?? "";
+          return (
+            <div key={target} className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-medium text-app-foreground">{label}</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  data-testid={
+                    target === "unix"
+                      ? selectors.fleet.pairing.copyUnixCommand
+                      : selectors.fleet.pairing.copyWindowsCommand
+                  }
+                  disabled={!controlPlaneReady || !value}
+                  onClick={() => copyCommand(target, value)}
+                >
+                  {copiedCommand === target
+                    ? t(strings.fleet.pairing.copiedNodeCommand)
+                    : t(strings.fleet.pairing.copyNodeCommand)}
+                </Button>
+              </div>
+              <pre
                 data-testid={
                   target === "unix"
-                    ? selectors.fleet.pairing.copyUnixCommand
-                    : selectors.fleet.pairing.copyWindowsCommand
+                    ? selectors.fleet.pairing.unixCommand
+                    : selectors.fleet.pairing.windowsCommand
                 }
-                onClick={() => copyCommand(target, value)}
+                className="min-w-0 overflow-x-auto whitespace-pre-wrap break-words rounded-control bg-app-surface p-2 font-mono text-[0.7rem] text-app-foreground"
               >
-                {copiedCommand === target
-                  ? t(strings.fleet.pairing.copiedNodeCommand)
-                  : t(strings.fleet.pairing.copyNodeCommand)}
-              </Button>
+                {value}
+              </pre>
             </div>
-            <pre
-              data-testid={
-                target === "unix"
-                  ? selectors.fleet.pairing.unixCommand
-                  : selectors.fleet.pairing.windowsCommand
-              }
-              className="min-w-0 overflow-x-auto whitespace-pre-wrap break-words rounded-control bg-app-surface p-2 font-mono text-[0.7rem] text-app-foreground"
-            >
-              {value}
-            </pre>
-          </div>
-        );
-      })}
+          );
+        })
+      )}
     </div>
   );
 }
@@ -108,7 +141,7 @@ export function PairNodeForm() {
   const { t } = useTranslation();
   const issue = useIssuePairingCodeMutation();
   const [name, setName] = useState("");
-  const [profile, setProfile] = useState<"minimal" | "production" | "development">("minimal");
+  const [profile, setProfile] = useState("minimal");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -166,7 +199,7 @@ export function PairNodeForm() {
             data-testid={selectors.fleet.pairing.profile}
             className="h-9 rounded-control border border-app-border bg-app-surface px-2 text-sm text-app-foreground"
             value={profile}
-            onValueChange={(value) => setProfile(value === "production" ? "production" : value === "development" ? "development" : "minimal")}
+            onValueChange={setProfile}
             options={[
               { value: "minimal", label: String(t(strings.fleet.join.profileMinimal)) },
               { value: "production", label: String(t(strings.fleet.join.profileProduction)) },

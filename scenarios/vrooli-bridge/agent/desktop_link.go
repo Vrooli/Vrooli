@@ -16,6 +16,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/vrooli/platform-go/nodestate"
+
 	"vrooli-bridge/agent/internal/cpverify"
 	"vrooli-bridge/agent/internal/platform"
 )
@@ -26,7 +28,8 @@ const linkSocket = "desktop-link.sock"
 // its HTTP transport only. Signed commands, desktop permissions and the local
 // companion remain identical to the direct connection.
 type desktopTransport struct {
-	conn atomic.Pointer[http.ClientConn]
+	conn  atomic.Pointer[http.ClientConn]
+	login atomic.Bool
 }
 
 func (d *desktopTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -81,9 +84,6 @@ func (d *desktopTransport) listen(ctx context.Context, dir, node string, verifie
 }
 
 func (d *desktopTransport) attach(ctx context.Context, c net.Conn, node string, v *cpverify.Verifier) error {
-	if d.conn.Load() != nil {
-		return errors.New("a managed link is already active")
-	}
 	if err := c.SetDeadline(time.Now().Add(10 * time.Second)); err != nil {
 		return err
 	}
@@ -97,6 +97,15 @@ func (d *desktopTransport) attach(ctx context.Context, c net.Conn, node string, 
 	var signature [ed25519.SignatureSize]byte
 	if _, err := io.ReadFull(c, signature[:]); err != nil {
 		return err
+	}
+	for _, purpose := range [...]nodestate.MacLoginPurpose{nodestate.MacCheck, nodestate.MacOpen, nodestate.MacReview} {
+		if v.VerifyMacLogin(node, challenge, signature[:], purpose) {
+			go d.macLogin(ctx, c, purpose, appleSharing())
+			return nil
+		}
+	}
+	if d.conn.Load() != nil {
+		return errors.New("a managed link is already active")
 	}
 	if !v.VerifyDesktopLink(node, challenge, signature[:]) {
 		return errors.New("controller does not match the paired node")

@@ -47,11 +47,12 @@ type Manager struct {
 	mu       sync.Mutex
 	running  map[string]link
 	updating map[string]bool
+	logins   map[string]*loginGrant
 	wg       sync.WaitGroup
 }
 
 func New(db machines.SQLExecutor, svc machines.Service, nodes registry.Service, keys pairedSSH, signing signer, online func(string) bool, logger *log.Logger, updates AgentUpdates) *Manager {
-	return &Manager{db: db, machines: svc, registry: nodes, keys: keys, signer: signing, online: online, logger: logger, running: make(map[string]link), updating: make(map[string]bool), updates: updates}
+	return &Manager{db: db, machines: svc, registry: nodes, keys: keys, signer: signing, online: online, logger: logger, running: make(map[string]link), updating: make(map[string]bool), logins: make(map[string]*loginGrant), updates: updates}
 }
 
 func (m *Manager) Start(ctx context.Context, handler http.Handler) error {
@@ -281,23 +282,24 @@ func (m *Manager) connect(ctx context.Context, b binding, p ssh.DesktopPeer, han
 		return err
 	}
 	m.logger.Printf("desktop link %s offered to paired agent", b.MachineID)
-	// The node verifier also runs on every call. Recheck SSH trust and
-	// membership for a held stream, including one with no active viewers.
-	go func() {
-		tick := time.NewTicker(5 * time.Second)
-		defer tick.Stop()
-		for {
-			select {
-			case <-ctx.Done():
+	go m.watch(ctx, cancel, b.Enrollment, p)
+	return serve(ctx, c, b.NodeID, handler)
+}
+
+// Revalidate the same enrollment and trust for held control and login streams.
+func (m *Manager) watch(ctx context.Context, cancel context.CancelFunc, e registry.Enrollment, peer ssh.DesktopPeer) {
+	tick := time.NewTicker(3 * time.Second)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			now, err := m.resolve(ctx, e)
+			if err != nil || now != peer {
+				cancel()
 				return
-			case <-tick.C:
-				now, err := m.resolve(ctx, b.Enrollment)
-				if err != nil || now != p {
-					cancel()
-					return
-				}
 			}
 		}
-	}()
-	return serve(ctx, c, b.NodeID, handler)
+	}
 }

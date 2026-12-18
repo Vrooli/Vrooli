@@ -70,5 +70,5 @@ func (h *Hub) clearAgentActivityLocked(session string) {
 }
 
 func (c *Client) sendActivity(session string, event surfaceactivity.Event) {
-	c.trySendMessage(map[string]any{"type": "agent_activity", "session_id": session, "activity": event})
+	c.outbound.trySend(map[string]any{"type": "agent_activity", "session_id": session, "activity": event})
 }

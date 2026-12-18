@@ -297,3 +297,39 @@ func TestConnectNetworkRejectsFailedConnect(t *testing.T) {
 	_, err := adapter.ConnectNetwork(context.Background(), "192.168.1.158:5555")
 	require.ErrorContains(t, err, "failed to connect")
 }
+
+func TestPairWirelessPairsThenConnectsAdvertisedEndpoint(t *testing.T) {
+	runner := &scriptedRunner{responses: map[string][]byte{
+		"adb pair 192.168.1.182:37123 123456":        []byte("Successfully paired to 192.168.1.182:37123"),
+		"adb mdns services":                          []byte("List of discovered mdns services\nadb-R9TT608Q6MH-TaX4Xr\t_adb-tls-connect._tcp\t192.168.1.182:42371\n"),
+		"adb connect 192.168.1.182:42371":            []byte("connected to 192.168.1.182:42371"),
+		"adb -s 192.168.1.182:42371 wait-for-device": []byte(""),
+	}}
+	adapter := NewWithRunner(runner, "")
+	endpoint, err := adapter.PairWireless(context.Background(), "192.168.1.182:37123", "123456")
+	require.NoError(t, err)
+	require.Equal(t, "192.168.1.182:42371", endpoint)
+	require.Equal(t, "wireless", adapter.transport)
+}
+
+func TestPairWirelessRequiresSixDigitCode(t *testing.T) {
+	adapter := NewWithRunner(&scriptedRunner{}, "")
+	_, err := adapter.PairWireless(context.Background(), "192.168.1.182:37123", "12ab34")
+	require.ErrorContains(t, err, "six digits")
+}
+
+func TestPairWirelessRejectsUnconfirmedPair(t *testing.T) {
+	runner := &scriptedRunner{responses: map[string][]byte{
+		"adb pair 192.168.1.182:37123 123456": []byte("Failed: wrong password"),
+	}}
+	adapter := NewWithRunner(runner, "")
+	_, err := adapter.PairWireless(context.Background(), "192.168.1.182:37123", "123456")
+	require.ErrorContains(t, err, "pair wireless debugging")
+}
+
+func TestPairingEndpointsOnlyReturnsTLSPairingServices(t *testing.T) {
+	got := pairingEndpoints("" +
+		"adb-R9TT608Q6MH _adb-tls-pairing._tcp 192.168.1.182:37123\n" +
+		"adb-R9TT608Q6MH _adb-tls-connect._tcp 192.168.1.182:42371\n")
+	require.Equal(t, []string{"192.168.1.182:37123"}, got)
+}

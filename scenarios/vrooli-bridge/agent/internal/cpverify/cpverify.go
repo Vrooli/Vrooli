@@ -119,3 +119,7 @@ func (v *Verifier) VerifyDesktopLink(node string, challenge [32]byte, signature 
 func (v *Verifier) VerifyAgentUpdate(node string, build, challenge [32]byte, signature []byte) bool {
 	return v != nil && node != "" && ed25519.Verify(v.pub, nodestate.AgentUpdateProof(node, build, challenge), signature)
 }
+
+func (v *Verifier) VerifyMacLogin(node string, challenge [32]byte, signature []byte, purpose nodestate.MacLoginPurpose) bool {
+	return v != nil && node != "" && ed25519.Verify(v.pub, nodestate.MacLoginProof(node, challenge, purpose), signature)
+}

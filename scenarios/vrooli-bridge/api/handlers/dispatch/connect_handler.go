@@ -127,6 +127,23 @@ func (h *connectHandler) ReleaseDeviceLease(ctx context.Context, req *connect.Re
 	return connect.NewResponse(deviceLeaseResponse(lease)), nil
 }
 
+// GetDeviceLease answers whether a token is currently held for a device, so a
+// node can authorize a dispatched actuation against Bridge's reach record
+// rather than a session it holds. Owner-gated.
+func (h *connectHandler) GetDeviceLease(ctx context.Context, req *connect.Request[dispatchv1.GetDeviceLeaseRequest]) (*connect.Response[dispatchv1.DeviceLeaseResponse], error) {
+	if _, err := auth.RequireDispatchCaller(ctx); err != nil {
+		return nil, auth.ToConnectError(err)
+	}
+	lease, err := h.deps.Service.GetDeviceLease(ctx, dispatch.GetDeviceLeaseInput{
+		DeviceID:   req.Msg.GetDeviceId(),
+		LeaseToken: req.Msg.GetLeaseToken(),
+	})
+	if err != nil {
+		return nil, dispatch.ToConnectError(err)
+	}
+	return connect.NewResponse(deviceLeaseResponse(lease)), nil
+}
+
 func deviceLeaseResponse(lease dispatch.DeviceLease) *dispatchv1.DeviceLeaseResponse {
 	out := &dispatchv1.DeviceLeaseResponse{DeviceId: lease.DeviceID, Held: lease.Held}
 	if !lease.ExpiresAt.IsZero() {

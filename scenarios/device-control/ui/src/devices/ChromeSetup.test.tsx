@@ -84,6 +84,8 @@ it("prepares only on click, cancels unfinished requests, and keeps the code off 
   expect(inviteChrome).not.toHaveBeenCalled();
   fireEvent.click(start);
   expect(await screen.findByRole("timer")).toBeVisible();
+  expect(screen.getByText(i18n.t(labels.shareTitleExisting))).toBeVisible();
+  expect(screen.getByText(i18n.t(labels.sharePrivacy))).toBeVisible();
   expect(document.body.textContent).not.toContain("test-only");
   expect(send).toHaveBeenCalledWith(
     bridgeId,
@@ -97,6 +99,40 @@ it("prepares only on click, cancels unfinished requests, and keeps the code off 
   unmount();
   expect(send).toHaveBeenCalledWith(bridgeId, { type: "VROOLI_BRIDGE_CANCEL", request_id: tab.id });
   expect(open).not.toHaveBeenCalled();
+});
+
+it("opens a new controlled tab automatically without asking the person to share it", async () => {
+  const openTab = vi.fn();
+  vi.stubGlobal("open", openTab);
+  vi.mocked(listSurfaces).mockResolvedValueOnce({ surfaces: [tab] });
+  const { send, open } = setup();
+  fireEvent.click(await button(labels.newControlled));
+  await waitFor(() => expect(open).toHaveBeenCalledWith(tab.id));
+  expect(inviteChrome).toHaveBeenCalledOnce();
+  expect(send).toHaveBeenCalledWith(
+    bridgeId,
+    expect.objectContaining({ type: "VROOLI_BRIDGE_PREPARE", request_id: tab.id, openAgentTab: true }),
+  );
+  expect(openTab).not.toHaveBeenCalled();
+  expect(screen.queryByText(i18n.t(labels.shareTitleNew))).toBeNull();
+  expect(screen.queryByText(i18n.t(labels.sharePrivacy))).toBeNull();
+  expect(document.body.textContent).not.toContain("test-only");
+});
+
+it("shows the agent-tab opt-in steps when Chrome has not allowed controlled tabs yet", async () => {
+  const { send, open } = setup();
+  send.mockImplementation((_id, { type }) =>
+    Promise.resolve(type === "VROOLI_BRIDGE_STATUS" ? available : { ok: true, agentTabsRequired: true }),
+  );
+  fireEvent.click(await button(labels.newControlled));
+  expect(await screen.findByText(i18n.t(labels.agentTabsTitle))).toBeVisible();
+  expect(screen.getByText(i18n.t(labels.agentTabsStep1))).toBeVisible();
+  expect(screen.getByText(i18n.t(labels.agentTabsStep2))).toBeVisible();
+  expect(screen.getByText(i18n.t(labels.agentTabsStep3))).toBeVisible();
+  expect(screen.getByText(i18n.t(labels.agentTabsPrivacy))).toBeVisible();
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(await button(strings.common.cancel));
+  expect(screen.queryByText(i18n.t(labels.agentTabsTitle))).toBeNull();
 });
 
 it("opens the approved tab only, including when the setup window wakes after the deadline", async () => {

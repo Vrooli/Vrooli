@@ -22,8 +22,8 @@ import (
 	"github.com/vrooli/cli-core/cliutil"
 )
 
-// This composes the real AM close-evidence handler and its BAS/LPBS clients.
-// BAS and LPBS are isolated HTTP owners in the fixture; LPBS route/ledger
+// This composes the real AM close-evidence handler and its Device Control/LPBS clients.
+// Device Control and LPBS are isolated HTTP owners in the fixture; LPBS route/ledger
 // binding and receipt persistence are separately exercised in the MB17 LPBS
 // integration evidence.
 func TestBrowserSettlementPathKeepsCloseProofAndLPBSReceiptBoundAcrossRetry(t *testing.T) {
@@ -31,7 +31,7 @@ func TestBrowserSettlementPathKeepsCloseProofAndLPBSReceiptBoundAcrossRetry(t *t
 	foreignRunID := uuid.New()
 	grant, proofRef := browserTestGrantReceipt(runID), "closed-proof-ref"
 	const sessionID = "broker-session-path"
-	var basRequestCalls, basVerifyCalls, lpbsCalls atomic.Int64
+	var brokerRequestCalls, brokerVerifyCalls, lpbsCalls atomic.Int64
 	var effectMu sync.Mutex
 	var lpbsBodies []string
 	type accountEffects struct {
@@ -46,28 +46,28 @@ func TestBrowserSettlementPathKeepsCloseProofAndLPBSReceiptBoundAcrossRetry(t *t
 	var finalizedReceipt string
 	var committedTuple string
 	bas := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		basRequestCalls.Add(1)
+		brokerRequestCalls.Add(1)
 		if r.Header.Get("Authorization") != "Bearer am-bas-proof-token" {
-			t.Errorf("BAS auth = %q", r.Header.Get("Authorization"))
+			t.Errorf("Device Control auth = %q", r.Header.Get("Authorization"))
 		}
 		if r.Header.Get("X-Agent-Identity-Token") != "" || r.Header.Get("X-Vrooli-Browser-Grant-Receipt") != "" {
-			t.Error("AM forwarded run or browser-grant identity to BAS")
+			t.Error("AM forwarded run or browser-grant identity to Device Control")
 		}
 		if r.URL.Path != "/api/v1/browser/internal/evidence-proof/verify" || r.Method != http.MethodPost {
-			t.Errorf("BAS request = %s %s", r.Method, r.URL.Path)
+			t.Errorf("Device Control request = %s %s", r.Method, r.URL.Path)
 		}
 		var body map[string]string
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			t.Errorf("decode BAS request: %v", err)
+			t.Errorf("decode Device Control request: %v", err)
 		}
 		if body["run_id"] != runID.String() || body["grant_receipt"] != grant {
-			t.Errorf("BAS close proof binding = %#v", body)
+			t.Errorf("Device Control close proof binding = %#v", body)
 		}
 		if body["proof_reference"] == "foreign-proof" {
 			http.Error(w, "proof mismatch", http.StatusForbidden)
 			return
 		}
-		basVerifyCalls.Add(1)
+		brokerVerifyCalls.Add(1)
 		_, _ = fmt.Fprint(w, `{"observation":{"kind":"session","session_id":"`+sessionID+`","state":"closed","session_minutes":7,"actions":19,"bytes":2048}}`)
 	}))
 	defer bas.Close()
@@ -115,8 +115,8 @@ func TestBrowserSettlementPathKeepsCloseProofAndLPBSReceiptBoundAcrossRetry(t *t
 	}))
 	defer lpbs.Close()
 
-	basTokens := scopedHandlerFixtureToken(t, browserEvidenceVerifierPrincipal, browserEvidenceVerifierAudience, browserEvidenceVerifierScope, "am-bas-proof-token")
-	basClient := &DiscoveredBrowserEvidenceProofVerifier{Tokens: basTokens, Client: bas.Client(), ResolveURL: func(context.Context) (string, error) { return bas.URL, nil }}
+	brokerTokens := scopedHandlerFixtureToken(t, browserEvidenceVerifierPrincipal, browserEvidenceVerifierAudience, browserEvidenceVerifierScope, "am-bas-proof-token")
+	brokerClient := &DiscoveredBrowserEvidenceProofVerifier{Tokens: brokerTokens, Client: bas.Client(), ResolveURL: func(context.Context) (string, error) { return bas.URL, nil }}
 	lpbsTokens := scopedHandlerFixtureToken(t, browserSessionSettlementPrincipal, browserSessionSettlementAudience, browserSessionSettlementScope, "am-lpbs-settlement-token")
 	lpbsClient := &DiscoveredBrowserSessionSettlementClient{Tokens: lpbsTokens, Client: lpbs.Client(), ResolveURL: func(context.Context) (string, error) { return lpbs.URL, nil }}
 
@@ -124,11 +124,11 @@ func TestBrowserSettlementPathKeepsCloseProofAndLPBSReceiptBoundAcrossRetry(t *t
 	transcript := &browserTranscriptStoreFake{}
 	server.svc.BrowserEvidenceService = transcript
 	server.svc.EventService = transcript
-	server.browserEvidenceProof = basClient
+	server.browserEvidenceProof = brokerClient
 	server.browserSessionSettlement = lpbsClient
 	call := func(targetRun uuid.UUID, subject, reference, grantHeader string, body string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/browser/bas-evidence/"+targetRun.String(), strings.NewReader(body))
-		req = withBASBrowserEvidenceService(req, targetRun, nil)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/browser/evidence/"+targetRun.String(), strings.NewReader(body))
+		req = withBrokerBrowserEvidenceService(req, targetRun, nil)
 		if subject != orchestration.BrowserEvidenceServiceSubject {
 			principal := coreidentity.Principal{Kind: coreidentity.ActorService, Subject: subject, Verified: true, Scopes: []string{"agent-manager:write"}}
 			req = req.WithContext(coreidentity.WithPrincipal(req.Context(), principal))
@@ -136,18 +136,18 @@ func TestBrowserSettlementPathKeepsCloseProofAndLPBSReceiptBoundAcrossRetry(t *t
 		req.Header.Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
 		req.Header.Set(browserGrantReceiptHeader, grantHeader)
 		response := httptest.NewRecorder()
-		server.RecordBASBrowserEvidence(response, req)
+		server.RecordBrokerBrowserEvidence(response, req)
 		return response
 	}
 
 	// A wrong AM service principal is refused before either upstream owner sees
-	// the request. A mismatched BAS proof is refused before AM appends evidence
+	// the request. A mismatched Device Control proof is refused before AM appends evidence
 	// or calls LPBS.
 	if got := call(runID, "other-service", proofRef, grant, `{"proof_reference":"`+proofRef+`"}`); got.Code != http.StatusForbidden {
 		t.Fatalf("wrong principal status=%d body=%s", got.Code, got.Body.String())
 	}
 	if got := call(runID, orchestration.BrowserEvidenceServiceSubject, "foreign-proof", grant, `{"proof_reference":"foreign-proof"}`); got.Code != http.StatusForbidden {
-		t.Fatalf("mismatched BAS proof status=%d body=%s", got.Code, got.Body.String())
+		t.Fatalf("mismatched Device Control proof status=%d body=%s", got.Code, got.Body.String())
 	}
 	if got := call(foreignRunID, orchestration.BrowserEvidenceServiceSubject, proofRef, browserTestGrantReceipt(foreignRunID), `{"proof_reference":"`+proofRef+`"}`); got.Code != http.StatusUnauthorized {
 		t.Fatalf("foreign run tuple status=%d body=%s", got.Code, got.Body.String())
@@ -158,13 +158,13 @@ func TestBrowserSettlementPathKeepsCloseProofAndLPBSReceiptBoundAcrossRetry(t *t
 	if got := call(runID, orchestration.BrowserEvidenceServiceSubject, proofRef, grant, `{"proof_reference":"`+proofRef+`","account_id":"account-owner-b","reservation_id":"reservation-owner-b"}`); got.Code != http.StatusBadRequest {
 		t.Fatalf("caller-selected account/reservation status=%d body=%s", got.Code, got.Body.String())
 	}
-	if len(transcript.events) != 0 || basRequestCalls.Load() != 1 || basVerifyCalls.Load() != 0 || lpbsCalls.Load() != 0 {
-		t.Fatalf("refused close had effects: transcript=%d BAS requests=%d valid=%d LPBS=%d", len(transcript.events), basRequestCalls.Load(), basVerifyCalls.Load(), lpbsCalls.Load())
+	if len(transcript.events) != 0 || brokerRequestCalls.Load() != 1 || brokerVerifyCalls.Load() != 0 || lpbsCalls.Load() != 0 {
+		t.Fatalf("refused close had effects: transcript=%d Device Control requests=%d valid=%d LPBS=%d", len(transcript.events), brokerRequestCalls.Load(), brokerVerifyCalls.Load(), lpbsCalls.Load())
 	}
 	if a, b := accounts["account-owner-a"], accounts["account-owner-b"]; a.reservationStatus != "pending" || a.receipts != 0 || a.gatewayChildren != 1 || b.reservationStatus != "pending" || b.receipts != 0 || b.gatewayChildren != 1 {
 		t.Fatalf("preflight denials changed tenant effects: A=%+v B=%+v", a, b)
 	}
-	t.Logf("preflight zero-effect snapshot: evidence_events=%d BAS_valid_proofs=%d LPBS_requests=%d account_a=%+v account_b=%+v", len(transcript.events), basVerifyCalls.Load(), lpbsCalls.Load(), accounts["account-owner-a"], accounts["account-owner-b"])
+	t.Logf("preflight zero-effect snapshot: evidence_events=%d broker_valid_proofs=%d LPBS_requests=%d account_a=%+v account_b=%+v", len(transcript.events), brokerVerifyCalls.Load(), lpbsCalls.Load(), accounts["account-owner-a"], accounts["account-owner-b"])
 
 	// LPBS returns uncertain on the first attempt. AM retains the recorded close
 	// and proof for the same exact retry, then passes the finalized joint receipt
@@ -175,7 +175,7 @@ func TestBrowserSettlementPathKeepsCloseProofAndLPBSReceiptBoundAcrossRetry(t *t
 	}
 	// Race an exact A retry batch against foreign B run attempts while the
 	// settled receipt is still pending at AM. A's retry remains idempotent; B
-	// must be rejected by AM's run/grant owner before another BAS proof check or
+	// must be rejected by AM's run/grant owner before another Device Control proof check or
 	// LPBS settlement call.
 	const concurrentRetries = 12
 	var wg sync.WaitGroup
@@ -214,13 +214,13 @@ func TestBrowserSettlementPathKeepsCloseProofAndLPBSReceiptBoundAcrossRetry(t *t
 	// The 12 foreign attempts above must be effect-free. A's concurrent retries
 	// plus the exact sequential replays converge on one receipt, one AM event,
 	// and one immutable Gateway child.
-	if len(transcript.events) != 1 || basRequestCalls.Load() != 16 || basVerifyCalls.Load() != 15 || lpbsCalls.Load() != 15 {
-		t.Fatalf("retry duplicated or dropped effects: evidence=%d BAS requests=%d valid=%d LPBS calls=%d", len(transcript.events), basRequestCalls.Load(), basVerifyCalls.Load(), lpbsCalls.Load())
+	if len(transcript.events) != 1 || brokerRequestCalls.Load() != 16 || brokerVerifyCalls.Load() != 15 || lpbsCalls.Load() != 15 {
+		t.Fatalf("retry duplicated or dropped effects: evidence=%d Device Control requests=%d valid=%d LPBS calls=%d", len(transcript.events), brokerRequestCalls.Load(), brokerVerifyCalls.Load(), lpbsCalls.Load())
 	}
 	if a, b := accounts["account-owner-a"], accounts["account-owner-b"]; a.reservationStatus != "settled" || a.receipts != 1 || a.gatewayChildren != 1 || b.reservationStatus != "pending" || b.receipts != 0 || b.gatewayChildren != 1 {
 		t.Fatalf("retry or foreign attempts changed owner effects: A=%+v B=%+v", a, b)
 	}
-	t.Logf("settled retry snapshot: evidence_events=%d BAS_valid_proofs=%d LPBS_requests=%d account_a=%+v account_b=%+v", len(transcript.events), basVerifyCalls.Load(), lpbsCalls.Load(), accounts["account-owner-a"], accounts["account-owner-b"])
+	t.Logf("settled retry snapshot: evidence_events=%d broker_valid_proofs=%d LPBS_requests=%d account_a=%+v account_b=%+v", len(transcript.events), brokerVerifyCalls.Load(), lpbsCalls.Load(), accounts["account-owner-a"], accounts["account-owner-b"])
 	effectMu.Lock()
 	for i, body := range lpbsBodies {
 		if strings.Contains(body, "account_id") || strings.Contains(body, "reservation_id") {
@@ -256,7 +256,7 @@ func TestBrowserSettlementPathKeepsCloseProofAndLPBSReceiptBoundAcrossRetry(t *t
 	if err := json.Unmarshal(data.Body, &payload); err != nil {
 		t.Fatal(err)
 	}
-	if payload.State != "closed" || payload.SessionID != sessionID || payload.SessionMinutes != 7 || payload.Actions != 19 || payload.Bytes != 2048 || payload.ReportedBy != "browser-automation-studio-broker" {
+	if payload.State != "closed" || payload.SessionID != sessionID || payload.SessionMinutes != 7 || payload.Actions != 19 || payload.Bytes != 2048 || payload.ReportedBy != "device-control-broker" {
 		t.Fatalf("AM transcript event is not exact broker close evidence: %+v", payload)
 	}
 }

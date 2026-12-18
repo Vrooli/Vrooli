@@ -12,7 +12,7 @@ func (h *Hub) HasTabPreviewSubscriber(sessionID, cookie string) bool {
 // It carries no page state, image, field description or input.
 func (h *Hub) PauseTabPreview(sessionID, cookie string) {
 	h.tabSubscribers(sessionID, cookie, func(client *Client) {
-		client.trySendMessage(map[string]any{"type": "tab_preview_private", "session_id": sessionID})
+		client.outbound.trySend(map[string]any{"type": "tab_preview_private", "session_id": sessionID})
 	})
 }
 

@@ -13,6 +13,7 @@ export interface Personalization {
 }
 export type Timing = 650 | 1200 | 2500;
 export type Sensitivity = "slow" | "normal" | "fast";
+export type GamepadLayout = "auto" | "generic" | "xbox" | "playstation" | "switch";
 
 export interface Preferences {
   highContrast: boolean;
@@ -28,6 +29,7 @@ export interface Preferences {
   privateCovers: boolean;
   devices: Record<string, Personalization>;
   mappings: Record<string, Record<string, string>>;
+  gamepadLayout: GamepadLayout;
 }
 
 const defaults: Preferences = {
@@ -44,6 +46,7 @@ const defaults: Preferences = {
   privateCovers: false,
   devices: {},
   mappings: {},
+  gamepadLayout: "auto",
 };
 const key = "device-control.settings.v1";
 const listeners = new Set<() => void>();
@@ -90,6 +93,10 @@ function read(): Preferences {
       privateCovers: stored.privateCovers === true,
       devices,
       mappings,
+      gamepadLayout: stored.gamepadLayout === "generic" || stored.gamepadLayout === "xbox" ||
+        stored.gamepadLayout === "playstation" || stored.gamepadLayout === "switch"
+        ? stored.gamepadLayout
+        : "auto",
     };
   } catch {
     return defaults;

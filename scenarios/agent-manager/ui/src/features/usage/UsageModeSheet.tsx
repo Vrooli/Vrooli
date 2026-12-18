@@ -106,8 +106,7 @@ export function UsageModeSheet({ open, onClose, runner: initialRunner, windowNam
             value="one-tier-down"
             options={[{ value: "one-tier-down", label: "Save usage: one tier down", description: "New work uses the next cheaper model each coding agent declares.", testId: "mode-preset" }]}
           />
-          <RadioGroup label="For how long" variant="card" value={chosen} onValueChange={(selection) => {
-            const value = typeof selection === "string" ? selection : selection.value;
+          <RadioGroup label="For how long" variant="card" value={chosen} onValueChange={(value) => {
             const duration = DURATIONS.find((candidate) => candidate === value);
             if (duration) setDuration(duration);
           }} options={options} />
@@ -125,8 +124,7 @@ export function UsageModeSheet({ open, onClose, runner: initialRunner, windowNam
                   aria-label="Runner"
                   value={runner}
                   options={[{ value: "", label: "Everything" }, { value: "claude", label: "Claude" }, { value: "codex", label: "Codex" }]}
-                  onValueChange={(selection) => {
-                    const value = typeof selection === "string" ? selection : selection.value;
+                  onValueChange={(value) => {
                     if (value !== "" && value !== "claude" && value !== "codex") return;
                     setRunner(value);
                     if (!value && (chosen === "five_hour" || chosen === "weekly")) setDuration("time");

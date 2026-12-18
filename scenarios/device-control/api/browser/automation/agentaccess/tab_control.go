@@ -106,6 +106,10 @@ func (b *Broker) ForwardTabControlInput(id string, raw []byte, current func() bo
 	if err != nil {
 		return nil, err
 	}
+	// Tell the preview loop an input is waiting so it yields the next capture
+	// slot instead of starving a human click behind repeated screenshots.
+	e.inputPending.Add(1)
+	defer e.inputPending.Add(-1)
 	if err = b.lockStreamEntry(e); err != nil {
 		return nil, err
 	}
@@ -123,7 +127,7 @@ func (b *Broker) ForwardTabControlInput(id string, raw []byte, current func() bo
 	}
 	ctx, cancel := context.WithDeadline(WithBrowserAgentCredentials(context.Background(), e.identityToken, e.grantReceipt), e.humanControlUntil)
 	defer cancel()
-	ctx, stop := context.WithTimeout(ctx, 5*time.Second)
+	ctx, stop := context.WithTimeout(ctx, 8*time.Second)
 	defer stop()
 	b.addEvidenceBytes(e, len(raw))
 	url, err := e.attachedTab.CurrentURL(ctx)

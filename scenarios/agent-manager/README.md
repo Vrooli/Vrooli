@@ -217,6 +217,8 @@ agent-manager task list
 agent-manager task planner-review <id> --minutes 30 --timezone America/New_York
 
 # Run management
+agent-manager run create --task-id <id>  # top-level run with the active catalog's default role
+agent-manager run create --task-id <id> --role-ref code.default
 agent-manager run create --task-id <id> --profile-id <id>
 agent-manager run create --task-id <id> --profile-id <id> --execution-mode interactive  # run inside a live web-console session
 agent-manager run create --task-id <id> --profile-id <id> --local-owner  # explicit human terminal only; agent sessions are refused
@@ -265,6 +267,12 @@ make smoke
 # Or select the profile and Workspace Sandbox endpoint explicitly:
 agent-manager scenario-smoke --profile-id <id> --workspace-sandbox-url http://127.0.0.1:<port>
 ```
+
+Ordinary top-level runs can browse sites and test local apps in a fresh
+browser without a custom profile. Quick Run uses the same default. An
+explicit localhost-only or offline limit disables automatic access. An
+existing signed-in Chrome tab requires a separate decision in Web Console
+and confirmation in the extension.
 
 `--browser-local-origin` creates an owner-authorized, task-only browser
 capability for exactly one loopback origin. It sets view/control, no history,

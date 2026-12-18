@@ -34,15 +34,22 @@ const agentPermissions = { permissions: ['tabGroups'], origins: ['http://*/*', '
 async function changeHost(message) {
   const { host } = await chrome.storage.local.get('host');
   if (message.type === 'SET_AGENT_TABS') {
-    if (!validHost(host) || host.registering || host.source !== message.source ||
-        typeof message.enabled !== 'boolean' ||
+    if (typeof message.source !== 'string' || typeof message.enabled !== 'boolean' ||
         (message.enabled && !await chrome.permissions.contains(agentPermissions))) return { ok: false };
-    pollController?.abort();
-    await chrome.storage.local.set({ host: { ...host, agentTabs: message.enabled } });
-    // A local setup offer otherwise blocks the first remote poll until expiry.
+    const matched = validHost(host) && !host.registering && host.source === message.source;
     const pending = await pendingRequest();
-    if (message.enabled && pending?.source === host.source && !pending.fromHost) await clearPending();
-    if (!message.enabled && active?.agentTab) await revoke();
+    const localPending = Boolean(pending && !pending.fromHost && pending.source === message.source);
+    if (!matched && !localPending) return { ok: false };
+    if (matched) {
+      pollController?.abort();
+      await chrome.storage.local.set({ host: { ...host, agentTabs: message.enabled }, agentTabsAllowed: message.enabled });
+      // A local setup offer otherwise blocks the first remote poll until expiry.
+      if (message.enabled && pending?.source === host.source && !pending.fromHost) await clearPending();
+      if (!message.enabled && active?.agentTab) await revoke();
+    } else {
+      // Device Control can use the same extension-wide opt-in without a host.
+      await chrome.storage.local.set({ agentTabsAllowed: message.enabled });
+    }
     return { ok: true };
   }
   if (message.type === 'FORGET_HOST') {
@@ -61,7 +68,7 @@ async function changeHost(message) {
   }
   await chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
   await chrome.alarms.create(HOST_ALARM, { periodInMinutes: 1 });
-  await chrome.storage.local.set({ host: next });
+  await chrome.storage.local.set({ host: next, ...(message.agentTabs === true ? { agentTabsAllowed: true } : {}) });
   delete pending.registrationCode;
   if (pending.registrationOnly || next.agentTabs) await clearPending();
   else await chrome.storage.session.set({ pending });
@@ -72,6 +79,164 @@ async function changeHost(message) {
 // after restart. Resolve the visual destination before choosing a window.
 // Group metadata never grants access to its members.
 const agentGroupStyle = { title: 'Vrooli', color: 'cyan' };
+
+const pendingTabKey = 'pendingTabs';
+const pendingShareKey = 'pendingShare';
+
+function pendingKey(source, requestId) {
+  return source + '|' + requestId;
+}
+
+async function readPendingTabs() {
+  const stored = await chrome.storage.session.get(pendingTabKey);
+  const tabs = stored?.[pendingTabKey] && typeof stored[pendingTabKey] === 'object' ? stored[pendingTabKey] : {};
+  const now = Date.now();
+  let changed = false;
+  for (const [key, entry] of Object.entries(tabs)) {
+    if (!entry || !(entry.expiresAt > now)) {
+      delete tabs[key];
+      changed = true;
+    }
+  }
+  if (changed) await chrome.storage.session.set({ [pendingTabKey]: tabs });
+  return tabs;
+}
+
+async function pendingTabFor(source, requestId, allowFallback = false) {
+  const tabs = await readPendingTabs();
+  const exact = tabs[pendingKey(source, requestId)];
+  if (exact || !allowFallback) return exact;
+  const matches = Object.values(tabs).filter(entry => entry?.source === source);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+async function savePendingTab(host, requestId, tabId, groupId, destination, expiresAt) {
+  const tabs = await readPendingTabs();
+  const expiry = Number.isFinite(expiresAt) && expiresAt > Date.now() ? expiresAt : Date.now() + 8 * 3600 * 1000;
+  tabs[pendingKey(host.source, requestId)] = {
+    source: host.source, requestId, tabId,
+    groupId: Number.isInteger(groupId) ? groupId : null,
+    destination, expiresAt: expiry,
+  };
+  await chrome.storage.session.set({ [pendingTabKey]: tabs });
+}
+
+async function removePendingTab(source, requestId) {
+  const tabs = await readPendingTabs();
+  const key = pendingKey(source, requestId);
+  if (!(key in tabs)) return;
+  delete tabs[key];
+  await chrome.storage.session.set({ [pendingTabKey]: tabs });
+}
+
+async function removePendingTabByTabId(tabId) {
+  const tabs = await readPendingTabs();
+  let changed = false;
+  for (const [key, entry] of Object.entries(tabs)) {
+    if (entry?.tabId === tabId) {
+      delete tabs[key];
+      changed = true;
+    }
+  }
+  if (changed) await chrome.storage.session.set({ [pendingTabKey]: tabs });
+}
+
+async function sendPendingReady(host, requestId) {
+  if (!validHost(host)) return;
+  await hostPost(host, 'pending', AbortSignal.timeout(4000), { request_id: requestId }).catch(() => null);
+}
+
+async function deliverPending(request, host) {
+  if (request.destination === 'existing') {
+    const parsed = Date.parse(request.expires_at);
+    await chrome.storage.session.set({
+      [pendingShareKey]: {
+        source: host.source,
+        requestId: request.request_id,
+        expiresAt: Number.isFinite(parsed) && parsed > Date.now() ? parsed : Date.now() + 8 * 3600 * 1000,
+        fromHost: true,
+      },
+    });
+    await chrome.action.setBadgeText({ text: '?' }).catch(() => {});
+    return;
+  }
+  const existing = await pendingTabFor(host.source, request.request_id);
+  if (existing) {
+    const tab = await chrome.tabs.get(existing.tabId).catch(() => null);
+    if (tab && !tab.incognito) {
+      await sendPendingReady(host, request.request_id);
+      return;
+    }
+    await removePendingTab(host.source, request.request_id);
+  }
+  const url = request.destination === 'google-cloud'
+    ? 'https://console.cloud.google.com/auth/overview'
+    : host.source + '/chrome-tab.html#agent';
+  try {
+    const { created, groupId } = await createAgentTab(url);
+    const expiry = Date.parse(request.expires_at);
+    await savePendingTab(host, request.request_id, created.id, groupId, request.destination, expiry);
+    await sendPendingReady(host, request.request_id);
+  } catch {
+    // No authority is granted until an agent pairs this tab. The host UI can
+    // retry without leaving a torn pairing request behind.
+  }
+}
+
+async function reusePendingTab(request, host, pending) {
+  const pairing = await pendingRequest();
+  if (!pairing?.fromHost || pairing.code !== request.pairing_code) return false;
+  const tab = await chrome.tabs.get(pending.tabId).catch(() => null);
+  if (!tab || tab.incognito || !tab.url || !/^https?:\/\//i.test(tab.url) || credentialAddress(tab.url)) {
+    await removePendingTab(pending.source || host.source, pending.requestId);
+    return false;
+  }
+  const groupId = Number.isInteger(pending.groupId) && tab.groupId === pending.groupId ? pending.groupId : undefined;
+  let lease;
+  try {
+    await pairSelectedTab({
+      prepared: true, source: host.source, origin: pairing.origin, pairingCode: pairing.code,
+      expiresAt: pairing.expiresAt, background: true, acrossSites: true,
+      tabId: tab.id, tabURL: tab.url,
+    }, created => {
+      lease = created;
+      created.host = host;
+    }, groupId);
+  } catch {
+    if (lease && active === lease) await revoke();
+    await clearPending();
+    await removePendingTab(pending.source || host.source, pending.requestId);
+    return false;
+  }
+  if (!leaseIsLive(lease)) return false;
+  lease.host = host;
+  await confirmAgentTab(lease);
+  await removePendingTab(pending.source || host.source, pending.requestId);
+  return true;
+}
+
+async function pendingShareTab(message) {
+  const { [pendingShareKey]: pendingShare } = await chrome.storage.session.get(pendingShareKey);
+  if (!pendingShare || !(pendingShare.expiresAt > Date.now())) {
+    return { ok: false, error: 'This share request expired. Choose Connect an existing tab again.' };
+  }
+  if (active || pairing || await recordingInProgress()) {
+    return { ok: false, error: 'Finish the current tab share or recording first.' };
+  }
+  const tab = await chrome.tabs.get(message.tabId).catch(() => null);
+  if (!tab || tab.incognito || tab.id !== message.tabId || !tab.url || !/^https?:\/\//i.test(tab.url) || credentialAddress(tab.url)) {
+    return { ok: false, error: 'Open a website in this tab first.' };
+  }
+  const { host } = await chrome.storage.local.get('host');
+  if (!validHost(host) || host.source !== pendingShare.source) {
+    return { ok: false, error: 'Open the conversation in Web Console and try again.' };
+  }
+  await savePendingTab(host, pendingShare.requestId, tab.id, null, 'existing', pendingShare.expiresAt);
+  await chrome.storage.session.remove(pendingShareKey);
+  await chrome.action.setBadgeText({ text: '' }).catch(() => {});
+  await sendPendingReady(host, pendingShare.requestId);
+  return { ok: true };
+}
 
 async function createAgentTab(url) {
   const groups = await tabDeadline(chrome.tabGroups.query(agentGroupStyle));
@@ -96,10 +261,17 @@ async function deliverRequest(request, host) {
   if (typeof request?.request_id !== 'string' || !/^[!-~]{1,128}$/.test(request.request_id) ||
       !['google-cloud', 'new-tab', 'existing', 'agent-tab'].includes(request.destination) || await pendingRequest()) return;
   const dedicated = host.agentTabs === true && await chrome.permissions.contains(agentPermissions);
+  if (request.pending) {
+    if (request.destination === 'agent-tab' && !dedicated) return;
+    await deliverPending(request, host);
+    return;
+  }
   if (request.destination === 'agent-tab' && !dedicated) return;
+  const pending = request.destination === 'existing' ? null : await pendingTabFor(host.source, request.request_id, request.destination === 'agent-tab');
   const result = await prepare(request, host.source, true);
   if (!result.ok) return;
   if (request.destination === 'existing') return;
+  if (pending && await reusePendingTab(request, host, pending)) return;
   const url = request.destination === 'google-cloud'
     ? 'https://console.cloud.google.com/auth/overview' : host.source + '/chrome-tab.html' + (dedicated ? '#agent' : '');
   if (!dedicated) {
@@ -139,7 +311,7 @@ async function deliverRequest(request, host) {
 // Reconfirm after a Web Console restart. The registration never leaves the
 // extension's loopback endpoint. A forgotten host ends the dedicated lease.
 async function confirmAgentTab(lease) {
-  if (!leaseIsLive(lease) || !lease.agentTab || !lease.host) return;
+  if (!leaseIsLive(lease) || !lease.host) return;
   const response = await hostPost(lease.host, 'ready', AbortSignal.timeout(4000),
     { session_id: lease.sessionId }).catch(() => null);
   if (response?.status === 403) await revokeLease(lease);
@@ -212,3 +384,4 @@ async function pollHost(restore = false) {
 
 chrome.runtime.onStartup.addListener(() => pollHost(true));
 chrome.runtime.onInstalled.addListener(() => pollHost(true));
+chrome.tabs.onRemoved?.addListener(tabId => { void removePendingTabByTabId(tabId); });

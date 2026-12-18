@@ -14,14 +14,15 @@ import (
 	"vrooli-bridge/internal/module"
 )
 
-func Module(manager *internal.Manager) module.Module {
-	path, handler := companionconnect.NewCompanionServiceHandler(&connectHandler{manager: manager})
+func Module(manager *internal.Manager, stopLogin func(string)) module.Module {
+	path, handler := companionconnect.NewCompanionServiceHandler(&connectHandler{manager: manager, stopLogin: stopLogin})
 	return module.Module{Name: "companion", Mount: func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler}) }, Endpoints: Endpoints}
 }
 
 type connectHandler struct {
 	companionconnect.UnimplementedCompanionServiceHandler
-	manager *internal.Manager
+	manager   *internal.Manager
+	stopLogin func(string)
 }
 
 func (h *connectHandler) Install(ctx context.Context, req *connect.Request[companionv1.InstallRequest]) (*connect.Response[companionv1.CompanionOperation], error) {
@@ -61,12 +62,18 @@ func (h *connectHandler) Revoke(ctx context.Context, req *connect.Request[compan
 	if err := owner(ctx); err != nil {
 		return nil, err
 	}
+	if h.stopLogin != nil {
+		h.stopLogin(req.Msg.GetNodeId())
+	}
 	out, err := h.manager.Revoke(req.Msg.GetNodeId(), req.Msg.GetReason())
 	return result(out, err)
 }
 func (h *connectHandler) Remove(ctx context.Context, req *connect.Request[companionv1.RemoveRequest]) (*connect.Response[companionv1.CompanionOperation], error) {
 	if err := owner(ctx); err != nil {
 		return nil, err
+	}
+	if h.stopLogin != nil {
+		h.stopLogin(req.Msg.GetNodeId())
 	}
 	out, err := h.manager.Remove(req.Msg.GetNodeId())
 	return result(out, err)

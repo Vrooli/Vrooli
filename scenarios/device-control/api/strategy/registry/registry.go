@@ -186,43 +186,80 @@ func (r *Registry) List(ctx context.Context) []strategy.Declaration {
 
 // ListDevices is the device-oriented view. Strategies remain the transport
 // diagnostic view exposed by List; this method fans out enumerators and binds
-// each discovered target before describing it.
+// each discovered target before describing it. Independent transports are
+// enumerated concurrently, like List, so discovery latency is bounded by the
+// slowest transport rather than the sum of all of them. Results are published
+// in deterministic ID order, so the wire shape does not depend on scheduling.
 func (r *Registry) ListDevices(ctx context.Context) []DeviceDeclaration {
 	ids := make([]string, 0, len(r.items))
 	for id := range r.items {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
+	const maxConcurrentEnumerators = 8
+	perStrategy := make([][]DeviceDeclaration, len(ids))
+	limit := make(chan struct{}, maxConcurrentEnumerators)
+	var wait sync.WaitGroup
+	for index, id := range ids {
+		wait.Add(1)
+		go func(index int, id string) {
+			defer wait.Done()
+			defer func() {
+				if recover() != nil {
+					perStrategy[index] = nil
+				}
+			}()
+			select {
+			case limit <- struct{}{}:
+				defer func() { <-limit }()
+			case <-ctx.Done():
+				return
+			}
+			if ctx.Err() != nil {
+				return
+			}
+			perStrategy[index] = r.devicesForStrategy(ctx, id, r.items[id])
+		}(index, id)
+	}
+	wait.Wait()
 	out := make([]DeviceDeclaration, 0)
-	for _, id := range ids {
-		base := r.items[id]
-		enumerator, ok := base.(strategy.Enumerator)
-		if !ok {
-			continue
+	for _, declarations := range perStrategy {
+		out = append(out, declarations...)
+	}
+	return out
+}
+
+// devicesForStrategy enumerates one transport and binds each discovered target
+// before describing it. It is the unit of work ListDevices fans out, kept
+// serial per strategy so one transport's operations never race each other.
+func (r *Registry) devicesForStrategy(ctx context.Context, id string, base strategy.Strategy) []DeviceDeclaration {
+	enumerator, ok := base.(strategy.Enumerator)
+	if !ok {
+		return nil
+	}
+	devices, err := enumerator.Enumerate(ctx)
+	if err != nil {
+		return nil
+	}
+	out := make([]DeviceDeclaration, 0, len(devices))
+	for _, device := range devices {
+		driver := base
+		if scoped, ok := base.(strategy.DeviceScoped); ok && device.Serial != "" {
+			driver = scoped.ForDevice(device.Serial)
 		}
-		devices, err := enumerator.Enumerate(ctx)
+		if endpointScoped, ok := driver.(interface {
+			ForEndpoint(string) strategy.Strategy
+		}); ok && device.Endpoint != "" {
+			driver = endpointScoped.ForEndpoint(device.Endpoint)
+		}
+		declaration, err := strategy.DescribeInventory(ctx, driver)
 		if err != nil {
-			continue
+			declaration = strategy.UnavailableDeclaration(id, "device description failed", nil, err.Error())
 		}
-		for _, device := range devices {
-			driver := base
-			if scoped, ok := base.(strategy.DeviceScoped); ok && device.Serial != "" {
-				driver = scoped.ForDevice(device.Serial)
-			}
-			if endpointScoped, ok := driver.(interface {
-				ForEndpoint(string) strategy.Strategy
-			}); ok && device.Endpoint != "" {
-				driver = endpointScoped.ForEndpoint(device.Endpoint)
-			}
-			declaration, err := strategy.DescribeInventory(ctx, driver)
-			if err != nil {
-				declaration = strategy.UnavailableDeclaration(id, "device description failed", nil, err.Error())
-			}
-			declaration.DeviceID = device.ID
-			declaration.Transport = device.Transport
-			declaration.StrategyID = id
-			out = append(out, DeviceDeclaration{Device: device, Declaration: declaration})
-		}
+		declaration.DeviceID = device.ID
+		declaration.Transport = device.Transport
+		declaration.StrategyID = id
+		out = append(out, DeviceDeclaration{Device: device, Declaration: declaration})
 	}
 	return out
 }

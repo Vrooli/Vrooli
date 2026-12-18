@@ -52,7 +52,7 @@ type browserTargetAuthorization struct {
 var errBrowserTargetRun = errors.New("browser target run is unavailable or not authorized")
 
 // AuthorizeBrowserTarget authenticates the run and constrains its browser
-// policy. BAS still requires a matching provider-owned assignment to this
+// policy. Device Control still requires a matching provider-owned assignment to this
 // exact target before the run can inspect or control any browser.
 func (h *Handler) AuthorizeBrowserTarget(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")

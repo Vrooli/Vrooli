@@ -22,6 +22,8 @@ import (
 	internalreadiness "vrooli-bridge/internal/readiness"
 
 	"github.com/gorilla/mux"
+	nodejoin "github.com/vrooli/vrooli/packages/node-join"
+	setupcontract "github.com/vrooli/vrooli/packages/setup-contract"
 )
 
 const fixedAPIPort = 18767
@@ -32,23 +34,24 @@ const fixedAPIPort = 18767
 func installScriptBaseURL() string {
 	repository := strings.TrimSpace(os.Getenv("VROOLI_GITHUB_REPOSITORY"))
 	if repository == "" {
-		repository = "Vrooli/Vrooli"
+		return nodejoin.DefaultInstallBaseURL
 	}
 	return "https://raw.githubusercontent.com/" + repository + "/main/install"
 }
 
 type report struct {
-	Status         string     `json:"status"`
-	Endpoint       string     `json:"endpoint"`
-	Port           int        `json:"port"`
-	EndpointSource string     `json:"endpoint_source"`
-	InstallBaseURL string     `json:"install_base_url"`
-	Mode           string     `json:"reachability_mode"`
-	LocalAPI       bool       `json:"local_api"`
-	Checks         checks     `json:"checks"`
-	LastCandidate  *candidate `json:"last_candidate,omitempty"`
-	PendingJoin    *candidate `json:"pending_join,omitempty"`
-	Firewall       *firewall  `json:"firewall,omitempty"`
+	Status         string                  `json:"status"`
+	Endpoint       string                  `json:"endpoint"`
+	Port           int                     `json:"port"`
+	EndpointSource string                  `json:"endpoint_source"`
+	InstallBaseURL string                  `json:"install_base_url"`
+	Mode           string                  `json:"reachability_mode"`
+	LocalAPI       bool                    `json:"local_api"`
+	Checks         checks                  `json:"checks"`
+	LastCandidate  *candidate              `json:"last_candidate,omitempty"`
+	PendingJoin    *candidate              `json:"pending_join,omitempty"`
+	Firewall       *firewall               `json:"firewall,omitempty"`
+	Profiles       []setupcontract.Profile `json:"profiles,omitempty"`
 }
 type checks struct {
 	Listener bool `json:"listener"`
@@ -73,6 +76,15 @@ type firewall struct {
 	Privileged      bool   `json:"privileged"`
 	BrokerAvailable bool   `json:"broker_available"`
 	BrokerStatus    string `json:"broker_status,omitempty"`
+}
+
+type joinCommandResponse struct {
+	Version         string            `json:"version"`
+	OS              string            `json:"os,omitempty"`
+	Profile         string            `json:"profile"`
+	ControlPlaneURL string            `json:"control_plane_url"`
+	InstallBaseURL  string            `json:"install_base_url"`
+	Commands        nodejoin.Commands `json:"commands"`
 }
 
 // PendingJoinCandidate is the narrow view of the latest pending machine-initiated
@@ -119,7 +131,7 @@ func Module(pinger database.Pinger, onboardSvc onboard.Service, endpoints *inter
 		// authenticator boundary. Database Ping is the storage/API dependency
 		// check; the key readiness bit is set only after cpkeys.LoadOrCreate
 		// completed during process boot.
-		report := report{Endpoint: strings.TrimSpace(selected.URL), Port: fixedAPIPort, EndpointSource: selected.Source, InstallBaseURL: installScriptBaseURL(), Mode: selected.Mode, Checks: checks{Listener: true, Auth: true, Keys: keyReady}}
+		report := report{Endpoint: strings.TrimSpace(selected.URL), Port: fixedAPIPort, EndpointSource: selected.Source, InstallBaseURL: installScriptBaseURL(), Mode: selected.Mode, Checks: checks{Listener: true, Auth: true, Keys: keyReady}, Profiles: setupcontract.All()}
 		if err := pinger.PingContext(r.Context()); err == nil {
 			report.LocalAPI = true
 			report.Checks.API = true
@@ -277,6 +289,70 @@ func Module(pinger database.Pinger, onboardSvc onboard.Service, endpoints *inter
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(result)
 	}
+	joinCommand := func(w http.ResponseWriter, r *http.Request) {
+		if _, err := auth.RequireOwner(r.Context()); err != nil {
+			http.Error(w, "owner authentication required", http.StatusUnauthorized)
+			return
+		}
+		var body struct {
+			OS          string `json:"os"`
+			Name        string `json:"name"`
+			Profile     string `json:"profile"`
+			Endpoint    string `json:"endpoint"`
+			InstallBase string `json:"install_base"`
+			PairingCode string `json:"pairing_code"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(w, "decode join command request: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		endpoint := strings.TrimSpace(body.Endpoint)
+		if endpoint == "" {
+			selected, err := endpoints.Resolve(r.Context())
+			if err != nil {
+				http.Error(w, "read bridge endpoint configuration: "+err.Error(), http.StatusServiceUnavailable)
+				return
+			}
+			endpoint = strings.TrimSpace(selected.URL)
+		}
+		if endpoint == "" {
+			http.Error(w, "Bridge has no advertised endpoint yet; run `vrooli-bridge readiness configure --endpoint <url> --reachability-mode <lan|tunnel|manual>` first", http.StatusConflict)
+			return
+		}
+		normalizedEndpoint, err := nodejoin.NormalizeControlPlaneURL(endpoint)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		target, err := nodejoin.ParseTarget(body.OS)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		resolved, err := nodejoin.Resolve(nodejoin.Request{
+			ControlPlaneURL: normalizedEndpoint,
+			NodeName:        body.Name,
+			Profile:         body.Profile,
+			InstallBaseURL:  body.InstallBase,
+			PairingCode:     body.PairingCode,
+		})
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		response := joinCommandResponse{
+			Version:         resolved.Version,
+			Profile:         resolved.Profile,
+			ControlPlaneURL: resolved.ControlPlaneURL,
+			InstallBaseURL:  resolved.InstallBaseURL,
+			Commands:        resolved.Commands,
+		}
+		if strings.TrimSpace(body.OS) != "" {
+			response.OS = string(target)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(response)
+	}
 	configure := func(w http.ResponseWriter, r *http.Request) {
 		if _, err := auth.RequireOwner(r.Context()); err != nil {
 			http.Error(w, "owner authentication required", http.StatusUnauthorized)
@@ -300,6 +376,7 @@ func Module(pinger database.Pinger, onboardSvc onboard.Service, endpoints *inter
 	}
 	return module.Module{Name: "readiness", Mount: func(r *mux.Router) {
 		r.HandleFunc("/api/v1/readiness", h).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/readiness/join-command", joinCommand).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/readiness/endpoint", configure).Methods(http.MethodPut)
 		r.HandleFunc("/api/v1/readiness/firewall", firewallAction).Methods(http.MethodPost)
 	}, Endpoints: Endpoints}

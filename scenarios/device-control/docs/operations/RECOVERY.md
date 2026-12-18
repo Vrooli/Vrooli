@@ -60,9 +60,16 @@ starts work or writes a Data Backup Manager receipt.
 | 1 | Stop. Check the private paths, standalone SQLite copy, digest, schema and foreign keys. Retain the original for investigation. |
 | 2 | Review the aggregate exceptions below. Keep recovery offline until each has a disposition. |
 
+- **Active markers.** Check current Workbench schedules, pending and running
+  occurrences, unfinished program and release runs, and any imported schedule
+  markers. A disabled historical schedule does not disable a current job.
+  Resolve outstanding work with the relevant owner before enabling dispatch.
 - **Missing, empty, unsafe or wrong size.** Confirm the matching target and
   restore point. Reject links and paths outside the approved roots. A
   `timeline_only` result still needs review even if a replay is possible.
+  Compare the separate `timelines` counts with the writer’s inventory. Older
+  executions may have only a result. A summary can omit attachments, so
+  confirm the original inventory before accepting a missing timeline.
 - **External or outside the project store.** Obtain the project's own backup.
   A project-independent ad hoc index has no backing workflow file.
 - **No reference.** Check the execution receipt and original inventory. A

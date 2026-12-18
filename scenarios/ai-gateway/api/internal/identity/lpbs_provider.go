@@ -7,9 +7,12 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/consumeridentity"
 	"github.com/vrooli/api-core/identity"
 	monetization "github.com/vrooli/vrooli/packages/monetization-go"
+	inferenceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference/inference_v1connect"
+	routingconnect "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/routing/routing_v1connect"
 )
 
 // LPBSConsumerProvider verifies the signed LPBS browser access token used by
@@ -136,13 +139,30 @@ func NewLPBSConsumerProviderWithCache(issuer string, cache *consumeridentity.Cac
 	return &LPBSConsumerProvider{issuer: strings.TrimSpace(issuer), cache: cache}
 }
 
-func (p *LPBSConsumerProvider) Source() identity.AuthSource {
-	return identity.SourceConsumerAccessToken
+// ConsentAuthentication exposes the customer's own subject only to consent
+// lifecycle endpoints and the Connect methods that check a consent receipt.
+// Account tokens have no standing authority over this machine.
+func (p *LPBSConsumerProvider) ConsentAuthentication() authn.Config {
+	return authn.ConsumerAccounts(p.cache, p.issuer, "scenario:ai-gateway", consentRequest)
 }
 
-func (p *LPBSConsumerProvider) VerifyRequest(ctx context.Context, req *http.Request) (identity.Principal, error) {
-	if p == nil {
-		return (*consumeridentity.RequestProvider)(nil).VerifyRequest(ctx, req)
+func consentRequest(r *http.Request) bool {
+	const consent = "/api/v1/ai/privacy-consent"
+	path := r.URL.EscapedPath()
+	switch r.Method {
+	case http.MethodGet:
+		return path == consent
+	case http.MethodDelete:
+		id, ok := strings.CutPrefix(path, consent+"/")
+		return ok && id != "" && !strings.ContainsAny(id, "/%")
+	case http.MethodPost:
+		switch path {
+		case consent, consent + "/verify",
+			routingconnect.RoutingServicePreviewRouteProcedure, routingconnect.RoutingServiceExecuteRouteProcedure,
+			inferenceconnect.InferenceServiceRunProcedure, inferenceconnect.InferenceServiceRunBatchProcedure,
+			inferenceconnect.InferenceServiceDecideProcedure, inferenceconnect.InferenceServiceDecideBatchProcedure:
+			return true
+		}
 	}
-	return consumeridentity.NewRequestProvider(p.cache).VerifyRequest(ctx, req)
+	return false
 }

@@ -436,7 +436,7 @@ func TestReadDeviceStateUsesReachableSecondaryTransportForCoreState(t *testing.T
 }
 
 func TestReadDeviceStateRejectsTransportWithOnlyFailedProbes(t *testing.T) {
-	fixture := stateReaderOverride{PropertyOnly: fakes.NewPropertyOnly("state-rest", strategy.PropertyDescriptor{Name: "brightness", ValueType: "number"}, 0), state: strategy.DeviceState{BatteryLevel: -1, DreamState: "unknown", Unavailable: map[string]string{"screen_state": "unreachable", "battery": "unreachable"}}}
+	fixture := stateReaderOverride{PropertyOnly: fakes.NewPropertyOnly("state-rest", strategy.PropertyDescriptor{Name: "brightness", ValueType: "number"}, 0), state: strategy.DeviceState{DreamState: "unknown", Unavailable: map[string]string{"screen_state": "unreachable", "battery": "unreachable"}}}
 	svc := New(strategyregistry.New(fixture))
 	svc.devices.Upsert(devicedomain.Record{ID: "device", StrategyID: fixture.ID(), Transport: "rest", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 	_, err := svc.ReadDeviceState(context.Background(), "device")

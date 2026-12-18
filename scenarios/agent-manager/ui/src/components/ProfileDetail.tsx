@@ -1,3 +1,4 @@
+import { browserAccess } from "../lib/browserAccess";
 import { Edit, Trash2 } from "lucide-react";
 import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
@@ -20,6 +21,7 @@ interface ProfileDetailProps {
 }
 
 export function ProfileDetail({ profile, onEdit, onDelete }: ProfileDetailProps) {
+  const access = browserAccess(profile.features?.browserCapabilityJson);
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -64,8 +66,8 @@ export function ProfileDetail({ profile, onEdit, onDelete }: ProfileDetailProps)
         {profile.networkAccess != null && (
           <Badge variant="outline">Net: {networkAccessLabel(profile.networkAccess)}</Badge>
         )}
-        {profile.features?.enableBrowser && (
-          <Badge variant="outline">Browser</Badge>
+        {access && (
+          <Badge variant="outline">{access.label}</Badge>
         )}
         {profile.extraFlags && Object.entries(profile.extraFlags).map(([runner, flagList]) => (
           flagList.flags?.map((flag, i) => (

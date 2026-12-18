@@ -9,13 +9,13 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/platform-go/substrate"
 	dispatchv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/dispatch"
 	dispatchconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/dispatch/dispatch_v1connect"
 	runsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/runs"
 	runsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/runs/runs_v1connect"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/shared"
 	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/placement"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
 	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
@@ -186,9 +186,9 @@ func TestFleetDevicesAggregatesLocalAndFleet(t *testing.T) {
 	t.Setenv("DEVICE_CONTROL_PLACEMENT_NODES", "")
 	service := &Service{
 		devices: devicedomain.NewStore(),
-		fleet: fakeFleet{nodes: []placement.Node{
-			{ID: "mac-mini", OS: placement.MacOS, Kind: placement.FleetNode, Present: []placement.SubstrateKind{placement.Native, placement.MacOSHost}, Reachable: true},
-			{ID: "offline", OS: placement.Linux, Kind: placement.FleetNode, Present: []placement.SubstrateKind{placement.Native}, Reachable: true},
+		fleet: fakeFleet{nodes: []substrate.Node{
+			{ID: "mac-mini", OS: substrate.MacOS, Kind: substrate.FleetNode, Present: []substrate.SubstrateKind{substrate.Native, substrate.MacOSHost}, Reachable: true},
+			{ID: "offline", OS: substrate.Linux, Kind: substrate.FleetNode, Present: []substrate.SubstrateKind{substrate.Native}, Reachable: true},
 		}},
 		dispatch: stubDispatch{runs: map[string]FleetRun{
 			"mac-mini": {ID: "run-1", NodeID: "mac-mini", Status: "RUN_STATUS_PASSED", Output: `{"devices":[]}`},
@@ -230,6 +230,40 @@ func (s *stubLeases) Hold(_ context.Context, deviceID, token, actor string, _ ti
 func (s *stubLeases) Release(_ context.Context, deviceID, token string) error {
 	s.released = append(s.released, deviceID+":"+token)
 	return nil
+}
+
+func (s *stubLeases) Held(_ context.Context, deviceID, token string) (bool, time.Time, error) {
+	if s.err != nil {
+		return false, time.Time{}, s.err
+	}
+	for _, held := range s.held {
+		if held == deviceID+":"+token {
+			return true, time.Now().Add(time.Minute), nil
+		}
+	}
+	return false, time.Time{}, nil
+}
+
+// The node authorizes a dispatched actuation by asking Bridge, not by trusting
+// the presented token (D-034): only a token Bridge confirms is held returns true.
+func TestRoutedLeaseHeldConsultsBridge(t *testing.T) {
+	leases := &stubLeases{}
+	svc := &Service{leases: leases}
+	if svc.routedLeaseHeld(context.Background(), "dev", "token") {
+		t.Fatal("nothing is held before a hold")
+	}
+	if svc.routedLeaseHeld(context.Background(), "dev", "") {
+		t.Fatal("an empty token is never held")
+	}
+	if err := leases.Hold(context.Background(), "dev", "token", "owner", time.Minute); err != nil {
+		t.Fatalf("hold: %v", err)
+	}
+	if !svc.routedLeaseHeld(context.Background(), "dev", "token") {
+		t.Fatal("a Bridge-held token must verify")
+	}
+	if svc.routedLeaseHeld(context.Background(), "dev", "other") {
+		t.Fatal("a wrong token must not verify")
+	}
 }
 
 // A device-scoped remote verb registers the reach record Bridge checks the

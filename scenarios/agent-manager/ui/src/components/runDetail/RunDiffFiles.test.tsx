@@ -23,7 +23,7 @@ test("RunDiffFiles keeps per-file totals, binary and no-change states, and colla
   assert.ok(screen.getByText("Binary file"));
   assert.equal(screen.getAllByText("No changes").length, 1);
   fireEvent.click(screen.getByRole("button", { name: "Collapse" }));
-  assert.equal(screen.queryByText("Binary file"), null);
+  assert.ok(screen.queryByText("Binary file") === null);
   fireEvent.click(screen.getByRole("button", { name: "Expand" }));
   assert.ok(screen.getByText("Binary file"));
 });

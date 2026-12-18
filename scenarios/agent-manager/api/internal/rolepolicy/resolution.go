@@ -42,7 +42,7 @@ type Resolution struct {
 	SelectionReason   string                     `json:"selectionReason,omitempty"`
 }
 
-// ResolvedBrowserCandidate is immutable run-creation evidence for the BAS
+// ResolvedBrowserCandidate is immutable run-creation evidence for the Device Control
 // session capability, kept apart from model selection and billing metadata.
 type ResolvedBrowserCandidate struct {
 	Runner       domain.RunnerType `json:"runner"`

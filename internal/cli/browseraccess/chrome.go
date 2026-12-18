@@ -21,9 +21,11 @@ type chromeSession struct {
 var chromeSessionID = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
 
 func connectChrome(ctx context.Context, client *http.Client, resolve func(context.Context) (string, error), token, startURL string) (*chromeSession, error) {
-	target, err := url.Parse(startURL)
-	if err != nil || target.Hostname() == "" || target.User != nil || (target.Scheme != "https" && target.Scheme != "http") {
-		return nil, errors.New("chrome requires an absolute HTTP(S) URL without embedded credentials")
+	if startURL != "" {
+		target, err := url.Parse(startURL)
+		if err != nil || target.Hostname() == "" || target.User != nil || (target.Scheme != "https" && target.Scheme != "http") {
+			return nil, errors.New("chrome requires an absolute HTTP(S) URL without embedded credentials")
+		}
 	}
 	base, err := resolve(ctx)
 	if err != nil {

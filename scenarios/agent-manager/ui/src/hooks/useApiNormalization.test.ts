@@ -120,7 +120,7 @@ test("profile and run forms preserve explicit false feature flags and fall back 
       name: "Browser bounded",
       roleRef: "browser.agent",
       features: { browserCapability: {
-        enabled: true, mode: "managed", permissions: { profileId: "bas-profile", level: "observe", allowedOrigins: ["https://example.test"], view: true, control: false },
+        enabled: true, mode: "managed", permissions: { profileId: "browser-profile", level: "observe", allowedOrigins: ["https://example.test"], view: true, control: false },
         budget: { sessionMinutes: 20, actions: 40, bytes: 1048576 },
       } },
     });
@@ -141,7 +141,7 @@ test("profile and run forms preserve explicit false feature flags and fall back 
   assert.match(profileBody, /"network_access":"NETWORK_ACCESS_LOCALHOST"/);
   const browserProfileBody = JSON.parse(String(fetch.mock.calls.filter(([url, init]) => String(url).endsWith("/profiles") && (init as RequestInit)?.method === "POST")[1]?.[1]?.body)) as { profile: { features: { browser_capability_json: string } } };
   assert.deepEqual(JSON.parse(browserProfileBody.profile.features.browser_capability_json), {
-    enabled: true, mode: "managed", permissions: { profileId: "bas-profile", level: "observe", allowedOrigins: ["https://example.test"], view: true, control: false },
+    enabled: true, mode: "managed", permissions: { profileId: "browser-profile", level: "observe", allowedOrigins: ["https://example.test"], view: true, control: false },
     budget: { sessionMinutes: 20, actions: 40, bytes: 1048576 },
   });
   assert.match(runBody, /"allowed_tools":\["Read"\]/);

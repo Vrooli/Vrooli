@@ -113,9 +113,9 @@ func (s *Service) deviceTargetVolumeRoute(record devicedomain.Record, action str
 		}) {
 			continue
 		}
-		observedAt := profile.ObservedAt
-		if observedAt.IsZero() {
-			observedAt = current.ObservedAt
+		observedAt := current.ObservedAt
+		if profile.ObservedAt != nil {
+			observedAt = *profile.ObservedAt
 		}
 		if !recentRouteObservation(observedAt, now) {
 			continue

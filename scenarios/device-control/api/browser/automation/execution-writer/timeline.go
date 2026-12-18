@@ -1,9 +1,7 @@
 package executionwriter
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -28,40 +26,24 @@ func (r *FileWriter) getOrCreateTimeline(plan contracts.ExecutionPlan) *executio
 	return timeline
 }
 
-func (r *FileWriter) protoTimelineFilePath(ctx context.Context, executionID uuid.UUID) (string, error) {
-	if r == nil || r.root == nil {
-		return "", fmt.Errorf("execution artifact root is unavailable")
-	}
-	root, err := r.root.Root(ctx)
-	if err != nil {
-		return "", fmt.Errorf("resolve execution artifact root: %w", err)
-	}
-	return filepath.Join(root, executionID.String(), protoTimelineFileName), nil
-}
-
 func (r *FileWriter) writeProtoTimelineFile(ctx context.Context, executionID uuid.UUID, timeline *executionTimelineData) error {
 	if timeline == nil || timeline.pb == nil {
 		return nil
 	}
 	timeline.mu.Lock()
 	defer timeline.mu.Unlock()
-	path, err := r.protoTimelineFilePath(ctx, executionID)
+	path, err := r.executionFile(ctx, executionID, protoTimelineFileName)
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return fmt.Errorf("create proto timeline directory: %w", err)
 	}
-	raw, err := protojson.MarshalOptions{UseProtoNames: true, EmitUnpopulated: false}.Marshal(timeline.pb)
+	raw, err := protojson.MarshalOptions{UseProtoNames: true}.Marshal(timeline.pb)
 	if err != nil {
 		return fmt.Errorf("marshal proto timeline: %w", err)
 	}
-	indented := raw
-	var buf bytes.Buffer
-	if json.Indent(&buf, raw, "", "  ") == nil {
-		indented = buf.Bytes()
-	}
-	if err := corestorage.WriteFileAtomic(path, indented, 0o644); err != nil {
+	if err := corestorage.WriteFileAtomic(path, raw, 0o600); err != nil {
 		return fmt.Errorf("write proto timeline file: %w", err)
 	}
 	r.root.RecordWrite(ctx)

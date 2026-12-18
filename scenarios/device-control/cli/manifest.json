@@ -554,6 +554,31 @@
           }
         },
         {
+          "name": "pair-wireless",
+          "description": "Pair an Android phone's Wireless debugging using the six-digit code shown on the phone, then onboard it",
+          "flags": [
+            {
+              "name": "code",
+              "required": true,
+              "description": "six-digit code under Pair device with pairing code"
+            },
+            {
+              "name": "endpoint",
+              "description": "pairing host:port; discovered over mDNS when omitted"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
           "name": "promote",
           "description": "Promote an onboarded Android device to wireless ADB",
           "positionals": [
@@ -1148,6 +1173,13 @@
         {
           "name": "list",
           "description": "List strategies",
+          "flags": [
+            {
+              "name": "full",
+              "type": "bool",
+              "description": "print the complete declaration with every capability probe"
+            }
+          ],
           "binding": {
             "kind": "connect-rpc",
             "service": "StrategyService",
@@ -1174,6 +1206,88 @@
             "kind": "connect-rpc",
             "service": "StrategyService",
             "method": "VerifyStrategy"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "placement",
+          "description": "Show where each strategy can run: substrate candidates and any gap",
+          "positionals": [
+            {
+              "name": "id",
+              "required": false
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "substrate",
+      "description": "Inspect the execution-substrate model for this machine",
+      "commands": [
+        {
+          "name": "report",
+          "description": "Report the substrate catalogue, host probe, machine profile and linked providers",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "doctor",
+          "description": "Per-substrate readiness with a named remedy for every gap",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "steps",
+          "description": "List the native step kinds a flow may use and what each requires",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "matrix",
+          "description": "Show which transport can do each capability and step kind",
+          "binding": {
+            "kind": "local"
           },
           "governance": {
             "effect": "read",

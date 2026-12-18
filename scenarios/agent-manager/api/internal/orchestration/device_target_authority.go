@@ -40,7 +40,12 @@ type DeviceTargetAuthorization struct {
 	ExpiresAt    time.Time `json:"expires_at"`
 }
 
+// LocalDesktopTarget is the one local Studio surface that accepts a
+// run-initiated request. Device Control still requires operator approval.
+const LocalDesktopTarget = "host-desktop"
+
 type DeviceTargetAuthorizationService interface {
+	RequestDesktopTurn(context.Context, string) (DeviceTargetAuthorization, error)
 	AuthorizeDeviceTargetShare(context.Context, DeviceTargetSelection) (DeviceTargetAuthorization, error)
 	VerifyDeviceTargetGrant(context.Context, string, string, string) (DeviceTargetAuthorization, error)
 	DeviceTargetGrantActive(context.Context, DeviceTargetAuthorization) (bool, error)
@@ -98,8 +103,26 @@ func (o *Orchestrator) AuthorizeDeviceTargetShare(ctx context.Context, selection
 }
 
 func (o *Orchestrator) VerifyDeviceTargetGrant(ctx context.Context, target, token, receipt string) (DeviceTargetAuthorization, error) {
+	if receipt == "" {
+		return DeviceTargetAuthorization{}, ErrDeviceTargetRunRefused
+	}
+	decision, err := o.deviceTargetInvocation(ctx, target, token)
+	if err != nil || !hmac.Equal([]byte(receipt), []byte(decision.GrantReceipt)) {
+		return DeviceTargetAuthorization{}, ErrDeviceTargetRunRefused
+	}
+	return decision, nil
+}
+
+// RequestDesktopTurn proves only the current invocation's eligibility. It
+// cannot confer screen access. The device owner binds this receipt to a
+// reviewed request and verifies it again on each operation.
+func (o *Orchestrator) RequestDesktopTurn(ctx context.Context, token string) (DeviceTargetAuthorization, error) {
+	return o.deviceTargetInvocation(ctx, LocalDesktopTarget, token)
+}
+
+func (o *Orchestrator) deviceTargetInvocation(ctx context.Context, target, token string) (DeviceTargetAuthorization, error) {
 	var zero DeviceTargetAuthorization
-	if len(o.identitySecret) < sha256.Size || o.runs == nil || target == "" || token == "" || receipt == "" {
+	if len(o.identitySecret) < sha256.Size || o.runs == nil || target == "" || token == "" {
 		return zero, ErrDeviceTargetRunRefused
 	}
 	verified, err := o.VerifyIdentityToken(WithSessionBindingVerification(ctx), token)
@@ -118,11 +141,7 @@ func (o *Orchestrator) VerifyDeviceTargetGrant(ctx context.Context, target, toke
 		run.OwnerSubject != verified.Claims.Subject || run.WebConsoleSessionID != verified.Claims.Meta["verified_web_console_session_id"] {
 		return zero, ErrDeviceTargetRunRefused
 	}
-	decision, err := o.deviceTargetDecision(run, target)
-	if err != nil || !hmac.Equal([]byte(receipt), []byte(decision.GrantReceipt)) {
-		return zero, ErrDeviceTargetRunRefused
-	}
-	return decision, nil
+	return o.deviceTargetDecision(run, target)
 }
 
 // DeviceTargetGrantActive answers for an authentic decision previously issued
@@ -149,7 +168,7 @@ func (o *Orchestrator) DeviceTargetGrantActive(ctx context.Context, prior Device
 	if err != nil {
 		return false, err
 	}
-	if run == nil {
+	if run == nil || (claims.TargetID == LocalDesktopTarget && run.ExecutionMode.Normalized() == domain.ExecutionModeAttached && !o.verifiedAttachedSessionBinding(ctx, run)) {
 		return false, nil
 	}
 	decision, err := o.deviceTargetDecision(run, claims.TargetID)

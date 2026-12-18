@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidartifact"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/hosttools"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
@@ -236,7 +237,10 @@ func (a *Adapter) connected(ctx context.Context) (bool, string) {
 	}
 	out, err := a.runner.Run(ctx, "adb", a.args("devices")...)
 	if err != nil {
-		return false, "Install the android-sdk resource (adb/platform-tools) and put adb on PATH."
+		if resolution := hosttools.Resolve("adb"); !resolution.Available {
+			return false, resolution.NextAction
+		}
+		return false, "adb could not reach the device; verify it is installed, authorized, and reachable."
 	}
 	for _, line := range strings.Split(string(out), "\n") {
 		fields := strings.Fields(line)

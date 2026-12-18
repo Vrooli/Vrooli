@@ -25,6 +25,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/lifecycle"
 	"github.com/vrooli/api-core/storage"
 	_ "modernc.org/sqlite"
 )
@@ -384,4 +385,23 @@ func TestLockIsOwnerOnlyAndRefusedWhereItCannotApply(t *testing.T) { // [REQ:DVC
 	}
 	f.call("alice", "/"+fixtureID+"/lock", "", `{"restore":"yes"}`, 400)
 	f.call("alice", "/missing/lock", "", "{}", 404)
+}
+
+func TestMaintenanceReleasesStreamWithoutCancellingTheControlTurn(t *testing.T) {
+	closing := make(chan struct{})
+	parent := lifecycle.WithClosing(t.Context(), closing)
+	q := request{Request: httptest.NewRequestWithContext(parent, http.MethodGet, "/", nil)}
+	wait := stream(func(_ *service, _ http.ResponseWriter, viewer request) (any, error) {
+		close(closing)
+		select {
+		case <-viewer.Context().Done():
+			return nil, viewer.Context().Err()
+		case <-time.After(time.Second):
+			t.Fatal("stream held maintenance open")
+			return nil, nil
+		}
+	})
+	_, err := wait(nil, httptest.NewRecorder(), q)
+	require.ErrorIs(t, err, context.Canceled)
+	require.NoError(t, q.Context().Err())
 }

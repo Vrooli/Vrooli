@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/platform-go/substrate"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
@@ -136,11 +137,8 @@ func (a *Adapter) DescribePerformance(ctx context.Context) (strategy.Declaration
 }
 
 func (a *Adapter) DescribeCapture(ctx context.Context, kind string) (strategy.Declaration, error) {
-	if unsupported, ok := strategy.ResolveHostSupport(a.ID(), "Android phones and emulators through ADB", []string{"linux", "darwin", "windows"}); ok {
-		return unsupported, nil
-	}
 	if ok, next := a.connected(ctx); !ok {
-		return strategy.WithSupportedHostOS(unavailable(next), "linux", "darwin", "windows"), nil
+		return strategy.WithSubstrates(unavailable(next), string(substrate.Native)), nil
 	}
 	caps := map[string]strategy.Capability{}
 	switch kind {
@@ -161,7 +159,7 @@ func (a *Adapter) DescribeCapture(ctx context.Context, kind string) (strategy.De
 	default:
 		return strategy.Declaration{}, fmt.Errorf("unsupported capture modality %q", kind)
 	}
-	return strategy.WithSupportedHostOS(strategy.Declaration{StrategyID: a.ID(), Status: strategy.StatusAvailable, Capabilities: caps}, "linux", "darwin", "windows"), nil
+	return strategy.WithSubstrates(strategy.Declaration{StrategyID: a.ID(), Status: strategy.StatusAvailable, Capabilities: caps}, string(substrate.Native)), nil
 }
 
 func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
@@ -172,7 +170,7 @@ func (a *Adapter) DescribeInventory(ctx context.Context) (strategy.Declaration, 
 	// Enumeration resolves the serial first. An unbound adb shell can silently
 	// target the only attached phone before its identity has been checked.
 	if a.serial == "" {
-		return strategy.Declaration{StrategyID: a.ID(), Description: "Android phones and emulators through ADB", Status: strategy.StatusUnverified, NextActions: []string{"Choose an Android device to check its capabilities."}, SupportedHostOS: []string{"linux", "macos", "windows"}}, nil
+		return strategy.Declaration{StrategyID: a.ID(), Description: "Android phones and emulators through ADB", Status: strategy.StatusUnverified, NextActions: []string{"Choose an Android device to check its capabilities."}, Substrates: []string{string(substrate.Native)}}, nil
 	}
 	return a.describe(ctx, false)
 }
@@ -192,12 +190,9 @@ func (a *Adapter) inventoryScreenshot(ctx context.Context) strategy.Capability {
 }
 
 func (a *Adapter) describe(ctx context.Context, capture bool) (strategy.Declaration, error) {
-	if unsupported, ok := strategy.ResolveHostSupport(a.ID(), "Android phones and emulators through ADB", []string{"linux", "darwin", "windows"}); ok {
-		return unsupported, nil
-	}
 	ok, next := a.connected(ctx)
 	if !ok {
-		return strategy.WithSupportedHostOS(unavailable(next), "linux", "darwin", "windows"), nil
+		return strategy.WithSubstrates(unavailable(next), string(substrate.Native)), nil
 	}
 	caps := map[string]strategy.Capability{}
 	// Capture probes can be slow on Android TV. Run the independent screenshot
@@ -283,7 +278,7 @@ func (a *Adapter) describe(ctx context.Context, capture bool) (strategy.Declarat
 	hasWebViewSocket := socketErr == nil && strings.Contains(string(sockets), "webview_devtools_remote")
 	caps[strategy.CapWebViewAttach] = strategy.ProbeCapability(strategy.CapWebViewAttach, hasWebViewSocket, "No running Android WebView exposes a debuggable socket", "Launch the target WebView with debugging enabled, then probe again", "adb shell cat /proc/net/unix")
 	d := strategy.Declaration{StrategyID: a.ID(), Description: "Android phones and emulators through ADB", Status: strategy.StatusAvailable, Capabilities: caps, Properties: androidWindowPropertyDescriptors(), Promotable: true, EvidenceClass: "release-grade", MinimumUsefulFPS: 5}
-	d = strategy.WithSupportedHostOS(d, "linux", "darwin", "windows")
+	d = strategy.WithSubstrates(d, string(substrate.Native))
 	d.Tiers = strategy.Tiers(d)
 	return d, nil
 }

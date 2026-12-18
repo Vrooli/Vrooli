@@ -34,6 +34,8 @@ import { Connect, type ConnectionKind } from "./Connect";
 import { ComputerCard, ComputerViewer, computerInfo, computerName } from "./DesktopSetup";
 import { CapacityOffers } from "./Capacity";
 import { DeviceDetails } from "./DeviceDetails";
+import { DeviceStatus } from "./status/DeviceStatus";
+import { situationFromDevice } from "./status/situation";
 import "./devices.css";
 
 type ConnectAction = (kind?: ConnectionKind) => void;
@@ -115,6 +117,7 @@ function Entry({
   const offline = surface.availability !== "ready";
   const preview = usePreview(surface.id);
   const hidden = prefs.privateCovers || prefs.devices[surface.id]?.cover === "private";
+  const situation = situationFromDevice(surface);
 
   return (
     <article className="device" data-offline={offline}>
@@ -158,6 +161,7 @@ function Entry({
           <span />
           {t(availability(surface))}
         </div>
+        {situation && <DeviceStatus situation={situation} compact floating subject={name} />}
         <button className="ghost icon" aria-label={t(strings.common.options, { name })} onClick={details}>
           <Ellipsis size={19} aria-hidden />
         </button>

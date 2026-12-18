@@ -20,6 +20,10 @@ import (
 type signer interface{ Sign([]byte) []byte }
 
 func prove(c net.Conn, node string, key signer) error {
+	return authenticateLink(c, key, func(nonce [32]byte) []byte { return nodestate.DesktopLinkProof(node, nonce) })
+}
+
+func authenticateLink(c net.Conn, key signer, proof func([32]byte) []byte) error {
 	if err := c.SetDeadline(time.Now().Add(18 * time.Second)); err != nil {
 		return err
 	}
@@ -27,7 +31,7 @@ func prove(c net.Conn, node string, key signer) error {
 	if _, err := io.ReadFull(c, challenge[:]); err != nil {
 		return errors.New("no desktop link offered by the paired Bridge application")
 	}
-	if _, err := c.Write(key.Sign(nodestate.DesktopLinkProof(node, challenge))); err != nil {
+	if _, err := c.Write(key.Sign(proof(challenge))); err != nil {
 		return err
 	}
 	return c.SetDeadline(time.Time{})

@@ -253,7 +253,7 @@ type ExecutionCandidate struct {
 	CanaryArm            string                `json:"canaryArm,omitempty"`
 }
 
-// ExecutionBrowserCandidate is an immutable BAS session-role decision. It is
+// ExecutionBrowserCandidate is an immutable Device Control session-role decision. It is
 // separate from inference/model candidates and cannot select a runner/model.
 type ExecutionBrowserCandidate struct {
 	RunnerType   RunnerType `json:"runnerType"`

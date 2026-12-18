@@ -21,7 +21,7 @@ func TestDiscoveredBrowserEvidenceProofVerifierContract(t *testing.T) {
 			t.Errorf("authorization = %q", got)
 		}
 		if r.Header.Get("X-Agent-Identity-Token") != "" || r.Header.Get("X-Vrooli-Browser-Grant-Receipt") != "" {
-			t.Error("forwarded run/browser identity to BAS")
+			t.Error("forwarded run/browser identity to Device Control")
 		}
 		switch r.URL.Path {
 		case "/api/v1/browser/internal/evidence-proof/verify":
@@ -79,5 +79,24 @@ func TestDiscoveredBrowserEvidenceProofVerifierRejectsInvalidObservation(t *test
 	client := &DiscoveredBrowserEvidenceProofVerifier{Tokens: tokens, Client: server.Client(), ResolveURL: func(context.Context) (string, error) { return server.URL, nil }}
 	if _, err := client.VerifyBrowserEvidenceProof(context.Background(), uuid.New(), "grant", "proof"); err == nil {
 		t.Fatal("expected open observation rejection")
+	}
+}
+
+func TestBrowserVerifierRejectsMalformedOriginBeforeIdentityExchange(t *testing.T) {
+	tokens := servicetoken.New(servicetoken.Config{
+		Credential: func(context.Context) (string, error) {
+			t.Fatal("credential requested for a malformed browser origin")
+			return "", nil
+		},
+	})
+	for _, endpoint := range []string{"http://user@host", "http://host?route", "http://host#fragment", "http://host/api"} {
+		c := &DiscoveredBrowserEvidenceProofVerifier{
+			Tokens: tokens, Client: http.DefaultClient,
+			ResolveURL: func(context.Context) (string, error) { return endpoint, nil },
+		}
+		_, err := c.VerifyBrowserEvidenceProof(context.Background(), uuid.New(), "grant", "proof")
+		if err == nil || err.Error() != "Device Control evidence verifier endpoint is invalid" {
+			t.Errorf("unexpected verifier outcome: %v", err)
+		}
 	}
 }

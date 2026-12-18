@@ -20,7 +20,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
-// TimelineLoader loads execution timeline data from various sources.
+// ExecutionRepository supplies the authoritative execution and workflow indexes.
 type ExecutionRepository interface {
 	GetExecution(ctx context.Context, id uuid.UUID) (*database.ExecutionIndex, error)
 	GetWorkflow(ctx context.Context, id uuid.UUID) (*database.WorkflowIndex, error)
@@ -43,6 +43,14 @@ func (l *TimelineLoader) LoadTimelineProto(ctx context.Context, executionID uuid
 		return nil, err
 	}
 
+	return loadTimeline(execution)
+}
+
+// Use a single index snapshot for the state, artifact location and projection.
+func loadTimeline(execution *database.ExecutionIndex) (*bastimeline.ExecutionTimeline, error) {
+	if execution == nil {
+		return nil, database.ErrNotFound
+	}
 	pb := &bastimeline.ExecutionTimeline{
 		ExecutionId: execution.ID.String(),
 		WorkflowId:  execution.WorkflowID.String(),
@@ -59,11 +67,11 @@ func (l *TimelineLoader) LoadTimelineProto(ctx context.Context, executionID uuid
 	}
 
 	timelinePath := filepath.Join(filepath.Dir(execution.ResultPath), "timeline.proto.json")
-	raw, err := os.ReadFile(timelinePath)
+	raw, err := readArtifactSidecar(timelinePath)
 	if os.IsNotExist(err) {
 		// Older executions only persisted the proto-aligned result.json. Keep
 		// those records readable while timeline.proto.json remains authoritative.
-		raw, err = os.ReadFile(execution.ResultPath)
+		raw, err = readArtifactSidecar(execution.ResultPath)
 	}
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -75,15 +83,11 @@ func (l *TimelineLoader) LoadTimelineProto(ctx context.Context, executionID uuid
 	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(raw, &parsed); err != nil {
 		return nil, fmt.Errorf("parse proto timeline: %w", err)
 	}
+	if !matchesExecution(execution, parsed.ExecutionId, parsed.WorkflowId) {
+		return nil, fmt.Errorf("timeline identity differs from the execution index")
+	}
 	redactSensitiveTimelineEntries(parsed.Entries)
-
-	// Ensure key fields reflect current index data.
-	if strings.TrimSpace(parsed.ExecutionId) == "" {
-		parsed.ExecutionId = pb.ExecutionId
-	}
-	if strings.TrimSpace(parsed.WorkflowId) == "" {
-		parsed.WorkflowId = pb.WorkflowId
-	}
+	parsed.ExecutionId, parsed.WorkflowId = pb.ExecutionId, pb.WorkflowId
 	parsed.Status = pb.Status
 	parsed.StartedAt = pb.StartedAt
 	parsed.CompletedAt = pb.CompletedAt
@@ -137,6 +141,12 @@ func (l *TimelineLoader) LoadExecutionScreenshots(ctx context.Context, execution
 	return screenshots, nil
 }
 
+// An absent identifier in older evidence can be supplied by the index. A
+// conflicting identifier must never be reassigned to the requested run.
+func matchesExecution(execution *database.ExecutionIndex, id, workflow string) bool {
+	return (id == "" || id == execution.ID.String()) && (workflow == "" || workflow == execution.WorkflowID.String())
+}
+
 // LoadReplayPackage loads the writer-owned renderer-neutral package. A missing
 // package is an expected legacy-execution condition; callers decide whether to
 // use their compatible timeline fallback.
@@ -148,13 +158,16 @@ func (l *TimelineLoader) LoadReplayPackage(ctx context.Context, executionID uuid
 	if strings.TrimSpace(execution.ResultPath) == "" {
 		return nil, os.ErrNotExist
 	}
-	raw, err := os.ReadFile(filepath.Join(filepath.Dir(execution.ResultPath), "evidence.proto.json"))
+	raw, err := readArtifactSidecar(filepath.Join(filepath.Dir(execution.ResultPath), "evidence.proto.json"))
 	if err != nil {
 		return nil, err
 	}
 	var pack basevidence.ReplayPackage
 	if err := (protojson.UnmarshalOptions{DiscardUnknown: false}).Unmarshal(raw, &pack); err != nil {
 		return nil, fmt.Errorf("parse replay package: %w", err)
+	}
+	if !matchesExecution(execution, pack.ExecutionId, pack.GetWorkflowId()) || !matchesExecution(execution, pack.GetEvidence().GetExecutionId(), "") {
+		return nil, fmt.Errorf("replay package identity differs from the execution index")
 	}
 	redactSensitiveTimelineEntries(pack.Timeline)
 	return &pack, nil
@@ -174,35 +187,10 @@ func (l *TimelineLoader) LoadTimeline(ctx context.Context, executionID uuid.UUID
 		return nil, err
 	}
 
-	// If no result file exists yet, return a minimal timeline
-	if execution.ResultPath == "" {
-		return &ExecutionTimeline{
-			ExecutionID: execution.ID,
-			WorkflowID:  execution.WorkflowID,
-			Status:      execution.Status,
-			StartedAt:   execution.StartedAt,
-			CompletedAt: execution.CompletedAt,
-			Frames:      []TimelineFrame{},
-			Logs:        []TimelineLog{},
-		}, nil
-	}
-
-	pbTimeline, err := l.LoadTimelineProto(ctx, executionID)
+	pbTimeline, err := loadTimeline(execution)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return &ExecutionTimeline{
-				ExecutionID: execution.ID,
-				WorkflowID:  execution.WorkflowID,
-				Status:      execution.Status,
-				StartedAt:   execution.StartedAt,
-				CompletedAt: execution.CompletedAt,
-				Frames:      []TimelineFrame{},
-				Logs:        []TimelineLog{},
-			}, nil
-		}
 		return nil, fmt.Errorf("read timeline proto: %w", err)
 	}
-
 	presentation := BuildExecutionTimelinePresentation(execution, pbTimeline)
 	if workflow, workflowErr := l.repo.GetWorkflow(ctx, execution.WorkflowID); workflowErr == nil && workflow != nil {
 		loadWorkflowCaptureGeometry(workflow, presentation)

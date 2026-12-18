@@ -38,7 +38,8 @@ func (h *Handler) AuthorizeDeviceTarget(w http.ResponseWriter, r *http.Request) 
 	}
 	var selection struct {
 		orchestration.DeviceTargetSelection
-		Native bool `json:"native,omitempty"`
+		Native      bool `json:"native,omitempty"`
+		RequestTurn bool `json:"request_turn,omitempty"`
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10))
 	decoder.DisallowUnknownFields()
@@ -56,6 +57,8 @@ func (h *Handler) AuthorizeDeviceTarget(w http.ResponseWriter, r *http.Request) 
 		err := orchestration.ErrNativeTargetRefused
 		native := h.nativeTargetAuthority()
 		switch {
+		case selection.RequestTurn:
+			// Desktop invitations require the current run, never a workspace target credential.
 		case native == nil:
 			err = orchestration.ErrNativeTargetUnavailable
 		case selection.Native && len(nativeTokens) == 0 && len(tokens) == 0 && len(receipts) == 0 && isBrowserPaneDelegator(principal):
@@ -80,16 +83,21 @@ func (h *Handler) AuthorizeDeviceTarget(w http.ResponseWriter, r *http.Request) 
 	decision := orchestration.DeviceTargetAuthorization{}
 	err := orchestration.ErrDeviceTargetRunRefused
 	switch {
-	case len(tokens) == 0 && len(receipts) == 0 && isBrowserPaneDelegator(principal):
+	case !selection.RequestTurn && len(tokens) == 0 && len(receipts) == 0 && isBrowserPaneDelegator(principal):
 		if _, authErr := authn.RequireCapability(r.Context(), browserPaneDelegatorScope); authErr == nil {
 			decision, err = authority.AuthorizeDeviceTargetShare(r.Context(), selection.DeviceTargetSelection)
 		}
-	case len(tokens) == 1 && len(receipts) == 1 && principal.Kind == identity.ActorAgent && principal.IsVerified():
-		if selection.RunID == uuid.Nil && selection.OwnerSubject == "" && selection.WebConsoleSessionID == "" && selection.ThreadID == "" {
-			decision, err = authority.VerifyDeviceTargetGrant(r.Context(), selection.TargetID, strings.TrimSpace(tokens[0]), receipts[0])
-			if err == nil && decision.RunID.String() != principal.Subject {
-				err = orchestration.ErrDeviceTargetRunRefused
-			}
+	case len(tokens) == 1 && principal.Kind == identity.ActorAgent && principal.IsVerified() &&
+		selection.DeviceTargetSelection == (orchestration.DeviceTargetSelection{TargetID: selection.TargetID}):
+		token := strings.TrimSpace(tokens[0])
+		switch {
+		case selection.RequestTurn && selection.TargetID == orchestration.LocalDesktopTarget && len(receipts) == 0:
+			decision, err = authority.RequestDesktopTurn(r.Context(), token)
+		case !selection.RequestTurn && len(receipts) == 1:
+			decision, err = authority.VerifyDeviceTargetGrant(r.Context(), selection.TargetID, token, receipts[0])
+		}
+		if err == nil && decision.RunID.String() != principal.Subject {
+			err = orchestration.ErrDeviceTargetRunRefused
 		}
 	}
 	if err != nil {

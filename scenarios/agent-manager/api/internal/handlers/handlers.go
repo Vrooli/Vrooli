@@ -81,7 +81,7 @@ type Handler struct {
 	browserTabConsents       *browsercapability.TabConsentAuthority
 }
 
-// WithBrowserEvidenceProofVerifier installs BAS's authenticated broker proof
+// WithBrowserEvidenceProofVerifier installs Device Control's authenticated broker proof
 // client. A nil verifier leaves the broker evidence route fail-closed.
 func WithBrowserEvidenceProofVerifier(verifier BrowserEvidenceProofVerifier) HandlerOption {
 	return func(h *Handler) { h.browserEvidenceProof = verifier }
@@ -125,7 +125,7 @@ func WithBrowserSessionSettlementClient(client BrowserSessionSettlementClient) H
 	return func(h *Handler) { h.browserSessionSettlement = client }
 }
 
-// WithBrowserPaneReceiptIssuer installs BAS's exact-active-session receipt
+// WithBrowserPaneReceiptIssuer installs Device Control's exact-active-session receipt
 // owner. A nil issuer leaves the pane resolver unavailable and fail-closed.
 func WithBrowserPaneReceiptIssuer(issuer BrowserPaneReceiptIssuer) HandlerOption {
 	return func(h *Handler) { h.browserPaneReceipts = issuer }
@@ -394,7 +394,7 @@ func (h *Handler) RegisterRoutes(r *mux.Router) {
 	r.HandleFunc("/api/v1/browser/tab-consent/revoke", h.RevokeBrowserTabConsent).Methods("POST")
 	r.HandleFunc("/api/v1/browser/resolve-caller", h.ResolveBrowserCaller).Methods("POST")
 	r.HandleFunc("/api/v1/browser/record-evidence", h.RecordBrowserEvidence).Methods("POST")
-	r.HandleFunc("/api/v1/browser/bas-evidence/{run_id}", h.RecordBASBrowserEvidence).Methods("POST")
+	r.HandleFunc("/api/v1/browser/evidence/{run_id}", h.RecordBrokerBrowserEvidence).Methods("POST")
 	r.HandleFunc("/api/v1/browser/settlement-attestation/{run_id}", h.AttestBrowserSettlement).Methods("POST")
 	r.HandleFunc("/api/v1/browser/evidence/authorize/{run_id}", h.AuthorizeBrowserEvidence).Methods("POST")
 	r.HandleFunc("/api/v1/browser/workflow-scope/authorize", h.AuthorizeBrowserWorkflowScope).Methods("POST")

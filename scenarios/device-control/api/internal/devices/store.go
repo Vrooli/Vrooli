@@ -256,7 +256,7 @@ func mergeTransports(existing []strategy.DeviceTransport, record Record) []strat
 		name = record.StrategyID
 	}
 	role := transportRole(record.StrategyID)
-	transport := strategy.DeviceTransport{StrategyID: record.StrategyID, Name: name, Role: role, Endpoint: record.Endpoint, Health: record.Health, HealthReason: record.HealthReason, Capabilities: map[string]strategy.Capability{}, Operations: append([]string(nil), record.Operations...), Endpoints: []string{record.Endpoint}, Properties: append([]strategy.PropertyDescriptor(nil), record.Properties...), ObservedAt: record.ObservedAt}
+	transport := strategy.DeviceTransport{StrategyID: record.StrategyID, Name: name, Role: role, Endpoint: record.Endpoint, Health: record.Health, HealthReason: record.HealthReason, Capabilities: map[string]strategy.Capability{}, Operations: append([]string(nil), record.Operations...), Endpoints: []string{record.Endpoint}, Properties: append([]strategy.PropertyDescriptor(nil), record.Properties...), ObservedAt: strategy.TimePtr(record.ObservedAt)}
 	for _, capability := range record.Capabilities {
 		transport.Capabilities[capability.Name] = capability
 	}

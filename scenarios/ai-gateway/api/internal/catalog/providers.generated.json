@@ -13,10 +13,21 @@
         }
       },
       {
-        "scenario": "browser-automation-studio",
-        "app_key": "browser-automation-studio",
+        "scenario": "device-control",
+        "app_key": "device-control",
         "feature": {
-          "id": "browser-automation-studio.ai-writing",
+          "id": "device-control.ai-control",
+          "gateway_roles": [
+            "device-control.plan",
+            "device-control.visual-plan"
+          ]
+        }
+      },
+      {
+        "scenario": "device-control",
+        "app_key": "device-control",
+        "feature": {
+          "id": "device-control.ai-writing",
           "gateway_roles": [
             "write.default"
           ]
@@ -26,10 +37,9 @@
         "scenario": "device-control",
         "app_key": "device-control",
         "feature": {
-          "id": "device-control.ai-control",
+          "id": "device-control.run-review",
           "gateway_roles": [
-            "device-control.plan",
-            "device-control.visual-plan"
+            "device-control.diagnose"
           ]
         }
       },
@@ -1086,6 +1096,7 @@
         ]
       },
       "live_catalog_mode": "curated",
+      "staleness_budget_days": 365,
       "model_aliases": {
         "openrouter/deepseek/deepseek-v4.1-flash": {
           "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash",
@@ -6581,8 +6592,9 @@
             }
           },
           "write.default": {
-            "model": "gemma4:12b",
+            "model": "mistral-nemo:12b-instruct-q4km",
             "fallbacks": [
+              "gemma4:12b",
               "qwen3.5:9b",
               "qwen3.5:4b"
             ],
@@ -6601,11 +6613,11 @@
             },
             "max_tokens": 8192,
             "provenance": {
-              "source_kind": "manual_policy",
-              "confidence": "medium",
-              "source": "AI Gateway sampling-and-write-roles plan 2026-08-16; fallback order keeps 32768-context models ahead of any 8192-context model so a large-k profile stays locally servable",
-              "observed_at": "2026-08-16",
-              "sample_count": 0
+              "source_kind": "measured_profile",
+              "confidence": "measured",
+              "source": "Long-form writer bake-off 2026-12-18 (resources/model-forge/tools/bakeoff_writers.py) on the same section prompt and fitted prosedetect calibration: gemma4:12b mean ai_likelihood 0.93 with 1.08 slop lexemes/100w; cadence:9b-nc 0.45 but 67 repeated shingles and a CC BY-NC licence, so not usable as a commercial default; amkemma-write:3.3-q4 0.98. gemma4:12b stays the commercial local default but is measured slop-heavy, which is why the publishable lane (prose-studio/blog-publish, locality quality_first) routes to a hosted writer; a better commercially-licensed local long-form writer remains the open gap.",
+              "observed_at": "2026-12-18",
+              "sample_count": 2
             }
           },
           "vision.default": {
@@ -8685,6 +8697,104 @@
               "digest": "4727f82992011f36b5b6dbd794f1b63432f3b6e5383cb792de7351efe4e86532",
               "source": "ollama /api/tags",
               "observed_at": "2026-12-16"
+            }
+          },
+          "mistral-nemo:12b-instruct-q4km": {
+            "family": "mistral",
+            "rights": {
+              "artifact_id": "registry.ollama.ai/library/mistral-nemo:12b-instruct-q4km",
+              "revision": "ollama-manifest:sha256:6f101969606dd6c67211871e5edc4f00dee6ed443b82a6dfa55df2a12588eff2",
+              "sha256": "6f101969606dd6c67211871e5edc4f00dee6ed443b82a6dfa55df2a12588eff2",
+              "license_id": "Apache-2.0",
+              "classification": "unrestricted",
+              "evidence": {
+                "url": "https://huggingface.co/mistralai/Mistral-Nemo-Instruct-2407",
+                "revision": "04d8a90549d23fc6bd7f642064003592df51e9b3",
+                "sha256": "7c1a10d202d8788dbe5628dc962254d10654c853cae6aaeca0618f05490d4a46",
+                "observed_at": "2026-12-18"
+              },
+              "lineage": [
+                {
+                  "kind": "upstream_model",
+                  "identity": "mistralai/Mistral-Nemo-Instruct-2407",
+                  "revision": "04d8a90549d23fc6bd7f642064003592df51e9b3"
+                },
+                {
+                  "kind": "gguf_artifact",
+                  "identity": "bartowski/Mistral-Nemo-Instruct-2407-GGUF",
+                  "revision": "a2dd64a0a76ea1bdb2bb6ab6fa5496b003c7c908"
+                }
+              ],
+              "obligations": [
+                "retain the supplied Apache License 2.0 text and any supplied NOTICE when redistributing the artifact"
+              ],
+              "review_triggers": [
+                "artifact_revision_changed",
+                "license_source_revision_changed",
+                "business_context_changed",
+                "use_changed"
+              ]
+            },
+            "runtime_identity": {
+              "provider": "ollama",
+              "model": "mistral-nemo:12b-instruct-q4km",
+              "artifact_id": "registry.ollama.ai/library/mistral-nemo:12b-instruct-q4km",
+              "artifact_revision": "ollama-manifest:sha256:6f101969606dd6c67211871e5edc4f00dee6ed443b82a6dfa55df2a12588eff2",
+              "digest_kind": "ollama_model_contents",
+              "digest": "6f101969606dd6c67211871e5edc4f00dee6ed443b82a6dfa55df2a12588eff2",
+              "source": "ollama /api/tags",
+              "observed_at": "2026-12-18"
+            },
+            "tags": [
+              "12b",
+              "instruct",
+              "2407",
+              "q4_k_m"
+            ],
+            "capabilities": [
+              "generate",
+              "chat"
+            ],
+            "modalities": {
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "context_window_tokens": 131072,
+            "disk_size_gb_estimate": 6.96,
+            "ram_gb_estimate": 9.0,
+            "vram_gb_estimate": 9.0,
+            "default_eligible": true,
+            "use_case_notes": "Mistral NeMo Instruct 2407 (Apache-2.0), 12B, Q4_K_M GGUF. Strong instruction/prose writer; imported from HuggingFace (bartowski/Mistral-Nemo-Instruct-2407-GGUF) because the managed Ollama registry is unreachable from the resource's private activity network.",
+            "caveats": [
+              "Imported GGUF, not a registry pull; rights resolve to the upstream Apache-2.0 Mistral-Nemo-Instruct-2407.",
+              "12B Q4 needs ~9 GiB VRAM; co-resident with another large model it can exceed the default resident budget."
+            ],
+            "provenance": {
+              "identity": {
+                "source_kind": "operator_override",
+                "confidence": "measured",
+                "source": "models import-gguf of https://huggingface.co/mistralai/Mistral-Nemo-Instruct-2407 Q4_K_M",
+                "observed_at": "2026-12-18",
+                "sample_count": 1
+              },
+              "modalities": {
+                "source_kind": "ollama_show",
+                "confidence": "measured",
+                "source": "live Ollama /api/show after import",
+                "observed_at": "2026-12-18",
+                "sample_count": 1
+              },
+              "capacity_estimates": {
+                "source_kind": "static_estimate",
+                "confidence": "medium",
+                "source": "7.48 GB Q4_K_M GGUF; 12B estimate",
+                "observed_at": "2026-12-18",
+                "sample_count": 0
+              }
             }
           }
         },
@@ -13582,6 +13692,26 @@
           "temperature": 0
         },
         "timeout_ms": 45000
+      },
+      "device-control.diagnose": {
+        "candidates": [
+          {
+            "provider": "ollama",
+            "reason": "Analyze a failed control step on this host.",
+            "resource_role": "chat.default"
+          },
+          {
+            "provider": "lpbs",
+            "reason": "Only a reviewed summary with an approved credit ceiling may use the hosted route.",
+            "resource_role": "extract.structured"
+          }
+        ],
+        "description": "Return a hypothesis and diagnostic checks for a failed browser action using only typed counts, timing and issue categories.",
+        "sampling": {
+          "overridable": false,
+          "temperature": 0
+        },
+        "timeout_ms": 20000
       },
       "device-control.plan": {
         "candidates": [

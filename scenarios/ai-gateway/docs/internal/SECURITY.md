@@ -32,11 +32,30 @@ The LPBS candidate requires either a caller's
 verified consumer bearer or a short-lived bearer resolved from the declared
 `vrooli/lpbs-account:refresh-token` credential through the native credential
 authority. LPBS remains the authority for identity, entitlement, and metering.
-Consent lifecycle calls and consent-authorized remote CONFIDENTIAL dispatch
-require a verified human principal from the signed LPBS consumer token. The
-consent authority derives the owner from that principal and refuses a receipt
-presented by a different account. The scenario remains operator-local by
-default; the local credential authority is not a general edge auth model.
+For consent, Gateway verifies the LPBS signature, issuer, expiry, session,
+matching account identifiers and the exact `scenario:ai-gateway` audience.
+An older session without this audience needs a fresh access token. The
+account can manage only its own grants. This check confers no machine access
+or delegated scopes. Credit assertions cannot create human consent.
+
+Only the consent lifecycle and verification paths, RoutingService PreviewRoute
+and ExecuteRoute, and InferenceService Run, RunBatch, Decide and DecideBatch
+consume that account identity. Each confidential remote dispatch must match
+an active grant for the verified account and selected source.
+
+## Check Device Control consent locally
+
+From `scenarios/ai-gateway/api`, use installed Device Control driver dependencies
+and a locally available Chromium executable. The test builds the current driver,
+opens an isolated tab and dispatches one synthetic observation to an in-process
+model double. It revokes the grant and verifies that replay in the same tab
+cannot reach the model. It requires no subscriptions or provider credentials.
+
+```sh
+DEVICE_CONTROL_TEST_DRIVER_ROOT="$(cd ../../device-control/playwright-driver && pwd)" \
+DEVICE_CONTROL_TEST_BROWSER_EXECUTABLE_PATH="$(command -v chromium)" \
+go test -count=1 ./internal/identity -run '^Test(DeviceControlVisionConsent|GatewayConsentLifecycleAndDispatchAcrossVerifiedHTTPBoundary)$'
+```
 
 ## Secrets
 
@@ -45,7 +64,7 @@ default; the local credential authority is not a general edge auth model.
 | Provider credentials | `resource-ollama` / `resource-openrouter` | no in AI Gateway | Gateway streaming reads only the resource-declared Credential Authority identity at dispatch; it never stores, logs, or returns the value. Hosted credential custody remains resource-owned. |
 | Prompt text | caller request body | per execution | Prompt text may be sent to a selected resource command through stdin, but it must not be written to route evidence or command argv. |
 | Subscription refresh token | native credential authority | optional | Declared as `vrooli/lpbs-account:refresh-token`; never loaded into browser storage, argv, gateway payloads, or logs. |
-| Consent receipt | Gateway grant response | only when explicitly issued | Browser apps keep the receipt in tab-scoped `sessionStorage`; Gateway stores only its digest. Receipts are not returned by status/list, and revocation or expiry invalidates the bearer before the next provider dispatch. |
+| Consent receipt | Gateway grant response | only when explicitly issued | Device Control keeps proof in tab memory and clears it on page exit or operator change. Gateway stores only its digest. Receipts are not returned by status/list, and revocation or expiry invalidates the bearer before the next provider dispatch. |
 
 ## Threat Model
 
@@ -57,7 +76,7 @@ default; the local credential authority is not a general edge auth model.
 | Missing auth for multi-user deployment | Local operator data could be exposed if the scenario is deployed remotely without auth. | Keep deployment local/operator-scoped until API-layer auth is added. | deferred |
 | Metered request without consumer identity | Paid inference could be misattributed or bypass subscription checks. | LPBS candidate requires a forwarded or authority-resolved bearer; LPBS derives identity from verified claims and rejects unauthenticated requests. | active |
 | Stolen or cross-account consent receipt | One user's private context could be sent under another user's remote source. | Gateway requires a verified human principal and matches the receipt row by both digest and subject; checks exact source, expiry, and revocation before dispatch. | active |
-| Provider selection mistaken for data consent | Confidential prompts and session context could leave the device without a separate user choice. | Web Console and BAS consent panels explain the disclosure; saved keys and route selection never issue a grant. Every remote confidential dispatch checks the opaque receipt. | active |
+| Provider selection mistaken for data consent | Confidential prompts and session context could leave the device without a separate user choice. | Device Control and Web Console ask separately before sending confidential context. Saving a key or choosing a route issues no grant. Every remote confidential dispatch checks the opaque receipt. | active |
 | Secret content routed remotely despite consent | Secret values could leave the device. | Remote consent exception admits only CONFIDENTIAL. SECRET remains denied for remote candidates even with a valid consent receipt. | active |
 
 ## Security Gaps

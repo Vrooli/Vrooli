@@ -230,7 +230,7 @@ func TestDeviceTargetSendsVolumeThroughCurrentRemoteRoute(t *testing.T) {
 	require.True(t, found)
 	profile := strategy.DeviceTransport{
 		StrategyID: remote.ID(), Name: "remote", Health: strategy.StatusAvailable, Role: "relative-key-actuation",
-		Operations: []string{"volume-down", "volume-up", "mute"}, ObservedAt: time.Now().UTC(),
+		Operations: []string{"volume-down", "volume-up", "mute"}, ObservedAt: strategy.TimePtr(time.Now().UTC()),
 		Capabilities: map[string]strategy.Capability{strategy.CapMedia: {Status: strategy.StatusAvailable}},
 	}
 	record.Transports = append(record.Transports, profile)
@@ -288,7 +288,7 @@ func TestDeviceTargetSendsVolumeThroughCurrentRemoteRoute(t *testing.T) {
 	require.Contains(t, controller.Actions, DeviceTargetControllerAction{ID: "volume-down", Label: "Volume down"})
 	require.NotContains(t, controller.Actions, DeviceTargetControllerAction{ID: "mute", Label: "Mute"})
 	require.ErrorIs(t, input("owner-a", claim.LeaseToken, "mute"), ErrDeviceTargetUnavailable)
-	record.Transports[index].ObservedAt = time.Now().Add(-time.Hour)
+	record.Transports[index].ObservedAt = strategy.TimePtr(time.Now().Add(-time.Hour))
 	svc.devices.Upsert(record)
 	require.ErrorIs(t, input("owner-a", claim.LeaseToken, "volume-down"), ErrDeviceTargetUnavailable)
 	require.Len(t, remote.calls, len(profile.Operations))

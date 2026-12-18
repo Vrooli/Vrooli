@@ -1,66 +1,20 @@
 package strategy
 
 import (
-	"fmt"
-	"sort"
 	"strings"
 )
-
-// ResolveHostSupport is the first gate in strategy resolution. Adapters call
-// it before probing prerequisites; unsupported is terminal and deliberately
-// carries no next action because there is nothing the current host can
-// install to make the strategy work.
-func ResolveHostSupport(id, description string, supported []string) (Declaration, bool) {
-	if supportsHost(supported, HostOS) {
-		return Declaration{}, false
-	}
-	ordered := append([]string{}, supported...)
-	sort.Strings(ordered)
-	return Declaration{
-		StrategyID:       id,
-		Description:      description,
-		SupportedHostOS:  append([]string{}, ordered...),
-		Reason:           UnsupportedReason(supported),
-		Status:           StatusUnsupported,
-		Capabilities:     map[string]Capability{},
-		Tiers:            []string{},
-		NextActions:      []string{},
-		Promotable:       false,
-		EvidenceClass:    "release-grade",
-		MinimumUsefulFPS: 5,
-	}, true
-}
-
-func supportsHost(supported []string, host string) bool {
-	for _, candidate := range supported {
-		if strings.EqualFold(strings.TrimSpace(candidate), strings.TrimSpace(host)) {
-			return true
-		}
-	}
-	return false
-}
-
-// WithSupportedHostOS stamps the declaration so the CLI and UI can explain
-// both what a strategy supports and why it is unavailable on this host.
-func WithSupportedHostOS(d Declaration, supported ...string) Declaration {
-	d.SupportedHostOS = append([]string{}, supported...)
-	return d
-}
 
 // WithSubstrates records the execution substrates that can host this adapter.
 // The values are canonical placement.SubstrateKind strings; the resolver
 // matches them against a fleet inventory and reports where the adapter can
-// run, including on a remote node. It complements, and does not replace, the
-// SupportedHostOS gate during migration.
+// run, locally or on a trusted remote node. This is the single host-capability
+// declaration; there is no separate host-operating-system list. A substrate
+// whose catalogue entry does not name the current host simply yields no local
+// candidate rather than a terminal verdict, which is what lets a Linux or
+// Windows control plane reach a macOS-hosted adapter through the fleet.
 func WithSubstrates(d Declaration, kinds ...string) Declaration {
 	d.Substrates = append([]string{}, kinds...)
 	return d
-}
-
-func UnsupportedReason(supported []string) string {
-	ordered := append([]string{}, supported...)
-	sort.Strings(ordered)
-	return fmt.Sprintf("host OS %q is unsupported; this strategy requires %s", HostOS, strings.Join(ordered, ", "))
 }
 
 // ProbeCapability converts a declared capability into a truthful disposition.

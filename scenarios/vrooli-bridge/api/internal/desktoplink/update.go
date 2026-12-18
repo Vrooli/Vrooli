@@ -38,6 +38,10 @@ func (m *Manager) UpdatePairedAgent(ctx context.Context, e registry.Enrollment, 
 		m.mu.Unlock()
 		return receipt, errors.New("this exact enrollment needs an enabled, verified Mac desktop link")
 	}
+	if m.loginBusy(e.NodeID) {
+		m.mu.Unlock()
+		return receipt, errors.New("close the Mac sign-in session before updating")
+	}
 	if m.updating[e.MachineID] {
 		m.mu.Unlock()
 		return receipt, errors.New("this Mac already has an agent update in progress")

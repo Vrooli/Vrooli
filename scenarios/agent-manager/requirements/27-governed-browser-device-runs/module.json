@@ -10,7 +10,7 @@
       "status": "planned",
       "prd_ref": "OT-P1-010",
       "category": "surface_authority",
-      "description": "When an Agent Manager run invokes a BAS or Device Control operation, Agent Manager should preserve the owner-issued grant and exact session or device identity, revalidate expiry and revocation before each effect, and retain the owner's evidence. If authority is missing, stale, or outside its target scope, then Agent Manager should refuse the operation. Agent Manager should report success only when the owner supplies evidence for the run's independent typed postcondition.",
+      "description": "When an Agent Manager run invokes a browser or device operation in Device Control, Agent Manager should preserve the owner-issued grant and exact session or device identity, revalidate expiry and revocation before each effect, and retain the owner's evidence. If authority is missing, stale, or outside its target scope, then Agent Manager should refuse the operation. Agent Manager should report success only when the owner supplies evidence for the run's independent typed postcondition.",
       "validation": [
         {
           "type": "manual",

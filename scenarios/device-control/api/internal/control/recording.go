@@ -12,6 +12,7 @@ import (
 
 	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/evidence"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/hosttools"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"github.com/google/uuid"
@@ -602,7 +603,7 @@ func (s *Service) FinalizeReviewRecording(ctx context.Context, deviceID, actor, 
 		args = append(args, "-map", "[outa]", "-c:a", "aac")
 	}
 	args = append(args, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", outputPath)
-	if combined, runErr := exec.CommandContext(ctx, "ffmpeg", args...).CombinedOutput(); runErr != nil {
+	if combined, runErr := exec.CommandContext(ctx, hosttools.Binary("ffmpeg"), args...).CombinedOutput(); runErr != nil {
 		return ReviewRecordingResult{}, fmt.Errorf("concatenate chapter recordings: %w (%s)", runErr, strings.TrimSpace(string(combined)))
 	}
 	combined, err := os.ReadFile(outputPath)

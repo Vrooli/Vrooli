@@ -89,24 +89,25 @@ follow.addEventListener('change', async () => {
 $('site-settings').onclick = () => chrome.tabs.create({ url: 'chrome://extensions/?id=' + chrome.runtime.id });
 
 function destination() {
-  if (prepared?.code || manual.open) return;
+  if (prepared?.code || prepared?.pending || manual.open) return;
   return destinations.length === 1 ? destinations[0] : destinations.find(item => item.key === picker.value);
 }
 function updateApproval() {
   const studio = prepared?.code?.startsWith('studio-');
   const enteringCode = !prepared && manual.open;
   const target = destination();
-  const agentSource = rememberedSource || (prepared?.registrationCode ? prepared.source : target?.source);
+  const agentSource = rememberedSource || (prepared?.registrationCode ? prepared.source : target?.source) ||
+    (prepared?.source && !prepared.fromHost ? prepared.source : undefined);
   $('agent-options').hidden = !agentSource;
   $('agent-source').textContent = agentSource || '';
-  const choose = !prepared?.code && !enteringCode && destinations.length > 1;
-  const available = Boolean(prepared?.code || target || enteringCode || choose);
+  const choose = !prepared?.code && !prepared?.pending && !enteringCode && destinations.length > 1;
+  const available = Boolean(prepared?.code || prepared?.pending || target || enteringCode || choose);
   $('guide').hidden = available || Boolean(prepared?.registrationOnly);
   $('approval').hidden = !available;
   $('register').hidden = available || !prepared?.registrationOnly;
   $('open-console').hidden = available || !workspaceURL || Boolean(prepared);
   picker.hidden = !choose;
-  share.disabled = pairing || (!target && !prepared?.code && !(enteringCode && originInput.value.trim() && codeInput.value.trim()));
+  share.disabled = pairing || (!target && !prepared?.code && !prepared?.pending && !(enteringCode && originInput.value.trim() && codeInput.value.trim()));
   share.textContent = pairing ? 'Connecting…' : 'Share this tab';
   $('request').hidden = !available || enteringCode || (choose && !target);
   $('request').textContent = target?.source || prepared?.source || '';
@@ -114,13 +115,14 @@ function updateApproval() {
   $('debug-notice').hidden = $('scope').hidden;
   $('scope').textContent = follow.checked ? 'View and control across sites' : 'View and control on this site';
   if (studio) $('scope').textContent += ' · up to 8 hours · people with operator access';
+  else $('scope').textContent += ' · up to 8 hours';
   const canReturn = Boolean(lastTab && !prepared && !$('pair').hidden && !enteringCode);
   $('forget-tab').hidden = !canReturn;
   $('return-notice').hidden = !canReturn && ($('scope').hidden || enteringCode || (!target && !prepared?.returnAddress));
   $('return-notice').textContent = canReturn
     ? 'Sharing ended. You can approve the last tab again in the same conversation until ' +
       new Date(lastTab.until).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + '.'
-    : 'Sharing ends after five minutes. For up to a day, you can approve this tab again in the same conversation.';
+    : 'Sharing ends after eight hours. For up to a day, you can approve this tab again in the same conversation.';
   // For a pending grant, show only the conversation bound to the same
   // origin and request. A different active chat must not supply its title.
   const conversation = prepared?.code && !prepared.fromHost
@@ -161,6 +163,18 @@ async function bounded(operation, ms, fallback) {
 async function pairTab() {
   setStatus('Checking this tab…');
   const approved = prepared;
+  if (approved?.pending) {
+    const activeTabs = await bounded(chrome.tabs.query({ active: true, currentWindow: true }), 5000, null);
+    if (!activeTabs) return setStatus('Chrome did not return this tab. Try again.');
+    const [tab] = activeTabs;
+    if (!tab?.id || !/^https?:\/\//i.test(tab.url || '')) return setStatus('Open a website in this tab first.');
+    const reply = await bounded(chrome.runtime.sendMessage({ type: 'PENDING_SHARE_TAB', tabId: tab.id, tabURL: tab.url }), 35000, null);
+    if (!reply) return setStatus('No response. Reopen the extension to check sharing.');
+    if (!reply.ok) return setStatus(reply.error || 'Could not share this tab. Try again.');
+    await refreshShare();
+    setStatus('Tab ready. Return to Web Console and send the agent prompt.');
+    return;
+  }
   const target = destination();
   const origin = approved?.origin || normalizeOrigin(originInput.value);
   const pairingCode = approved?.code || codeInput.value.trim();
@@ -211,7 +225,8 @@ const agentTabs = $('agent-tabs');
 agentTabs.addEventListener('change', async () => {
   const offer = !rememberedSource && prepared?.registrationCode ? prepared : undefined;
   const target = rememberedSource || offer ? undefined : destination();
-  const source = rememberedSource || offer?.source || target?.source;
+  const source = rememberedSource || offer?.source || target?.source ||
+    (prepared?.source && !prepared.fromHost ? prepared.source : undefined);
   if (!source || agentTabs.disabled) return;
   const enabled = agentTabs.checked;
   agentTabs.disabled = true;
@@ -260,8 +275,8 @@ async function refreshShare() {
   const current = ++revision;
   const state = await bounded(chrome.runtime.sendMessage({ type: 'SELECTED_TAB_STATUS' }), 5000, null);
   if (!state) return setStatus('Chrome stopped responding. Reopen the extension.');
-  const { pending, localRecording, retained } = await chrome.storage.session.get(['pending', 'localRecording', 'retained']);
-  const { host, lastConsole } = await chrome.storage.local.get(['host', 'lastConsole']);
+  const { pending, localRecording, retained, pendingShare } = await chrome.storage.session.get(['pending', 'localRecording', 'retained', 'pendingShare']);
+  const { host, lastConsole, agentTabsAllowed } = await chrome.storage.local.get(['host', 'lastConsole', 'agentTabsAllowed']);
   let library;
   if (state.libraries?.length && localRecording?.recording?.state === 'stopped') {
     const [tab] = await bounded(chrome.tabs.query({active:true, currentWindow:true}), 3000, []);
@@ -272,7 +287,8 @@ async function refreshShare() {
   if (current !== revision) return;
   clearTimeout(refreshTimer);
   const previous = prepared;
-  prepared = pending?.expiresAt > Date.now() ? pending : null;
+  const pendingShareValue = pendingShare?.expiresAt > Date.now() ? pendingShare : null;
+  prepared = pendingShareValue ? { ...pendingShareValue, pending: true } : pending?.expiresAt > Date.now() ? pending : null;
   lastTab = retained?.until > Date.now() ? { tabId: retained.tabId, until: retained.until } : undefined;
   if (prepared || state.sharing) expired = false;
   else if ((pending || previous)?.expiresAt <= Date.now()) expired = true;
@@ -295,7 +311,7 @@ async function refreshShare() {
   rememberedSource = host?.source;
   registering = Boolean(host?.registering);
   agentTabs.disabled = registering || Boolean(state.enablingAgentTabs);
-  agentTabs.checked = host?.agentTabs === true || Boolean(state.enablingAgentTabs);
+  agentTabs.checked = host?.agentTabs === true || agentTabsAllowed === true || Boolean(state.enablingAgentTabs);
   $('agent-status').textContent = state.agentTabError || (registering ? 'Registering Chrome…' :
     state.enablingAgentTabs ? 'Connecting to Web Console…' : '');
 
@@ -374,6 +390,8 @@ async function refreshShare() {
     setStatus('Send a draft to Device Control for review. It won’t run until you start it.');
   } else if (state.agentTabError) {
     setStatus($('options').hidden ? 'Check agent access in Sharing settings.' : '');
+  } else if (prepared?.pending) {
+    setStatus('Share this tab for Web Console. Return there to send the agent prompt.');
   } else if (statusNode.dataset.saving === 'true') {
     setStatus(host?.agentTabs ? 'Agent tabs enabled.' : host ? 'Browser registered.' : 'Registration failed. Try again.');
   } else if (statusNode.dataset.active === 'true') {
@@ -387,7 +405,7 @@ refreshShare();
 
 // A worker can finish registering or receive a request while the popup is open.
 chrome.storage.onChanged.addListener((changes, area) => {
-  if ((area === 'local' && changes.host) || (area === 'session' && (changes.pending || changes.localRecording || changes.retained))) refreshShare();
+  if ((area === 'local' && (changes.host || changes.agentTabsAllowed)) || (area === 'session' && (changes.pending || changes.localRecording || changes.retained || changes.pendingShare || changes.pendingTabs))) refreshShare();
 });
 
 $('show-pointer').onchange = () => chrome.storage.local.set({ showPointer: $('show-pointer').checked });

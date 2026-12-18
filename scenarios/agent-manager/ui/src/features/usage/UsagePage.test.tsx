@@ -107,9 +107,9 @@ test("one ranked list: owner, action, score and native effect, evidence on deman
   assert.match(cards[0]?.textContent ?? "", /26\.7%.*≈ 12 pts · projected.*26\.7% of the openai 10080m window's 45\.0 observed points/);
   assert.match(cards[1]?.textContent ?? "", /command: test-genie runs wait.*7\.5%.*161 calls · observed.*of the window's 2149 failed calls/);
   assert.match(cards[2]?.textContent ?? "", /unproven.*0 to 6\.0 pts · unproven/);
-  assert.equal(first.queryByRole("button", { name: /Dismiss/ }), null, "the API has no recommendation dismissal, so none is offered");
+  assert.ok(first.queryByRole("button", { name: /Dismiss/ }) === null, "the API has no recommendation dismissal, so none is offered");
   assert.match((await section("recommendations")).textContent ?? "", /3 scoring under 1%/, "server-folded items are counted");
-  assert.equal(first.queryByTestId("usage-evidence"), null);
+  assert.ok(first.queryByTestId("usage-evidence") === null);
   await user.click(first.getByRole("button", { name: "Show evidence" }));
   assert.ok(first.getByRole("link", { name: "sub-agent · 00b65371" }));
   assert.match(cards[0]?.textContent ?? "", /Token usage analysis · would have saved ≈4\.0 pts \(finished\); compacted 6×/);
@@ -194,7 +194,7 @@ test("an RPC the running API does not serve yet reads as 'not available yet', ne
   renderUsage();
   const burners = within(await section("burners"));
   assert.match((await burners.findByRole("alert")).textContent ?? "", /Attribution: Not available yet/);
-  assert.equal(burners.queryByText("Nothing to attribute yet"), null, "a failed load never reads as empty");
+  assert.ok(burners.queryByText("Nothing to attribute yet") === null, "a failed load never reads as empty");
 });
 
 test("a slow RPC ends in a timeout state carrying a deadline, not an endless spinner", async () => {
@@ -225,7 +225,7 @@ test("switching group-by keeps the previous grouping visible until the new one a
   measures.usageBurners.mockImplementation(() => new Promise(() => undefined));
   await user.click(burners.getByRole("button", { name: "Model" }));
   assert.equal(burners.getAllByTestId("usage-burner").length, 2);
-  assert.equal(burners.queryByTestId("data-state-skeleton"), null);
+  assert.ok(burners.queryByTestId("data-state-skeleton") === null);
 });
 
 test("empty answers keep honest empty states without fabricated numbers", async () => {
@@ -233,8 +233,8 @@ test("empty answers keep honest empty states without fabricated numbers", async 
   measures.usageCoverage.mockResolvedValue({ roots: [] });
   renderUsage();
   assert.ok(await screen.findByText("No provider readings yet"));
-  assert.equal(screen.queryByTestId("usage-focus"), null);
-  assert.equal(screen.queryByTestId("usage-coverage-chip"), null);
+  assert.ok(screen.queryByTestId("usage-focus") === null);
+  assert.ok(screen.queryByTestId("usage-coverage-chip") === null);
 });
 
 test("tabs are addressable by URL; switching resets the previous tab's parameters; an unknown tab opens the overview", async () => {
@@ -352,7 +352,7 @@ test("Details scope and range live in the URL; the profile table says 'No profil
   const user = userEvent.setup();
   renderUsage("/usage?tab=details");
   assert.ok(await screen.findByText("No profile (interactive)"));
-  assert.equal(screen.queryByText("unknown"), null);
+  assert.ok(screen.queryByText("unknown") === null);
   assert.ok(screen.getByText("gpt-6.1-terra"));
   await user.click(screen.getByRole("button", { name: "Operator sessions" }));
   await user.click(screen.getByRole("button", { name: "24h" }));
@@ -389,7 +389,7 @@ test("an admitted category shows its count, owner, rate, preceding work and an e
   const example = screen.getByTestId("usage-intervention-example");
   assert.match(example.textContent ?? "", /Still broken on mobile.*repeats an earlier report/);
   assert.equal(within(example).getByRole("link", { name: "open run" }).getAttribute("href"), "/runs/run-7");
-  assert.equal(screen.queryByTestId("usage-interventions-empty"), null);
+  assert.ok(screen.queryByTestId("usage-interventions-empty") === null);
 });
 
 test("the pooled bucket reads as category unproven and labels every hint and example unproven", async () => {

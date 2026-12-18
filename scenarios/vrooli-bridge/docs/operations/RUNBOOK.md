@@ -70,8 +70,7 @@ firewall.
 A Mac can reach Bridge during SSH setup while its background app lacks
 [Local Network access](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy).
 Keep the paired login and [select its connection](#macos-desktop-activation).
-The system daemon can report presence without a graphical login. A desktop
-session still requires an unlocked display in that login.
+The system daemon can report presence at the login window. A desktop link also supports [owner sign-in](#macos-desktop-activation) through Apple Screen Sharing.
 
 Use this document to answer:
 
@@ -165,12 +164,22 @@ is available, leave that cell explicitly unmet.
 
 ## Onboarding A Node (one-shot)
 
+For copyable commands and the two supported connection modes, start with the
+[Add a Machine guide](../guides/add-a-machine.md); the
+[Windows Node Qualification](WINDOWS-QUALIFICATION.md) checklist covers real
+Windows-host acceptance, and this runbook owns the detailed recovery and
+operational contract.
+
 Onboarding turns a raw, SSH-reachable host into a paired, ONLINE,
 auto-starting fleet node in **one durable operation**. A machine can also join
 itself with the signed `bridge-node.sh` / `bridge-node.ps1` one-command
 entrypoint, which submits a no-code pairing request and prints the confirmation
 words for approval with `vrooli-bridge pair approve <id> --preset read-only
---confirm ...`. The `onboard` domain drives SSH
+--confirm ...`. Generate an exact machine-side command with
+`vrooli-bridge readiness join-command --os unix|windows --name <node>`.
+On Windows, `vrooli node join` needs an elevated Administrator token: use the
+interactive self-elevating `bridge-node.ps1` path, or ensure the non-interactive
+SSH logon itself carries an elevated token. The `onboard` domain drives SSH
  first-touch → candidate DNS/TCP/HTTP admission probe → push `bootstrap/bootstrap.sh` (a thin launcher that uses transferred prebuilt binaries or installs a signed release CLI) → issue a single-use pairing
 code server-side (injected over SSH stdin, never argv/logs) → run the shared
 `vrooli node join` engine → confirm the node is ONLINE. The op is server-owned: it survives
@@ -234,6 +243,28 @@ one option during installation or an intended upgrade.
 |---|---|
 | `--desktop-companion` | The Mac connects directly. Allow the named Bridge app on the local network if macOS asks. |
 | `--desktop-link` | Includes the companion. Bridge keeps a verified SSH fallback for this Mac pairing and prefers a live direct channel. |
+
+For [remote sign-in](../../../device-control/docs/guides/portal-desktop-owner.md#when-a-screen-locks) use the verified desktop link and the system daemon running as the paired account. The Mac owner configures [Apple Screen Sharing](https://support.apple.com/guide/mac-help/turn-screen-sharing-on-or-off-mh11848/mac) or [Remote Management](https://support.apple.com/en-euro/guide/mac-help/mh11851/27/mac/27) for that account. For Remote Management, review the Observe and Control privileges. Leave the separate VNC password option off. Keep sharing private to trusted networks.
+
+A status request checks the console and system service without opening a display. Before each check, review and connection, the Mac compares the system service’s local short name with the SSH account in the verified enrollment. A mismatch returns `account_mismatch` before contacting Screen Sharing. Both endpoints must support the account-bound protocol. Update a stale peer using the paired agent update flow. The policy field describes the evidence available for the paired account. Only Apple can accept sign-in.
+
+| Policy | Evidence |
+| --- | --- |
+| `member` | Directory Services confirmed membership in the Screen Sharing group. |
+| `managed` | A Remote Management launch marker was present. Current control rights are unknown. |
+| `managed_control` | The applicable local setting lists control. Apple still decides access. |
+| `managed_observe` | The applicable local setting indicates view-only access. |
+| `managed_unassigned` | No direct control setting was found. A group or profile could provide access. |
+| `no_group` | Directory Services reported that the Screen Sharing group was absent. |
+| `unknown` | The agent could not confirm a policy. |
+
+The local service checks general sign-in policy with Open Directory for its own account. A temporary lock, password change or policy refusal stops before the password form. An unavailable lookup leaves the decision with macOS. The service checks both the Apple Remote Desktop application support folder and the older system configuration path for an enabled launch marker. It consults the all-local-users setting or the paired user's direct setting only. These local hints never grant access. Screen Sharing group membership alone cannot confirm Remote Management privileges.
+
+An explicit exclusion returns `account_restricted` and prevents a connection. **Sign in to Mac** gives the human owner a one-use ticket and the short name from their verified pairing. While typing, the owner has no connection to Apple's service. On submission the viewer can renew an unused ticket for the same owner. An account change ends the attempt before any login data is submitted. A renewal cannot displace an attached viewer.
+
+After a refusal, **Check last sign-in** is a separate human operator action. Bridge signs a review request bound to the current node and challenge. The unprivileged Mac agent inspects only failed local Apple account events from the last 30 minutes. It reports whether the most recent visible name matches, differs, is missing or is private. It can also report no matching event or an unavailable check. This result can describe another local viewer during that window. It cannot establish a password error or grant access. No log lines leave the Mac. No screen opens and no sign-in ticket is issued. Do not grant extra log permissions for this feature.
+
+Web Console connects over the authenticated link to the Mac’s loopback service. Only the Apple account method is accepted. No password goes in a Bridge API request. A different console owner, revoked link, or five-minute deadline ends the temporary session. Bridge records open and close events without recording the sign-in or desktop.
 
 Both options build the native helper with the Mac SDK, including for a
 minimal install. The fallback needs working SSH and initial pairing. It
@@ -324,8 +355,7 @@ The agent accepts only the exact executable path under its own account.
 Inspect the live readiness result before attempting a connection. A valid
 control-plane signature, exact typed method and authenticated local peer are
 required for desktop calls. Web Console uses same-origin Connect JSON. Bridge
-keeps signaling and revocation on their signed channels. The paired account
-needs an active, unlocked Aqua desktop. A loaded LaunchAgent can still report
+keeps signaling and revocation on their signed channels. Native capture needs an active, unlocked Aqua desktop. A loaded LaunchAgent can still report
 `mac_console_inactive` at the login screen or `mac_console_mismatch` when
 another account owns the console. See the [Mac readiness guide](../../../device-control/docs/internal/TESTING.md#macos-and-minimouse)
 before retrying. The local user grants Screen Recording and Accessibility to
@@ -599,11 +629,7 @@ for qualification. See the canonical [platform support matrix](../../../../docs/
 1. **Enable Remote Login (SSH).** System Settings → General → Sharing →
    Remote Login → on, for the admin user. This is the SSH target
    `onboard start --host … --user …` connects to.
-2. **If onboarding uses a GUI-domain LaunchAgent**, enable auto-login for
-   the agent's user. SSH-only/headless onboarding installs the agent as the
-   machine-wide `com.vrooli.bridge.vrooli-bridge-agent` LaunchDaemon under
-   `/Library/LaunchDaemons`; that mode is independent of GUI login and does
-   not require auto-login.
+2. **For headless operation**, use the machine-wide `com.vrooli.bridge.vrooli-bridge-agent` LaunchDaemon under `/Library/LaunchDaemons`. A GUI LaunchAgent starts only after login. Leave automatic login off. For interactive access, use [Mac desktop activation](#macos-desktop-activation).
 
 **Docker is not an onboarding pre-step.** Nothing in pairing or coming
 ONLINE needs Docker — it matters only later, when a dispatched job runs a
@@ -806,7 +832,7 @@ stops the companion for all viewers.
 
 | Observation | Next step |
 |---|---|
-| Mac reports `no_aqua_session` | Sign in to the paired account and unlock the main display. Check readiness again. |
+| Mac reports `no_aqua_session` | Choose **Sign in to Mac** on the verified desktop link or unlock the main display locally. Check readiness again. |
 | Screen recording or input access required | Review the named app in macOS Privacy & Security. Recheck after granting the requested permission. |
 | Windows user session missing | Use the approved interactive, unelevated account. |
 | Wayland asks for a screen | Select the display and remember the choice where the compositor permits it. |

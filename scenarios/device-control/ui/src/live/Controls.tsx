@@ -401,7 +401,9 @@ export function Controls({
               </button>
             ))}
           </div>
-          {!control.mine && <small>{t(strings.remote.take)}</small>}
+          {!control.mine && (
+            <small>{t(surface.kind === "desktop" ? strings.remote.take : strings.remote.autoTake)}</small>
+          )}
           <Panel {...props} />
         </div>
       )}

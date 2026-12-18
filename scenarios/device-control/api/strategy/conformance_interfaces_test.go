@@ -43,6 +43,18 @@ func TestVerifyRejectsAvailableCapabilitiesWithoutExecutionInterfaces(t *testing
 	}
 }
 
+func TestVerifyReportsUnavailableStepKinds(t *testing.T) {
+	strategy := declaredOnlyStrategy{declaration: Declaration{
+		StrategyID:   "declared-only",
+		Status:       StatusAvailable,
+		Capabilities: map[string]Capability{CapInput: {Name: CapInput, Status: StatusAvailable}},
+	}}
+	report := Verify(context.Background(), strategy)
+	if report.UnavailableStepKinds["tap"] != "InputActuator" {
+		t.Fatalf("UnavailableStepKinds[tap] = %q, want InputActuator: %+v", report.UnavailableStepKinds["tap"], report.UnavailableStepKinds)
+	}
+}
+
 func TestExecutableStepKindsFailsClosedOnMissingExecutor(t *testing.T) {
 	for _, capability := range []string{CapInput, CapClipboard, CapOrientation, CapNetworkControl} {
 		t.Run(capability, func(t *testing.T) {

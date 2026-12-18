@@ -477,6 +477,7 @@ type entry struct {
 	settlementResult                                                   BrowserSettlementResult
 	revoking                                                           atomic.Bool
 	measuringPage                                                      atomic.Bool
+	inputPending                                                       atomic.Int32
 	consentRevokeMu                                                    sync.Mutex
 	consentRevoked                                                     bool
 	installedExtensions                                                map[string]ExtensionArtifact

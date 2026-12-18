@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/hosttools"
 )
 
 type ClaimClass string
@@ -116,7 +118,7 @@ func ValidateVideoContent(raw []byte) (VideoContentAssessment, error) {
 	if err := file.Close(); err != nil {
 		return VideoContentAssessment{}, fmt.Errorf("close content measurement input: %w", err)
 	}
-	durationOutput, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", path).Output()
+	durationOutput, err := exec.Command(hosttools.Binary("ffprobe"), "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", path).Output()
 	if err != nil {
 		return VideoContentAssessment{}, fmt.Errorf("measure video content sampling duration: %w", err)
 	}
@@ -129,7 +131,7 @@ func ValidateVideoContent(raw []byte) (VideoContentAssessment, error) {
 	// even when the rest of a 60-second recording contains the requested scene.
 	sampleFPS := 12 / durationSeconds
 	filter := fmt.Sprintf("fps=%.9f,crop=iw:ih*0.8:0:ih*0.1,signalstats,metadata=print:file=-", sampleFPS)
-	output, err := exec.Command("ffmpeg", "-v", "error", "-i", path, "-vf", filter, "-frames:v", "12", "-f", "null", "-").CombinedOutput()
+	output, err := exec.Command(hosttools.Binary("ffmpeg"), "-v", "error", "-i", path, "-vf", filter, "-frames:v", "12", "-f", "null", "-").CombinedOutput()
 	if err != nil {
 		return VideoContentAssessment{}, fmt.Errorf("decode video content: %w (%s)", err, strings.TrimSpace(string(output)))
 	}
@@ -177,7 +179,7 @@ func MeasureVideo(raw []byte) (frameCount int, duration time.Duration, effective
 	if err := file.Close(); err != nil {
 		return 0, 0, 0, fmt.Errorf("close measurement input: %w", err)
 	}
-	out, err := exec.Command("ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,duration", "-of", "csv=p=0:s=,", path).Output()
+	out, err := exec.Command(hosttools.Binary("ffprobe"), "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,duration", "-of", "csv=p=0:s=,", path).Output()
 	if err != nil {
 		return 0, 0, 0, fmt.Errorf("measure video with ffprobe: %w", err)
 	}
@@ -218,7 +220,7 @@ func InspectVideoDimensions(raw []byte) (width, height int, err error) {
 	if err := file.Close(); err != nil {
 		return 0, 0, fmt.Errorf("close dimensions input: %w", err)
 	}
-	output, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", path).Output()
+	output, err := exec.Command(hosttools.Binary("ffprobe"), "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", path).Output()
 	if err != nil {
 		return 0, 0, fmt.Errorf("inspect video dimensions: %w", err)
 	}
@@ -257,7 +259,7 @@ func InspectAudioTrack(raw []byte) (bool, error) {
 	if err := file.Close(); err != nil {
 		return false, err
 	}
-	out, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", path).Output()
+	out, err := exec.Command(hosttools.Binary("ffprobe"), "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", path).Output()
 	if err != nil {
 		return false, fmt.Errorf("inspect audio streams: %w", err)
 	}

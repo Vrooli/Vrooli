@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	browserclosure "github.com/vrooli/vrooli/packages/browser-closure"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -28,28 +29,27 @@ import (
 )
 
 func TestTrustedBrowserRuntimeEvidenceRequiresMatchingOfflineProvenance(t *testing.T) {
-	valid := &BrowserEvidenceRuntime{
-		BundleVersion: "br1-chromium-1169-rebrowser-playwright-core-1.52.0", BrowserVersion: "1169",
-		ClosureSHA256: strings.Repeat("a", 64), Driver: "rebrowser-playwright-core", DriverVersion: "1.52.0",
-		Source: "offline-install-receipt", Channel: "offline-transfer",
+	valid := &browserclosure.Evidence{
+		BundleVersion: "br1-chrome-159.0.8154.107-playwright-core-1.65.0", BrowserVersion: "159.0.8154.107",
+		ClosureSHA256: strings.Repeat("a", 64), Driver: "playwright-core", DriverVersion: "1.65.0", DriverSHA256: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+		Source: "verified-release", Channel: "desktop",
 	}
-	got, err := trustedBrowserRuntimeEvidence(valid)
-	if err != nil || got == nil || got.ClosureSHA256 != valid.ClosureSHA256 {
-		t.Fatalf("valid proof identity rejected: got=%#v err=%v", got, err)
+	if err := valid.Validate(); err != nil {
+		t.Fatalf("valid proof identity rejected: %v", err)
 	}
-	for name, mutate := range map[string]func(*BrowserEvidenceRuntime){
-		"missing source": func(value *BrowserEvidenceRuntime) { value.Source = "" },
-		"wrong channel":  func(value *BrowserEvidenceRuntime) { value.Channel = "online-acquisition" },
-		"bundle mismatch": func(value *BrowserEvidenceRuntime) {
-			value.BundleVersion = "br1-chromium-latest-rebrowser-playwright-core-1.52.0"
+	for name, mutate := range map[string]func(*browserclosure.Evidence){
+		"missing source": func(value *browserclosure.Evidence) { value.Source = "" },
+		"wrong channel":  func(value *browserclosure.Evidence) { value.Channel = "online-acquisition" },
+		"bundle mismatch": func(value *browserclosure.Evidence) {
+			value.BundleVersion = "br1-chrome-latest-playwright-core-1.65.0"
 		},
-		"bad digest": func(value *BrowserEvidenceRuntime) { value.ClosureSHA256 = "../host/path" },
+		"bad digest": func(value *browserclosure.Evidence) { value.ClosureSHA256 = "../host/path" },
 	} {
 		t.Run(name, func(t *testing.T) {
 			copy := *valid
 			mutate(&copy)
-			if result, err := trustedBrowserRuntimeEvidence(&copy); err == nil || result != nil {
-				t.Fatalf("invalid provenance accepted: %#v", result)
+			if err := copy.Validate(); err == nil {
+				t.Fatalf("invalid provenance accepted: %#v", copy)
 			}
 		})
 	}
@@ -223,8 +223,8 @@ func (f *retryingBrowserEvidenceProofFake) ConsumeBrowserEvidenceProof(_ context
 		return errors.New("unknown proof")
 	}
 	f.consumeCalls++
-	// Model BAS having consumed the reference while its successful response was
-	// lost. BAS's retry contract allows this exact proof/run to be consumed again.
+	// Model Device Control having consumed the reference while its successful response was
+	// lost. Device Control's retry contract allows this exact proof/run to be consumed again.
 	f.consumed = true
 	if f.consumeCalls == 1 {
 		return errors.New("simulated response loss after broker consumption")
@@ -251,7 +251,7 @@ func (f *browserEvidenceProofFake) ConsumeBrowserEvidenceProof(_ context.Context
 	return nil
 }
 
-func withBASBrowserEvidenceService(req *http.Request, runID uuid.UUID, operationErr error) *http.Request {
+func withBrokerBrowserEvidenceService(req *http.Request, runID uuid.UUID, operationErr error) *http.Request {
 	principal := coreidentity.Principal{
 		Kind: coreidentity.ActorService, Subject: orchestration.BrowserEvidenceServiceSubject,
 		Verified: true, Scopes: []string{"agent-manager:write"},
@@ -294,7 +294,7 @@ func TestAuthorizeBrowserEvidenceRequestsOnlyExactRunGrantAndWritesNoEvidence(t 
 	}
 }
 
-func TestAuthorizeBrowserEvidenceRequiresBASPrincipalAndExactGrant(t *testing.T) {
+func TestAuthorizeBrowserEvidenceRequiresDeviceControlPrincipalAndExactGrant(t *testing.T) {
 	runID := uuid.New()
 	call := func(subject string, authority error, grant string) *httptest.ResponseRecorder {
 		server := browserHandlerForTest(runID)
@@ -396,16 +396,16 @@ func TestAttestBrowserSettlementRejectsUntrustedRequestsBeforeConsume(t *testing
 				t.Fatalf("status=%d want=%d body=%s", response.Code, tc.want, response.Body.String())
 			}
 			if proof.consumed {
-				t.Fatal("refused request consumed a BAS proof")
+				t.Fatal("refused request consumed a Device Control proof")
 			}
 			if (tc.subject != browserSettlementAttestationSubject || tc.scopes[0] != browserSettlementAttestationScope || tc.grant != browserTestGrantReceipt(runID) || tc.name == "caller measurement rejected") && proof.called {
-				t.Fatal("invalid caller reached BAS proof verification")
+				t.Fatal("invalid caller reached Device Control proof verification")
 			}
 		})
 	}
 }
 
-func TestRecordBASBrowserEvidenceRequiresExactGrantAndBrokerProof(t *testing.T) {
+func TestRecordBrokerBrowserEvidenceRequiresExactGrantAndBrokerProof(t *testing.T) {
 	runID := uuid.New()
 	server := browserHandlerForTest(runID)
 	evidence := &browserEvidenceFake{}
@@ -416,12 +416,12 @@ func TestRecordBASBrowserEvidenceRequiresExactGrantAndBrokerProof(t *testing.T) 
 	}}
 	call := func(operationErr error, proof BrowserEvidenceProofVerifier) *httptest.ResponseRecorder {
 		server.browserEvidenceProof = proof
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/browser/bas-evidence/"+runID.String(), strings.NewReader(`{"proof_reference":"opaque-proof-ref"}`))
-		req = withBASBrowserEvidenceService(req, runID, operationErr)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/browser/evidence/"+runID.String(), strings.NewReader(`{"proof_reference":"opaque-proof-ref"}`))
+		req = withBrokerBrowserEvidenceService(req, runID, operationErr)
 		req.Header.Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
 		req.Header.Set(browserGrantReceiptHeader, browserTestGrantReceipt(runID))
 		response := httptest.NewRecorder()
-		server.RecordBASBrowserEvidence(response, req)
+		server.RecordBrokerBrowserEvidence(response, req)
 		return response
 	}
 	if got := call(authn.ErrNeedsApproval, &browserEvidenceProofFake{}); got.Code != http.StatusForbidden || evidence.called {
@@ -433,12 +433,12 @@ func TestRecordBASBrowserEvidenceRequiresExactGrantAndBrokerProof(t *testing.T) 
 	if got := call(nil, &browserEvidenceProofFake{err: errors.New("revoked proof")}); got.Code != http.StatusForbidden || evidence.called {
 		t.Fatalf("revoked broker proof status=%d body=%s append=%v", got.Code, got.Body.String(), evidence.called)
 	}
-	proof := &browserEvidenceProofFake{observation: BrowserEvidenceObservation{Kind: "session", SessionID: "broker-session-1", State: "closed", SessionMinutes: 2, Actions: 2, Bytes: 128, Runtime: &BrowserEvidenceRuntime{BundleVersion: "br1-chromium-1169-rebrowser-playwright-core-1.52.0", BrowserVersion: "1169", ClosureSHA256: strings.Repeat("a", 64), Driver: "rebrowser-playwright-core", DriverVersion: "1.52.0", Source: "offline-install-receipt", Channel: "offline-transfer"}}}
+	proof := &browserEvidenceProofFake{observation: BrowserEvidenceObservation{Kind: "session", SessionID: "broker-session-1", State: "closed", SessionMinutes: 2, Actions: 2, Bytes: 128, Runtime: &browserclosure.Evidence{BundleVersion: "br1-chrome-159.0.8154.107-playwright-core-1.65.0", BrowserVersion: "159.0.8154.107", ClosureSHA256: strings.Repeat("a", 64), Driver: "playwright-core", DriverVersion: "1.65.0", DriverSHA256: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", Source: "verified-release", Channel: "desktop"}}}
 	if got := call(nil, proof); got.Code != http.StatusAccepted || !evidence.called || !proof.called {
 		t.Fatalf("valid grant and broker observation status=%d body=%s append=%v proof=%v", got.Code, got.Body.String(), evidence.called, proof.called)
 	}
 	payload, ok := evidence.payload.(eventlog.BrowserSessionPayload)
-	if !ok || payload.ReportedBy != "browser-automation-studio-broker" || payload.SessionID != "broker-session-1" || payload.State != "closed" || payload.Actions != 2 || payload.Runtime == nil || payload.Runtime.BundleVersion != proof.observation.Runtime.BundleVersion || !proof.consumed {
+	if !ok || payload.ReportedBy != "device-control-broker" || payload.SessionID != "broker-session-1" || payload.State != "closed" || payload.Actions != 2 || payload.Runtime == nil || payload.Runtime.BundleVersion != proof.observation.Runtime.BundleVersion || !proof.consumed {
 		t.Fatalf("trusted payload did not come from broker observation: %#v", evidence.payload)
 	}
 }
@@ -458,7 +458,7 @@ func (f *browserSessionSettlementFake) SettleBrowserSession(_ context.Context, r
 	return f.receipt, f.err
 }
 
-func TestRecordBASBrowserEvidenceReturnsTheLPBSReceiptFromTheSettlementOwner(t *testing.T) {
+func TestRecordBrokerBrowserEvidenceReturnsTheLPBSReceiptFromTheSettlementOwner(t *testing.T) {
 	runID := uuid.New()
 	server := browserHandlerForTest(runID)
 	server.svc.BrowserEvidenceService = &browserEvidenceFake{}
@@ -467,12 +467,12 @@ func TestRecordBASBrowserEvidenceReturnsTheLPBSReceiptFromTheSettlementOwner(t *
 	settler := &browserSessionSettlementFake{receipt: BrowserSessionReceipt{ReservationID: "reservation-1", Status: "settled", Provider: "multiple", Model: "multiple", SessionMinutes: 3, Actions: 4, Bytes: 512, InferenceOperations: []BrowserInferenceReceipt{{RootOperationID: "root-1", Provider: "hosted-provider", Model: "hosted-model", PromptTokens: 10, CompletionTokens: 5}}}}
 	server.browserEvidenceProof = proof
 	server.browserSessionSettlement = settler
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/browser/bas-evidence/"+runID.String(), strings.NewReader(`{"proof_reference":"opaque-proof-ref"}`))
-	req = withBASBrowserEvidenceService(req, runID, nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/browser/evidence/"+runID.String(), strings.NewReader(`{"proof_reference":"opaque-proof-ref"}`))
+	req = withBrokerBrowserEvidenceService(req, runID, nil)
 	req.Header.Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
 	req.Header.Set(browserGrantReceiptHeader, browserTestGrantReceipt(runID))
 	response := httptest.NewRecorder()
-	server.RecordBASBrowserEvidence(response, req)
+	server.RecordBrokerBrowserEvidence(response, req)
 	if response.Code != http.StatusAccepted || !settler.called || settler.runID != runID || settler.sessionID != "broker-session-receipt" || settler.grant != browserTestGrantReceipt(runID) || settler.proof != "opaque-proof-ref" {
 		t.Fatalf("response=%d body=%s settlement=%+v", response.Code, response.Body.String(), settler)
 	}
@@ -493,7 +493,7 @@ func TestRecordBASBrowserEvidenceReturnsTheLPBSReceiptFromTheSettlementOwner(t *
 	}
 }
 
-func TestRecordBASBrowserEvidenceRetryAfterAmbiguousConsumeIsIdempotent(t *testing.T) {
+func TestRecordBrokerBrowserEvidenceRetryAfterAmbiguousConsumeIsIdempotent(t *testing.T) {
 	runID := uuid.New()
 	server := browserHandlerForTest(runID)
 	transcript := &browserTranscriptStoreFake{}
@@ -504,12 +504,12 @@ func TestRecordBASBrowserEvidenceRetryAfterAmbiguousConsumeIsIdempotent(t *testi
 	}}
 	call := func() *httptest.ResponseRecorder {
 		server.browserEvidenceProof = proof
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/browser/bas-evidence/"+runID.String(), strings.NewReader(`{"proof_reference":"opaque-proof-ref"}`))
-		req = withBASBrowserEvidenceService(req, runID, nil)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/browser/evidence/"+runID.String(), strings.NewReader(`{"proof_reference":"opaque-proof-ref"}`))
+		req = withBrokerBrowserEvidenceService(req, runID, nil)
 		req.Header.Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
 		req.Header.Set(browserGrantReceiptHeader, browserTestGrantReceipt(runID))
 		response := httptest.NewRecorder()
-		server.RecordBASBrowserEvidence(response, req)
+		server.RecordBrokerBrowserEvidence(response, req)
 		return response
 	}
 	if got := call(); got.Code != http.StatusServiceUnavailable || !strings.Contains(got.Body.String(), `"recorded":true`) {
@@ -775,7 +775,7 @@ func TestBrowserTabConsentRejectsMissingIdentityAndForeignGrant(t *testing.T) {
 	}{
 		{name: "no service identity"},
 		{name: "run agent", principal: &coreidentity.Principal{Kind: coreidentity.ActorAgent, Subject: id.String(), Verified: true, Scopes: []string{"agent-manager:write"}}},
-		{name: "wrong service", principal: &coreidentity.Principal{Kind: coreidentity.ActorService, Subject: "browser-automation-studio-agent-manager", Verified: true, Scopes: []string{BrowserTabConsentBrokerScope}}},
+		{name: "wrong service", principal: &coreidentity.Principal{Kind: coreidentity.ActorService, Subject: "device-control-agent-manager", Verified: true, Scopes: []string{BrowserTabConsentBrokerScope}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/api/v1/browser/tab-consent/issue", strings.NewReader(body))
@@ -870,7 +870,7 @@ func TestRecordBrowserEvidenceRequiresTrustedRunAndRejectsContentFields(t *testi
 	if got.Code != http.StatusBadRequest || evidence.called {
 		t.Fatalf("content field response = %d %s, called=%v", got.Code, got.Body.String(), evidence.called)
 	}
-	got = call(`{"kind":"session","session_id":"s-1","mode":"managed","permission_profile":"profile-browser-act","state":"opened","runtime":{"bundle_version":"br1-chromium-1169-rebrowser-playwright-core-1.52.0"}}`)
+	got = call(`{"kind":"session","session_id":"s-1","mode":"managed","permission_profile":"profile-browser-act","state":"opened","runtime":{"bundle_version":"br1-chrome-159.0.8154.107-playwright-core-1.65.0"}}`)
 	if got.Code != http.StatusBadRequest || evidence.called {
 		t.Fatalf("run-agent runtime identity claim response = %d %s, called=%v", got.Code, got.Body.String(), evidence.called)
 	}

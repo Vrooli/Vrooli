@@ -117,6 +117,9 @@ manual control-plane URL. mDNS is never required for off-LAN bootstrap.
 
 ### Control-plane firewall admission for machine joins
 
+See the [Add a Machine guide](../guides/add-a-machine.md) for the end-to-end
+join flow and exact copyable commands; generate one from the live endpoint with
+`vrooli-bridge readiness join-command --os unix|windows --name <node>`.
 A machine-initiated join (`bridge-node.sh` / `bridge-node.ps1`) dials the
 control plane; the node still opens no inbound ports. If the control plane's
 host firewall (for example UFW) blocks TCP 18767 before the joining machine can

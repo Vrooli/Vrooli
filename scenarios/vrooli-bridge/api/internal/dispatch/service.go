@@ -51,6 +51,11 @@ type Service interface {
 	// ReleaseDeviceLease drops the reach record for a device. Release is
 	// idempotent so a control plane can always release on teardown.
 	ReleaseDeviceLease(ctx context.Context, in ReleaseDeviceLeaseInput) (DeviceLease, error)
+
+	// GetDeviceLease answers whether a token is currently held for a device, so
+	// a node can authorize a dispatched actuation against Bridge's reach record
+	// rather than a session it holds.
+	GetDeviceLease(ctx context.Context, in GetDeviceLeaseInput) (DeviceLease, error)
 }
 
 type service struct {
@@ -380,5 +385,20 @@ func (s *service) ReleaseDeviceLease(_ context.Context, in ReleaseDeviceLeaseInp
 	}
 	s.leases.Release(deviceID, strings.TrimSpace(in.LeaseToken))
 	expires, held := s.leases.Expiry(deviceID, time.Now().UTC())
+	return DeviceLease{DeviceID: deviceID, Held: held, ExpiresAt: expires}, nil
+}
+
+// GetDeviceLease answers whether a token is currently held for a device. It is
+// the read a node uses to authorize a dispatched actuation against Bridge's
+// reach record, so the node never trusts an unverifiable assertion (D-034).
+// An empty or non-matching token, or an expired record, is reported as not held.
+func (s *service) GetDeviceLease(_ context.Context, in GetDeviceLeaseInput) (DeviceLease, error) {
+	deviceID := strings.TrimSpace(in.DeviceID)
+	if deviceID == "" {
+		return DeviceLease{}, ErrDeviceLeaseInvalid{Reason: "device_id is required"}
+	}
+	now := time.Now().UTC()
+	held := s.leases.Held(deviceID, strings.TrimSpace(in.LeaseToken), now)
+	expires, _ := s.leases.Expiry(deviceID, now)
 	return DeviceLease{DeviceID: deviceID, Held: held, ExpiresAt: expires}, nil
 }

@@ -82,7 +82,7 @@ test("DashboardPage does not report a zero count for a pending run without diff 
     onRefresh: vi.fn(),
   }));
   assert.ok(await screen.findByText(/File count unavailable/));
-  assert.equal(screen.queryByText("0 files changed"), null);
+  assert.ok(screen.queryByText("0 files changed") === null);
 });
 
 test("DashboardPage summarises health on one line that links to the Health page, with no probing", () => {
@@ -92,7 +92,7 @@ test("DashboardPage summarises health on one line that links to the Health page,
   }));
   assert.ok(screen.getByText("All systems operational"));
   assert.equal(screen.getByRole("link", { name: "Health →" }).getAttribute("href"), "/observability");
-  assert.equal(screen.queryByRole("button", { name: /probe/i }), null);
+  assert.ok(screen.queryByRole("button", { name: /probe/i }) === null);
 });
 
 test("DashboardPage counts unhealthy dependencies in the summary", () => {
@@ -112,12 +112,12 @@ test("DashboardPage distinguishes loading, unreachable, and empty activity inste
   const { rerender } = renderWithProviders(createElement(DashboardPage, { health: null, runs: [], runsLoading: true, onRefresh: retry }));
   assert.ok(screen.getByText("Checking health…"));
   assert.ok(screen.getByText(/Loading recent runs/));
-  assert.equal(screen.queryByText(/No recent Agent Manager runs/), null);
+  assert.ok(screen.queryByText(/No recent Agent Manager runs/) === null);
   rerender(createElement(DashboardPage, { health: null, healthError: "Request failed: 503", runs: [], runsError: "Request failed: 503", onRefresh: retry }));
   const activity = getErrorNotice("Recent runs", "Request failed: 503");
   assert.match(activity.textContent ?? "", /unreachable/);
   getErrorNotice("Health");
-  assert.equal(screen.queryByText(/No recent Agent Manager runs/), null);
+  assert.ok(screen.queryByText(/No recent Agent Manager runs/) === null);
   fireEvent.click(activity.querySelector("button") as Element);
   assert.equal(retry.mock.calls.length, 1);
 });
@@ -129,7 +129,7 @@ test("DashboardPage reports a degraded API that answers with its reason, not as 
     runs: [], onRefresh: vi.fn(),
   }));
   assert.match(screen.getByTestId("dashboard-health-summary").textContent ?? "", /Agent Manager is degraded\. startup degraded: workflow_accounting: context deadline exceeded/);
-  assert.equal(screen.queryByText(/unreachable/i), null);
+  assert.ok(screen.queryByText(/unreachable/i) === null);
 });
 
 test("DashboardPage lists the runs it is given as activity, titled from the run, and says how many operator sessions it leaves out", () => {

@@ -54,6 +54,7 @@ import { Display } from "./Display";
 import { BrowserBar } from "./BrowserBar";
 import { History } from "./History";
 import { Controls } from "./Controls";
+import { PortalLauncherControl } from "./PortalLauncher";
 import "./live.css";
 
 function PreviewSettings({ id, viewer }: { id: string; viewer: Viewer }) {
@@ -314,6 +315,7 @@ function Session({ surface, back }: { surface: Surface; back: string }) {
             {control.ack && mine && !recording ? " · " + t(strings.live.ackTime, { ms: control.ack.ms }) : ""}
           </small>
         </div>
+        {live && <PortalLauncherControl surface={surface} />}
         {live && (mine || eligible) && (
           <button
             className="primary"

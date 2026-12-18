@@ -71,7 +71,7 @@ def reference(root, relative, directory=False, size=0):
 def indexed_files(db, original, projects, recordings):
     project_root = original / "projects"
     folders = {}
-    results = {k: Counter() for k in ("projects", "workflows", "project_assets", "executions")}
+    results = {k: Counter() for k in ("projects", "workflows", "project_assets", "executions", "timelines")}
     for key, folder in db.execute("SELECT id, folder_path FROM projects"):
         path = Path(folder)
         if not path.is_absolute() or ".." in path.parts:
@@ -108,10 +108,35 @@ def indexed_files(db, original, projects, recordings):
             state = "unsafe"
         else:
             state = reference(recordings, Path(key, "result.json"))
-            if state == "missing" and reference(recordings, Path(key, "timeline.proto.json")) == "present":
+            # Replay prefers the full timeline. A readable summary must not
+            # mask a damaged, missing or aliased authoritative file.
+            timeline = reference(recordings, Path(key, "timeline.proto.json"))
+            results["timelines"][timeline] += 1
+            if state == "missing" and timeline == "present":
                 state = "timeline_only"
         results["executions"][state] += 1
     return results
+
+
+def active_markers(db):
+    # Migration-only indexes can predate Workbench. An upgraded store can
+    # contain both owners and a fresh installation has no historical schedules.
+    tables = {name for name, in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+    pending = "status IN ('pending','running')"
+    checks = {
+        "device_control_sessions": "state='held'",
+        "recording_sessions": "status='active'",
+        "executions": pending,
+    }
+    if "schedules" in tables:
+        checks["schedules"] = "is_active"
+    if "schedules" not in tables or any(table.startswith("workbench_") for table in tables):
+        checks.update(workbench_jobs="active", workbench_job_runs=pending,
+                      workbench_runs="finished_at IS NULL")
+    if tables.intersection({"workbench_release_checks", "workbench_release_runs"}):
+        checks["workbench_release_runs"] = "finished_at IS NULL"
+    return {table: db.execute(f"SELECT count(*) FROM {table} WHERE {condition}").fetchone()[0]
+            for table, condition in checks.items()}
 
 
 def verify(database, expected, original, projects, recordings):
@@ -125,12 +150,7 @@ def verify(database, expected, original, projects, recordings):
         for table in ("device_control_sessions", "device_control_audits", "projects", "workflows",
                       "project_assets", "executions", "recording_sessions", "timeline_entries"):
             counts[table] = db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
-        active = {}
-        for table, condition in (("device_control_sessions", "state='held'"),
-                                 ("recording_sessions", "status='active'"),
-                                 ("executions", "status IN ('pending','running')"),
-                                 ("schedules", "is_active")):
-            active[table] = db.execute(f"SELECT count(*) FROM {table} WHERE {condition}").fetchone()[0]
+        active = active_markers(db)
         refs = indexed_files(db, original, projects, recordings)
     verify_inputs(database, expected, original, projects, recordings)
     review = any(active.values()) or any(

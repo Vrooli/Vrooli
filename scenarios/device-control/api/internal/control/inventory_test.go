@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/hosttools"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
 	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
@@ -437,9 +437,15 @@ func TestUSBLinkStabilityReportsFlaps(t *testing.T) { // [REQ:DVC-P0-003]
 }
 
 func TestAndroidOnboardingNamesExactSDKRepairCommand(t *testing.T) {
-	old := execLookPath
-	t.Cleanup(func() { execLookPath = old })
-	execLookPath = func(string) (string, error) { return "", os.ErrNotExist }
+	// The android-sdk rung resolves adb through the host-tool layer now, so
+	// isolate every location it searches to prove the missing-tool guidance.
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("ANDROID_HOME", "")
+	t.Setenv("ANDROID_SDK_ROOT", "")
+	t.Setenv(hosttools.EnvToolDir, "")
+	hosttools.Invalidate()
+	t.Cleanup(hosttools.Invalidate)
 	rungs := (&Service{}).Onboarding("android")
 	for _, rung := range rungs {
 		if rung["id"] == "android-sdk" {
@@ -500,7 +506,7 @@ func TestCachedDevicesKeepsFreshDegradedIdentityWithAvailableTransport(t *testin
 		Status: "degraded", Health: "degraded",
 		HealthReason: "USB is unavailable; wireless remains connected", ObservedAt: observedAt,
 		Transports: []strategy.DeviceTransport{{
-			StrategyID: "android-adb", Name: "wireless", Health: strategy.StatusAvailable, ObservedAt: observedAt,
+			StrategyID: "android-adb", Name: "wireless", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(observedAt),
 		}},
 	})
 	got := svc.CachedDevices()
@@ -728,6 +734,34 @@ func TestAndroidOnboardingRequiresAnAuthorizedPhoneOnEitherRoute(t *testing.T) {
 			require.Equal(t, test.actionable, FirstOnboardingAction(rungs) != "")
 		})
 	}
+}
+
+func TestAndroidOnboardingSeesWirelessThroughADegradedComposition(t *testing.T) {
+	now := time.Now().UTC()
+	stale := now.Add(-time.Hour)
+	// A phone whose USB profile went stale reads "degraded" at the device level
+	// even though its wireless link is fresh and reachable. The ladder must not
+	// hide the live wireless route behind the dead wired one.
+	device := Device{
+		Transport:    "wireless",
+		Health:       "degraded",
+		HealthReason: "usb transport is stale; wireless transport is available",
+		Transports: []strategy.DeviceTransport{
+			{Name: "usb", StrategyID: "android-adb", Health: strategy.StatusAvailable, ObservedAt: &stale},
+			{Name: "wireless", StrategyID: "android-adb", Health: strategy.StatusAvailable, ObservedAt: &now},
+		},
+	}
+	rungs := (&Service{}).Onboarding("android")
+	applyAndroidOnboardingProbe(rungs, []Device{device}, usbBusInspection{Status: usbBusCannotInspect})
+	byID := map[string]map[string]string{}
+	for _, rung := range rungs {
+		byID[rung["id"]] = rung
+	}
+	byID["android-sdk"]["status"] = strategy.StatusAvailable
+	require.Equal(t, strategy.StatusAvailable, byID["wireless-adb"]["status"])
+	// A stale USB profile must not resurrect a dead wired route.
+	require.NotEqual(t, strategy.StatusAvailable, byID["usb-debugging"]["status"])
+	require.Empty(t, FirstOnboardingAction(rungs))
 }
 
 func TestGoogleTVOnboardingRequiresRealSightingsAndAllowsCastAlone(t *testing.T) {

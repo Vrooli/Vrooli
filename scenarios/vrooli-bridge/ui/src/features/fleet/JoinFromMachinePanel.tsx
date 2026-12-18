@@ -7,11 +7,22 @@ import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { useBridgeReadinessQuery } from "./queries";
+import type { TFunction } from "i18next";
+import { useBridgeJoinCommandsQuery, useBridgeReadinessQuery } from "./queries";
 import { FirewallAdmissionActions } from "./FirewallAdmissionActions";
-import { buildJoinCommand, DEFAULT_INSTALL_BASE } from "./commands";
 
-export { buildJoinCommand, DEFAULT_INSTALL_BASE };
+function profileLabel(name: string, t: TFunction): string {
+  switch (name) {
+    case "minimal":
+      return t(strings.fleet.join.profileMinimal);
+    case "production":
+      return t(strings.fleet.join.profileProduction);
+    case "development":
+      return t(strings.fleet.join.profileDevelopment);
+    default:
+      return name;
+  }
+}
 
 /**
  * Machine-initiated join surface. Unlike the SSH onboarding wizard, this asks
@@ -25,13 +36,18 @@ export function JoinFromMachinePanel({ embedded = false }: { embedded?: boolean 
   const [controlPlaneUrl, setControlPlaneUrl] = useState("");
   const [urlTouched, setUrlTouched] = useState(false);
   const [nodeName, setNodeName] = useState("");
-  const [profile, setProfile] = useState<"minimal" | "production" | "development">("minimal");
+  const [profile, setProfile] = useState("minimal");
   const [copied, setCopied] = useState(false);
   const [firewallIP, setFirewallIP] = useState("");
   const [firewallTouched, setFirewallTouched] = useState(false);
 
   const pendingJoin = readiness.data?.pending_join;
   const firewall = readiness.data?.firewall;
+  const profiles = readiness.data?.profiles ?? [];
+  const selectedProfile = profiles.find((candidate) => candidate.name === profile);
+  const profileOptions = profiles.length > 0
+    ? profiles.map((candidate) => ({ value: candidate.name, label: String(profileLabel(candidate.name, t)) }))
+    : [{ value: profile, label: profile }];
 
   useEffect(() => {
     if (!urlTouched && readiness.data?.endpoint) setControlPlaneUrl(readiness.data.endpoint);
@@ -41,14 +57,16 @@ export function JoinFromMachinePanel({ embedded = false }: { embedded?: boolean 
     if (!firewallTouched) setFirewallIP(pendingJoin?.source_ip ?? "");
   }, [firewallTouched, pendingJoin?.source_ip]);
 
-  const command = buildJoinCommand(
-    target,
-    controlPlaneUrl,
-    nodeName,
-    readiness.data?.install_base_url ?? DEFAULT_INSTALL_BASE,
+  const controlPlaneReady = controlPlaneUrl.trim().length > 0;
+  const rendered = useBridgeJoinCommandsQuery({
+    endpoint: controlPlaneUrl,
+    name: nodeName,
     profile,
-  );
+    installBase: readiness.data?.install_base_url,
+  });
+  const command = rendered.data?.commands?.[target] ?? "";
   const copyCommand = () => {
+    if (!controlPlaneReady || !command) return;
     const clipboard = navigator.clipboard as Clipboard | undefined;
     if (!clipboard) return;
     void clipboard.writeText(command).then(() => {
@@ -105,14 +123,12 @@ export function JoinFromMachinePanel({ embedded = false }: { embedded?: boolean 
           data-testid={selectors.fleet.join.profile}
           className="h-9 rounded-control border border-app-border bg-app-background px-2 text-sm text-app-foreground"
           value={profile}
-          onValueChange={(value) => setProfile(value === "production" ? "production" : value === "development" ? "development" : "minimal")}
-          options={[
-            { value: "minimal", label: String(t(strings.fleet.join.profileMinimal)) },
-            { value: "production", label: String(t(strings.fleet.join.profileProduction)) },
-            { value: "development", label: String(t(strings.fleet.join.profileDevelopment)) },
-          ]}
+          onValueChange={setProfile}
+          options={profileOptions}
         />
-        <p className="text-[0.65rem] text-app-muted-foreground">{t(strings.fleet.join.profileHelp)}</p>
+        <p className="text-[0.65rem] text-app-muted-foreground">
+          {selectedProfile?.description ?? t(strings.fleet.join.profileHelp)}
+        </p>
       </div>
 
       <div className="mt-3 flex min-w-0 flex-col gap-1">
@@ -135,17 +151,28 @@ export function JoinFromMachinePanel({ embedded = false }: { embedded?: boolean 
       <div className="mt-3 flex flex-col gap-2 rounded-panel border border-app-border bg-app-background p-3">
         <p className="text-xs font-medium text-app-foreground">{t(strings.fleet.join.commandLabel)}</p>
         <div className="flex flex-wrap items-start gap-2">
-          <pre
-            data-testid={selectors.fleet.join.command}
-            className="min-w-0 flex-1 overflow-x-auto whitespace-pre-wrap break-words rounded-control bg-app-surface p-2 font-mono text-[0.7rem] text-app-foreground"
-          >
-            {command}
-          </pre>
+          {controlPlaneReady ? (
+            <pre
+              data-testid={selectors.fleet.join.command}
+              className="min-w-0 flex-1 overflow-x-auto whitespace-pre-wrap break-words rounded-control bg-app-surface p-2 font-mono text-[0.7rem] text-app-foreground"
+            >
+              {command}
+            </pre>
+          ) : (
+            <p
+              data-testid={selectors.fleet.join.endpointRequired}
+              role="status"
+              className="min-w-0 flex-1 rounded-control border border-app-warning/40 bg-app-warning/10 p-2 text-xs text-app-foreground"
+            >
+              {t(strings.fleet.join.endpointRequired)}
+            </p>
+          )}
           <Button
             type="button"
             size="sm"
             variant="secondary"
             data-testid={selectors.fleet.join.copy}
+            disabled={!controlPlaneReady || !command}
             onClick={copyCommand}
           >
             <Copy aria-hidden="true" className="mr-1 h-3.5 w-3.5" />

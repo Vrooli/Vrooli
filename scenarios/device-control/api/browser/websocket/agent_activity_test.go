@@ -19,14 +19,14 @@ func TestAgentPresentationRequiresOriginalObserverAndAgentTurn(t *testing.T) {
 		_, cookie, err := h.IssueSessionStreamCookieRole(id, "owner", "lease", "observe", time.Now().Add(time.Minute))
 		require.NoError(t, err)
 		viewer := &Client{
-			Hub: h, Send: make(chan any, 4), RecordingFrames: true, RecordingSessionID: &id,
+			Hub: h, outbound: newOutboundQueue(4), RecordingFrames: true, RecordingSessionID: &id,
 			RecordingGrantSessionID: id, RecordingGrantExecutionID: "owner", RecordingGrantRole: "observe",
 			recordingGrantHash: sha256.Sum256([]byte(cookie)),
 		}
 		testAddHubClient(h, viewer)
 		return viewer, cookie
 	}
-	stale := &Client{Hub: h, Send: make(chan any, 1), RecordingFrames: true, RecordingSessionID: &id, RecordingGrantRole: "observe"}
+	stale := &Client{Hub: h, outbound: newOutboundQueue(1), RecordingFrames: true, RecordingSessionID: &id, RecordingGrantRole: "observe"}
 	testAddHubClient(h, stale)
 	require.Nil(t, h.AgentPresentation(id, "owner", "lease"))
 	first, cookie := observe()
@@ -37,36 +37,36 @@ func TestAgentPresentationRequiresOriginalObserverAndAgentTurn(t *testing.T) {
 	require.NotNil(t, emit)
 	late, _ := observe()
 	emit(surfaceactivity.Event{Kind: "untrusted"})
-	require.Empty(t, first.Send)
+	require.Empty(t, first.outbound.ready)
 	event := surfaceactivity.Event{Kind: surfaceactivity.Click, At: &surfaceactivity.Point{X: 7, Y: 14}}
 	emit(event)
-	require.Len(t, first.Send, 1)
-	require.Equal(t, map[string]any{"type": "agent_activity", "session_id": id, "activity": event}, <-first.Send)
-	require.Empty(t, late.Send)
-	require.Empty(t, stale.Send)
+	require.Len(t, first.outbound.ready, 1)
+	require.Equal(t, map[string]any{"type": "agent_activity", "session_id": id, "activity": event}, waitForMessage(t, first))
+	require.Empty(t, late.outbound.ready)
+	require.Empty(t, stale.outbound.ready)
 
 	beforeExpiry := h.AgentPresentation(id, "owner", "lease")
 	h.ExpireTabPreview(id, cookie)
-	require.Len(t, first.Send, 1)
-	require.Equal(t, revocationNotice(id), <-first.Send)
+	require.Len(t, first.outbound.ready, 1)
+	require.Equal(t, revocationNotice(id), waitForMessage(t, first))
 	beforeExpiry(event)
-	require.Empty(t, first.Send)
-	require.Len(t, late.Send, 1)
-	<-late.Send
+	require.Empty(t, first.outbound.ready)
+	require.Len(t, late.outbound.ready, 1)
+	waitForMessage(t, late)
 
 	_, control, err := h.IssueSessionStreamCookieRole(id, "owner", "lease", "control", time.Now().Add(time.Minute))
 	require.NoError(t, err)
 	require.Nil(t, h.AgentPresentation(id, "owner", "lease"))
-	require.Len(t, late.Send, 1)
-	require.Equal(t, map[string]any{"type": "agent_activity", "session_id": id, "activity": surfaceactivity.Event{Kind: surfaceactivity.Clear}}, <-late.Send)
+	require.Len(t, late.outbound.ready, 1)
+	require.Equal(t, map[string]any{"type": "agent_activity", "session_id": id, "activity": surfaceactivity.Event{Kind: surfaceactivity.Clear}}, waitForMessage(t, late))
 	beforeExpiry(event)
-	require.Empty(t, late.Send)
+	require.Empty(t, late.outbound.ready)
 	h.ExpireTabPreview(id, control)
 	beforeExpiry(event)
-	require.Empty(t, late.Send, "a previous turn must stay retired after handback")
-	require.Empty(t, stale.Send)
+	require.Empty(t, late.outbound.ready, "a previous turn must stay retired after handback")
+	require.Empty(t, stale.outbound.ready)
 	resumed := h.AgentPresentation(id, "owner", "lease")
 	require.NotNil(t, resumed)
 	resumed(event)
-	require.Len(t, late.Send, 1)
+	require.Len(t, late.outbound.ready, 1)
 }

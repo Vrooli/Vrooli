@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TasksPage } from "./TasksPage";
@@ -9,7 +9,7 @@ import { makeTask } from "../test-utils/fixtures/tasks";
 import { answerConfirmDialog, waitForConfirmDialogClosed } from "../test-utils/feedback";
 
 vi.mock("../components/TaskDetail", () => ({
-  TaskDetail: ({ task, onRun, onEdit, onCancel, onDelete }: Record<string, (...args: unknown[]) => void> & { task: { title: string } }) => createElement("section", {},
+  TaskDetail: ({ task, onRun, onEdit, onCancel, onDelete }: Record<string, (...args: unknown[]) => void> & { task: { title: string } }) => createElement("section", { "aria-label": "Selected task" },
     createElement("h2", {}, task.title),
     createElement("button", { onClick: () => onRun(task) }, "Start selected task"),
     createElement("button", { onClick: () => onEdit(task) }, "Edit selected task"),
@@ -40,7 +40,7 @@ describe("TasksPage", () => {
       { initialEntries: ["/tasks?taskId=task-2"] },
     );
 
-    expect(screen.getByRole("heading", { name: "Deep-linked task" })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Selected task" })).getByRole("heading", { name: "Deep-linked task" })).toBeInTheDocument();
   });
 
   it("creates a task from the operator form with its declared scope and project root", async () => {
@@ -56,13 +56,13 @@ describe("TasksPage", () => {
     fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Capture useful evidence" } });
     fireEvent.change(screen.getByLabelText("Scope Path *"), { target: { value: "scenarios/agent-manager" } });
     fireEvent.change(screen.getByLabelText("Project Root"), { target: { value: "/workspace/vrooli" } });
-    fireEvent.click(screen.getAllByRole("button", { name: "Create Task" })[1]!);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Create Task" }));
 
     await waitFor(() => expect(createTask).toHaveBeenCalledWith(expect.objectContaining({
       title: "Investigate tool failures", description: "Capture useful evidence",
       scopePath: "scenarios/agent-manager", projectRoot: "/workspace/vrooli",
     })));
-    expect(screen.queryByRole("heading", { name: "Create New Task" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Create New Task" })).not.toBeInTheDocument());
   });
 
   it("starts a selected task with the chosen profile and an existing sandbox", async () => {
@@ -354,6 +354,7 @@ describe("TasksPage", () => {
     await user.click(screen.getByRole("button", { name: "Create Task" }));
     await user.type(screen.getByLabelText("Title *"), "Discard this draft");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Create Task" }));
     expect(screen.getByLabelText("Title *")).toHaveValue("");
     expect(screen.getByLabelText("Scope Path *")).toHaveValue(".");
@@ -391,7 +392,7 @@ describe("TasksPage", () => {
     await waitFor(() => expect(deleteDialog).toHaveTextContent("delete unavailable"));
     await answerConfirmDialog(user, "Delete task?", "Cancel");
     await waitForConfirmDialogClosed();
-    expect(screen.getByRole("heading", { name: "Mutable task" })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Selected task" })).getByRole("heading", { name: "Mutable task" })).toBeInTheDocument();
   });
 
   it("uses safe numeric defaults when a new profile form is cleared before submission", async () => {

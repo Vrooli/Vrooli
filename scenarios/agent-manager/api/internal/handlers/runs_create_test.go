@@ -287,7 +287,7 @@ func TestCreateRun_Success(t *testing.T) {
 }
 
 func TestCreateRunUsesSavedBrowserCapabilityAndMintsGrantPerRun(t *testing.T) {
-	_, router := setupTestHandlerWithRunner(t, runner.NewMockRunner(domain.RunnerTypeCodex))
+	_, router, repos, _ := setupTestHandlerWithRunnerAndRepos(t, runner.NewMockRunner(domain.RunnerTypeCodex))
 	capabilityJSON := `{"enabled":true,"mode":"managed","candidates":[{"harness":"codex","resourceRole":"browser.session"}],"permissions":{"profileId":"portal/browser-task","level":"act","allowedOrigins":["http://127.0.0.1:24965"],"view":true,"control":true},"budget":{"sessionMinutes":10,"actions":100,"bytes":4194304,"inferenceTokens":0}}`
 	profileBody := encodeProtoJSON(t, &apipb.CreateProfileRequest{Profile: &pb.AgentProfile{
 		Name: "Portal browser task", ProfileKey: "portal/browser-task", RoleRef: "browser.agent",
@@ -345,7 +345,15 @@ func TestCreateRunUsesSavedBrowserCapabilityAndMintsGrantPerRun(t *testing.T) {
 	if !ok || len(origins) != 1 || origins[0] != "http://127.0.0.1:24965" {
 		t.Fatalf("resolved allowed origins = %v", permissions["allowedOrigins"])
 	}
-	if receipt, ok := resolved["grantReceipt"].(string); !ok || !strings.HasPrefix(receipt, "browser-grant:") {
+	if _, ok := resolved["grantReceipt"]; ok {
+		t.Fatal("run response disclosed the executor grant")
+	}
+	stored, err := repos.Runs.Get(t.Context(), uuid.MustParse(runResult.GetRun().GetId()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.ResolvedConfig == nil || stored.ResolvedConfig.Features.BrowserCapability == nil ||
+		!strings.HasPrefix(stored.ResolvedConfig.Features.BrowserCapability.GrantReceipt, "browser-grant:") {
 		t.Fatal("Agent Manager did not mint the browser grant for the run")
 	}
 }

@@ -123,7 +123,6 @@ func TestHTTPServerCleanupPersistsRecoveryAndReconcilesExactLease(t *testing.T) 
 	dbPath := filepath.Join(t.TempDir(), "http-cleanup.db")
 	artifactRoot := t.TempDir()
 
-
 	open := func() (*database.DB, database.Repository) {
 		db, err := browserdbtest.Open(dbPath, log)
 		if err != nil {
@@ -354,7 +353,6 @@ func TestRunAPICleanupDeadlineRecoversSQLiteOwnerAndPreservesNewLease(t *testing
 	log.SetOutput(io.Discard)
 	dbPath := filepath.Join(t.TempDir(), "cleanup-restart.db")
 	artifactRoot := t.TempDir()
-
 
 	open := func() (*database.DB, database.Repository) {
 		db, err := browserdbtest.Open(dbPath, log)

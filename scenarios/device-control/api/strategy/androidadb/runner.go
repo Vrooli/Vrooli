@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/hosttools"
 )
 
 type Runner interface {
@@ -99,13 +101,20 @@ func NewIsolatedGuest(serverPort, home, serial string) *Adapter {
 }
 
 func (r commandRunner) command(ctx context.Context, name string, args ...string) *exec.Cmd {
+	// A packaged desktop build ships its own toolchain. Resolve from the app's
+	// host tools first so a television or phone works without the operator
+	// installing an SDK; fall back to PATH inside the resolver.
+	binary := name
+	if resolved := hosttools.Resolve(name); resolved.Available {
+		binary = resolved.Path
+	}
 	if r.guest == nil {
-		return exec.CommandContext(ctx, name, args...)
+		return exec.CommandContext(ctx, binary, args...)
 	}
 	if name == "adb" {
 		args = append([]string{"-H", "127.0.0.1", "-P", r.guest.port}, args...)
 	}
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := exec.CommandContext(ctx, binary, args...)
 	// A late command must fail before exec once the SDK retires this guest.
 	cmd.Dir = r.guest.home
 	cmd.Env = []string{"HOME=" + r.guest.home, "TMPDIR=" + r.guest.home, "PATH=" + os.Getenv("PATH"), "LANG=C.UTF-8"}

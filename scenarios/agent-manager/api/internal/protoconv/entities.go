@@ -254,7 +254,11 @@ func FeatureFlagsToProto(f domain.FeatureFlags) *pb.FeatureFlags {
 	}
 	encoded := ""
 	if f.BrowserCapability != nil {
-		if data, err := json.Marshal(f.BrowserCapability); err == nil {
+		// The executor and verified browser context endpoint deliver grant receipts.
+		// Generic run and profile reads only describe what the browser can do.
+		capability := *f.BrowserCapability
+		capability.GrantReceipt = ""
+		if data, err := json.Marshal(capability); err == nil {
 			encoded = string(data)
 		}
 	}

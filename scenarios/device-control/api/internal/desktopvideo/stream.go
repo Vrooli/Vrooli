@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"sync"
 	"time"
+
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/hosttools"
 )
 
 // VP8Encoder owns one bounded ffmpeg process. Frames are independently
@@ -95,7 +97,7 @@ func (e *VP8Encoder) EncodeRGBA(ctx context.Context, width, height int, frame []
 
 func (e *VP8Encoder) start(width, height int) error {
 	args := []string{"-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pixel_format", "rgba", "-video_size", fmt.Sprintf("%dx%d", width, height), "-framerate", "30", "-i", "pipe:0", "-an", "-vf", "format=yuv420p", "-c:v", "libvpx", "-deadline", "realtime", "-cpu-used", "8", "-lag-in-frames", "0", "-g", "1", "-threads", "4", "-flush_packets", "1", "-f", "ivf", "pipe:1"}
-	cmd := exec.Command("ffmpeg", args...)
+	cmd := exec.Command(hosttools.Binary("ffmpeg"), args...)
 	cmd.Stderr = io.Discard
 	input, err := cmd.StdinPipe()
 	if err != nil {

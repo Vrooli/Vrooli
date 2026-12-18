@@ -55,6 +55,10 @@ func (f *fakeDispatch) ReleaseDeviceLease(_ context.Context, in dispatch.Release
 	return dispatch.DeviceLease{DeviceID: in.DeviceID}, nil
 }
 
+func (f *fakeDispatch) GetDeviceLease(_ context.Context, in dispatch.GetDeviceLeaseInput) (dispatch.DeviceLease, error) {
+	return dispatch.DeviceLease{DeviceID: in.DeviceID, Held: in.LeaseToken != ""}, nil
+}
+
 // [REQ:BRG-P0-004] DispatchJob is owner-gated: no identity → Unauthenticated.
 func TestDispatchHandler_RequiresOwner(t *testing.T) {
 	h := NewConnectHandler(Deps{Service: &fakeDispatch{}})

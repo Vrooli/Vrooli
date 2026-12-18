@@ -392,6 +392,37 @@ func TestHoldDeviceLease_RequiresDeviceAndToken(t *testing.T) {
 	require.ErrorAs(t, err, &invalid)
 }
 
+// GetDeviceLease is the read a node uses to authorize a dispatched actuation
+// against Bridge's reach record (D-034): it reports held only for the exact
+// token currently held, and not for a wrong token or after release.
+func TestGetDeviceLease_ReportsHeldThenRevoked(t *testing.T) {
+	store := dispatch.NewMemoryDeviceLeaseStore()
+	svc := dispatch.NewService(&mocks.FakeNodeReader{}, &mocks.FakePresence{}, &mocks.FakeRunController{}, &mocks.FakeAuditSink{}, &mocks.FakeJobPusher{}, dispatch.WithDeviceLeaseStore(store))
+
+	if _, err := svc.GetDeviceLease(context.Background(), dispatch.GetDeviceLeaseInput{}); err == nil {
+		t.Fatal("an empty device_id must be refused")
+	}
+	pre, err := svc.GetDeviceLease(context.Background(), dispatch.GetDeviceLeaseInput{DeviceID: "phone-1", LeaseToken: "lease-1"})
+	require.NoError(t, err)
+	require.False(t, pre.Held, "nothing is held before a hold")
+
+	if _, err := svc.HoldDeviceLease(context.Background(), dispatch.HoldDeviceLeaseInput{DeviceID: "phone-1", LeaseToken: "lease-1", TTLSeconds: 60}); err != nil {
+		t.Fatalf("hold: %v", err)
+	}
+	held, err := svc.GetDeviceLease(context.Background(), dispatch.GetDeviceLeaseInput{DeviceID: "phone-1", LeaseToken: "lease-1"})
+	require.NoError(t, err)
+	require.True(t, held.Held)
+
+	wrong, err := svc.GetDeviceLease(context.Background(), dispatch.GetDeviceLeaseInput{DeviceID: "phone-1", LeaseToken: "other"})
+	require.NoError(t, err)
+	require.False(t, wrong.Held, "a wrong token is not held")
+
+	_, _ = svc.ReleaseDeviceLease(context.Background(), dispatch.ReleaseDeviceLeaseInput{DeviceID: "phone-1", LeaseToken: "lease-1"})
+	revoked, err := svc.GetDeviceLease(context.Background(), dispatch.GetDeviceLeaseInput{DeviceID: "phone-1", LeaseToken: "lease-1"})
+	require.NoError(t, err)
+	require.False(t, revoked.Held, "a released token is no longer held")
+}
+
 // A screenshot dispatch carries the manifest-declared output, so the node
 // appends the --out path and uploads the produced PNG under the run.
 func TestDispatch_DeviceScreenshotCarriesDeclaredOutput(t *testing.T) {

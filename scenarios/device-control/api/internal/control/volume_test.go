@@ -26,7 +26,7 @@ func (f *volumeCastFixture) Describe(context.Context) (strategy.Declaration, err
 func (f *volumeCastFixture) ReadState(context.Context) (strategy.DeviceState, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return strategy.DeviceState{Properties: map[string]strategy.PropertyValue{"volume": {Value: f.value, Status: strategy.StatusAvailable, SourceTransport: f.ID(), StateDomain: "receiver_volume", ObservedAt: time.Now().UTC(), Confidence: .75}}}, nil
+	return strategy.DeviceState{Properties: map[string]strategy.PropertyValue{"volume": {Value: f.value, Status: strategy.StatusAvailable, SourceTransport: f.ID(), StateDomain: "receiver_volume", ObservedAt: strategy.TimePtr(time.Now().UTC()), Confidence: .75}}}, nil
 }
 
 func (f *volumeCastFixture) GetProperty(ctx context.Context, name string) (any, error) {
@@ -182,7 +182,7 @@ func TestParseVolumeIntentRejectsAmbiguousPercentAndOutOfRange(t *testing.T) {
 func TestPlanVolumeUsesRemoteForRelativeAndCastForState(t *testing.T) {
 	zero, one := 0.0, 1.0
 	state := strategy.DeviceState{Properties: map[string]strategy.PropertyValue{
-		"volume": {Value: 0.42, Status: strategy.StatusAvailable, SourceTransport: "cast", StateDomain: "receiver_volume", ObservedAt: time.Now().UTC(), Confidence: 0.75},
+		"volume": {Value: 0.42, Status: strategy.StatusAvailable, SourceTransport: "cast", StateDomain: "receiver_volume", ObservedAt: strategy.TimePtr(time.Now().UTC()), Confidence: 0.75},
 	}}
 	intent := VolumeIntent{Kind: "relative", ChangeKind: "fraction_of_current", Value: -0.5, Direction: "down", Repeat: 5, Target: "physical_output"}
 	record := devicedomain.Record{ID: "tv", Kind: "physical", Transports: []strategy.DeviceTransport{
@@ -221,7 +221,7 @@ func TestStaleRouteGapTransportCannotBeSelectedForVolumeAction(t *testing.T) {
 func TestPlanVolumeUsesMasterSetterForObservedArcEarcOutput(t *testing.T) {
 	zero, one := 0.0, 1.0
 	state := strategy.DeviceState{Properties: map[string]strategy.PropertyValue{
-		"volume": {Value: 0.08, Status: strategy.StatusAvailable, Reason: "Android TV Remote volume source: arc-earc-amplifier", SourceTransport: "android-tv-remote", StateDomain: "physical_output", ObservedAt: time.Now().UTC(), Confidence: 0.8},
+		"volume": {Value: 0.08, Status: strategy.StatusAvailable, Reason: "Android TV Remote volume source: arc-earc-amplifier", SourceTransport: "android-tv-remote", StateDomain: "physical_output", ObservedAt: strategy.TimePtr(time.Now().UTC()), Confidence: 0.8},
 	}}
 	intent := VolumeIntent{Kind: "relative", ChangeKind: "fraction_of_current", Value: -0.5, Direction: "down", Repeat: 5, Target: "physical_output"}
 	record := devicedomain.Record{ID: "tv", Kind: "physical", Transports: []strategy.DeviceTransport{
@@ -477,8 +477,8 @@ func TestExecuteVolumeRefusesStaleSelectedTransportBeforeActuation(t *testing.T)
 	now := time.Now().UTC()
 	stale := now.Add(-currentRouteObservationMaxAge - time.Second)
 	svc.devices.Upsert(devicedomain.Record{ID: "tv", Name: "Living TV", Kind: "physical", StrategyID: "google-cast", Transport: "cast", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Transports: []strategy.DeviceTransport{
-		{StrategyID: "google-cast", Name: "cast", Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapProperty: {Name: strategy.CapProperty, Status: strategy.StatusAvailable}}},
-		{StrategyID: "android-tv-remote", Name: "remote", Role: "relative-key-actuation", Operations: []string{"volume-up", "volume-down", "mute"}, Health: strategy.StatusAvailable, ObservedAt: stale, Capabilities: map[string]strategy.Capability{strategy.CapMedia: {Name: strategy.CapMedia, Status: strategy.StatusAvailable}}},
+		{StrategyID: "google-cast", Name: "cast", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now), Capabilities: map[string]strategy.Capability{strategy.CapProperty: {Name: strategy.CapProperty, Status: strategy.StatusAvailable}}},
+		{StrategyID: "android-tv-remote", Name: "remote", Role: "relative-key-actuation", Operations: []string{"volume-up", "volume-down", "mute"}, Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(stale), Capabilities: map[string]strategy.Capability{strategy.CapMedia: {Name: strategy.CapMedia, Status: strategy.StatusAvailable}}},
 	}})
 
 	_, err := svc.ExecuteVolume(context.Background(), VolumeRequest{Device: "tv", Actor: "test", Goal: "down", OperationID: "op-stale"})

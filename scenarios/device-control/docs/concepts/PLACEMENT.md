@@ -5,9 +5,10 @@ data-driven answer to *which machine, and what would it take to run it there?*
 It replaces the old habit of hard-coding a host operating-system list and
 letting a constant decide what an adapter could do.
 
-The [decision](../internal/DECISIONS.md) is D-031. The resolution is a pure
-function in [`api/internal/placement`](../../api/internal/placement); the
-control plane only gathers the facts.
+The [decision](../internal/DECISIONS.md) is D-031. The model — kinds, catalogue,
+probe, machine profile and resolver — is the single canonical package
+[`packages/platform-go/substrate`](../../../../packages/platform-go/substrate);
+the control plane only gathers the facts.
 
 ## The model
 
@@ -57,6 +58,15 @@ carry. Adding a substrate is a row, not a branch.
 Preference order is the declared catalogue order: when several substrates
 satisfy one requirement, the more native one is offered first.
 
+Two columns of that table are load-bearing, not documentation. `Resolve` reads
+`Hosts`: a node that reports a substrate its operating system cannot host is not
+a candidate, so the catalogue — not a caller — decides portability. The
+`Inevitable` flag marks the substrates an operating system provides without a
+probe (`host-native` everywhere, `macos-host` on macOS); a fleet node's per-OS
+substrate set is derived from this table by `placement.InevitableFor` rather
+than a second switch. Every other substrate still needs a live probe (D-002), so
+an unproven hypervisor or compatibility layer is never inferred from the OS name.
+
 ## Two invariants
 
 - **No implicit substitution.** The resolver never returns a machine the caller
@@ -97,7 +107,12 @@ are added by a probe rather than assumed.
 ## Observing it
 
 `GET /api/v1/strategies` returns each strategy's `substrates` and a `placement`
-verdict (`status`, ordered `candidates`, `gap`). The inventory is:
+verdict (`status`, ordered `candidates`, `gap`), and beside them three things
+that make "what can this host do?" a single query rather than a code reading:
+`substrate_catalogue` (the whole table above), `local_node` (this machine's
+operating system and the substrates it offers), and `host_tools` (each external
+binary a transport shells out to, with its `name`, `path`, `source` and, when
+missing, a next action). The inventory is:
 
 - the local host, probed for the substrates it actually provides;
 - the trusted fleet read from Bridge (`NodeRegistryService.ListNodes`). Each
@@ -111,7 +126,11 @@ verdict (`status`, ordered `candidates`, `gap`). The inventory is:
 ```
 
 `Service.PlacementFor` is the only seam: a different fleet source can replace
-Bridge without touching resolution. `device-control fleet nodes` (or
+Bridge without touching resolution. `device-control strategy placement [id]`
+projects the strategy list into a per-strategy plan (candidate
+`node/substrate/transport/evidence` rows, any gap, this host's substrates and
+its host-tool readiness), which is the fastest way to answer "can this machine
+run that, and if not why". `device-control fleet nodes` (or
 `GET /api/v1/fleet/nodes`) lists the same inventory, `device-control fleet
 devices` aggregates every node's device inventory, and `device-control fleet
 dispatch` runs a typed verb on a node (see below).
@@ -164,19 +183,63 @@ host with no Bridge dispatch configured falls back to the local path.
 
 ## What is not done yet
 
-*Substrate probes.* The local host and the node agent probe the substrates they
-can prove through the shared `hostruntime` package: `host-native`, plus
-`macos-host` on macOS, `linux-kvm` / `android-container` / `wine` on Linux, and
-`windows-whpx` on Windows (via `WHvGetCapability`). The probe is a presence
-check, not an inference from the OS name, so `windows-whpx` is reported only when
-the Windows Hypervisor Platform is actually present.
+*Substrate probes and the machine profile.* The local host and the node agent
+probe the substrates they can prove through the shared `substrate` package:
+`host-native`, plus `macos-host` on macOS, `linux-kvm` / `android-container` /
+`wine` on Linux, and `windows-whpx` on Windows (via `WHvGetCapability`). The
+probe is a presence check, not an inference from the OS name, so `windows-whpx`
+is reported only when the Windows Hypervisor Platform is actually present.
 
-- The Android isolated guest still gates on the virtualization provider's own
-  `android_kvm_unavailable` reason rather than declaring `linux-kvm` /
-  `windows-whpx` for placement to resolve. That guest path belongs to
-  `resource-android-sdk`; device-control projects the provider's reason, so a
-  substrate-declared guest path is the provider's change to make.
+The same package exposes the **machine profile** (architecture, cores, memory,
+hypervisors, GPU) and a pure `PlanLaunch` that turns it into a guest launch
+decision, so a guest runtime derives acceleration, GPU and resource flags from
+the machine instead of a constant. `resource-android-sdk` consumes it;
+`ANDROID_EMULATOR_ACCEL`, `ANDROID_EMULATOR_GPU`, `ANDROID_EMULATOR_CORES` and
+`ANDROID_EMULATOR_MEMORY_MB` override any derived field.
+
+An operator or agent reads and checks the same facts with `vrooli-substrate`
+(`report` / `catalogue` / `probe` / `machine` / `check` / `doctor` /
+`providers` / `plan <kind>`), with `device-control substrate report|doctor`, or
+over `GET /api/v1/substrates` and `GET /api/v1/substrates/doctor`. `check` fails
+closed on an inconsistent catalogue; `doctor` names the exact remedy for every
+gap; `plan` shows the launch decision for a guest kind before anything boots.
+
+A guest runtime is a substrate **Provider** (`substrate.Provider`): a typed seam
+that realizes one substrate kind and returns a `Guest` with a `Close` and a
+`Done` channel. Device Control's `internal/androidguest` is the first
+implementation; it drives `resource-android-sdk` behind the interface, so the
+control plane never names the process and a second backend for the same
+substrate drops in without touching it.
+
+- The Android isolated guest runs through that provider, and its **host
+  requirement is the shared substrate model's decision**, not an operating-system
+  switch: the resource asks `substrate.GuestOnHost()`, so a Windows host with
+  WHPX reports `android_whpx_unavailable` rather than a generic refusal, and a
+  host that offers the substrate but lacks the runtime reports
+  `android_guest_runtime_unimplemented`. The guest is **placement-planned**:
+  `Service.GuestPlacement` (and `GET /api/v1/substrates/guest`) resolve the guest
+  substrate requirement against the fleet and report a local candidate, a remote
+  node with its consent step, or an explicit gap. The machine-derived **launch
+  plan** travels with the boot: the resource reports it in its receipt, the
+  provider carries it on the `Guest`, and `GET /api/v1/substrates/guest` returns
+  the `local_plan` a local guest would use. What remains: dispatch that plan to a
+  remote node (a guest is long-lived, so it needs a session lane rather than a
+  one-shot job), and implement the **Windows WHPX** / macOS **HVF** guest
+  runtimes (only Linux is implemented today).
 - Actuation and flow still run in-process against a remote device. Routing an
   input is gated on a node-lease contract: the node's `device actuate` requires a
   lease valid on the node, so the control plane must establish a node-side lease
   first (see [D-034](../internal/DECISIONS.md)). That is the next design step.
+- **Host tools are resolved but not yet bundled.** Every host binary a
+  transport shells out to — `adb` on the Android/Android TV path, and
+  `ffmpeg`/`ffprobe` for recording, audio muxing and desktop streaming — is
+  resolved through [`api/internal/hosttools`](../../api/internal/hosttools):
+  the app's bundled `host-tools` directory first (`DEVICE_CONTROL_TOOL_DIR` and
+  the directories beside the executable), then the governed-host locations
+  (`ANDROID_HOME`/`ANDROID_SDK_ROOT` `platform-tools` and the android-sdk
+  resource root), then `PATH`. The resolver answers readiness as data (`name`,
+  `path`, `source`, `next_action`), so a packaged build can ship its own tools
+  and a Linux or Windows desktop reaches a television without an SDK install.
+  The remaining work is the packaging step that stages those binaries under
+  `host-tools`; until then the `android-sdk` resource's shim on `PATH` is the
+  source, and `GET /api/v1/strategies` reports each tool's source.

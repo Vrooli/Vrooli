@@ -45,6 +45,25 @@ var contracts = []capabilityContract{
 	{CapPairing, "Pairer", implements[Pairer], "pairing"},
 }
 
+// CapabilityContract is the queryable form of one capability's executor
+// requirement: which interface an adapter must implement to advertise it. It is
+// the machine-readable twin of the reference's contract sections, so an adapter
+// author or an agent can read why a capability needs a particular interface.
+type CapabilityContract struct {
+	Capability string `json:"capability"`
+	Required   string `json:"required"`
+	Proof      string `json:"proof,omitempty"`
+}
+
+// CapabilityContracts returns every declared capability contract in table order.
+func CapabilityContracts() []CapabilityContract {
+	out := make([]CapabilityContract, 0, len(contracts))
+	for _, contract := range contracts {
+		out = append(out, CapabilityContract{Capability: contract.capability, Required: contract.required, Proof: contract.proof})
+	}
+	return out
+}
+
 var contractFor = func() map[string]capabilityContract {
 	result := make(map[string]capabilityContract, len(contracts))
 	for _, contract := range contracts {

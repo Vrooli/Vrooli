@@ -1,27 +1,25 @@
 package executionwriter
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	bastimeline "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/timeline"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
-
-	"github.com/google/uuid"
 )
 
 func TestBuildResultManifestPayloadUsesStableFallbackWithoutTimeline(t *testing.T) {
 	executionID := uuid.New()
 	payload, err := buildResultManifestPayload(executionID, &ExecutionResultData{WorkflowID: "workflow-1"}, nil)
-	if err != nil {
-		t.Fatalf("build manifest: %v", err)
-	}
-	if payload["execution_id"] != executionID.String() || payload["workflow_id"] != "workflow-1" {
-		t.Fatalf("unexpected fallback manifest: %#v", payload)
-	}
+	require.NoError(t, err)
+	var entry bastimeline.ExecutionTimeline
+	require.NoError(t, protojson.Unmarshal(payload, &entry))
+	require.Equal(t, executionID.String(), entry.ExecutionId)
+	require.Equal(t, "workflow-1", entry.WorkflowId)
 }
 
 func TestResultManifestPreservesTimelineWhileOmittingArtifactPayloads(t *testing.T) {
@@ -32,9 +30,7 @@ func TestResultManifestPreservesTimelineWhileOmittingArtifactPayloads(t *testing
 		}}}},
 	}}}}
 	before := proto.Clone(source.pb)
-	payload, err := buildResultManifestPayload(id, nil, source)
-	require.NoError(t, err)
-	encoded, err := json.Marshal(payload)
+	encoded, err := buildResultManifestPayload(id, nil, source)
 	require.NoError(t, err)
 	require.NotContains(t, string(encoded), "capture")
 	require.NotContains(t, string(encoded), "artifacts")

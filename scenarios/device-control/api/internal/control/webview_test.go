@@ -55,8 +55,8 @@ func TestWebViewAttachAuditRetainsResolvedTransportAndSanitizedFailureStage(t *t
 		ID: "phone", StrategyID: fixture.ID(), Transport: "wireless", Status: strategy.StatusAvailable,
 		Health: strategy.StatusAvailable, ObservedAt: now,
 		Transports: []strategy.DeviceTransport{
-			{Name: "usb", StrategyID: fixture.ID(), Endpoint: "serial-1", Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}},
-			{Name: "wireless", StrategyID: fixture.ID(), Endpoint: "192.0.2.2:5555", Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}},
+			{Name: "usb", StrategyID: fixture.ID(), Endpoint: "serial-1", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now), Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}},
+			{Name: "wireless", StrategyID: fixture.ID(), Endpoint: "192.0.2.2:5555", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now), Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}},
 		},
 	})
 	lease, err := svc.Acquire("phone", "operator", time.Minute)

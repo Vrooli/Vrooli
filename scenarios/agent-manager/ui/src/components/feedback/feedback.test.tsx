@@ -24,18 +24,18 @@ test("ErrorNotice explains the cause, offers retry only when it can help, and ke
   assert.equal(retry.mock.calls.length, 2);
 
   rerender(<ErrorNotice compact error="[permission_denied] nope" onRetry={retry} />);
-  assert.equal(getErrorNotice("Not permitted").querySelector("button"), null, "retry is not offered when it cannot help");
+  assert.ok(getErrorNotice("Not permitted").querySelector("button") === null, "retry is not offered when it cannot help");
 });
 
 test("DataState shows empty only after a successful load, and keeps stale rows beside a refresh failure", () => {
   const props = { subject: "Runs", empty: <p>No runs yet</p>, children: <p>row</p> };
   const { rerender } = renderWithProviders(<DataState {...props} loading isEmpty />);
   assert.ok(screen.getByText(/Loading runs/));
-  assert.equal(screen.queryByText("No runs yet"), null);
+  assert.ok(screen.queryByText("No runs yet") === null);
 
   rerender(<DataState {...props} loading={false} isEmpty error="Request failed: 503" />);
   getErrorNotice("unreachable");
-  assert.equal(screen.queryByText("No runs yet"), null);
+  assert.ok(screen.queryByText("No runs yet") === null);
 
   rerender(<DataState {...props} loading={false} isEmpty compact error="Request failed: 503" />);
   getErrorNotice("Runs: Agent Manager is unreachable");

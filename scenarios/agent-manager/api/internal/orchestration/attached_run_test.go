@@ -247,25 +247,53 @@ func TestAttachedIdentityProjectsOnlyItsPersistedSession(t *testing.T) {
 	if cap.Budget.SessionMinutes != 60 || browsercapability.ForMode(cap, browsercapability.ModeAttached).Budget.SessionMinutes != 480 {
 		t.Fatal("incorrect managed or selected-tab session budget")
 	}
-	pane := BrowserPaneControlBinding{RunID: browser.ID, AttachedLeaseID: browser.HarnessSessionID, OwnerSubject: "human", WebConsoleSessionID: session, ThreadID: "native-transcript-uuid", BASSessionID: "bas", GrantReceipt: cap.GrantReceipt, ProfileID: cap.Permissions.ProfileID}
+	pane := BrowserPaneControlBinding{RunID: browser.ID, AttachedLeaseID: browser.HarnessSessionID, OwnerSubject: "human", WebConsoleSessionID: session, ThreadID: "native-transcript-uuid", BrowserSessionID: "bas", GrantReceipt: cap.GrantReceipt, ProfileID: cap.Permissions.ProfileID}
 	y, err := o.YieldBrowserPaneControl(ctx, pane)
 	if err != nil || y.Receipt == "" {
 		t.Fatalf("attached yield: %v", err)
 	}
+	if _, ok := o.CurrentBrowserPaneControl(pane); ok {
+		t.Fatal("resumed an unconfirmed yield")
+	}
 	expiry := o.now().Add(time.Minute)
-	if err := o.ConfirmAttachedBrowserControl(pane, y.Receipt, expiry); err != nil {
+	if err := o.ConfirmBrowserPaneControl(pane, y.Receipt, expiry); err != nil {
 		t.Fatal(err)
 	}
-	if err := o.ConfirmAttachedBrowserControl(pane, y.Receipt, y.ExpiresAt); err == nil {
+	if err := o.ConfirmBrowserPaneControl(pane, y.Receipt, y.ExpiresAt); err == nil {
 		t.Fatal("retry extended BAS deadline")
 	}
+	if current, ok := o.CurrentBrowserPaneControl(pane); !ok || current.Receipt != y.Receipt || !current.Reused || !current.ExpiresAt.Equal(expiry) {
+		t.Fatal("reconnect did not preserve control")
+	}
 	nextPane := pane
-	nextPane.BASSessionID = "second-tab"
+	nextPane.BrowserSessionID = "second-tab"
+	if _, ok := o.CurrentBrowserPaneControl(nextPane); ok {
+		t.Fatal("sibling tab acquired another tab's lease")
+	}
+	for _, field := range []string{"owner", "thread", "grant", "binding"} {
+		other := pane
+		switch field {
+		case "owner":
+			other.OwnerSubject = "other"
+		case "thread":
+			other.ThreadID = "other"
+		case "grant":
+			other.GrantReceipt = "other"
+		case "binding":
+			other.AttachedLeaseID = "other"
+		}
+		if _, ok := o.CurrentBrowserPaneControl(other); ok {
+			t.Fatalf("reconnected with wrong %s", field)
+		}
+	}
 	if _, err := o.YieldBrowserPaneControl(ctx, nextPane); err == nil {
 		t.Fatal("live tab lost exclusive control")
 	}
 	oldClock := o.clock
 	o.clock = func() time.Time { return expiry }
+	if _, ok := o.CurrentBrowserPaneControl(pane); ok {
+		t.Fatal("expired human lease was resumable")
+	}
 	pane = nextPane
 	y, err = o.YieldBrowserPaneControl(ctx, pane)
 	o.clock = oldClock

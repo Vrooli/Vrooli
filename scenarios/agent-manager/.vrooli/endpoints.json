@@ -403,10 +403,10 @@
       "category": "browser"
     },
     {
-      "id": "post-api-v1-browser-bas-evidence-run-id",
-      "path": "/api/v1/browser/bas-evidence/{run_id}",
+      "id": "post-api-v1-browser-evidence-run-id",
+      "path": "/api/v1/browser/evidence/{run_id}",
       "method": "POST",
-      "summary": "POST /api/v1/browser/bas-evidence/{run_id}",
+      "summary": "POST /api/v1/browser/evidence/{run_id}",
       "description": "Generated from Agent Manager route and proto registrations; run make endpoints after route changes.",
       "category": "browser"
     },

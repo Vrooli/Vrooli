@@ -169,13 +169,15 @@ func TestRunContinueAppRoutingPreservesRefusalAndValidation(t *testing.T) {
 	}
 }
 
-func TestRunCreateModelOverrideIsOptional(t *testing.T) {
+func TestRunCreateProfileRoleAndModelAreOptional(t *testing.T) {
+	const profile = "22222222-2222-4222-8222-222222222222"
 	for _, tc := range []struct {
-		name, model string
-		wantSet     bool
+		name, profile, role, model string
 	}{
-		{"present", "chosen-model", true},
-		{"absent", "", false},
+		{"catalog default", "", "", ""},
+		{"role and model", "", "code.default", "chosen-model"},
+		{"saved profile and model", profile, "", "chosen-model"},
+		{"saved profile", profile, "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var received apipb.CreateRunRequest
@@ -196,14 +198,23 @@ func TestRunCreateModelOverrideIsOptional(t *testing.T) {
 			}))
 			defer server.Close()
 			api := cliutil.NewAPIClient(cliutil.NewHTTPClient(cliutil.HTTPClientOptions{}), func() cliutil.APIBaseOptions { return cliutil.APIBaseOptions{DefaultBase: server.URL} }, nil)
-			args := []string{"create", "--task-id=11111111-1111-4111-8111-111111111111", "--profile-id=22222222-2222-4222-8222-222222222222", "--json"}
+			args := []string{"create", "--task-id=11111111-1111-4111-8111-111111111111", "--json"}
+			if tc.profile != "" {
+				args = append(args, "--profile-id="+tc.profile)
+			}
+			if tc.role != "" {
+				args = append(args, "--role-ref="+tc.role)
+			}
 			if tc.model != "" {
 				args = append(args, "--model="+tc.model)
 			}
 			if err := (&App{services: NewServices(api)}).cmdRun(args); err != nil {
 				t.Fatal(err)
 			}
-			if tc.wantSet {
+			if received.GetAgentProfileId() != tc.profile || received.GetInlineConfig().GetRoleRef() != tc.role {
+				t.Fatalf("profile = %q, role = %q", received.GetAgentProfileId(), received.GetInlineConfig().GetRoleRef())
+			}
+			if tc.model != "" {
 				if received.InlineConfig == nil || received.InlineConfig.Model == nil || received.InlineConfig.GetModel() != tc.model {
 					t.Fatalf("model override = %+v", received.InlineConfig)
 				}

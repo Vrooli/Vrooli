@@ -80,13 +80,18 @@ func ModuleWithAgentAuthority(s *internal.Service, resolve func(context.Context)
 		r.HandleFunc("/api/v1/conformance/android/run", h.runAndroidConformance).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/connect", h.connectDevice).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/onboard-network", h.onboardNetworkDevice).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/devices/pair-wireless", h.pairWirelessDevice).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/strategies", h.listStrategies).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/strategies/{id}/verify", h.verifyStrategy).Methods(http.MethodGet, http.MethodPost)
+		r.HandleFunc("/api/v1/operations", h.listOperations).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/fleet/dispatch", h.dispatchFleetJob).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/fleet/nodes", h.listFleetNodes).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/fleet/devices", h.listFleetDevices).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/fleet/device-state", h.remoteDeviceState).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/fleet/artifact", h.fleetArtifact).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/substrates", h.substratesReport).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/substrates/doctor", h.substratesDoctor).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/substrates/guest", h.substratesGuest).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/sessions", h.listSessions).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/sessions/acquire", h.acquire).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/sessions/{id}/kill", h.kill).Methods(http.MethodPost)
@@ -178,8 +183,10 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "devices_forget", Path: "/api/v1/devices/{id}", Method: "DELETE", Summary: "Forget a retained device identity", Category: "devices", RESTException: module.ThirdPartyJSONREST("DELETE")},
 	{ID: "devices_connect", Path: "/api/v1/devices/connect", Method: "POST", Summary: "Show guided device onboarding", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_onboard_network", Path: "/api/v1/devices/onboard-network", Method: "POST", Summary: "Onboard a directly-addressable network ADB endpoint", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "devices_pair_wireless", Path: "/api/v1/devices/pair-wireless", Method: "POST", Summary: "Pair an Android phone's Wireless debugging with the six-digit code", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "android_conformance_plan", Path: "/api/v1/conformance/android", Method: "GET", Summary: "Describe the physical Android conformance plan", Category: "conformance", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "android_conformance_run", Path: "/api/v1/conformance/android/run", Method: "POST", Summary: "Run physical Android conformance against a fixture", Category: "conformance", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "operations_list", Path: "/api/v1/operations", Method: "GET", Summary: "List the native step kinds with their requirement and execution rules", Category: "strategies", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "strategies_list", Path: "/api/v1/strategies", Method: "GET", Summary: "List strategy dispositions", Category: "strategies", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "strategy_verify", Path: "/api/v1/strategies/{id}/verify", Method: "GET", Summary: "Run fixed strategy conformance", Category: "strategies", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "fleet_dispatch", Path: "/api/v1/fleet/dispatch", Method: "POST", Summary: "Run a device-control verb on a trusted node", Category: "fleet", RESTException: module.ThirdPartyJSONREST("POST")},
@@ -187,6 +194,9 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "fleet_devices", Path: "/api/v1/fleet/devices", Method: "GET", Summary: "List each node's device inventory", Category: "fleet", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "fleet_device_state", Path: "/api/v1/fleet/device-state", Method: "POST", Summary: "Read a device's live state from the node that hosts it", Category: "fleet", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "fleet_artifact", Path: "/api/v1/fleet/artifact", Method: "GET", Summary: "Fetch the bytes a dispatched run produced", Category: "fleet", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "substrates_report", Path: "/api/v1/substrates", Method: "GET", Summary: "Report the execution-substrate catalogue, host probe, machine profile and linked providers", Category: "substrates", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "substrates_doctor", Path: "/api/v1/substrates/doctor", Method: "GET", Summary: "Per-substrate readiness with a named remedy for every gap", Category: "substrates", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "substrates_guest", Path: "/api/v1/substrates/guest", Method: "GET", Summary: "Where a hardware-accelerated guest could run: a local, remote or explicit gap", Category: "substrates", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "sessions_list", Path: "/api/v1/sessions", Method: "GET", Summary: "List live leases", Category: "sessions", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "sessions_acquire", Path: "/api/v1/sessions/acquire", Method: "POST", Summary: "Acquire an exclusive lease", Category: "sessions", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "session_kill", Path: "/api/v1/sessions/{id}/kill", Method: "POST", Summary: "Immediately kill a session", Category: "sessions", RESTException: module.ThirdPartyJSONREST("POST")},

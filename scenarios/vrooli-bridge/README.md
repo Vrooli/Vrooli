@@ -24,10 +24,18 @@ history, provisioning gates, and the operator surfaces that use them:
 
 ## Onboarding
 
-Use [`bootstrap/README.md`](bootstrap/README.md) for a fresh machine. The
-manual code path remains available when the control plane is not discoverable.
-On a trusted LAN, the agent can discover `_vrooli-bridge._tcp.local`; the
-advertised control-plane URL is carried in DNS-SD TXT data.
+Start with the canonical **[Add a Machine](docs/guides/add-a-machine.md)** guide
+for exact copyable commands (Linux/macOS and native Windows PowerShell),
+pairing approval, firewall admission, verification, repair, and removal. The
+Fleet dashboard's **Add a machine** panel renders the same commands from the
+control plane's current readiness endpoint; `vrooli-bridge readiness join-command
+--os unix|windows` prints one from the CLI.
+
+[`bootstrap/README.md`](bootstrap/README.md) is the low-level flag, marker, and
+exit-code reference for `vrooli node join`. The manual code path remains
+available when the control plane is not discoverable. On a trusted LAN, the
+agent can discover `_vrooli-bridge._tcp.local`; the advertised control-plane URL
+is carried in DNS-SD TXT data.
 
 The terminal-free request/approve path is used when an installed agent has a
 control-plane URL but no node id. It submits public facts, displays three
@@ -94,7 +102,9 @@ vrooli scenario stop vrooli-bridge
 
 | Need | Start Here |
 |---|---|
-| Initialize after generation | [`docs/START-HERE.md`](docs/START-HERE.md) |
+| Add a new machine to the fleet | [`docs/guides/add-a-machine.md`](docs/guides/add-a-machine.md) |
+| Qualify a real Windows node | [`docs/operations/WINDOWS-QUALIFICATION.md`](docs/operations/WINDOWS-QUALIFICATION.md) |
+| Initialize after generation (developers) | [`docs/START-HERE.md`](docs/START-HERE.md) |
 | Establish UI design language | `DESIGN.md` at this scenario's root |
 | Run the scenario | [`docs/QUICKSTART.md`](docs/QUICKSTART.md) |
 | Understand the architecture | [`docs/concepts/ARCHITECTURE.md`](docs/concepts/ARCHITECTURE.md) |

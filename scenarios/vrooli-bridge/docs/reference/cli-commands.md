@@ -126,6 +126,28 @@ The scaffold ships one fully worked CRUD command group as a copyable
 reference (see the fenced example below); `vrooli scenario detemplate
 <scenario>` removes it once your real domains are green.
 
+### Readiness and machine join
+
+`vrooli-bridge readiness status` reports the canonical control-plane endpoint,
+local API health, latest candidate admission, and any pending machine join.
+From that live endpoint, print the exact machine-side join command:
+
+```bash
+vrooli-bridge readiness join-command --os unix --name my-node
+vrooli-bridge readiness join-command --os windows --name my-node
+```
+
+`readiness join-command` asks the control plane's
+`POST /api/v1/readiness/join-command` to render the commands from the shared
+setup-profile registry and shell-escaping contract, using the configured
+`endpoint` and `install_base_url`; override the base with
+`--install-base <url>` for forks or self-hosted mirrors. It uses the
+low-resource `minimal` profile unless a profile (or shared alias such as
+`presence`) is passed. `GET /api/v1/readiness` also publishes the canonical
+setup profiles so generated UI/CLI guidance stays in sync. See the
+[Add a Machine guide](../guides/add-a-machine.md) for the end-to-end flow and
+`vrooli-bridge pair list` / `pair approve` for owner approval.
+
 ## Output contracts
 
 Every scenario command should render through one of three human

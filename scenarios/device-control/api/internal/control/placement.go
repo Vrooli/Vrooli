@@ -7,25 +7,24 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/vrooli/platform-go/hostruntime"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/placement"
+	"github.com/vrooli/platform-go/substrate"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
-func localSubstrates() []placement.SubstrateKind {
-	detected := hostruntime.Detect()
-	available := make([]placement.SubstrateKind, 0, len(detected))
+func localSubstrates() []substrate.SubstrateKind {
+	detected := substrate.Detect()
+	available := make([]substrate.SubstrateKind, 0, len(detected))
 	for _, candidate := range detected {
 		if candidate.Available {
-			available = append(available, placement.SubstrateKind(candidate.ID))
+			available = append(available, substrate.SubstrateKind(candidate.ID))
 		}
 	}
 	return available
 }
 
-func declaredPlacementNodes() []placement.Node {
+func declaredPlacementNodes() []substrate.Node {
 	raw := strings.TrimSpace(os.Getenv("DEVICE_CONTROL_PLACEMENT_NODES"))
-	nodes, err := placement.ParseNodes(raw)
+	nodes, err := substrate.ParseNodes(raw)
 	if err != nil {
 		log.Printf("device-control placement nodes ignored: %v", err)
 		return nil
@@ -33,29 +32,37 @@ func declaredPlacementNodes() []placement.Node {
 	return nodes
 }
 
+// LocalPlacementNode reports this host's operating system and the substrates it
+// currently offers, without reading the fleet. It is the cheap "what can this
+// machine do for a device?" answer for a caller that does not need the full
+// inventory or its network round trips.
+func (s *Service) LocalPlacementNode() substrate.Node {
+	return substrate.HostNode(substrate.HostOSFromGOOS(runtime.GOOS), localSubstrates()...)
+}
+
 // PlacementInventory is the set of machines placement may consider: this host,
 // any operator-declared nodes, and the trusted fleet read from Bridge. A fleet
 // read failure is reported as a diagnostic and the local plan still resolves;
 // it never silently drops the fleet, because a dropped node could hide a
 // required consent step.
-func (s *Service) PlacementInventory(ctx context.Context) placement.Inventory {
-	nodes := make([]placement.Node, 0, 4)
-	nodes = append(nodes, placement.HostNode(placement.HostOSFromGOOS(runtime.GOOS), localSubstrates()...))
+func (s *Service) PlacementInventory(ctx context.Context) substrate.Inventory {
+	nodes := make([]substrate.Node, 0, 4)
+	nodes = append(nodes, substrate.HostNode(substrate.HostOSFromGOOS(runtime.GOOS), localSubstrates()...))
 	nodes = append(nodes, declaredPlacementNodes()...)
 	fleet, err := s.LinkedNodes(ctx)
 	if err != nil {
 		log.Printf("device-control fleet placement inventory unavailable: %v", err)
 	}
 	nodes = append(nodes, fleet...)
-	return placement.Inventory{Nodes: nodes}
+	return substrate.Inventory{Nodes: nodes}
 }
 
 // placementRequirement derives the resolver requirement from a declaration.
 // The adapter's own evidence class is carried so a candidate can only claim the
 // weaker of its substrate and its adapter.
-func placementRequirement(declaration strategy.Declaration) placement.Requirement {
-	requirement := placement.RequirementFor(declaration.Substrates, declaration.SupportedHostOS)
-	requirement.AdapterEvidence = placement.EvidenceClass(strings.TrimSpace(declaration.EvidenceClass))
+func placementRequirement(declaration strategy.Declaration) substrate.Requirement {
+	requirement := substrate.RequirementFor(declaration.Substrates)
+	requirement.AdapterEvidence = substrate.EvidenceClass(strings.TrimSpace(declaration.EvidenceClass))
 	return requirement
 }
 
@@ -74,11 +81,11 @@ func (s *Service) LogPlacementSummary() {
 // PlacementVerdicts resolves the inventory once and returns a verdict per
 // declaration. The strategy list calls it instead of PlacementFor per row, so a
 // fleet of N nodes is read once rather than N times.
-func (s *Service) PlacementVerdicts(ctx context.Context, declarations []strategy.Declaration) map[string]placement.Verdict {
+func (s *Service) PlacementVerdicts(ctx context.Context, declarations []strategy.Declaration) map[string]substrate.Verdict {
 	inventory := s.PlacementInventory(ctx)
-	verdicts := make(map[string]placement.Verdict, len(declarations))
+	verdicts := make(map[string]substrate.Verdict, len(declarations))
 	for _, declaration := range declarations {
-		verdicts[declaration.StrategyID] = placement.Resolve(placementRequirement(declaration), inventory)
+		verdicts[declaration.StrategyID] = substrate.Resolve(placementRequirement(declaration), inventory)
 	}
 	return verdicts
 }
@@ -86,13 +93,22 @@ func (s *Service) PlacementVerdicts(ctx context.Context, declarations []strategy
 // PlacementFor resolves where one declaration can run. It prefers a declared
 // substrate requirement and falls back to the legacy host list, so adapters
 // migrate at their own pace without changing how availability is reported.
-func (s *Service) PlacementFor(ctx context.Context, d strategy.Declaration) placement.Verdict {
-	return placement.Resolve(placementRequirement(d), s.PlacementInventory(ctx))
+func (s *Service) PlacementFor(ctx context.Context, d strategy.Declaration) substrate.Verdict {
+	return substrate.Resolve(placementRequirement(d), s.PlacementInventory(ctx))
+}
+
+// GuestPlacement resolves where a hardware-accelerated guest could run: a local
+// candidate, a remote trusted node (with its consent step), or an explicit gap.
+// It uses the same inventory and pure resolver the strategy placement uses, so
+// the guest answer cannot drift from the strategy answer. It is a plan, not a
+// dispatch: a remote candidate names the consent a caller must obtain.
+func (s *Service) GuestPlacement(ctx context.Context) substrate.Verdict {
+	return substrate.Resolve(substrate.GuestRequirement(), s.PlacementInventory(ctx))
 }
 
 // LinkedNodes is the common inventory for placement and the desktop picker.
 // Reaching a node does not confer access to its screen.
-func (s *Service) LinkedNodes(ctx context.Context) ([]placement.Node, error) {
+func (s *Service) LinkedNodes(ctx context.Context) ([]substrate.Node, error) {
 	if s == nil || s.fleet == nil {
 		return nil, nil
 	}
@@ -101,7 +117,7 @@ func (s *Service) LinkedNodes(ctx context.Context) ([]placement.Node, error) {
 		return nil, err
 	}
 	host := strings.TrimSpace(s.hostNodeID)
-	remote := make([]placement.Node, 0, len(nodes))
+	remote := make([]substrate.Node, 0, len(nodes))
 	for _, node := range nodes {
 		if node.ID != "" && node.ID != host {
 			remote = append(remote, node)

@@ -70,6 +70,8 @@ function deviceMessage(error: DeviceControlApiError, t: TFunction): string {
     case "unlock_required": return t(strings.unlock.required);
     case "unlock_rejected": return t(strings.unlock.rejected);
     case "credential_store_unavailable": return t(strings.errors.credentialStore);
+    case "launcher_unavailable": return t(strings.errors.launcherUnavailable);
+    case "launcher_action_failed": return t(strings.errors.launcherFailed);
     case "not_found": return t(strings.errors.not_found);
     case "unavailable": case "api_unreachable_or_timeout": return t(strings.errors.unavailable);
   }

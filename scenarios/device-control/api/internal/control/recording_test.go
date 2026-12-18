@@ -75,8 +75,8 @@ func TestCapturePrefersSelectedWirelessTransportOverUSB(t *testing.T) {
 		ID: "target", Kind: "physical", StrategyID: adapter.ID(), Transport: "wireless", Endpoint: "192.0.2.8:5555",
 		Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now,
 		Transports: []strategy.DeviceTransport{
-			{Name: "usb", StrategyID: adapter.ID(), Health: strategy.StatusAvailable, ObservedAt: now},
-			{Name: "wireless", StrategyID: adapter.ID(), Endpoint: "192.0.2.8:5555", Health: strategy.StatusAvailable, ObservedAt: now},
+			{Name: "usb", StrategyID: adapter.ID(), Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now)},
+			{Name: "wireless", StrategyID: adapter.ID(), Endpoint: "192.0.2.8:5555", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now)},
 		},
 	})
 	svc.transportStrategies["target"] = adapter
@@ -122,7 +122,7 @@ func TestCaptureReconnectsStaleWirelessRouteBeforeCapabilityPreflight(t *testing
 	svc.devices.Upsert(devicedomain.Record{
 		ID: "target", Kind: "physical", Serial: "serial-1", StrategyID: adapter.ID(), Transport: "wireless", Endpoint: "192.0.2.8:5555",
 		Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now,
-		Transports: []strategy.DeviceTransport{{Name: "wireless", StrategyID: adapter.ID(), Endpoint: "192.0.2.8:5555", Health: strategy.HealthUnreachable, ObservedAt: now}},
+		Transports: []strategy.DeviceTransport{{Name: "wireless", StrategyID: adapter.ID(), Endpoint: "192.0.2.8:5555", Health: strategy.HealthUnreachable, ObservedAt: strategy.TimePtr(now)}},
 	})
 	svc.transportStrategies["target"] = adapter
 

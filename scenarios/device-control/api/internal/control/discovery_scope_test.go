@@ -198,8 +198,8 @@ func TestCastReconnectFailureKeepsOnlyTheIndependentTVRoute(t *testing.T) {
 	service.devices.Upsert(devices.Record{ID: id, StrategyID: remote.ID(), Name: "TV", Kind: "physical", Transport: "mdns", Serial: "02:03:04:05:06:07", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now,
 		Claims: []identity.IdentityClaim{{Kind: identity.CastID, Value: "saved", Evidence: "observed", StrategyID: cast.ID()}},
 		Transports: []strategy.DeviceTransport{
-			{Name: "mdns", StrategyID: remote.ID(), Health: strategy.StatusAvailable, Endpoint: "192.0.2.7:6466", ObservedAt: now},
-			{Name: "cast", StrategyID: cast.ID(), Health: strategy.StatusAvailable, Endpoint: "192.0.2.6:8009", ObservedAt: now},
+			{Name: "mdns", StrategyID: remote.ID(), Health: strategy.StatusAvailable, Endpoint: "192.0.2.7:6466", ObservedAt: strategy.TimePtr(now)},
+			{Name: "cast", StrategyID: cast.ID(), Health: strategy.StatusAvailable, Endpoint: "192.0.2.6:8009", ObservedAt: strategy.TimePtr(now)},
 		}})
 	_, err := service.DiscoverDevices(t.Context(), "google-tv", "google-cast:saved")
 	require.Error(t, err)

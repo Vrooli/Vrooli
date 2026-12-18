@@ -26,7 +26,6 @@ import (
 
 	sharedpolicy "github.com/vrooli/ai-provider-go/policy"
 	"github.com/vrooli/api-core/apihttp"
-	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/lpbsbatch"
@@ -299,10 +298,10 @@ func buildRootHandler(db *database.RoutedDB, consentStore *privacyconsent.Store,
 	return apihttp.TestModeMiddleware(rootMux)
 }
 
-func serveGateway(db *database.RoutedDB, capacityBroker *sharedcapacity.HostBroker, handler http.Handler, lpbsConsumerProvider authn.Provider) {
+func serveGateway(db *database.RoutedDB, capacityBroker *sharedcapacity.HostBroker, handler http.Handler, lpbsConsumerProvider *internalidentity.LPBSConsumerProvider) {
 	// AI consent is user-account scoped through LPBS's signed consumer token.
 	// Do not trust app request JSON or a selected provider to choose the owner.
-	identityConfig := authn.Config{Providers: []authn.Provider{lpbsConsumerProvider}}
+	identityConfig := lpbsConsumerProvider.ConsentAuthentication()
 	retentionCtx, stopRetention := context.WithCancel(context.Background())
 	retentionDone := make(chan struct{})
 	ledger := inference.NewSQLAttemptLedger(db.Primary())

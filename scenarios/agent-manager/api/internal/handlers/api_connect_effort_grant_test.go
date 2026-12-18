@@ -27,7 +27,7 @@ func grantContext(operations, targets []string) context.Context {
 }
 
 func TestInteractiveGrantReconcilesOnlyItsNamedEffort(t *testing.T) {
-	const ref = "effort:browser-automation-studio-rehabilitation"
+	const ref = "effort:device-control-rehabilitation"
 	operator := pb.WatchAuthority_WATCH_AUTHORITY_OPERATOR
 
 	actor, delegated, err := effortGrantActor(grantContext([]string{"effort.reconcile"}, []string{EffortGrantTarget(ref)}), ref, operator)

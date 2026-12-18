@@ -50,7 +50,7 @@ func (r *FileWriter) recordCheckpointLocked(ctx context.Context, checkpoint Chec
 	if err != nil {
 		return fmt.Errorf("encode recovery state: %w", err)
 	}
-	resultPath, err := r.resultFilePath(ctx, checkpoint.ExecutionID)
+	resultPath, err := r.executionFile(ctx, checkpoint.ExecutionID, resultFileName)
 	if err != nil {
 		return err
 	}

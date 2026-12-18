@@ -364,7 +364,7 @@ func TargetInstanceReferences(targets []string) ([]*eventpb.WorkReference, error
 	for _, target := range targets {
 		name, instance, ok := strings.Cut(strings.TrimSpace(target), "@")
 		if !ok || strings.TrimSpace(name) == "" || strings.TrimSpace(instance) == "" || strings.ContainsAny(target, " /\\") {
-			return nil, domain.NewValidationErrorWithHint("target_instances", fmt.Sprintf("%q is not <scenario>@<instance>", target), "declare targets like browser-automation-studio@shadow")
+			return nil, domain.NewValidationErrorWithHint("target_instances", fmt.Sprintf("%q is not <scenario>@<instance>", target), "declare targets like device-control@shadow")
 		}
 		refs = append(refs, &eventpb.WorkReference{Kind: quiesceTargetReferenceKind, Id: strings.TrimSpace(target), Relationship: quiesceTargetRelationship})
 	}

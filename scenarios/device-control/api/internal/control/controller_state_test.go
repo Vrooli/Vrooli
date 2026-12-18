@@ -58,7 +58,7 @@ func controllerService(t *testing.T) (*Service, *controllerFixture, Session) {
 	svc := New(strategyregistry.New(f))
 	now := time.Now().UTC()
 	capability := strategy.Capability{Name: strategy.CapControllerState, Status: strategy.StatusAvailable}
-	svc.devices.Upsert(devicedomain.Record{ID: "pad", StrategyID: "fake-pad", Transport: "fake-pad", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: []strategy.Capability{capability}, Transports: []strategy.DeviceTransport{{Name: "fake-pad", StrategyID: "fake-pad", Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapControllerState: capability}}}})
+	svc.devices.Upsert(devicedomain.Record{ID: "pad", StrategyID: "fake-pad", Transport: "fake-pad", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: []strategy.Capability{capability}, Transports: []strategy.DeviceTransport{{Name: "fake-pad", StrategyID: "fake-pad", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now), Capabilities: map[string]strategy.Capability{strategy.CapControllerState: capability}}}})
 	lease, err := svc.Acquire("pad", "owner", time.Minute)
 	require.NoError(t, err)
 	return svc, f, lease
@@ -72,7 +72,7 @@ func profiledControllerService(t *testing.T, profile strategy.ControllerProfile)
 	now := time.Now().UTC()
 	capability := strategy.Capability{Name: strategy.CapControllerState, Status: strategy.StatusAvailable, ControllerProfile: profilePointer(profile)}
 	base.Declaration.Capabilities[strategy.CapControllerState] = capability
-	svc.devices.Upsert(devicedomain.Record{ID: "pad", StrategyID: "fake-pad", Transport: "fake-pad", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: []strategy.Capability{capability}, Transports: []strategy.DeviceTransport{{Name: "fake-pad", StrategyID: "fake-pad", Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapControllerState: capability}}}})
+	svc.devices.Upsert(devicedomain.Record{ID: "pad", StrategyID: "fake-pad", Transport: "fake-pad", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: []strategy.Capability{capability}, Transports: []strategy.DeviceTransport{{Name: "fake-pad", StrategyID: "fake-pad", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now), Capabilities: map[string]strategy.Capability{strategy.CapControllerState: capability}}}})
 	lease, err := svc.Acquire("pad", "owner", time.Minute)
 	require.NoError(t, err)
 	return svc, base, lease
@@ -262,7 +262,7 @@ func TestAndroidTVRemoteStateHoldReleasesThroughControlLeaseOnDisconnect(t *test
 	svc := New(strategyregistry.New(adapter))
 	now := time.Now().UTC()
 	capability := strategy.Capability{Name: strategy.CapControllerState, Status: strategy.StatusAvailable}
-	svc.devices.Upsert(devicedomain.Record{ID: "remote-tv", Kind: "google-tv", StrategyID: adapter.ID(), Transport: adapter.ID(), Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: []strategy.Capability{capability}, Transports: []strategy.DeviceTransport{{Name: adapter.ID(), StrategyID: adapter.ID(), Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapControllerState: capability}}}})
+	svc.devices.Upsert(devicedomain.Record{ID: "remote-tv", Kind: "google-tv", StrategyID: adapter.ID(), Transport: adapter.ID(), Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: []strategy.Capability{capability}, Transports: []strategy.DeviceTransport{{Name: adapter.ID(), StrategyID: adapter.ID(), Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now), Capabilities: map[string]strategy.Capability{strategy.CapControllerState: capability}}}})
 	lease, err := svc.Acquire("remote-tv", "operator", time.Minute)
 	require.NoError(t, err)
 	_, err = svc.HoldControllerState(context.Background(), "remote-tv", "operator", lease.LeaseToken, adapter.ID(), strategy.ControllerState{Axes: []strategy.ControllerAxis{{Name: "left-x", Value: 0.5}}}, 10*time.Millisecond, time.Second)
@@ -285,7 +285,7 @@ func TestAndroidTVRemoteControllerProfileRejectsAliasDuplicatesBeforeDispatch(t 
 	svc := New(strategyregistry.New(adapter))
 	now := time.Now().UTC()
 	capability := strategy.Capability{Name: strategy.CapControllerState, Status: strategy.StatusAvailable, ControllerProfile: profilePointer(adapter.ControllerProfile())}
-	svc.devices.Upsert(devicedomain.Record{ID: "remote-tv", Kind: "google-tv", StrategyID: adapter.ID(), Transport: adapter.ID(), Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: []strategy.Capability{capability}, Transports: []strategy.DeviceTransport{{Name: adapter.ID(), StrategyID: adapter.ID(), Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapControllerState: capability}}}})
+	svc.devices.Upsert(devicedomain.Record{ID: "remote-tv", Kind: "google-tv", StrategyID: adapter.ID(), Transport: adapter.ID(), Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: []strategy.Capability{capability}, Transports: []strategy.DeviceTransport{{Name: adapter.ID(), StrategyID: adapter.ID(), Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now), Capabilities: map[string]strategy.Capability{strategy.CapControllerState: capability}}}})
 	lease, err := svc.Acquire("remote-tv", "operator", time.Minute)
 	require.NoError(t, err)
 	_, err = svc.HoldControllerState(context.Background(), "remote-tv", "operator", lease.LeaseToken, adapter.ID(), strategy.ControllerState{Buttons: []string{"UP", "DPAD_UP"}}, 10*time.Millisecond, time.Second)

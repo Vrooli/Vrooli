@@ -2446,6 +2446,18 @@
           "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] }
         },
         {
+          "name": "join-command",
+          "description": "Print the exact copyable machine-side join command for a new node",
+          "flags": [
+            { "name": "os", "default": "unix", "description": "Target machine OS: unix (Linux/macOS) or windows" },
+            { "name": "name", "description": "Optional node name embedded in the command" },
+            { "name": "profile", "default": "minimal", "description": "Setup profile embedded in the command" },
+            { "name": "install-base", "description": "Override the install script base URL" }
+          ],
+          "binding": { "kind": "local" },
+          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] }
+        },
+        {
           "name": "configure",
           "description": "Persist the default advertised endpoint for future onboarding",
           "flags": [

@@ -51,12 +51,11 @@ const MaxPendingBroadcastEvents = 64
 // browser control stream. The value is measured in UTF-8 bytes.
 const MaxStreamTextInputBytes = 4096
 
-// Client represents a WebSocket client. Hub.mu protects its subscription fields
-// and Send-channel lifetime after registration.
+// Client represents a WebSocket client. Hub.mu protects its subscriptions.
 type Client struct {
 	ID                        uuid.UUID
 	Conn                      *websocket.Conn
-	Send                      chan any
+	outbound                  outboundQueue
 	BinarySend                chan []byte // For binary frame data (recording frames)
 	Hub                       *Hub
 	ExecutionID               *uuid.UUID // Optional: client can subscribe to specific execution timeline events
@@ -73,112 +72,6 @@ type Client struct {
 	revokedSession            atomic.Pointer[string]
 	binaryQueueMu             sync.Mutex
 	binaryQueuedBytes         int
-	sendQueueMu               sync.Mutex
-	sendClosed                bool
-	executionFrameQueueMu     sync.Mutex
-	executionFrameQueueBytes  int
-}
-
-// queuedExecutionFrame carries queue accounting metadata that is not part of
-// the wire representation. Its JSON remains the existing execution_frame map.
-type queuedExecutionFrame struct {
-	executionID string
-	message     map[string]any
-	bytes       int
-}
-
-func (f queuedExecutionFrame) MarshalJSON() ([]byte, error) { return json.Marshal(f.message) }
-
-func (c *Client) trySendMessage(message any) bool {
-	c.sendQueueMu.Lock()
-	defer c.sendQueueMu.Unlock()
-	if c.sendClosed {
-		return false
-	}
-	select {
-	case c.Send <- message:
-		return true
-	default:
-		return false
-	}
-}
-
-func (c *Client) closeSendQueue() {
-	c.sendQueueMu.Lock()
-	defer c.sendQueueMu.Unlock()
-	if c.sendClosed {
-		return
-	}
-	c.sendClosed = true
-	close(c.Send)
-}
-
-func (c *Client) enqueueExecutionFrame(executionID string, message map[string]any) bool {
-	encoded, err := json.Marshal(message)
-	if err != nil || len(encoded) == 0 || len(encoded) > MaxClientExecutionFrameMessageBytes {
-		return false
-	}
-	queued := queuedExecutionFrame{executionID: executionID, message: message, bytes: len(encoded)}
-	c.sendQueueMu.Lock()
-	defer c.sendQueueMu.Unlock()
-	if c.sendClosed {
-		return false
-	}
-	c.executionFrameQueueMu.Lock()
-	defer c.executionFrameQueueMu.Unlock()
-
-	// Retain every control/status/text message in order. Only stale preview
-	// frames for this execution are coalesced; another run keeps its frame.
-	retained := make([]any, 0, len(c.Send))
-	removedBytes := 0
-	for {
-		select {
-		case item, ok := <-c.Send:
-			if !ok {
-				return false
-			}
-			if stale, ok := item.(queuedExecutionFrame); ok && stale.executionID == executionID {
-				removedBytes += stale.bytes
-				continue
-			}
-			retained = append(retained, item)
-		default:
-			goto drained
-		}
-	}
-
-drained:
-	if c.executionFrameQueueBytes < removedBytes {
-		c.executionFrameQueueBytes = 0
-	} else {
-		c.executionFrameQueueBytes -= removedBytes
-	}
-	if len(encoded) > MaxClientExecutionFrameQueueBytes-c.executionFrameQueueBytes {
-		for _, item := range retained {
-			c.Send <- item
-		}
-		return false
-	}
-	for _, item := range retained {
-		c.Send <- item
-	}
-	select {
-	case c.Send <- queued:
-		c.executionFrameQueueBytes += queued.bytes
-		return true
-	default:
-		return false
-	}
-}
-
-func (c *Client) releaseExecutionFrame(frame queuedExecutionFrame) {
-	c.executionFrameQueueMu.Lock()
-	defer c.executionFrameQueueMu.Unlock()
-	if frame.bytes > c.executionFrameQueueBytes {
-		c.executionFrameQueueBytes = 0
-		return
-	}
-	c.executionFrameQueueBytes -= frame.bytes
 }
 
 func (c *Client) enqueueBinaryFrame(data []byte) (bool, int) {
@@ -553,7 +446,7 @@ func (c *Client) revokeRecording(sessionID string) {
 	if !c.revokedSession.CompareAndSwap(nil, &sessionID) {
 		return
 	}
-	c.trySendMessage(revocationNotice(sessionID))
+	c.outbound.trySend(revocationNotice(sessionID))
 	if c.Conn != nil {
 		time.AfterFunc(500*time.Millisecond, func() { _ = c.Conn.Close() })
 	}
@@ -718,12 +611,12 @@ func (h *Hub) registerClient(client *Client) bool {
 		client.revokeRecording(id)
 		return false
 	}
-	if !client.trySendMessage(map[string]any{
+	if !client.outbound.trySend(map[string]any{
 		"type":      "connected",
 		"message":   "Connected to Device Control",
 		"timestamp": getCurrentTimestamp(),
 	}) {
-		client.closeSendQueue()
+		client.outbound.close()
 		return false
 	}
 	// Seed the viewer under the same lock as live fanout. A newer frame
@@ -732,7 +625,7 @@ func (h *Hub) registerClient(client *Client) bool {
 		executionID := client.RecordingGrantExecutionID
 		latest := h.latestFrames["execution:"+executionID]
 		if latest.execution != nil && latest.execution.SessionID == id {
-			client.enqueueExecutionFrame(executionID, sessionFrameMessage(id, latest.execution))
+			client.outbound.trySend(latest.execution.sessionPreview())
 		}
 	}
 	h.clients[client] = true
@@ -759,7 +652,7 @@ func (h *Hub) Run() {
 			h.mu.Lock()
 			if _, ok := h.clients[client]; ok {
 				delete(h.clients, client)
-				client.closeSendQueue()
+				client.outbound.close()
 				h.log.WithField("client_id", client.ID).Info("Client disconnected from WebSocket hub")
 			}
 			h.mu.Unlock()
@@ -808,9 +701,9 @@ func (h *Hub) Run() {
 					continue
 				}
 
-				if !client.trySendMessage(update) {
+				if !client.outbound.trySend(update) {
 					delete(h.clients, client)
-					client.closeSendQueue()
+					client.outbound.close()
 				}
 			}
 			h.mu.Unlock()
@@ -873,7 +766,7 @@ func (h *Hub) BroadcastTimelineEntry(sessionID string, entry *bastimeline.Timeli
 	for client := range h.clients {
 		if client.RecordingSessionID != nil && *client.RecordingSessionID == sessionID {
 			result.SubscriberCount++
-			if client.trySendMessage(message) {
+			if client.outbound.trySend(message) {
 				result.SentCount++
 			} else {
 				result.DroppedCount++
@@ -883,10 +776,13 @@ func (h *Hub) BroadcastTimelineEntry(sessionID string, entry *bastimeline.Timeli
 	return result
 }
 
-// BroadcastBinaryFrame sends a source-bearing frame envelope to recording viewers.
+// BroadcastBinaryFrame takes ownership of an immutable recording packet.
 func (h *Hub) BroadcastBinaryFrame(sessionID string, jpegData []byte) {
+	if sessionID == "" || len(jpegData) == 0 || len(jpegData) > MaxClientBinaryQueueBytes {
+		return
+	}
 	h.mu.Lock()
-	h.latestFrames["recording:"+sessionID] = latestLiveFrame{binary: append([]byte(nil), jpegData...)}
+	h.latestFrames["recording:"+sessionID] = latestLiveFrame{binary: jpegData}
 	h.broadcastRecordingLocked(sessionID, jpegData, nil)
 	h.mu.Unlock()
 }
@@ -936,18 +832,6 @@ func (h *Hub) HasRecordingFrameSubscribers(sessionID string) bool {
 	return false
 }
 
-// ExecutionFrame represents a frame pushed from the playwright-driver during workflow execution.
-// This enables live preview of workflow execution in the UI.
-type ExecutionFrame struct {
-	ExecutionID string `json:"execution_id"`
-	SessionID   string `json:"-"`
-	Data        string `json:"data"`       // Base64 encoded image data
-	MediaType   string `json:"media_type"` // e.g., "image/jpeg"
-	Width       int    `json:"width"`
-	Height      int    `json:"height"`
-	CapturedAt  string `json:"captured_at"`
-}
-
 // HasExecutionFrameSubscribers returns true if any clients are subscribed to execution frame streaming.
 // Used to avoid processing frames when no one is watching.
 func (h *Hub) HasExecutionFrameSubscribers(executionID string) bool {
@@ -965,60 +849,6 @@ func (h *Hub) HasExecutionFrameSubscribers(executionID string) bool {
 	return false
 }
 
-// BroadcastExecutionFrame sends a frame to clients subscribed to execution frame streaming.
-// This enables live preview of workflow execution.
-func (h *Hub) BroadcastExecutionFrame(executionID string, frame *ExecutionFrame) {
-	message := executionFrameMessage(executionID, frame)
-	h.mu.Lock()
-	if h.executionBelongsToRecordingLocked(executionID) && !h.liveSessionOwnsExecutionLocked(frame.SessionID, executionID) {
-		// Do not let a wrong-session frame reach a subscriber or replace the
-		// latest-frame slot for the actual session owner.
-		h.mu.Unlock()
-		return
-	}
-	copyFrame := *frame
-	h.latestFrames["execution:"+executionID] = latestLiveFrame{execution: &copyFrame}
-
-	for client := range h.clients {
-		if client.ExecutionFrameStreamID != nil && *client.ExecutionFrameStreamID == executionID {
-			if !h.authorizesExecutionStreamLocked(client, executionID) {
-				continue
-			}
-			if client.RecordingGrantSessionID != "" {
-				if client.RecordingGrantExecutionID != executionID || client.RecordingGrantSessionID != frame.SessionID || !h.authorizesRecordingSessionLocked(client, frame.SessionID) {
-					continue
-				}
-				client.enqueueExecutionFrame(executionID, sessionFrameMessage(frame.SessionID, frame))
-				continue
-			}
-			client.enqueueExecutionFrame(executionID, message)
-		}
-	}
-	h.mu.Unlock()
-}
-
-func sessionFrameMessage(sessionID string, frame *ExecutionFrame) map[string]any {
-	return map[string]any{
-		"type": "session_frame", "session_id": sessionID, "data": frame.Data,
-		"media_type": frame.MediaType, "width": frame.Width, "height": frame.Height,
-		"captured_at": frame.CapturedAt, "timestamp": getCurrentTimestamp(),
-	}
-}
-
-func executionFrameMessage(executionID string, frame *ExecutionFrame) map[string]any {
-	return map[string]any{
-		"type":         "execution_frame",
-		"execution_id": executionID,
-		"data":         frame.Data,
-		"media_type":   frame.MediaType,
-		"width":        frame.Width,
-		"height":       frame.Height,
-		"captured_at":  frame.CapturedAt,
-		"timestamp":    getCurrentTimestamp(),
-	}
-}
-
-// ClearRecordingFrames releases the bounded preview slot when its session ends.
 func (h *Hub) ClearRecordingFrames(sessionID string) {
 	h.mu.Lock()
 	delete(h.latestFrames, "recording:"+sessionID)
@@ -1048,7 +878,7 @@ func (h *Hub) BroadcastPerfStats(sessionID string, stats any) {
 	for client := range h.clients {
 		// Only send to clients subscribed to this recording session
 		if client.RecordingSessionID != nil && *client.RecordingSessionID == sessionID {
-			client.trySendMessage(message)
+			client.outbound.trySend(message)
 		}
 	}
 }
@@ -1069,7 +899,7 @@ func (h *Hub) BroadcastPageEvent(sessionID string, event any) {
 	for client := range h.clients {
 		// Only send to clients subscribed to this recording session
 		if client.RecordingSessionID != nil && *client.RecordingSessionID == sessionID {
-			client.trySendMessage(message)
+			client.outbound.trySend(message)
 		}
 	}
 }
@@ -1090,7 +920,7 @@ func (h *Hub) BroadcastPageSwitch(sessionID, activePageID string) {
 	for client := range h.clients {
 		// Only send to clients subscribed to this recording session
 		if client.RecordingSessionID != nil && *client.RecordingSessionID == sessionID {
-			client.trySendMessage(message)
+			client.outbound.trySend(message)
 		}
 	}
 }
@@ -1136,7 +966,7 @@ func (h *Hub) BroadcastExportProgress(progress *ExportProgress) {
 				if progress.ExecutionID != "" && !h.authorizesExecutionStreamLocked(client, progress.ExecutionID) {
 					continue
 				}
-				client.trySendMessage(message)
+				client.outbound.trySend(message)
 			}
 		}
 	}
@@ -1157,7 +987,7 @@ func (h *Hub) BroadcastDriverStatus(driverHealth health.DriverHealth) {
 
 	for client := range h.clients {
 		if client.DriverStatusSubscribed {
-			client.trySendMessage(message)
+			client.outbound.trySend(message)
 		}
 	}
 }
@@ -1215,7 +1045,7 @@ func (h *Hub) newClient(conn *websocket.Conn, executionID *uuid.UUID) *Client {
 	return &Client{
 		ID:          uuid.New(),
 		Conn:        conn,
-		Send:        make(chan any, cfg.WebSocket.ClientSendBufferSize),
+		outbound:    newOutboundQueue(cfg.WebSocket.ClientSendBufferSize),
 		BinarySend:  make(chan []byte, MaxClientBinaryPendingFrames),
 		Hub:         h,
 		ExecutionID: executionID,
@@ -1305,7 +1135,7 @@ func (c *Client) readPump() {
 					if inputID, ok := input["input_id"].(string); ok && inputID != "" && len(inputID) <= 128 {
 						rejected["input_id"] = inputID
 					}
-					c.trySendMessage(rejected)
+					c.outbound.trySend(rejected)
 				} else if err != nil {
 					c.Hub.log.WithError(err).WithField("session_id", sessionID).Warn("Failed to forward input")
 				} else if receipt != nil {
@@ -1319,7 +1149,7 @@ func (c *Client) readPump() {
 					if receipt.InputID != "" {
 						ack["input_id"] = receipt.InputID
 					}
-					if !c.trySendMessage(ack) {
+					if !c.outbound.trySend(ack) {
 						c.Hub.log.WithField("session_id", sessionID).Warn("Dropped recording input receipt because client send queue is full")
 					}
 				}
@@ -1409,7 +1239,7 @@ func (c *Client) handleSubscription(msgType string, msg map[string]any) {
 				"session_id": sessionID,
 			}).Info("Client subscribed to recording updates")
 			// Send confirmation
-			c.trySendMessage(map[string]any{
+			c.outbound.trySend(map[string]any{
 				"type":       "recording_subscribed",
 				"session_id": sessionID,
 				"timestamp":  getCurrentTimestamp(),
@@ -1432,21 +1262,20 @@ func (c *Client) handleSubscription(msgType string, msg map[string]any) {
 		}
 		// Subscribe to execution frame streaming (live preview)
 		if execID, ok := msg["execution_id"].(string); ok && execID != "" &&
-			(!c.Hub.executionBelongsToRecordingLocked(execID) ||
-				(c.RecordingGrantExecutionID == execID && c.RecordingGrantSessionID != "")) {
+			!c.Hub.executionBelongsToRecordingLocked(execID) {
 			c.ExecutionFrameStreamID = &execID
 			c.Hub.log.WithFields(logrus.Fields{
 				"client_id":    c.ID,
 				"execution_id": execID,
 			}).Info("Client subscribed to execution frame streaming")
 			// Send confirmation
-			c.trySendMessage(map[string]any{
+			c.outbound.trySend(map[string]any{
 				"type":         "execution_frame_subscribed",
 				"execution_id": execID,
 				"timestamp":    getCurrentTimestamp(),
 			})
 			if latest, ok := c.Hub.latestFrames["execution:"+execID]; ok && latest.execution != nil {
-				c.enqueueExecutionFrame(execID, executionFrameMessage(execID, latest.execution))
+				c.outbound.trySend(latest.execution.executionPreview())
 			}
 		}
 	case "unsubscribe_execution_frames":
@@ -1459,11 +1288,11 @@ func (c *Client) handleSubscription(msgType string, msg map[string]any) {
 		c.Hub.driverStatusMu.RLock()
 		if c.Hub.currentDriverStatus != nil {
 			msg := c.Hub.driverHealthToMessage(c.Hub.currentDriverStatus)
-			c.trySendMessage(msg)
+			c.outbound.trySend(msg)
 		}
 		c.Hub.driverStatusMu.RUnlock()
 		// Send confirmation
-		c.trySendMessage(map[string]any{
+		c.outbound.trySend(map[string]any{
 			"type":      "driver_status_subscribed",
 			"timestamp": getCurrentTimestamp(),
 		})
@@ -1486,7 +1315,7 @@ func (c *Client) handleSubscription(msgType string, msg map[string]any) {
 				"subscription_id": subID,
 			}).Info("Client subscribed to export progress")
 			// Send confirmation
-			c.trySendMessage(map[string]any{
+			c.outbound.trySend(map[string]any{
 				"type":            "export_subscribed",
 				"subscription_id": subID,
 				"timestamp":       getCurrentTimestamp(),
@@ -1528,7 +1357,7 @@ func (c *Client) writePump() {
 				return
 			}
 
-		case update, ok := <-c.Send:
+		case _, ok := <-c.outbound.ready:
 			if c.finishRevocation() {
 				return
 			}
@@ -1536,11 +1365,12 @@ func (c *Client) writePump() {
 				_ = c.Conn.WriteMessage(websocket.CloseMessage, []byte{})
 				return
 			}
+			update := c.outbound.pop()
 			// Keep execution frame bytes charged until the active socket write
-			// completes. MarshalJSON keeps the existing wire message unchanged.
+			// completes. The bytes are already encoded for this audience.
 			if frame, ok := update.(queuedExecutionFrame); ok {
-				err := c.Conn.WriteJSON(frame)
-				c.releaseExecutionFrame(frame)
+				err := c.Conn.WriteMessage(websocket.TextMessage, frame.payload)
+				c.outbound.release(frame)
 				if err != nil {
 					c.logWriteFailure(err, "Failed to write WebSocket execution frame")
 					return

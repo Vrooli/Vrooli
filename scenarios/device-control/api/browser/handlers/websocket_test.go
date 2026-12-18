@@ -107,8 +107,8 @@ func TestRecordingWebSocketRouteBindsFramesToExactCookieSession(t *testing.T) {
 
 	// A run-B frame and a wrong-session frame for run A must be effect-free for
 	// A's socket. Only the exact run/session tuple can reach the viewer.
-	hub.BroadcastExecutionFrame(executionB, &wsHub.ExecutionFrame{ExecutionID: executionB, SessionID: sessionB, Data: "Zm9yZWlnbg==", MediaType: "image/jpeg", Width: 8, Height: 8})
-	hub.BroadcastExecutionFrame(executionA, &wsHub.ExecutionFrame{ExecutionID: executionA, SessionID: sessionB, Data: "Zm9yZWlnbg==", MediaType: "image/jpeg", Width: 8, Height: 8})
+	hub.BroadcastExecutionFrame(wsHub.ExecutionFrame{ExecutionID: executionB, SessionID: sessionB, Data: []byte("foreign"), MediaType: "image/jpeg", Width: 8, Height: 8})
+	hub.BroadcastExecutionFrame(wsHub.ExecutionFrame{ExecutionID: executionA, SessionID: sessionB, Data: []byte("foreign"), MediaType: "image/jpeg", Width: 8, Height: 8})
 	_ = conn.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
 	var unexpected map[string]any
 	if err := conn.ReadJSON(&unexpected); err == nil {
@@ -129,7 +129,7 @@ func TestRecordingWebSocketRouteBindsFramesToExactCookieSession(t *testing.T) {
 		t.Fatalf("reconnected stream welcome = %#v err=%v", reconnectWelcome, err)
 	}
 
-	hub.BroadcastExecutionFrame(executionA, &wsHub.ExecutionFrame{ExecutionID: executionA, SessionID: sessionA, Data: "b3duZXI=", MediaType: "image/jpeg", Width: 8, Height: 8})
+	hub.BroadcastExecutionFrame(wsHub.ExecutionFrame{ExecutionID: executionA, SessionID: sessionA, Data: []byte("owner"), MediaType: "image/jpeg", Width: 8, Height: 8})
 	_ = acceptedConn.SetReadDeadline(time.Now().Add(time.Second))
 	var accepted map[string]any
 	if err := acceptedConn.ReadJSON(&accepted); err != nil {

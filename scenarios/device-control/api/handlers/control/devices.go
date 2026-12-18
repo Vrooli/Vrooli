@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/lifecycle"
 	internal "github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/operator"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
@@ -413,39 +414,44 @@ func (h *handler) splitDevice(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) deviceEvents(w http.ResponseWriter, r *http.Request) {
-	subscription, err := h.service.WatchDevice(mux.Vars(r)["id"], 32)
+	id := mux.Vars(r)["id"]
+	subscription, err := h.service.WatchDevice(id, 32)
 	if err != nil {
 		writeError(w, http.StatusConflict, "device_unavailable", "Refresh this device before observing events.")
 		return
 	}
 	defer subscription.Cancel()
 	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Accel-Buffering", "no")
 	w.Header().Set("Connection", "keep-alive")
-	flusher, ok := w.(http.Flusher)
-	if !ok {
-		writeError(w, http.StatusNotImplemented, "stream_unavailable", "event streaming is unavailable")
+	response := http.NewResponseController(w)
+	_ = response.SetWriteDeadline(time.Now().Add(3 * time.Second))
+	if response.Flush() != nil {
 		return
 	}
+	closing := lifecycle.Closing(r.Context())
 	for {
 		select {
+		case <-closing:
+			return
 		case <-r.Context().Done():
 			return
 		case event, open := <-subscription.Events:
 			if !open {
 				return
 			}
-			if event.DeviceID != mux.Vars(r)["id"] {
+			if event.DeviceID != id {
 				continue
 			}
 			payload, err := json.Marshal(event)
 			if err != nil {
 				continue
 			}
-			_, _ = w.Write([]byte("data: "))
-			_, _ = w.Write(payload)
-			_, _ = w.Write([]byte("\n\n"))
-			flusher.Flush()
+			_ = response.SetWriteDeadline(time.Now().Add(3 * time.Second))
+			if _, err := w.Write(append(append([]byte("data: "), payload...), '\n', '\n')); err != nil || response.Flush() != nil {
+				return
+			}
 		}
 	}
 }
@@ -585,6 +591,28 @@ func (h *handler) onboardNetworkDevice(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	write(w, http.StatusOK, response)
+}
+
+type pairWirelessRequest struct {
+	Endpoint string `json:"endpoint,omitempty"`
+	Code     string `json:"code"`
+}
+
+// pairWirelessDevice completes Android's one-time wireless-debugging pairing
+// with the six-digit code shown on the phone, then adopts the paired phone as a
+// governed device. The pairing address is discovered over mDNS when omitted.
+func (h *handler) pairWirelessDevice(w http.ResponseWriter, r *http.Request) {
+	var in pairWirelessRequest
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	device, err := h.service.PairWireless(r.Context(), in.Endpoint, in.Code)
+	if err != nil {
+		writeError(w, http.StatusConflict, "wireless_pairing_failed", err.Error())
+		return
+	}
+	write(w, http.StatusOK, map[string]any{"device": device, "transport": device.Transport})
 }
 
 func (h *handler) connectDevice(w http.ResponseWriter, r *http.Request) {

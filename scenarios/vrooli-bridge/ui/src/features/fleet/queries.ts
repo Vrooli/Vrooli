@@ -11,7 +11,7 @@ import {
   type ListOnboardingsResponse,
   type StartOnboardingInput,
 } from "../../api/onboard";
-import { fetchBridgeReadiness, performBridgeFirewallAction } from "../../api/readiness";
+import { fetchBridgeJoinCommands, fetchBridgeReadiness, performBridgeFirewallAction, type BridgeJoinCommandsRequest } from "../../api/readiness";
 import { cleanupClient } from "../../api/cleanup";
 
 export const BRIDGE_READINESS_QUERY_KEY = ["fleet", "bridge-readiness"] as const;
@@ -22,6 +22,35 @@ export function useBridgeReadinessQuery(options?: { enabled?: boolean }) {
     queryFn: fetchBridgeReadiness,
     staleTime: 15_000,
     enabled: options?.enabled ?? true,
+  });
+}
+
+export const BRIDGE_JOIN_COMMANDS_QUERY_KEY = (input: BridgeJoinCommandsRequest) =>
+  [
+    "fleet",
+    "bridge-join-commands",
+    (input.endpoint ?? "").trim(),
+    (input.name ?? "").trim(),
+    (input.profile ?? "").trim(),
+    (input.installBase ?? "").trim(),
+  ] as const;
+
+/**
+ * Canonical copyable join command rendered by the control plane from the
+ * shared setup-profile and shell-escaping contract. Disabled until the panel
+ * has a control-plane endpoint to target.
+ */
+export function useBridgeJoinCommandsQuery(input: BridgeJoinCommandsRequest) {
+  const endpoint = (input.endpoint ?? "").trim();
+  const name = (input.name ?? "").trim();
+  const profile = (input.profile ?? "").trim();
+  const installBase = (input.installBase ?? "").trim();
+  return useQuery({
+    queryKey: BRIDGE_JOIN_COMMANDS_QUERY_KEY({ endpoint, name, profile, installBase }),
+    queryFn: () => fetchBridgeJoinCommands({ endpoint, name, profile, installBase }),
+    enabled: endpoint.length > 0,
+    staleTime: 0,
+    retry: false,
   });
 }
 

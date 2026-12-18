@@ -346,7 +346,7 @@ func (a *App) profileCreate(args []string) error {
 	return nil
 }
 
-// localBrowserTaskCapability is deliberately narrower than the general BAS
+// localBrowserTaskCapability is deliberately narrower than the general Device Control
 // capability contract. The CLI exposes one exact loopback origin, view/control,
 // and fixed budgets; callers cannot supply grants, identity overrides, history,
 // extensions, or additional effects through this owner path.

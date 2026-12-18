@@ -65,7 +65,7 @@ test("InvestigationsPage reads statuses, diagnosis and coverage in words and lin
   assert.match(failed.textContent ?? "", /Not yet available/);
   assert.match(screen.getByTestId("typed-investigation-inv-bare").textContent ?? "", /Subject: inv-bare/);
   assert.equal(screen.getByRole("link", { name: /Health/ }).getAttribute("href"), "/observability");
-  assert.equal(screen.queryByText(/stalled_run|partial_coverage/), null, "raw codes never reach the page");
+  assert.ok(screen.queryByText(/stalled_run|partial_coverage/) === null, "raw codes never reach the page");
 });
 
 test("InvestigationsPage counts runs in the singular and shortens raw ids", async () => {

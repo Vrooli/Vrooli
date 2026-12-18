@@ -311,6 +311,14 @@ type ReleaseDeviceLeaseInput struct {
 	LeaseToken string
 }
 
+// GetDeviceLeaseInput asks whether LeaseToken is currently held for DeviceID,
+// so a node can authorize a dispatched actuation against Bridge's reach record
+// rather than a session it holds.
+type GetDeviceLeaseInput struct {
+	DeviceID   string
+	LeaseToken string
+}
+
 // DeviceLease is the reach-record state after a hold or release.
 type DeviceLease struct {
 	DeviceID  string

@@ -56,7 +56,7 @@ emission used before — those `EmitSystemEvent` calls have been deleted.
 Browser session lifecycle and action events use the same typed eventlog
 payloads with schema version 1. A closed `browser.session` may include an
 optional path-free runtime identity only when Agent Manager derives it from
-the authenticated BAS broker proof callback. Run-agent self-reports cannot
+the authenticated Device Control broker proof callback. Run-agent self-reports cannot
 set this field. Its offline receipt/source labels describe the checked
 installation route and do not establish archive supplier authenticity.
 

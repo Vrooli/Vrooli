@@ -24,6 +24,15 @@ func (s *Service) ExecutableSteps(d strategy.Declaration) []string {
 	return s.serviceSteps(strategy.ExecutableStepKinds(provider, d))
 }
 
+// UnavailableSteps binds a declaration to its provider and names, per step
+// kind, the exact capability or interface it is missing — the negative image
+// of ExecutableSteps, so the strategy list answers "why is this step
+// unavailable?" without the caller re-deriving it.
+func (s *Service) UnavailableSteps(d strategy.Declaration) map[string]string {
+	provider, _ := s.registry.Get(d.StrategyID)
+	return strategy.StepGapsFor(provider, d)
+}
+
 func (s *Service) hasArtifactResolver() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -73,7 +82,7 @@ func hasFreshAvailableTransport(record devicedomain.Record, now time.Time, maxAg
 		if transport.Health != strategy.StatusAvailable {
 			continue
 		}
-		if transport.ObservedAt.IsZero() || now.Sub(transport.ObservedAt) <= maxAge {
+		if transport.ObservedAt == nil || now.Sub(*transport.ObservedAt) <= maxAge {
 			return true
 		}
 	}

@@ -1267,6 +1267,32 @@
       }
     },
     {
+      "id": "operations_list",
+      "path": "/api/v1/operations",
+      "method": "GET",
+      "summary": "List the native step kinds with their requirement and execution rules",
+      "description": "",
+      "category": "strategies",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "strategies_list",
       "path": "/api/v1/strategies",
       "method": "GET",
@@ -1429,6 +1455,84 @@
       "summary": "Fetch the bytes a dispatched run produced",
       "description": "",
       "category": "fleet",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "substrates_report",
+      "path": "/api/v1/substrates",
+      "method": "GET",
+      "summary": "Report the execution-substrate catalogue, host probe, machine profile and linked providers",
+      "description": "",
+      "category": "substrates",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "substrates_doctor",
+      "path": "/api/v1/substrates/doctor",
+      "method": "GET",
+      "summary": "Per-substrate readiness with a named remedy for every gap",
+      "description": "",
+      "category": "substrates",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "substrates_guest",
+      "path": "/api/v1/substrates/guest",
+      "method": "GET",
+      "summary": "Where a hardware-accelerated guest could run: a local, remote or explicit gap",
+      "description": "",
+      "category": "substrates",
       "rest_exception": {
         "reason": "third_party_shape",
         "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
@@ -3071,6 +3175,58 @@
       "path": "/api/v1/surfaces/{id}/unlock",
       "method": "POST",
       "summary": "Save or replace how this device unlocks",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_launcher",
+      "path": "/api/v1/surfaces/{id}/launcher",
+      "method": "GET",
+      "summary": "Read Portal TV launcher availability, Home selection and override health",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_launcher_action",
+      "path": "/api/v1/surfaces/{id}/launcher",
+      "method": "POST",
+      "summary": "Make Portal TV the default Home app, restore the previous TV Home app, or repair the Home override",
       "description": "",
       "category": "surfaces",
       "rest_exception": {

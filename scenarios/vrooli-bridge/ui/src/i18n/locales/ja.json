@@ -178,7 +178,8 @@
       "profileMinimal": "低リソースノード（minimal）",
       "profileProduction": "本番ホスト（production）",
       "profileDevelopment": "フル開発ホスト（development）",
-      "profileHelp": "minimal はリソース、シナリオ、マネージドサービス成果物をインストールしません。development はフルツールチェーンと生成パッケージをインストールします。"
+      "profileHelp": "minimal はリソース、シナリオ、マネージドサービス成果物をインストールしません。development はフルツールチェーンと生成パッケージをインストールします。",
+      "endpointRequired": "コントロールプレーン URL を入力するか、読み込み完了を待ってください。新しいマシンから到達できる URL が確定するまでコマンドは生成できません。"
     },
     "pairing": {
       "heading": "ノードをペアリング",
@@ -219,7 +220,12 @@
       "windowsLabel": "Windows PowerShell",
       "copyNodeCommand": "コマンドをコピー",
       "copiedNodeCommand": "コピーしました",
-      "requestId": "リクエストID"
+      "requestId": "リクエストID",
+      "nodeCommandEndpointRequired": "ノードコマンドをコピーする前に、コントロールプレーン URL を入力するか読み込み完了を待ってください。",
+      "approvalCommandHeading": "オーナー用 CLI 承認コマンド",
+      "approvalCommandHelp": "コントロールプレーンのターミナルで実行できる同等の1行コマンドです。要求 ID、選択したプリセット、参加するマシンに表示された3つの単語を使用します。",
+      "copyApprovalCommand": "CLI コマンドをコピー",
+      "copiedApprovalCommand": "コピーしました"
     },
     "onboard": {
       "heading": "ノードを追加",

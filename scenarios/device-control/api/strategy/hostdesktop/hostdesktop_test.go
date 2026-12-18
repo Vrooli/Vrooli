@@ -17,8 +17,7 @@ func TestHostDesktopStrategyCapabilityTier(t *testing.T) { // [REQ:DVC-P1-004]
 	strategy.HostOS = "linux"
 	declaration, err := NewWithConfig(Config{}).Describe(context.Background())
 	require.NoError(t, err)
-	require.Contains(t, declaration.SupportedHostOS, "darwin")
-	require.Contains(t, declaration.SupportedHostOS, "windows")
+	require.Contains(t, declaration.Substrates, "host-native")
 	require.NotEqual(t, strategy.StatusUnsupported, declaration.Status)
 }
 

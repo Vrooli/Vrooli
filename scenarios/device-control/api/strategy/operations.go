@@ -157,6 +157,51 @@ var operationByKind = func() map[string]NativeOperation {
 func NativeOperations() []NativeOperation   { return slices.Clone(operations[:]) }
 func Operation(kind string) NativeOperation { return operationByKind[kind] }
 
+// Requirement is the human-readable requirement for one step, derived from the
+// operation's declared capability and route. It is the single source of that
+// prose: the reference generator and any queryable catalog both read it, so the
+// documented requirement and the machine-readable one cannot drift.
+func (op NativeOperation) Requirement() string {
+	required := "`" + op.Capability + "`"
+	switch op.Route {
+	case RouteWait:
+		required = "Bounded `settle_ms`"
+	case RouteForeground:
+		required = "`StateReader` and package name"
+	case RouteFrameDifference:
+		required += " and two captures"
+	case RouteInput:
+		required += " offering this step"
+	case RouteWebView:
+		required += " on one foreground Android app with a debug-enabled WebView, exact HTTP(S) origin and element ID or test ID"
+	case RouteNavigate:
+		required += " on the selected iOS Simulator"
+	case RouteSemanticTarget:
+		required += " with `tap` and either `semantic-tree` or `screenshot`"
+	case RouteController:
+		required += " and a matching controller profile"
+	case RouteInstall:
+		required += " and the APK input adapter"
+	case RouteArtifact:
+		required += " with the Android artifact resolver and installer"
+	case RouteSettings:
+		required += " on Android ADB"
+	case RouteScreen:
+		required += " or explicit `screen` input, plus `StateReader`"
+	case RouteRecording:
+		required += " or `" + CapNativeRecording + "`, plus `SessionRecorder`"
+	case RouteMedia:
+		required += " offering this command"
+	case RouteProperty:
+		required += " with access to the named property"
+	case RouteLifecycle:
+		if op.Capability != CapAppLifecycle {
+			required += " and `" + CapAppLifecycle + "`"
+		}
+	}
+	return required
+}
+
 // TouchInputSteps is the pointer, keyboard and text vocabulary of the Android
 // input adapter. A different adapter must publish its exact subset.
 func TouchInputSteps() []string {
@@ -167,6 +212,61 @@ func TouchInputSteps() []string {
 		}
 	}
 	return kinds
+}
+
+// OperationView is the queryable form of one native operation: what it is, what
+// it needs, and how a program may use it. It is the machine-readable twin of
+// the generated capabilities reference, so a caller can enumerate step kinds
+// and their requirements without parsing documentation.
+type OperationView struct {
+	Kind        string `json:"kind"`
+	Capability  string `json:"capability,omitempty"`
+	Requirement string `json:"requirement"`
+	Agent       string `json:"agent"`
+	Risk        string `json:"risk,omitempty"`
+	Confirm     bool   `json:"confirm,omitempty"`
+	Preview     bool   `json:"preview,omitempty"`
+	Retry       bool   `json:"retry,omitempty"`
+	Visible     bool   `json:"visible,omitempty"`
+	Assertion   bool   `json:"assertion,omitempty"`
+	Readback    string `json:"readback,omitempty"`
+}
+
+// AgentName is the planner-facing label for an agent route. An unset route is
+// excluded from planning, which the dash records.
+func (a AgentRoute) AgentName() string {
+	switch a {
+	case AgentDirect:
+		return "Direct"
+	case AgentFlow:
+		return "Flow"
+	case AgentObservation:
+		return "Observe"
+	default:
+		return "—"
+	}
+}
+
+// OperationCatalog returns every step kind in declared order, each with its
+// requirement and execution rules. It never probes a device.
+func OperationCatalog() []OperationView {
+	out := make([]OperationView, 0, len(operations))
+	for _, op := range operations {
+		out = append(out, OperationView{
+			Kind:        op.Kind,
+			Capability:  op.Capability,
+			Requirement: op.Requirement(),
+			Agent:       op.Agent.AgentName(),
+			Risk:        op.Risk,
+			Confirm:     op.Confirm,
+			Preview:     op.Preview,
+			Retry:       op.Retry,
+			Visible:     op.Visible,
+			Assertion:   op.Assertion,
+			Readback:    op.Readback,
+		})
+	}
+	return out
 }
 
 type SemanticSnapshotResolver interface {
@@ -274,6 +374,26 @@ func availableSteps(s Strategy, d Declaration) []string {
 }
 
 func StepKinds(d Declaration) []string { return availableSteps(nil, d) }
+
+// StepGaps is the negative image of StepKinds: for every step kind the
+// declaration alone cannot execute, the exact reason it cannot. It makes "why
+// is install unavailable on this TV?" a data query — the same reason Gap
+// returns during route selection — instead of something a caller re-derives
+// from the capability map.
+func StepGaps(d Declaration) map[string]string { return StepGapsFor(nil, d) }
+
+// StepGapsFor is StepGaps bound to one adapter, so an interface gap (a missing
+// InputActuator or StateReader) is named as precisely as a missing capability.
+// A nil adapter degrades to the declaration-only StepGaps.
+func StepGapsFor(s Strategy, d Declaration) map[string]string {
+	gaps := make(map[string]string)
+	for _, op := range operations {
+		if reason := op.Gap(s, d); reason != "" {
+			gaps[op.Kind] = reason
+		}
+	}
+	return gaps
+}
 
 // MediaCommandFor resolves the exact command advertised by the selected adapter.
 // Relative TV presses and absolute receiver levels are different effects.

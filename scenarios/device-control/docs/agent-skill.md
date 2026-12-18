@@ -19,11 +19,13 @@ cover the command and its MCP equivalent.
 1. Request one tab in the active Web Console conversation. Wait for the
    operator to choose **Approve one tab** and then **Share this tab** in the
    Chrome extension. Either step alone leaves the tab unavailable.
-2. For first use, the operator can open **Browser & devices → Connect Chrome**
-   from the conversation. They download and extract the extension ZIP, open
+2. For first use, the operator can open **Browser & devices → Google Chrome**
+   in **Available** from the conversation. They download and extract the extension ZIP, open
    `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**
    and select the extracted folder containing `manifest.json`. Return to the
-   original conversation to review the request.
+   original conversation to review the request. **Start a new controlled tab**
+   creates a dedicated tab in the **Vrooli** tab group when the operator turns on
+   **Allow agents to open their own tabs** in the extension.
 3. Before private input or consent, pause while the operator chooses
    **View browser → Take control**. The operator completes sign-in and
    authorizes changes in Chrome. A private preview can go blank. Stay paused

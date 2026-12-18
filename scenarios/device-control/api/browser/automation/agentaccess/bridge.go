@@ -344,8 +344,8 @@ type TabAction struct {
 	Ref            string `json:"ref,omitempty"`
 	ViewportWidth  int    `json:"viewport_width,omitempty"`
 	ViewportHeight int    `json:"viewport_height,omitempty"`
-	X              int32  `json:"x,omitempty"`
-	Y              int32  `json:"y,omitempty"`
+	X              int32  `json:"x"`
+	Y              int32  `json:"y"`
 	X2             *int32 `json:"x2,omitempty"`
 	Y2             *int32 `json:"y2,omitempty"`
 	ClickCount     int    `json:"click_count,omitempty"`
@@ -421,11 +421,9 @@ func (b *Broker) SetTabConsentIssuer(issuer TabConsentIssuer) {
 }
 
 func tabShareExpiry(e *entry, now time.Time) time.Time {
-	lifetime := 5 * time.Minute
-	if e.dedicatedAgentTab {
-		lifetime = 8 * time.Hour
-	}
-	expiry := now.Add(lifetime)
+	// Existing-tab shares and dedicated agent tabs share the same eight-hour
+	// ceiling. The run's browser budget can still shorten the lease.
+	expiry := now.Add(8 * time.Hour)
 	if e.profile.MaxDuration > 0 {
 		if deadline := e.openedAt.Add(e.profile.MaxDuration); deadline.Before(expiry) {
 			return deadline

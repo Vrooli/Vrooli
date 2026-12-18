@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
 import { test, vi } from "vitest";
 import { RunTimeline } from "./RunTimeline.js";
+import { setDesktopViewport } from "../test-utils/viewport.js";
 import { renderWithProviders } from "../test-utils/index.js";
 import { makeRun } from "../test-utils/fixtures/runs.js";
 import { answerConfirmDialog } from "../test-utils/feedback.js";
@@ -48,13 +49,13 @@ test("RunTimeline all filter reveals operational log entries through the compone
   ]);
 
   assert.ok(screen.getByText("Visible answer"));
-  assert.equal(screen.queryByText("background sync complete"), null);
+  assert.ok(screen.queryByText("background sync complete") === null);
 
   await user.click(screen.getByRole("button", { name: /open timeline filters/i }));
   await user.click(screen.getByRole("button", { name: "All" }));
 
   assert.ok(await screen.findByText("background sync complete"));
-  assert.equal(screen.queryByText("Visible answer"), null);
+  assert.ok(screen.queryByText("Visible answer") === null);
 
   await waitFor(() => {
     const raw = window.localStorage.getItem(FILTER_STORAGE_KEY);
@@ -94,7 +95,7 @@ test("RunTimeline restores persisted conversation filters before rendering event
   ]);
 
   assert.ok(screen.getByText("Persisted message view"));
-  assert.equal(screen.queryByText("hidden reasoning"), null);
+  assert.ok(screen.queryByText("hidden reasoning") === null);
   assert.match(
     screen.getByRole("button", { name: /open timeline filters/i }).getAttribute("aria-label") ?? "",
     /Conversation mode/,
@@ -209,10 +210,11 @@ test("RunTimeline handles deleted-message reveal and interactive filter category
   assert.match(window.localStorage.getItem(FILTER_STORAGE_KEY) ?? "", /"messages":false/);
   await user.click(screen.getByRole("button", { name: "Hybrid" }));
   await user.click(screen.getByRole("button", { name: "Done" }));
-  assert.equal(screen.queryByText("Timeline Filters"), null);
+  await waitFor(() => assert.ok(screen.queryByText("Timeline Filters") === null));
 });
 
 test("RunTimeline keeps the operator draft and exposes a failed follow-up submission", async () => {
+  setDesktopViewport();
   window.localStorage.removeItem(FILTER_STORAGE_KEY);
   const onContinue = vi.fn(async () => { throw new Error("runner is unavailable"); });
   renderWithProviders(createElement(RunTimeline, {
@@ -236,13 +238,13 @@ test("RunTimeline closes its filter popover on Escape and outside interaction wi
   await user.click(screen.getByRole("button", { name: /open timeline filters/i }));
   assert.ok(screen.getByText("Timeline Filters"));
   await user.keyboard("{Escape}");
-  await waitFor(() => assert.equal(screen.queryByText("Timeline Filters"), null));
+  await waitFor(() => assert.ok(screen.queryByText("Timeline Filters") === null));
   assert.ok(screen.getByText("Keep this visible"));
 
   await user.click(screen.getByRole("button", { name: /open timeline filters/i }));
   assert.ok(screen.getByText("Timeline Filters"));
-  fireEvent.mouseDown(document.body);
-  await waitFor(() => assert.equal(screen.queryByText("Timeline Filters"), null));
+  await user.click(document.body);
+  await waitFor(() => assert.ok(screen.queryByText("Timeline Filters") === null));
   assert.ok(screen.getByText("Keep this visible"));
 });
 
@@ -348,12 +350,12 @@ test("RunTimeline uploads selected evidence and continues with the server attach
   assert.ok(input);
   await user.upload(input, new File(["evidence"], "evidence.png", { type: "image/png" }));
   await waitFor(() => assert.equal(fetch.mock.calls.length, 1));
-  await waitFor(() => assert.ok(screen.getByTestId("attachment-preview-container")));
+  await waitFor(() => assert.ok(screen.getByRole("group", { name: "Attached files" })));
   await waitFor(() => assert.equal((screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement).disabled, false));
 
   await user.click(screen.getByRole("button", { name: "Send message" }));
   await waitFor(() => assert.deepEqual(onContinue.mock.calls, [["", ["attachment-server-id"]]]));
-  await waitFor(() => assert.equal(screen.queryByTestId("attachment-preview-container"), null));
+  await waitFor(() => assert.ok(screen.queryByRole("group", { name: "Attached files" }) === null));
   assert.equal((fetch.mock.calls[0]?.[1] as RequestInit).method, "POST");
   vi.unstubAllGlobals();
 });
@@ -372,8 +374,8 @@ test("RunTimeline shows pending grouped tool work without inventing a result", a
   await user.click(activity);
   await user.click(screen.getAllByRole("button", { name: /workspace-sandbox inspect/ })[1]!);
   assert.ok(screen.getByText("Input"));
-  assert.equal(screen.queryByText("Output"), null);
-  assert.equal(screen.queryByText("Error"), null);
+  assert.ok(screen.queryByText("Output") === null);
+  assert.ok(screen.queryByText("Error") === null);
 });
 
 test("RunTimeline recovers from malformed stored filters and represents system messages", () => {
@@ -422,7 +424,7 @@ test("RunTimeline normalizes invalid persisted filters and preserves mobile draf
     /Combined mode/,
   );
   assert.ok(screen.getByText("Keep the mobile draft"));
-  assert.equal(screen.queryByText("This log remains filtered"), null);
+  assert.ok(screen.queryByText("This log remains filtered") === null);
   assert.match(window.localStorage.getItem(FILTER_STORAGE_KEY) ?? "", /"mode":"combined"/);
 
   const input = screen.getByPlaceholderText("Type your follow-up message...");
@@ -430,7 +432,7 @@ test("RunTimeline normalizes invalid persisted filters and preserves mobile draf
   fireEvent.keyDown(input, { key: "Enter" });
   assert.deepEqual(onContinue.mock.calls, []);
   assert.equal((input as HTMLTextAreaElement).value, "do not submit on mobile");
-  assert.equal(screen.queryByText(/Press Enter to send/), null);
+  assert.ok(screen.queryByText(/Press Enter to send/) === null);
 
   Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
 });
@@ -571,7 +573,7 @@ test("RunTimeline clears a failed submission notice when the operator edits the 
   await waitFor(() => assert.ok(screen.getByText("runner is unavailable")));
 
   fireEvent.change(input, { target: { value: "retry with the raw event payload" } });
-  assert.equal(screen.queryByText("runner is unavailable"), null);
+  assert.ok(screen.queryByText("runner is unavailable") === null);
   assert.equal((input as HTMLTextAreaElement).value, "retry with the raw event payload");
 });
 
@@ -617,9 +619,9 @@ test("RunTimeline keeps its filter panel open for panel and trigger interactions
   await user.click(trigger);
   const panel = screen.getByText("Timeline Filters").closest("div.fixed");
   assert.ok(panel);
-  fireEvent.mouseDown(panel);
+  fireEvent.pointerDown(panel);
   assert.ok(screen.getByText("Timeline Filters"));
-  fireEvent.mouseDown(trigger);
+  fireEvent.pointerDown(trigger);
   assert.ok(screen.getByText("Timeline Filters"));
   fireEvent.resize(window);
   assert.match(panel.className, /origin-bottom-right/);
@@ -701,11 +703,11 @@ test("RunTimeline renders ordered native blocks and an unknown result without fa
   assert.ok(screen.getByText("image"));
   assert.ok(screen.getByText((_, node) => node?.tagName === "CODE" && node.textContent === '{"type":"image","future":true}'));
   assert.ok(screen.getByLabelText("Outcome unknown"));
-  assert.equal(screen.queryByText("Error"), null);
+  assert.ok(screen.queryByText("Error") === null);
 });
 
 test("RunTimeline with no events says there is nothing yet, not that filters hide anything", () => {
   renderWithProviders(createElement(RunTimeline, { run: makeRun(), events: [], eventsLoading: false, onContinue: vi.fn(async () => undefined), onDeleteMessage: vi.fn(async () => undefined) }));
   assert.ok(screen.getByText("No timeline entries yet"));
-  assert.equal(screen.queryByRole("button", { name: "Reset Filters" }), null);
+  assert.ok(screen.queryByRole("button", { name: "Reset Filters" }) === null);
 });

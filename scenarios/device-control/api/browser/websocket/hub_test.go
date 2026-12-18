@@ -64,7 +64,7 @@ func newRecordingGrantClient(t *testing.T, hub *Hub, sessionID string) *Client {
 	}
 	grant := testStreamGrant(hub, sessionID)
 	return &Client{
-		ID: uuid.New(), Send: make(chan any, 4), BinarySend: make(chan []byte, 1), Hub: hub,
+		ID: uuid.New(), outbound: newOutboundQueue(4), BinarySend: make(chan []byte, 1), Hub: hub,
 		RecordingGrantSessionID: sessionID, RecordingGrantExecutionID: grant.executionID, RecordingGrantRole: grant.role,
 		recordingGrantHash: grant.secretHash,
 	}
@@ -89,12 +89,15 @@ func TestSessionStreamCookieRetainsDigestOnly(t *testing.T) {
 	}
 }
 
-func waitForMessage(t *testing.T, ch <-chan any) any {
+func waitForMessage(t *testing.T, client *Client) any {
 	t.Helper()
 
 	select {
-	case update := <-ch:
-		return update
+	case _, ok := <-client.outbound.ready:
+		if !ok {
+			t.Fatal("outbound queue closed before update")
+		}
+		return client.outbound.pop()
 	case <-time.After(2 * time.Second):
 		t.Fatal("timed out waiting for update")
 	}
@@ -150,16 +153,12 @@ func TestHubBroadcastsToRegisteredClients(t *testing.T) {
 	t.Run("[REQ:BAS-EXEC-TELEMETRY-STREAM] broadcasts execution updates to all connected clients", func(t *testing.T) {
 		hub := newTestHub(t)
 
-		client := &Client{
-			ID:   uuid.New(),
-			Send: make(chan any, 4),
-			Hub:  hub,
-		}
+		client := hub.newClient(nil, nil)
 
 		hub.registerClient(client)
 
 		// Drain welcome message to avoid interfering with assertions.
-		_ = waitForMessage(t, client.Send)
+		_ = waitForMessage(t, client)
 
 		update := contracts.EventEnvelope{
 			SchemaVersion:  contracts.EventEnvelopeSchemaVersion,
@@ -172,7 +171,7 @@ func TestHubBroadcastsToRegisteredClients(t *testing.T) {
 
 		hub.BroadcastEnvelope(update)
 
-		msg := waitForMessage(t, client.Send)
+		msg := waitForMessage(t, client)
 		env, ok := msg.(contracts.EventEnvelope)
 		if !ok {
 			t.Fatalf("expected envelope, got %T", msg)
@@ -227,25 +226,16 @@ func TestHubFiltersByExecutionID(t *testing.T) {
 
 		executionID := uuid.New()
 
-		broadcastClient := &Client{
-			ID:   uuid.New(),
-			Send: make(chan any, 4),
-			Hub:  hub,
-		}
+		broadcastClient := hub.newClient(nil, nil)
 
-		filteredClient := &Client{
-			ID:          uuid.New(),
-			Send:        make(chan any, 4),
-			Hub:         hub,
-			ExecutionID: &executionID,
-		}
+		filteredClient := hub.newClient(nil, &executionID)
 
 		hub.registerClient(broadcastClient)
 		hub.registerClient(filteredClient)
 
 		// Drain welcome updates
-		_ = waitForMessage(t, broadcastClient.Send)
-		_ = waitForMessage(t, filteredClient.Send)
+		_ = waitForMessage(t, broadcastClient)
+		_ = waitForMessage(t, filteredClient)
 
 		matching := contracts.EventEnvelope{
 			SchemaVersion:  contracts.EventEnvelopeSchemaVersion,
@@ -267,21 +257,21 @@ func TestHubFiltersByExecutionID(t *testing.T) {
 		hub.BroadcastEnvelope(matching)
 		hub.BroadcastEnvelope(different)
 
-		receivedBroadcast := waitForMessage(t, broadcastClient.Send)
+		receivedBroadcast := waitForMessage(t, broadcastClient)
 		envBroadcast, ok := receivedBroadcast.(contracts.EventEnvelope)
 		if !ok || envBroadcast.ExecutionID != matching.ExecutionID {
 			t.Fatalf("expected broadcast client to receive matching envelope, got %+v", receivedBroadcast)
 		}
 
-		receivedFiltered := waitForMessage(t, filteredClient.Send)
+		receivedFiltered := waitForMessage(t, filteredClient)
 		envFiltered, ok := receivedFiltered.(contracts.EventEnvelope)
 		if !ok || envFiltered.ExecutionID != executionID {
 			t.Fatalf("filtered client received wrong execution: %+v", receivedFiltered)
 		}
 
 		select {
-		case extra := <-filteredClient.Send:
-			t.Fatalf("filtered client should not receive non-matching updates, got %+v", extra)
+		case <-filteredClient.outbound.ready:
+			t.Fatalf("filtered client should not receive non-matching updates, got %+v", filteredClient.outbound.pop())
 		case <-time.After(200 * time.Millisecond):
 			// expected
 		}
@@ -291,13 +281,9 @@ func TestHubFiltersByExecutionID(t *testing.T) {
 func TestBroadcastEnvelopeRawWhenLegacyDisabled(t *testing.T) {
 	hub := newTestHub(t)
 
-	client := &Client{
-		ID:   uuid.New(),
-		Send: make(chan any, 4),
-		Hub:  hub,
-	}
+	client := hub.newClient(nil, nil)
 	hub.registerClient(client)
-	_ = waitForMessage(t, client.Send) // welcome
+	_ = waitForMessage(t, client) // welcome
 
 	env := contracts.EventEnvelope{
 		SchemaVersion:  contracts.EventEnvelopeSchemaVersion,
@@ -312,7 +298,7 @@ func TestBroadcastEnvelopeRawWhenLegacyDisabled(t *testing.T) {
 
 	hub.BroadcastEnvelope(env)
 
-	msg := waitForMessage(t, client.Send)
+	msg := waitForMessage(t, client)
 	payload, ok := msg.(contracts.EventEnvelope)
 	if !ok {
 		t.Fatalf("expected raw envelope, got %T", msg)
@@ -326,13 +312,9 @@ func TestHubCloseExecutionNoop(t *testing.T) {
 	t.Run("[REQ:BAS-EXEC-TELEMETRY-STREAM] close execution does not drop clients", func(t *testing.T) {
 		hub := newTestHub(t)
 
-		client := &Client{
-			ID:   uuid.New(),
-			Send: make(chan any, 4),
-			Hub:  hub,
-		}
+		client := hub.newClient(nil, nil)
 		hub.registerClient(client)
-		_ = waitForMessage(t, client.Send) // welcome
+		_ = waitForMessage(t, client) // welcome
 
 		hub.CloseExecution(uuid.New())
 
@@ -347,7 +329,7 @@ func TestHubCloseExecutionNoop(t *testing.T) {
 
 		hub.BroadcastEnvelope(update)
 
-		msg := waitForMessage(t, client.Send)
+		msg := waitForMessage(t, client)
 		env, ok := msg.(contracts.EventEnvelope)
 		if !ok {
 			t.Fatalf("expected envelope after CloseExecution, got %T", msg)
@@ -363,14 +345,13 @@ func TestHubDropsUnresponsiveClient(t *testing.T) {
 		hub := newTestHub(t)
 
 		client := &Client{
-			ID:   uuid.New(),
-			Send: make(chan any, 1), // intentionally tiny buffer
-			Hub:  hub,
+			ID:       uuid.New(),
+			outbound: newOutboundQueue(1), // intentionally tiny buffer
+			Hub:      hub,
 		}
 
 		hub.registerClient(client)
-		welcome := waitForMessage(t, client.Send)
-		client.Send <- welcome // Keep the one-slot buffer full for the backpressure case.
+		// The welcome message fills the only slot until the writer runs.
 
 		blockedUpdate := contracts.EventEnvelope{
 			SchemaVersion:  contracts.EventEnvelopeSchemaVersion,
@@ -384,13 +365,12 @@ func TestHubDropsUnresponsiveClient(t *testing.T) {
 		hub.BroadcastEnvelope(blockedUpdate)
 		waitForClientCount(t, hub, 0)
 
+		require.Equal(t, "connected", waitForMessage(t, client).(map[string]any)["type"])
 		select {
-		case _, ok := <-client.Send:
-			if !ok {
-				return // channel closed as expected
-			}
+		case _, open := <-client.outbound.ready:
+			require.False(t, open, "removed client's queue should be closed")
 		default:
-			t.Fatalf("expected client channel to be closed after removal")
+			t.Fatal("client queue remained open after removal")
 		}
 	})
 }
@@ -584,23 +564,15 @@ func TestGetClientCount(t *testing.T) {
 			t.Fatalf("expected 0 clients, got %d", count)
 		}
 
-		client1 := &Client{
-			ID:   uuid.New(),
-			Send: make(chan any, 4),
-			Hub:  hub,
-		}
-		client2 := &Client{
-			ID:   uuid.New(),
-			Send: make(chan any, 4),
-			Hub:  hub,
-		}
+		client1 := hub.newClient(nil, nil)
+		client2 := hub.newClient(nil, nil)
 
 		hub.registerClient(client1)
-		_ = waitForMessage(t, client1.Send)
+		_ = waitForMessage(t, client1)
 		waitForClientCount(t, hub, 1)
 
 		hub.registerClient(client2)
-		_ = waitForMessage(t, client2.Send)
+		_ = waitForMessage(t, client2)
 		waitForClientCount(t, hub, 2)
 
 		hub.unregister <- client1
@@ -613,15 +585,11 @@ func TestHubSendsWelcomeMessage(t *testing.T) {
 	t.Run("[REQ:BAS-EXEC-TELEMETRY-STREAM] sends welcome message to newly connected clients", func(t *testing.T) {
 		hub := newTestHub(t)
 
-		client := &Client{
-			ID:   uuid.New(),
-			Send: make(chan any, 4),
-			Hub:  hub,
-		}
+		client := hub.newClient(nil, nil)
 
 		hub.registerClient(client)
 
-		msg := waitForMessage(t, client.Send)
+		msg := waitForMessage(t, client)
 		welcome, ok := msg.(map[string]any)
 		if !ok {
 			t.Fatalf("expected welcome map, got %T", msg)
@@ -640,14 +608,10 @@ func TestHubHandlesMultipleBroadcasts(t *testing.T) {
 	t.Run("[REQ:BAS-EXEC-TELEMETRY-STREAM] handles multiple rapid broadcasts", func(t *testing.T) {
 		hub := newTestHub(t)
 
-		client := &Client{
-			ID:   uuid.New(),
-			Send: make(chan any, 10),
-			Hub:  hub,
-		}
+		client := hub.newClient(nil, nil)
 
 		hub.registerClient(client)
-		_ = waitForMessage(t, client.Send) // Drain welcome message
+		_ = waitForMessage(t, client) // Drain welcome message
 
 		executionID := uuid.New()
 
@@ -667,7 +631,7 @@ func TestHubHandlesMultipleBroadcasts(t *testing.T) {
 		// Verify all updates were received
 		receivedProgress := make([]int, 0, 5)
 		for i := 0; i < 5; i++ {
-			msg := waitForMessage(t, client.Send)
+			msg := waitForMessage(t, client)
 			env, ok := msg.(contracts.EventEnvelope)
 			if !ok {
 				t.Fatalf("expected envelope, got %T", msg)
@@ -694,14 +658,10 @@ func TestHubCleanupOnClientDisconnect(t *testing.T) {
 	t.Run("[REQ:BAS-EXEC-TELEMETRY-STREAM] cleans up disconnected clients", func(t *testing.T) {
 		hub := newTestHub(t)
 
-		client := &Client{
-			ID:   uuid.New(),
-			Send: make(chan any, 4),
-			Hub:  hub,
-		}
+		client := hub.newClient(nil, nil)
 
 		hub.registerClient(client)
-		_ = waitForMessage(t, client.Send)
+		_ = waitForMessage(t, client)
 		waitForClientCount(t, hub, 1)
 
 		hub.unregister <- client
@@ -731,19 +691,15 @@ func TestBroadcastRecordingEntryToSubscribedClient(t *testing.T) {
 
 		sessionID := "test-session-123"
 
-		client := &Client{
-			ID:                 uuid.New(),
-			Send:               make(chan any, 4),
-			Hub:                hub,
-			RecordingSessionID: &sessionID,
-		}
+		client := hub.newClient(nil, nil)
+		client.RecordingSessionID = &sessionID
 
 		hub.registerClient(client)
-		_ = waitForMessage(t, client.Send) // Drain welcome message
+		_ = waitForMessage(t, client) // Drain welcome message
 
 		hub.BroadcastTimelineEntry(sessionID, testEntry("action-1", basactions.ActionType_ACTION_TYPE_CLICK))
 
-		msg := waitForMessage(t, client.Send)
+		msg := waitForMessage(t, client)
 		recordingMsg, ok := msg.(map[string]any)
 		if !ok {
 			t.Fatalf("expected map, got %T", msg)
@@ -770,38 +726,30 @@ func TestBroadcastRecordingEntryFiltersNonSubscribed(t *testing.T) {
 		otherSessionID := "other-session-456"
 
 		// Client subscribed to different session
-		subscribedOther := &Client{
-			ID:                 uuid.New(),
-			Send:               make(chan any, 4),
-			Hub:                hub,
-			RecordingSessionID: &otherSessionID,
-		}
+		subscribedOther := hub.newClient(nil, nil)
+		subscribedOther.RecordingSessionID = &otherSessionID
 
 		// Client not subscribed to any recording
-		unsubscribed := &Client{
-			ID:   uuid.New(),
-			Send: make(chan any, 4),
-			Hub:  hub,
-		}
+		unsubscribed := hub.newClient(nil, nil)
 
 		hub.registerClient(subscribedOther)
 		hub.registerClient(unsubscribed)
-		_ = waitForMessage(t, subscribedOther.Send) // Drain welcome
-		_ = waitForMessage(t, unsubscribed.Send)    // Drain welcome
+		_ = waitForMessage(t, subscribedOther) // Drain welcome
+		_ = waitForMessage(t, unsubscribed)    // Drain welcome
 
 		hub.BroadcastTimelineEntry(sessionID, testEntry("action-1", basactions.ActionType_ACTION_TYPE_CLICK))
 
 		// Neither client should receive the entry
 		select {
-		case msg := <-subscribedOther.Send:
-			t.Fatalf("client subscribed to other session should not receive entry, got %+v", msg)
+		case <-subscribedOther.outbound.ready:
+			t.Fatalf("client subscribed to other session should not receive entry, got %+v", subscribedOther.outbound.pop())
 		case <-time.After(100 * time.Millisecond):
 			// Expected - no message
 		}
 
 		select {
-		case msg := <-unsubscribed.Send:
-			t.Fatalf("unsubscribed client should not receive entry, got %+v", msg)
+		case <-unsubscribed.outbound.ready:
+			t.Fatalf("unsubscribed client should not receive entry, got %+v", unsubscribed.outbound.pop())
 		case <-time.After(100 * time.Millisecond):
 			// Expected - no message
 		}
@@ -995,7 +943,7 @@ func TestGenericWebSocketCannotSubscribeToRecordingSession(t *testing.T) {
 
 func TestGenericRunSubscriptionsStayDeniedForFullBrowserSessionLifetime(t *testing.T) {
 	hub := newTestHub(t)
-	ctxClient := &Client{ID: uuid.New(), Send: make(chan any, 8), BinarySend: make(chan []byte, 1), Hub: hub}
+	ctxClient := hub.newClient(nil, nil)
 	testAddHubClient(hub, ctxClient)
 	sessionID, executionID, leaseID := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	exportID := uuid.NewString()
@@ -1008,14 +956,8 @@ func TestGenericRunSubscriptionsStayDeniedForFullBrowserSessionLifetime(t *testi
 	if ctxClient.ExecutionID == nil || ctxClient.ExecutionFrameStreamID == nil || ctxClient.ExportSubscriptionID == nil {
 		t.Fatal("fixture setup failed to establish preexisting generic selectors")
 	}
-	for {
-		select {
-		case <-ctxClient.Send:
-		default:
-			goto initialMessagesDrained
-		}
-	}
-initialMessagesDrained:
+	waitForMessage(t, ctxClient) // execution frame subscription
+	waitForMessage(t, ctxClient) // export subscription
 
 	_, cookie, err := hub.IssueSessionStreamCookieRole(sessionID, executionID, leaseID, "observe", time.Now().Add(2*time.Second))
 	if err != nil {
@@ -1032,7 +974,7 @@ initialMessagesDrained:
 	}
 
 	ownerClient := &Client{
-		ID: uuid.New(), Send: make(chan any, 8), BinarySend: make(chan []byte, 1), Hub: hub,
+		ID: uuid.New(), outbound: newOutboundQueue(8), BinarySend: make(chan []byte, 1), Hub: hub,
 		ExecutionID: &parsedExecutionID, ExecutionFrameStreamID: &executionID,
 		ExportSubscriptionID: &exportID, RecordingGrantSessionID: sessionID,
 		RecordingGrantExecutionID: executionID, RecordingGrantRole: "observe", recordingGrantHash: grant.secretHash,
@@ -1040,17 +982,18 @@ initialMessagesDrained:
 	testAddHubClient(hub, ownerClient)
 
 	hub.BroadcastEnvelope(contracts.EventEnvelope{ExecutionID: parsedExecutionID, Kind: contracts.EventKindStepCompleted})
-	hub.BroadcastExecutionFrame(executionID, &ExecutionFrame{ExecutionID: executionID, SessionID: sessionID, Data: "YWNjZXB0ZWQ=", MediaType: "image/jpeg", Width: 8, Height: 8})
-	hub.BroadcastExecutionFrame(executionID, &ExecutionFrame{ExecutionID: executionID, SessionID: uuid.NewString(), Data: "Zm9yZWlnbg==", MediaType: "image/jpeg", Width: 8, Height: 8})
+	hub.BroadcastExecutionFrame(ExecutionFrame{ExecutionID: executionID, SessionID: sessionID, Data: []byte("accepted"), MediaType: "image/jpeg", Width: 8, Height: 8})
+	hub.BroadcastExecutionFrame(ExecutionFrame{ExecutionID: executionID, SessionID: uuid.NewString(), Data: []byte("foreign"), MediaType: "image/jpeg", Width: 8, Height: 8})
 	hub.BroadcastExportProgress(&ExportProgress{ExportID: exportID, ExecutionID: executionID, Stage: "complete", Status: "completed", StorageURL: "/local/export"})
 
 	gotEvent, gotFrame, gotExport := false, false, false
 	for i := 0; i < 3; i++ {
-		switch got := waitForMessage(t, ownerClient.Send).(type) {
+		switch got := waitForMessage(t, ownerClient).(type) {
 		case contracts.EventEnvelope:
 			gotEvent = true
 		case queuedExecutionFrame:
-			if got.message["type"] != "session_frame" || got.message["session_id"] != sessionID || got.message["data"] != "YWNjZXB0ZWQ=" {
+			message := previewJSON(t, got)
+			if message["type"] != "session_frame" || message["session_id"] != sessionID || message["data"] != "YWNjZXB0ZWQ=" {
 				t.Fatalf("authorized frame = %#v", got)
 			}
 			gotFrame = true
@@ -1070,12 +1013,12 @@ initialMessagesDrained:
 	hub.mu.RLock()
 	latest := hub.latestFrames["execution:"+executionID].execution
 	hub.mu.RUnlock()
-	if latest == nil || latest.SessionID != sessionID || latest.Data != "YWNjZXB0ZWQ=" {
+	if latest == nil || latest.SessionID != sessionID || string(latest.Data) != "accepted" {
 		t.Fatalf("foreign frame changed owner latest-frame slot: %#v", latest)
 	}
 	select {
-	case got := <-ctxClient.Send:
-		t.Fatalf("generic client received foreign-run owner data: %#v", got)
+	case <-ctxClient.outbound.ready:
+		t.Fatalf("generic client received foreign-run owner data: %#v", ctxClient.outbound.pop())
 	default:
 	}
 
@@ -1115,12 +1058,12 @@ func TestRecordingStreamGrantRevocationClearsActiveOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	grant := testStreamGrant(hub, sessionID)
-	client := &Client{ID: uuid.New(), Send: make(chan any, 4), BinarySend: make(chan []byte, 1), Hub: hub,
+	client := &Client{ID: uuid.New(), outbound: newOutboundQueue(4), BinarySend: make(chan []byte, 1), Hub: hub,
 		RecordingGrantSessionID: sessionID, RecordingGrantExecutionID: grant.executionID, RecordingGrantRole: grant.role, recordingGrantHash: grant.secretHash}
 	hub.registerClient(client)
-	_ = waitForMessage(t, client.Send)
+	_ = waitForMessage(t, client)
 	client.handleSubscription("subscribe_recording", map[string]any{"session_id": sessionID})
-	_ = waitForMessage(t, client.Send)
+	_ = waitForMessage(t, client)
 	if !hub.HasRecordingFrameSubscribers(sessionID) {
 		t.Fatal("owner could not subscribe before revocation")
 	}
@@ -1254,13 +1197,13 @@ func TestSessionStreamGrantReceivesSanitizedBoundFrame(t *testing.T) {
 	hub.mu.Lock()
 	hub.recordingGrants[sessionID] = streamGrants{cookieHash: {executionID: executionID, leaseID: uuid.NewString(), role: "observe", expiresAt: time.Now().Add(time.Minute), secretHash: cookieHash}}
 	hub.mu.Unlock()
-	client := &Client{ID: uuid.New(), Send: make(chan any, 1), BinarySend: make(chan []byte, 1), Hub: hub,
+	client := &Client{ID: uuid.New(), outbound: newOutboundQueue(1), BinarySend: make(chan []byte, 1), Hub: hub,
 		RecordingGrantSessionID: sessionID, RecordingGrantExecutionID: executionID, RecordingGrantRole: "observe",
 		ExecutionFrameStreamID: &executionID, recordingGrantHash: cookieHash}
 	testAddHubClient(hub, client)
-	hub.BroadcastExecutionFrame(executionID, &ExecutionFrame{ExecutionID: executionID, SessionID: sessionID, Data: "YmFzZTY0", MediaType: "image/jpeg", Width: 800, Height: 600})
-	queued, ok := (<-client.Send).(queuedExecutionFrame)
-	message := queued.message
+	hub.BroadcastExecutionFrame(ExecutionFrame{ExecutionID: executionID, SessionID: sessionID, Data: []byte("base64"), MediaType: "image/jpeg", Width: 800, Height: 600})
+	queued, ok := waitForMessage(t, client).(queuedExecutionFrame)
+	message := previewJSON(t, queued)
 	if !ok || message["type"] != "session_frame" || message["session_id"] != sessionID {
 		t.Fatalf("sanitized frame message = %#v", message)
 	}
@@ -1288,7 +1231,7 @@ func TestControlStreamCookieExpiryReleasesInputAndRevokesClients(t *testing.T) {
 		released <- struct{}{}
 		return nil
 	})
-	client := &Client{ID: uuid.New(), Send: make(chan any, 2), BinarySend: make(chan []byte, 1), Hub: hub,
+	client := &Client{ID: uuid.New(), outbound: newOutboundQueue(2), BinarySend: make(chan []byte, 1), Hub: hub,
 		RecordingGrantSessionID: sessionID, RecordingGrantExecutionID: executionID, RecordingGrantRole: "control", recordingGrantHash: grant.secretHash}
 	testAddHubClient(hub, client)
 	select {
@@ -1296,11 +1239,7 @@ func TestControlStreamCookieExpiryReleasesInputAndRevokesClients(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("expired control grant did not release held input")
 	}
-	select {
-	case <-client.Send:
-	case <-time.After(time.Second):
-		t.Fatal("expired stream client was not revoked")
-	}
+	require.Equal(t, revocationNotice(sessionID), waitForMessage(t, client))
 	if hub.ValidateSessionStreamCookie(sessionID, value) {
 		t.Fatal("expired control cookie remained valid")
 	}
@@ -1325,7 +1264,7 @@ func TestExecutionFinishReleasesInputAndRevokesRecordingReconnect(t *testing.T) 
 		released <- struct{}{}
 		return nil
 	})
-	client := &Client{ID: uuid.New(), Send: make(chan any, 4), BinarySend: make(chan []byte, 1), Hub: hub,
+	client := &Client{ID: uuid.New(), outbound: newOutboundQueue(4), BinarySend: make(chan []byte, 1), Hub: hub,
 		RecordingGrantSessionID: sessionID, RecordingGrantExecutionID: executionID, RecordingGrantRole: "control", recordingGrantHash: grant.secretHash}
 	testAddHubClient(hub, client)
 	hub.CloseExecution(uuid.MustParse(executionID))
@@ -1341,14 +1280,7 @@ func TestExecutionFinishReleasesInputAndRevokesRecordingReconnect(t *testing.T) 
 	if hub.ValidateSessionStreamCookie(sessionID, value) {
 		t.Fatal("finished run's receipt remained valid for reconnect")
 	}
-	select {
-	case message := <-client.Send:
-		if got, ok := message.(map[string]any); !ok || got["type"] != "session_access_revoked" || got["session_id"] != sessionID {
-			t.Fatalf("first revocation message = %#v", message)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("active browser stream was not notified of run completion")
-	}
+	require.Equal(t, revocationNotice(sessionID), waitForMessage(t, client))
 	hub.mu.RLock()
 	_, retained := hub.recordingGrants[sessionID]
 	_, ownerRetained := hub.sessionExecutionOwners[sessionID]
@@ -1366,30 +1298,22 @@ func TestMultipleRecordingSessionsIsolation(t *testing.T) {
 		sessionA := "session-A"
 		sessionB := "session-B"
 
-		clientA := &Client{
-			ID:                 uuid.New(),
-			Send:               make(chan any, 4),
-			Hub:                hub,
-			RecordingSessionID: &sessionA,
-		}
+		clientA := hub.newClient(nil, nil)
+		clientA.RecordingSessionID = &sessionA
 
-		clientB := &Client{
-			ID:                 uuid.New(),
-			Send:               make(chan any, 4),
-			Hub:                hub,
-			RecordingSessionID: &sessionB,
-		}
+		clientB := hub.newClient(nil, nil)
+		clientB.RecordingSessionID = &sessionB
 
 		hub.registerClient(clientA)
 		hub.registerClient(clientB)
-		_ = waitForMessage(t, clientA.Send) // Drain welcome
-		_ = waitForMessage(t, clientB.Send) // Drain welcome
+		_ = waitForMessage(t, clientA) // Drain welcome
+		_ = waitForMessage(t, clientB) // Drain welcome
 
 		// Broadcast to session A
 		hub.BroadcastTimelineEntry(sessionA, testEntry("action-A", basactions.ActionType_ACTION_TYPE_CLICK))
 
 		// Client A should receive
-		msgA := waitForMessage(t, clientA.Send)
+		msgA := waitForMessage(t, clientA)
 		if msgMap, ok := msgA.(map[string]any); ok {
 			if msgMap["session_id"] != sessionA {
 				t.Errorf("expected session_id '%s', got %v", sessionA, msgMap["session_id"])
@@ -1400,8 +1324,8 @@ func TestMultipleRecordingSessionsIsolation(t *testing.T) {
 
 		// Client B should NOT receive
 		select {
-		case msg := <-clientB.Send:
-			t.Fatalf("client B should not receive session A action, got %+v", msg)
+		case <-clientB.outbound.ready:
+			t.Fatalf("client B should not receive session A action, got %+v", clientB.outbound.pop())
 		case <-time.After(100 * time.Millisecond):
 			// Expected
 		}
@@ -1410,7 +1334,7 @@ func TestMultipleRecordingSessionsIsolation(t *testing.T) {
 		hub.BroadcastTimelineEntry(sessionB, testEntry("action-B", basactions.ActionType_ACTION_TYPE_CLICK))
 
 		// Client B should receive
-		msgB := waitForMessage(t, clientB.Send)
+		msgB := waitForMessage(t, clientB)
 		if msgMap, ok := msgB.(map[string]any); ok {
 			if msgMap["session_id"] != sessionB {
 				t.Errorf("expected session_id '%s', got %v", sessionB, msgMap["session_id"])
@@ -1421,8 +1345,8 @@ func TestMultipleRecordingSessionsIsolation(t *testing.T) {
 
 		// Client A should NOT receive
 		select {
-		case msg := <-clientA.Send:
-			t.Fatalf("client A should not receive session B action, got %+v", msg)
+		case <-clientA.outbound.ready:
+			t.Fatalf("client A should not receive session B action, got %+v", clientA.outbound.pop())
 		case <-time.After(100 * time.Millisecond):
 			// Expected
 		}
@@ -1439,7 +1363,7 @@ func TestBroadcastRecordingEntryWithFullBuffer(t *testing.T) {
 		// Client with tiny buffer that will fill up
 		client := &Client{
 			ID:                 uuid.New(),
-			Send:               make(chan any, 1), // Tiny buffer
+			outbound:           newOutboundQueue(1), // Tiny buffer
 			Hub:                hub,
 			RecordingSessionID: &sessionID,
 		}
@@ -1486,7 +1410,7 @@ func TestBroadcastBinaryFrameDropsWithFullBuffer(t *testing.T) {
 		// Client with tiny binary buffer that will fill up
 		client := &Client{
 			ID:                 uuid.New(),
-			Send:               make(chan any, 4),
+			outbound:           newOutboundQueue(4),
 			BinarySend:         make(chan []byte, 1), // Tiny buffer - only 1 frame
 			Hub:                hub,
 			RecordingFrames:    true,
@@ -1494,7 +1418,7 @@ func TestBroadcastBinaryFrameDropsWithFullBuffer(t *testing.T) {
 		}
 
 		hub.registerClient(client)
-		_ = waitForMessage(t, client.Send) // Drain welcome
+		_ = waitForMessage(t, client) // Drain welcome
 
 		// Send multiple binary frames - first should go through, rest should be dropped
 		testFrame := []byte{0xFF, 0xD8, 0xFF} // JPEG magic bytes
@@ -1514,11 +1438,11 @@ func TestBroadcastBinaryFrameDropsAtByteBudget(t *testing.T) {
 	hub := newTestHub(t)
 	sessionID := "test-session-binary-byte-budget"
 	client := &Client{
-		ID: uuid.New(), Send: make(chan any, 4), BinarySend: make(chan []byte, 4), Hub: hub,
+		ID: uuid.New(), outbound: newOutboundQueue(4), BinarySend: make(chan []byte, 4), Hub: hub,
 		RecordingFrames: true, RecordingSessionID: &sessionID,
 	}
 	hub.registerClient(client)
-	_ = waitForMessage(t, client.Send)
+	_ = waitForMessage(t, client)
 
 	frame := make([]byte, MaxClientBinaryQueueBytes*3/4)
 	hub.BroadcastBinaryFrame(sessionID, frame)
@@ -1575,8 +1499,8 @@ func TestSlowRecordingViewerReplacesStaleFramesAcrossPageSwitchWithoutSessionLea
 	hub := newTestHub(t)
 	sessionA, sessionB := uuid.NewString(), uuid.NewString()
 	pageOld, pageFresh, pageB := uuid.NewString(), uuid.NewString(), uuid.NewString()
-	clientA := &Client{ID: uuid.New(), Send: make(chan any, 4), BinarySend: make(chan []byte, MaxClientBinaryPendingFrames), Hub: hub, RecordingFrames: true, RecordingSessionID: &sessionA}
-	clientB := &Client{ID: uuid.New(), Send: make(chan any, 4), BinarySend: make(chan []byte, MaxClientBinaryPendingFrames), Hub: hub, RecordingFrames: true, RecordingSessionID: &sessionB}
+	clientA := &Client{ID: uuid.New(), outbound: newOutboundQueue(4), BinarySend: make(chan []byte, MaxClientBinaryPendingFrames), Hub: hub, RecordingFrames: true, RecordingSessionID: &sessionA}
+	clientB := &Client{ID: uuid.New(), outbound: newOutboundQueue(4), BinarySend: make(chan []byte, MaxClientBinaryPendingFrames), Hub: hub, RecordingFrames: true, RecordingSessionID: &sessionB}
 	testAddHubClient(hub, clientA)
 	testAddHubClient(hub, clientB)
 
@@ -1621,7 +1545,7 @@ func TestBroadcastBinaryFrameToSubscribedClient(t *testing.T) {
 
 		client := &Client{
 			ID:                 uuid.New(),
-			Send:               make(chan any, 4),
+			outbound:           newOutboundQueue(4),
 			BinarySend:         make(chan []byte, 4),
 			Hub:                hub,
 			RecordingFrames:    true,
@@ -1629,7 +1553,7 @@ func TestBroadcastBinaryFrameToSubscribedClient(t *testing.T) {
 		}
 
 		hub.registerClient(client)
-		_ = waitForMessage(t, client.Send) // Drain welcome
+		_ = waitForMessage(t, client) // Drain welcome
 
 		testFrame := []byte{0xFF, 0xD8, 0xFF, 0xE0} // JPEG magic bytes
 		hub.BroadcastBinaryFrame(sessionID, testFrame)
@@ -1655,9 +1579,9 @@ func TestLatestFrameSlotReplacesAndSeedsLateRecordingViewer(t *testing.T) {
 	}
 	client := newRecordingGrantClient(t, hub, sessionID)
 	hub.registerClient(client)
-	waitForMessage(t, client.Send)
+	waitForMessage(t, client)
 	client.handleSubscription("subscribe_recording", map[string]any{"session_id": sessionID})
-	waitForMessage(t, client.Send) // subscription confirmation
+	waitForMessage(t, client) // subscription confirmation
 	select {
 	case got := <-client.BinarySend:
 		if string(got) != "newest" {
@@ -1674,18 +1598,18 @@ func TestLatestFrameSlotReplacesAndSeedsLateRecordingViewer(t *testing.T) {
 
 func TestLatestFrameSlotReplacesAndSeedsLateExecutionViewer(t *testing.T) {
 	hub := newTestHub(t)
-	hub.BroadcastExecutionFrame("execution-latest", &ExecutionFrame{ExecutionID: "execution-latest", Data: "older", MediaType: "image/jpeg", Width: 10, Height: 20, CapturedAt: "2026-09-30T00:00:00Z"})
-	hub.BroadcastExecutionFrame("execution-latest", &ExecutionFrame{ExecutionID: "execution-latest", Data: "newest", MediaType: "image/jpeg", Width: 30, Height: 40, CapturedAt: "2026-09-30T00:00:01Z"})
-	if len(hub.latestFrames) != 1 || hub.latestFrames["execution:execution-latest"].execution.Data != "newest" {
+	hub.BroadcastExecutionFrame(ExecutionFrame{ExecutionID: "execution-latest", Data: []byte("older"), MediaType: "image/jpeg", Width: 10, Height: 20, CapturedAt: "2026-09-30T00:00:00Z"})
+	hub.BroadcastExecutionFrame(ExecutionFrame{ExecutionID: "execution-latest", Data: []byte("newest"), MediaType: "image/jpeg", Width: 30, Height: 40, CapturedAt: "2026-09-30T00:00:01Z"})
+	if len(hub.latestFrames) != 1 || string(hub.latestFrames["execution:execution-latest"].execution.Data) != "newest" {
 		t.Fatalf("latest execution frame slot did not replace the prior frame: %#v", hub.latestFrames)
 	}
-	client := &Client{ID: uuid.New(), Send: make(chan any, 4), Hub: hub}
+	client := hub.newClient(nil, nil)
 	hub.registerClient(client)
-	waitForMessage(t, client.Send)
+	waitForMessage(t, client)
 	client.handleSubscription("subscribe_execution_frames", map[string]any{"execution_id": "execution-latest"})
-	waitForMessage(t, client.Send) // subscription confirmation
-	message := waitForMessage(t, client.Send).(queuedExecutionFrame).message
-	if message["data"] != "newest" || message["width"] != 30 || message["height"] != 40 {
+	waitForMessage(t, client) // subscription confirmation
+	message := previewJSON(t, waitForMessage(t, client).(queuedExecutionFrame))
+	if message["data"] != "bmV3ZXN0" || message["width"] != 30.0 || message["height"] != 40.0 {
 		t.Fatalf("late execution viewer received %#v", message)
 	}
 	hub.ClearExecutionFrames("execution-latest")
@@ -1695,70 +1619,92 @@ func TestLatestFrameSlotReplacesAndSeedsLateExecutionViewer(t *testing.T) {
 }
 
 func TestExecutionPreviewQueueCoalescesByRunAndPreservesOtherMessages(t *testing.T) {
-	hub := newTestHub(t)
-	client := &Client{ID: uuid.New(), Send: make(chan any, 8), Hub: hub}
-	if !client.enqueueExecutionFrame("run-a", executionFrameMessage("run-a", &ExecutionFrame{Data: "old"})) {
-		t.Fatal("old preview frame was rejected")
-	}
-	client.Send <- map[string]any{"type": "status", "sequence": 1}
-	if !client.enqueueExecutionFrame("run-b", executionFrameMessage("run-b", &ExecutionFrame{Data: "other-run"})) {
-		t.Fatal("other run preview frame was rejected")
-	}
-	client.Send <- map[string]any{"type": "status", "sequence": 2}
-	if !client.enqueueExecutionFrame("run-a", executionFrameMessage("run-a", &ExecutionFrame{Data: "new"})) {
-		t.Fatal("new preview frame was rejected")
-	}
+	client := &Client{outbound: newOutboundQueue(4)}
+	q := &client.outbound
+	old := ExecutionFrame{ExecutionID: "run-a", Data: []byte("old")}.executionPreview()
+	other := ExecutionFrame{ExecutionID: "run-b", Data: []byte("other-run")}.executionPreview()
+	fresh := ExecutionFrame{ExecutionID: "run-a", Data: []byte("newest")}.executionPreview()
+	require.True(t, q.trySend(old))
+	require.True(t, q.trySend(1))
+	require.True(t, q.trySend(other))
+	require.True(t, q.trySend(2))
 
-	var got []any
-	for len(client.Send) > 0 {
-		got = append(got, <-client.Send)
+	// The writer selected the queue and hasn't yet taken the head. A full
+	// queue can still replace the preview, without letting a control jump ahead.
+	<-q.ready
+	require.False(t, q.trySend(3))
+	require.True(t, q.trySend(fresh))
+	require.Equal(t, len(other.payload)+len(fresh.payload), q.previewBytes)
+	require.Equal(t, 1, q.pop())
+	require.Equal(t, other, waitForMessage(t, client))
+	q.release(other)
+	require.Equal(t, 2, waitForMessage(t, client))
+	require.Equal(t, fresh, waitForMessage(t, client))
+	q.release(fresh)
+	require.Empty(t, q.ready)
+	require.Zero(t, q.previewBytes)
+}
+
+func TestExecutionPreviewQueueConcurrentDelivery(t *testing.T) {
+	const controls = 512
+	q := newOutboundQueue(controls + 1)
+	go func() {
+		defer q.close()
+		for seq := range controls {
+			frame := queuedExecutionFrame{executionID: "run", payload: []byte{byte(seq)}}
+			if !q.trySend(seq) || !q.trySend(frame) {
+				t.Errorf("failed to enqueue control and preview %d", seq)
+				return
+			}
+		}
+	}()
+	next := 0
+	for range q.ready {
+		switch msg := q.pop().(type) {
+		case int:
+			require.Equal(t, next, msg)
+			next++
+		case queuedExecutionFrame:
+			require.Equal(t, byte(next-1), msg.payload[0])
+			q.release(msg)
+		}
 	}
-	if len(got) != 4 {
-		t.Fatalf("queued %d messages, want 4: %#v", len(got), got)
-	}
-	if got[0].(map[string]any)["sequence"] != 1 || got[1].(queuedExecutionFrame).executionID != "run-b" ||
-		got[2].(map[string]any)["sequence"] != 2 || got[3].(queuedExecutionFrame).message["data"] != "new" {
-		t.Fatalf("control FIFO or run-isolated latest frames changed: %#v", got)
-	}
-	if client.executionFrameQueueBytes != got[1].(queuedExecutionFrame).bytes+got[3].(queuedExecutionFrame).bytes {
-		t.Fatalf("frame byte accounting mismatch: %d", client.executionFrameQueueBytes)
-	}
+	require.Equal(t, controls, next)
+	require.False(t, q.trySend("closed"))
+	require.Zero(t, q.previewBytes)
 }
 
 func TestExecutionPreviewQueueRejectsOversizedJSONAndCountsBase64Envelope(t *testing.T) {
-	hub := newTestHub(t)
-	client := &Client{ID: uuid.New(), Send: make(chan any, 4), Hub: hub}
-	if client.enqueueExecutionFrame("run-large", map[string]any{"type": "execution_frame", "data": strings.Repeat("x", MaxClientExecutionFrameMessageBytes)}) {
-		t.Fatal("oversized serialized preview frame was accepted")
-	}
-	if len(client.Send) != 0 || client.executionFrameQueueBytes != 0 {
-		t.Fatalf("oversized frame changed queue: len=%d bytes=%d", len(client.Send), client.executionFrameQueueBytes)
-	}
-	message := executionFrameMessage("run-bounded", &ExecutionFrame{Data: strings.Repeat("A", 1024)})
-	encoded, err := json.Marshal(message)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !client.enqueueExecutionFrame("run-bounded", message) {
-		t.Fatal("bounded preview frame was rejected")
-	}
-	if client.executionFrameQueueBytes != len(encoded) || client.executionFrameQueueBytes <= len(message["data"].(string)) {
-		t.Fatalf("queue did not account for serialized base64/JSON size: got=%d serialized=%d", client.executionFrameQueueBytes, len(encoded))
-	}
+	q := newOutboundQueue(4)
+	require.False(t, q.trySend(queuedExecutionFrame{executionID: "run-large", payload: make([]byte, MaxClientExecutionFrameMessageBytes+1)}))
+	require.Empty(t, q.ready)
+	require.Zero(t, q.previewBytes)
+	frame := ExecutionFrame{ExecutionID: "run-bounded", Data: make([]byte, 1024)}.executionPreview()
+	require.True(t, q.trySend(frame))
+	require.Equal(t, len(frame.payload), q.previewBytes)
+	require.Greater(t, q.previewBytes, len(previewJSON(t, frame)["data"].(string)))
 }
 
 func TestExecutionPreviewQueueCountsActiveBytesAgainstPendingCap(t *testing.T) {
-	hub := newTestHub(t)
-	client := &Client{ID: uuid.New(), Send: make(chan any, 4), Hub: hub}
-	active := queuedExecutionFrame{executionID: "run-active", bytes: MaxClientExecutionFrameQueueBytes - 100}
-	client.executionFrameQueueBytes = active.bytes // The writePump has dequeued it and is still writing.
-	message := executionFrameMessage("run-next", &ExecutionFrame{Data: strings.Repeat("x", 200)})
-	if client.enqueueExecutionFrame("run-next", message) {
-		t.Fatal("pending frame exceeded the active-plus-pending byte cap")
-	}
-	if len(client.Send) != 0 || client.executionFrameQueueBytes != active.bytes {
-		t.Fatalf("rejected pending frame changed active accounting: queue=%d bytes=%d", len(client.Send), client.executionFrameQueueBytes)
-	}
+	client := &Client{outbound: newOutboundQueue(1)}
+	q := &client.outbound
+	active := queuedExecutionFrame{executionID: "run", payload: make([]byte, MaxClientExecutionFrameMessageBytes)}
+	require.True(t, q.trySend(active))
+	writing := waitForMessage(t, client).(queuedExecutionFrame)
+
+	const remaining = MaxClientExecutionFrameQueueBytes - MaxClientExecutionFrameMessageBytes
+	next := queuedExecutionFrame{executionID: "run", payload: make([]byte, remaining+1)}
+	require.False(t, q.trySend(next))
+	require.Empty(t, q.ready)
+	require.Equal(t, len(active.payload), q.previewBytes)
+	require.True(t, q.trySend(queuedExecutionFrame{executionID: "run", payload: next.payload[:remaining]}))
+	require.Equal(t, MaxClientExecutionFrameQueueBytes, q.previewBytes)
+	require.False(t, q.trySend(next))
+	q.release(writing)
+	require.True(t, q.trySend(next))
+	require.Equal(t, len(next.payload), q.previewBytes)
+	q.release(waitForMessage(t, client).(queuedExecutionFrame))
+	require.Zero(t, q.previewBytes)
 }
 
 // TestBroadcastBinaryFrameFiltersNonSubscribed verifies non-subscribed clients don't receive binary frames
@@ -1772,7 +1718,7 @@ func TestBroadcastBinaryFrameFiltersNonSubscribed(t *testing.T) {
 		// Client subscribed to different session
 		otherClient := &Client{
 			ID:                 uuid.New(),
-			Send:               make(chan any, 4),
+			outbound:           newOutboundQueue(4),
 			BinarySend:         make(chan []byte, 4),
 			Hub:                hub,
 			RecordingFrames:    true,
@@ -1782,15 +1728,15 @@ func TestBroadcastBinaryFrameFiltersNonSubscribed(t *testing.T) {
 		// Client not subscribed to any recording
 		unsubscribed := &Client{
 			ID:         uuid.New(),
-			Send:       make(chan any, 4),
+			outbound:   newOutboundQueue(4),
 			BinarySend: make(chan []byte, 4),
 			Hub:        hub,
 		}
 
 		hub.registerClient(otherClient)
 		hub.registerClient(unsubscribed)
-		_ = waitForMessage(t, otherClient.Send)  // Drain welcome
-		_ = waitForMessage(t, unsubscribed.Send) // Drain welcome
+		_ = waitForMessage(t, otherClient)  // Drain welcome
+		_ = waitForMessage(t, unsubscribed) // Drain welcome
 
 		testFrame := []byte{0xFF, 0xD8, 0xFF}
 		hub.BroadcastBinaryFrame(sessionID, testFrame)
@@ -1819,15 +1765,11 @@ func TestRecordingActionStreamingSequence(t *testing.T) {
 
 		sessionID := "test-session-sequence"
 
-		client := &Client{
-			ID:                 uuid.New(),
-			Send:               make(chan any, 10),
-			Hub:                hub,
-			RecordingSessionID: &sessionID,
-		}
+		client := hub.newClient(nil, nil)
+		client.RecordingSessionID = &sessionID
 
 		hub.registerClient(client)
-		_ = waitForMessage(t, client.Send) // Drain welcome
+		_ = waitForMessage(t, client) // Drain welcome
 
 		// Send sequence of entries
 		for i := 1; i <= 5; i++ {
@@ -1836,7 +1778,7 @@ func TestRecordingActionStreamingSequence(t *testing.T) {
 
 		// Verify all received in order
 		for i := 1; i <= 5; i++ {
-			msg := waitForMessage(t, client.Send)
+			msg := waitForMessage(t, client)
 			if msgMap, ok := msg.(map[string]any); ok {
 				entry := msgMap["entry"].(map[string]any)
 				expectedID := fmt.Sprintf("action-%d", i)
@@ -1993,12 +1935,12 @@ func TestRecordingInputPreservesConnectionOrder(t *testing.T) {
 
 func TestSubscriptionAfterDisconnectDoesNotSendOrResubscribe(t *testing.T) {
 	hub := newTestHub(t)
-	client := &Client{ID: uuid.New(), Send: make(chan any, 1), Hub: hub}
+	client := &Client{ID: uuid.New(), outbound: newOutboundQueue(1), Hub: hub}
 	hub.registerClient(client)
-	_ = waitForMessage(t, client.Send)
+	_ = waitForMessage(t, client)
 	hub.unregister <- client
 	select {
-	case _, ok := <-client.Send:
+	case _, ok := <-client.outbound.ready:
 		if ok {
 			t.Fatal("expected disconnected send channel")
 		}
@@ -2021,13 +1963,13 @@ func TestRecordingFrameSubscriptionIntent(t *testing.T) {
 			sessionID := uuid.NewString()
 			client := newRecordingGrantClient(t, hub, sessionID)
 			hub.registerClient(client)
-			_ = waitForMessage(t, client.Send)
+			_ = waitForMessage(t, client)
 			msg := map[string]any{"session_id": sessionID}
 			if choice != "default" {
 				msg["frames"] = choice == "enabled"
 			}
 			client.handleSubscription("subscribe_recording", msg)
-			_ = waitForMessage(t, client.Send)
+			_ = waitForMessage(t, client)
 			wantFrames := choice != "events only"
 			if got := hub.HasRecordingFrameSubscribers(sessionID); got != wantFrames {
 				t.Errorf("frame consumers=%v, want %v", got, wantFrames)
@@ -2047,7 +1989,7 @@ func TestRecordingFrameSubscriptionIntent(t *testing.T) {
 				t.Errorf("dropped images=%d, want %d", got, wantDropped)
 			}
 			hub.BroadcastPageEvent(sessionID, map[string]any{"type": "created"})
-			event := waitForMessage(t, client.Send).(map[string]any)
+			event := waitForMessage(t, client).(map[string]any)
 			if event["type"] != "page_event" {
 				t.Fatalf("page event lost: %v", event)
 			}
@@ -2064,10 +2006,10 @@ func TestRecordingFrameSubscriptionChoiceReplacesPreviousChoice(t *testing.T) {
 	sessionID := uuid.NewString()
 	client := newRecordingGrantClient(t, hub, sessionID)
 	hub.registerClient(client)
-	_ = waitForMessage(t, client.Send)
+	_ = waitForMessage(t, client)
 	for _, enabled := range []bool{false, true, false} {
 		client.handleSubscription("subscribe_recording", map[string]any{"session_id": sessionID, "frames": enabled})
-		_ = waitForMessage(t, client.Send)
+		_ = waitForMessage(t, client)
 		if got := hub.HasRecordingFrameSubscribers(sessionID); got != enabled {
 			t.Errorf("replacement choice=%v, want %v", got, enabled)
 		}
@@ -2089,7 +2031,7 @@ func TestConcurrentPaneObserversExpireIndependently(t *testing.T) {
 	if first == second || !h.ValidateSessionStreamCookie(session, first) || !h.ValidateSessionStreamCookie(session, second) {
 		t.Fatal("opening another pane displaced an observer")
 	}
-	viewer := &Client{RecordingGrantSessionID: session, RecordingGrantExecutionID: execution, RecordingGrantRole: "observe", recordingGrantHash: sha256.Sum256([]byte(second)), Send: make(chan any, 2)}
+	viewer := &Client{RecordingGrantSessionID: session, RecordingGrantExecutionID: execution, RecordingGrantRole: "observe", recordingGrantHash: sha256.Sum256([]byte(second)), outbound: newOutboundQueue(2)}
 	testAddHubClient(h, viewer)
 	h.expireSessionStreamCookie(session, sha256.Sum256([]byte(first)))
 	if h.ValidateSessionStreamCookie(session, first) || !h.authorizesRecordingSession(viewer, session) || h.authorizesRecordingInput(viewer, session) {
@@ -2160,7 +2102,7 @@ func TestRecordingStreamRetirementIsTerminalAndLeaseScoped(t *testing.T) {
 	_, cookie, err := h.IssueSessionStreamCookie(session, owner, lease)
 	require.NoError(t, err)
 	grant := testStreamGrant(h, session)
-	client := &Client{ID: uuid.New(), Send: make(chan any, 4), BinarySend: make(chan []byte, 1), Hub: h,
+	client := &Client{ID: uuid.New(), outbound: newOutboundQueue(4), BinarySend: make(chan []byte, 1), Hub: h,
 		RecordingGrantSessionID: session, RecordingGrantExecutionID: owner, RecordingGrantRole: grant.role, recordingGrantHash: grant.secretHash}
 	testAddHubClient(h, client)
 	h.BroadcastBinaryFrame(session, []byte("fixture"))
@@ -2190,4 +2132,41 @@ func TestRecordingStreamRetirementIsTerminalAndLeaseScoped(t *testing.T) {
 	h.RetireRecordingSession(session, owner, lease)
 	require.True(t, h.ValidateSessionStreamCookie(session, replacement))
 	h.RetireRecordingSession(session, newOwner, newLease)
+}
+
+func previewJSON(t *testing.T, frame queuedExecutionFrame) map[string]any {
+	t.Helper()
+	var value map[string]any
+	if err := json.Unmarshal(frame.payload, &value); err != nil {
+		t.Fatal(err)
+	}
+	return value
+}
+
+func TestExecutionPreviewSharesImmutablePayloadAcrossViewers(t *testing.T) {
+	h := newTestHub(t)
+	id := "test"
+	var clients []*Client
+	for range 3 {
+		c := &Client{ID: uuid.New(), outbound: newOutboundQueue(1), ExecutionFrameStreamID: &id, Hub: h}
+		testAddHubClient(h, c)
+		clients = append(clients, c)
+	}
+	h.BroadcastExecutionFrame(ExecutionFrame{ExecutionID: id, SessionID: "private", Data: []byte("accepted")})
+	var first []byte
+	for _, c := range clients {
+		packet := waitForMessage(t, c).(queuedExecutionFrame)
+		body := previewJSON(t, packet)
+		if body["execution_id"] != id || body["session_id"] != nil || body["data"] != "YWNjZXB0ZWQ=" {
+			t.Fatal("wrong execution audience")
+		}
+		if first != nil && &first[0] != &packet.payload[0] {
+			t.Fatal("encoded the same frame twice")
+		}
+		first = packet.payload
+		c.outbound.release(packet)
+		if c.outbound.previewBytes != 0 {
+			t.Fatal("viewer did not release its own write")
+		}
+	}
 }

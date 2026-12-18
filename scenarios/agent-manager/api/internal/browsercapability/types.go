@@ -1,5 +1,5 @@
 // Package browsercapability owns Agent Manager's browser authorization contract.
-// It authorizes run-scoped access; BAS owns opening and operating sessions.
+// It authorizes run-scoped access; Device Control owns opening and operating sessions.
 package browsercapability
 
 import (
@@ -28,9 +28,9 @@ const (
 	ModeRemote    Mode = "remote"
 )
 
-// SessionProfileMode is the persisted BAS permission-profile mode resolved
+// SessionProfileMode is the persisted Device Control permission-profile mode resolved
 // from the selected browser backend. It is stored explicitly in each run
-// capability so BAS does not infer session isolation from a request at open.
+// capability so Device Control does not infer session isolation from a request at open.
 type SessionProfileMode string
 
 const (
@@ -41,7 +41,7 @@ const (
 )
 
 // ProfileModeForMode is the canonical owner mapping between an AM browser
-// backend choice and BAS's persisted session permission-profile mode.
+// backend choice and Device Control's persisted session permission-profile mode.
 func ProfileModeForMode(mode Mode) (SessionProfileMode, bool) {
 	switch mode {
 	case ModeManaged:
@@ -69,7 +69,7 @@ const (
 )
 
 // ResourceRoleSession is the only browser resource role currently qualified
-// by the BAS session broker. New roles require an owner-declared extension to
+// by the Device Control session broker. New roles require an owner-declared extension to
 // this contract; request JSON cannot create one.
 const ResourceRoleSession = "browser.session"
 
@@ -110,7 +110,7 @@ type Budget struct {
 
 // PermissionProfileSpec is persisted with the run's browser capability. URL
 // scopes are exact http(s) origins or an explicit `http://*` / `https://*`
-// host wildcard; BAS enforces the resulting scope. Credential references are
+// host wildcard; Device Control enforces the resulting scope. Credential references are
 // opaque owner IDs (never key material), and extension IDs are the exact
 // approved inventory.
 type PermissionProfileSpec struct {
@@ -132,10 +132,10 @@ type PermissionProfileSpec struct {
 	// receipt. `control` leaves reads available and gates browser mutations.
 	RequireApprovalFor []string `json:"requireApprovalFor,omitempty"`
 	// View and Control are explicit Web Console stream grants. False is the
-	// default; BAS must not infer either from Level.
+	// default; Device Control must not infer either from Level.
 	View    bool `json:"view,omitempty"`
 	Control bool `json:"control,omitempty"`
-	// AudioMode is a run-scoped opt-in; unset denies microphone capture. BAS
+	// AudioMode is a run-scoped opt-in; unset denies microphone capture. Device Control
 	// maps only these named modes to its existing session-owned audio controls.
 	AudioMode AudioProfileMode `json:"audioMode,omitempty"`
 	// PerformanceTrace grants the managed session's bounded performance trace
@@ -149,12 +149,12 @@ type PermissionProfileSpec struct {
 	AppMonitorTrace              bool  `json:"appMonitorTrace,omitempty"`
 	AppMonitorTraceMaxDurationMS int64 `json:"appMonitorTraceMaxDurationMs,omitempty"`
 	AppMonitorTraceMaxBytes      int64 `json:"appMonitorTraceMaxBytes,omitempty"`
-	// IdentityProfile selects bounded BAS-managed context characteristics. It
+	// IdentityProfile selects bounded Device Control-managed context characteristics. It
 	// never changes a user-attached tab and is not a bot-detection guarantee.
 	IdentityProfile *IdentityProfile `json:"identity_profile,omitempty"`
 }
 
-// IdentityProfile contains only characteristics an existing isolated BAS
+// IdentityProfile contains only characteristics an existing isolated Device Control
 // context owner can apply without a user profile or credentials.
 // It deliberately excludes custom/stale user-agent strings, proxy credentials,
 // headers, geolocation and storage state.
@@ -229,7 +229,7 @@ type TrustedCaller struct {
 	GrantID      string
 }
 
-// Grant is a run-scoped authorization record handed to BAS. It contains no
+// Grant is a run-scoped authorization record handed to Device Control. It contains no
 // provider key and does not itself open a session. SessionID is attached by the
 // session owner after a successful open; ObservedActions are transcript facts.
 type Grant struct {
@@ -280,7 +280,7 @@ type GrantRecorder interface {
 	RecordObservedBrowserAction(context.Context, string, ObservedAction) error
 }
 
-// OpenRequest is a BAS admission request. GrantReceipt is opaque; caller/run
+// OpenRequest is a Device Control admission request. GrantReceipt is opaque; caller/run
 // identity is derived only from the trusted run token in context.
 type OpenRequest struct {
 	GrantReceipt string
@@ -290,7 +290,7 @@ type OpenRequest struct {
 }
 
 // ValidateOpenCapability verifies that the requested session is no broader
-// than the run's stored capability. Agent Manager uses this before BAS opens;
+// than the run's stored capability. Agent Manager uses this before Device Control opens;
 // it does not perform the open.
 func ValidateOpenCapability(capability Capability, req OpenRequest) error {
 	if err := Validate(capability); err != nil {
@@ -312,8 +312,8 @@ type Authorizer struct {
 	TTL      time.Duration
 }
 
-// RecordSession binds the BAS-owned session ID to the already-authorized run
-// grant after BAS successfully opens the session.
+// RecordSession binds the Device Control-owned session ID to the already-authorized run
+// grant after Device Control successfully opens the session.
 func (a *Authorizer) RecordSession(ctx context.Context, grantID, sessionID string, mode Mode) error {
 	grant, err := a.trustedGrant(ctx, grantID)
 	if err != nil {
@@ -326,7 +326,7 @@ func (a *Authorizer) RecordSession(ctx context.Context, grantID, sessionID strin
 }
 
 // RecordObservedAction keeps a run-linked, authority-neutral transcript of
-// browser activity. BAS remains the authority for allowing or denying actions.
+// browser activity. Device Control remains the authority for allowing or denying actions.
 func (a *Authorizer) RecordObservedAction(ctx context.Context, grantID, sessionID string, action ObservedAction) error {
 	grant, err := a.trustedGrant(ctx, grantID)
 	if err != nil {
@@ -342,7 +342,7 @@ func (a *Authorizer) RecordObservedAction(ctx context.Context, grantID, sessionI
 	return a.Recorder.RecordObservedBrowserAction(ctx, grant.ID, action)
 }
 
-// AuthorizeOpen validates the run grant before BAS creates a browser process
+// AuthorizeOpen validates the run grant before Device Control creates a browser process
 // or attached-tab lease. It does not open the session itself.
 func (a *Authorizer) AuthorizeOpen(ctx context.Context, req OpenRequest) (Grant, error) {
 	if a == nil || a.Callers == nil || a.Grants == nil {
@@ -445,7 +445,7 @@ func effectiveOriginPort(value *url.URL) string {
 }
 
 // Authorize binds a trusted, persisted run to its declared browser capability.
-// It refuses any request that widens the run policy; session creation stays in BAS.
+// It refuses any request that widens the run policy; session creation stays in Device Control.
 func (a *Authorizer) Authorize(ctx context.Context, req Request) (Grant, error) {
 	if a == nil || a.Callers == nil || a.Runs == nil || a.Issuer == nil {
 		return Grant{}, errors.New("browser capability authorization is unavailable")
@@ -726,7 +726,7 @@ func validLocaleTag(value string) bool {
 
 // ResolveCandidates intersects a requested run capability with the harnesses
 // resolved from the owning Agent Manager execution role policy. An omitted
-// candidate list means every eligible harness may use the one qualified BAS
+// candidate list means every eligible harness may use the one qualified Device Control
 // session role; supplied entries can only narrow that set.
 func ResolveCandidates(requested []Candidate, eligibleHarnesses []string) ([]Candidate, error) {
 	eligible := make(map[string]struct{}, len(eligibleHarnesses))

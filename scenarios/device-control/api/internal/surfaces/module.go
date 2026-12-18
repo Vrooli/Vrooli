@@ -24,6 +24,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/authn"
+	"github.com/vrooli/api-core/lifecycle"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/agentaccess"
 	browser "github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/browsertargets"
@@ -58,9 +59,22 @@ type request struct {
 
 func (q request) browser() bool { return q.browserID != uuid.Nil }
 
+type operation func(*service, http.ResponseWriter, request) (any, error)
+
+// Subscriptions can reconnect after maintenance. Scope them before
+// acquiring a viewer or opening an encoder. Mutations finish normally.
+func stream(call operation) operation {
+	return func(s *service, w http.ResponseWriter, q request) (any, error) {
+		ctx, cancel := lifecycle.StreamContext(q.Context())
+		defer cancel()
+		q.Request = q.WithContext(ctx)
+		return call(s, w, q)
+	}
+}
+
 type route struct {
 	id, method, path, summary string
-	call                      func(*service, http.ResponseWriter, request) (any, error)
+	call                      operation
 }
 
 var routes = []route{
@@ -90,14 +104,16 @@ var routes = []route{
 	{"lock", "POST", "/{id}/lock", "Turn the screen off, which locks a device that has a lock; with restore, only one this workspace unlocked", (*service).lock},
 	{"unlock", "GET", "/{id}/unlock", "Read how this device unlocks and the methods it can save, never the code", (*service).unlock},
 	{"unlock_save", "POST", "/{id}/unlock", "Save or replace how this device unlocks", (*service).saveUnlock},
+	{"launcher", "GET", "/{id}/launcher", "Read Portal TV launcher availability, Home selection and override health", (*service).launcherStatus},
+	{"launcher_action", "POST", "/{id}/launcher", "Make Portal TV the default Home app, restore the previous TV Home app, or repair the Home override", (*service).launcherAction},
 	{"claim", "POST", "/{id}/claim", "Claim input or renew the current human lease", (*service).claim},
 	{"release", "POST", "/{id}/release", "Release held input and finish the recording", (*service).release},
 	{"take_control", "POST", "/{id}/take-control", "Interrupt the observed agent turn", (*service).take},
 	{"return", "POST", "/{id}/return", "Restore a verified suspended run", (*service).returnControl},
 	{"frame", "GET", "/{id}/frame", "Read the current display", (*service).frame},
-	{"activity", "GET", "/{id}/activity", "Follow value-free feedback on the current agent turn", (*service).activity},
-	{"frames", "GET", "/{id}/frame-stream", "Watch encoded JPEG frames with logical input dimensions", (*service).frames},
-	{"h264", "GET", "/{id}/h264-stream", "Watch Android H.264 pictures with keyframe and timing data", (*service).h264},
+	{"activity", "GET", "/{id}/activity", "Follow value-free feedback on the current agent turn", stream((*service).activity)},
+	{"frames", "GET", "/{id}/frame-stream", "Watch encoded JPEG frames with logical input dimensions", stream((*service).frames)},
+	{"h264", "GET", "/{id}/h264-stream", "Watch Android H.264 pictures with keyframe and timing data", stream((*service).h264)},
 	{"input", "POST", "/{id}/input", "Apply one leased input event", (*service).input},
 	{"navigate", "POST", "/{id}/navigate", "Navigate the bound page or its history", (*service).navigate},
 	{"viewport", "POST", "/{id}/viewport", "Resize the controlled page", (*service).viewport},
@@ -284,6 +300,10 @@ func refuse(w http.ResponseWriter, err error) {
 		fail(w, 409, "recording_inactive", "This turn has no active recording.")
 	case errors.Is(err, control.ErrDeviceTargetBusy), errors.Is(err, browser.ErrClaimed), errors.Is(err, control.ErrAndroidEmulatorBusy):
 		fail(w, 409, "control_busy", "Another driver is active or releasing input.")
+	case errors.Is(err, control.ErrPortalLauncherUnavailable):
+		fail(w, http.StatusConflict, "launcher_unavailable", err.Error())
+	case errors.Is(err, control.ErrPortalLauncherNotInstalled), errors.Is(err, control.ErrPortalLauncherNoFallbackHome), errors.Is(err, control.ErrPortalLauncherAction), errors.Is(err, control.ErrPortalLauncherActionFailed):
+		fail(w, http.StatusConflict, "launcher_action_failed", err.Error())
 	case errors.Is(err, control.ErrDeviceTargetLease), errors.Is(err, browser.ErrLease):
 		fail(w, 409, "lease_invalid", "This control turn has ended. Claim control again.")
 	case errors.Is(err, control.ErrDeviceTargetFrame), errors.Is(err, browser.ErrViewportChanged):

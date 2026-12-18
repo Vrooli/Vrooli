@@ -294,8 +294,7 @@ export function RunDetail({
           <Tabs
             mode="controlled"
             active={activeTab}
-            onChange={(selection) => {
-              const tab = typeof selection === "string" ? selection : selection.id;
+            onChange={(tab) => {
               if (isRunTab(tab)) setActiveTab(tab);
             }}
             ariaLabel="Run sections"

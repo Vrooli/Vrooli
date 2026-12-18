@@ -90,8 +90,8 @@ func (h *Hub) HasExecutionFrameSubscribers(executionID string) bool {
 	return h.ExecutionFrameSubscribers[executionID]
 }
 
-func (*Hub) BroadcastExecutionFrame(string, *ws.ExecutionFrame) {}
-func (*Hub) BroadcastExportProgress(*ws.ExportProgress)         {}
+func (*Hub) BroadcastExecutionFrame(ws.ExecutionFrame)  {}
+func (*Hub) BroadcastExportProgress(*ws.ExportProgress) {}
 
 func (h *Hub) GetClientCount() int {
 	h.mu.RLock()

@@ -13,6 +13,18 @@ import (
 	dispatchconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/dispatch/dispatch_v1connect"
 )
 
+// routedLeaseHeld reports whether token is currently held for deviceID per
+// Bridge's reach record. It is the read a node uses so a dispatched actuation
+// is authorized by Bridge rather than an unverifiable assertion (D-034). A
+// missing lease client, an empty token, or a failed read means "not held".
+func (s *Service) routedLeaseHeld(ctx context.Context, deviceID, token string) bool {
+	if s == nil || s.leases == nil || strings.TrimSpace(token) == "" {
+		return false
+	}
+	held, _, err := s.leases.Held(ctx, deviceID, token)
+	return err == nil && held
+}
+
 // BridgeDeviceLeases records the short-lived reach record Bridge checks a
 // device-scoped dispatch against. Device Control owns the lease's lifecycle and
 // policy (D-008); Bridge stores only the token and its expiry, so a released or
@@ -23,6 +35,10 @@ type BridgeDeviceLeases interface {
 	Hold(ctx context.Context, deviceID, token, actor string, ttl time.Duration) error
 	// Release drops the reach record for deviceID. It is idempotent.
 	Release(ctx context.Context, deviceID, token string) error
+	// Held reports whether token is currently held for deviceID, and the record's
+	// expiry. It is the read a node uses to authorize a dispatched actuation
+	// against Bridge rather than a session it holds (D-034).
+	Held(ctx context.Context, deviceID, token string) (bool, time.Time, error)
 }
 
 // NewBridgeDeviceLeases constructs the owner-authenticated Bridge lease client.
@@ -88,6 +104,30 @@ func (l *lazyBridgeDeviceLeases) Release(ctx context.Context, deviceID, token st
 		return fmt.Errorf("release bridge device lease for %q: %w", deviceID, err)
 	}
 	return nil
+}
+
+func (l *lazyBridgeDeviceLeases) Held(ctx context.Context, deviceID, token string) (bool, time.Time, error) {
+	deviceID = strings.TrimSpace(deviceID)
+	if deviceID == "" {
+		return false, time.Time{}, nil
+	}
+	base, err := l.baseURL(ctx)
+	if err != nil {
+		return false, time.Time{}, err
+	}
+	client := dispatchconnect.NewDispatchServiceClient(l.httpClient, base)
+	resp, err := client.GetDeviceLease(ctx, connect.NewRequest(&dispatchv1.GetDeviceLeaseRequest{
+		DeviceId:   deviceID,
+		LeaseToken: strings.TrimSpace(token),
+	}))
+	if err != nil {
+		return false, time.Time{}, fmt.Errorf("get bridge device lease for %q: %w", deviceID, err)
+	}
+	var expires time.Time
+	if ts := resp.Msg.GetExpiresAt(); ts != nil {
+		expires = ts.AsTime()
+	}
+	return resp.Msg.GetHeld(), expires, nil
 }
 
 func (l *lazyBridgeDeviceLeases) baseURL(ctx context.Context) (string, error) {

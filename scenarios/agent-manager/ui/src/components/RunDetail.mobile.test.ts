@@ -74,7 +74,7 @@ test("RunDetail mobile menu executes each enabled lifecycle action and closes af
     const header = within(screen.getByTestId("mobile-header-right"));
     fireEvent.click(header.getByRole("button", { name: "Run actions" }));
     fireEvent.click(header.getByRole("button", { name }));
-    assert.equal(header.queryByRole("button", { name: "Apply Fixes" }), null);
+    assert.ok(header.queryByRole("button", { name: "Apply Fixes" }) === null);
   };
   choose("Investigate"); choose("Apply Fixes"); choose("Re-run"); choose("Resume"); choose("Delete"); choose("Review");
 
@@ -91,7 +91,7 @@ test("RunDetail mobile menu closes when an operator clicks outside it", () => {
   fireEvent.click(header.getByRole("button", { name: "Run actions" }));
   assert.ok(header.getByRole("button", { name: "Investigate" }));
   fireEvent.mouseDown(document.body);
-  assert.equal(header.queryByRole("button", { name: "Investigate" }), null);
+  assert.ok(header.queryByRole("button", { name: "Investigate" }) === null);
 });
 
 test("RunDetail supplies mobile header controls that open and dismiss its run-details dialog", async () => {
@@ -102,7 +102,7 @@ test("RunDetail supplies mobile header controls that open and dismiss its run-de
   fireEvent.click(screen.getByTitle("Run details"));
   assert.ok(screen.getByRole("heading", { name: "Run Details" }));
   fireEvent.keyDown(document, { key: "Escape" });
-  await waitFor(() => assert.equal(screen.queryByRole("heading", { name: "Run Details" }), null));
+  await waitFor(() => assert.ok(screen.queryByRole("heading", { name: "Run Details" }) === null));
 });
 
 test("RunDetail mobile details lets an operator copy the full identifier and dismiss via backdrop", async () => {
@@ -117,7 +117,7 @@ test("RunDetail mobile details lets an operator copy the full identifier and dis
   fireEvent.click(screen.getAllByTitle("Copy run ID: mobile-full-run-id")[1]!);
   await waitFor(() => assert.deepEqual(clipboard.writeText.mock.calls, [["mobile-full-run-id"]]));
   fireEvent.click(screen.getByTestId("mobile-run-details.backdrop"));
-  await waitFor(() => assert.equal(screen.queryByRole("heading", { name: "Run Details" }), null));
+  await waitFor(() => assert.ok(screen.queryByRole("heading", { name: "Run Details" }) === null));
 });
 
 test("RunDetail shows copied only after clipboard success and handles a rejected write", async () => {
@@ -179,11 +179,11 @@ test("RunDetail mobile menu omits unavailable lifecycle actions without invoking
   renderMobileRunDetail(run, handlers);
 
   const header = within(screen.getByTestId("mobile-header-right"));
-  assert.equal(header.queryByTitle("Stop run"), null);
+  assert.ok(header.queryByTitle("Stop run") === null);
   fireEvent.click(header.getByRole("button", { name: "Run actions" }));
 
   for (const name of ["Investigate", "Apply Fixes", "Re-run", "Resume", "Review", "Delete"]) {
-    assert.equal(header.queryByRole("button", { name }), null, `${name} must not be offered`);
+    assert.ok(header.queryByRole("button", { name }) === null, `${name} must not be offered`);
   }
   assert.equal(handlers.onStop.mock.calls.length, 0);
   assert.equal(handlers.onInvestigate.mock.calls.length, 0);

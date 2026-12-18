@@ -76,7 +76,9 @@
     "missingRecording": "記録はすでに停止しています。保存した操作は履歴で確認してください。",
     "originChanged": "ページが変わりました。新しい画面を確認してから続行してください。",
     "checkAction": "選択した操作と入力欄を確認してください。",
-    "checkDevice": "デバイスから確認がありません。再試行する前に現在の状態を確認してください。"
+    "checkDevice": "デバイスから確認がありません。再試行する前に現在の状態を確認してください。",
+    "launcherFailed": "TV にランチャー変更が反映されませんでした。画面のロックを解除して電源が入っていることを確認し、再試行してください。",
+    "launcherUnavailable": "ランチャー管理にはアプリ ライフサイクル対応の Android TV 接続が必要です。"
   },
   "errorBoundary": {
     "title": "問題が発生しました",
@@ -224,16 +226,26 @@
     "availableActions": "利用可能な操作"
   },
   "chrome": {
+    "newControlled": "新しい管理タブを開始",
+    "newControlledHint": "Vrooli タブグループにバックグラウンドでタブを開きます。Device Control は Chrome でこのタブを開き、使用し、閉じることができます。",
+    "share": "既存のタブを接続",
+    "shareHint": "共有するタブに移動し、拡張機能で「このタブを共有」を選択します。",
+    "agentTabsHint": "エージェントが Vrooli タブグループで独自のタブを開いて管理できるようにするには、拡張機能で「エージェントが独自のタブを開くことを許可する」をオンにします。",
+    "agentTabsTitle": "エージェントが Chrome でタブを開くことを許可する",
+    "agentTabsLead": "Chrome が独自のタブを開いて管理するには、一度だけ許可が必要です。",
+    "agentTabsStep1": "Chrome のツールバーで Vrooli Device Control 拡張機能のアイコンをクリックします。",
+    "agentTabsStep2": "「エージェントが独自のタブを開くことを許可する」をオンにします。",
+    "agentTabsStep3": "ここに戻ると、Chrome が制御タブを自動的に開きます。",
+    "agentTabsPrivacy": "エージェントが取得できるのは Vrooli グループで開いたタブだけです。他のタブやパスワード、サインインは非公開のままです。",
+    "agentTabsChecking": "この画面は自動的に確認します。",
+    "openingControlled": "Chrome で制御タブを開いています…",
     "separate": "新しいブラウザ",
     "mine": "自分の Chrome",
-    "share": "タブを選ぶ",
     "scope": "Device Control の操作者は、選んだタブ 1 つだけを最長 8 時間表示・操作できます。",
     "checking": "拡張機能を確認中…",
-    "available": "Chrome の準備ができました",
-    "local": "Vrooli を実行中のパソコンの Chrome で Device Control を開き、「ブラウザ」→「自分の Chrome」を選びます。",
+    "available": "Chrome の使い方を選択",
+    "local": "Vrooli を実行中のパソコンの Chrome で Device Control を開き、「Google Chrome」を選びます。",
     "update": "拡張機能を {{version}} に更新",
-    "choose": "Chrome でタブを選択",
-    "confirm": "「Share this tab」をクリックします。",
     "install": "Chrome に Vrooli を追加",
     "load": "「拡張機能」で「パッケージ化されていない拡張機能を読み込む」をクリックします。",
     "saved": "保存した「Vrooli Chrome」フォルダを選択します。",
@@ -262,8 +274,6 @@
     "permissionHint": "選んだタブを操作するため、Chrome がデバッガーの使用許可を求めます。",
     "guide": "Chrome の手順を見る",
     "reload": "共有の終了後、「デベロッパー モード」をオンにして Vrooli Device Control を再読み込みします。更新されない場合は「パッケージ化されていない拡張機能を読み込む」を選択します。",
-    "openTabHint": "共有したいタブを開きます。",
-    "extension": "「拡張機能」から「Vrooli Device Control」を選択します。",
     "expires": "タブを選べる残り時間",
     "private": "いつでも停止できます。パスワード入力やアクセス許可の前に共有を停止してください。",
     "desktop": "パソコンの Chrome で開く",
@@ -280,9 +290,19 @@
     "finish": "拡張機能を読み込む",
     "linkHint": "Vrooli を実行中のパソコンの Chrome で、このアドレスを開いてください。",
     "opened": "拡張機能の画面を開きました",
-    "unavailable": "現在 Chrome のタブを共有できません。再試行するか、新しいブラウザを開いてください。"
+    "unavailable": "現在 Chrome のタブを共有できません。再試行するか、新しいブラウザを開いてください。",
+    "shareTitleExisting": "既存のタブを共有",
+    "shareTitleNew": "新しいタブを共有",
+    "shareStep1Existing": "Chrome で管理するタブを開きます。このウィンドウは開いたままにしてください。",
+    "shareStep1New": "Chrome で新しいタブが開いています。そのタブを前面に表示してください。",
+    "shareStep2": "Chrome のツールバーにある Vrooli Device Control 拡張機能のアイコンをクリックします。",
+    "shareStep3": "「このタブを共有」を選択します。確認すると Vrooli が自動的に接続します。",
+    "shareStatus": "Chrome での確認を待っています…",
+    "sharePrivacy": "確認したタブだけが共有されます。パスワード、承認プロンプト、他のタブは共有されません。"
   },
   "connect": {
+    "chrome": "Google Chrome",
+    "chromeHint": "Chrome ですでに開いているタブを使うか、新しく開始します",
     "choose": "デバイスを接続",
     "browser": "ブラウザ",
     "browserHint": "新規または自分の Chrome",
@@ -652,6 +672,7 @@
     "scroll": "スクロール",
     "rightClick": "右クリック",
     "take": "操作を開始すると入力できます。",
+    "autoTake": "いずれかのコントロールを操作すると自動的に操作を引き継ぎます。",
     "local": "入力を送信せずにボタンとスティックをテストできます。",
     "tap": "タップ",
     "host": "ホストが操作を受け付けました。デバイスで結果を確認してください。",
@@ -667,7 +688,65 @@
     "shortcuts": "キー",
     "hold": "長押しで移動",
     "trackpadKeys": "矢印キーで移動し、Shift キーで加速、Enter キーでクリックします。",
-    "noPlayback": "この接続では再生操作を利用できません。"
+    "noPlayback": "この接続では再生操作を利用できません。",
+    "controllerStyle": "コントローラーの種類",
+    "faceButtons": "ABXY ボタン",
+    "moreControls": "その他の操作",
+    "styles": {
+      "auto": "自動",
+      "generic": "汎用",
+      "xbox": "Xbox",
+      "playstation": "PlayStation",
+      "switch": "Nintendo Switch"
+    }
+  },
+  "launcher": {
+    "title": "Portal TV ランチャー",
+    "subtitle": "この Google TV での Vrooli ホーム画面",
+    "states": {
+      "healthy": "ホームランチャーが有効",
+      "override": "ホーム上書きが有効",
+      "fallback": "ホームアプリではありません",
+      "permission_needed": "権限が必要です",
+      "disconnected": "上書きサービスが切断されました",
+      "paused": "復旧中",
+      "missing": "未インストール"
+    },
+    "version": "インストール済みバージョン",
+    "notInstalled": "見つかりません",
+    "currentHome": "現在のホームアプリ",
+    "enableAction": "Portal TV をホームに設定",
+    "repairAction": "ランチャーを修復",
+    "disableAction": "Google TV のホームに戻す",
+    "working": "TV ランチャーを更新中…",
+    "pill": "Portal TV",
+    "open": "Portal TV ランチャー: {{status}}。詳細を開く。",
+    "short": {
+      "healthy": "有効",
+      "override": "有効",
+      "fallback": "無効",
+      "permission_needed": "権限",
+      "disconnected": "再接続",
+      "paused": "復旧中",
+      "missing": "未インストール",
+      "unavailable": "利用不可"
+    },
+    "homePortal": "Portal TV",
+    "overrideLabel": "ホーム上書き",
+    "overrideStates": {
+      "active": "有効",
+      "off": "無効",
+      "blocked": "権限が必要",
+      "disconnected": "切断",
+      "paused": "復旧中",
+      "unknown": "不明"
+    },
+    "details": "技術詳細",
+    "homeComponent": "ホームコンポーネント",
+    "roleHolders": "ホームの役割",
+    "refreshStatus": "状態を更新",
+    "statusUnavailable": "TV ランチャーの状態を読み取れませんでした。",
+    "homeGoogle": "Google TV"
   },
   "preview": {
     "heading": "端末のカバー",
@@ -966,6 +1045,83 @@
     "pairedHint": "ペア設定後は、新しいコードなしでリモコンを再接続できます。",
     "diagnostics": "技術情報",
     "optional": "任意"
+  },
+  "status": {
+    "label": "デバイスの状態: {{state}}",
+    "open": "詳細を表示",
+    "steps": "手順",
+    "why": "重要な理由",
+    "technical": "技術的な詳細",
+    "action": {
+      "check": "再確認",
+      "reconnect": "再接続",
+      "close": "閉じる"
+    },
+    "ready": {
+      "state": "準備完了",
+      "title": "操作する準備ができました",
+      "summary": "このスマートフォンは接続され、許可されています。今すぐ開けます。"
+    },
+    "wirelessOff": {
+      "state": "ワイヤレス オフ",
+      "title": "ワイヤレス デバッグをオンにする",
+      "summary": "このスマートフォンはケーブルで動作します。ワイヤレス デバッグをオンにすると、ケーブルなしで接続できます。",
+      "why": "ワイヤレス デバッグを使うと、Device Control が Wi-Fi 経由でスマートフォンに接続でき、ケーブルを外せます。",
+      "step1": "スマートフォンで設定を開き、開発者向けオプションを選びます。",
+      "step2": "「ワイヤレス デバッグ」をオンにします。",
+      "step3": "スマートフォンのロックを解除したまま、このコンピューターと同じ Wi-Fi に接続します。",
+      "step4": "ここに戻り、「再確認」を選びます。"
+    },
+    "phoneSetup": {
+      "state": "スマートフォンでの操作が必要",
+      "title": "スマートフォンでの設定を完了する",
+      "summary": "スマートフォンは接続されていますが、まだこのコンピューターを許可していません。",
+      "why": "Android は信頼したコンピューターだけを操作でき、USB デバッグをオンにする必要があります。",
+      "step1": "スマートフォンのロックを解除します。",
+      "step2": "「USB デバッグを許可しますか?」と表示されたら、「許可」をタップし、「常に許可」を選びます。",
+      "step3": "何も表示されない場合は、設定 → 開発者向けオプションを開き、「USB デバッグ」をオンにします。",
+      "step4": "開発者向けオプションがない場合は、設定 → デバイス情報を開き、「ビルド番号」を 7 回タップします。",
+      "step5": "ここに戻り、「再確認」を選びます。"
+    },
+    "cable": {
+      "state": "スマートフォンが見つかりません",
+      "title": "USB ケーブルで接続する",
+      "summary": "USB 上にスマートフォンがまだ見つかりません。充電専用ではなくデータ用ケーブルを使ってください。",
+      "why": "充電専用のケーブルは電源は供給できても、接続を運ぶことはできません。",
+      "step1": "データ用ケーブルでスマートフォンをこのコンピューターに接続します。",
+      "step2": "USB モードを尋ねられたら、スマートフォンで「ファイル転送」を選びます。",
+      "step3": "「再確認」を選びます。"
+    },
+    "tools": {
+      "state": "セットアップが必要",
+      "title": "Android ツールをインストールする",
+      "summary": "このコンピューターはまだ Android スマートフォンと通信できません。",
+      "why": "Device Control は Android プラットフォーム ツール (adb) を使ってスマートフォンに接続します。",
+      "step1": "次を実行します: vrooli resource install android-sdk",
+      "step2": "「再確認」を選びます。"
+    },
+    "replug": {
+      "state": "ケーブルが必要",
+      "title": "スマートフォンを再接続する",
+      "summary": "このスマートフォンのワイヤレス接続が停止しました。スマートフォンが再起動するたびに Android はワイヤレス デバッグをオフにするため、これはよく起こります。",
+      "why": "ケーブルを再接続するとワイヤレス デバッグが再びオンになります。その後はまた外せます。",
+      "step1": "USB ケーブルでスマートフォンを接続します。",
+      "step2": "「再接続」を選びます。",
+      "step3": "準備ができたら、ケーブルを再び外します。"
+    },
+    "reconnect": {
+      "state": "接続できません",
+      "title": "このスマートフォンに接続できません",
+      "summary": "Device Control は現在このスマートフォンに接続できません。",
+      "why": "スマートフォンの電源が切れている、スリープ中、または別のネットワークに接続している可能性があります。",
+      "step1": "スマートフォンの電源が入り、このコンピューターと同じ Wi-Fi に接続していることを確認します。",
+      "step2": "「再接続」を選ぶか、USB ケーブルで接続します。"
+    },
+    "offline": {
+      "state": "オフライン",
+      "title": "このデバイスはオフラインです",
+      "summary": "Device Control は現在このデバイスに接続できません。"
+    }
   },
   "unlock": {
     "title": "{{name}} のロック解除方法",

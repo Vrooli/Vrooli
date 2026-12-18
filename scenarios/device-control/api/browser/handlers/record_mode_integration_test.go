@@ -153,7 +153,7 @@ func (h *TestRecordingHub) HasExecutionFrameSubscribers(executionID string) bool
 	return false
 }
 
-func (h *TestRecordingHub) BroadcastExecutionFrame(executionID string, frame *wsHub.ExecutionFrame) {
+func (h *TestRecordingHub) BroadcastExecutionFrame(frame wsHub.ExecutionFrame) {
 }
 func (h *TestRecordingHub) BroadcastExportProgress(progress *wsHub.ExportProgress) {}
 func (h *TestRecordingHub) GetClientCount() int {

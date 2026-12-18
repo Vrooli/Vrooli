@@ -199,11 +199,16 @@ async function shareFromChrome(message) {
 chrome.runtime.onMessageExternal.addListener((message, sender, respond) => {
   if (!localPage(sender)) return false;
   if (message?.type === 'VROOLI_BRIDGE_STATUS') {
-    chrome.storage.local.get('host').then(({ host }) => respond({
-      installed: true, version: 1, extensionVersion: chrome.runtime.getManifest().version,
-      registration: true, standalone: true,
-      agentTabs: host?.source === sender.origin && host.agentTabs === true,
-    })).catch(() => respond({}));
+    chrome.storage.local.get(['host', 'agentTabsAllowed']).then(async ({ host, agentTabsAllowed }) => {
+      const permission = await chrome.permissions.contains(agentPermissions).catch(() => false);
+      const hostAgentTabs = host?.source === sender.origin && host.agentTabs === true;
+      respond({
+        installed: true, version: 1, extensionVersion: chrome.runtime.getManifest().version,
+        registration: true, standalone: true,
+        agentTabs: hostAgentTabs,
+        agentTabsAllowed: permission && (agentTabsAllowed === true || host?.agentTabs === true),
+      });
+    }).catch(() => respond({}));
     return true;
   }
   if (message?.type === 'VROOLI_BRIDGE_CHECK') {
@@ -233,9 +238,50 @@ chrome.runtime.onMessageExternal.addListener((message, sender, respond) => {
     return false;
   }
   busy = true;
-  (offer ? offerRegistration : prepare)(message, sender.origin).catch(() => ({ ok: false })).finally(() => { busy = false; }).then(respond);
+  (async () => {
+    if (offer) return offerRegistration(message, sender.origin);
+    const result = await prepare(message, sender.origin);
+    if (!result.ok || !message.openAgentTab) return result;
+    return openAgentTab(message, sender.origin);
+  })().catch(() => ({ ok: false })).finally(() => { busy = false; }).then(respond);
   return true;
 });
+
+// Device Control can open and pair a dedicated background tab without the
+// manual "Share this tab" step. The popup checkbox grants the same opt-in.
+async function openAgentTab(message, source) {
+  const { host, agentTabsAllowed } = await chrome.storage.local.get(['host', 'agentTabsAllowed']);
+  const allowed = agentTabsAllowed === true || host?.agentTabs === true;
+  if (!allowed || !await chrome.permissions.contains(agentPermissions)) {
+    return { ok: true, agentTabsRequired: true };
+  }
+  const pending = await pendingRequest();
+  if (!pending || pending.fromHost || pending.origin !== message.bridge_origin || pending.source !== source) {
+    return { ok: false };
+  }
+  const url = new URL('/chrome-tab.html#agent', source).href;
+  try {
+    const { created, groupId } = await createAgentTab(url);
+    for (let i = 0; i < 80; i++) {
+      const tab = await tabDeadline(chrome.tabs.get(created.id));
+      if (tab.groupId !== groupId || tab.active || tab.incognito) throw new Error();
+      if (tab.url === url && !tab.pendingUrl) {
+        await pairSelectedTab({
+          prepared: true, origin: pending.origin, pairingCode: pending.code,
+          expiresAt: pending.expiresAt, source: pending.source, background: true,
+          acrossSites: true, tabId: created.id, tabURL: url,
+        }, undefined, groupId);
+        return { ok: true };
+      }
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    throw new Error();
+  } catch {
+    if (active?.agentTab) await revoke();
+    await clearPending();
+    return { ok: false };
+  }
+}
 
 async function consumeRequest(message) {
   const pending = await pendingRequest();

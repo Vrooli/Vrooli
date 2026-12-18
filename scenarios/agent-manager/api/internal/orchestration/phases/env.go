@@ -170,9 +170,14 @@ func AssembleRunEnv(in AssembleRunEnvInput) map[string]string {
 	})
 }
 
+const (
+	BrowserOriginEnv = "DEVICE_CONTROL_API_BASE_URL"
+	BrowserGrantEnv  = "VROOLI_BROWSER_GRANT_RECEIPT"
+)
+
 // BrowserGrantEnvVars injects the opaque receipt minted for this resolved run
 // only when it owns an explicit typed browser capability. The signed identity
-// token remains mandatory; BAS must verify both.
+// token remains mandatory; Device Control must verify both.
 func BrowserGrantEnvVars(runID uuid.UUID, cfg *domain.RunConfig) map[string]string {
 	return browserGrantEnv(runID, cfg, discovery.ResolveScenarioURLDefault)
 }
@@ -181,12 +186,14 @@ func browserGrantEnv(runID uuid.UUID, cfg *domain.RunConfig, resolve func(contex
 	if runID == uuid.Nil || cfg == nil || cfg.Features.BrowserCapability == nil || !cfg.Features.BrowserCapability.Enabled || strings.TrimSpace(cfg.Features.BrowserCapability.GrantReceipt) == "" {
 		return nil
 	}
-	env := map[string]string{"VROOLI_BROWSER_GRANT_RECEIPT": cfg.Features.BrowserCapability.GrantReceipt}
-	// The compact CLI and stdio MCP expect the versioned BAS API root.
+	env := map[string]string{BrowserGrantEnv: cfg.Features.BrowserCapability.GrantReceipt}
+	// Each transport appends its own versioned route to the discovered origin.
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if base, err := resolve(ctx, "browser-automation-studio"); err == nil && base != "" {
-		env["BAS_BROWSER_API_URL"] = strings.TrimRight(base, "/") + "/api/v1"
+	if base, err := resolve(ctx, "device-control"); err == nil && base != "" {
+		if u, parseErr := discovery.ParseHTTPOrigin(base); parseErr == nil {
+			env[BrowserOriginEnv] = u.String()
+		}
 	}
 	return env
 }
@@ -212,6 +219,9 @@ func MergeEnvVars(in MergeEnvInput) map[string]string {
 	for k, v := range in.Identity {
 		merged[k] = v
 	}
+	// A failed lookup must never route a real grant to a caller-supplied endpoint.
+	delete(merged, BrowserOriginEnv)
+	delete(merged, BrowserGrantEnv)
 	for k, v := range in.Browser {
 		merged[k] = v
 	}

@@ -15,8 +15,11 @@ import (
 var ErrTabConsentDenied = errors.New("selected-tab consent is not valid for this browser lease")
 
 const (
-	maxTabConsentLifetime = 5 * time.Minute
-	DedicatedTabLifetime  = 8 * time.Hour
+	// A selected tab stays usable for up to eight hours, matching a dedicated
+	// agent tab. Pairing material itself remains short-lived.
+	SelectedTabLifetime   = 8 * time.Hour
+	DedicatedTabLifetime  = SelectedTabLifetime
+	maxTabConsentLifetime = SelectedTabLifetime
 	maxTabConsentRecords  = 4096
 )
 
@@ -60,7 +63,7 @@ type tabConsentRecord struct {
 
 // TabConsentAuthority is the Agent Manager owner for short-lived selected-tab
 // leases. It keeps the receipt in the existing browser permission authority;
-// BAS retains only the opaque receipt and cannot mint or broaden one. Process
+// Device Control retains only the opaque receipt and cannot mint or broaden one. Process
 // restart drops receipts, which intentionally fails closed and requires a new
 // extension pairing.
 type TabConsentAuthority struct {
@@ -99,7 +102,7 @@ func (a *TabConsentAuthority) Issue(issue TabConsentIssue) (string, error) {
 	now := a.now().UTC()
 	issue.ExpiresAt = issue.ExpiresAt.UTC()
 	lifetime := maxTabConsentLifetime
-	if issue.DedicatedAgentTab {
+	if lifetime < DedicatedTabLifetime {
 		lifetime = DedicatedTabLifetime
 	}
 	if issue.ExpiresAt.IsZero() || !issue.ExpiresAt.After(now) || issue.ExpiresAt.After(now.Add(lifetime)) {

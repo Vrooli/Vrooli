@@ -394,7 +394,7 @@ async function effect<T>(
     keepalive,
     signal: keepalive
       ? undefined
-      : AbortSignal.timeout(operation === "navigate" || operation === "share" ? 60000 : 15000),
+      : AbortSignal.timeout(operation === "navigate" || operation === "share" || operation === "launcher" ? 60000 : 15000),
   });
   if (response.headers.get("X-Surface-Recording-Error") === "interrupted") {
     throw new RecordingInterrupted();
@@ -404,6 +404,57 @@ async function effect<T>(
 }
 
 export class RecordingInterrupted extends Error {}
+
+export interface PortalLauncherCandidate {
+  component: string;
+  priority?: number;
+  enabled_setting?: number;
+}
+
+export interface PortalLauncherStatus {
+  device_id: string;
+  detected: boolean;
+  installed: boolean;
+  package?: string;
+  version?: string;
+  version_code?: number;
+  home_component?: string;
+  current_home_package?: string;
+  selected: boolean;
+  home_candidates?: PortalLauncherCandidate[];
+  role_holders?: string[];
+  override?: {
+    requested: boolean;
+    allowed: boolean;
+    connected: boolean;
+    foreground: boolean;
+    pause_reason?: string;
+    last_event?: string;
+    last_event_at_ms?: number;
+    previous_home?: string;
+    last_stock_class?: string;
+  };
+  crash?: {
+    reason?: string;
+    timestamp_ms?: number;
+    crash_class?: string;
+    crash_at_ms?: number;
+  };
+  health: "healthy" | "override" | "fallback" | "permission_needed" | "disconnected" | "paused" | "missing";
+  message: string;
+  warning?: string;
+  next_action?: string;
+  can_enable: boolean;
+  can_disable: boolean;
+  can_repair: boolean;
+  observed_at: string;
+}
+
+export const readPortalLauncher = (id: string, signal?: AbortSignal) =>
+  request<PortalLauncherStatus>(route(id) + "/launcher", { signal });
+
+export const actOnPortalLauncher = (id: string, action: "enable" | "disable" | "repair") =>
+  effect<PortalLauncherStatus>(id, "launcher", undefined, { action });
 
 export const closeSurface = (id: string) => effect<undefined>(id, "close");
 export const endHostedBrowser = (id: string, approval: string, control: string) =>

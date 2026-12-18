@@ -3,10 +3,8 @@ package handlers
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/testutil"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -27,6 +25,7 @@ import (
 	autosession "github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/session"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/database"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/domain"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/testutil"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/performance"
 	wsHub "github.com/vrooli/vrooli/scenarios/device-control/api/browser/websocket"
 )
@@ -34,7 +33,7 @@ import (
 type frameCaptureHub struct {
 	*MockHub
 	frames          [][]byte
-	executionFrames []*wsHub.ExecutionFrame
+	executionFrames []wsHub.ExecutionFrame
 }
 
 func testJPEG(t *testing.T) []byte {
@@ -51,7 +50,7 @@ func (h *frameCaptureHub) BroadcastBinaryFrame(_ string, frame []byte) {
 	h.frames = append(h.frames, append([]byte(nil), frame...))
 }
 func (h *frameCaptureHub) HasExecutionFrameSubscribers(string) bool { return true }
-func (h *frameCaptureHub) BroadcastExecutionFrame(_ string, frame *wsHub.ExecutionFrame) {
+func (h *frameCaptureHub) BroadcastExecutionFrame(frame wsHub.ExecutionFrame) {
 	h.executionFrames = append(h.executionFrames, frame)
 }
 
@@ -115,7 +114,7 @@ func TestUnifiedDriverFrameIngressAdmitsOwnedExecutionFrame(t *testing.T) {
 	require.Equal(t, 1, hub.executionFrames[0].Width)
 	require.Equal(t, 1, hub.executionFrames[0].Height)
 	require.Equal(t, "2026-09-23T00:00:00Z", hub.executionFrames[0].CapturedAt)
-	require.Equal(t, base64.StdEncoding.EncodeToString(jpeg), hub.executionFrames[0].Data)
+	require.Equal(t, jpeg, hub.executionFrames[0].Data)
 }
 
 // [REQ:BAS-RH-J05] [REQ:BAS-RH-J22] Source identity survives the API boundary.
@@ -210,7 +209,7 @@ func TestDriverFrameSourceAdmission(t *testing.T) {
 
 func TestDecodeDriverFrame(t *testing.T) {
 	source := &driver.FrameSource{StreamKind: "recording", SessionID: "session", ExecutionID: "execution", LeaseID: "lease", PageID: "page"}
-	header := driverFrameHeader{Version: 1, Source: source, CapturedAt: time.Now(), Timing: &performance.FrameHeader{FrameID: "frame-1", CaptureMs: 4}}
+	header := driverFrame{Version: 1, Source: source, CapturedAt: time.Now(), Timing: &performance.FrameHeader{FrameID: "frame-1", CaptureMs: 4}}
 	encoded, err := json.Marshal(header)
 	require.NoError(t, err)
 	jpeg := []byte{0xff, 0xd8, 0xff, 0xd9}
@@ -218,9 +217,9 @@ func TestDecodeDriverFrame(t *testing.T) {
 	binary.BigEndian.PutUint32(packet, uint32(len(encoded)))
 	copy(packet[4:], encoded)
 	copy(packet[4+len(encoded):], jpeg)
-	payload, decoded, err := decodeDriverFrame(packet)
+	decoded, err := decodeDriverFrame(packet)
 	require.NoError(t, err)
-	require.Equal(t, jpeg, payload)
+	require.Equal(t, jpeg, decoded.jpeg)
 	require.Equal(t, source, decoded.Source)
 	require.Equal(t, "frame-1", decoded.Timing.FrameID)
 	for name, invalid := range map[string][]byte{
@@ -228,7 +227,7 @@ func TestDecodeDriverFrame(t *testing.T) {
 		"oversized header": {0, 1, 0, 0, 0, 0}, "invalid JSON": {0, 0, 0, 1, '{', 0xff, 0xd8},
 		"truncated": packet[:10],
 	} {
-		t.Run(name, func(t *testing.T) { _, _, err := decodeDriverFrame(invalid); require.Error(t, err) })
+		t.Run(name, func(t *testing.T) { _, err := decodeDriverFrame(invalid); require.Error(t, err) })
 	}
 }
 
@@ -329,8 +328,37 @@ func TestHybridViewerFrame(t *testing.T) {
 	w, h := 640, 480
 	source := &driver.FrameSource{SessionID: "s", ExecutionID: "private", LeaseID: "private", PageID: "private", InputSource: "e4277e56ed6bb92f8a5fa0445f1d3fd9"}
 	jpeg := testJPEG(t)
-	packet := hybridViewerFrame(&driverFrameHeader{Source: source, frameViewport: frameViewport{&w, &h}, CapturedAt: time.Unix(0, 0).UTC()}, jpeg)
+	wire := append(bytes.Repeat([]byte("private"), 128), jpeg...)
+	frame := driverFrame{Source: source, frameViewport: frameViewport{&w, &h}, CapturedAt: time.Unix(0, 0).UTC(), packet: wire, jpeg: wire[len(wire)-len(jpeg):]}
+	packet := frame.viewerPacket(nil)
+	require.Same(t, &wire[len(wire)-1], &packet[len(packet)-1])
+	require.Equal(t, len(packet), cap(packet))
+	require.NotContains(t, string(packet[:len(packet)-len(jpeg)]), "private")
 	end := 4 + binary.BigEndian.Uint32(packet)
 	require.JSONEq(t, `{"version":1,"session_id":"s","viewport_width":640,"viewport_height":480,"input_source":"e4277e56ed6bb92f8a5fa0445f1d3fd9","captured_at":"1970-01-01T00:00:00Z"}`, string(packet[4:end]))
 	require.Equal(t, jpeg, packet[end:])
+}
+
+func TestViewerFrameReallocatesOnlyForLargerPageHeader(t *testing.T) {
+	in := driverFrame{Version: 1, Source: &driver.FrameSource{
+		StreamKind: "recording", SessionID: "s", LeaseID: "private-lease", ExecutionID: "private-run", PageID: "private-page",
+	}, CapturedAt: time.Unix(42, 0).UTC()}
+	header, err := json.Marshal(in)
+	require.NoError(t, err)
+	jpeg := testJPEG(t)
+	wire := binary.BigEndian.AppendUint32(nil, uint32(len(header)))
+	wire = append(wire, header...)
+	wire = append(wire, jpeg...)
+	frame, err := decodeDriverFrame(wire)
+	require.NoError(t, err)
+	page := &viewerPage{PageID: uuid.New(), PageTitle: strings.Repeat("large title ", 100), PageURL: "https://app.test/items"}
+	packet := frame.viewerPacket(page)
+	n := 4 + int(binary.BigEndian.Uint32(packet))
+	require.Greater(t, n, len(header)+4)
+	require.Equal(t, jpeg, packet[n:])
+	require.NotContains(t, string(packet[:n]), "private-")
+	var got viewerPage
+	require.NoError(t, json.Unmarshal(packet[4:n], &got))
+	require.Equal(t, *page, got)
+	require.Equal(t, header, wire[4:4+len(header)])
 }

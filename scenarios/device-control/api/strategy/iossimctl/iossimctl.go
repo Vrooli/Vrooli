@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/placement"
+	"github.com/vrooli/platform-go/substrate"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
@@ -118,25 +118,21 @@ func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
 	if err != nil {
 		return declaration, err
 	}
-	return strategy.WithSubstrates(declaration, string(placement.MacOSHost)), nil
+	return strategy.WithSubstrates(declaration, string(substrate.MacOSHost)), nil
 }
 
 func (a *Adapter) describe(ctx context.Context) (strategy.Declaration, error) {
-	if unsupported, ok := strategy.ResolveHostSupport(a.ID(), "iOS Simulator through simctl", []string{"darwin"}); ok {
-		return unsupported, nil
-	}
 	if _, err := a.selectedBootedDevice(ctx); err != nil {
 		var unavailable *strategy.AvailabilityError
 		if errors.As(err, &unavailable) {
-			return strategy.WithSupportedHostOS(strategy.UnavailableDeclaration(a.ID(), "iOS Simulator through simctl", []strategy.Capability{{Name: strategy.CapInput, Status: strategy.StatusUnavailable, Prerequisite: unavailable.Reason, NextAction: unavailable.NextAction}, {Name: strategy.CapScreenshot, Status: strategy.StatusUnavailable, Prerequisite: unavailable.Reason, NextAction: unavailable.NextAction}}, unavailable.NextAction), "darwin"), nil
+			return strategy.UnavailableDeclaration(a.ID(), "iOS Simulator through simctl", []strategy.Capability{{Name: strategy.CapInput, Status: strategy.StatusUnavailable, Prerequisite: unavailable.Reason, NextAction: unavailable.NextAction}, {Name: strategy.CapScreenshot, Status: strategy.StatusUnavailable, Prerequisite: unavailable.Reason, NextAction: unavailable.NextAction}}, unavailable.NextAction), nil
 		}
-		return strategy.WithSupportedHostOS(strategy.UnavailableDeclaration(a.ID(), "iOS Simulator through simctl", []strategy.Capability{{Name: strategy.CapInput, Status: strategy.StatusUnavailable, Prerequisite: err.Error()}, {Name: strategy.CapScreenshot, Status: strategy.StatusUnavailable, Prerequisite: err.Error()}}, "Check Xcode and the selected simulator runtime."), "darwin"), nil
+		return strategy.UnavailableDeclaration(a.ID(), "iOS Simulator through simctl", []strategy.Capability{{Name: strategy.CapInput, Status: strategy.StatusUnavailable, Prerequisite: err.Error()}, {Name: strategy.CapScreenshot, Status: strategy.StatusUnavailable, Prerequisite: err.Error()}}, "Check Xcode and the selected simulator runtime."), nil
 	}
 	caps := map[string]strategy.Capability{}
 	caps[strategy.CapInput] = strategy.Capability{Name: strategy.CapInput, Status: strategy.StatusAvailable, InputSteps: []string{"navigate"}, ProbeEvidence: "simctl openurl on selected simulator"}
 	caps[strategy.CapScreenshot] = strategy.ProbeCapability(strategy.CapScreenshot, true, "", "", "simctl screenshot on selected simulator")
 	d := strategy.Declaration{StrategyID: a.ID(), Description: "Read-only screenshots and URL navigation through iOS Simulator simctl", Status: strategy.StatusAvailable, Capabilities: caps, Promotable: true, EvidenceClass: "release-grade"}
-	d = strategy.WithSupportedHostOS(d, "darwin")
 	d.Tiers = strategy.Tiers(d)
 	return d, nil
 }

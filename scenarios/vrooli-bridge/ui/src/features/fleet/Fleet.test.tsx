@@ -30,7 +30,10 @@ const { issuePairingCode, listPairingRequests, approvePairing } = vi.hoisted(() 
   listPairingRequests: vi.fn(),
   approvePairing: vi.fn(),
 }));
-const { fetchBridgeReadiness } = vi.hoisted(() => ({ fetchBridgeReadiness: vi.fn() }));
+const { fetchBridgeReadiness, fetchBridgeJoinCommands } = vi.hoisted(() => ({
+  fetchBridgeReadiness: vi.fn(),
+  fetchBridgeJoinCommands: vi.fn(),
+}));
 
 vi.mock("../../api/nodes", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/nodes")>();
@@ -46,7 +49,7 @@ vi.mock("../../api/pairing", async (importOriginal) => {
 });
 vi.mock("../../api/readiness", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/readiness")>();
-  return { ...actual, fetchBridgeReadiness };
+  return { ...actual, fetchBridgeReadiness, fetchBridgeJoinCommands };
 });
 
 import { FleetPanel } from "./FleetPanel";
@@ -62,6 +65,30 @@ function renderFleet() {
     endpoint_source: "derived",
     reachability_mode: "lan",
     local_api: true,
+    profiles: [
+      { name: "minimal", description: "Low-resource node posture" },
+      { name: "production", description: "Managed production host" },
+      { name: "development", description: "Full local development host" },
+    ],
+  });
+  fetchBridgeJoinCommands.mockImplementation(async (input: { endpoint?: string; name?: string; profile?: string; installBase?: string; pairingCode?: string }) => {
+    const code = input.pairingCode ?? "";
+    const name = input.name ?? "";
+    const profile = input.profile ?? "minimal";
+    const codeEnv = code ? ` BRIDGE_PAIRING_CODE='${code}'` : "";
+    const nameUnix = name ? ` --node-name '${name}'` : "";
+    const codeWin = code ? `$env:BRIDGE_PAIRING_CODE = '${code}'; ` : "";
+    const nameWin = name ? ` -NodeName '${name}'` : "";
+    return {
+      version: "v1",
+      profile,
+      control_plane_url: input.endpoint ?? "",
+      install_base_url: input.installBase ?? "https://raw.githubusercontent.com/Vrooli/Vrooli/main/install",
+      commands: {
+        unix: `curl -fsSL ${input.installBase ?? "https://raw.githubusercontent.com/Vrooli/Vrooli/main/install"}/bridge-node.sh | VROOLI_INSTALL_SCRIPT_URL='${input.installBase ?? "https://raw.githubusercontent.com/Vrooli/Vrooli/main/install"}/install.sh'${codeEnv} sh -s -- --control-plane-url '${input.endpoint}' --profile '${profile}'${nameUnix}`,
+        windows: `$env:VROOLI_INSTALL_SCRIPT_URL = '${input.installBase ?? "https://raw.githubusercontent.com/Vrooli/Vrooli/main/install"}/install.ps1'; ${codeWin}irm ${input.installBase ?? "https://raw.githubusercontent.com/Vrooli/Vrooli/main/install"}/bridge-node.ps1 -OutFile "$env:TEMP\\vrooli-bridge-node.ps1"; & "$env:TEMP\\vrooli-bridge-node.ps1" -ControlPlaneUrl '${input.endpoint}' -Profile '${profile}'${nameWin}`,
+      },
+    };
   });
   return renderWithProviders(
     <>
@@ -182,9 +209,15 @@ describe("[REQ:BRG-P1-005] Fleet dashboard", () => {
       expect(within(row).getByTestId(selectors.fleet.pairingRequests.approve({ id: "req-1" }))).toBeDisabled();
       expect(within(row).getByTestId(selectors.fleet.pairingRequests.id({ id: "req-1" }))).toHaveTextContent("req-1");
       expect(within(row).getByTestId(selectors.fleet.pairingRequests.words({ id: "req-1" }))).toHaveTextContent("amber orbit cedar");
+      expect(within(row).getByTestId(selectors.fleet.pairingRequests.approvalCommand({ id: "req-1" }))).toHaveTextContent(
+        "vrooli-bridge pair approve req-1 --preset read-only --confirm amber --confirm orbit --confirm cedar",
+      );
 
       await user.click(within(row).getByTestId(selectors.fleet.pairingRequests.wordsMatch({ id: "req-1" })));
       await user.selectOptions(within(row).getByTestId(selectors.fleet.pairingRequests.preset({ id: "req-1" })), "operate");
+      expect(within(row).getByTestId(selectors.fleet.pairingRequests.approvalCommand({ id: "req-1" }))).toHaveTextContent(
+        "vrooli-bridge pair approve req-1 --preset operate --confirm amber --confirm orbit --confirm cedar",
+      );
       await user.click(within(row).getByTestId(selectors.fleet.pairingRequests.approve({ id: "req-1" })));
 
       await waitFor(() => expect(approvePairing).toHaveBeenCalledWith({

@@ -9,6 +9,8 @@ import { strings } from "../consts/strings";
 import { selectors } from "../consts/selectors";
 import { Sheet } from "../components/Feedback";
 import { nameOf, requiresPairing } from "./identity";
+import { DeviceStatus } from "./status/DeviceStatus";
+import { situationFromDevice } from "./status/situation";
 
 export function ConnectionDetails({ surface }: { surface: Surface }) {
   const { t } = useTranslation();
@@ -94,9 +96,11 @@ export function DeviceDetails({ surface, close }: { surface: Surface; close: () 
   const prefs = usePreferences();
   const saved = prefs.devices[surface.id];
   const preview = usePreview(surface.id);
+  const situation = situationFromDevice(surface);
   return (
     <Sheet close={close} title={nameOf(surface, prefs)}>
       <div className="stack">
+        {situation && <DeviceStatus situation={situation} subject={nameOf(surface, prefs)} />}
         <Link className="button primary" to={detailPath(surface.id)}>
           <Radio size={17} aria-hidden />
           {t(requiresPairing(surface) ? strings.connect.pairTV : strings.inventory.open)}

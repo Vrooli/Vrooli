@@ -50,7 +50,7 @@ const (
 	// is the decision's correlation id (operatordecision.CorrelationAgentAwaitKey).
 	ProducerOperatorDecision = "operator-decision"
 	// ProducerBrowserPaneControl parks the owning interactive turn while the
-	// verified human holds the exact run's BAS control stream. Its deadline is
+	// verified human holds the exact run's Device Control control stream. Its deadline is
 	// a hard backstop if the Web Console return exchange is interrupted.
 	ProducerBrowserPaneControl = "browser-pane-control"
 )

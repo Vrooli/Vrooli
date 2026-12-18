@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/placement"
+	"github.com/vrooli/platform-go/substrate"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
@@ -21,15 +21,12 @@ func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
 	if err != nil {
 		return declaration, err
 	}
-	return strategy.WithSubstrates(declaration, string(placement.MacOSHost)), nil
+	return strategy.WithSubstrates(declaration, string(substrate.MacOSHost)), nil
 }
 
 func (a *Adapter) describe(context.Context) (strategy.Declaration, error) {
-	if unsupported, ok := strategy.ResolveHostSupport(a.ID(), "Physical iPhones through devicectl and WebDriverAgent", []string{"darwin"}); ok {
-		return unsupported, nil
-	}
 	actions := []string{"Enroll in the Apple Developer Program and configure code signing for WebDriverAgent.", "Attach an iPhone to a trusted macOS host node and authorize the device."}
-	return strategy.WithSupportedHostOS(strategy.UnavailableDeclaration(a.ID(), "Physical iPhones through devicectl and WebDriverAgent", []strategy.Capability{{Name: strategy.CapSemanticTree, Status: strategy.StatusUnavailable, Prerequisite: actions[0], NextAction: actions[0]}}, actions...), "darwin"), nil
+	return strategy.UnavailableDeclaration(a.ID(), "Physical iPhones through devicectl and WebDriverAgent", []strategy.Capability{{Name: strategy.CapSemanticTree, Status: strategy.StatusUnavailable, Prerequisite: actions[0], NextAction: actions[0]}}, actions...), nil
 }
 
 func (a *Adapter) Observe(context.Context) (strategy.Frame, error) {

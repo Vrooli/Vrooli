@@ -280,7 +280,6 @@ func mergeRestorationSnapshot(restorationState, snapshot strategy.DeviceState) s
 	if snapshot.Orientation != "" && restorationState.Orientation == "" {
 		restorationState.Orientation = snapshot.Orientation
 		restorationState.AutoRotate = snapshot.AutoRotate
-		restorationState.AutoRotateKnown = snapshot.AutoRotateKnown
 		restorationState.RotationSettings = snapshot.RotationSettings
 	}
 	return restorationState

@@ -219,8 +219,8 @@ func registerLaunchSteps(s *gherkin.Suite[featureWorld]) {
 		w.svc = New(strategyregistry.New(cast, w.fixture))
 		now := time.Now().UTC()
 		profiles := []strategy.DeviceTransport{
-			{StrategyID: "google-cast", Name: "cast", Health: strategy.StatusAvailable, ObservedAt: now},
-			{StrategyID: "android-adb", Name: "adb", Health: strategy.StatusAvailable, ObservedAt: now},
+			{StrategyID: "google-cast", Name: "cast", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now)},
+			{StrategyID: "android-adb", Name: "adb", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now)},
 		}
 		w.svc.devices.Upsert(devicedomain.Record{ID: "target", Name: "TV", Kind: "physical", StrategyID: "google-cast", Transport: "cast", Transports: profiles, Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now})
 	})

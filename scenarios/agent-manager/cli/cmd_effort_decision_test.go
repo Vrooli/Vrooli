@@ -20,7 +20,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-const basGoalHomeRef = "scenarios/browser-automation-studio/docs/internal/goal"
+const basGoalHomeRef = "scenarios/device-control/docs/internal/goal"
 
 func decisionFixture(state, answer, note, via string, answeredAt time.Time) *pb.EffortDecision {
 	d := &pb.EffortDecision{

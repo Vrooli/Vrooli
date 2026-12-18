@@ -265,8 +265,12 @@ func exactRemoteObservation(record devicedomain.Record, profile strategy.DeviceT
 		return false
 	}
 	now := time.Now().UTC()
+	observed := record.ObservedAt
+	if profile.ObservedAt != nil {
+		observed = *profile.ObservedAt
+	}
 	return strings.EqualFold(profile.Health, strategy.StatusAvailable) && recentRouteObservation(record.ObservedAt, now) &&
-		recentRouteObservation(profile.ObservedAt, now)
+		recentRouteObservation(observed, now)
 }
 
 func (s *Service) strategyForTransportProfile(record devicedomain.Record, profile strategy.DeviceTransport) (strategy.Strategy, bool) {

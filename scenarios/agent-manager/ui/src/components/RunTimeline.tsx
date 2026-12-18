@@ -27,7 +27,6 @@ import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-rende
 import { openExternalMarkdownLink } from "../utils/markdownLinks";
 import { AttachmentPreviewList } from "./AttachmentPreviewList";
 import { useAttachments } from "../hooks/useAttachments";
-import { useDocumentEscape } from "../hooks/useDocumentEscape";
 import { usePersistedFormState } from "../hooks/usePersistedFormState";
 import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import {
@@ -114,8 +113,6 @@ export function RunTimeline({
   const [filters, setFilters] = useState<TimelineFilterState>(() => loadPersistedFilters());
   const [linkedEventState, setLinkedEventState] = useState<"idle" | "focused" | "missing">("idle");
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const filterPanelRef = useRef<HTMLDivElement>(null);
-  const filterButtonRef = useRef<HTMLButtonElement>(null);
   const timelineEndRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef(true);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -143,25 +140,6 @@ export function RunTimeline({
     window.localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(filters));
   }, [filters]);
 
-  useEffect(() => {
-    if (!filtersOpen) return;
-
-    const handlePointerDown = (event: MouseEvent) => {
-      const target = event.target as Node;
-      const clickedPanel = filterPanelRef.current?.contains(target) ?? false;
-      const clickedButton = filterButtonRef.current?.contains(target) ?? false;
-      if (!clickedPanel && !clickedButton) {
-        setFiltersOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handlePointerDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-    };
-  }, [filtersOpen]);
-
-  useDocumentEscape(filtersOpen, () => setFiltersOpen(false));
 
   const handleScroll = useCallback(() => {
     const container = scrollContainerRef.current;
@@ -333,7 +311,6 @@ export function RunTimeline({
           <Popover open={filtersOpen} onOpenChange={setFiltersOpen} placement="bottom-end" responsive="none">
             <PopoverTrigger asChild>
               <Button
-                ref={filterButtonRef}
                 type="button"
                 variant="secondary"
                 size="icon"
@@ -347,7 +324,6 @@ export function RunTimeline({
               </Button>
             </PopoverTrigger>
             <PopoverContent
-              ref={filterPanelRef}
               initialFocus="none"
               className="fixed flex max-h-[420px] max-w-[20rem] flex-col overflow-hidden origin-bottom-right"
             >

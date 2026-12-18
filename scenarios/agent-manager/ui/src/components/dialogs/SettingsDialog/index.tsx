@@ -137,7 +137,7 @@ export function SettingsDialog({
       >
           <RclTabs
             active={activeTab}
-            onChange={(selection) => setActiveTab(typeof selection === "string" ? selection : selection.id)}
+            onChange={setActiveTab}
             ariaLabel="Settings categories"
             className="flex min-h-0 flex-1 flex-col [&_[data-rcl-tab-panel]]:min-h-0 [&_[data-rcl-tab-panel]]:flex-1 [&_[data-rcl-tab-panel]]:overflow-y-auto"
             items={[

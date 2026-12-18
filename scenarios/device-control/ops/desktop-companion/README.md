@@ -44,7 +44,8 @@ shared the display, leave it untouched.
    after consent. Use the target's active GUI user and display `main`.
    The Bridge agent and companion communicate over the same user's private
    socket. The agent's presence-only mode needs an explicit desktop opt-in.
-2. In Web Console open **Settings → Devices → approved Mac → Details → Desktop**.
+2. For a linked Mac at the login window, follow [remote sign-in](../../docs/guides/portal-desktop-owner.md#when-a-screen-locks). Only the owner should submit a password. Verify cancellation and refusal without automatic retries. Hold the native stream unavailable and confirm the temporary viewer remains usable. Restore the native stream and confirm that a live frame replaces Screen Sharing. A status response or an empty form alone cannot establish that sign-in worked.
+   In Web Console open **Settings → Devices → approved Mac → Details → Desktop**.
    Inspect readiness before starting a viewer. This preflight checks session,
    display, permission and encoder availability without capturing pixels or
    reading clipboard content. The Mac user handles Screen Recording and

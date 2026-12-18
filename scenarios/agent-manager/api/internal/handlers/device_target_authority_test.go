@@ -89,6 +89,29 @@ func TestDeviceTargetAuthorityUsesCurrentWorkspaceRunAndExactReceipt(t *testing.
 		TargetID: "android-device-1", OwnerSubject: run.OwnerSubject,
 		WebConsoleSessionID: run.WebConsoleSessionID, ThreadID: run.SessionID,
 	}
+	offer := map[string]any{"target_id": "host-desktop", "request_turn": true}
+	pending := call(deviceTargetAuthorizePath, agent, offer, token, "")
+	require.Equal(t, http.StatusOK, pending.Code, pending.Body.String())
+	var candidate orchestration.DeviceTargetAuthorization
+	require.NoError(t, json.Unmarshal(pending.Body.Bytes(), &candidate))
+	require.Equal(t, run.ID, candidate.RunID)
+	require.Equal(t, "host-desktop", candidate.TargetID)
+	require.NotEmpty(t, candidate.GrantReceipt)
+	proof := map[string]string{"target_id": candidate.TargetID}
+	require.Equal(t, 200, call(deviceTargetAuthorizePath, agent, proof, token, candidate.GrantReceipt).Code)
+	for _, negative := range []struct {
+		principal      identity.Principal
+		body           any
+		token, receipt string
+	}{
+		{otherAgent, offer, token, ""}, {agent, offer, otherToken, ""}, {gateway, offer, token, ""},
+		{agent, proof, token, ""}, {agent, offer, token, candidate.GrantReceipt},
+		{agent, map[string]any{"target_id": selection.TargetID, "request_turn": true}, token, ""},
+		{agent, map[string]any{"target_id": "host-desktop", "request_turn": true, "run_id": run.ID.String()}, token, ""},
+		{agent, map[string]any{"target_id": "host-desktop", "request_turn": true, "native": true}, token, ""},
+	} {
+		require.Equal(t, 403, call(deviceTargetAuthorizePath, negative.principal, negative.body, negative.token, negative.receipt).Code)
+	}
 	issued := call(deviceTargetAuthorizePath, gateway, selection, "", "")
 	require.Equal(t, http.StatusOK, issued.Code, issued.Body.String())
 	require.Equal(t, "no-store", issued.Header().Get("Cache-Control"))

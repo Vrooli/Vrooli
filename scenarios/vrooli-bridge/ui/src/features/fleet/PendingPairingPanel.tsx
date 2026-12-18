@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import type { TFunction } from "i18next";
+import { Copy } from "lucide-react";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { errorMessage } from "../../lib/errorMessage";
+import { buildPairApprovalCommand } from "./commands";
 import { useApprovePairingMutation, usePairingRequestsQuery } from "./queries";
 import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
@@ -36,6 +38,7 @@ export function PendingPairingPanel() {
   const approve = useApprovePairingMutation();
   const [selectedPreset, setSelectedPreset] = useState<Record<string, string>>({});
   const [confirmed, setConfirmed] = useState<Record<string, boolean>>({});
+  const [copiedCommand, setCopiedCommand] = useState<string | null>(null);
 
   const presets = query.data?.presets ?? [];
   const defaultPreset = useMemo(
@@ -73,6 +76,19 @@ export function PendingPairingPanel() {
           const preset = presets.find((candidate) => candidate.name === presetName) ?? defaultPreset;
           const isConfirmed = confirmed[request.id] === true;
           const isPending = approve.isPending && approve.variables?.requestId === request.id;
+          const approvalCommand = buildPairApprovalCommand(
+            request.id,
+            request.confirmationWords,
+            presetName,
+          );
+          const copyApprovalCommand = () => {
+            const clipboard = navigator.clipboard as Clipboard | undefined;
+            if (!clipboard) return;
+            void clipboard.writeText(approvalCommand).then(() => {
+              setCopiedCommand(request.id);
+              window.setTimeout(() => setCopiedCommand((current) => (current === request.id ? null : current)), 1500);
+            });
+          };
           return (
             <li
               key={request.id}
@@ -107,6 +123,35 @@ export function PendingPairingPanel() {
               </div>
 
               <p className="mt-2 text-xs text-app-muted-foreground">{t(strings.fleet.pairing.confirmationHelp)}</p>
+
+              <div className="mt-3 flex flex-col gap-2 rounded-control border border-app-border bg-app-surface p-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-app-foreground">
+                    {t(strings.fleet.pairing.approvalCommandHeading)}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    data-testid={selectors.fleet.pairingRequests.approvalCommandCopy({ id: request.id })}
+                    onClick={copyApprovalCommand}
+                  >
+                    <Copy aria-hidden="true" className="mr-1 h-3.5 w-3.5" />
+                    {copiedCommand === request.id
+                      ? t(strings.fleet.pairing.copiedApprovalCommand)
+                      : t(strings.fleet.pairing.copyApprovalCommand)}
+                  </Button>
+                </div>
+                <pre
+                  data-testid={selectors.fleet.pairingRequests.approvalCommand({ id: request.id })}
+                  className="min-w-0 overflow-x-auto whitespace-pre-wrap break-words font-mono text-[0.7rem] text-app-foreground"
+                >
+                  {approvalCommand}
+                </pre>
+                <p className="text-[0.65rem] text-app-muted-foreground">
+                  {t(strings.fleet.pairing.approvalCommandHelp)}
+                </p>
+              </div>
 
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">

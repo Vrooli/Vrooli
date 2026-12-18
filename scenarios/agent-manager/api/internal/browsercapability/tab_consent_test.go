@@ -64,6 +64,12 @@ func TestTabConsentAuthorityRejectsUnsupportedProfilesAndExpiry(t *testing.T) {
 	if _, err := authority.Issue(dedicated); err != nil {
 		t.Fatal(err)
 	}
+	selected := base
+	selected.PairingNonce = "pair-2"
+	selected.ExpiresAt = now.Add(SelectedTabLifetime)
+	if _, err := authority.Issue(selected); err != nil {
+		t.Fatalf("eight-hour selected-tab consent: %v", err)
+	}
 	for name, mutate := range map[string]func(*TabConsentIssue){
 		"fresh mode":         func(i *TabConsentIssue) { i.Profile.ProfileMode = SessionProfileFresh },
 		"unrestricted":       func(i *TabConsentIssue) { i.Profile.Level = ProfileUnrestricted },

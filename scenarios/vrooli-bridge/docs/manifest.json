@@ -706,6 +706,41 @@
           }
         },
         {
+          "path": "operations/WINDOWS-QUALIFICATION.md",
+          "docType": "qualification",
+          "title": "Windows Node Qualification",
+          "aliases": [
+            "windows-qualification",
+            "windows-node-acceptance"
+          ],
+          "description": "Real Windows host acceptance checklist, evidence receipt, and promotion criteria for a presence-only Bridge node",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "windows-qualification",
+            "windows-node-acceptance"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "deployable"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Target",
+              "Record the clean baseline",
+              "Qualification receipt",
+              "Cross-references"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
           "path": "operations/RUNBOOK.md",
           "docType": "runbook",
           "title": "Runbook",
@@ -803,6 +838,47 @@
       "purpose": "Explain repeatable procedures that are too operational for concepts and too narrative for reference material.",
       "extensionPolicy": "Add a guide when a user, operator, developer, or agent needs step-by-step instructions for a recurring task.",
       "documents": [
+        {
+          "path": "guides/add-a-machine.md",
+          "docType": "guide",
+          "title": "Add a Machine",
+          "aliases": [
+            "add-node",
+            "join-node",
+            "onboard-machine",
+            "new-machine"
+          ],
+          "description": "Connect a new Linux, macOS, or Windows machine as a paired, ONLINE Vrooli Bridge node with exact copyable commands",
+          "audience": [
+            "users",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "add-a-machine",
+            "machine-join",
+            "machine-onboarding"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Choose how to connect",
+              "Find the control-plane URL",
+              "Join from the machine",
+              "Onboard over SSH",
+              "Verify, repair, and upgrade",
+              "Platform status and limits",
+              "Cross-references"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
         {
           "path": "guides/troubleshooting.md",
           "docType": "troubleshooting",

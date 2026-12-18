@@ -345,7 +345,7 @@ func TestQuiesceReadAdmissionAndForcedDrainBoundary(t *testing.T) {
 	profiles := lineageProfiles{profiles: map[uuid.UUID]*domain.AgentProfile{
 		profileID: {ID: profileID, DeclaredScopes: []string{OrchestrateScope}},
 	}}
-	enrollments := fakeEffortEnrollments{"effort:bas": {EffortRef: "effort:bas", DestinationRef: "scenario:browser-automation-studio"}}
+	enrollments := fakeEffortEnrollments{"effort:bas": {EffortRef: "effort:bas", DestinationRef: "scenario:device-control"}}
 	validResult := func(id uuid.UUID) *orchestration.IdentityVerifyResult {
 		return &orchestration.IdentityVerifyResult{Valid: true, Claims: &identity.Claims{RunID: id}}
 	}
@@ -359,7 +359,7 @@ func TestQuiesceReadAdmissionAndForcedDrainBoundary(t *testing.T) {
 		}, WithEffortEnrollments(enrollments))
 		router := mux.NewRouter()
 		router.Handle("/api/v1/runs/quiesce", http.HandlerFunc(h.QuiesceScenario)).Methods(http.MethodPost)
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/runs/quiesce", strings.NewReader(fmt.Sprintf(`{"scenario":"browser-automation-studio","force":%t}`, force)))
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/runs/quiesce", strings.NewReader(fmt.Sprintf(`{"scenario":"device-control","force":%t}`, force)))
 		req.RemoteAddr = "127.0.0.1:1234"
 		if principal.Kind != "" {
 			req = req.WithContext(requestidentity.WithPrincipal(req.Context(), principal))
@@ -467,8 +467,8 @@ func TestForcedQuiesceAdmitsOnlyTheTargetEffortsRunningOrchestrator(t *testing.T
 		workerProfile:       {ID: workerProfile},
 	}
 	enrollments := fakeEffortEnrollments{
-		"effort:bas": {EffortRef: "effort:bas", DestinationRef: "path:scenarios/browser-automation-studio/docs/internal/goal/GOAL.md"},
-		"effort:old": {EffortRef: "effort:old", DestinationRef: "scenarios/browser-automation-studio/docs/GOAL.md", Withdrawn: true},
+		"effort:bas": {EffortRef: "effort:bas", DestinationRef: "path:scenarios/device-control/docs/internal/goal/GOAL.md"},
+		"effort:old": {EffortRef: "effort:old", DestinationRef: "scenarios/device-control/docs/GOAL.md", Withdrawn: true},
 	}
 	quiesce := func(result *orchestration.IdentityVerifyResult, scenario string, operator bool) (*httptest.ResponseRecorder, int) {
 		calls := 0
@@ -493,16 +493,16 @@ func TestForcedQuiesceAdmitsOnlyTheTargetEffortsRunningOrchestrator(t *testing.T
 		return &orchestration.IdentityVerifyResult{Valid: true, Claims: &identity.Claims{RunID: id}}
 	}
 
-	if rr, calls := quiesce(caller(orchestrator), "browser-automation-studio", false); rr.Code != http.StatusOK || calls != 1 {
+	if rr, calls := quiesce(caller(orchestrator), "device-control", false); rr.Code != http.StatusOK || calls != 1 {
 		t.Fatalf("effort orchestrator quiescing its target: status=%d calls=%d body=%s", rr.Code, calls, rr.Body.String())
 	}
-	if rr, calls := quiesce(nil, "browser-automation-studio", true); rr.Code != http.StatusOK || calls != 1 {
+	if rr, calls := quiesce(nil, "device-control", true); rr.Code != http.StatusOK || calls != 1 {
 		t.Fatalf("operator quiesce: status=%d calls=%d body=%s", rr.Code, calls, rr.Body.String())
 	}
-	if rr, calls := quiesce(nil, "browser-automation-studio", false); rr.Code != http.StatusUnauthorized || calls != 0 {
+	if rr, calls := quiesce(nil, "device-control", false); rr.Code != http.StatusUnauthorized || calls != 0 {
 		t.Fatalf("anonymous force request: status=%d calls=%d", rr.Code, calls)
 	}
-	if rr, calls := quiesce(&orchestration.IdentityVerifyResult{Valid: false}, "browser-automation-studio", false); rr.Code != http.StatusUnauthorized || calls != 0 {
+	if rr, calls := quiesce(&orchestration.IdentityVerifyResult{Valid: false}, "device-control", false); rr.Code != http.StatusUnauthorized || calls != 0 {
 		t.Fatalf("unverified credential: status=%d calls=%d", rr.Code, calls)
 	}
 
@@ -512,12 +512,12 @@ func TestForcedQuiesceAdmitsOnlyTheTargetEffortsRunningOrchestrator(t *testing.T
 		scenario string
 		cause    string
 	}{
-		{"another scenario", orchestrator, "agent-manager", "effort:bas targets browser-automation-studio"},
-		{"child run", child, "browser-automation-studio", "child run"},
-		{"no orchestrate scope", plainWorker, "browser-automation-studio", "does not declare " + OrchestrateScope},
-		{"no effort reference", noEffort, "browser-automation-studio", "no active orchestrator effort reference"},
-		{"not running", parked, "browser-automation-studio", "parked, not running"},
-		{"withdrawn effort", withdrawn, "browser-automation-studio", "effort:old is withdrawn"},
+		{"another scenario", orchestrator, "agent-manager", "effort:bas targets device-control"},
+		{"child run", child, "device-control", "child run"},
+		{"no orchestrate scope", plainWorker, "device-control", "does not declare " + OrchestrateScope},
+		{"no effort reference", noEffort, "device-control", "no active orchestrator effort reference"},
+		{"not running", parked, "device-control", "parked, not running"},
+		{"withdrawn effort", withdrawn, "device-control", "effort:old is withdrawn"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rr, calls := quiesce(caller(tc.caller), tc.scenario, false)
@@ -540,15 +540,15 @@ func TestForcedQuiesceAdmitsOnlyTheTargetEffortsRunningOrchestrator(t *testing.T
 
 func TestEffortDestinationScenario(t *testing.T) {
 	for destination, want := range map[string]string{
-		"path:scenarios/browser-automation-studio/docs/internal/goal/GOAL.md":                    "browser-automation-studio",
-		"scenarios/browser-automation-studio/docs/internal/REFRACTOR_CONTRACT.json#bas-rehab-v1": "browser-automation-studio",
-		"repo:scenarios/personal-planner/docs/internal/goal/GOAL.md":                             "personal-planner",
-		"scenario:landing-page-business-suite":                                                   "landing-page-business-suite",
-		"scenarios/x/../../scenarios-evil/y":                                                     "",
-		"workspace:rcl-campaign/README.md#outcome":                                               "",
-		"/home/operator/Vrooli/scenarios/x/GOAL.md":                                              "",
-		"docs/agent-system/RULES.md":                                                             "",
-		"":                                                                                       "",
+		"path:scenarios/device-control/docs/internal/goal/GOAL.md":                    "device-control",
+		"scenarios/device-control/docs/internal/REFRACTOR_CONTRACT.json#bas-rehab-v1": "device-control",
+		"repo:scenarios/personal-planner/docs/internal/goal/GOAL.md":                  "personal-planner",
+		"scenario:landing-page-business-suite":                                        "landing-page-business-suite",
+		"scenarios/x/../../scenarios-evil/y":                                          "",
+		"workspace:rcl-campaign/README.md#outcome":                                    "",
+		"/home/operator/Vrooli/scenarios/x/GOAL.md":                                   "",
+		"docs/agent-system/RULES.md":                                                  "",
+		"":                                                                            "",
 	} {
 		if got := effortDestinationScenario(destination); got != want {
 			t.Errorf("effortDestinationScenario(%q) = %q, want %q", destination, got, want)

@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/hosttools"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
@@ -151,7 +152,7 @@ func (a *Adapter) encodeScreenshotFallback(samples *recordingScreenshots, starte
 	}
 	outputPath := filepath.Join(dir, "recording.mp4")
 	args := []string{"-y", "-loglevel", "error", "-f", "concat", "-safe", "1", "-i", manifestPath, "-t", strconv.FormatFloat(elapsed.Seconds(), 'f', 6, 64), "-c:v", "libx264", "-r", "15", "-pix_fmt", "yuv420p", outputPath}
-	if output, err := exec.Command("ffmpeg", args...).CombinedOutput(); err != nil {
+	if output, err := exec.Command(hosttools.Binary("ffmpeg"), args...).CombinedOutput(); err != nil {
 		return nil, 0, fmt.Errorf("encode screenshot fallback: %w (%s)", err, strings.TrimSpace(string(output)))
 	}
 	encoded, err := os.ReadFile(outputPath)

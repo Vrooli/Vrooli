@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -28,7 +29,7 @@ func isBrowserPaneDelegator(principal identity.Principal) bool {
 	return err == nil && source == "web-console"
 }
 
-// BrowserPaneReceiptIssuer is the server-to-server BAS boundary. BAS must
+// BrowserPaneReceiptIssuer is the server-to-server Device Control boundary. Device Control must
 // independently resolve the supplied session selector against its live broker
 // and bind the result to this run, grant, profile and requested role.
 type BrowserPaneReceiptIssuer interface {
@@ -37,8 +38,30 @@ type BrowserPaneReceiptIssuer interface {
 	ListBrowserPaneSessions(context.Context, uuid.UUID, string, string) ([]BrowserPaneSession, error)
 }
 
+type browserPaneControlReader interface {
+	CurrentBrowserPaneControl(orchestration.BrowserPaneControlBinding) (orchestration.BrowserPaneControlYield, bool)
+}
+
+func paneControlBinding(run *domain.Run, owner, thread, session string) orchestration.BrowserPaneControlBinding {
+	c := run.ResolvedConfig.Features.BrowserCapability
+	binding := orchestration.BrowserPaneControlBinding{RunID: run.ID, OwnerSubject: owner, WebConsoleSessionID: run.WebConsoleSessionID,
+		ThreadID: thread, BrowserSessionID: session, GrantReceipt: c.GrantReceipt, ProfileID: c.Permissions.ProfileID}
+	if run.ExecutionMode == domain.ExecutionModeAttached {
+		binding.AttachedLeaseID = run.HarnessSessionID
+	}
+	return binding
+}
+
+func (h *Handler) currentPaneControl(binding orchestration.BrowserPaneControlBinding) (orchestration.BrowserPaneControlYield, bool) {
+	reader, ok := h.svc.RunService.(browserPaneControlReader)
+	if !ok {
+		return orchestration.BrowserPaneControlYield{}, false
+	}
+	return reader.CurrentBrowserPaneControl(binding)
+}
+
 type BrowserPaneControlOwner interface {
-	ConfirmAttachedBrowserControl(orchestration.BrowserPaneControlBinding, string, time.Time) error
+	ConfirmBrowserPaneControl(orchestration.BrowserPaneControlBinding, string, time.Time) error
 	YieldBrowserPaneControl(context.Context, orchestration.BrowserPaneControlBinding) (orchestration.BrowserPaneControlYield, error)
 	ReturnBrowserPaneControl(context.Context, orchestration.BrowserPaneControlBinding, string) error
 }
@@ -72,7 +95,7 @@ func paneMatches(run *domain.Run, owner, session, thread string, delegated bool)
 func uniquePaneRun(runs []*domain.Run, owner, session, thread string, delegated bool) (*domain.Run, bool) {
 	var selected *domain.Run
 	for _, run := range runs {
-		if !paneMatches(run, owner, session, thread, delegated) || run.Status != domain.RunStatusRunning {
+		if !paneMatches(run, owner, session, thread, delegated) || (run.Status != domain.RunStatusRunning && !orchestration.BrowserPaneParked(run, time.Now())) {
 			continue
 		}
 		if selected != nil {
@@ -84,6 +107,8 @@ func uniquePaneRun(runs []*domain.Run, owner, session, thread string, delegated 
 }
 
 type BrowserPaneSession struct {
+	UserSelected     bool   `json:"user_selected,omitempty"`
+	Controller       bool   `json:"controller,omitempty"`
 	SessionID        string `json:"session_id"`
 	Mode             string `json:"mode"`
 	ExclusiveControl bool   `json:"-"`
@@ -99,6 +124,7 @@ type BrowserPaneReceipt struct {
 }
 
 type browserPaneResolveRequest struct {
+	Resume              bool   `json:"resume,omitempty"`
 	RunID               string `json:"run_id"`
 	WebConsoleSessionID string `json:"web_console_session_id"`
 	ThreadID            string `json:"thread_id"`
@@ -109,6 +135,7 @@ type browserPaneResolveRequest struct {
 }
 
 type browserPaneListRequest struct {
+	Purpose             string  `json:"purpose,omitempty"`
 	ExpectedRunID       *string `json:"expected_run_id,omitempty"`
 	WebConsoleSessionID string  `json:"web_console_session_id"`
 	ThreadID            string  `json:"thread_id"`
@@ -133,7 +160,7 @@ func (h *Handler) sharedPaneSessions(ctx context.Context, runID uuid.UUID, c *br
 }
 
 // ListBrowserPaneSessions discovers sessions only inside the one exact, running
-// human-owned run. BAS independently filters its live broker by that run grant.
+// human-owned run. Device Control independently filters its live broker by that run grant.
 func (h *Handler) ListBrowserPaneSessions(w http.ResponseWriter, r *http.Request) {
 	h.browserPaneDiscovery(w, r, false)
 }
@@ -180,6 +207,12 @@ func (h *Handler) browserPaneDiscovery(w http.ResponseWriter, r *http.Request, p
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_request"})
 		return
 	}
+	// Checking which run is active does not grant permission to open
+	// long-lived personal tabs. Only the opted-in host relay requests one.
+	if body.Purpose != "" && (!pair || body.Purpose != "agent-tab" || body.ExpectedRunID == nil || principal.Kind != identity.ActorService) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_browser_pairing_purpose"})
+		return
+	}
 	body.WebConsoleSessionID = strings.TrimSpace(body.WebConsoleSessionID)
 	body.ThreadID = strings.TrimSpace(body.ThreadID)
 	if principal.Kind == identity.ActorService {
@@ -207,7 +240,7 @@ func (h *Handler) browserPaneDiscovery(w http.ResponseWriter, r *http.Request, p
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "ambiguous_browser_pane_run"})
 		return
 	}
-	if selected == nil {
+	if selected == nil || (selected.Status != domain.RunStatusRunning && (pair || body.ExpectedRunID != nil)) {
 		// This authenticated, exact-thread lookup had no eligible running run.
 		// Signal terminal/unavailable run state distinctly so clients can remove
 		// reconnect actions that depend on a cached pane selector.
@@ -240,8 +273,8 @@ func (h *Handler) browserPaneDiscovery(w http.ResponseWriter, r *http.Request, p
 		if provider, ok := lookup.(interface{ BrowserPaneIdentity(*domain.Run) string }); ok {
 			token = provider.BrowserPaneIdentity(selected)
 		}
-		// Only the verified Web Console agent-tab route binds pairing to a specific run.
-		dedicated := principal.Kind == identity.ActorService && body.ExpectedRunID != nil
+		// Selected-tab approvals and opted-in hosts both pin the active run.
+		dedicated := body.Purpose == "agent-tab"
 		result, err := issuer.PairBrowserPane(r.Context(), selected.ID, tab.GrantReceipt, tab.Permissions.ProfileID, token, dedicated)
 		if err == errNoPendingPairing {
 			writeJSON(w, http.StatusConflict, map[string]string{"error": "no_pending_browser_pairing"})
@@ -265,13 +298,26 @@ func (h *Handler) browserPaneDiscovery(w http.ResponseWriter, r *http.Request, p
 	for index := range sessions {
 		sessions[index].CanControl = sessions[index].CanControl && capability.Permissions.Control && (selected.ExecutionMode.Normalized() == domain.ExecutionModeInteractive ||
 			(principal.Kind == identity.ActorService && selected.ExecutionMode == domain.ExecutionModeAttached && sessions[index].ExclusiveControl))
+		if sessions[index].CanControl {
+			_, sessions[index].Controller = h.currentPaneControl(paneControlBinding(selected, owner, body.ThreadID, sessions[index].SessionID))
+		}
+	}
+	if selected.Status == domain.RunStatusParked {
+		// Only the tab that parked this exact turn can be resumed.
+		active := sessions[:0]
+		for _, session := range sessions {
+			if session.Controller {
+				active = append(active, session)
+			}
+		}
+		sessions = active
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"run_id": selected.ID.String(), "thread_id": body.ThreadID, "sessions": sessions})
 }
 
 // ResolveBrowserPane exchanges a human-owned Web Console/run/thread tuple for
-// a short-lived BAS-owned stream receipt. Browser-supplied values are selectors
-// only: AM proves ownership and saved permissions, then BAS attests the active
+// a short-lived Device Control-owned stream receipt. Browser-supplied values are selectors
+// only: AM proves ownership and saved permissions, then Device Control attests the active
 // session/lease. Neither raw grant nor lease identity is returned to the client.
 func (h *Handler) ResolveBrowserPane(w http.ResponseWriter, r *http.Request) {
 	if h == nil || h.svc.RunService == nil || h.browserPaneReceipts == nil {
@@ -336,7 +382,7 @@ func (h *Handler) ResolveBrowserPane(w http.ResponseWriter, r *http.Request) {
 	}
 	run, err := readBrowserRun(h.svc.RunService, r.Context(), runID)
 	activeForRole := run != nil && run.Status == domain.RunStatusRunning
-	if run != nil && request.Role == "observe" && run.Status == domain.RunStatusParked && run.AwaitHandle != nil && run.AwaitHandle.Producer == orchestration.ProducerBrowserPaneControl && run.AwaitHandle.Deadline != nil && run.AwaitHandle.Deadline.After(time.Now()) {
+	if request.Role == "observe" && orchestration.BrowserPaneParked(run, time.Now()) {
 		activeForRole = true
 	}
 	delegatedAttachment := principal.Kind == identity.ActorService && request.Role == "observe" && run != nil && run.ExecutionMode == domain.ExecutionModeAttached
@@ -363,7 +409,7 @@ func (h *Handler) ResolveBrowserPane(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "browser control requires the exclusive yield route"})
 		return
 	}
-	// Resolve the session's profile from BAS again. A client cannot choose a
+	// Resolve the session's profile from Device Control again. A client cannot choose a
 	// different profile or substitute another tab for a cached session ID.
 	shared, err := h.sharedPaneSessions(r.Context(), runID, capability)
 	if err != nil {
@@ -377,7 +423,20 @@ func (h *Handler) ResolveBrowserPane(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
-	issued, err := h.browserPaneReceipts.IssueBrowserPaneReceipt(r.Context(), runID, capability.GrantReceipt, profileID, request.SessionID, request.Role)
+	// A passive observer or a stale phone cannot release another private
+	// step. Only the server holding this exact yield may request the rotation.
+	held, active := h.currentPaneControl(paneControlBinding(run, ownerSubject, request.ThreadID, request.SessionID))
+	if request.Resume || active != (request.YieldReceipt != "") ||
+		(active && subtle.ConstantTimeCompare([]byte(held.Receipt), []byte(request.YieldReceipt)) != 1) {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "browser_private_step_active"})
+		return
+	}
+	var issued BrowserPaneReceipt
+	if active {
+		issued, err = h.browserPaneReceipts.IssueBrowserPaneReceiptUntil(r.Context(), runID, capability.GrantReceipt, profileID, request.SessionID, request.Role, held.ExpiresAt)
+	} else {
+		issued, err = h.browserPaneReceipts.IssueBrowserPaneReceipt(r.Context(), runID, capability.GrantReceipt, profileID, request.SessionID, request.Role)
+	}
 	if err != nil || issued.SessionID != request.SessionID || issued.Role != request.Role || strings.TrimSpace(issued.Receipt) == "" {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "browser_pane_session_refused"})
 		return
@@ -410,7 +469,7 @@ func (h *Handler) controlRun(ctx context.Context, id uuid.UUID, owner string, re
 }
 
 // YieldBrowserPaneControl stops the exact interactive turn through AM's park
-// owner before BAS grants the human's control stream. The yield receipt is
+// owner before Device Control grants the human's control stream. The yield receipt is
 // returned only to Web Console's server-side resolver, never to its browser.
 func (h *Handler) YieldBrowserPaneControl(w http.ResponseWriter, r *http.Request) {
 	request, ownerSubject, ok := h.browserPaneRequest(w, r, true)
@@ -436,7 +495,7 @@ func (h *Handler) YieldBrowserPaneControl(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "browser_pane_permission_refused"})
 		return
 	}
-	// AM binds yield and return to the persisted run profile. Only the BAS
+	// AM binds yield and return to the persisted run profile. Only the Device Control
 	// receipt uses the selected tab projection, verified live before parking.
 	profileID := capability.Permissions.ProfileID
 	sessions, err := h.sharedPaneSessions(r.Context(), runID, capability)
@@ -466,15 +525,25 @@ func (h *Handler) YieldBrowserPaneControl(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "browser_control_owner_unavailable"})
 		return
 	}
-	binding := orchestration.BrowserPaneControlBinding{AttachedLeaseID: leaseID, RunID: runID, OwnerSubject: ownerSubject, WebConsoleSessionID: request.WebConsoleSessionID, ThreadID: request.ThreadID, BASSessionID: request.SessionID, GrantReceipt: capability.GrantReceipt, ProfileID: capability.Permissions.ProfileID}
-	yield, err := controlOwner.YieldBrowserPaneControl(r.Context(), binding)
+	binding := paneControlBinding(run, ownerSubject, request.ThreadID, request.SessionID)
+	var yield orchestration.BrowserPaneControlYield
+	if request.Resume {
+		var active bool
+		yield, active = h.currentPaneControl(binding)
+		if !active {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "browser_control_no_longer_active"})
+			return
+		}
+	} else {
+		yield, err = controlOwner.YieldBrowserPaneControl(r.Context(), binding)
+	}
 	if err != nil {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "browser_control_yield_refused"})
 		return
 	}
 	issued, err := h.browserPaneReceipts.IssueBrowserPaneReceiptUntil(r.Context(), runID, capability.GrantReceipt, profileID, request.SessionID, "control", yield.ExpiresAt)
 	if err != nil || issued.SessionID != request.SessionID || issued.Role != "control" || strings.TrimSpace(issued.Receipt) == "" || issued.ExpiresAt.IsZero() || issued.ExpiresAt.After(yield.ExpiresAt) {
-		// A receipt cannot be delivered without matching BAS lease proof. Return
+		// A receipt cannot be delivered without matching Device Control lease proof. Return
 		// the exact AM run immediately; its bounded timeout remains the backstop.
 		if !yield.Reused {
 			_ = controlOwner.ReturnBrowserPaneControl(context.Background(), binding, yield.Receipt)
@@ -482,7 +551,7 @@ func (h *Handler) YieldBrowserPaneControl(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "browser_control_receipt_unavailable"})
 		return
 	}
-	if leaseID != "" && controlOwner.ConfirmAttachedBrowserControl(binding, yield.Receipt, issued.ExpiresAt) != nil {
+	if controlOwner.ConfirmBrowserPaneControl(binding, yield.Receipt, issued.ExpiresAt) != nil {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "browser_control_yield_refused"})
 		return
 	}
@@ -491,7 +560,7 @@ func (h *Handler) YieldBrowserPaneControl(w http.ResponseWriter, r *http.Request
 }
 
 // ReturnBrowserPaneControl is called by the same-origin Web Console owner only
-// after BAS has replaced the control stream cookie with observe and connected
+// after Device Control has replaced the control stream cookie with observe and connected
 // the observer stream. The opaque yield receipt binds the exact human/run/
 // thread/session/profile; WakeRun restores only the same persisted run.
 func (h *Handler) ReturnBrowserPaneControl(w http.ResponseWriter, r *http.Request) {
@@ -512,7 +581,7 @@ func (h *Handler) ReturnBrowserPaneControl(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	runID, _ := uuid.Parse(request.RunID)
-	run, leaseID := h.controlRun(r.Context(), runID, ownerSubject, request)
+	run, _ := h.controlRun(r.Context(), runID, ownerSubject, request)
 	if run == nil {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "browser_pane_run_binding_refused"})
 		return
@@ -530,7 +599,7 @@ func (h *Handler) ReturnBrowserPaneControl(w http.ResponseWriter, r *http.Reques
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "browser_control_owner_unavailable"})
 		return
 	}
-	binding := orchestration.BrowserPaneControlBinding{AttachedLeaseID: leaseID, RunID: runID, OwnerSubject: ownerSubject, WebConsoleSessionID: request.WebConsoleSessionID, ThreadID: request.ThreadID, BASSessionID: request.SessionID, GrantReceipt: capability.GrantReceipt, ProfileID: capability.Permissions.ProfileID}
+	binding := paneControlBinding(run, ownerSubject, request.ThreadID, request.SessionID)
 	if err := controlOwner.ReturnBrowserPaneControl(r.Context(), binding, request.YieldReceipt); err != nil {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "browser_control_return_refused"})
 		return

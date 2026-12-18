@@ -30,7 +30,7 @@ func TestRecordExecutionArtifactsWritesStorageIndependentEvidenceManifest(t *tes
 	if err := writer.RecordExecutionArtifacts(context.Background(), plan, []ExternalArtifact{{ArtifactType: "trace", Path: path, ContentType: "application/zip"}}); err != nil {
 		t.Fatal(err)
 	}
-	manifestPath, err := writer.evidenceManifestFilePath(context.Background(), plan.ExecutionID)
+	manifestPath, err := writer.executionFile(context.Background(), plan.ExecutionID, evidenceManifestFileName)
 	if err != nil {
 		t.Fatalf("evidence manifest path: %v", err)
 	}
@@ -152,7 +152,7 @@ func TestEvidenceManifestRemovesTimelineStorageLocatorsAndPayloads(t *testing.T)
 	if err := writer.writeEvidenceManifest(context.Background(), executionID, result, timeline); err != nil {
 		t.Fatal(err)
 	}
-	manifestPath, err := writer.evidenceManifestFilePath(context.Background(), executionID)
+	manifestPath, err := writer.executionFile(context.Background(), executionID, evidenceManifestFileName)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -71,7 +71,7 @@ func TestRevokedAttachedDeviceCannotActuateHeldLease(t *testing.T) {
 	svc, _ := testService(t)
 	svc.attached = staticAttachedReader{devices: []AttachedDevice{{ID: "fake", HostNodeID: "bridge-host", TrustState: "revoked", Reachability: "reachable"}}}
 	observedAt := time.Now().UTC()
-	svc.devices.Upsert(devicedomain.Record{ID: "fake", Kind: "physical", HostNodeID: "bridge-host", StrategyID: "fake", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: observedAt, Capabilities: []strategy.Capability{{Name: string(strategy.CapInput), Status: strategy.StatusAvailable}}, Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: "fake", Health: strategy.StatusAvailable, ObservedAt: observedAt, Capabilities: map[string]strategy.Capability{strategy.CapInput: {Name: strategy.CapInput, Status: strategy.StatusAvailable}}}}})
+	svc.devices.Upsert(devicedomain.Record{ID: "fake", Kind: "physical", HostNodeID: "bridge-host", StrategyID: "fake", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: observedAt, Capabilities: []strategy.Capability{{Name: string(strategy.CapInput), Status: strategy.StatusAvailable}}, Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: "fake", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(observedAt), Capabilities: map[string]strategy.Capability{strategy.CapInput: {Name: strategy.CapInput, Status: strategy.StatusAvailable}}}}})
 	lease, err := svc.Acquire("fake", "operator", time.Minute)
 	require.NoError(t, err)
 	_, err = svc.ActuateDevice(context.Background(), "fake", "operator", lease.LeaseToken, DirectActuation{Key: "DPAD_DOWN"})

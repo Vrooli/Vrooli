@@ -25,7 +25,7 @@
           "type": "test",
           "ref": "api/strategy/contract_test.go::TestHostResolutionIsTerminalBeforePrerequisites",
           "status": "implemented",
-          "notes": "Cross-platform host declarations resolve unsupported before prerequisite probes and expose a terminal reason."
+          "notes": "A macOS-only adapter declares its execution substrate (macos-host) before any prerequisite probe and reports a typed disposition with a next action, so a Linux or Windows control plane reaches it through a trusted macOS node rather than a terminal host-OS verdict."
         }
       ]
     },

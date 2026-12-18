@@ -67,20 +67,20 @@ async function nativeInput(lease, tab, action, present) {
   const current = () => (!ref || fresh()) && controlAllowed(lease) && lease.socket === socket && lease.epoch === epoch &&
     (!frame || (frame === lease.previewFrame && tab.url === frame.url));
   if (!current()) return 'control_disabled';
-  const target = await tabDeadline(attachDebugger(lease), 1500);
+  const target = await tabDeadline(attachDebugger(lease), 2500);
   if (!target || !current()) return 'input_unavailable';
   const documentId = snapshot?.documentId || frame?.documentId;
   const document = { tabId: tab.id, ...(documentId && { documentIds: [documentId] }) };
   const inspect = confirm => tabDeadline(chrome.scripting.executeScript({
     target: document, func: inspectInput,
     args: [{ type, selector, ref, x, y, x2: action.x2, y2: action.y2, url: tab.url, frame, policy: fieldPolicy, confirm, clearFirst: action.clear_first !== false }],
-  }), 1000);
+  }), 2500);
   if (ref) {
     // A human may have begun entering a password or an account secret since
     // the observation. Use the same guard as protected screenshots and text.
     const [check] = await tabDeadline(chrome.scripting.executeScript({
       target: document, func: inspectPage, args: [tab.url, fieldPolicy],
-    }), 1000);
+    }), 2500);
     if (!current() || check?.frameId !== 0 || check.documentId !== documentId ||
         !check.result || check.result.private) return 'private_content';
   }
@@ -110,7 +110,7 @@ async function nativeInput(lease, tab, action, present) {
   if (ref && !hiddenHover && !await unchanged()) return 'reference_stale';
   const dispatch = async (method, params) => {
     if (!current()) throw new Error('Control ended.');
-    await tabDeadline(chrome.debugger.sendCommand(target, method, params), 1000);
+    await tabDeadline(chrome.debugger.sendCommand(target, method, params), 2000);
   };
   const clear = type === 'type' && action.clear_first === true && !action.value;
   if (clear && !result.editable) return 'input_unavailable';

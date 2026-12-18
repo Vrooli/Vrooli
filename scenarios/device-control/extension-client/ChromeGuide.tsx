@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import {
+  AppWindow,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -7,9 +8,11 @@ import {
   Copy,
   Download,
   FolderOpen,
+  Globe,
   LoaderCircle,
   Puzzle,
   RefreshCw,
+  Send,
   ShieldCheck,
 } from "lucide-react";
 import { ChromeArt } from "./ChromeArt";
@@ -333,6 +336,98 @@ export function ChromeInstall({ t, folder, copy, check, update, disabled, zip }:
   );
 }
 
+interface ChooserProps {
+  scene?: "ready" | "desktop" | "agent-tabs";
+  title: string;
+  lead?: string;
+  startLabel: string;
+  startHint: string;
+  existingLabel: string;
+  existingHint: string;
+  onStart: () => void;
+  onExisting: () => void;
+  disabled?: boolean;
+  offline?: boolean;
+  offlineHint?: string;
+  children?: ReactNode;
+}
+
+/** One shared Chrome choice view for Web Console and Device Control. */
+export function ChromeChooser({
+  scene = "ready",
+  title,
+  lead,
+  startLabel,
+  startHint,
+  existingLabel,
+  existingHint,
+  onStart,
+  onExisting,
+  disabled,
+  offline,
+  offlineHint,
+  children,
+}: ChooserProps) {
+  const unavailable = disabled || offline;
+  const id = useId();
+  const startId = id + "-start-hint";
+  const existingId = id + "-existing-hint";
+  return (
+    <div className="vc-guide">
+      <ChromeArt scene={scene} />
+      <div className="vc-heading">
+        <h3>{title}</h3>
+      </div>
+      {lead && <p>{lead}</p>}
+      <div className="vc-choices">
+        <button type="button" className="vc-choice" aria-label={startLabel} aria-describedby={startId}
+          disabled={unavailable} onClick={onStart}>
+          <span className="vc-choice-icon" aria-hidden="true"><AppWindow size={19} /></span>
+          <span>
+            <strong>{startLabel}</strong>
+            <small id={startId}>{startHint}</small>
+          </span>
+        </button>
+        <button type="button" className="vc-choice" aria-label={existingLabel} aria-describedby={existingId}
+          disabled={unavailable} onClick={onExisting}>
+          <span className="vc-choice-icon" aria-hidden="true"><Globe size={19} /></span>
+          <span>
+            <strong>{existingLabel}</strong>
+            <small id={existingId}>{existingHint}</small>
+          </span>
+        </button>
+      </div>
+      {offline && offlineHint && <p className="vc-note">{offlineHint}</p>}
+      {children}
+    </div>
+  );
+}
+
+interface AgentTabsProps {
+  title: string;
+  lead: string;
+  steps: string[];
+  privacy: string;
+  actions?: ReactNode;
+}
+
+export function ChromeAgentTabs({ title, lead, steps, privacy, actions }: AgentTabsProps) {
+  return (
+    <div className="vc-agent-tabs">
+      <h3>{title}</h3>
+      <p>{lead}</p>
+      <ol className="vc-steps">
+        {steps.map((step, index) => <li key={index}>{step}</li>)}
+      </ol>
+      <p className="vc-note">
+        <ShieldCheck size={17} aria-hidden />
+        {privacy}
+      </p>
+      {actions && <div className="vc-actions">{actions}</div>}
+    </div>
+  );
+}
+
 export function ChromeTimer({ until, label }: { until: number; label: string }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -350,29 +445,102 @@ export function ChromeTimer({ until, label }: { until: number; label: string }) 
   );
 }
 
+type ShareKey =
+  | "shareTitleExisting"
+  | "shareTitleNew"
+  | "shareStep1Existing"
+  | "shareStep1New"
+  | "shareStep2"
+  | "shareStep3"
+  | "shareStatus"
+  | "sharePrivacy"
+  | "expires";
+
 interface ShareProps {
-  t: (key: "choose" | "openTabHint" | "extension" | "confirm" | "expires") => string;
+  t: (key: ShareKey) => string;
   until: number;
+  variant?: "existing" | "new";
 }
 
-export function ChromeShare({ t, until }: ShareProps) {
+export function ChromeShare({ t, until, variant = "existing" }: ShareProps) {
   return (
     <div className="vc-guide">
       <ChromeArt scene="share" />
       <div className="vc-heading">
-        <h3 role="status">{t("choose")}</h3>
+        <span className="vc-share-status" role="status">{t("shareStatus")}</span>
         <ChromeTimer until={until} label={t("expires")} />
       </div>
-      <ol className="vc-steps">
-        <li>{t("openTabHint")}</li>
+      <h3>{t(variant === "new" ? "shareTitleNew" : "shareTitleExisting")}</h3>
+      <ol className="vc-steps vc-share-steps">
+        <li>{t(variant === "new" ? "shareStep1New" : "shareStep1Existing")}</li>
         <li>
           <span>
             <Puzzle size={16} className="vc-puzzle" aria-hidden />
-            {t("extension")}
+            {t("shareStep2")}
           </span>
         </li>
-        <li>{t("confirm")}</li>
+        <li>{t("shareStep3")}</li>
       </ol>
+      <p className="vc-note">
+        <ShieldCheck size={17} aria-hidden />
+        {t("sharePrivacy")}
+      </p>
+    </div>
+  );
+}
+
+export interface ChromeAgentPromptProps {
+  title: string;
+  lead: string;
+  prompt: string;
+  copyLabel: string;
+  copiedLabel: string;
+  handoffLabel?: string;
+  onHandoff?: () => void;
+  copy: (value: string) => Promise<boolean>;
+  until?: number;
+  timerLabel?: string;
+}
+
+/** A compact, copyable prompt that starts the agent after a tab is ready. */
+export function ChromeAgentPrompt({
+  title, lead, prompt, copyLabel, copiedLabel, handoffLabel, onHandoff, copy, until, timerLabel,
+}: ChromeAgentPromptProps) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { setCopied(false); }, [prompt]);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  return (
+    <div className="vc-guide">
+      <div className="vc-heading">
+        <span className="vc-share-status" role="status">{title}</span>
+        {until && timerLabel ? <ChromeTimer until={until} label={timerLabel} /> : null}
+      </div>
+      <p>{lead}</p>
+      <div className="vc-prompt">
+        <p className="vc-prompt-text" title={prompt}>{prompt}</p>
+        <div className="vc-prompt-actions">
+          <button
+            type="button"
+            className="vc-icon-button"
+            data-copied={copied ? "true" : "false"}
+            aria-label={copied ? copiedLabel : copyLabel}
+            title={copied ? copiedLabel : copyLabel}
+            onClick={() => { void copy(prompt).then(ok => { if (ok) setCopied(true); }).catch(() => undefined); }}
+          >
+            {copied ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
+          </button>
+          {onHandoff && handoffLabel && (
+            <button type="button" className="vc-button" onClick={onHandoff}>
+              <Send size={16} aria-hidden />
+              {handoffLabel}
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -21,7 +21,7 @@ func TestTabPreviewRequiresCurrentObserverAndDoesNotCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer h.RevokeSessionStreamCookie(id)
-	viewer := &Client{Hub: h, Send: make(chan any, 2), BinarySend: make(chan []byte, 2), RecordingFrames: true, RecordingSessionID: &id, RecordingGrantSessionID: id, RecordingGrantExecutionID: "owner", RecordingGrantRole: "observe", recordingGrantHash: sha256.Sum256([]byte(cookie))}
+	viewer := &Client{Hub: h, outbound: newOutboundQueue(2), BinarySend: make(chan []byte, 2), RecordingFrames: true, RecordingSessionID: &id, RecordingGrantSessionID: id, RecordingGrantExecutionID: "owner", RecordingGrantRole: "observe", recordingGrantHash: sha256.Sum256([]byte(cookie))}
 	foreign := &Client{Hub: h, BinarySend: make(chan []byte, 2), RecordingFrames: true, RecordingSessionID: &id}
 	h.mu.Lock()
 	h.clients[viewer] = true
@@ -29,10 +29,10 @@ func TestTabPreviewRequiresCurrentObserverAndDoesNotCache(t *testing.T) {
 	h.mu.Unlock()
 	h.PauseTabPreview(id, "stale")
 	h.PauseTabPreview(id, cookie)
-	if len(viewer.Send) != 1 || len(foreign.Send) != 0 {
+	if len(viewer.outbound.ready) != 1 || len(foreign.outbound.ready) != 0 {
 		t.Fatal("private marker reached the wrong tab")
 	}
-	notice := (<-viewer.Send).(map[string]any)
+	notice := (waitForMessage(t, viewer)).(map[string]any)
 	if len(notice) != 2 || notice["type"] != "tab_preview_private" || notice["session_id"] != id {
 		t.Fatal("unexpected private marker payload")
 	}

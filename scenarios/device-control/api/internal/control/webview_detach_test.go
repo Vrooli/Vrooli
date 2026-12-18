@@ -109,7 +109,7 @@ func TestWebViewDetachWaitsForTransactionalActivationToFinish(t *testing.T) {
 	require.NoError(t, svc.SetWebViewBrokerDirectory(t.TempDir()))
 	now := time.Now().UTC()
 	capability := strategy.Capability{Name: strategy.CapWebViewAttach, Status: strategy.StatusAvailable}
-	svc.devices.Upsert(devicedomain.Record{ID: "synthetic-phone", StrategyID: fixture.ID(), Serial: "fixture-serial", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: fixture.ID(), Endpoint: "fixture-serial", Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}}}})
+	svc.devices.Upsert(devicedomain.Record{ID: "synthetic-phone", StrategyID: fixture.ID(), Serial: "fixture-serial", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: fixture.ID(), Endpoint: "fixture-serial", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now), Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}}}})
 	lease, err := svc.Acquire("synthetic-phone", "fixture-owner", time.Minute)
 	require.NoError(t, err)
 	type attachResult struct {
@@ -170,7 +170,7 @@ func TestWebViewPreflightConflictDoesNotDetachExistingExactMapping(t *testing.T)
 	svc.db = failWebViewJournalDeleteDB{routedDB: db}
 	now := time.Now().UTC()
 	capability := strategy.Capability{Name: strategy.CapWebViewAttach, Status: strategy.StatusAvailable}
-	svc.devices.Upsert(devicedomain.Record{ID: "synthetic-phone", StrategyID: fixture.ID(), Serial: "fixture-serial", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: fixture.ID(), Endpoint: "fixture-serial", Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}}}})
+	svc.devices.Upsert(devicedomain.Record{ID: "synthetic-phone", StrategyID: fixture.ID(), Serial: "fixture-serial", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: fixture.ID(), Endpoint: "fixture-serial", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now), Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}}}})
 	lease, err := svc.Acquire("synthetic-phone", "fixture-owner", time.Minute)
 	require.NoError(t, err)
 	returned, err := svc.AttachWebView(context.Background(), "synthetic-phone", "fixture-owner", lease.LeaseToken, endpoint.Package, "usb")
@@ -210,7 +210,7 @@ func TestWebViewPreflightConflictPhaseUpdateFailureStaysFencedAfterRestart(t *te
 	svc.db = failWebViewConflictPhaseUpdateDB{routedDB: db}
 	now := time.Now().UTC()
 	capability := strategy.Capability{Name: strategy.CapWebViewAttach, Status: strategy.StatusAvailable}
-	svc.devices.Upsert(devicedomain.Record{ID: "synthetic-phone", StrategyID: fixture.ID(), Serial: "fixture-serial", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: fixture.ID(), Endpoint: "fixture-serial", Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}}}})
+	svc.devices.Upsert(devicedomain.Record{ID: "synthetic-phone", StrategyID: fixture.ID(), Serial: "fixture-serial", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: fixture.ID(), Endpoint: "fixture-serial", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now), Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}}}})
 	lease, err := svc.Acquire("synthetic-phone", "fixture-owner", time.Minute)
 	require.NoError(t, err)
 	returned, err := svc.AttachWebView(context.Background(), "synthetic-phone", "fixture-owner", lease.LeaseToken, endpoint.Package, "usb")
@@ -247,7 +247,7 @@ func TestWebViewAttachReturnsOwnerRecoveryHandleWhenCleanupFails(t *testing.T) {
 	require.NoError(t, err)
 	now := time.Now().UTC()
 	capability := strategy.Capability{Name: strategy.CapWebViewAttach, Status: strategy.StatusAvailable}
-	svc.devices.Upsert(devicedomain.Record{ID: "synthetic-phone", StrategyID: fixture.ID(), Serial: "fixture-serial", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: fixture.ID(), Endpoint: "fixture-serial", Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}}}})
+	svc.devices.Upsert(devicedomain.Record{ID: "synthetic-phone", StrategyID: fixture.ID(), Serial: "fixture-serial", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: fixture.ID(), Endpoint: "fixture-serial", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now), Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}}}})
 	lease, err := svc.Acquire("synthetic-phone", "fixture-owner", time.Minute)
 	require.NoError(t, err)
 	returned, err := svc.AttachWebView(context.Background(), "synthetic-phone", "fixture-owner", lease.LeaseToken, endpoint.Package, "usb")
@@ -335,7 +335,7 @@ func TestWebViewAttachmentCleanupSurvivesServiceRestart(t *testing.T) {
 	now := time.Now().UTC()
 	capability := strategy.Capability{Name: strategy.CapWebViewAttach, Status: strategy.StatusAvailable}
 	svc.devices.Upsert(devicedomain.Record{ID: "synthetic-phone", StrategyID: fixture.ID(), Serial: "fixture-serial", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now,
-		Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: fixture.ID(), Endpoint: "fixture-serial", Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}}}})
+		Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: fixture.ID(), Endpoint: "fixture-serial", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now), Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}}}})
 	lease, err := svc.Acquire("synthetic-phone", "fixture-owner", time.Minute)
 	require.NoError(t, err)
 	attachment, err := svc.AttachWebView(context.Background(), "synthetic-phone", "fixture-owner", lease.LeaseToken, "com.example.synthetic", "usb")
@@ -414,7 +414,7 @@ func TestWebViewActivationCrashBoundariesNeverDetachUncertainMappings(t *testing
 			require.NoError(t, svc.SetWebViewBrokerDirectory(brokerDir))
 			now := time.Now().UTC()
 			capability := strategy.Capability{Name: strategy.CapWebViewAttach, Status: strategy.StatusAvailable}
-			svc.devices.Upsert(devicedomain.Record{ID: "synthetic-phone", StrategyID: fixture.ID(), Serial: "fixture-serial", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: fixture.ID(), Endpoint: "fixture-serial", Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}}}})
+			svc.devices.Upsert(devicedomain.Record{ID: "synthetic-phone", StrategyID: fixture.ID(), Serial: "fixture-serial", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: fixture.ID(), Endpoint: "fixture-serial", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now), Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}}}})
 			lease, err := svc.Acquire("synthetic-phone", "fixture-owner", time.Minute)
 			require.NoError(t, err)
 			trace.checkJournal = func() bool {
@@ -507,7 +507,7 @@ func TestWebViewAttachmentHasOwnerBoundDetachAfterLeaseRelease(t *testing.T) {
 	capability := strategy.Capability{Name: strategy.CapWebViewAttach, Status: strategy.StatusAvailable}
 	svc.devices.Upsert(devicedomain.Record{
 		ID: "phone", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable,
-		ObservedAt: now, Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: fixture.ID(), Endpoint: "serial-1", Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}}},
+		ObservedAt: now, Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: fixture.ID(), Endpoint: "serial-1", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now), Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}}},
 	})
 	lease, err := svc.Acquire("phone", "operator", time.Minute)
 	require.NoError(t, err)
@@ -640,7 +640,7 @@ func setupWebViewBrokerTestDevice(t *testing.T, svc *Service, fixture *durableWe
 	svc.devices.Upsert(devicedomain.Record{
 		ID: deviceID, StrategyID: fixture.ID(), Serial: "fixture-serial", Transport: "usb",
 		Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now,
-		Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: fixture.ID(), Endpoint: "fixture-serial", Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}}},
+		Transports: []strategy.DeviceTransport{{Name: "usb", StrategyID: fixture.ID(), Endpoint: "fixture-serial", Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now), Capabilities: map[string]strategy.Capability{strategy.CapWebViewAttach: capability}}},
 	})
 }
 

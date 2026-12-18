@@ -95,7 +95,18 @@ type lifecycleTarget struct {
 }
 
 func (s *Service) resolveLifecycleTarget(ctx context.Context, deviceID, leaseToken, operation string) (lifecycleTarget, error) {
-	session, err := s.sessionForLease(ctx, deviceID, leaseToken)
+	return s.resolveLifecycleTargetWithAccess(ctx, deviceID, leaseToken, operation, false)
+}
+
+// resolveWorkspaceLifecycleTarget lets authenticated workspace management
+// read and configure a device without occupying its exclusive input lease.
+// The observation token it consumes still cannot authorize input.
+func (s *Service) resolveWorkspaceLifecycleTarget(ctx context.Context, deviceID, leaseToken, operation string) (lifecycleTarget, error) {
+	return s.resolveLifecycleTargetWithAccess(ctx, deviceID, leaseToken, operation, true)
+}
+
+func (s *Service) resolveLifecycleTargetWithAccess(ctx context.Context, deviceID, leaseToken, operation string, observation bool) (lifecycleTarget, error) {
+	session, err := s.sessionForAccess(ctx, deviceID, leaseToken, observation)
 	if err != nil {
 		return lifecycleTarget{}, err
 	}
@@ -130,7 +141,7 @@ func (s *Service) lifecycleTargetOn(ctx context.Context, deviceID string, sessio
 	if !ok {
 		return lifecycleTarget{}, fmt.Errorf("device %q has no available transport", deviceID)
 	}
-	if operation == "home-set" || operation == "package-enabled-set" {
+	if operation == "home-set" || operation == "package-enabled-set" || operation == "accessibility-enable" {
 		reader, readable := adapter.(strategy.StateReader)
 		if !readable {
 			return lifecycleTarget{}, fmt.Errorf("device configuration requires observable unlocked state")

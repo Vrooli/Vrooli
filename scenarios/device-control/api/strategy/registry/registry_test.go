@@ -112,6 +112,45 @@ func TestListProbesStrategiesIndependentlyAndKeepsOrder(t *testing.T) {
 	require.Equal(t, strategy.StatusAvailable, results[1].Status)
 }
 
+type blockingEnumerator struct {
+	id, serial string
+	ready      chan struct{}
+	signal     bool
+}
+
+func (b *blockingEnumerator) ID() string { return b.id }
+func (b *blockingEnumerator) Describe(context.Context) (strategy.Declaration, error) {
+	return strategy.Declaration{StrategyID: b.id, Status: strategy.StatusAvailable, Capabilities: map[string]strategy.Capability{}}, nil
+}
+func (b *blockingEnumerator) Enumerate(ctx context.Context) ([]strategy.Device, error) {
+	if b.signal {
+		close(b.ready)
+	} else {
+		select {
+		case <-b.ready:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	return []strategy.Device{{ID: b.id + "-device", Serial: b.serial, StrategyID: b.id, Transport: "stub", Health: strategy.StatusAvailable}}, nil
+}
+
+// Independent transports enumerate concurrently, so a slow transport does not
+// block a fast one, and the published device order stays deterministic by ID.
+func TestListDevicesEnumeratesTransportsIndependentlyAndKeepsOrder(t *testing.T) {
+	ready := make(chan struct{})
+	registry := New(
+		&blockingEnumerator{id: "a-slow", serial: "s1", ready: ready},
+		&blockingEnumerator{id: "z-fast", serial: "s2", ready: ready, signal: true},
+	)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	devices := registry.ListDevices(ctx)
+	require.Len(t, devices, 2)
+	require.Equal(t, "a-slow", devices[0].Declaration.StrategyID)
+	require.Equal(t, "z-fast", devices[1].Declaration.StrategyID)
+}
+
 type fixtureHub struct {
 	serial string
 }

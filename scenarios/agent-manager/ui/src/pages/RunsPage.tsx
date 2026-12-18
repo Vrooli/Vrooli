@@ -407,7 +407,7 @@ export function RunsPage({
   }, [runId]);
 
   const runActions = useConfirmAction("run-action");
-  const confirmRunAction = runActions.confirm;
+  const confirmRunAction = runActions.request;
   const handleStopRequest = useCallback((run: Run) => {
     confirmRunAction({
       title: "Stop run?",

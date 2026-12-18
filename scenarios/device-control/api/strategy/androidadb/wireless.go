@@ -132,6 +132,45 @@ func wirelessEndpoints(output string) []string {
 	return endpoints
 }
 
+// pairingEndpoints parses Android's _adb-tls-pairing service. The pairing
+// address is advertised only while "Pair device with pairing code" is open, so
+// the operator must open that screen before a pair can start.
+func pairingEndpoints(output string) []string {
+	endpoints := make([]string, 0)
+	seen := make(map[string]bool)
+	for _, line := range strings.Split(output, "\n") {
+		fields := strings.Fields(strings.TrimSpace(line))
+		endpoint := ""
+		if len(fields) >= 3 && fields[1] == "_adb-tls-pairing._tcp" {
+			endpoint = strings.TrimSpace(fields[2])
+		} else if len(fields) >= 2 && strings.Contains(fields[0], "_adb-tls-pairing._tcp") {
+			endpoint = strings.TrimSpace(fields[1])
+		}
+		if strings.Contains(endpoint, ":") && !seen[endpoint] {
+			seen[endpoint] = true
+			endpoints = append(endpoints, endpoint)
+		}
+	}
+	return endpoints
+}
+
+func isPairingCode(code string) bool {
+	code = strings.TrimSpace(code)
+	if len(code) != 6 {
+		return false
+	}
+	for _, r := range code {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func pairedOutput(out []byte) bool {
+	return strings.Contains(strings.ToLower(string(out)), "successfully paired")
+}
+
 func transportForSerial(serial string) string {
 	if strings.Contains(serial, ":") {
 		return "wireless"
@@ -249,13 +288,9 @@ func (a *Adapter) endpointTransportState(ctx context.Context, endpoint string) (
 	return "", nil
 }
 
-// ConnectNetwork onboards a directly-addressable Android ADB endpoint — classic
-// TCP ADB (port 5555, e.g. an Android TV or TV box) or Wireless Debugging/TLS —
-// without a prior USB attachment. It runs `adb connect`, waits for the
-// transport, confirms authorization, and reads the hardware serial over the
-// verified endpoint so the durable identity is the device, never the network
-// address. The receiver becomes endpoint-bound and the verified Device is
-// returned for the caller to persist as the device's transport strategy.
+// adbConnectFailed reports whether adb's `connect` output is a failure. adb can
+// exit zero while the transport still failed to attach, so callers must inspect
+// the diagnostic text rather than rely on the exit status alone.
 func adbConnectFailed(out []byte) bool {
 	message := strings.ToLower(string(out))
 	for _, failure := range []string{"cannot connect", "failed to connect", "unable to connect", "failed to authenticate"} {
@@ -266,6 +301,13 @@ func adbConnectFailed(out []byte) bool {
 	return false
 }
 
+// ConnectNetwork onboards a directly-addressable Android ADB endpoint — classic
+// TCP ADB (port 5555, e.g. an Android TV or TV box) or Wireless Debugging/TLS —
+// without a prior USB attachment. It runs `adb connect`, waits for the
+// transport, confirms authorization, and reads the hardware serial over the
+// verified endpoint so the durable identity is the device, never the network
+// address. The receiver becomes endpoint-bound and the verified Device is
+// returned for the caller to persist as the device's transport strategy.
 func (a *Adapter) ConnectNetwork(ctx context.Context, endpoint string) (strategy.Device, error) {
 	endpoint = strings.TrimSpace(endpoint)
 	if err := validateADBEndpoint(endpoint); err != nil {
@@ -331,6 +373,77 @@ func (a *Adapter) ConnectNetwork(ctx context.Context, endpoint string) (strategy
 		}
 	}
 	return strategy.Device{}, fmt.Errorf("onboarded endpoint %q was not present after connect", endpoint)
+}
+
+// PairWireless completes Android's one-time wireless-debugging pairing and
+// returns the phone's connected endpoint. The pairing address and six-digit
+// code are shown on the phone under "Pair device with pairing code"; the
+// address is discovered over mDNS when the caller omits it. Android advertises
+// the connect endpoint under a different service and port than the pairing one,
+// so after a successful pair the adapter discovers and connects it, retrying
+// briefly because adb publishes the service a moment later.
+func (a *Adapter) PairWireless(ctx context.Context, pairingEndpoint, code string) (string, error) {
+	pairingEndpoint = strings.TrimSpace(pairingEndpoint)
+	if pairingEndpoint == "" {
+		discovered, err := a.runner.Run(ctx, "adb", "mdns", "services")
+		if err != nil {
+			return "", fmt.Errorf("discover the pairing address: %w", err)
+		}
+		if candidates := pairingEndpoints(string(discovered)); len(candidates) > 0 {
+			pairingEndpoint = candidates[0]
+		}
+	}
+	if err := validateADBEndpoint(pairingEndpoint); err != nil {
+		return "", fmt.Errorf("open \"Pair device with pairing code\" on the phone first: %w", err)
+	}
+	if !isPairingCode(code) {
+		return "", fmt.Errorf("the pairing code must be six digits")
+	}
+	out, err := a.runner.Run(ctx, "adb", "pair", pairingEndpoint, strings.TrimSpace(code))
+	if err != nil {
+		return "", fmt.Errorf("pair wireless debugging: %w: %s", err, boundedDiagnostic(out))
+	}
+	if !pairedOutput(out) {
+		return "", fmt.Errorf("pair wireless debugging: %s", boundedDiagnostic(out))
+	}
+	var lastErr error
+	for attempt := 0; attempt < 12; attempt++ {
+		if discovered, mdnsErr := a.runner.Run(ctx, "adb", "mdns", "services"); mdnsErr == nil {
+			for _, endpoint := range wirelessEndpoints(string(discovered)) {
+				connectOut, connectErr := a.runner.Run(ctx, "adb", "connect", endpoint)
+				if connectErr != nil {
+					lastErr = connectErr
+					continue
+				}
+				if adbConnectFailed(connectOut) {
+					lastErr = fmt.Errorf("%s", boundedDiagnostic(connectOut))
+					continue
+				}
+				if err := a.waitForDevice(ctx, endpoint); err != nil {
+					lastErr = err
+					continue
+				}
+				a.endpoint = endpoint
+				a.transport = "wireless"
+				return endpoint, nil
+			}
+		} else {
+			lastErr = mdnsErr
+		}
+		if attempt < 11 {
+			timer := time.NewTimer(500 * time.Millisecond)
+			select {
+			case <-timer.C:
+			case <-ctx.Done():
+				timer.Stop()
+				return "", ctx.Err()
+			}
+		}
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("no wireless endpoint was advertised after pairing")
+	}
+	return "", fmt.Errorf("paired, but no reachable wireless endpoint was found: %w", lastErr)
 }
 
 func wirelessAddress(route string) string {

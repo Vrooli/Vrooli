@@ -92,8 +92,9 @@ type PurgeArtifactReceipt struct {
 }
 
 type executionTimelineData struct {
-	mu sync.Mutex
-	pb *bastimeline.ExecutionTimeline
+	successfulSteps int
+	mu              sync.Mutex
+	pb              *bastimeline.ExecutionTimeline
 }
 
 // StepResultData captures individual step execution results.
@@ -190,8 +191,8 @@ func (r *FileWriter) getOrCreateResult(plan contracts.ExecutionPlan) *ExecutionR
 	return result
 }
 
-// resultFilePath returns the path where execution results should be stored.
-func (r *FileWriter) resultFilePath(ctx context.Context, executionID uuid.UUID) (string, error) {
+// Resolve at each write so a long capture observes a revoked storage lease.
+func (r *FileWriter) executionFile(ctx context.Context, executionID uuid.UUID, name string) (string, error) {
 	if r == nil || r.root == nil {
 		return "", fmt.Errorf("execution artifact root is unavailable")
 	}
@@ -199,18 +200,7 @@ func (r *FileWriter) resultFilePath(ctx context.Context, executionID uuid.UUID) 
 	if err != nil {
 		return "", fmt.Errorf("resolve execution artifact root: %w", err)
 	}
-	return filepath.Join(root, executionID.String(), resultFileName), nil
-}
-
-func (r *FileWriter) readmeFilePath(ctx context.Context, executionID uuid.UUID) (string, error) {
-	if r == nil || r.root == nil {
-		return "", fmt.Errorf("execution artifact root is unavailable")
-	}
-	root, err := r.root.Root(ctx)
-	if err != nil {
-		return "", fmt.Errorf("resolve execution artifact root: %w", err)
-	}
-	return filepath.Join(root, executionID.String(), readmeFileName), nil
+	return filepath.Join(root, executionID.String(), name), nil
 }
 
 // writeResultFile persists the execution result data to disk.
@@ -221,18 +211,18 @@ func (r *FileWriter) writeResultFile(ctx context.Context, executionID uuid.UUID,
 		result.mu.Unlock()
 	}
 
-	payload, err := buildResultManifestPayload(executionID, result, timeline)
+	data, err := buildResultManifestPayload(executionID, result, timeline)
 	if err != nil {
 		return err
 	}
 
-	filePath, err := r.resultFilePath(ctx, executionID)
+	filePath, err := r.executionFile(ctx, executionID, resultFileName)
 	if err != nil {
 		return err
 	}
 	dir := filepath.Dir(filePath)
 
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("create result directory: %w", err)
 	}
 
@@ -240,12 +230,7 @@ func (r *FileWriter) writeResultFile(ctx context.Context, executionID uuid.UUID,
 		return err
 	}
 
-	data, err := json.MarshalIndent(payload, "", "  ")
-	if err != nil {
-		return fmt.Errorf("marshal result data: %w", err)
-	}
-
-	if err := corestorage.WriteFileAtomic(filePath, data, 0o644); err != nil {
+	if err := corestorage.WriteFileAtomic(filePath, data, 0o600); err != nil {
 		return fmt.Errorf("write result file: %w", err)
 	}
 	r.root.RecordWrite(ctx)
@@ -264,7 +249,7 @@ func (r *FileWriter) writeResultFile(ctx context.Context, executionID uuid.UUID,
 }
 
 func (r *FileWriter) writeReadmeFile(ctx context.Context, executionID uuid.UUID) error {
-	path, err := r.readmeFilePath(ctx, executionID)
+	path, err := r.executionFile(ctx, executionID, readmeFileName)
 	if err != nil {
 		return err
 	}
@@ -293,7 +278,7 @@ This folder contains artifacts captured during a single workflow execution.
 If an artifact type is missing, it was not requested or the engine failed to produce it.
 `)
 
-	if err := corestorage.WriteFileAtomic(path, content, 0o644); err != nil {
+	if err := corestorage.WriteFileAtomic(path, content, 0o600); err != nil {
 		return fmt.Errorf("write readme file: %w", err)
 	}
 	r.root.RecordWrite(ctx)
@@ -630,7 +615,7 @@ func (r *FileWriter) recordStepOutcomeLocked(ctx context.Context, plan contracts
 
 	// Update database index with result path
 	if r.repo != nil {
-		resultPath, pathErr := r.resultFilePath(ctx, plan.ExecutionID)
+		resultPath, pathErr := r.executionFile(ctx, plan.ExecutionID, resultFileName)
 		if pathErr != nil {
 			return RecordResult{}, pathErr
 		}
@@ -861,13 +846,10 @@ func (r *FileWriter) appendProtoTimelineEntry(
 		totalSteps = len(plan.Graph.Steps)
 	}
 	if totalSteps > 0 {
-		completed := 0
-		for _, step := range timeline.pb.Entries {
-			if step != nil && step.GetContext().GetSuccess() {
-				completed++
-			}
+		if entry.GetContext().GetSuccess() {
+			timeline.successfulSteps++
 		}
-		timeline.pb.Progress = int32(min(100, completed*100/totalSteps))
+		timeline.pb.Progress = int32(min(100, timeline.successfulSteps*100/totalSteps))
 	}
 	timeline.mu.Unlock()
 

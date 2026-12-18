@@ -457,3 +457,183 @@ body:has(.viewer.expanded) { overflow: hidden; }
 .pattern-grid button:focus-visible { outline: 2px solid #ffd898; outline-offset: -10px; }
 .pattern .row { width: min(264px, 100%); }
 .phone-illustration .cover-state { border-radius: inherit; }
+
+/* Portal TV launcher status is a quiet heading pill; details open in a sheet. */
+.launcher-pill {
+  flex: none; min-height: 36px; padding: 6px 11px; gap: 7px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+}
+.launcher-pill:hover:not(:disabled) { border-color: var(--hover-line); background: var(--surface); }
+.launcher-pill svg { color: var(--muted); }
+.launcher-pill-label { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.launcher-pill-state { font-size: 12.5px; font-weight: 660; color: var(--ink); }
+.launcher-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+.launcher-pill[data-tone="positive"] .launcher-dot { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.launcher-pill[data-tone="attention"] .launcher-dot { background: #c06b42; box-shadow: 0 0 0 3px #c06b4226; }
+.launcher-pill[data-tone="attention"] .launcher-pill-state { color: #9b4a21; }
+
+.launcher-sheet { gap: 16px; padding-bottom: 4px; }
+.launcher-hero {
+  display: flex; align-items: flex-start; gap: 14px; padding: 16px;
+  border-radius: 16px; background: var(--soft);
+}
+.launcher-orb {
+  width: 44px; height: 44px; border-radius: 14px; flex: none;
+  display: grid; place-items: center; background: var(--surface); color: var(--accent);
+}
+.launcher-hero.attention .launcher-orb { color: #9b4a21; background: #f8e3d7; }
+.launcher-hero small { display: block; font-size: 12px; }
+.launcher-hero h3 { margin: 2px 0 4px; font-size: 19px; }
+.launcher-hero p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.launcher-guidance {
+  padding: 11px 13px; border-radius: 12px; font-size: 13.5px;
+  background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--ink);
+}
+.launcher-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.launcher-facts > div {
+  min-width: 0; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+}
+.launcher-facts dt {
+  font-size: 11px; text-transform: uppercase; letter-spacing: .065em;
+  color: var(--muted); font-weight: 650;
+}
+.launcher-facts dd { margin-top: 4px; font-size: 13.5px; font-weight: 630; overflow-wrap: anywhere; }
+.launcher-facts dd.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 500; }
+.launcher-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.launcher-actions button { flex: 1 1 160px; min-height: 42px; }
+.launcher-alert {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+  font-size: 13.5px; color: var(--danger); background: var(--danger-soft); border: 1px solid var(--danger-line);
+}
+.launcher-more { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 10px; }
+.launcher-more summary { color: var(--muted); font-size: 13px; font-weight: 600; }
+.launcher-more[open] summary { margin-bottom: 4px; }
+.launcher-more .launcher-facts { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.launcher-detail-note { padding: 9px 11px; border-radius: 10px; background: var(--soft); color: var(--muted); font-size: 12.5px; }
+.launcher-more > button { justify-self: start; }
+
+@media (max-width: 700px) {
+  .launcher-pill-label { display: none; }
+}
+@media (max-width: 460px) {
+  .launcher-pill { padding-inline: 9px; gap: 5px; }
+  .launcher-facts { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* On-screen controller: a proper console controller with skinnable layouts. */
+.controller-setup { gap: 10px; }
+.controller-style-field select { min-height: 36px; }
+.controller-shell {
+  --controller-body: #263b35; --controller-grip-left: #263b35; --controller-grip-right: #263b35;
+  --controller-edge: #42635a; --control-surface: #172a25; --control-edge: #3d5b52;
+  --control-glyph: #e8fff5; --dpad-base: #2d463f; --face-bg: #1b2f2a; --face-edge: #43645b;
+  --face-glyph: #ecfff7; --stick-base: #14231f; --stick-cap: #36564d; --center-text: #cfe8df;
+  position: relative; width: 100%; max-width: 340px; aspect-ratio: 320 / 210; margin: 2px auto 0;
+  user-select: none; touch-action: manipulation;
+}
+.controller-shell.layout-xbox {
+  --controller-body: #252b28; --controller-grip-left: #252b28; --controller-grip-right: #252b28;
+  --controller-edge: #4b5a51; --control-surface: #161c19; --control-edge: #46554d;
+  --control-glyph: #f1f6f3; --dpad-base: #2e3833; --face-bg: #1b211e; --face-edge: #53635a;
+  --face-glyph: #f5f8f6; --stick-base: #141a17; --stick-cap: #39463f; --center-text: #d2ddd7;
+}
+.controller-shell.layout-playstation {
+  --controller-body: #eef2f7; --controller-grip-left: #eef2f7; --controller-grip-right: #eef2f7;
+  --controller-edge: #c3ccda; --control-surface: #dce3ed; --control-edge: #b6c1d0;
+  --control-glyph: #1d2835; --dpad-base: #dce3ed; --face-bg: #fbfcfe; --face-edge: #c7d1de;
+  --face-glyph: #1e2935; --stick-base: #cfd8e5; --stick-cap: #232d38; --center-text: #344254;
+}
+.controller-shell.layout-switch {
+  --controller-body: #25322f; --controller-grip-left: #2c74e8; --controller-grip-right: #ee4d5f;
+  --controller-edge: #405653; --control-surface: #172824; --control-edge: #3f5b54;
+  --control-glyph: #f0fff9; --dpad-base: #2d453f; --face-bg: #1b2d29; --face-edge: #42635b;
+  --face-glyph: #f4fffb; --stick-base: #14231f; --stick-cap: #394f49; --center-text: #d4ece4;
+}
+.controller-shape {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none;
+  filter: drop-shadow(0 10px 14px #0a1b1740);
+}
+.controller-shell button {
+  min-height: 0; padding: 0; border: 1px solid var(--control-edge); background: var(--control-surface);
+  color: var(--control-glyph); box-shadow: 0 2px 0 #06100d55, inset 0 1px 0 #ffffff26;
+  transition: transform .08s ease, filter .08s ease; font-weight: 700;
+}
+.controller-shell button:disabled { opacity: .55; }
+.controller-shell button[data-active=true], .controller-shell button:not(:disabled):active {
+  transform: translateY(1.5px) scale(.96); filter: brightness(1.18); box-shadow: inset 0 1px 3px #0006;
+}
+.controller-shell button:focus-visible { outline: 2px solid #9cf2d4; outline-offset: 2px; }
+.controller-shoulder {
+  position: absolute; z-index: 1; font-size: 9px; letter-spacing: .04em; border-radius: 11px 11px 7px 7px;
+  background: var(--dpad-base); color: var(--control-glyph);
+}
+.controller-shoulder.trigger { top: 0; width: 15%; height: 11%; z-index: 0; border-radius: 12px 12px 4px 4px; font-size: 8px; opacity: .92; }
+.controller-shoulder.bumper { top: 8%; width: 18%; height: 10%; }
+.controller-shoulder.left { left: 6%; }
+.controller-shoulder.right { right: 6%; }
+.controller-dpad {
+  position: absolute; left: 8%; top: 29%; width: 23%; aspect-ratio: 1; z-index: 3;
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 2px;
+}
+.controller-dpad::before { content: ""; grid-area: 2 / 2; background: var(--dpad-base); border-radius: 18%; }
+.dpad-control { display: grid; place-items: center; border-radius: 20%; }
+.dpad-up { grid-area: 1 / 2; border-radius: 34% 34% 10% 10%; }
+.dpad-left { grid-area: 2 / 1; border-radius: 34% 10% 10% 34%; }
+.dpad-right { grid-area: 2 / 3; border-radius: 10% 34% 34% 10%; }
+.dpad-down { grid-area: 3 / 2; border-radius: 10% 10% 34% 34%; }
+span.dpad-control { background: var(--dpad-base); opacity: .6; border: 0; }
+.controller-face { position: absolute; right: 8%; top: 29%; width: 24%; aspect-ratio: 1; z-index: 3; }
+.face-button {
+  position: absolute; display: grid; place-items: center; width: 39%; height: 39%; border-radius: 50%;
+  background: var(--face-bg); border: 2px solid var(--face-edge); color: var(--face-glyph);
+  font-size: 13px; line-height: 1; box-shadow: 0 3px 0 #06100d55, inset 0 2px 3px #ffffff24;
+}
+.face-button span { transform: translateY(-.5px); }
+.face-north { top: 0; left: 30.5%; }
+.face-west { left: 0; top: 30.5%; }
+.face-east { right: 0; top: 30.5%; }
+.face-south { bottom: 0; left: 30.5%; }
+.layout-xbox .face-south, .layout-xbox .face-east, .layout-xbox .face-west, .layout-xbox .face-north { background: #1d2421; }
+.layout-xbox .face-south { color: #5cdf74; }
+.layout-xbox .face-east { color: #ff6767; }
+.layout-xbox .face-west { color: #5ca8ff; }
+.layout-xbox .face-north { color: #f7d04e; }
+.layout-playstation .face-button { box-shadow: 0 3px 0 #8c98a855, inset 0 2px 4px #ffffff; font-family: sans-serif; font-weight: 800; }
+.layout-playstation .face-south { color: #2278f2; }
+.layout-playstation .face-east { color: #e64b50; }
+.layout-playstation .face-west { color: #df5ca6; }
+.layout-playstation .face-north { color: #2caf78; }
+.layout-switch .face-button { font-size: 14px; }
+.controller-sticks { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.controller-stick {
+  position: absolute; width: 19%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+  background: var(--stick-base); border: 2px solid var(--control-edge); box-shadow: inset 0 2px 5px #0007, 0 3px 0 #06100d55;
+  pointer-events: auto;
+}
+.controller-stick > span {
+  display: block; width: 66%; height: 66%; border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #ffffff40, transparent 46%), var(--stick-cap);
+  border: 1px solid #ffffff2b;
+}
+span.controller-stick { pointer-events: none; }
+.controller-stick.left { left: 10%; bottom: 3%; }
+.controller-stick.right { right: 10%; bottom: 3%; }
+.layout-playstation .controller-stick.left { left: 28%; bottom: 1%; width: 18%; }
+.layout-playstation .controller-stick.right { right: 28%; bottom: 1%; width: 18%; }
+.controller-stick-decor { display: none; }
+.controller-center {
+  position: absolute; left: 50%; top: 23%; transform: translateX(-50%); z-index: 3;
+  display: flex; align-items: center; gap: 7px; height: 9%;
+}
+.controller-mini {
+  height: 100%; min-width: 26px; padding: 0 6px !important; border-radius: 999px !important;
+  font-size: 7px !important; letter-spacing: .05em; text-transform: uppercase;
+  background: var(--dpad-base) !important; color: var(--center-text) !important;
+  border: 1px solid var(--control-edge) !important; box-shadow: 0 2px 0 #06100d33 !important;
+}
+.controller-mini.home { min-width: 24px; width: 24px; padding: 0 !important; border-radius: 50% !important; font-size: 13px !important; text-transform: none; }
+.controller-extra { gap: 6px; }
+.controller-extra button { flex: 0 1 auto; min-height: 34px; font-size: 12px; }
+@media (max-width: 380px) {
+  .controller-shell { max-width: 290px; }
+}

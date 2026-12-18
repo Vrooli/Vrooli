@@ -143,6 +143,35 @@ func (s *Service) OnboardNetworkADB(ctx context.Context, endpoint string) (Devic
 	return deviceFromRecord(merged), nil
 }
 
+// PairWireless completes Android's one-time wireless-debugging pairing and
+// adopts the paired phone as a first-class device. Pairing is the phone-side
+// step the connect ladder cannot perform for the operator; the durable identity
+// is still derived from the verified hardware serial via OnboardNetworkADB.
+func (s *Service) PairWireless(ctx context.Context, pairingEndpoint, code string) (Device, error) {
+	base, ok := s.registry.Get("android-adb")
+	if !ok {
+		return Device{}, fmt.Errorf("android-adb strategy is unavailable")
+	}
+	factory, ok := base.(interface {
+		NewNetworkTransport() strategy.Strategy
+	})
+	if !ok {
+		return Device{}, fmt.Errorf("android-adb strategy does not support network onboarding")
+	}
+	adapter := factory.NewNetworkTransport()
+	pairer, ok := adapter.(interface {
+		PairWireless(context.Context, string, string) (string, error)
+	})
+	if !ok {
+		return Device{}, fmt.Errorf("android-adb strategy does not support wireless pairing")
+	}
+	endpoint, err := pairer.PairWireless(ctx, pairingEndpoint, code)
+	if err != nil {
+		return Device{}, err
+	}
+	return s.OnboardNetworkADB(ctx, endpoint)
+}
+
 // ReconnectWireless revalidates a promoted wireless transport, allows the
 // Android adapter to replace a stale endpoint through authenticated mDNS
 // discovery, and re-promotes through a known serial-bound USB profile when a
@@ -256,7 +285,7 @@ func (s *Service) withdrawTransportLocked(ctx context.Context, deviceID, strateg
 		}
 		profile.Health = strategy.StatusUnavailable
 		profile.HealthReason = reason
-		profile.ObservedAt = now
+		profile.ObservedAt = strategy.TimePtr(now)
 		profile.Capabilities = unavailableCapabilityMap(profile.Capabilities, reason)
 		matched = true
 	}
@@ -270,7 +299,7 @@ func (s *Service) withdrawTransportLocked(ctx context.Context, deviceID, strateg
 		record.Transports = append(record.Transports, strategy.DeviceTransport{
 			Name: transport, StrategyID: strategyID, Endpoint: record.Endpoint,
 			Health: strategy.StatusUnavailable, HealthReason: reason,
-			ObservedAt: now, Capabilities: unavailableCapabilityMap(capabilities, reason),
+			ObservedAt: strategy.TimePtr(now), Capabilities: unavailableCapabilityMap(capabilities, reason),
 		})
 	}
 	otherRouteAvailable := false
@@ -278,9 +307,9 @@ func (s *Service) withdrawTransportLocked(ctx context.Context, deviceID, strateg
 		if strings.EqualFold(profile.Name, transport) || !profileAvailable(profile) {
 			continue
 		}
-		observedAt := profile.ObservedAt
-		if observedAt.IsZero() {
-			observedAt = record.ObservedAt
+		observedAt := record.ObservedAt
+		if profile.ObservedAt != nil {
+			observedAt = *profile.ObservedAt
 		}
 		if recentRouteObservation(observedAt, now) {
 			otherRouteAvailable = true

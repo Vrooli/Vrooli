@@ -96,7 +96,7 @@ export type Strategy = {
   description: string;
   status: string;
   reason?: string;
-  supported_host_os?: string[];
+  substrates?: string[];
   tiers: string[];
   executable_step_kinds: string[];
   capabilities?: Record<string, Capability>;

@@ -1,6 +1,6 @@
 // This file records an already-sanitized browser lifecycle/action payload on
 // the run that owns the browser capability. It never parses page content and
-// never reads BAS internals.
+// never reads Device Control internals.
 package orchestration
 
 import (
@@ -13,7 +13,7 @@ import (
 )
 
 // RecordBrowserEvidence appends a sanitized run-reported lifecycle/action
-// payload to the originating run. The transcript is not BAS attestation;
+// payload to the originating run. The transcript is not Device Control attestation;
 // callers must not use these counters as trusted billing measurements.
 func (o *Orchestrator) RecordBrowserEvidence(ctx context.Context, runID uuid.UUID, payload eventlog.Payload) error {
 	run, err := o.GetBrowserRun(ctx, runID)

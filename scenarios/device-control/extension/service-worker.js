@@ -133,6 +133,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     shareFromChrome(message).catch(() => ({ error: 'Could not start sharing. Try again.' })).then(sendResponse);
     return true;
   }
+  if (message?.type === 'PENDING_SHARE_TAB') {
+    pendingShareTab(message).then(sendResponse).catch(() => sendResponse({ ok: false }));
+    return true;
+  }
   if (message?.type === 'SELECTED_TAB_STATUS') {
     const sharing = leaseIsLive(active);
     if (sharing) {

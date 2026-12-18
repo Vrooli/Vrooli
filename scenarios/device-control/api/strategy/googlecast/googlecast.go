@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/platform-go/substrate"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/discovery"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
@@ -90,8 +91,8 @@ func (s *Strategy) ID() string { return "google-cast" }
 func (s *Strategy) Describe(context.Context) (strategy.Declaration, error) {
 	return strategy.Declaration{
 		StrategyID: s.ID(), Description: "Google Cast receiver transport", Status: strategy.StatusAvailable,
-		Operations:      []string{"volume-set", "mute"},
-		SupportedHostOS: []string{"linux", "macos", "windows"}, Promotable: false, EvidenceClass: "transport-fixture",
+		Operations: []string{"volume-set", "mute"},
+		Substrates: []string{string(substrate.Native)}, Promotable: false, EvidenceClass: "transport-fixture",
 		ObservationMode: "push", ObservationInterval: s.interval,
 		StateObservation: strategy.StateObservation{Mode: "push", Interval: s.interval},
 		Capabilities: map[string]strategy.Capability{
@@ -342,7 +343,7 @@ func (s *Strategy) ReadState(ctx context.Context) (strategy.DeviceState, error) 
 		if descriptor.Name == "volume" || descriptor.Name == "muted" {
 			reason = "Google Cast volume control type: " + strings.ToLower(strings.TrimSpace(status.VolumeControlType))
 		}
-		state.Properties[descriptor.Name] = strategy.PropertyValue{Value: value, Status: strategy.StatusAvailable, Reason: reason, Transport: s.ID(), SourceTransport: s.ID(), StateDomain: domain, ObservedAt: time.Now().UTC(), Confidence: confidence}
+		state.Properties[descriptor.Name] = strategy.PropertyValue{Value: value, Status: strategy.StatusAvailable, Reason: reason, Transport: s.ID(), SourceTransport: s.ID(), StateDomain: domain, ObservedAt: strategy.TimePtr(time.Now().UTC()), Confidence: confidence}
 	}
 	if len(state.Unavailable) == 0 {
 		state.Unavailable = nil
@@ -361,7 +362,7 @@ func (s *Strategy) ReadSensors(ctx context.Context) ([]strategy.SensorReading, e
 		if property.Status != strategy.StatusAvailable {
 			continue
 		}
-		readings = append(readings, strategy.SensorReading{Name: name, Value: property.Value, ObservedAt: observedAt, StateClass: strategy.StateBearing})
+		readings = append(readings, strategy.SensorReading{Name: name, Value: property.Value, ObservedAt: strategy.TimePtr(observedAt), StateClass: strategy.StateBearing})
 	}
 	return readings, nil
 }

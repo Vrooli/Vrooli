@@ -90,6 +90,12 @@ func (o *Orchestrator) resolveRunConfig(ctx context.Context, req CreateRunReques
 	// Apply inline overrides
 	if req.RoleRef != nil {
 		cfg.RoleRef = strings.TrimSpace(*req.RoleRef)
+	} else if profile == nil && req.ParentRunID == nil {
+		// Only a new top-level run can omit its role. Child contracts and saved
+		// profiles still have to declare their own execution policy.
+		if catalog := o.rolePolicy.Active().Catalog(); catalog != nil {
+			cfg.RoleRef = catalog.DefaultRole
+		}
 	}
 	cfg.PreferredRunner = strings.TrimSpace(req.PreferredRunner)
 	if req.MaxTurns != nil {
@@ -291,9 +297,9 @@ func validateMCPSelection(cfg *domain.RunConfig) error {
 	return nil
 }
 
-// resolveBrowserSessionProfileMode persists the canonical BAS profile mode in
+// resolveBrowserSessionProfileMode persists the canonical Device Control profile mode in
 // the immutable run capability. Later permission resolution returns this
-// stored value and BAS does not infer isolation from request JSON.
+// stored value and Device Control does not infer isolation from request JSON.
 func resolveBrowserSessionProfileMode(capability *browsercapability.Capability) error {
 	if capability == nil {
 		return domain.NewValidationError("features.browserCapability", "browser capability is required")

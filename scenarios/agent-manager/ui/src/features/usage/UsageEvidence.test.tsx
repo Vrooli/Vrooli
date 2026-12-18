@@ -97,7 +97,7 @@ test("too early to say shows counts only, no ratios, and no break-even bar", asy
   assert.equal((await screen.findByTestId("evidence-pill")).textContent, "Not enough data");
   assert.match(screen.getByTestId("evidence-text").textContent ?? "", /Too early to say/);
   assert.ok(screen.getByTestId("break-even-missing"));
-  assert.equal(screen.queryByTestId("break-even"), null);
+  assert.ok(screen.queryByTestId("break-even") === null);
 });
 
 test("no mode run shows its own state and a way to start one", async () => {
@@ -172,7 +172,7 @@ test("an unreachable ledger says it could not load evidence, not that there is n
   measures.usageOutcomes.mockRejectedValue(new Error("the run ledger is unavailable"));
   open();
   assert.ok(await screen.findByRole("alert"));
-  assert.equal(screen.queryByTestId("evidence-conclusion"), null);
+  assert.ok(screen.queryByTestId("evidence-conclusion") === null);
 });
 
 test("the window chart shades a mode inside the window and clips it to the window, leaving the run-out band", async () => {

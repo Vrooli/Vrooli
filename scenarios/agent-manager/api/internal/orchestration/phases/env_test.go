@@ -206,7 +206,7 @@ func TestBrowserGrantEndpoint(t *testing.T) {
 	calls := 0
 	resolve := func(_ context.Context, slug string) (string, error) {
 		calls++
-		if slug != "browser-automation-studio" {
+		if slug != "device-control" {
 			t.Fatal(slug)
 		}
 		return "http://localhost:12345/", nil
@@ -218,7 +218,26 @@ func TestBrowserGrantEndpoint(t *testing.T) {
 	}
 	cfg.Features.BrowserCapability.GrantReceipt = "browser-grant:test"
 	got := browserGrantEnv(id, cfg, resolve)
-	if calls != 1 || got["BAS_BROWSER_API_URL"] != "http://localhost:12345/api/v1" || got["VROOLI_BROWSER_GRANT_RECEIPT"] != "browser-grant:test" {
+	if calls != 1 || got["DEVICE_CONTROL_API_BASE_URL"] != "http://localhost:12345" || got["VROOLI_BROWSER_GRANT_RECEIPT"] != "browser-grant:test" {
 		t.Fatal("incomplete browser environment")
+	}
+}
+
+func TestRunBrowserGrantCannotBeRedirectedByCustomEnvironment(t *testing.T) {
+	cfg := &domain.RunConfig{Features: domain.FeatureFlags{BrowserCapability: &browsercapability.Capability{
+		Enabled: true, GrantReceipt: "browser-grant:test",
+	}}}
+	for _, base := range []string{"", "not-an-origin", "http://example.test/api/v1", "https://user@example.test", "https://example.test?other=1", "http://example.test/#fragment"} {
+		browser := browserGrantEnv(uuid.New(), cfg, func(context.Context, string) (string, error) { return base, nil })
+		env := MergeEnvVars(MergeEnvInput{Custom: map[string]string{
+			BrowserOriginEnv: "https://untrusted.example.test", BrowserGrantEnv: "forged",
+		}, Browser: browser})
+		if env[BrowserOriginEnv] != "" || env[BrowserGrantEnv] != "browser-grant:test" {
+			t.Fatalf("invalid discovery %q let caller supply browser context", base)
+		}
+	}
+	withoutGrant := MergeEnvVars(MergeEnvInput{Custom: map[string]string{BrowserGrantEnv: "forged"}})
+	if _, ok := withoutGrant[BrowserGrantEnv]; ok {
+		t.Fatal("ungranted run inherited a caller's browser receipt")
 	}
 }

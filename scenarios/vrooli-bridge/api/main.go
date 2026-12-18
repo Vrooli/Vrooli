@@ -994,6 +994,7 @@ func main() {
 	interactiveRevokePusher := queueH.NewInteractiveRevokePusher(presenceHub, cpKeypair)
 	interactiveNodeRevoker := func(ctx context.Context, nodeID string) error {
 		var firstErr error
+		desktopLinks.RevokeLogin(nodeID)
 		for _, grant := range interactiveAdmission.RevokeNodeGrants(nodeID) {
 			if err := interactiveRevokePusher.PushInteractiveRevoke(ctx, grant, "node_revoked"); err != nil && firstErr == nil {
 				firstErr = err
@@ -1033,7 +1034,7 @@ func main() {
 			node, err := registrySvc.Get(ctx, nodeID)
 			return err == nil && !node.Revoked() && presenceHub.IsOnline(nodeID)
 		}, logger, interactiveSignalBroker, interactiveRevokePusher),
-		companionH.Module(companionManager),
+		companionH.Module(companionManager, desktopLinks.RevokeLogin),
 		// machines: operator-intent identity and lifecycle. It references Node
 		// lineage rather than copying Registry or live Presence state.
 		machinesH.Module(db, clk, sshSvc, registrySvc, pairingSvc, presenceHub, onboardSvc, logger, interactiveNodeRevoker, desktopLinks),

@@ -110,11 +110,11 @@ Bridge app can remain online while the console is at the login screen.
 | Report | Next local check |
 |---|---|
 | `native_build_required` | Rebuild natively with the Apple SDK and CGO |
-| `no_aqua_session`, `mac_console_inactive` | Sign in to the paired account at the Mac and keep that desktop active |
+| `no_aqua_session`, `mac_console_inactive` | Use [Sign in to Mac](../guides/portal-desktop-owner.md#when-a-screen-locks) on an eligible desktop link or sign in locally |
 | `mac_console_mismatch` | Switch back to the paired Mac account |
 | `mac_console_unverified` | Check that the companion runs as the paired user and retry inspection |
 | `mac_session_unverified` | Check the paired GUI session and restart its companion |
-| `screen_locked` | Unlock the paired desktop locally |
+| `screen_locked` | Use the paired Mac’s Apple Screen Sharing session or unlock locally |
 | `no_display`, `display_size_unsupported` | Connect or wake the main display, or reduce its resolution if its size is unsupported |
 | `screen_recording_required`, `accessibility_required` | Let the Mac owner decide each permission in System Settings for that companion |
 | `vp8_encoder_unavailable` | Verify FFmpeg has libvpx and is on the LaunchAgent path |

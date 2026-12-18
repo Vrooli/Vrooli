@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/placement"
+	"github.com/vrooli/platform-go/substrate"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
@@ -19,7 +19,7 @@ func TestDescribeDeclaresMacOSHostSubstrate(t *testing.T) {
 
 	declaration, err := NewWithUDID("simulator-123").Describe(context.Background())
 	require.NoError(t, err)
-	require.Equal(t, []string{string(placement.MacOSHost)}, declaration.Substrates)
+	require.Equal(t, []string{string(substrate.MacOSHost)}, declaration.Substrates)
 }
 
 func TestNewWithUDIDKeepsResolvedConfiguration(t *testing.T) {

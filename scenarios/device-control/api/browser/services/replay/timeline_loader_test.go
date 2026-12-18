@@ -231,3 +231,24 @@ func TestRetainedConditionExportsWithoutLosingFields(t *testing.T) {
 	assert.False(t, frame.Success)
 	assert.Equal(t, "evaluation failed", frame.Error)
 }
+
+func TestTimelineRejectsMismatchedOrRedirectedEvidence(t *testing.T) {
+	dir := t.TempDir()
+	e := &database.ExecutionIndex{ID: uuid.New(), WorkflowID: uuid.New(), ResultPath: filepath.Join(dir, "result.json")}
+	loader := NewTimelineLoader(timelineLoaderTestRepository{execution: e})
+	require.NoError(t, os.WriteFile(e.ResultPath, []byte("{}"), 0600))
+	wrong := []byte(`{"execution_id":"` + uuid.NewString() + `"}`)
+	full := filepath.Join(dir, "timeline.proto.json")
+	require.NoError(t, os.WriteFile(full, wrong, 0600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "evidence.proto.json"), wrong, 0600))
+	_, err := loader.LoadTimeline(t.Context(), e.ID)
+	require.ErrorContains(t, err, "identity differs")
+	_, err = loader.LoadReplayPackage(t.Context(), e.ID)
+	require.ErrorContains(t, err, "identity differs")
+	require.NoError(t, os.Remove(full))
+	if err := os.Symlink(e.ResultPath, full); err != nil {
+		t.Skip("symlinks unavailable")
+	}
+	_, err = loader.LoadTimelineProto(t.Context(), e.ID)
+	require.ErrorContains(t, err, "regular artifact")
+}

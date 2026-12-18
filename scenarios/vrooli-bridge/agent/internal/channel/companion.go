@@ -24,6 +24,7 @@ import (
 	presenceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/presence/presence_v1connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	bridgeexec "vrooli-bridge/agent/internal/exec"
+	"vrooli-bridge/agent/internal/maclogin"
 	"vrooli-bridge/agent/internal/nodecred"
 )
 
@@ -396,6 +397,13 @@ func (a localCompanionLifecycleAdapter) probe(ctx context.Context, response *com
 			}
 			response.ReasonCode, response.Recovery = ready.Msg.GetReasonCode(), ready.Msg.GetRecovery()
 			response.Version = ready.Msg.GetCompanionVersion()
+			if runtime.GOOS == "darwin" && response.ReasonCode == string(desktopowner.MacConsoleInactive) {
+				account := maclogin.Inspect(probe)
+				response.Recovery = account.Recovery
+				if account.Restriction != 0 {
+					response.ReasonCode = "mac_" + account.Restriction.String()
+				}
+			}
 			if ready.Msg.GetState() == desktopv1.ReadinessState_READINESS_STATE_READY {
 				response.State = companionv1.CompanionState_COMPANION_STATE_READY
 			}

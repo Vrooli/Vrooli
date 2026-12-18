@@ -25,6 +25,8 @@ import {
   type BrowserProvider,
 } from "../api/surfaces";
 import { HostChecks, HostStatus } from "./HostChecks";
+import { DeviceStatus } from "./status/DeviceStatus";
+import { situationFromReport } from "./status/situation";
 import { PairTV } from "./PairTV";
 import { browserUnavailable, connectionName, discoveryTarget, displayLabel } from "./identity";
 import { ChromeSetup } from "./ChromeSetup";
@@ -36,36 +38,14 @@ import { strings } from "../consts/strings";
 import { selectors } from "../consts/selectors";
 import { useOperatorScope } from "../app/operator";
 
-const choices = ["browser", "desktop", "android", "ios", "tv", "emulator"] as const;
+const choices = ["browser", "chrome", "desktop", "android", "ios", "tv", "emulator"] as const;
 export type ConnectionKind = (typeof choices)[number];
 type Step = ConnectionKind | "choose" | "local";
 
 type Open = (id: string) => void;
 
-function BrowserSetup({
-  open,
-  initialProvider,
-  chrome,
-}: {
-  open: Open;
-  initialProvider: BrowserProvider;
-  chrome: boolean;
-}) {
-  const { t } = useTranslation();
-  const [personal, setPersonal] = useState(chrome);
-  return (
-    <div className="stack">
-      <div role="group" aria-label={t(strings.connect.provider)} className="connection-options">
-        <button type="button" aria-pressed={!personal} onClick={() => setPersonal(false)}>
-          {t(strings.chrome.separate)}
-        </button>
-        <button type="button" aria-pressed={personal} onClick={() => setPersonal(true)}>
-          {t(strings.chrome.mine)}
-        </button>
-      </div>
-      {personal ? <ChromeSetup open={open} /> : <NewBrowser open={open} initialProvider={initialProvider} />}
-    </div>
-  );
+function BrowserSetup({ open, initialProvider }: { open: Open; initialProvider: BrowserProvider }) {
+  return <NewBrowser open={open} initialProvider={initialProvider} />;
 }
 
 function NewBrowser({ open, initialProvider }: { open: Open; initialProvider: BrowserProvider }) {
@@ -504,6 +484,7 @@ function DeviceSetup({
     },
     onSettled: () => query.invalidateQueries({ queryKey: surfacesKey }),
   });
+  const situation = choice === "android" ? situationFromReport(probe.data?.report) : null;
   return (
     <div className="stack">
       {choice === "ios" && (
@@ -527,18 +508,20 @@ function DeviceSetup({
       )}
       {!probe.data && <ConnectionArt kind={choice} />}
       {choice === "android" ? (
-        <>
-          <ol className="setup-steps">
-            <li>{t(strings.connect.androidUSB)}</li>
-            <li>{t(strings.connect.androidSteps)}</li>
-            <li>{t(strings.connect.androidApprove)}</li>
-          </ol>
-          <details className="setup-hint">
-            <summary>{t(strings.connect.developerHelp)}</summary>
-            <p>{t(strings.connect.developerSteps)}</p>
-          </details>
-          <small>{t(strings.connect.androidScope)}</small>
-        </>
+        situation ? null : (
+          <>
+            <ol className="setup-steps">
+              <li>{t(strings.connect.androidUSB)}</li>
+              <li>{t(strings.connect.androidSteps)}</li>
+              <li>{t(strings.connect.androidApprove)}</li>
+            </ol>
+            <details className="setup-hint">
+              <summary>{t(strings.connect.developerHelp)}</summary>
+              <p>{t(strings.connect.developerSteps)}</p>
+            </details>
+            <small>{t(strings.connect.androidScope)}</small>
+          </>
+        )
       ) : simulator ? (
         <p>{t(strings.connect.simulatorSteps)}</p>
       ) : (
@@ -554,14 +537,23 @@ function DeviceSetup({
         </>
       )}
       {choice === "android" && <NetworkSetup open={open} />}
-      <button
-        className="primary"
-        data-testid={selectors.pages.reprobe}
-        disabled={probe.isPending}
-        onClick={() => probe.mutate()}
-      >
-        {t(probe.isPending ? strings.common.loading : strings.connect.check)}
-      </button>
+      {choice === "android" && situation ? (
+        <DeviceStatus
+          situation={situation}
+          subject={t(strings.connect.android)}
+          defaultOpen
+          onAction={() => probe.mutate()}
+        />
+      ) : (
+        <button
+          className="primary"
+          data-testid={selectors.pages.reprobe}
+          disabled={probe.isPending}
+          onClick={() => probe.mutate()}
+        >
+          {t(probe.isPending ? strings.common.loading : strings.connect.check)}
+        </button>
+      )}
       <Failure error={probe.error} />
       {probe.data?.devices.map((device) => (
         <button key={device.id} onClick={() => open(device.id)}>
@@ -569,7 +561,7 @@ function DeviceSetup({
           <HostStatus value={device.status} />
         </button>
       ))}
-      {probe.data?.report && <HostChecks report={probe.data.report} />}
+      {probe.data?.report && !situation && <HostChecks report={probe.data.report} />}
     </div>
   );
 }
@@ -588,7 +580,7 @@ export function Connect({
   chrome?: boolean;
 }) {
   const { t } = useTranslation();
-  const [choice, setChoice] = useState<Step>(initial);
+  const [choice, setChoice] = useState<Step>(chrome ? "chrome" : initial);
   const owner = useOperatorScope();
   const query = useQueryClient();
   const navigate = useNavigate();
@@ -632,7 +624,9 @@ export function Connect({
           <CapacityOffers close={close} />
         </div>
       ) : choice === "browser" ? (
-        <BrowserSetup open={open} initialProvider={initialProvider} chrome={chrome} />
+        <BrowserSetup open={open} initialProvider={initialProvider} />
+      ) : choice === "chrome" ? (
+        <ChromeSetup open={open} />
       ) : choice === "emulator" ? (
         <EmulatorSetup open={open} />
       ) : choice === "tv" ? (

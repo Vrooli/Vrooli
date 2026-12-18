@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/placement"
+	"github.com/vrooli/platform-go/substrate"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
@@ -21,17 +21,12 @@ func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
 	if err != nil {
 		return declaration, err
 	}
-	return strategy.WithSubstrates(declaration, string(placement.MacOSHost)), nil
+	return strategy.WithSubstrates(declaration, string(substrate.MacOSHost)), nil
 }
 
 func (a *Adapter) describe(context.Context) (strategy.Declaration, error) {
-	if unsupported, ok := strategy.ResolveHostSupport(a.ID(), "Physical iPhones through iPhone Mirroring and OCR", []string{"darwin"}); ok {
-		unsupported.Promotable = false
-		unsupported.EvidenceClass = "advisory-ocr"
-		return unsupported, nil
-	}
 	next := "Pair iPhone Mirroring on a macOS node and grant Accessibility and Screen Recording permissions."
-	d := strategy.WithSupportedHostOS(strategy.UnavailableDeclaration(a.ID(), "Physical iPhones through iPhone Mirroring and OCR", []strategy.Capability{{Name: strategy.CapInput, Prerequisite: next, NextAction: next}, {Name: strategy.CapScreenshot, Prerequisite: next, NextAction: next}}, next), "darwin")
+	d := strategy.UnavailableDeclaration(a.ID(), "Physical iPhones through iPhone Mirroring and OCR", []strategy.Capability{{Name: strategy.CapInput, Prerequisite: next, NextAction: next}, {Name: strategy.CapScreenshot, Prerequisite: next, NextAction: next}}, next)
 	d.Promotable = false
 	d.EvidenceClass = "advisory-ocr"
 	return d, nil

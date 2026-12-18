@@ -9,6 +9,7 @@ import (
 
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
 
 	"github.com/stretchr/testify/require"
 )
@@ -94,4 +95,49 @@ func TestWorkspaceFrameHubRejectsPublicSubscriberToPrivateDesktop(t *testing.T) 
 	hub.ServeDesktop(w, httptest.NewRequest("GET", "/", nil), &control.DesktopViewer{}, "")
 	require.NotEqual(t, 200, w.Code)
 	require.NotContains(t, w.Body.String(), "private")
+}
+
+func TestStreamCancellationReleasesActiveEncodersBeforeFirstFrame(t *testing.T) {
+	for _, mode := range []string{"jpeg", "h264"} {
+		t.Run(mode, func(t *testing.T) {
+			started, stopped := make(chan struct{}), make(chan struct{})
+			wait := func(ctx context.Context) error {
+				close(started)
+				<-ctx.Done()
+				close(stopped)
+				return ctx.Err()
+			}
+			hub := Viewers{streams: make(map[string]*workspaceFrameCapture),
+				produce: func(ctx context.Context, _ string, _ func(strategy.Frame)) error { return wait(ctx) },
+				produceH264: func(ctx context.Context, _ string, _ func(androidadb.WorkspaceH264Picture) error) error {
+					return wait(ctx)
+				},
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			req := httptest.NewRequest("GET", "/", nil).WithContext(ctx)
+			serve := hub.ServeFrames
+			if mode == "h264" {
+				serve = hub.ServeH264
+			}
+			returned := make(chan struct{})
+			go func() {
+				defer close(returned)
+				serve(httptest.NewRecorder(), req, "phone")
+			}()
+			select {
+			case <-started:
+			case <-time.After(time.Second):
+				t.Fatal("encoder never started")
+			}
+			cancel()
+			for _, done := range []chan struct{}{returned, stopped} {
+				select {
+				case <-done:
+				case <-time.After(time.Second):
+					t.Fatal("viewer cancellation waited for a frame or disconnect")
+				}
+			}
+		})
+	}
 }

@@ -17,6 +17,6 @@ test("FilterPopoverButton signals active criteria, resets every control, and clo
   assert.ok(screen.getByText("Reset filters")); assert.ok(screen.getByText("Sort by"));
   fireEvent.click(screen.getByText("Reset filters"));
   assert.deepEqual(status.mock.calls, [["all"]]); assert.deepEqual(sort.mock.calls, [["newest"]]);
-  fireEvent.keyDown(document, { key: "Escape" }); assert.equal(screen.queryByText("Reset filters"), null);
-  fireEvent.click(trigger); fireEvent.mouseDown(document.body); assert.equal(screen.queryByText("Reset filters"), null);
+  fireEvent.keyDown(document, { key: "Escape" }); assert.ok(screen.queryByText("Reset filters") === null);
+  fireEvent.click(trigger); fireEvent.mouseDown(document.body); assert.ok(screen.queryByText("Reset filters") === null);
 });

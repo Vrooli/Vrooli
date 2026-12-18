@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/hosttools"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
@@ -133,10 +134,10 @@ func (a *Adapter) probeAudioCapture(ctx context.Context) strategy.Capability {
 	if sdk < 29 {
 		return strategy.Capability{Name: strategy.CapRecordingAudio, Status: strategy.StatusUnsupported, Reason: "Android playback capture requires Android 10 (API 29) or newer", ProbeEvidence: "Android SDK " + strconv.Itoa(sdk)}
 	}
-	if _, err := exec.LookPath("ffmpeg"); err != nil {
+	if !hosttools.Available("ffmpeg") {
 		return strategy.Capability{Name: strategy.CapRecordingAudio, Status: strategy.StatusUnavailable, Reason: "host ffmpeg is unavailable for muxing captured playback audio", NextAction: "Provision the governed ffmpeg host capability, then retry."}
 	}
-	if _, err := exec.LookPath("ffprobe"); err != nil {
+	if !hosttools.Available("ffprobe") {
 		return strategy.Capability{Name: strategy.CapRecordingAudio, Status: strategy.StatusUnavailable, Reason: "host ffprobe is unavailable for verifying the muxed audio track", NextAction: "Provision the governed ffprobe host capability, then retry."}
 	}
 	output, err := a.runner.Run(ctx, "adb", a.args("shell", "pm", "path", audioCapturePackage)...)
@@ -336,8 +337,8 @@ func muxPlaybackAudio(ctx context.Context, video, wave []byte, trim time.Duratio
 	if trim < 0 || trim > 40*time.Second {
 		return nil, errors.New("Android audio alignment offset is outside the capture bound")
 	}
-	if _, err := exec.LookPath("ffmpeg"); err != nil {
-		return nil, fmt.Errorf("ffmpeg is required to mux Android playback audio: %w", err)
+	if !hosttools.Available("ffmpeg") {
+		return nil, errors.New("ffmpeg is required to mux Android playback audio: not found in the app's host tools or on PATH")
 	}
 	dir, err := os.MkdirTemp("", "device-control-audio-mux-")
 	if err != nil {
@@ -358,7 +359,7 @@ func muxPlaybackAudio(ctx context.Context, video, wave []byte, trim time.Duratio
 		args = append(args, "-ss", strconv.FormatFloat(trim.Seconds(), 'f', 6, 64))
 	}
 	args = append(args, "-i", audioPath, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", outputPath)
-	command := exec.CommandContext(ctx, "ffmpeg", args...)
+	command := exec.CommandContext(ctx, hosttools.Binary("ffmpeg"), args...)
 	if output, err := command.CombinedOutput(); err != nil {
 		return nil, fmt.Errorf("mux Android playback audio: %w: %s", err, strings.TrimSpace(string(output)))
 	}

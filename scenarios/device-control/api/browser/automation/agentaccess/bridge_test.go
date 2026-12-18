@@ -1544,7 +1544,7 @@ func TestNavigationHistoryFailsClosedForSelectedTab(t *testing.T) {
 func TestTabShareLifetime(t *testing.T) {
 	now := time.Now()
 	e := &entry{openedAt: now.Add(-time.Minute)}
-	if got := tabShareExpiry(e, now); got != now.Add(5*time.Minute) {
+	if got := tabShareExpiry(e, now); got != now.Add(8*time.Hour) {
 		t.Fatalf("manual expiry: %s", got)
 	}
 	e.dedicatedAgentTab = true

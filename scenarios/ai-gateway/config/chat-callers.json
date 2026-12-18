@@ -49,7 +49,7 @@
       "test_helpers.*",
       "*_generated.*"
     ],
-    "contract": "Inventory every production source file in api/cli scope matching any configured regex. Broad gateway-import, CLI-name, and endpoint patterns intentionally surface adapters, policy/configuration, health probes, embeddings, media, and false-positive business endpoints; retain these with infrastructure or the actual observed class rather than silently dropping them. Compare paths, not match counts. New paths must be classified; disappeared paths require deliberate review. This is not semantic completeness for every SDK or dynamically assembled caller.",
+    "contract": "Walk production source roots in the listed public scenario directories. Skip hidden staging directories. Classify every literal match, including Gateway infrastructure and inactive provider wiring. Classification does not establish payment authorization.",
     "pattern_kind": "literal-substring"
   },
   "callers": [
@@ -79,11 +79,6 @@
       "rationale": "Generates chat-adjacent names/query suggestions through resource-ollama locally."
     },
     {
-      "path": "scenarios/agent-inbox/api/integrations/openrouter.go",
-      "class": "in_app",
-      "rationale": "Sends general chat, optional tools, and streaming to OpenRouter using configured credentials; no pinned feature instruction is checked here."
-    },
-    {
       "path": "scenarios/agent-inbox/api/integrations/openrouter_models.go",
       "class": "infrastructure",
       "rationale": "Model discovery through resource-openrouter CLI, not inference."
@@ -99,19 +94,24 @@
       "rationale": "Caches model discovery; not a generation call."
     },
     {
-      "path": "scenarios/agent-manager/api/internal/adapters/capacity/broker.go",
-      "class": "local_only",
-      "rationale": "Uses resource-ollama for capacity recommendation extraction locally."
-    },
-    {
       "path": "scenarios/agent-manager/api/internal/adapters/runner/codecs/ollama.go",
       "class": "infrastructure",
       "rationale": "Model inventory adapter for the local resource; no prompt is submitted."
     },
     {
+      "path": "scenarios/agent-manager/api/internal/conversationsearch/runtime.go",
+      "class": "infrastructure",
+      "rationale": "References the Ollama resource in agent-manager runtime configuration or service wiring."
+    },
+    {
       "path": "scenarios/agent-manager/api/internal/interventions/classifier.go",
       "class": "local_only",
       "rationale": "Intervention classification explicitly selects the LOCAL_ONLY profile for agent signal text."
+    },
+    {
+      "path": "scenarios/agent-manager/api/internal/interventions/probability.go",
+      "class": "infrastructure",
+      "rationale": "Contributes model vocabulary, limits or evidence to run annotations (probability)."
     },
     {
       "path": "scenarios/agent-manager/api/internal/interventions/signal.go",
@@ -124,9 +124,39 @@
       "rationale": "Typed decision taxonomy supporting the LOCAL_ONLY intervention classifier."
     },
     {
+      "path": "scenarios/agent-manager/api/internal/model_eval/adapters.go",
+      "class": "in_app",
+      "rationale": "Runs the route chosen for model evaluation. The batch owner limits admissible routes."
+    },
+    {
+      "path": "scenarios/agent-manager/api/internal/model_eval/batch.go",
+      "class": "local_only",
+      "rationale": "Requests a local-only Gateway profile for run annotation or evaluation."
+    },
+    {
       "path": "scenarios/agent-manager/api/internal/piimask/gateway.go",
       "class": "local_only",
       "rationale": "PII detection explicitly uses LOCAL_ONLY and documents that the text must not leave the host."
+    },
+    {
+      "path": "scenarios/agent-manager/api/internal/runannotations/decision.go",
+      "class": "local_only",
+      "rationale": "Requests a local-only Gateway profile for run annotation or evaluation."
+    },
+    {
+      "path": "scenarios/agent-manager/api/internal/runannotations/decisions.go",
+      "class": "infrastructure",
+      "rationale": "Contributes model vocabulary, limits or evidence to run annotations (decisions)."
+    },
+    {
+      "path": "scenarios/agent-manager/api/internal/runannotations/limits.go",
+      "class": "infrastructure",
+      "rationale": "Contributes model vocabulary, limits or evidence to run annotations (limits)."
+    },
+    {
+      "path": "scenarios/agent-manager/api/internal/runannotations/roles.go",
+      "class": "infrastructure",
+      "rationale": "Contributes model vocabulary, limits or evidence to run annotations (roles)."
     },
     {
       "path": "scenarios/agent-manager/api/internal/structuredresult/gateway_extractor.go",
@@ -152,6 +182,26 @@
       "path": "scenarios/ai-chatbot-manager/cli/domains/chatbots/register.go",
       "class": "in_app",
       "rationale": "Exposes a generic chat model role setting for chatbot configuration, not a bounded feature contract."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/handlers/catalog/connect_handler.go",
+      "class": "infrastructure",
+      "rationale": "Exposes available routes and capabilities (connect handler)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/handlers/catalog/endpoints.go",
+      "class": "infrastructure",
+      "rationale": "Exposes available routes and capabilities (endpoints)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/handlers/catalog/module.go",
+      "class": "infrastructure",
+      "rationale": "Exposes available routes and capabilities (module)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/handlers/conformance/agent_manager_model_eval_executor.go",
+      "class": "infrastructure",
+      "rationale": "Qualifies the Gateway model and route contracts (agent manager model eval executor)."
     },
     {
       "path": "scenarios/ai-gateway/api/handlers/conformance/connect_handler.go",
@@ -192,6 +242,11 @@
       "path": "scenarios/ai-gateway/api/handlers/inference/connect_handler.go",
       "class": "infrastructure",
       "rationale": "Gateway API/CLI, provider, policy, or shared transport implementation; not a scenario prompt owner."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/handlers/inference/embedding_run_policy.go",
+      "class": "infrastructure",
+      "rationale": "Implements admission, execution or evidence for inference requests (embedding run policy)."
     },
     {
       "path": "scenarios/ai-gateway/api/handlers/inference/endpoints.go",
@@ -244,6 +299,11 @@
       "rationale": "Gateway API/CLI, provider, policy, or shared transport implementation; not a scenario prompt owner."
     },
     {
+      "path": "scenarios/ai-gateway/api/internal/conformance/model_registry_evidence.go",
+      "class": "infrastructure",
+      "rationale": "Qualifies the Gateway model and route contracts (model registry evidence)."
+    },
+    {
       "path": "scenarios/ai-gateway/api/internal/conformance/policy.go",
       "class": "infrastructure",
       "rationale": "Gateway API/CLI, provider, policy, or shared transport implementation; not a scenario prompt owner."
@@ -254,9 +314,44 @@
       "rationale": "Gateway API/CLI, provider, policy, or shared transport implementation; not a scenario prompt owner."
     },
     {
+      "path": "scenarios/ai-gateway/api/internal/conformance/scanner_embedding.go",
+      "class": "infrastructure",
+      "rationale": "Qualifies the Gateway model and route contracts (scanner embedding)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/conformance/scanner_reporting.go",
+      "class": "infrastructure",
+      "rationale": "Qualifies the Gateway model and route contracts (scanner reporting)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/conformance/scanner_role_reachability.go",
+      "class": "infrastructure",
+      "rationale": "Qualifies the Gateway model and route contracts (scanner role reachability)."
+    },
+    {
       "path": "scenarios/ai-gateway/api/internal/gateway/service.go",
       "class": "infrastructure",
       "rationale": "Gateway API/CLI, provider, policy, or shared transport implementation; not a scenario prompt owner."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/gatewaycatalog/catalog.go",
+      "class": "infrastructure",
+      "rationale": "Resolves the published provider catalog (catalog)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/gatewaycatalog/reference.go",
+      "class": "infrastructure",
+      "rationale": "Resolves the published provider catalog (reference)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/inference/authorize.go",
+      "class": "infrastructure",
+      "rationale": "Implements admission, execution or evidence for inference requests (authorize)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/inference/candidate_order.go",
+      "class": "infrastructure",
+      "rationale": "Implements admission, execution or evidence for inference requests (candidate order)."
     },
     {
       "path": "scenarios/ai-gateway/api/internal/inference/coordinates.go",
@@ -274,19 +369,54 @@
       "rationale": "Gateway API/CLI, provider, policy, or shared transport implementation; not a scenario prompt owner."
     },
     {
+      "path": "scenarios/ai-gateway/api/internal/inference/decode.go",
+      "class": "infrastructure",
+      "rationale": "Implements admission, execution or evidence for inference requests (decode)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/inference/embed.go",
+      "class": "infrastructure",
+      "rationale": "Implements admission, execution or evidence for inference requests (embed)."
+    },
+    {
       "path": "scenarios/ai-gateway/api/internal/inference/repository.go",
       "class": "infrastructure",
       "rationale": "Gateway API/CLI, provider, policy, or shared transport implementation; not a scenario prompt owner."
     },
     {
-      "path": "scenarios/ai-gateway/api/internal/inference/resource_repository.go",
+      "path": "scenarios/ai-gateway/api/internal/inference/residency.go",
       "class": "infrastructure",
-      "rationale": "Gateway API/CLI, provider, policy, or shared transport implementation; not a scenario prompt owner."
+      "rationale": "Implements admission, execution or evidence for inference requests (residency)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/inference/route_events.go",
+      "class": "infrastructure",
+      "rationale": "Implements admission, execution or evidence for inference requests (route events)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/inference/run.go",
+      "class": "infrastructure",
+      "rationale": "Implements admission, execution or evidence for inference requests (run)."
     },
     {
       "path": "scenarios/ai-gateway/api/internal/inference/service.go",
       "class": "infrastructure",
       "rationale": "Gateway API/CLI, provider, policy, or shared transport implementation; not a scenario prompt owner."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/inference/service_response.go",
+      "class": "infrastructure",
+      "rationale": "Implements admission, execution or evidence for inference requests (service response)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/inference/shadow_decision.go",
+      "class": "infrastructure",
+      "rationale": "Implements admission, execution or evidence for inference requests (shadow decision)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/inference/spend.go",
+      "class": "infrastructure",
+      "rationale": "Implements admission, execution or evidence for inference requests (spend)."
     },
     {
       "path": "scenarios/ai-gateway/api/internal/modules/registry.go",
@@ -297,6 +427,16 @@
       "path": "scenarios/ai-gateway/api/internal/providers/adapter.go",
       "class": "infrastructure",
       "rationale": "Gateway API/CLI, provider, policy, or shared transport implementation; not a scenario prompt owner."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/providers/adapter_execution.go",
+      "class": "infrastructure",
+      "rationale": "Implements shared provider dispatch and telemetry (adapter execution)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/providers/adapter_inventory.go",
+      "class": "infrastructure",
+      "rationale": "Implements shared provider dispatch and telemetry (adapter inventory)."
     },
     {
       "path": "scenarios/ai-gateway/api/internal/providers/door.go",
@@ -314,9 +454,39 @@
       "rationale": "Gateway metered provider adapter calls LPBS inference as shared transport plumbing."
     },
     {
+      "path": "scenarios/ai-gateway/api/internal/providers/telemetry_proto.go",
+      "class": "infrastructure",
+      "rationale": "Implements shared provider dispatch and telemetry (telemetry proto)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/requestvocab/vocabulary.go",
+      "class": "infrastructure",
+      "rationale": "Validates the supported request vocabulary (vocabulary)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/rolecatalog/catalog.go",
+      "class": "infrastructure",
+      "rationale": "Defines available roles and their candidates (catalog)."
+    },
+    {
       "path": "scenarios/ai-gateway/api/internal/routing/capacity.go",
       "class": "infrastructure",
       "rationale": "Gateway API/CLI, provider, policy, or shared transport implementation; not a scenario prompt owner."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/routing/evidence.go",
+      "class": "infrastructure",
+      "rationale": "Implements route planning, policy and execution (evidence)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/routing/execute.go",
+      "class": "infrastructure",
+      "rationale": "Implements route planning, policy and execution (execute)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/routing/execution_flow.go",
+      "class": "infrastructure",
+      "rationale": "Implements route planning, policy and execution (execution flow)."
     },
     {
       "path": "scenarios/ai-gateway/api/internal/routing/flow/transition.go",
@@ -344,9 +514,19 @@
       "rationale": "Gateway API/CLI, provider, policy, or shared transport implementation; not a scenario prompt owner."
     },
     {
-      "path": "scenarios/ai-gateway/api/internal/routing/private_stream.go",
+      "path": "scenarios/ai-gateway/api/internal/routing/plan.go",
       "class": "infrastructure",
-      "rationale": "Gateway private provider streaming adapter; it carries routed requests and does not own scenario prompts."
+      "rationale": "Implements route planning, policy and execution (plan)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/routing/private_stream_executor.go",
+      "class": "infrastructure",
+      "rationale": "Implements route planning, policy and execution (private stream executor)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/routing/profile.go",
+      "class": "infrastructure",
+      "rationale": "Implements route planning, policy and execution (profile)."
     },
     {
       "path": "scenarios/ai-gateway/api/internal/routing/repository.go",
@@ -357,6 +537,16 @@
       "path": "scenarios/ai-gateway/api/internal/routing/service.go",
       "class": "infrastructure",
       "rationale": "Gateway API/CLI, provider, policy, or shared transport implementation; not a scenario prompt owner."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/internal/routing/util.go",
+      "class": "infrastructure",
+      "rationale": "Implements route planning, policy and execution (util)."
+    },
+    {
+      "path": "scenarios/ai-gateway/api/main.go",
+      "class": "infrastructure",
+      "rationale": "Mounts the Gateway services and provider adapters (main)."
     },
     {
       "path": "scenarios/ai-gateway/cli/domains/conformance/handlers.go",
@@ -394,6 +584,11 @@
       "rationale": "Gateway API/CLI, provider, policy, or shared transport implementation; not a scenario prompt owner."
     },
     {
+      "path": "scenarios/ai-gateway/cli/domains/measures/register.go",
+      "class": "infrastructure",
+      "rationale": "Operates route evidence and replay commands at the Gateway boundary (register)."
+    },
+    {
       "path": "scenarios/ai-gateway/cli/domains/routing/handlers.go",
       "class": "infrastructure",
       "rationale": "Gateway CLI client wrapper for the shared routing endpoint."
@@ -404,14 +599,29 @@
       "rationale": "Gateway API/CLI, provider, policy, or shared transport implementation; not a scenario prompt owner."
     },
     {
+      "path": "scenarios/ai-gateway/cli/domains/routing/replay.go",
+      "class": "infrastructure",
+      "rationale": "Operates route evidence and replay commands at the Gateway boundary (replay)."
+    },
+    {
+      "path": "scenarios/ai-gateway/cli/domains/routing/replay_cases.go",
+      "class": "infrastructure",
+      "rationale": "Operates route evidence and replay commands at the Gateway boundary (replay cases)."
+    },
+    {
+      "path": "scenarios/ai-gateway/cli/domains/routing/replay_handler.go",
+      "class": "infrastructure",
+      "rationale": "Operates route evidence and replay commands at the Gateway boundary (replay handler)."
+    },
+    {
       "path": "scenarios/algorithm-library/api/ai_suggestions.go",
       "class": "local_only",
       "rationale": "Suggestion generation calls resource-ollama gateway locally."
     },
     {
-      "path": "scenarios/api-library/api/main.go",
-      "class": "local_only",
-      "rationale": "Semantic embeddings call resource-ollama gateway embed locally."
+      "path": "scenarios/api-library/api/search.go",
+      "class": "infrastructure",
+      "rationale": "References the Ollama resource in api-library search configuration or service wiring."
     },
     {
       "path": "scenarios/asset-studio/api/internal/studio/dispatcher.go",
@@ -419,9 +629,34 @@
       "rationale": "Submits bounded media operations and tracks Gateway execution receipts; R24 treats image/media generation as bounded on operation/output limits, without a pinned text instruction."
     },
     {
+      "path": "scenarios/audio-tools/api/integrations/lpbs/clients/stt_client.go",
+      "class": "in_app",
+      "rationale": "Calls an authenticated LPBS speech batch endpoint. It does not invoke an independently published text instruction."
+    },
+    {
       "path": "scenarios/audio-tools/api/integrations/lpbs/clients/summarize_client.go",
       "class": "bounded_feature",
       "rationale": "Calls the declared audio-tools.summarize feature endpoint; the scenario publishes a pinned instruction digest and the request is constrained to one turn and declared caps/schema."
+    },
+    {
+      "path": "scenarios/audio-tools/api/integrations/lpbs/clients/tts_client.go",
+      "class": "in_app",
+      "rationale": "Calls an authenticated LPBS speech batch endpoint. It does not invoke an independently published text instruction."
+    },
+    {
+      "path": "scenarios/audio-tools/api/internal/ai/sttchain/provider_rumble_vllm.go",
+      "class": "in_app",
+      "rationale": "Runs speech recognition using the configured Rumble vLLM compatible endpoint."
+    },
+    {
+      "path": "scenarios/audio-tools/api/internal/ai/summarizechain/gateway_runner.go",
+      "class": "local_only",
+      "rationale": "Requests a local-only Gateway profile for summary generation."
+    },
+    {
+      "path": "scenarios/audio-tools/api/internal/bootstrap/speech_subsystem.go",
+      "class": "infrastructure",
+      "rationale": "References the Ollama resource in audio-tools speech subsystem configuration or service wiring."
     },
     {
       "path": "scenarios/audio-tools/api/internal/byok/openrouter.go",
@@ -434,9 +669,19 @@
       "rationale": "Checks provider/model availability; no inference request is made."
     },
     {
+      "path": "scenarios/audio-tools/api/internal/modelcatalog/footprint.go",
+      "class": "infrastructure",
+      "rationale": "References the Ollama resource in audio-tools footprint configuration or service wiring."
+    },
+    {
       "path": "scenarios/audio-tools/api/internal/summarize/doc.go",
       "class": "infrastructure",
       "rationale": "Package documentation about provider routing, not an inference call."
+    },
+    {
+      "path": "scenarios/audio-tools/api/internal/summarize/evaluation.go",
+      "class": "infrastructure",
+      "rationale": "References the Ollama resource in audio-tools evaluation configuration or service wiring."
     },
     {
       "path": "scenarios/audio-tools/api/internal/summarize/model_policy.go",
@@ -444,14 +689,19 @@
       "rationale": "Resolves and selects summarize model policy; not the generation call."
     },
     {
+      "path": "scenarios/audio-tools/api/internal/summarize/role_catalog.go",
+      "class": "infrastructure",
+      "rationale": "Describes or evaluates summary roles (role catalog)."
+    },
+    {
+      "path": "scenarios/audio-tools/api/internal/summarize/summarization_service.go",
+      "class": "infrastructure",
+      "rationale": "References the Ollama resource in audio-tools summarization service configuration or service wiring."
+    },
+    {
       "path": "scenarios/audio-tools/api/internal/summarize/summarizer.go",
       "class": "local_only",
       "rationale": "Text-to-speech summarization calls resource-ollama gateway chat locally."
-    },
-    {
-      "path": "scenarios/graphics-studio/api/internal/vector/authoring/gateway.go",
-      "class": "in_app",
-      "rationale": "Sends an operator-authored generator prompt through a generic gateway role; no feature digest/purpose check is present in this caller."
     },
     {
       "path": "scenarios/bedtime-story-generator/api/main.go",
@@ -474,39 +724,9 @@
       "rationale": "Composes the scenario's local Ollama and configured OpenRouter provider chain; this file selects sources but is not itself a single use class."
     },
     {
-      "path": "scenarios/browser-automation-studio/api/config/config.go",
-      "class": "infrastructure",
-      "rationale": "Declares role and provider settings for a chain that supports local, BYOK, and LPBS sources; configuration alone does not classify an invocation."
-    },
-    {
-      "path": "scenarios/browser-automation-studio/api/main.go",
-      "class": "infrastructure",
-      "rationale": "The matched inference URL is a desktop monetization conformance probe that deliberately checks refusal behavior, not normal feature inference."
-    },
-    {
-      "path": "scenarios/browser-automation-studio/api/services/ai/chain.go",
-      "class": "in_app",
-      "rationale": "General browser-automation AI provider chain can route requests through LPBS credits without a published feature contract; local and BYOK remain separate source choices."
-    },
-    {
-      "path": "scenarios/browser-automation-studio/api/services/ai/client.go",
-      "class": "in_app",
-      "rationale": "General browser automation inference can use LPBS credits without a published feature contract; local/BYOK sources remain selectable."
-    },
-    {
-      "path": "scenarios/browser-automation-studio/api/services/ai/provider.go",
-      "class": "in_app",
-      "rationale": "General browser automation inference can use LPBS credits without a published feature contract; local/BYOK sources remain selectable."
-    },
-    {
-      "path": "scenarios/browser-automation-studio/api/services/ai/provider_dev.go",
-      "class": "infrastructure",
-      "rationale": "Development provider helper, not the production hosted caller."
-    },
-    {
-      "path": "scenarios/browser-automation-studio/api/services/ai/rolemodel.go",
-      "class": "infrastructure",
-      "rationale": "Resolves the default model role for the provider chain; the role setting is not a bounded purpose contract."
+      "path": "scenarios/code-facts/api/internal/gateway/embeddings.go",
+      "class": "local_only",
+      "rationale": "Requests a local-only Gateway profile for source embeddings."
     },
     {
       "path": "scenarios/device-control/api/internal/flows/agent_planner.go",
@@ -514,9 +734,39 @@
       "rationale": "Request-driven device planning/resolution through generic inference with no published feature digest."
     },
     {
+      "path": "scenarios/device-control/api/internal/flows/inference_routing.go",
+      "class": "infrastructure",
+      "rationale": "Restricts how the device planner selects a local or remote inference route."
+    },
+    {
       "path": "scenarios/device-control/api/internal/flows/resolution.go",
       "class": "in_app",
       "rationale": "Generated inference client supports the scenario's request-driven visual resolution; no pinned feature contract is asserted by this path."
+    },
+    {
+      "path": "scenarios/device-control/api/internal/flows/semantic_calibration.go",
+      "class": "infrastructure",
+      "rationale": "Calibrates grounded semantic decisions (semantic calibration)."
+    },
+    {
+      "path": "scenarios/device-control/api/internal/flows/semantic_options.go",
+      "class": "local_only",
+      "rationale": "Requests a local-only Gateway profile for semantic matching."
+    },
+    {
+      "path": "scenarios/device-control/api/browser/handlers/ai/analysis_model.go",
+      "class": "in_app",
+      "rationale": "Explains a reviewed diagnostic summary with local inference or a separately capped credit operation."
+    },
+    {
+      "path": "scenarios/device-control/api/browser/handlers/ai/gateway_client.go",
+      "class": "in_app",
+      "rationale": "Browser analysis selects local inference by default. An online request needs explicit source consent and caller credentials."
+    },
+    {
+      "path": "scenarios/device-control/api/browser/handlers/ai/route.go",
+      "class": "infrastructure",
+      "rationale": "Binds browser consent and the verified account to the selected Gateway profile."
     },
     {
       "path": "scenarios/device-studio/api/internal/library/generated_intake.go",
@@ -564,9 +814,39 @@
       "rationale": "Generation calls resource-ollama gateway locally."
     },
     {
-      "path": "scenarios/image-tools/api/internal/ai/ai_gateway.go",
+      "path": "scenarios/git-control-tower/api/release_desk_program.go",
+      "class": "infrastructure",
+      "rationale": "References the Gateway contract in release-desk orchestration (release desk program)."
+    },
+    {
+      "path": "scenarios/graphics-studio/api/internal/vector/authoring/gateway.go",
+      "class": "in_app",
+      "rationale": "Sends an operator-authored generator prompt through a generic gateway role; no feature digest/purpose check is present in this caller."
+    },
+    {
+      "path": "scenarios/image-tools/api/internal/aigateway/age_judge.go",
+      "class": "in_app",
+      "rationale": "Evaluates image safety with the selected second-opinion profile and configured vision endpoint."
+    },
+    {
+      "path": "scenarios/image-tools/api/internal/aigateway/gateway.go",
       "class": "bounded_feature",
       "rationale": "Uses Gateway media generation with operation/output bounds and dedicated execution accounting; R24 does not require a pinned text instruction for image generation."
+    },
+    {
+      "path": "scenarios/image-tools/api/internal/aigateway/vision.go",
+      "class": "in_app",
+      "rationale": "Routes image analysis through a local or explicitly enabled remote vision model."
+    },
+    {
+      "path": "scenarios/image-tools/api/internal/quality/job.go",
+      "class": "infrastructure",
+      "rationale": "References the Ollama resource in image-tools job configuration or service wiring."
+    },
+    {
+      "path": "scenarios/image-tools/api/internal/quality/judge.go",
+      "class": "in_app",
+      "rationale": "Routes image analysis through a local or explicitly enabled remote vision model."
     },
     {
       "path": "scenarios/knowledge-observatory/api/internal/adapters/embedder/ollama.go",
@@ -584,6 +864,16 @@
       "rationale": "Mounts LPBS feature and generic AI door endpoints; shared transport, not a scenario prompt owner."
     },
     {
+      "path": "scenarios/landing-page-business-suite/api/hosted_speech_batch.go",
+      "class": "infrastructure",
+      "rationale": "Mediates hosted requests at the billing and execution boundary (hosted speech batch)."
+    },
+    {
+      "path": "scenarios/landing-page-business-suite/api/internal/aidoor/batch.go",
+      "class": "infrastructure",
+      "rationale": "Mediates hosted requests at the billing and execution boundary (batch)."
+    },
+    {
       "path": "scenarios/landing-page-business-suite/api/internal/aidoor/door.go",
       "class": "infrastructure",
       "rationale": "Dispatches generic and declared-feature requests through the shared door contract."
@@ -592,6 +882,11 @@
       "path": "scenarios/landing-page-business-suite/api/internal/aidoor/feature.go",
       "class": "infrastructure",
       "rationale": "Validates/dispatches feature IDs against the gateway registry; LPBS transports scenario instructions but does not author them."
+    },
+    {
+      "path": "scenarios/landing-page-business-suite/api/internal/aidoor/gateway_run.go",
+      "class": "infrastructure",
+      "rationale": "Mediates hosted requests at the billing and execution boundary (gateway run)."
     },
     {
       "path": "scenarios/landing-page-business-suite/api/internal/intelligence/metered_inference_contracts.go",
@@ -634,9 +929,24 @@
       "rationale": "Provider selection/availability support; not an inference call itself."
     },
     {
-      "path": "scenarios/notes/api/semantic_search.go",
+      "path": "scenarios/notification-hub/api/internal/hub/gateway_embedder.go",
       "class": "local_only",
-      "rationale": "Semantic embeddings use resource-ollama locally."
+      "rationale": "Requests a local-only Gateway profile for notification embeddings."
+    },
+    {
+      "path": "scenarios/nutrition-planner/api/handlers/capture/module.go",
+      "class": "infrastructure",
+      "rationale": "Wires the inference client for capture assistance (module)."
+    },
+    {
+      "path": "scenarios/nutrition-planner/api/internal/assistance/gateway.go",
+      "class": "local_only",
+      "rationale": "Requests a local-only Gateway profile for capture assistance."
+    },
+    {
+      "path": "scenarios/portal/api/internal/completion/gateway.go",
+      "class": "in_app",
+      "rationale": "Routes completion requests to the selected local or hosted chat model."
     },
     {
       "path": "scenarios/portal/api/internal/completion/service.go",
@@ -684,24 +994,34 @@
       "rationale": "Vector policy/metadata support, not model inference."
     },
     {
-      "path": "scenarios/prompt-manager/api/internal/testing/client.go",
-      "class": "local_only",
-      "rationale": "Skill test generation uses resource-ollama locally."
-    },
-    {
-      "path": "scenarios/prompt-manager/api/internal/testing/models.go",
-      "class": "infrastructure",
-      "rationale": "Defines local model response data types only."
-    },
-    {
       "path": "scenarios/prompt-manager/api/main.go",
       "class": "infrastructure",
       "rationale": "Configures the local testing executable; no request is issued here."
     },
     {
-      "path": "scenarios/prose-studio/api/internal/prose/service.go",
+      "path": "scenarios/prose-studio/api/internal/models/roles.go",
+      "class": "infrastructure",
+      "rationale": "Supplies model choices or composes generation requests (roles)."
+    },
+    {
+      "path": "scenarios/prose-studio/api/internal/prose/assembly.go",
+      "class": "local_only",
+      "rationale": "Requests a local-only Gateway profile for draft context retrieval."
+    },
+    {
+      "path": "scenarios/prose-studio/api/internal/prose/compose.go",
+      "class": "infrastructure",
+      "rationale": "Supplies model choices or composes generation requests (compose)."
+    },
+    {
+      "path": "scenarios/prose-studio/api/internal/prose/gateway.go",
       "class": "in_app",
-      "rationale": "Calls generic AI Gateway generation/embedding for caller-supplied prose tasks; locality is configurable/local-first, not a pinned feature contract."
+      "rationale": "Dispatches drafting and embedding requests through an explicitly selected Gateway profile."
+    },
+    {
+      "path": "scenarios/prose-studio/api/internal/prose/generation.go",
+      "class": "local_only",
+      "rationale": "Requests a local-only Gateway profile for draft context retrieval."
     },
     {
       "path": "scenarios/react-component-library/api/handlers/sketch/inference.go",
@@ -709,9 +1029,19 @@
       "rationale": "Scenario-owned generation/design inference through a generic role without a pinned feature digest."
     },
     {
+      "path": "scenarios/react-component-library/api/handlers/workspaces/assist.go",
+      "class": "in_app",
+      "rationale": "Starts an assistance operation within the component workspace using an idempotency key."
+    },
+    {
       "path": "scenarios/react-component-library/api/internal/designinference/service.go",
       "class": "in_app",
       "rationale": "Sends design-proposal inference through the generic gateway with caller-provided role/instruction/schema; no published feature digest is checked."
+    },
+    {
+      "path": "scenarios/react-component-library/api/internal/search/answer.go",
+      "class": "local_only",
+      "rationale": "Requests a local-only Gateway profile for library answers."
     },
     {
       "path": "scenarios/scenario-auditor/api/agent_manager.go",
@@ -724,14 +1054,34 @@
       "rationale": "Dependency analysis embeddings use resource-ollama locally."
     },
     {
-      "path": "scenarios/search-hub/api/internal/ollama/gateway.go",
+      "path": "scenarios/search-hub/api/internal/aigateway/embedding.go",
       "class": "local_only",
-      "rationale": "Search query generation uses resource-ollama locally."
+      "rationale": "Requests a local-only Gateway profile for search embedding."
     },
     {
-      "path": "scenarios/search-hub/api/internal/routing/reranker_ollama.go",
+      "path": "scenarios/search-hub/api/internal/aigateway/text.go",
       "class": "local_only",
-      "rationale": "Search reranking uses resource-ollama locally."
+      "rationale": "Requests a local-only Gateway profile for search text."
+    },
+    {
+      "path": "scenarios/search-hub/api/internal/corpusgen/gateway_route_owner.go",
+      "class": "infrastructure",
+      "rationale": "Supplies search route policy or ranker wiring (gateway route owner)."
+    },
+    {
+      "path": "scenarios/search-hub/api/internal/experimentarms/trusted_ollama_encoder.go",
+      "class": "infrastructure",
+      "rationale": "References the Ollama resource in search-hub trusted ollama encoder configuration or service wiring."
+    },
+    {
+      "path": "scenarios/search-hub/api/internal/routing/reranker_gateway.go",
+      "class": "infrastructure",
+      "rationale": "Supplies search route policy or ranker wiring (reranker gateway)."
+    },
+    {
+      "path": "scenarios/search-hub/api/main.go",
+      "class": "infrastructure",
+      "rationale": "References the Ollama resource in search-hub main configuration or service wiring."
     },
     {
       "path": "scenarios/security-health/api/internal/dependencies/aisearch/embedder.go",
@@ -749,14 +1099,34 @@
       "rationale": "Scenario-owned classification/embedding uses LOCAL_FIRST, which does not prove LOCAL_ONLY; no pinned feature contract is present."
     },
     {
+      "path": "scenarios/source-ledger/api/internal/classification/gateway.go",
+      "class": "local_only",
+      "rationale": "Requests a local-only Gateway profile for source classification."
+    },
+    {
       "path": "scenarios/source-ledger/api/internal/inference/client.go",
       "class": "in_app",
       "rationale": "Scenario-owned classification/summary/embedding calls use LOCAL_FIRST; no feature digest or strict LOCAL_ONLY profile is enforced at this client."
     },
     {
+      "path": "scenarios/source-ledger/api/internal/inference/file_embedder.go",
+      "class": "infrastructure",
+      "rationale": "Connects the embedding contract to the file index (file embedder)."
+    },
+    {
+      "path": "scenarios/source-ledger/api/internal/vector/trusted_ollama_recipe.go",
+      "class": "infrastructure",
+      "rationale": "References the Ollama resource in source-ledger trusted ollama recipe configuration or service wiring."
+    },
+    {
       "path": "scenarios/source-ledger/api/main.go",
       "class": "in_app",
       "rationale": "Scenario-owned classification/embedding uses LOCAL_FIRST, which does not prove LOCAL_ONLY; no pinned feature contract is present."
+    },
+    {
+      "path": "scenarios/storage-manager/api/internal/providers/ollama_inventory.go",
+      "class": "infrastructure",
+      "rationale": "References the Ollama resource in storage-manager ollama inventory configuration or service wiring."
     },
     {
       "path": "scenarios/stream-of-consciousness-analyzer/api/config.go",
@@ -799,6 +1169,26 @@
       "rationale": "Resource status/readiness only; no prompt is sent."
     },
     {
+      "path": "scenarios/treasury/api/internal/rail/mpp/adapter.go",
+      "class": "infrastructure",
+      "rationale": "Describes a payment service endpoint for the MPP rail. It does not submit application chat."
+    },
+    {
+      "path": "scenarios/treasury/cli/domains/catalog/tempo.go",
+      "class": "infrastructure",
+      "rationale": "Describes a payment service endpoint for the MPP rail. It does not submit application chat."
+    },
+    {
+      "path": "scenarios/ui-health/api/internal/uiruntime/runtime.go",
+      "class": "infrastructure",
+      "rationale": "Constructs the Gateway client for local visual checks (runtime)."
+    },
+    {
+      "path": "scenarios/ui-health/api/internal/uiruntime/vision.go",
+      "class": "local_only",
+      "rationale": "Requests a local-only Gateway profile for visual assessment."
+    },
+    {
       "path": "scenarios/vrooli-autoheal/api/internal/checks/registry_autoheal.go",
       "class": "infrastructure",
       "rationale": "Resource name in host check registry, not an inference invocation."
@@ -809,24 +1199,19 @@
       "rationale": "Resource configuration defaults, not an inference invocation."
     },
     {
+      "path": "scenarios/vrooli-mail/api/internal/mailbox/semantic_gateway.go",
+      "class": "local_only",
+      "rationale": "Requests a local-only Gateway profile for mailbox embeddings."
+    },
+    {
       "path": "scenarios/web-console/api/internal/ai/gateway.go",
       "class": "in_app",
       "rationale": "Provider chain includes a hosted credits source for shell-command generation, alongside local and own-key sources; the hosted call has no pinned feature contract in this path."
     },
     {
-      "path": "scenarios/web-console/api/internal/ai/provider.go",
-      "class": "in_app",
-      "rationale": "Contains local Ollama, own-key OpenRouter, and metered gateway providers; for hosted credits the shell-command request is unpinned and therefore in_app."
-    },
-    {
-      "path": "scenarios/web-search/api/internal/livesearch/synthesis.go",
-      "class": "local_only",
-      "rationale": "Live-search synthesis uses resource-ollama locally."
-    },
-    {
-      "path": "scenarios/web-search/api/internal/research/synthesizer.go",
-      "class": "local_only",
-      "rationale": "Research synthesis uses resource-ollama locally."
+      "path": "scenarios/web-search/api/internal/synthesisruntime/runtime.go",
+      "class": "infrastructure",
+      "rationale": "References the Ollama resource in web-search runtime configuration or service wiring."
     }
   ],
   "known_gaps": [

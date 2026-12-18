@@ -67,6 +67,7 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
     setError(undefined);
   }
   const turn = useRef<Turn>();
+  const queued = useRef<Input[]>([]);
   const epoch = useRef(0);
   const pending = useRef<Operation>();
   const gate = useRef(viewer.canSend);
@@ -84,6 +85,7 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
     turn.current?.commands.close();
     turn.current = undefined;
     pending.current = undefined;
+    queued.current = [];
     setMine(false);
     setAck(undefined);
     setRoutes({});
@@ -215,8 +217,51 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
     refresh();
   }
 
+  function prepareInput(input: Input): Input | undefined {
+    if (!gate.current()) {
+      setError(t(strings.live.inputPaused));
+      return undefined;
+    }
+    if (surface.capabilities.includes("frame-revision")) {
+      const source = painted.current?.revision;
+      if (!source) return undefined;
+      input = { ...input, expected_input_source: source };
+    }
+    if (surface.kind === "desktop" && (input.type === "tap" || input.type === "key")) {
+      const frame = painted.current;
+      if (
+        !frame?.revision ||
+        (input.type === "tap" && (input.width !== frame.size.width || input.height !== frame.size.height))
+      ) {
+        setError(t(strings.live.inputPaused));
+        return undefined;
+      }
+      input = { ...input, frame_revision: frame.revision };
+    }
+    // A pinned route may disappear while the operator is in control.
+    // Do not silently send the action over a different connection.
+    if (
+      input.type === "key" ||
+      input.type === "text" ||
+      input.type === "media" ||
+      input.type === "property"
+    ) {
+      const group = input.type === "key" || input.type === "text" ? "input" : input.type;
+      const selected = routes[group];
+      if (selected) {
+        if (!available?.[group]?.includes(selected)) {
+          setError(t(strings.routing.lost));
+          return undefined;
+        }
+        input = { ...input, transport: selected };
+      }
+    }
+    return input;
+  }
+
   function attach(receipt: Claim) {
     if (!valid(receipt)) {
+      queued.current = [];
       if (receipt.lease_id)
         void release(id, receipt.lease_id)
           .catch(() => undefined)
@@ -266,6 +311,7 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
     // Attach the verified turn while visible. Its fresh stream must paint a
     // matching revision before command delivery is allowed.
     if (document.hidden || (!gate.current() && surface.kind !== "desktop")) {
+      queued.current = [];
       void release(id, token)
         .catch(() => undefined)
         .finally(refresh);
@@ -277,6 +323,16 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
     setMine(true);
     setAck(undefined);
     void query.invalidateQueries({ queryKey: surfacesKey });
+    const pendingInputs = queued.current.splice(0);
+    for (const queuedInput of pendingInputs) {
+      if (turn.current !== held) break;
+      const prepared = prepareInput(queuedInput);
+      if (!prepared) continue;
+      if (!held.commands.push(prepared)) {
+        lose(t(strings.live.queueFull));
+        break;
+      }
+    }
   }
 
   function begin(action: Operation, run: (request: number) => Promise<void>) {
@@ -287,6 +343,7 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
     setError(undefined);
     void run(request)
       .catch((reason: unknown) => {
+        if (action === "acquire") queued.current = [];
         if (request === epoch.current) failed(reason);
       })
       .finally(() => {
@@ -304,13 +361,17 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
   }
 
   function acquire(reviewed?: AgentTurn) {
-    if (turn.current || document.hidden || !viewer.canAcquire) return;
+    if (turn.current || document.hidden || !viewer.canAcquire) {
+      queued.current = [];
+      return;
+    }
     const latest = latestSurface();
     if (
       !latest.capabilities.includes("input") ||
       latest.availability !== "ready" ||
       (reviewed ? reviewed.driver !== "agent" || !matchesTurn(latest, reviewed) : latest.driver !== "idle")
     ) {
+      queued.current = [];
       setError(t(strings.live.turnChanged));
       return;
     }
@@ -436,49 +497,44 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
   const send = useCallback(
     (input: Input) => {
       const held = turn.current;
-      if (!held || pending.current) return;
+      if (!held) {
+        const latest = latestSurface();
+        const auto =
+          surface.kind !== "desktop" &&
+          latest.availability === "ready" &&
+          latest.driver === "idle" &&
+          latest.capabilities.includes("input") &&
+          viewer.canAcquire &&
+          !document.hidden &&
+          (pending.current === undefined || pending.current === "acquire") &&
+          queued.current.length < 16;
+        if (!auto) return;
+        queued.current.push(input);
+        if (pending.current !== "acquire") acquire();
+        return;
+      }
+      if (pending.current) return;
       if (!gate.current() || !valid(held.claim)) {
         lose(t(strings.live.inputPaused));
         return;
       }
-      if (surface.capabilities.includes("frame-revision")) {
-        const source=painted.current?.revision;
-        if (!source) return;
-        input = {...input, expected_input_source:source};
-      }
-      if (surface.kind === "desktop" && (input.type === "tap" || input.type === "key")) {
-        const frame = painted.current;
-        if (
-          !frame?.revision ||
-          (input.type === "tap" && (input.width !== frame.size.width || input.height !== frame.size.height))
-        ) {
-          setError(t(strings.live.inputPaused));
-          return;
-        }
-        input = { ...input, frame_revision: frame.revision };
-      }
-      // A pinned route may disappear while the operator is in control.
-      // Do not silently send the action over a different connection.
-      if (
-        input.type === "key" ||
-        input.type === "text" ||
-        input.type === "media" ||
-        input.type === "property"
-      ) {
-        const group = input.type === "key" || input.type === "text" ? "input" : input.type;
-        const selected = routes[group];
-        if (selected) {
-          if (!available?.[group]?.includes(selected)) {
-            setError(t(strings.routing.lost));
-            return;
-          }
-          input = { ...input, transport: selected };
-        }
-      }
-      if (!held.commands.push(input)) lose(t(strings.live.queueFull));
+      const prepared = prepareInput(input);
+      if (prepared && !held.commands.push(prepared)) lose(t(strings.live.queueFull));
     },
-    [lose, t, surface.kind, surface.capabilities, painted, routes, available],
+    // prepareInput reads the current frame, routes and transport capability.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lose, t, surface, viewer.canAcquire, painted, routes, available],
   );
+  const latest = latestSurface();
+  const autoAvailable =
+    !mine &&
+    surface.kind !== "desktop" &&
+    latest.availability === "ready" &&
+    latest.driver === "idle" &&
+    latest.capabilities.includes("input") &&
+    viewer.canAcquire &&
+    !document.hidden &&
+    (busy === undefined || busy === "acquire");
   return {
     acquire,
     finish,
@@ -496,7 +552,7 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
     mine,
     error,
     ack,
-    enabled: mine && viewer.ready && !busy,
+    enabled: (mine && viewer.ready && !busy) || autoAvailable,
     dismiss: () => setError(undefined),
   };
 }

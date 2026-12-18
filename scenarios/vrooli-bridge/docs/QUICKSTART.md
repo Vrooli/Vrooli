@@ -51,8 +51,24 @@ Or check the URL directly:
 vrooli scenario port vrooli-bridge UI_PORT
 ```
 
-You should see the example UI rendering live `/health` data and a
-worked example feature pane backed by the local SQLite store.
+You should see the Fleet dashboard backed by the control plane.
+
+## Add a machine
+
+Open **Add a machine** on the Fleet dashboard, or follow the canonical
+[Add a Machine guide](guides/add-a-machine.md). For the default
+machine-initiated join, generate the exact command in the UI or from the CLI:
+
+```bash
+vrooli-bridge readiness status
+vrooli-bridge readiness join-command --os unix --name my-node
+vrooli-bridge readiness join-command --os windows --name my-windows-node
+```
+
+Run that command on the new machine, then approve its pairing request in the
+**Pairing requests** panel (or with `vrooli-bridge pair approve`). SSH
+onboarding remains available from the same panel via
+`vrooli-bridge onboard start`.
 
 ## 4 — Talk to the API
 

@@ -6,10 +6,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	browserclosure "github.com/vrooli/vrooli/packages/browser-closure"
 	"hash/fnv"
 	"io"
 	"net/http"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -31,33 +31,23 @@ type browserRunReader interface {
 	GetRun(context.Context, uuid.UUID) (*domain.Run, error)
 }
 
-// BrowserEvidenceObservation is returned only by the BAS-owned proof verifier,
+// BrowserEvidenceObservation is returned only by the Device Control-owned proof verifier,
 // which resolves an opaque proof reference against the active broker entry.
-// Agent Manager never copies measurements from the BAS append request body.
+// Agent Manager never copies measurements from the Device Control append request body.
 type BrowserEvidenceObservation struct {
-	Mode           browsercapability.Mode  `json:"mode,omitempty"`
-	Kind           string                  `json:"kind"`
-	SessionID      string                  `json:"session_id"`
-	State          string                  `json:"state"`
-	Action         string                  `json:"action,omitempty"`
-	Outcome        string                  `json:"outcome,omitempty"`
-	SessionMinutes int64                   `json:"session_minutes"`
-	Actions        int64                   `json:"actions"`
-	Bytes          int64                   `json:"bytes"`
-	Runtime        *BrowserEvidenceRuntime `json:"runtime,omitempty"`
+	Mode           browsercapability.Mode   `json:"mode,omitempty"`
+	Kind           string                   `json:"kind"`
+	SessionID      string                   `json:"session_id"`
+	State          string                   `json:"state"`
+	Action         string                   `json:"action,omitempty"`
+	Outcome        string                   `json:"outcome,omitempty"`
+	SessionMinutes int64                    `json:"session_minutes"`
+	Actions        int64                    `json:"actions"`
+	Bytes          int64                    `json:"bytes"`
+	Runtime        *browserclosure.Evidence `json:"runtime,omitempty"`
 }
 
-type BrowserEvidenceRuntime struct {
-	BundleVersion  string `json:"bundle_version"`
-	BrowserVersion string `json:"browser_version"`
-	ClosureSHA256  string `json:"closure_sha256"`
-	Driver         string `json:"driver"`
-	DriverVersion  string `json:"driver_version"`
-	Source         string `json:"source"`
-	Channel        string `json:"channel"`
-}
-
-// BrowserEvidenceProofVerifier is the authenticated Agent Manager → BAS
+// BrowserEvidenceProofVerifier is the authenticated Agent Manager → Device Control
 // callback boundary. Implementations must authenticate as the dedicated
 // Agent Manager verifier service, enforce proof expiry/revocation, resolve the
 // closed broker entry, and return only its measured summary. Consumption is a
@@ -79,7 +69,7 @@ type authorizeBrowserOpenRequest struct {
 const browserGrantReceiptHeader = "X-Vrooli-Browser-Grant-Receipt"
 
 // The single Agent Manager API process serializes transcript state checks and
-// appends per run/session. Evidence remains run-reported, not BAS attestation.
+// appends per run/session. Evidence remains run-reported, not Device Control attestation.
 var browserEvidenceWriteLocks [64]sync.Mutex
 
 type authorizeBrowserOpenResponse struct {
@@ -225,8 +215,8 @@ type browserSettlementObservation struct {
 	Bytes          int64  `json:"bytes"`
 }
 
-// AttestBrowserSettlement resolves a BAS broker proof for LPBS settlement.
-// This route is intentionally separate from RecordBASBrowserEvidence: it
+// AttestBrowserSettlement resolves a Device Control broker proof for LPBS settlement.
+// This route is intentionally separate from RecordBrokerBrowserEvidence: it
 // requires a dedicated LPBS service identity, writes no transcript event,
 // creates no operation grant, and accepts no caller-reported measurements.
 // LPBS remains the authority for whether ReservationID is the active, unique
@@ -283,7 +273,7 @@ func (h *Handler) AttestBrowserSettlement(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if h.browserEvidenceProof == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "bas_broker_proof_verifier_not_configured"})
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "browser_proof_verifier_not_configured"})
 		return
 	}
 	observation, err := h.browserEvidenceProof.VerifyBrowserEvidenceProof(r.Context(), runID, browserGrantReceipt(capability), request.ProofReference)
@@ -319,7 +309,7 @@ type browserWorkflowScopeRequest struct {
 	Operation string `json:"operation"`
 }
 
-// AuthorizeBrowserWorkflowScope checks the BAS service's human-approved,
+// AuthorizeBrowserWorkflowScope checks the Device Control service's human-approved,
 // exact-project and exact-run operation grant. Missing authority raises the
 // existing owner-reviewed decision and returns approval pending; it never
 // trusts project or run identity from an HTTP header.
@@ -387,7 +377,7 @@ func (h *Handler) AuthorizeBrowserWorkflowScope(w http.ResponseWriter, r *http.R
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "browser_grant_mismatch"})
 		return
 	}
-	target := "browser-automation-studio:project/" + projectID + "/run/" + runID.String()
+	target := "device-control:project/" + projectID + "/run/" + runID.String()
 	if err := authn.ValidateInteractiveTarget(policy, target); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_browser_workflow_scope_target"})
 		return
@@ -429,7 +419,7 @@ func (h *Handler) AuthorizeBrowserWorkflowScope(w http.ResponseWriter, r *http.R
 }
 
 // AuthorizeBrowserEvidence asks for or checks a one-run Agent Manager grant.
-// It records no evidence. Agent Manager requires a separate BAS broker proof
+// It records no evidence. Agent Manager requires a separate Device Control broker proof
 // before any future trusted evidence ingestion can append or bill measurements.
 func (h *Handler) AuthorizeBrowserEvidence(w http.ResponseWriter, r *http.Request) {
 	if h == nil || h.svc.IdentityService == nil || h.svc.RunService == nil {
@@ -521,15 +511,15 @@ func (h *Handler) AuthorizeBrowserEvidence(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// RecordBASBrowserEvidence is the trusted-ingest boundary. The service grant
+// RecordBrokerBrowserEvidence is the trusted-ingest boundary. The service grant
 // authorizes the operation, while the proof verifier independently resolves
-// one opaque BAS broker reference into an active-session observation. No
+// one opaque Device Control broker reference into an active-session observation. No
 // measurement or session ID from the request body is trusted. The verifier is
-// intentionally unconfigured until BAS and Agent Manager have their reciprocal
+// intentionally unconfigured until Device Control and Agent Manager have their reciprocal
 // owner-issued service-auth path.
-func (h *Handler) RecordBASBrowserEvidence(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) RecordBrokerBrowserEvidence(w http.ResponseWriter, r *http.Request) {
 	if h == nil || h.svc.IdentityService == nil || h.svc.RunService == nil || h.svc.BrowserEvidenceService == nil {
-		writeSimpleError(w, r, "unavailable", "BAS browser evidence recording is unavailable")
+		writeSimpleError(w, r, "unavailable", "Device Control browser evidence recording is unavailable")
 		return
 	}
 	principal, ok := identity.PrincipalFromContext(r.Context())
@@ -584,7 +574,7 @@ func (h *Handler) RecordBASBrowserEvidence(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if h.browserEvidenceProof == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "bas_broker_proof_verifier_not_configured"})
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "browser_proof_verifier_not_configured"})
 		return
 	}
 	observation, err := h.browserEvidenceProof.VerifyBrowserEvidenceProof(r.Context(), runID, browserGrantReceipt(capability), strings.TrimSpace(proof.ProofReference))
@@ -609,14 +599,13 @@ func (h *Handler) RecordBASBrowserEvidence(w http.ResponseWriter, r *http.Reques
 		SessionMinutes: observation.SessionMinutes, Actions: observation.Actions, Bytes: observation.Bytes,
 		Action: observation.Action, Outcome: observation.Outcome,
 	}
-	payload, err := browserEvidencePayload(request, capability, "browser-automation-studio-broker")
+	payload, err := browserEvidencePayload(request, capability, "device-control-broker")
 	if err != nil {
-		writeSimpleError(w, r, "evidence", "BAS broker observation is invalid")
+		writeSimpleError(w, r, "evidence", "Device Control broker observation is invalid")
 		return
 	}
 	if observation.Runtime != nil {
-		runtime, err := trustedBrowserRuntimeEvidence(observation.Runtime)
-		if err != nil {
+		if err := observation.Runtime.Validate(); err != nil {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "browser_runtime_provenance_invalid"})
 			return
 		}
@@ -625,64 +614,39 @@ func (h *Handler) RecordBASBrowserEvidence(w http.ResponseWriter, r *http.Reques
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "browser_runtime_provenance_invalid"})
 			return
 		}
-		browserSession.Runtime = runtime
+		browserSession.Runtime = observation.Runtime
 		payload = browserSession
 	}
 	lock := browserEvidenceWriteLock(runID, request.SessionID)
 	lock.Lock()
 	defer lock.Unlock()
-	duplicate, err := h.validateBrowserEvidenceTransition(r.Context(), runID, request, capability.Budget.Actions, "browser-automation-studio-broker", false)
+	duplicate, err := h.validateBrowserEvidenceTransition(r.Context(), runID, request, capability.Budget.Actions, "device-control-broker", false)
 	if err != nil {
 		writeJSON(w, http.StatusConflict, map[string]any{"error": "browser_session_state_invalid"})
 		return
 	}
 	if duplicate {
-		settlement, err := h.settleBASBrowserEvidence(r.Context(), runID, request.SessionID, capability.GrantReceipt, proof.ProofReference)
+		settlement, err := h.settleBrokerBrowserEvidence(r.Context(), runID, request.SessionID, capability.GrantReceipt, proof.ProofReference)
 		if err != nil {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "browser_broker_proof_consumption_pending", "recorded": true})
 			return
 		}
-		writeJSON(w, http.StatusAccepted, map[string]any{"recorded": true, "idempotent": true, "run_id": runID.String(), "session_id": request.SessionID, "reported_by": "browser-automation-studio-broker", "settlement": settlement})
+		writeJSON(w, http.StatusAccepted, map[string]any{"recorded": true, "idempotent": true, "run_id": runID.String(), "session_id": request.SessionID, "reported_by": "device-control-broker", "settlement": settlement})
 		return
 	}
 	if err := h.svc.RecordBrowserEvidence(r.Context(), runID, payload); err != nil {
-		writeSimpleError(w, r, "evidence", "BAS broker evidence could not be recorded")
+		writeSimpleError(w, r, "evidence", "Device Control broker evidence could not be recorded")
 		return
 	}
-	settlement, err := h.settleBASBrowserEvidence(r.Context(), runID, request.SessionID, capability.GrantReceipt, proof.ProofReference)
+	settlement, err := h.settleBrokerBrowserEvidence(r.Context(), runID, request.SessionID, capability.GrantReceipt, proof.ProofReference)
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "browser_broker_proof_consumption_pending", "recorded": true})
 		return
 	}
-	writeJSON(w, http.StatusAccepted, map[string]any{"recorded": true, "run_id": runID.String(), "session_id": request.SessionID, "reported_by": "browser-automation-studio-broker", "settlement": settlement})
+	writeJSON(w, http.StatusAccepted, map[string]any{"recorded": true, "run_id": runID.String(), "session_id": request.SessionID, "reported_by": "device-control-broker", "settlement": settlement})
 }
 
-// trustedBrowserRuntimeEvidence accepts only the closed, current BAS offline
-// receipt contract. The ordinary run-agent evidence route cannot populate this
-// value; it is derived from the authenticated BAS proof observation above.
-func trustedBrowserRuntimeEvidence(runtime *BrowserEvidenceRuntime) (*eventlog.BrowserRuntimeEvidence, error) {
-	if runtime == nil || runtime.Source != "offline-install-receipt" || runtime.Channel != "offline-transfer" ||
-		runtime.Driver != "rebrowser-playwright-core" || !regexpRuntimeVersion.MatchString(runtime.BrowserVersion) ||
-		!regexpRuntimeVersion.MatchString(runtime.DriverVersion) || len(runtime.ClosureSHA256) != 64 || strings.ToLower(runtime.ClosureSHA256) != runtime.ClosureSHA256 {
-		return nil, errors.New("browser runtime provenance is incomplete or unsupported")
-	}
-	if _, err := hex.DecodeString(runtime.ClosureSHA256); err != nil {
-		return nil, errors.New("browser runtime closure digest is invalid")
-	}
-	wantBundle := "br1-chromium-" + runtime.BrowserVersion + "-" + runtime.Driver + "-" + runtime.DriverVersion
-	if runtime.BundleVersion != wantBundle {
-		return nil, errors.New("browser runtime bundle version does not match its identity")
-	}
-	return &eventlog.BrowserRuntimeEvidence{
-		BundleVersion: runtime.BundleVersion, BrowserVersion: runtime.BrowserVersion,
-		ClosureSHA256: runtime.ClosureSHA256, Driver: runtime.Driver,
-		DriverVersion: runtime.DriverVersion, Source: runtime.Source, Channel: runtime.Channel,
-	}, nil
-}
-
-var regexpRuntimeVersion = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}$`)
-
-func (h *Handler) settleBASBrowserEvidence(ctx context.Context, runID uuid.UUID, sessionID, grantReceipt, proofReference string) (map[string]any, error) {
+func (h *Handler) settleBrokerBrowserEvidence(ctx context.Context, runID uuid.UUID, sessionID, grantReceipt, proofReference string) (map[string]any, error) {
 	if h.browserSessionSettlement == nil {
 		if err := h.browserEvidenceProof.ConsumeBrowserEvidenceProof(ctx, runID, proofReference); err != nil {
 			return nil, err
@@ -728,7 +692,7 @@ func browserEvidencePayload(req browserEvidenceRequest, capability *browsercapab
 }
 
 // ResolveBrowserProfile returns the latest run-bound permission data and
-// explicitly lists BAS policy fields that the Agent Manager schema cannot
+// explicitly lists Device Control policy fields that the Agent Manager schema cannot
 // represent, so the caller can default-deny rather than infer them.
 func (h *Handler) ResolveBrowserProfile(w http.ResponseWriter, r *http.Request) {
 	if h == nil || h.svc.IdentityService == nil || h.svc.RunService == nil {
@@ -805,7 +769,7 @@ func emptyExtensionPermissions(ids []string) map[string][]string {
 
 // RecordBrowserEvidence accepts bounded, run-reported lifecycle/action metadata
 // for transcript continuity only. It deliberately remains separate from the
-// BAS service-authorized evidence path: records are labeled run-agent, untrusted,
+// Device Control service-authorized evidence path: records are labeled run-agent, untrusted,
 // and cannot support browser qualification or billing. No caller, owner, URL,
 // page content or typed values are accepted from JSON.
 func (h *Handler) RecordBrowserEvidence(w http.ResponseWriter, r *http.Request) {
@@ -854,7 +818,7 @@ func (h *Handler) RecordBrowserEvidence(w http.ResponseWriter, r *http.Request) 
 	capability := browsercapability.ForMode(grant, req.Mode)
 	// The active managed grant authorizes bounded run-agent transcript
 	// entries for this run only. Do not give an agent management write scope
-	// to report its own actions. Trusted BAS settlement remains separate.
+	// to report its own actions. Trusted Device Control settlement remains separate.
 	if run.ID != runID || run.Status != domain.RunStatusRunning || !capability.Enabled || browserGrantReceipt(capability) == "" {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "browser_grant_not_available"})
 		return
@@ -1008,8 +972,8 @@ func oneOf(value string, choices ...string) bool {
 }
 
 // ResolveBrowserCaller maps the authenticated active run identity to the
-// stable browser principal consumed by BAS. The principal is run-scoped so
-// delegated runs cannot impersonate their parent; BAS separately owns the
+// stable browser principal consumed by Device Control. The principal is run-scoped so
+// delegated runs cannot impersonate their parent; Device Control separately owns the
 // browser session owner and resolves the current caller on every operation.
 func (h *Handler) ResolveBrowserCaller(w http.ResponseWriter, r *http.Request) {
 	if h == nil || h.svc.IdentityService == nil || h.svc.RunService == nil {
@@ -1059,7 +1023,7 @@ func (h *Handler) ResolveBrowserCaller(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// AuthorizeBrowserOpen is the run-scoped Agent Manager decision called by BAS
+// AuthorizeBrowserOpen is the run-scoped Agent Manager decision called by Device Control
 // before it creates a managed, installed, attached or remote browser session.
 // The caller identity comes only from the verified X-Agent-Identity-Token;
 // request JSON has no run, owner, tenant/account selector, caller identity, or

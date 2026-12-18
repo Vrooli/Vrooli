@@ -489,12 +489,12 @@ func remoteVolumeDeviceState(volume *remoteVolumeStatus) strategy.DeviceState {
 		if source == "" {
 			source = "unknown"
 		}
-		state.Properties["volume"] = strategy.PropertyValue{Value: volume.level, Status: strategy.StatusAvailable, Reason: "Android TV Remote volume source: " + source, Transport: "android-tv-remote", SourceTransport: "android-tv-remote", StateDomain: "physical_output", ObservedAt: time.Now().UTC(), Confidence: 0.8}
+		state.Properties["volume"] = strategy.PropertyValue{Value: volume.level, Status: strategy.StatusAvailable, Reason: "Android TV Remote volume source: " + source, Transport: "android-tv-remote", SourceTransport: "android-tv-remote", StateDomain: "physical_output", ObservedAt: strategy.TimePtr(time.Now().UTC()), Confidence: 0.8}
 	} else {
 		state.Unavailable["volume"] = "Android TV Remote volume status omitted the level"
 	}
 	if volume.mutedPresent {
-		state.Properties["muted"] = strategy.PropertyValue{Value: volume.muted, Status: strategy.StatusAvailable, Transport: "android-tv-remote", SourceTransport: "android-tv-remote", StateDomain: "physical_output_mute", ObservedAt: time.Now().UTC(), Confidence: 0.8}
+		state.Properties["muted"] = strategy.PropertyValue{Value: volume.muted, Status: strategy.StatusAvailable, Transport: "android-tv-remote", SourceTransport: "android-tv-remote", StateDomain: "physical_output_mute", ObservedAt: strategy.TimePtr(time.Now().UTC()), Confidence: 0.8}
 	} else {
 		state.Unavailable["muted"] = "Android TV Remote volume status omitted the mute state"
 	}

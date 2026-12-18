@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidvideo"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/hosttools"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
@@ -342,7 +343,7 @@ func (a *Adapter) captureWorkspaceH264(ctx context.Context, display WorkspaceDis
 	}
 	decoderArgs = append(decoderArgs, "-c:v", "mjpeg", "-threads", "2", "-q:v", "5",
 		"-flush_packets", "1", "-f", "mpjpeg", "-boundary_tag", workspaceLiveBoundary, "pipe:1")
-	decoder := exec.CommandContext(ctx, "ffmpeg", decoderArgs...)
+	decoder := exec.CommandContext(ctx, hosttools.Binary("ffmpeg"), decoderArgs...)
 	decoder.Stdin = input
 	output, err := decoder.StdoutPipe()
 	if err != nil {

@@ -70,7 +70,7 @@ func TestReadAgentOutcomeStateUsesBoundedStateUnlessTypedFieldIsMissing(t *testi
 			fullState: strategy.DeviceState{
 				ForegroundPackage: "com.example.fresh",
 				Properties: map[string]strategy.PropertyValue{
-					"volume": {Value: 0.4, Status: strategy.StatusAvailable, Transport: "usb", SourceTransport: "usb", StateDomain: "physical_output", ObservedAt: observedAt, Confidence: 1},
+					"volume": {Value: 0.4, Status: strategy.StatusAvailable, Transport: "usb", SourceTransport: "usb", StateDomain: "physical_output", ObservedAt: strategy.TimePtr(observedAt), Confidence: 1},
 				},
 			},
 		}
@@ -83,7 +83,7 @@ func TestReadAgentOutcomeStateUsesBoundedStateUnlessTypedFieldIsMissing(t *testi
 		require.Equal(t, 1, fixture.fullReads)
 		volume := state.Properties["volume"]
 		require.Equal(t, "usb", volume.SourceTransport, "fallback keeps the local transport label")
-		require.Equal(t, observedAt, volume.ObservedAt, "fallback keeps source observation freshness")
+		require.Equal(t, strategy.TimePtr(observedAt), volume.ObservedAt, "fallback keeps source observation freshness")
 	})
 
 }
@@ -112,7 +112,7 @@ func TestReadDeviceStateOnTransportDoesNotQuerySecondaryTransport(t *testing.T) 
 	cast := &countedStateTransport{
 		Strategy: fakes.New("google-cast", strategy.StatusAvailable, strategy.CapProperty),
 		state: strategy.DeviceState{Properties: map[string]strategy.PropertyValue{
-			"volume": {Value: 0.42, Status: strategy.StatusAvailable, Transport: "cast", SourceTransport: "google-cast", StateDomain: "receiver_volume", ObservedAt: observedAt, Confidence: 0.75},
+			"volume": {Value: 0.42, Status: strategy.StatusAvailable, Transport: "cast", SourceTransport: "google-cast", StateDomain: "receiver_volume", ObservedAt: strategy.TimePtr(observedAt), Confidence: 0.75},
 		}},
 	}
 	svc := New(strategyregistry.New(primary, cast))
@@ -135,7 +135,7 @@ func TestReadDeviceStateOnTransportDoesNotQuerySecondaryTransport(t *testing.T) 
 	require.Equal(t, 1, cast.reads)
 	volume := state.Properties["volume"]
 	require.Equal(t, "google-cast", volume.SourceTransport, "device-wide fallback retains the source transport")
-	require.Equal(t, observedAt, volume.ObservedAt, "device-wide fallback retains observation freshness")
+	require.Equal(t, strategy.TimePtr(observedAt), volume.ObservedAt, "device-wide fallback retains observation freshness")
 }
 
 func TestAgentOutcomeStateNeverFallsBackToSlowSecondaryTransport(t *testing.T) {

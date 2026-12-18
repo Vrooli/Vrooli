@@ -340,9 +340,9 @@ func (s *Service) deviceTargetRoute(record devicedomain.Record, capture, touch b
 				(touch && profile.Capabilities[strategy.CapInput].Status != strategy.StatusAvailable) {
 				continue
 			}
-			observedAt := profile.ObservedAt
-			if observedAt.IsZero() {
-				observedAt = record.ObservedAt
+			observedAt := record.ObservedAt
+			if profile.ObservedAt != nil {
+				observedAt = *profile.ObservedAt
 			}
 			if !profileAvailable(profile) || !recentRouteObservation(observedAt, time.Now().UTC()) {
 				continue

@@ -66,6 +66,9 @@ func (a *Adapter) AppLifecycle(ctx context.Context, request strategy.AppLifecycl
 	if operation == "accessibility-state" {
 		return a.accessibilityState(ctx, request)
 	}
+	if operation == "accessibility-enable" {
+		return a.accessibilityEnable(ctx, request)
+	}
 	if operation == "foreground-state" {
 		return a.foregroundState(ctx, request.Package)
 	}
@@ -81,7 +84,7 @@ func (a *Adapter) AppLifecycle(ctx context.Context, request strategy.AppLifecycl
 	if operation == "package-enabled-set" {
 		return a.setPackageEnabled(ctx, request)
 	}
-	if operation != "package-signing-state" && strategy.Operation(operation).Route != strategy.RouteLifecycle {
+	if operation != "package-signing-state" && operation != "deep-link" && strategy.Operation(operation).Route != strategy.RouteLifecycle {
 		return strategy.AppLifecycleResult{}, &strategy.UnsupportedCapabilityError{Capability: strategy.CapAppLifecycle, Operation: operation}
 	}
 	if operation == "package-state" {

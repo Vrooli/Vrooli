@@ -35,7 +35,7 @@ test("StatusDialog renders healthy dependency and metric details and delegates c
   assert.ok(screen.getByText("postgres"));
   assert.ok(screen.getByText("4 ms"));
   assert.ok(screen.getByText("active_runs"));
-  assert.equal(screen.queryByText(/Agent Manager is (degraded|unreachable)/), null);
+  assert.ok(screen.queryByText(/Agent Manager is (degraded|unreachable)/) === null);
   await user.keyboard("{Escape}");
   assert.deepEqual(onOpenChange.mock.calls, [[false]]);
 });
@@ -81,7 +81,7 @@ test("StatusDialog tells a degraded API (answers, with its reason) from an unrea
   assert.ok(screen.getByText("Degraded"));
   assert.ok(screen.getByText("Agent Manager is degraded"));
   assert.ok(screen.getByText("startup degraded: in_flight_runs: context deadline exceeded"));
-  assert.equal(screen.queryByText(/unreachable/i), null);
+  assert.ok(screen.queryByText(/unreachable/i) === null);
 
   rerender(createElement(StatusDialog, { open: true, onOpenChange: vi.fn(), wsStatus: "error", health: null, healthError: "Failed to fetch" }));
   assert.ok(screen.getByText("Unreachable"));

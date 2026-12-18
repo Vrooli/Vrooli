@@ -264,9 +264,14 @@ func (hub *Viewers) encoding(id string) bool {
 }
 
 func (hub *Viewers) serveFrames(w http.ResponseWriter, r *http.Request, id string, desktop *control.DesktopStream) {
+	ctx := r.Context()
 	capture, frames, unsubscribe, err := hub.subscribe(id, desktop)
-	for deadline := time.Now().Add(encoderHandover); err != nil && hub.encoding(id) && time.Now().Before(deadline) && r.Context().Err() == nil; {
-		time.Sleep(50 * time.Millisecond)
+	for deadline := time.Now().Add(encoderHandover); err != nil && hub.encoding(id) && time.Now().Before(deadline); {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(50 * time.Millisecond):
+		}
 		capture, frames, unsubscribe, err = hub.subscribe(id, desktop)
 	}
 	if err != nil {
@@ -287,7 +292,7 @@ func (hub *Viewers) serveFrames(w http.ResponseWriter, r *http.Request, id strin
 	case <-capture.done:
 		writeError(w, capture.err)
 		return
-	case <-r.Context().Done():
+	case <-ctx.Done():
 		return
 	}
 
@@ -336,7 +341,7 @@ func (hub *Viewers) serveFrames(w http.ResponseWriter, r *http.Request, id strin
 	defer heartbeat.Stop()
 	for {
 		select {
-		case <-r.Context().Done():
+		case <-ctx.Done():
 			return
 		case <-capture.done:
 			return

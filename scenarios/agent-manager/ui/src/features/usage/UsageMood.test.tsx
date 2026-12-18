@@ -93,8 +93,8 @@ test("a label with no proven model draws only the unproven line and says there i
   await waitFor(() => assert.equal(screen.getAllByTestId("mood-verdict").length, 3));
   const pleased = screen.getAllByTestId("mood-label")[1] as HTMLElement;
   assert.match(within(pleased).getByTestId("mood-verdict").textContent ?? "", /No proven model yet: the dashed line is unproven evidence of mood, not a measurement/);
-  assert.equal(within(pleased).queryByTestId("mood-line-proven"), null);
-  assert.equal(within(pleased).queryByTestId("mood-dot-proven"), null);
+  assert.ok(within(pleased).queryByTestId("mood-line-proven") === null);
+  assert.ok(within(pleased).queryByTestId("mood-dot-proven") === null);
   assert.match(pleased.textContent ?? "", /unproven/);
 });
 
@@ -104,7 +104,7 @@ test("a label with no messages is unknown, not neutral, and draws nothing", asyn
   await waitFor(() => assert.equal(screen.getAllByTestId("mood-verdict").length, 3));
   const impatient = screen.getAllByTestId("mood-label")[2] as HTMLElement;
   assert.match(within(impatient).getByTestId("mood-verdict").textContent ?? "", /unknown, not neutral/);
-  assert.equal(within(impatient).queryByTestId("mood-chart"), null);
+  assert.ok(within(impatient).queryByTestId("mood-chart") === null);
 });
 
 test("the window toggle reads the shorter span from the API", async () => {

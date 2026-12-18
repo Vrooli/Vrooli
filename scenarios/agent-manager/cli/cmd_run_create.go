@@ -114,7 +114,8 @@ func (a *App) runCreate(args []string) error {
 	jsonOutput := cliutil.JSONFlag(fs)
 	localOwner := fs.Bool("local-owner", false, "Explicit local human authentication; unavailable inside an agent session")
 	taskID := fs.String("task-id", "", "Task ID (required)")
-	profileID := fs.String("profile-id", "", "Agent profile ID (required)")
+	profileID := fs.String("profile-id", "", "Optional saved agent profile ID")
+	roleRef := fs.String("role-ref", "", "Portable role without a saved profile (defaults to the active catalog's default role for top-level runs)")
 	prompt := fs.String("prompt", "", "Optional override prompt")
 	runMode := fs.String("run-mode", "", "Run mode (sandboxed or in_place)")
 	executionMode := fs.String("execution-mode", "", "Execution mode (codec_pipe or interactive); interactive launches the real CLI in a live web-console session, supports sandbox tracking, and rejects protected sandbox mode")
@@ -161,8 +162,8 @@ func (a *App) runCreate(args []string) error {
 	if *taskID == "" {
 		return fmt.Errorf("--task-id is required")
 	}
-	if *profileID == "" {
-		return fmt.Errorf("--profile-id is required")
+	if *profileID != "" && *roleRef != "" {
+		return fmt.Errorf("choose either --profile-id or --role-ref")
 	}
 	for _, id := range []struct{ flag, value string }{{"--task-id", *taskID}, {"--profile-id", *profileID}, {"--parent-run-id", *parentRunID}} {
 		if err := requireUUIDFlag(id.flag, id.value); err != nil {
@@ -172,6 +173,9 @@ func (a *App) runCreate(args []string) error {
 
 	req := &apipb.CreateRunRequest{
 		TaskId: *taskID,
+	}
+	if *roleRef != "" {
+		req.InlineConfig = &domainpb.RunConfigOverrides{RoleRef: protoString(*roleRef)}
 	}
 	if *parentContractID != "" {
 		if *parentRunID == "" {

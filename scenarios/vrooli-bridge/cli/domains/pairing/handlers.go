@@ -14,6 +14,7 @@ import (
 
 	"github.com/vrooli/cli-core/cliapp"
 	nodestate "github.com/vrooli/platform-go/nodestate"
+	nodejoin "github.com/vrooli/vrooli/packages/node-join"
 	"vrooli-bridge/cli/internal/session"
 )
 
@@ -220,7 +221,7 @@ func (h *handlers) request(ctx cliapp.RunContext) error {
 	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
 		Result:      []string{fmt.Sprintf("Pairing request %s submitted (%s).", resp.Msg.RequestId, statusLabel(resp.Msg.Status))},
 		Changes:     changes,
-		NextCommand: []string{"Ask the owner to approve it:", approvalCommand(resp.Msg.RequestId, resp.Msg.ConfirmationWords, "read-only")},
+		NextCommand: []string{"Ask the owner to approve it:", nodejoin.ApprovalCommand(resp.Msg.RequestId, resp.Msg.ConfirmationWords, "read-only")},
 	})
 }
 
@@ -377,19 +378,6 @@ func resolveApproveScopes(presets []*pairingv1.PermissionPreset, requestedPreset
 	return append([]string(nil), selected.GetScopes()...), selected.GetName(), nil
 }
 
-func approvalCommand(requestID string, words []string, preset string) string {
-	parts := []string{"vrooli-bridge", "pair", "approve", requestID}
-	if strings.TrimSpace(preset) != "" {
-		parts = append(parts, "--preset", preset)
-	}
-	for _, word := range words {
-		if strings.TrimSpace(word) != "" {
-			parts = append(parts, "--confirm", word)
-		}
-	}
-	return strings.Join(parts, " ")
-}
-
 func formatRequest(r *pairingv1.PairingRequest) string {
 	if r == nil {
 		return "(nil)"
@@ -417,7 +405,7 @@ func formatRequest(r *pairingv1.PairingRequest) string {
 		fmt.Fprintf(&b, "\n  capabilities: %s", strings.Join(caps, ", "))
 	}
 	if r.GetStatus() == pairingv1.PairingRequestStatus_PAIRING_REQUEST_STATUS_PENDING {
-		fmt.Fprintf(&b, "\n  approve: %s", approvalCommand(r.GetId(), r.GetConfirmationWords(), "read-only"))
+		fmt.Fprintf(&b, "\n  approve: %s", nodejoin.ApprovalCommand(r.GetId(), r.GetConfirmationWords(), "read-only"))
 	}
 	return b.String()
 }

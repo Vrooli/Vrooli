@@ -104,7 +104,7 @@ type savedTransportProfile struct {
 }
 
 func restoredTransportProfile(state transportState) savedTransportProfile {
-	profile := savedTransportProfile{DeviceTransport: strategy.DeviceTransport{StrategyID: state.StrategyID, Name: state.Transport, Endpoint: state.Endpoint, Health: strategy.HealthUnreachable, HealthReason: "restored transport has not been probed yet", ObservedAt: state.UpdatedAt}}
+	profile := savedTransportProfile{DeviceTransport: strategy.DeviceTransport{StrategyID: state.StrategyID, Name: state.Transport, Endpoint: state.Endpoint, Health: strategy.HealthUnreachable, HealthReason: "restored transport has not been probed yet", ObservedAt: strategy.TimePtr(state.UpdatedAt)}}
 	if strings.TrimSpace(state.ProfileJSON) != "" {
 		if err := json.Unmarshal([]byte(state.ProfileJSON), &profile); err == nil {
 			profile.StrategyID = firstNonEmpty(profile.StrategyID, state.StrategyID)
@@ -333,9 +333,9 @@ func writeDevice(ctx context.Context, tx *sql.Tx, record devicedomain.Record) er
 		if name == "" {
 			name = strategyID
 		}
-		observedAt := profile.ObservedAt
-		if observedAt.IsZero() {
-			observedAt = record.ObservedAt
+		observedAt := record.ObservedAt
+		if profile.ObservedAt != nil {
+			observedAt = *profile.ObservedAt
 		}
 		if observedAt.IsZero() {
 			observedAt = time.Now().UTC()

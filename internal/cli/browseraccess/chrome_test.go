@@ -10,6 +10,35 @@ import (
 	"testing"
 )
 
+func TestChromeOpenWithoutStartURL(t *testing.T) {
+	console := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/browser/hosts/agent" || r.Method != "POST" || r.Header.Get("X-Agent-Identity-Token") != "identity" {
+			t.Error("unexpected conversation request")
+		}
+		io.WriteString(w, `{"session_id":"s1","mode":"user_attached","reused":false}`)
+	}))
+	defer console.Close()
+	env := map[string]string{
+		"VROOLI_AGENT_IDENTITY_TOKEN":  "identity",
+		"VROOLI_BROWSER_GRANT_RECEIPT": "grant",
+		"DEVICE_CONTROL_API_BASE_URL":  console.URL,
+	}
+	var out strings.Builder
+	h := Handler(Config{Stdout: &out, Client: console.Client(), LookupEnv: func(k string) (string, bool) {
+		v, ok := env[k]
+		return v, ok
+	}, ResolveConsole: func(context.Context) (string, error) { return console.URL, nil }})
+	if err := h(context.Background(), []string{"open", "--backend", "chrome"}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(out.String()) != `{"session_id":"s1","mode":"user_attached","reused":false}` {
+		t.Fatalf("unexpected result %s", out.String())
+	}
+	if err := h(context.Background(), []string{"open", "--backend", "managed"}); err == nil || !strings.Contains(err.Error(), "open requires --start-url") {
+		t.Fatalf("non-chrome open without start URL was accepted: %v", err)
+	}
+}
+
 func TestChromeOpen(t *testing.T) {
 	for _, tc := range []struct{ name, url, expected string }{
 		{"success", "https://example.org", ""},

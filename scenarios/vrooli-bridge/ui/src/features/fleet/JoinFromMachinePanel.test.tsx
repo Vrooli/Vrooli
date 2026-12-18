@@ -6,22 +6,43 @@ import { renderWithProviders } from "../../test-utils";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 
+const profiles = [
+  { name: "minimal", description: "Low-resource node posture" },
+  { name: "production", description: "Managed production host" },
+  { name: "development", description: "Full local development host" },
+];
+
 const { firewallMutate, readiness } = vi.hoisted(() => ({
   firewallMutate: vi.fn(),
-  readiness: { current: { endpoint: "http://swarminator:18767" } as Record<string, unknown> },
+  readiness: { current: { endpoint: "http://swarminator:18767", profiles: [] } as Record<string, unknown> },
 }));
+
+function renderedCommands(input: { endpoint?: string; name?: string; profile?: string; installBase?: string }) {
+  const base = (input.installBase ?? "https://raw.githubusercontent.com/Vrooli/Vrooli/main/install").replace(/\/$/, "");
+  const profile = input.profile || "minimal";
+  const name = (input.name ?? "").trim();
+  return {
+    data: {
+      commands: {
+        unix: `curl -fsSL ${base}/bridge-node.sh | VROOLI_INSTALL_SCRIPT_URL='${base}/install.sh' sh -s -- --control-plane-url '${input.endpoint}' --profile '${profile}'${name ? ` --node-name '${name}'` : ""}`,
+        windows: `$env:VROOLI_INSTALL_SCRIPT_URL = '${base}/install.ps1'; irm ${base}/bridge-node.ps1 -OutFile "$env:TEMP\\vrooli-bridge-node.ps1"; & "$env:TEMP\\vrooli-bridge-node.ps1" -ControlPlaneUrl '${input.endpoint}' -Profile '${profile}'${name ? ` -NodeName '${name}'` : ""}`,
+      },
+    },
+  };
+}
 
 vi.mock("./queries", () => ({
   useBridgeReadinessQuery: () => ({ data: readiness.current }),
+  useBridgeJoinCommandsQuery: (input: { endpoint?: string; name?: string; profile?: string; installBase?: string }) => renderedCommands(input),
   useBridgeFirewallActionMutation: () => ({ mutate: firewallMutate, isPending: false }),
 }));
 
-import { JoinFromMachinePanel, buildJoinCommand } from "./JoinFromMachinePanel";
+import { JoinFromMachinePanel } from "./JoinFromMachinePanel";
 
 const s = selectors.fleet.join;
 
 beforeEach(() => {
-  readiness.current = { endpoint: "http://swarminator:18767" };
+  readiness.current = { endpoint: "http://swarminator:18767", profiles };
 });
 
 afterEach(() => {
@@ -73,6 +94,7 @@ describe("JoinFromMachinePanel", () => {
   it("prefills the joining machine firewall candidate and previews the scoped rule", async () => {
     readiness.current = {
       endpoint: "http://swarminator:18767",
+      profiles,
       pending_join: { host: "win-box", endpoint: "192.168.1.50", source_ip: "192.168.1.50", mode: "lan", state: "pending" },
       firewall: { available: true, inspectable: true, active: true, rule_found: false, privileged: true, broker_available: true, broker_status: "verified" },
     };
@@ -87,6 +109,7 @@ describe("JoinFromMachinePanel", () => {
   it("uses the readiness install base so fork commands stay exact", async () => {
     readiness.current = {
       endpoint: "http://swarminator:18767",
+      profiles,
       install_base_url: "https://raw.githubusercontent.com/Fork/Vrooli/main/install",
     };
     renderWithProviders(<JoinFromMachinePanel />);
@@ -100,8 +123,11 @@ describe("JoinFromMachinePanel", () => {
     expect(windowsCommand).toContain("$env:VROOLI_INSTALL_SCRIPT_URL = 'https://raw.githubusercontent.com/Fork/Vrooli/main/install/install.ps1'");
   });
 
-  it("quotes apostrophes safely for both shells", () => {
-    expect(buildJoinCommand("unix", "http://cp/o'brien", "")).toContain("--control-plane-url 'http://cp/o'\\''brien'");
-    expect(buildJoinCommand("windows", "http://cp/o'brien", "")).toContain("-ControlPlaneUrl 'http://cp/o''brien'");
+  it("does not offer a placeholder command before a control-plane URL is known", async () => {
+    readiness.current = {};
+    renderWithProviders(<JoinFromMachinePanel />);
+    expect(await screen.findByTestId(s.endpointRequired)).toBeInTheDocument();
+    expect(screen.queryByTestId(s.command)).not.toBeInTheDocument();
+    expect(screen.getByTestId(s.copy)).toBeDisabled();
   });
 });

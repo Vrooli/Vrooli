@@ -1,6 +1,7 @@
 package androidadb
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -102,5 +103,8 @@ func TestPrivateGuestUsesOnlyItsFirstVerifiedTransport(t *testing.T) {
 	cmd, err := scoped.runner.(avdRunner).stream(t.Context(), "adb", "-s", id, "exec-out", "screencap", "-p")
 	require.NoError(t, err)
 	require.Equal(t, home, cmd.Dir)
-	require.Equal(t, []string{"adb", "-H", "127.0.0.1", "-P", "40561", "-t", "2", "exec-out", "screencap", "-p"}, cmd.Args)
+	// The binary is resolved through the host-tool resolver, so assert on the
+	// basename and the transport flags rather than the literal "adb".
+	require.Equal(t, "adb", filepath.Base(cmd.Args[0]))
+	require.Equal(t, []string{"-H", "127.0.0.1", "-P", "40561", "-t", "2", "exec-out", "screencap", "-p"}, cmd.Args[1:])
 }

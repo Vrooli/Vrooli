@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/placement"
+	"github.com/vrooli/platform-go/substrate"
 )
 
 type ConformanceReport struct {
@@ -15,10 +15,14 @@ type ConformanceReport struct {
 	Failed              []string `json:"failed"`
 	Tiers               []string `json:"tiers"`
 	ExecutableStepKinds []string `json:"executable_step_kinds"`
-	NextActions         []string `json:"next_actions,omitempty"`
-	Promotable          bool     `json:"promotable"`
-	EvidenceClass       string   `json:"evidence_class"`
-	MinimumUsefulFPS    float64  `json:"minimum_useful_fps"`
+	// UnavailableStepKinds names, per step kind, the exact capability or
+	// interface the adapter is missing. It is the negative image of
+	// ExecutableStepKinds so a report answers "why is this step unavailable?".
+	UnavailableStepKinds map[string]string `json:"unavailable_step_kinds,omitempty"`
+	NextActions          []string          `json:"next_actions,omitempty"`
+	Promotable           bool              `json:"promotable"`
+	EvidenceClass        string            `json:"evidence_class"`
+	MinimumUsefulFPS     float64           `json:"minimum_useful_fps"`
 }
 
 // ExecutableStepKinds returns only declaration-backed steps whose executor
@@ -68,7 +72,7 @@ func checkDeclaration(s Strategy, d Declaration) ConformanceReport {
 	// inventory. An unknown kind can never be matched, so it must fail closed
 	// here rather than resolve to a silent gap at placement time.
 	for _, kind := range d.Substrates {
-		if _, known := placement.Lookup(placement.SubstrateKind(strings.TrimSpace(kind))); !known {
+		if _, known := substrate.Lookup(substrate.SubstrateKind(strings.TrimSpace(kind))); !known {
 			r.Failed = append(r.Failed, fmt.Sprintf("substrates: unknown execution substrate %q", kind))
 		}
 	}
@@ -132,5 +136,6 @@ func checkDeclaration(s Strategy, d Declaration) ConformanceReport {
 	} else {
 		r.ExecutableStepKinds = availableSteps(s, d)
 	}
+	r.UnavailableStepKinds = StepGapsFor(s, d)
 	return r
 }

@@ -1,11 +1,8 @@
 package executionwriter
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -20,17 +17,6 @@ import (
 )
 
 const evidenceManifestFileName = "evidence.proto.json"
-
-func (r *FileWriter) evidenceManifestFilePath(ctx context.Context, executionID uuid.UUID) (string, error) {
-	if r == nil || r.root == nil {
-		return "", fmt.Errorf("execution artifact root is unavailable")
-	}
-	root, err := r.root.Root(ctx)
-	if err != nil {
-		return "", fmt.Errorf("resolve execution artifact root: %w", err)
-	}
-	return filepath.Join(root, executionID.String(), evidenceManifestFileName), nil
-}
 
 // writeEvidenceManifest persists the renderer-neutral package inventory beside
 // result.json. It is deliberately generated from safe metadata; neither
@@ -79,19 +65,15 @@ func (r *FileWriter) writeEvidenceManifest(ctx context.Context, executionID uuid
 	if err != nil {
 		return fmt.Errorf("build replay package: %w", err)
 	}
-	raw, err := protojson.MarshalOptions{UseProtoNames: true, EmitUnpopulated: false}.Marshal(packageData)
+	raw, err := protojson.MarshalOptions{UseProtoNames: true}.Marshal(packageData)
 	if err != nil {
 		return fmt.Errorf("marshal evidence manifest: %w", err)
 	}
-	var indented bytes.Buffer
-	if json.Indent(&indented, raw, "", "  ") == nil {
-		raw = indented.Bytes()
-	}
-	path, err := r.evidenceManifestFilePath(ctx, executionID)
+	path, err := r.executionFile(ctx, executionID, evidenceManifestFileName)
 	if err != nil {
 		return err
 	}
-	if err := corestorage.WriteFileAtomic(path, raw, 0o644); err != nil {
+	if err := corestorage.WriteFileAtomic(path, raw, 0o600); err != nil {
 		return fmt.Errorf("write evidence manifest: %w", err)
 	}
 	r.root.RecordWrite(ctx)
@@ -101,7 +83,7 @@ func (r *FileWriter) writeEvidenceManifest(ctx context.Context, executionID uuid
 // sanitizeReplayEntryForEvidence keeps typed artifact identity and display
 // metadata while removing storage locations and payload contents. The evidence
 // manifest is portable: object keys, local paths and download URLs stay behind
-// BAS's authorized artifact resolver.
+// the authorized artifact resolver.
 func sanitizeReplayEntryForEvidence(entry *bastimeline.TimelineEntry) {
 	if entry == nil {
 		return

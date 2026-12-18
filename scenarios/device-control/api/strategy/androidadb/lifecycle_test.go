@@ -267,3 +267,15 @@ func TestLaunchDoesNotClaimForegroundFromAcceptanceAlone(t *testing.T) {
 	require.Equal(t, "accepted", result.Outcome)
 	require.Equal(t, "com.google.android.apps.tv.dreamx", result.ForegroundPackage)
 }
+
+func TestAppLifecycleDeepLinkUsesBoundedViewIntent(t *testing.T) {
+	runner := &scriptedRunner{responses: map[string][]byte{
+		"adb -s serial-1 shell am start -a android.intent.action.VIEW -d 'vrooli-portal://home?action=resume' -p com.vrooli.portal.tv.home": []byte("Starting: Intent { act=android.intent.action.VIEW dat=vrooli-portal://home?action=resume pkg=com.vrooli.portal.tv.home }\n"),
+	}}
+	result, err := NewWithRunner(runner, "serial-1").AppLifecycle(context.Background(), strategy.AppLifecycleRequest{Operation: "deep-link", Package: "com.vrooli.portal.tv.home", Value: "vrooli-portal://home?action=resume"})
+	require.NoError(t, err)
+	require.Equal(t, strategy.StatusAvailable, result.Status)
+	require.Equal(t, "accepted", result.Outcome)
+	require.Len(t, runner.calls, 1)
+	require.Contains(t, runner.calls[0], "am start -a android.intent.action.VIEW -d 'vrooli-portal://home?action=resume' -p com.vrooli.portal.tv.home")
+}

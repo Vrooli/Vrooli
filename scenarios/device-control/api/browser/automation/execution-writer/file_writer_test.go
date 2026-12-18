@@ -196,7 +196,7 @@ func TestRecordExecutionArtifacts(t *testing.T) {
 		t.Fatalf("record artifacts: %v", err)
 	}
 
-	resultPath, err := writer.resultFilePath(context.Background(), plan.ExecutionID)
+	resultPath, err := writer.executionFile(context.Background(), plan.ExecutionID, resultFileName)
 	if err != nil {
 		t.Fatalf("result file path: %v", err)
 	}
@@ -376,7 +376,7 @@ func TestInlineTelemetryRemainsAttributableWhenSnapshotStorageFails(t *testing.T
 	require.Equal(t, "fixture console entry", inline["console"].Payload["text"])
 	require.Equal(t, "https://fixture.invalid/data", inline["network"].Payload["url"])
 
-	manifestPath, err := writer.evidenceManifestFilePath(context.Background(), plan.ExecutionID)
+	manifestPath, err := writer.executionFile(context.Background(), plan.ExecutionID, evidenceManifestFileName)
 	require.NoError(t, err)
 	manifestBytes, err := os.ReadFile(manifestPath)
 	require.NoError(t, err, "integrity references must survive in the durable evidence manifest")
@@ -1117,4 +1117,42 @@ func TestCheckpointCommitReportsRealFilesystemFailure(t *testing.T) {
 	require.ErrorContains(t, writer.RecordCheckpoint(context.Background(), cp), "commit recovery state")
 	_, err := ReadCheckpoint(filepath.Join(filepath.Dir(path), "result.json"), cp.ExecutionID, cp.WorkflowID)
 	require.Error(t, err, "a failed filesystem commit cannot become usable recovery state")
+}
+
+func TestTimelineTracksSuccessfulStepsAndPreservesTypedEvidence(t *testing.T) {
+	root := t.TempDir()
+	w := NewFileWriter(noopRepo{}, storage.NewMemoryStorage(), nil, NewStaticRoot(root))
+	plan := contracts.ExecutionPlan{ExecutionID: uuid.New(), WorkflowID: uuid.New(), Instructions: make([]contracts.CompiledInstruction, 2)}
+	for i, want := range []int32{50, 50, 100} {
+		_, err := w.RecordStepOutcome(t.Context(), plan, contracts.StepOutcome{ExecutionID: plan.ExecutionID, StepIndex: i, NodeID: fmt.Sprintf("step-%d", i), StepType: "click", StartedAt: time.Now().UTC(), Success: i != 1})
+		require.NoError(t, err)
+		for _, file := range []string{resultFileName, protoTimelineFileName} {
+			raw, err := os.ReadFile(filepath.Join(root, plan.ExecutionID.String(), file))
+			require.NoError(t, err)
+			var timeline bastimeline.ExecutionTimeline
+			require.NoError(t, protojson.Unmarshal(raw, &timeline))
+			require.Equal(t, plan.ExecutionID.String(), timeline.ExecutionId)
+			require.Equal(t, want, timeline.Progress)
+			require.Len(t, timeline.Entries, i+1)
+			if file == resultFileName {
+				require.Empty(t, timeline.Entries[0].GetAggregates().GetArtifacts())
+			} else {
+				require.NotEmpty(t, timeline.Entries[0].GetAggregates().GetArtifacts())
+			}
+		}
+	}
+}
+
+func TestTelemetryReportsTimelineWriteFailure(t *testing.T) {
+	root := t.TempDir()
+	w := NewFileWriter(noopRepo{}, storage.NewMemoryStorage(), nil, NewStaticRoot(root))
+	cfg := config.DefaultArtifactSettings()
+	cfg.CollectTelemetry = true
+	w.SetArtifactConfig(&cfg)
+	plan := contracts.ExecutionPlan{ExecutionID: uuid.New(), WorkflowID: uuid.New()}
+	dir := filepath.Join(root, plan.ExecutionID.String())
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, protoTimelineFileName), 0o700))
+	err := w.RecordTelemetry(t.Context(), plan, contracts.StepTelemetry{Note: "before interaction"})
+	require.ErrorContains(t, err, "write telemetry timeline")
+	require.NoFileExists(t, filepath.Join(dir, resultFileName))
 }

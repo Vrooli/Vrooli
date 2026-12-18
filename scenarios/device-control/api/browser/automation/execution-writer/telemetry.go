@@ -34,7 +34,9 @@ func (r *FileWriter) recordTelemetryLocked(ctx context.Context, plan contracts.E
 			timeline.mu.Lock()
 			timeline.pb.Logs = append(timeline.pb.Logs, entry)
 			timeline.mu.Unlock()
-			_ = r.writeProtoTimelineFile(ctx, plan.ExecutionID, timeline)
+			if err := r.writeProtoTimelineFile(ctx, plan.ExecutionID, timeline); err != nil {
+				return fmt.Errorf("write telemetry timeline: %w", err)
+			}
 		}
 	}
 	return r.writeResultFile(ctx, plan.ExecutionID, result, timeline)

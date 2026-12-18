@@ -24,7 +24,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vrooli/platform-go/hostruntime"
+	"github.com/vrooli/platform-go/substrate"
 	"github.com/vrooli/vrooli/packages/capabilityprobe"
 )
 
@@ -266,7 +266,7 @@ func (s *SystemSampler) refresh() {
 
 // SubstrateObservations publishes the same host facts that local placement uses.
 func SubstrateObservations(now time.Time) []capabilityprobe.Observation {
-	detected := hostruntime.Detect()
+	detected := substrate.Detect()
 	observations := make([]capabilityprobe.Observation, len(detected))
 	for i, candidate := range detected {
 		state := capabilityprobe.Missing
@@ -274,7 +274,7 @@ func SubstrateObservations(now time.Time) []capabilityprobe.Observation {
 			state = capabilityprobe.Ready
 		}
 		observations[i] = capabilityprobe.Observation{
-			Capability: hostruntime.Capability, ID: candidate.ID, Label: candidate.Name,
+			Capability: substrate.CapabilityID, ID: candidate.ID, Label: candidate.Name,
 			State: state, ProbedAt: now.UTC(),
 		}
 	}

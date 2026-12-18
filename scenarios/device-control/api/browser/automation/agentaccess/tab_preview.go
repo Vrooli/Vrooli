@@ -86,6 +86,13 @@ func (b *Broker) previewSelectedTab(e *entry, hub tabPreviewHub, cookie string, 
 			ticker.Reset(250 * time.Millisecond)
 			continue
 		}
+		// Human input has priority over the next capture. The extension also
+		// serializes commands, so issuing another screenshot while an input
+		// waits would add a full capture round trip to click latency.
+		if e.inputPending.Load() > 0 {
+			ticker.Reset(20 * time.Millisecond)
+			continue
+		}
 		if b.lockStreamEntry(e) != nil {
 			return
 		}
@@ -93,7 +100,12 @@ func (b *Broker) previewSelectedTab(e *entry, hub tabPreviewHub, cookie string, 
 			e.opMu.Unlock()
 			return
 		}
-		capture, stop := context.WithTimeout(WithBrowserAgentCredentials(ctx, e.identityToken, e.grantReceipt), 4*time.Second)
+		if e.inputPending.Load() > 0 {
+			e.opMu.Unlock()
+			ticker.Reset(20 * time.Millisecond)
+			continue
+		}
+		capture, stop := context.WithTimeout(WithBrowserAgentCredentials(ctx, e.identityToken, e.grantReceipt), 6*time.Second)
 		started := time.Now()
 		frame, stage := b.captureTabFrame(capture, e)
 		exhausted := false
@@ -134,6 +146,14 @@ func (b *Broker) previewSelectedTab(e *entry, hub tabPreviewHub, cookie string, 
 			}
 			var delay time.Duration
 			delay, exhausted = previewRecovery(misses, time.Since(firstMiss), captureOnly)
+			// A slow screenshot must pause preview, not revoke an active human
+			// control lease. Keep retrying at a bounded cadence while the person
+			// still owns the tab.
+			if exhausted && time.Now().Before(e.humanControlUntil) {
+				log.Printf("selected_tab_preview slowed during active human control missed_frames=%d", misses)
+				misses, firstMiss, exhausted = 0, time.Time{}, false
+				delay = 2 * time.Second
+			}
 			ticker.Reset(delay)
 			e.tabInputSource = ""
 		}

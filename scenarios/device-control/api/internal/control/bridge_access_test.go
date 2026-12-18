@@ -65,6 +65,36 @@ func pairedPhone(t *testing.T) (*Service, *attachedFixture, *attachedPhone) {
 	return svc, remote, phone
 }
 
+// A dispatched actuation carries a lease the control plane holds. The node
+// accepts it only when Bridge confirms it is held (D-034), and then applies the
+// input under its own bounded session (D-008 — this scenario owns operation).
+func TestActuateDeviceAcceptsBridgeConfirmedLease(t *testing.T) {
+	svc, _, phone := pairedPhone(t)
+	ctx := t.Context()
+	require.NotEmpty(t, svc.Devices(ctx), "the node discovers its own device")
+	leases := &stubLeases{}
+	require.NoError(t, leases.Hold(ctx, localUSB, "bridge-token", "control-plane", time.Minute))
+	svc.SetBridgeDeviceLeases(leases)
+
+	// The token is not a local lease; only Bridge confirms it is held.
+	_, err := svc.ActuateDevice(ctx, localUSB, "control-plane", "bridge-token", DirectActuation{Key: "HOME"})
+	require.NoError(t, err)
+	require.Len(t, phone.Calls(), 1, "the input reached the device under the node's own session")
+}
+
+// A token Bridge does not confirm is still refused, so the node never acts on an
+// unverifiable assertion.
+func TestActuateDeviceRefusesUnconfirmedToken(t *testing.T) {
+	svc, _, phone := pairedPhone(t)
+	ctx := t.Context()
+	require.NotEmpty(t, svc.Devices(ctx))
+	svc.SetBridgeDeviceLeases(&stubLeases{})
+
+	_, err := svc.ActuateDevice(ctx, localUSB, "control-plane", "not-held", DirectActuation{Key: "HOME"})
+	require.Error(t, err)
+	require.Empty(t, phone.Calls(), "no input is applied for an unconfirmed token")
+}
+
 func TestBridgeAliasPreservesLocalUSBAndUsesExactLookup(t *testing.T) {
 	svc, remote, phone := pairedPhone(t)
 	ctx := t.Context()

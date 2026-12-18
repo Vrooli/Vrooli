@@ -179,7 +179,8 @@
       "profileMinimal": "عقدة منخفضة الموارد (minimal)",
       "profileProduction": "مضيف الإنتاج (production)",
       "profileDevelopment": "مضيف تطوير كامل (development)",
-      "profileHelp": "لا يثبّت ملف minimal أي موارد أو سيناريوهات أو artifacts للخدمات المُدارة. ملف development يثبّت سلسلة الأدوات الكاملة والحزم المُولّدة."
+      "profileHelp": "لا يثبّت ملف minimal أي موارد أو سيناريوهات أو artifacts للخدمات المُدارة. ملف development يثبّت سلسلة الأدوات الكاملة والحزم المُولّدة.",
+      "endpointRequired": "أدخل عنوان URL للتحكم أو انتظر تحميله. لا يمكن إنشاء الأمر حتى يتوفر عنوان URL يمكن للجهاز الجديد الوصول إليه."
     },
     "pairing": {
       "heading": "إقران عقدة",
@@ -220,7 +221,12 @@
       "windowsLabel": "Windows PowerShell",
       "copyNodeCommand": "نسخ الأمر",
       "copiedNodeCommand": "تم النسخ",
-      "requestId": "معرّف الطلب"
+      "requestId": "معرّف الطلب",
+      "nodeCommandEndpointRequired": "أدخل عنوان URL للتحكم أو انتظر تحميله قبل نسخ أمر العقدة.",
+      "approvalCommandHeading": "أمر موافقة المالك عبر CLI",
+      "approvalCommandHelp": "أمر مكافئ من سطر واحد لطرفية على مستوى التحكم. يستخدم معرّف الطلب والإعداد المحدد والكلمات الثلاث المعروضة على الجهاز المنضم.",
+      "copyApprovalCommand": "نسخ أمر CLI",
+      "copiedApprovalCommand": "تم النسخ"
     },
     "onboard": {
       "heading": "إضافة عقدة",

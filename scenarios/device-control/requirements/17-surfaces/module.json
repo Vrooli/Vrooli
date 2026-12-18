@@ -386,7 +386,7 @@
       "status": "in_progress",
       "prd_ref": "OT-P0-034",
       "criticality": "P0",
-      "description": "A connected device whose screen is off or locked reads as asleep or locked. The workspace operator can wake it and enter its saved unlock method in one step. The state and the step sit on the screen of the drawn device. The control service still requires a physical Android route and a free device. A lock with nothing saved is tried with a swipe.",
+      "description": "The device frame shows whether the screen is asleep or locked. On a free physical Android device the operator can wake it and use the saved method or try a swipe if none is saved. A human owner can sign in to an eligible linked Mac through Apple Screen Sharing. The viewer keeps the Mac session until a live native frame, cancellation, revocation or expiry. Bridge never stores a Mac password or retries a refused sign-in.",
       "validation": [
         {
           "type": "test",

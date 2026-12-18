@@ -68,7 +68,7 @@ func TestTVTransportSelectionRequiresTheAdvertisedOperation(t *testing.T) {
 	remote := &framelessAgentStrategy{Strategy: fakes.New("android-tv-remote", strategy.StatusAvailable, strategy.CapMedia)}
 	svc := New(registry.New(cast, remote))
 	command := func(name, id string, kind string, ops ...string) strategy.DeviceTransport {
-		return strategy.DeviceTransport{Name: name, StrategyID: id, Health: strategy.StatusAvailable, ObservedAt: time.Now(), Operations: ops, Capabilities: map[string]strategy.Capability{
+		return strategy.DeviceTransport{Name: name, StrategyID: id, Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(time.Now()), Operations: ops, Capabilities: map[string]strategy.Capability{
 			strategy.CapMedia: {Name: strategy.CapMedia, Status: strategy.StatusAvailable, StateClass: kind},
 		}}
 	}

@@ -85,10 +85,10 @@ function newBrowserPermissionReference(): string {
 
 function browserModeDescription(mode: NonNullable<NonNullable<ProfileFormData["features"]>["browserCapability"]>["mode"]): string {
   switch (mode) {
-    case "managed": return "Managed fresh session (implemented; live BAS qualification required)";
-    case "installed-binary": return "Installed isolated browser (implemented; live BAS qualification required)";
-    case "user-attached": return "User-attached tab (implemented; user consent and live BAS qualification required)";
-    case "remote": return "Remote session (unsupported by BAS)";
+    case "managed": return "Fresh managed browser";
+    case "installed-binary": return "Isolated session in an installed browser";
+    case "user-attached": return "Shared Chrome tab · requires your permission";
+    case "remote": return "Remote session (unavailable in Device Control)";
   }
 }
 
@@ -351,7 +351,7 @@ export function ProfilesPage({
       onRetry={onRefresh}
       headerActions={
         <div className="flex gap-2">
-          <Button variant="secondary" size="sm" onClick={onRefresh}>
+          <Button variant="secondary" size="sm" aria-label="Refresh profiles" onClick={onRefresh}>
             <RefreshCw className="h-4 w-4" />
           </Button>
           <Button size="sm" onClick={() => setShowForm(true)} className="gap-1">
@@ -584,17 +584,15 @@ export function ProfilesPage({
 
               <section className="space-y-3 rounded-md border border-border p-3">
                 <div>
-                  <h3 className="text-sm font-medium">BAS browser session access</h3>
+                  <h3 className="text-sm font-medium">Device Control browser access</h3>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Agent Manager grants access per run. BAS applies its saved permission profile and enforces
-                    these limits. This form configures the managed fresh-session path; BAS must report live
-                    qualification before a run can open it. The selected role must expose an eligible browser
-                    session candidate. The legacy runner browser flag does not grant a BAS session.
+                    Agent Manager grants access for one run at a time. Choose a role that supports a browser.
+                    Device Control checks availability before opening the session and enforces the limits below.
                   </p>
                 </div>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
-                    aria-label="Enable BAS browser session access"
+                    aria-label="Enable Device Control browser access"
                     type="checkbox"
                     checked={Boolean(formData.features?.browserCapability)}
                     onChange={(event) => setFormData({
@@ -620,7 +618,7 @@ export function ProfilesPage({
                       <code className="block break-all rounded-md border border-border bg-muted/30 px-3 py-2 text-xs">
                         {formData.features.browserCapability.permissions.profileId}
                       </code>
-                      <span className="block text-xs text-muted-foreground">Generated here and bound to the run grant. No BAS profile ID needs to be copied.</span>
+                      <span className="block text-xs text-muted-foreground">Agent Manager adds this reference to each run grant automatically.</span>
                     </div>
                     <div className="space-y-1">
                       <span className="text-xs font-medium">Browser mode</span>

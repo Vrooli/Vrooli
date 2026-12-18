@@ -22,7 +22,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-const decisionHome = "scenarios/browser-automation-studio/docs/internal/goal"
+const decisionHome = "scenarios/device-control/docs/internal/goal"
 
 type recordingPublisher struct {
 	mu     sync.Mutex
@@ -749,7 +749,7 @@ func TestDecisionFollowsEffortHomeWithoutChangingQuestionOrAnswer(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			newHome := ".vrooli/work/delivery/browser-automation-studio-delivery"
+			newHome := ".vrooli/work/delivery/device-control-delivery"
 			e.DestinationRef = "path:" + newHome + "/CHARTER.md"
 			if _, err = s.ReconcileMetadata(ctx, &pb.ReconcileEffortMetadataRequest{Enrollment: e, ExpectedRevision: e.Revision, IdempotencyKey: "move-decision-home"}, EffortActor{ID: "owner", Operator: true}); err != nil {
 				t.Fatal(err)

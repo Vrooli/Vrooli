@@ -19,7 +19,7 @@ comparisonHook.mockReturnValue({ data: null, isLoading: false, error: null, refe
 
 test("ModelCostComparison hides zero-event runs and renders loading, error, empty, and comparison states", async () => {
   const { rerender } = renderWithProviders(createElement(ModelCostComparison, { costTotals: { ...totals, events: 0 }, actualModel: "gpt-5" }));
-  assert.equal(screen.queryByText("Compare Models"), null);
+  assert.ok(screen.queryByText("Compare Models") === null);
 
   comparisonHook.mockReturnValue({ data: null, isLoading: true, error: null, refetch: vi.fn() });
   rerender(createElement(ModelCostComparison, { costTotals: totals, actualModel: "gpt-5" }));

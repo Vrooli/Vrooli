@@ -1252,7 +1252,7 @@ test('a hung background capture cannot strand takeover or publish late pixels', 
   };
   socket.serverSend({ type: 'preview', request_id: 'takeover' });
   socket.serverSend({ type: 'scope_check', request_id: 'next' });
-  await new Promise(resolve => setTimeout(resolve, 1650));
+  await new Promise(resolve => setTimeout(resolve, 2650));
   assert.deepEqual(socket.sent.slice(-2).map(m => m.type), ['previewed', 'scope_checked']);
   assert.deepEqual(calls, ['attach', 'Page.startScreencast', 'Page.captureScreenshot', 'detach',
     'attach', 'Page.startScreencast', 'Page.captureScreenshot']);
@@ -1365,6 +1365,143 @@ for (const reuse of [false, true]) test('registered host opens a fresh backgroun
     await h.revoke();
     await h.message({type:'FORGET_HOST', source});
   }
+});
+
+test('registered host opens a pending tab without a run and reuses it when the agent connects', async () => {
+  const host = { source, api, token, agentTabs: true };
+  const expiresAt = new Date(Date.now() + 60000).toISOString();
+  const url = source + '/chrome-tab.html#agent';
+  const created = [];
+  const groups = [];
+  const pendingCalls = [];
+  let pollCount = 0;
+  let ready;
+  const h = createHarness({ local: { host }, fetch: async (endpoint, init) => {
+    const body = init?.body ? JSON.parse(init.body) : {};
+    if (endpoint.endsWith('/poll')) {
+      pollCount++;
+      if (pollCount === 1) return { status: 200, json: async () => ({ request_id: 'run-1', destination: 'agent-tab', pending: true, expires_at: expiresAt }) };
+      if (pollCount === 2) return { status: 200, json: async () => ({ ...hostRequest(h), request_id: 'run-2', destination: 'agent-tab' }) };
+      return { status: 204 };
+    }
+    if (endpoint.endsWith('/pending')) {
+      pendingCalls.push(body);
+      return { status: 204 };
+    }
+    if (endpoint.endsWith('/ready')) {
+      ready = body;
+      return { status: 204 };
+    }
+    if (endpoint.endsWith('/unregister')) return { status: 204 };
+    if (endpoint.endsWith('/api/v1/browser/bridge/pair')) {
+      assert.equal(body.pairing_code, 'one-time');
+      return { ok: true, json: async () => ({
+        session_id: 'reused-session', websocket_url: 'ws://localhost:9000/api/v1/browser/bridge/socket?ticket=fixture',
+        lease_receipt: 'lease', expires_at: expiresAt,
+        permission_profile: { url_allow: ['http://*', 'https://*'], view: true, control: true },
+      }) };
+    }
+    throw new Error('unexpected request ' + endpoint);
+  } });
+  h.chrome.tabs.create = async options => { created.push(options); return { id: 43, active: false }; };
+  h.chrome.tabs.group = async options => { groups.push(options); return 25; };
+  h.chrome.tabGroups = { query: async () => [], update: async () => {} };
+  h.chrome.tabs.get = async id => ({ id, url, groupId: 25, active: false });
+  h.chrome.scripting.executeScript = async ({ target }) => {
+    assert.equal(target.tabId, 43);
+    return [{ documentId: 'new', result: source }];
+  };
+  try {
+    await h.poll();
+    assert.deepEqual({ ...created[0] }, { url, active: false });
+    assert.deepEqual([...groups[0].tabIds], [43]);
+    assert.equal(pendingCalls.length, 1);
+    assert.equal(pendingCalls[0].request_id, 'run-1');
+    assert.equal(h.session.pendingShare, undefined);
+    // The worker renews its host poll promptly after a response. Wait for
+    // the agent's pairing request to reuse the pending tab.
+    const deadline = Date.now() + 3000;
+    while (!h.sockets.length && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(h.sockets.length, 1);
+    assert.equal(ready?.session_id, 'reused-session');
+    assert.equal(pendingCalls.length, 1, 'reusing the pending tab must not create another one');
+    assert.equal(created.length, 1);
+    assert.equal(h.session.pendingTabs && Object.keys(h.session.pendingTabs).length, 0);
+  } finally {
+    await h.revoke();
+    await h.message({ type: 'FORGET_HOST', source });
+  }
+});
+
+test('a pending existing-tab share is stored without pairing until the agent connects', async () => {
+  const host = { source, api, token, agentTabs: true };
+  const expiresAt = new Date(Date.now() + 60000).toISOString();
+  const pendingCalls = [];
+  let pollCount = 0;
+  const h = createHarness({ local: { host }, fetch: async (endpoint, init) => {
+    const body = init?.body ? JSON.parse(init.body) : {};
+    if (endpoint.endsWith('/poll')) {
+      pollCount++;
+      if (pollCount === 1) return { status: 200, json: async () => ({ request_id: 'run-2', destination: 'existing', pending: true, expires_at: expiresAt }) };
+      return { status: 204 };
+    }
+    if (endpoint.endsWith('/pending')) {
+      pendingCalls.push(body);
+      return { status: 204 };
+    }
+    if (endpoint.endsWith('/unregister')) return { status: 204 };
+    throw new Error('unexpected request ' + endpoint);
+  } });
+  const result = await h.poll();
+  assert.equal(result, undefined);
+  assert.equal(h.tabCreateCalls, 0);
+  const share = await h.message({ type: 'PENDING_SHARE_TAB', tabId: 9, tabURL: 'https://example.test/public/start' });
+  assert.equal(share.ok, true);
+  assert.equal(h.session.pendingShare, undefined);
+  assert.equal(h.session.pendingTabs[source + '|run-2']?.tabId, 9);
+  assert.deepEqual(pendingCalls, [{ token, request_id: 'run-2' }]);
+  await h.message({ type: 'FORGET_HOST', source });
+});
+
+test('Device Control can auto-open and pair a dedicated agent tab when opted in', async () => {
+  const url = source + '/chrome-tab.html#agent';
+  let created, group;
+  const h = createHarness({
+    local: { agentTabsAllowed: true },
+    fetch: async () => ({ ok: true, json: async () => ({
+      session_id: 'studio-session', websocket_url: 'ws://localhost:9000/api/v1/browser/bridge/socket?ticket=fixture',
+      lease_receipt: 'lease', expires_at: new Date(h.now + 60000).toISOString(),
+      permission_profile: { url_allow: ['http://*/*', 'https://*/*'], view: true, control: true },
+    }) }),
+  });
+  h.chrome.tabs.create = async options => { created = options; return { id: 43, active: false }; };
+  h.chrome.tabs.group = async options => { group = options; return 25; };
+  h.chrome.tabGroups = {
+    query: async () => [],
+    update: async () => {},
+  };
+  h.chrome.tabs.get = async id => ({ id, url, groupId: 25, active: false });
+  h.chrome.scripting.executeScript = async () => [{ documentId: 'doc', result: source }];
+  const result = await h.external({
+    type: 'VROOLI_BRIDGE_PREPARE', request_id: 'studio-request', pairing_code: 'studio-abc',
+    bridge_origin: 'http://localhost:9000', expires_at: new Date(h.now + 5000).toISOString(),
+    openAgentTab: true,
+  }, sender);
+  assert.equal(result.ok, true);
+  assert.deepEqual({ ...created }, { url, active: false });
+  assert.deepEqual([...group.tabIds], [43]);
+  assert.equal(h.sockets.length, 1);
+  assert.equal(h.sockets[0].readyState, MockSocket.OPEN);
+  await h.revoke();
+});
+
+test('Device Control reports an existing remembered-host agent-tabs opt-in', async () => {
+  const h = createHarness({ local: {
+    host: { source, api: 'http://127.0.0.1:8888', token: 'a'.repeat(64), agentTabs: true },
+  } });
+  const status = await h.external({ type: 'VROOLI_BRIDGE_STATUS' }, sender);
+  assert.equal(status.agentTabs, true);
+  assert.equal(status.agentTabsAllowed, true);
 });
 
 test('agent opt-in never auto-pairs an existing-tab request', async () => {

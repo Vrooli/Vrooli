@@ -129,6 +129,14 @@ export default tseslint.config(
       },
     },
     rules: {
+      // On failure Node can exhaust memory formatting a mounted element's React tree.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.object.name='assert'][callee.property.name=/^(equal|strictEqual|deepEqual|deepStrictEqual)$/][arguments.0.type='CallExpression'][arguments.0.callee.property.name=/^(queryBy|querySelector|getBy|getElementBy)/]",
+          message: "Compare DOM nodes inside assert.ok(query === null) or assert.ok(actual === expected) so Node only receives a boolean.",
+        },
+      ],
       "@typescript-eslint/await-thenable": "off",
       "@typescript-eslint/no-base-to-string": "off",
       "@typescript-eslint/no-non-null-assertion": "off",

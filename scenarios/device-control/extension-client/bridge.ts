@@ -32,6 +32,8 @@ interface ChromeRuntime {
     | {
         installed?: boolean;
         agentTabs?: boolean;
+        agentTabsAllowed?: boolean;
+        agentTabsRequired?: boolean;
         registration?: boolean;
         standalone?: boolean;
         remembered?: boolean;
@@ -91,6 +93,7 @@ export async function detectBridge() {
       response?.installed === true &&
       response.version === 1 && {
         agentTabs: response.agentTabs === true,
+        agentTabsAllowed: response.agentTabsAllowed === true,
         extensionVersion: response.extensionVersion,
         registration: response.registration === true,
         standalone: response.standalone === true,
@@ -143,6 +146,47 @@ export async function sendChromePairing(
       : {}),
   });
   return result?.ok ? expires : ("busy" as const);
+}
+
+// Ask Chrome to open and pair a dedicated Vrooli-group tab automatically.
+// If the extension has not opted in yet, the pairing stays pending so the
+// popup can grant access and retry the same request.
+export async function sendChromeAgentTab(
+  id: string,
+  signal: AbortSignal,
+  grant: Record<string, unknown>,
+) {
+  const runtime = localChromeRuntime();
+  if (!runtime?.sendMessage) return "install" as const;
+  const { registration_origin, registration_code, pairing_code, bridge_origin, expires_at } = grant;
+  const route = chromeReturnRoute(grant.return_route);
+
+  const expires = typeof expires_at === "string" ? Date.parse(expires_at) : NaN;
+  if (
+    !isLocalOrigin(bridge_origin) ||
+    !Number.isFinite(expires) ||
+    expires <= Date.now() ||
+    typeof pairing_code !== "string" ||
+    !pairing_code
+  )
+    return "failed" as const;
+  signal.throwIfAborted();
+  const result = await runtime.sendMessage(bridgeId, {
+    type: "VROOLI_BRIDGE_PREPARE",
+    request_id: id,
+    pairing_code,
+    bridge_origin,
+    expires_at,
+    openAgentTab: true,
+    ...(route && { return_route: route }),
+    ...(typeof registration_code === "string" && registration_code &&
+      (registration_origin === undefined || isLocalOrigin(registration_origin))
+      ? { registration_code, registration_origin }
+      : {}),
+  });
+  if (!result?.ok) return "busy" as const;
+  if (result.agentTabsRequired) return "agent-tabs" as const;
+  return expires;
 }
 
 export function isLocalOrigin(origin: unknown) {

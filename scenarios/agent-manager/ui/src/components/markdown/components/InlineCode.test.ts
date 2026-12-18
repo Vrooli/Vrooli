@@ -16,5 +16,5 @@ test("InlineCode derives copyable text from strings, nested nodes, arrays, and e
   assert.ok(screen.getByRole("button", { name: "Copy inline code" }));
 
   rerender(createElement(InlineCode, { children: null }));
-  assert.equal(screen.queryByRole("button", { name: "Copy inline code" }), null);
+  assert.ok(screen.queryByRole("button", { name: "Copy inline code" }) === null);
 });

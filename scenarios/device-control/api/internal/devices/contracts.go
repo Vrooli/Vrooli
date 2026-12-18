@@ -226,10 +226,11 @@ func AggregateHealth(record Record, now time.Time, maxAge time.Duration) (string
 		if health == "" {
 			health = "available"
 		}
-		if !transport.ObservedAt.IsZero() && now.Sub(transport.ObservedAt) > maxAge && healthRank("stale") > healthRank(health) {
+		observed := transport.ObservedAt
+		if observed != nil && now.Sub(*observed) > maxAge && healthRank("stale") > healthRank(health) {
 			health = "stale"
 		}
-		if health == "available" && !transport.ObservedAt.IsZero() && now.Sub(transport.ObservedAt) <= maxAge {
+		if health == "available" && observed != nil && now.Sub(*observed) <= maxAge {
 			availableTransport = transport.Name
 		}
 		if healthRank(health) > bestRank {

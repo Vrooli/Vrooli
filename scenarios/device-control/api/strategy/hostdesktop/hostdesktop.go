@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/platform-go/substrate"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
@@ -108,10 +109,6 @@ func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 
 func (a *Adapter) Describe(context.Context) (strategy.Declaration, error) {
 	const description = "The local desktop registered for user-session access"
-	supported := []string{"linux", "darwin", "windows"}
-	if unsupported, ok := strategy.ResolveHostSupport(a.ID(), description, supported); ok {
-		return unsupported, nil
-	}
 	reason, next := "desktop access requires a signed user session", "Connect the signed desktop helper or the Bridge companion."
 	configured := a.display != "" || a.sessionID != ""
 	switch {
@@ -128,7 +125,7 @@ func (a *Adapter) Describe(context.Context) (strategy.Declaration, error) {
 		{Name: strategy.CapScreenshot, Reason: reason, NextAction: next},
 		{Name: strategy.CapSemanticTree, Reason: reason, NextAction: next},
 	}, next)
-	d = strategy.WithSupportedHostOS(d, supported...)
+	d = strategy.WithSubstrates(d, string(substrate.Native))
 	d.EvidenceClass = "structural-only"
 	d.Promotable = false
 	if configured {

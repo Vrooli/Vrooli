@@ -49,7 +49,7 @@ test("ModelPricingTab filters, sorts, refreshes, and persists pricing settings",
   await user.click(screen.getByRole("button", { name: "Input" }));
   await user.click(screen.getByTitle("Refresh pricing"));
   await user.click(screen.getByRole("button", { name: "Refresh All Pricing" }));
-  assert.equal(screen.queryByLabelText("Historical Average Period (days)"), null);
+  assert.ok(screen.queryByLabelText("Historical Average Period (days)") === null);
   await user.clear(screen.getByLabelText("Provider Cache TTL (seconds)"));
   await user.type(screen.getByLabelText("Provider Cache TTL (seconds)"), "7200");
   await user.click(screen.getByRole("button", { name: "Save Settings" }));
@@ -90,8 +90,8 @@ test("ModelPricingTab orders incomplete model data and handles dialog keyboard e
   const price = screen.getByPlaceholderText("0.00");
   await user.type(price, "2.25");
   await user.keyboard("{Escape}");
-  assert.equal(screen.queryByPlaceholderText("0.00"), null);
-  assert.equal(screen.queryByRole("heading", { name: "Edit Pricing: alpha" }), null);
+  assert.ok(screen.queryByPlaceholderText("0.00") === null);
+  assert.ok(screen.queryByRole("heading", { name: "Edit Pricing: alpha" }) === null);
   await user.click(screen.getAllByRole("button", { name: "Edit pricing overrides" })[0]!);
   await user.click(screen.getAllByTitle("Set override")[1]!);
   await user.type(screen.getByPlaceholderText("0.00"), "2.25");
@@ -128,11 +128,11 @@ test("ModelPricingTab supports canonical-name search, source toggling, and empty
   const search = screen.getByPlaceholderText("Search models...");
   await user.type(search, "canonical-alpha");
   assert.ok(screen.getByText("alpha-display"));
-  assert.equal(screen.queryByText("zulu-display"), null);
+  assert.ok(screen.queryByText("zulu-display") === null);
   await user.clear(search);
   await user.click(screen.getAllByText("Manual")[0]!);
   assert.ok(screen.getByText("zulu-display"));
-  assert.equal(screen.queryByText("alpha-display"), null);
+  assert.ok(screen.queryByText("alpha-display") === null);
   await user.click(screen.getAllByText("Manual")[0]!);
   assert.ok(screen.getByText("alpha-display"));
 
@@ -165,7 +165,7 @@ test("ModelPricingTab shows the honest empty-data and unavailable side-panel sta
   hooks.cache.mockReturnValue({ data: null, loading: true, refetch: vi.fn() });
   renderWithProviders(createElement(ModelPricingTab));
   assert.ok(screen.getByText("No pricing data available."));
-  assert.equal(screen.queryByText("Total Models:"), null);
+  assert.ok(screen.queryByText("Total Models:") === null);
   assert.equal((screen.getByRole("button", { name: "Save Settings" }) as HTMLButtonElement).disabled, true);
   assert.equal((screen.getByRole("button", { name: "Refresh All Pricing" }) as HTMLButtonElement).disabled, true);
 });
@@ -184,7 +184,7 @@ test("ModelPricingTab exposes fresh cache metadata, recalculates an individual m
   renderWithProviders(createElement(ModelPricingTab));
 
   assert.ok(screen.getByText("anthropic"));
-  assert.equal(screen.queryByText("Stale"), null);
+  assert.ok(screen.queryByText("Stale") === null);
   await user.click(screen.getByTitle("Refresh pricing"));
   await vi.waitFor(() => assert.deepEqual(recalculate.mock.calls, [["gpt-5"]]));
   assert.equal(calls.refetch.mock.calls.length, 1);

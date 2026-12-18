@@ -17,6 +17,11 @@ function deferred() {
 
 const namedButton = (name: string) => screen.findByRole("button", { name });
 
+const withScope = (response: Response) => {
+  response.headers.set("X-Surface-Scope", "fixture");
+  return response;
+};
+
 function session({ waitForClaim = false, lifetime = 60_000, portal = false } = {}) {
   let active = false;
   let claims = 0;
@@ -46,20 +51,20 @@ function session({ waitForClaim = false, lifetime = 60_000, portal = false } = {
       const path = new URL(url, window.location.origin).pathname;
       calls.push(path);
       if (path.endsWith("/frame-stream")) {
-        return Promise.resolve(Response.json({ code: "desktop_sharing_declined" }, { status: 409 }));
+        return Promise.resolve(withScope(Response.json({ code: "desktop_sharing_declined" }, { status: 409 })));
       }
       if (path.endsWith("/claim")) {
         active = true;
         if (waitForClaim || ++claims > 1) return claim.pending;
-        return Promise.resolve(receipt());
+        return Promise.resolve(withScope(receipt()));
       }
       if (path.endsWith("/release")) {
         releases.push(new Headers(init.headers).get("X-Surface-Lease") ?? "missing");
         active = false;
-        return Promise.resolve(new Response(null, { status: 204 }));
+        return Promise.resolve(withScope(new Response(null, { status: 204 })));
       }
       if (path.endsWith("/recording/start")) return recording.pending;
-      return Promise.resolve(Response.json(surface()));
+      return Promise.resolve(withScope(Response.json(surface())));
     }),
   );
   const view = renderWithProviders(<AppRouter initialEntries={["/devices/screen"]} />, { withoutRouter: true });
@@ -134,7 +139,19 @@ describe("local control lifetime", () => {
     expect(screen.queryByRole("button", { name: "Stop recording" })).not.toBeInTheDocument();
   });
 
-  it("disables the remote when connectivity is lost and does not reclaim automatically", async () => {
+  it("claims control automatically when a remote button is pressed while idle", async () => {
+    const { user, calls, releases } = session();
+    const select = await namedButton("Select");
+    expect(select).toBeEnabled();
+    expect(calls.filter((path) => path.endsWith("/claim"))).toHaveLength(0);
+    await user.click(select);
+    await namedButton("Release control");
+    await waitFor(() => expect(calls.some((path) => path.endsWith("/input"))).toBe(true));
+    expect(calls.filter((path) => path.endsWith("/claim"))).toHaveLength(1);
+    expect(releases).toEqual([]);
+  });
+
+  it("releases on connectivity loss and reclaims only after a new operator input", async () => {
     const { user, releases, calls } = session();
     await user.click(await namedButton("Take control"));
     await namedButton("Release control");
@@ -145,15 +162,20 @@ describe("local control lifetime", () => {
     act(() => {
       window.dispatchEvent(new Event("online"));
     });
-    expect(await namedButton("Select")).toBeDisabled();
+    const select = await namedButton("Select");
+    await waitFor(() => expect(select).toBeEnabled());
     expect(calls.filter((path) => path.endsWith("/claim"))).toHaveLength(1);
+    await user.click(select);
+    await waitFor(() => expect(calls.filter((path) => path.endsWith("/claim"))).toHaveLength(2));
   });
 
-  it("expires the controller locally even when no input is sent", async () => {
-    const { user, releases } = session({ lifetime: 360 });
+  it("expires the controller locally even when no input is sent and takes over on the next input", async () => {
+    const { user, releases, calls } = session({ lifetime: 360 });
     await user.click(await namedButton("Take control"));
     await namedButton("Release control");
     await waitFor(() => expect(releases).toEqual(["turn"]), { timeout: 1600 });
-    expect(await namedButton("Select")).toBeDisabled();
+    const select = await namedButton("Select");
+    expect(select).toBeEnabled();
+    expect(calls.filter((path) => path.endsWith("/claim"))).toHaveLength(1);
   });
 });

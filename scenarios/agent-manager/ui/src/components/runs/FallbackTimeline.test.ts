@@ -20,7 +20,7 @@ test("FallbackTimeline collapses, loads, errors, filters non-fallback events, an
   const user = userEvent.setup();
   query.mockReturnValue({ data: undefined, isLoading: false, error: null });
   const { rerender } = renderWithProviders(createElement(FallbackTimeline, { runId: "run-1" }));
-  assert.equal(screen.queryByTestId("fallback-timeline-empty"), null);
+  assert.ok(screen.queryByTestId("fallback-timeline-empty") === null);
   await user.click(screen.getByRole("button", { name: /Fallback timeline/ }));
   assert.ok(screen.getByTestId("fallback-timeline-empty"));
 

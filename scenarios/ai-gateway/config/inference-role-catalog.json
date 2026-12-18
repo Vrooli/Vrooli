@@ -471,6 +471,26 @@
       },
       "timeout_ms": 45000
     },
+    "device-control.diagnose": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Analyze a failed control step on this host.",
+          "resource_role": "chat.default"
+        },
+        {
+          "provider": "lpbs",
+          "reason": "Only a reviewed summary with an approved credit ceiling may use the hosted route.",
+          "resource_role": "extract.structured"
+        }
+      ],
+      "description": "Return a hypothesis and diagnostic checks for a failed browser action using only typed counts, timing and issue categories.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 20000
+    },
     "device-control.plan": {
       "candidates": [
         {

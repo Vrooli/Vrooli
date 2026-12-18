@@ -12,13 +12,14 @@ test("RunDetailsContent makes run provenance, pause state, live session, failure
     status: RunStatus.PARKED, phase: RunPhase.AWAITING_REVIEW, executionMode: ExecutionMode.INTERACTIVE,
     errorMsg: "runner disconnected", sandboxId: "sandbox-1", changedFiles: 3, actualModel: "fallback-model", tag: "incident-1",
     webConsoleSessionUrl: "https://console.test/session", awaitHandle: { producer: "test-genie", key: "run-1" },
-    resolvedConfig: { roleRef: "investigator", maxTurns: 20, effort: "high", features: { enableBrowser: true }, extraFlags: { codex: { flags: ["--json"] } } },
+    resolvedConfig: { roleRef: "investigator", maxTurns: 20, effort: "high", features: { browserCapabilityJson: JSON.stringify({ enabled: true, mode: "managed", permissions: { profileMode: "fresh" } }) }, extraFlags: { codex: { flags: ["--json"] } } },
   });
   const totals = { inputTokens: 10, outputTokens: 20, cacheCreationTokens: 2, cacheReadTokens: 3, totalCostUsd: 0.125, webSearchRequests: 1, serverToolUseRequests: 2, models: ["fallback-model"], serviceTiers: ["priority"], events: 2 };
   renderWithProviders(createElement("div", null,
     createElement(RunDetailsContent, { run, taskTitle: "Investigate reports", profileName: "Reliability", durationMs: 1250, costTotals: totals }),
     createElement(CostBreakdown, { totals }),
   ));
+  assert.ok(screen.getByText("Isolated browser"));
   assert.ok(screen.getByText("runner disconnected")); assert.ok(screen.getByText("Parked — awaiting a result"));
   assert.ok(screen.getByTestId("open-live-session")); assert.ok(screen.getByText("investigator")); assert.ok(screen.getByText("fallback-model"));
   assert.equal(screen.getAllByText("$0.1250").length, 2); assert.ok(screen.getByText("Web searches: 1")); assert.ok(screen.getByText("Service tiers: priority"));
@@ -45,7 +46,7 @@ test("RunModelBadge distinguishes requested model fallback from default executio
   assert.ok(screen.getByText("model: fallback (fallback)"));
   assert.match(screen.getByText("model: fallback (fallback)").getAttribute("title") ?? "", /Fallback chain/);
   rerender(createElement(RunModelBadge, { requested: "", actual: "" }));
-  assert.equal(screen.queryByText(/model:/), null);
+  assert.ok(screen.queryByText(/model:/) === null);
 });
 
 test("RunDetailsContent distinguishes a live session that is discoverable in web-console from one still starting", () => {
@@ -67,7 +68,7 @@ test("CostBreakdown omits usage context when cost events do not identify a model
     totals: { inputTokens: 1, outputTokens: 2, cacheCreationTokens: 0, cacheReadTokens: 0, totalCostUsd: 0, webSearchRequests: 0, serverToolUseRequests: 0, models: [], serviceTiers: [], events: 1 },
   }));
   assert.ok(screen.getByText("Total cost"));
-  assert.equal(screen.queryByText("Usage context"), null);
+  assert.ok(screen.queryByText("Usage context") === null);
 });
 
 test("StatusDotWithLegend closes only for an outside interaction", () => {

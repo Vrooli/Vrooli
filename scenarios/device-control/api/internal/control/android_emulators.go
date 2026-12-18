@@ -50,7 +50,9 @@ func (AndroidEmulators) GuestUnavailable(ctx context.Context) string {
 			return ""
 		}
 		switch response.Reason {
-		case "android_image_unavailable", "android_kvm_unavailable":
+		case "android_image_unavailable",
+			"android_kvm_unavailable", "android_whpx_unavailable", "android_hvf_unavailable",
+			"android_host_substrate_unavailable", "android_guest_runtime_unimplemented":
 			return response.Reason
 		}
 	}

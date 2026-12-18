@@ -8,6 +8,8 @@ import (
 	"agent-manager/internal/browsercapability"
 	"agent-manager/internal/domain"
 	"agent-manager/internal/rolepolicy"
+
+	"github.com/google/uuid"
 )
 
 func TestResolveBrowserSessionProfileModePersistsCanonicalMode(t *testing.T) {
@@ -144,5 +146,44 @@ func TestManagedBrowserDefault(t *testing.T) {
 	escalated.Permissions.AllowHistory = true
 	if _, _, err := f.o.resolveRunConfig(context.Background(), CreateRunRequest{RoleRef: &role, BrowserCapability: escalated}); err == nil {
 		t.Fatal("ordinary role granted personal history")
+	}
+}
+
+func TestShippingBrowserRolesGiveOrdinaryRunsOneFreshCandidate(t *testing.T) {
+	f := newModeFixture(t, nil)
+	f.o.rolePolicy = shippingBrowserPolicy(t)
+	parent := uuid.New()
+	empty := " "
+	for _, req := range []CreateRunRequest{{ParentRunID: &parent}, {RoleRef: &empty}} {
+		if _, _, err := f.o.resolveRunConfig(context.Background(), req); err == nil {
+			t.Fatal("child or blank role silently inherited the catalog default")
+		}
+	}
+	for _, tc := range []struct{ name, role, want string }{
+		{"catalog default", "", "code.default"},
+		{"explicit default", "code.default", "code.default"},
+		{"browser task", "browser.agent", "browser.agent"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := CreateRunRequest{}
+			if tc.role != "" {
+				req.RoleRef = &tc.role
+			}
+			cfg, profile, err := f.o.resolveRunConfig(context.Background(), req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.RoleRef != tc.want {
+				t.Fatalf("role = %q, want %q", cfg.RoleRef, tc.want)
+			}
+			if profile != nil || cfg.NetworkAccess != domain.NetworkAccessLocalhost || cfg.PolicySnapshot == nil || len(cfg.PolicySnapshot.BrowserCandidates) != 1 {
+				t.Fatal("expected local runner, no profile and one browser candidate")
+			}
+			c := cfg.Features.BrowserCapability
+			if c == nil || !c.Enabled || c.Mode != browsercapability.ModeManaged || c.Permissions.ProfileMode != browsercapability.SessionProfileFresh ||
+				c.Permissions.Level != browsercapability.ProfileAct || c.GrantReceipt == "" || len(c.Candidates) != 1 {
+				t.Fatal("expected a fresh isolated browser with a bounded grant")
+			}
+		})
 	}
 }

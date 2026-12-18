@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
 import { afterEach, beforeEach, test, vi } from "vitest";
 import { RunsPage } from "./RunsPage.js";
+import { setDesktopViewport } from "../test-utils/viewport.js";
 import { renderWithProviders } from "../test-utils/index.js";
 import { ApprovalState, ExecutionMode, RunStatus } from "../types.js";
 import type { RunOrigin } from "../hooks/useApi.js";
@@ -57,6 +58,7 @@ beforeEach(() => vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stri
 afterEach(() => { vi.resetAllMocks(); vi.unstubAllGlobals(); });
 
 test("RunsPage exposes its empty, API-error, refresh, and no-selection states", () => {
+  setDesktopViewport();
   setupControllerState();
   const refresh = vi.fn();
   const runEventStore = { state: { runsById: {}, lastSequenceByRunId: {} }, actions: { subscribeRun: noop, unsubscribeRun: noop, runSnapshotLoaded: noop, eventsGapFilled: noop } };
@@ -68,8 +70,8 @@ test("RunsPage exposes its empty, API-error, refresh, and no-selection states", 
     runEventStore: runEventStore as never, wsSubscribe: noop, wsUnsubscribe: noop,
   }));
   getErrorNotice("unreachable", "Request failed: 503");
-  assert.equal(screen.queryByText("No Runs Yet"), null, "an unreachable API is not an empty history");
-  assert.equal(screen.queryByText(/All Runs \(0\)/), null, "no count is claimed for a failed load");
+  assert.ok(screen.queryByText("No Runs Yet") === null, "an unreachable API is not an empty history");
+  assert.ok(screen.queryByText(/All Runs \(0\)/) === null, "no count is claimed for a failed load");
   assert.ok(screen.getByText("Select a run to view details"));
   fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -92,6 +94,7 @@ test("RunsPage shows its empty history only after a successful load", () => {
 });
 
 test("RunsPage wires a selected review run into its detail surface", () => {
+  setDesktopViewport();
   setupControllerState();
   const selected = makeRun({ id: "review-run", taskId: "task-1", status: RunStatus.NEEDS_REVIEW });
   state.useSelectedRunController.mockReturnValue({
@@ -147,7 +150,7 @@ test("RunsPage performs list lifecycle actions and preserves the deliberate dele
   }), { initialEntries: ["/runs"] });
 
   const user = userEvent.setup();
-  assert.equal(screen.queryByRole("button", { name: /Delete run/ }), null, "rows carry no destructive delete button");
+  assert.ok(screen.queryByRole("button", { name: /Delete run/ }) === null, "rows carry no destructive delete button");
   assert.ok(screen.getByLabelText("Resume run Lifecycle task from failure"));
   await user.click(screen.getByLabelText("Stop run Lifecycle task"));
   assert.equal(stopped.mock.calls.length, 0, "stop waits for confirmation");
@@ -382,8 +385,8 @@ test("RunsPage filters status and forwards row selection using the visible run o
   }), { initialEntries: ["/runs"] });
 
   assert.ok(screen.getByText("Beta migration"));
-  assert.equal(screen.queryByText("Alpha migration"), null);
-  assert.equal(screen.queryByText("failed-run"), null);
+  assert.ok(screen.queryByText("Alpha migration") === null);
+  assert.ok(screen.queryByText("failed-run") === null);
   const row = screen.getByRole("button", { name: /Beta migration/ });
   fireEvent.click(row);
   assert.deepEqual(loadRunDetails.mock.calls.at(-1), [newest]);
@@ -550,9 +553,9 @@ test("RunsPage keeps typed investigation context bounded and clears transient mo
   }), { initialEntries: ["/runs"] });
 
   assert.ok(screen.getByText("previous run failed"));
-  assert.equal(screen.queryByLabelText("Project Root"), null);
-  assert.equal(screen.queryByLabelText("Scope Paths"), null);
-  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  assert.ok(screen.queryByLabelText("Project Root") === null);
+  assert.ok(screen.queryByLabelText("Scope Paths") === null);
+  fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
   await vi.waitFor(() => assert.deepEqual(setInvestigateModalOpen.mock.calls.at(-1), [false]));
   assert.deepEqual(setInvestigateError.mock.calls.at(-1), [null]);
 });
@@ -585,7 +588,7 @@ test("RunsPage communicates pending, starting, and cancelled statuses plus profi
   assert.ok(screen.getByText(/No profile/), "a run without a profile says so");
   assert.ok(screen.getByText(/Codex · attached/), "an attached session names its harness");
   assert.ok(screen.getByText("Codex session"));
-  assert.equal(screen.queryByText(/Unknown Profile/), null);
+  assert.ok(screen.queryByText(/Unknown Profile/) === null);
 });
 
 
@@ -608,8 +611,8 @@ test.each([
     onResumeFromFailedRun: vi.fn(), onContinueRun: vi.fn(), onDeleteRunMessage: vi.fn(), runEventStore: runEventStore as never, wsSubscribe: noop, wsUnsubscribe: noop,
   }), { initialEntries: [`/runs?${query}`] });
   assert.ok(screen.getByText("Matching history"));
-  assert.equal(screen.queryByText("Excluded history"), null);
-  if (!query.startsWith("to=")) assert.equal(screen.queryByText("Missing metadata"), null);
+  assert.ok(screen.queryByText("Excluded history") === null);
+  if (!query.startsWith("to=")) assert.ok(screen.queryByText("Missing metadata") === null);
 });
 
 function renderRunsList(runs: ReturnType<typeof makeRun>[], origin: RunOrigin, onOriginChange: (origin: RunOrigin) => void = noop) {

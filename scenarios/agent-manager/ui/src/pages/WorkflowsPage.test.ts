@@ -72,12 +72,12 @@ test("WorkflowsPage keeps empty, loading, and trace failures legible", async () 
   state.useWorkflowExecutions.mockReturnValue({ ...hook(), data: [], loading: true });
   const loading = renderWithProviders(createElement(WorkflowsPage));
   assert.ok(screen.getByText("Loading workflow history…"));
-  assert.equal(screen.queryByText(/No workflow executions yet/), null);
+  assert.ok(screen.queryByText(/No workflow executions yet/) === null);
   loading.unmount();
   state.useWorkflowExecutions.mockReturnValue({ ...hook(), data: [], loading: false, error: "Request failed: 503" });
   renderWithProviders(createElement(WorkflowsPage));
   assert.match(getErrorNotice("workflow history", "Request failed: 503").textContent ?? "", /unreachable/);
-  assert.equal(screen.queryByText(/No workflow executions yet/), null, "an unreachable API is not an empty history");
+  assert.ok(screen.queryByText(/No workflow executions yet/) === null, "an unreachable API is not an empty history");
 });
 
 test("WorkflowsPage selects independent executions, refreshes, and reports trace failures", async () => {
@@ -149,7 +149,7 @@ test("WorkflowsPage preserves safe defaults for incomplete workflow metadata and
   await waitFor(() => assert.ok(screen.getByText("unknown")));
   assert.ok(screen.getAllByText("—").length >= 2);
   assert.ok(screen.getAllByText("0 / 0").length >= 2);
-  assert.equal(screen.queryByRole("button", { name: "Signal" }), null);
+  assert.ok(screen.queryByRole("button", { name: "Signal" }) === null);
   fireEvent.click(screen.getByRole("button", { name: "Resume" }));
   await waitFor(() => getErrorNotice("Failed to resume workflow"));
 });

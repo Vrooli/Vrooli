@@ -36,7 +36,7 @@ export function UsagePage() {
       <Tabs
         mode="controlled"
         active={tab}
-        onChange={(selection) => selectTab(typeof selection === "string" ? selection : selection.id)}
+        onChange={selectTab}
         ariaLabel="Usage sections"
         items={USAGE_TABS.map((id) => ({ id, label: TAB_LABELS[id] }))}
         itemTestId={(id) => `usage-tab-${id}`}

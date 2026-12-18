@@ -84,13 +84,13 @@ const TreasuryServiceSubject = "treasury-agent-manager"
 var (
 	researchBudgetIngestTargetPattern  = regexp.MustCompile(`^agent-manager:run/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	browserEvidenceRecordTargetPattern = researchBudgetIngestTargetPattern
-	browserWorkflowTargetPattern       = regexp.MustCompile(`^browser-automation-studio:project/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/run/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`)
+	browserWorkflowTargetPattern       = regexp.MustCompile(`^device-control:project/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/run/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`)
 )
 
-// BrowserEvidenceServiceSubject is BAS's dedicated Agent Manager service
+// BrowserEvidenceServiceSubject is Device Control's dedicated Agent Manager service
 // principal. Its declaration alone grants no authority; browser evidence and
 // workflow operations require the corresponding human-approved exact-run grant.
-const BrowserEvidenceServiceSubject = "browser-automation-studio-agent-manager"
+const BrowserEvidenceServiceSubject = "device-control-agent-manager"
 
 // WithPendingAuthorizations supplies the durable pending-request store that
 // makes the "ask, don't block" raise idempotent and bounded. Without it, the
@@ -267,7 +267,7 @@ func isBrowserWorkflowRequest(p *domain.PendingAuthorizationRequest) bool {
 
 func (o *Orchestrator) createBrowserWorkflowGrant(ctx context.Context, pending *domain.PendingAuthorizationRequest, approver string) (*domain.StandingGrant, error) {
 	if o.standingGrants == nil || !isBrowserWorkflowRequest(pending) || strings.TrimSpace(approver) == "" {
-		return nil, domain.NewValidationError("authorization_request", "exact BAS workflow scope request required")
+		return nil, domain.NewValidationError("authorization_request", "exact Device Control workflow scope request required")
 	}
 	_, runID, ok := browserWorkflowTarget(pending.Target)
 	if !ok || !o.IsBrowserEvidenceRun(ctx, runID) {
@@ -320,7 +320,7 @@ func (o *Orchestrator) browserEvidenceRun(ctx context.Context, runID uuid.UUID) 
 
 func (o *Orchestrator) createBrowserEvidenceRecordGrant(ctx context.Context, pending *domain.PendingAuthorizationRequest, approver string) (*domain.StandingGrant, error) {
 	if o.standingGrants == nil || !isBrowserEvidenceRecordRequest(pending) || strings.TrimSpace(approver) == "" {
-		return nil, domain.NewValidationError("authorization_request", "exact BAS browser-evidence request required")
+		return nil, domain.NewValidationError("authorization_request", "exact Device Control browser-evidence request required")
 	}
 	runID, err := uuid.Parse(strings.TrimPrefix(pending.Target, "agent-manager:run/"))
 	if err != nil || !o.IsBrowserEvidenceRun(ctx, runID) {

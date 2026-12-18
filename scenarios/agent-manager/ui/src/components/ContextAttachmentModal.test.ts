@@ -25,5 +25,5 @@ test("ContextAttachmentModal presents formatted and JSON evidence, copies it, an
   await user.click(screen.getAllByRole("button", { name: "Close" })[1]!);
   assert.deepEqual(onOpenChange.mock.calls, [[false]]);
   rerender(createElement(ContextAttachmentModal, { attachment: null, open: true, onOpenChange }));
-  assert.equal(screen.queryByRole("dialog"), null);
+  assert.ok(screen.queryByRole("dialog") === null);
 });

@@ -49,6 +49,7 @@ const literalSelectors = {
       windowsCommand: "fleet-pairing-windows-command",
       copyUnixCommand: "fleet-pairing-copy-unix-command",
       copyWindowsCommand: "fleet-pairing-copy-windows-command",
+      nodeCommandEndpointRequired: "fleet-pairing-node-command-endpoint-required",
     },
     pairingRequests: {
       panel: "fleet-pairing-requests",
@@ -70,6 +71,7 @@ const literalSelectors = {
       controlPlaneUrl: "fleet-join-control-plane-url",
       command: "fleet-join-command",
       copy: "fleet-join-copy",
+      endpointRequired: "fleet-join-endpoint-required",
     },
     onboard: {
       form: "fleet-onboard-form",
@@ -193,6 +195,8 @@ const dynamicSelectorDefinitions = {
       row: defineDynamicSelector({ description: "Pairing request row by id", testIdPattern: "fleet-pairing-request-row-${id}", params: { id: { type: "string" } } }),
       id: defineDynamicSelector({ description: "Pairing request id by request id", testIdPattern: "fleet-pairing-request-id-${id}", params: { id: { type: "string" } } }),
       words: defineDynamicSelector({ description: "Pairing request words by id", testIdPattern: "fleet-pairing-request-words-${id}", params: { id: { type: "string" } } }),
+      approvalCommand: defineDynamicSelector({ description: "Pairing request owner approval command by id", testIdPattern: "fleet-pairing-request-approval-command-${id}", params: { id: { type: "string" } } }),
+      approvalCommandCopy: defineDynamicSelector({ description: "Pairing request owner approval command copy action by id", testIdPattern: "fleet-pairing-request-approval-command-copy-${id}", params: { id: { type: "string" } } }),
       wordsMatch: defineDynamicSelector({ description: "Pairing request word match by id", testIdPattern: "fleet-pairing-request-words-match-${id}", params: { id: { type: "string" } } }),
       preset: defineDynamicSelector({ description: "Pairing request preset by id", testIdPattern: "fleet-pairing-request-preset-${id}", params: { id: { type: "string" } } }),
       approve: defineDynamicSelector({ description: "Pairing request approve action by id", testIdPattern: "fleet-pairing-request-approve-${id}", params: { id: { type: "string" } } }),

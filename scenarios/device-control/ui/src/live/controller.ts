@@ -88,3 +88,66 @@ export function formatController(input: {
     .filter(Boolean)
     .join(" · ");
 }
+
+export type ControllerFaceSlot = "south" | "east" | "west" | "north";
+
+export interface ControllerSlots {
+  pad: Partial<Record<"DPAD_UP" | "DPAD_DOWN" | "DPAD_LEFT" | "DPAD_RIGHT", string>>;
+  face: Partial<Record<ControllerFaceSlot, string>>;
+  shoulders: Partial<Record<"l1" | "r1" | "l2" | "r2", string>>;
+  center: Partial<Record<"select" | "start" | "home", string>>;
+  sticks: Partial<Record<"l3" | "r3", string>>;
+  extra: string[];
+}
+
+// Resolve profile button names and aliases once so the on-screen controller can
+// use the same commands as the hardware mapping and native recording contract.
+export function controllerSlots(profile: Profile | undefined, commands: string[]): ControllerSlots {
+  const names = new Map<string, string>();
+  for (const command of commands) names.set(command.toUpperCase(), command);
+  for (const button of profile?.buttons ?? []) {
+    const command = names.get(button.name.toUpperCase()) ?? (commands.includes(button.name) ? button.name : undefined);
+    if (!command) continue;
+    for (const alias of [button.name, ...(button.aliases ?? [])]) {
+      const key = alias.toUpperCase();
+      if (!names.has(key)) names.set(key, command);
+    }
+  }
+  const used = new Set<string>();
+  const pick = (...aliases: string[]) => {
+    for (const alias of aliases) {
+      const command = names.get(alias.toUpperCase());
+      if (command && !used.has(command)) {
+        used.add(command);
+        return command;
+      }
+    }
+    return undefined;
+  };
+  const pad: ControllerSlots["pad"] = {
+    DPAD_UP: pick("DPAD_UP", "UP"),
+    DPAD_DOWN: pick("DPAD_DOWN", "DOWN"),
+    DPAD_LEFT: pick("DPAD_LEFT", "LEFT"),
+    DPAD_RIGHT: pick("DPAD_RIGHT", "RIGHT"),
+  };
+  const face: ControllerSlots["face"] = {
+    south: pick("CROSS", "A", "BUTTON_A", "SOUTH") ?? pick("DPAD_CENTER"),
+    east: pick("CIRCLE", "B", "BUTTON_B", "EAST") ?? pick("BACK"),
+    west: pick("SQUARE", "X", "BUTTON_X", "WEST") ?? pick("MENU"),
+    north: pick("TRIANGLE", "Y", "BUTTON_Y", "NORTH") ?? pick("HOME"),
+  };
+  const shoulders = {
+    l1: pick("L1", "LB", "BUMPER_LEFT"),
+    r1: pick("R1", "RB", "BUMPER_RIGHT"),
+    l2: pick("L2", "LT", "TRIGGER_LEFT"),
+    r2: pick("R2", "RT", "TRIGGER_RIGHT"),
+  };
+  const center = {
+    select: pick("SELECT", "VIEW", "SHARE", "BACK"),
+    start: pick("START", "MENU", "OPTIONS", "PAUSE"),
+    home: pick("HOME", "GUIDE"),
+  };
+  const sticks = { l3: pick("L3", "LEFT_STICK"), r3: pick("R3", "RIGHT_STICK") };
+  const extra = commands.filter((command) => !used.has(command));
+  return { pad, face, shoulders, center, sticks, extra };
+}

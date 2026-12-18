@@ -80,7 +80,6 @@ test("QuickRunDialog starts a default custom run and clears persisted draft stat
     timeoutMinutes: 120,
     runMode: RunMode.SANDBOXED,
     skipPermissionPrompt: true,
-    networkAccess: "localhost",
   });
   assert.equal(calls.onOpenChange.mock.calls[0]?.[0], false);
   assert.equal(calls.onRunCreated.mock.calls[0]?.[0].id, "run-1");
@@ -186,7 +185,20 @@ test("QuickRunDialog uses a selected profile and shows its operational capabilit
   assert.deepEqual(calls.onCreateRun.mock.calls[0]?.[0], { taskId: "task-1", agentProfileId: "profile-1" });
 });
 
-test("QuickRunDialog explains BAS profile requirements and does not mistake the legacy browser flag for access", async () => {
+test("QuickRunDialog keeps localhost-only as an explicit restriction", async () => {
+  const user = userEvent.setup();
+  const calls = renderQuickRunDialog();
+  await user.click(screen.getByRole("button", { name: "Agent" }));
+  const network = screen.getByLabelText("Network Access");
+  assert.equal((network as HTMLSelectElement).value, "default");
+  assert.ok(screen.getByText(/in an isolated browser/i));
+  await user.selectOptions(network, "localhost");
+  assert.ok(screen.getByText(/turns off automatic browser access/i));
+  await user.click(screen.getByRole("button", { name: /^Start Run$/i }));
+  await waitFor(() => assert.equal(calls.onCreateRun.mock.calls[0]?.[0].networkAccess, "localhost"));
+});
+
+test("QuickRunDialog explains the isolated browser and preserves explicit network limits", async () => {
   const user = userEvent.setup();
   const calls = renderQuickRunDialog();
   await user.click(screen.getByRole("button", { name: "Agent" }));
@@ -199,11 +211,11 @@ test("QuickRunDialog explains BAS profile requirements and does not mistake the 
   await user.selectOptions(screen.getByLabelText("Run Mode *"), String(RunMode.IN_PLACE));
   await user.click(screen.getByLabelText("Skip Permission Prompts"));
   await user.selectOptions(screen.getByLabelText("Network Access"), "full");
-  assert.ok(screen.getByText(/BAS browser sessions require a saved Agent Manager profile/i));
+  assert.ok(screen.getByText(/Personal tabs need your approval/i));
   await user.type(screen.getByLabelText("Reuse Sandbox ID (optional)"), " sandbox-22 ");
   await user.click(screen.getByRole("button", { name: "Review" }));
   await waitFor(() => assert.ok(screen.getByText("Agent Configuration")));
-  assert.equal(screen.queryByText("Browser"), null);
+  assert.ok(screen.getByText(/in an isolated browser/i));
   assert.ok(screen.getByText("In-place"));
   await user.click(screen.getByRole("button", { name: /^Start Run$/i }));
 

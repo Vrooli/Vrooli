@@ -1173,6 +1173,21 @@ func TestFeatureFlagsRoundTrip(t *testing.T) {
 	}
 }
 
+func TestRunBrowserPolicyOmitsGrantReceipt(t *testing.T) {
+	grant := &browsercapability.Capability{
+		Enabled: true, Mode: browsercapability.ModeManaged, GrantReceipt: "executor-only",
+		Permissions: browsercapability.PermissionProfileSpec{ProfileMode: browsercapability.SessionProfileFresh},
+	}
+	config := RunConfigToProto(&domain.RunConfig{Features: domain.FeatureFlags{BrowserCapability: grant}})
+	var policy browsercapability.Capability
+	if err := json.Unmarshal([]byte(config.GetFeatures().GetBrowserCapabilityJson()), &policy); err != nil {
+		t.Fatal(err)
+	}
+	if policy.GrantReceipt != "" || !policy.Enabled || policy.Permissions.ProfileMode != browsercapability.SessionProfileFresh || grant.GrantReceipt != "executor-only" {
+		t.Fatal("run details must describe the isolated profile without exposing or consuming the executor grant")
+	}
+}
+
 func TestFeatureFlagsToProto_ZeroReturnsNil(t *testing.T) {
 	result := FeatureFlagsToProto(domain.FeatureFlags{})
 	if result != nil {

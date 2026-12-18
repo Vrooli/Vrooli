@@ -41,6 +41,21 @@ const (
 	CapControllerState   = "controller-state"
 )
 
+// Capabilities returns every capability identifier a strategy may declare, in
+// stable order. It is the canonical list that conformance, the reference and
+// any catalog read instead of re-listing the constants, so a new capability is
+// added in one place.
+func Capabilities() []string {
+	return slices.Clone([]string{
+		CapScreenshot, CapInput, CapScreenControl, CapSemanticTree, CapAppLifecycle,
+		CapPermissions, CapNetworkControl, CapOrientation, CapClipboard, CapFileTransfer,
+		CapDeviceLogs, CapWebViewAttach, CapScreenRecording, CapNativeRecording,
+		CapRecordingAudio, CapProperty, CapSensor, CapMedia, CapPairing,
+		CapControllerState, CapDeviceRestart, CapWirelessDebugging, CapReverseTCP,
+		CapMultiTouch,
+	})
+}
+
 func AllAgentStateFields() []string {
 	return []string{
 		AgentStateFieldForegroundPackage,
@@ -489,7 +504,10 @@ type DeviceTransport struct {
 	Operations []string             `json:"operations,omitempty"`
 	Endpoints  []string             `json:"endpoints,omitempty"`
 	Properties []PropertyDescriptor `json:"properties,omitempty"`
-	ObservedAt time.Time            `json:"observed_at,omitempty"`
+	// ObservedAt is a pointer so an unobserved transport omits the field rather
+	// than publishing the zero time, which a freshness check would read as a
+	// very old but real observation.
+	ObservedAt *time.Time `json:"observed_at,omitempty"`
 }
 
 // Enumerator is optional so non-enumerating strategies remain compatible.
@@ -634,6 +652,11 @@ type WirelessDebuggingController interface {
 	SetWirelessDebugging(context.Context, bool) error
 }
 
+// A mobile boolean or number is published only when its producer observed it.
+// The idiomatic spelling of "unknown vs false vs zero" is a pointer field with
+// omitempty: a nil AutoRotate is unavailable, while a non-nil false is a real
+// observation. This replaces an earlier Known-flag plus hand-written
+// MarshalJSON, which re-implemented the same rule in two ways.
 type DeviceState struct {
 	ForegroundPackage string `json:"foreground_package,omitempty"`
 	ScreenState       string `json:"screen_state,omitempty"`
@@ -641,15 +664,13 @@ type DeviceState struct {
 	DreamState        string `json:"dream_state,omitempty"`
 	DreamComponent    string `json:"dream_component,omitempty"`
 	Orientation       string `json:"orientation,omitempty"`
-	AutoRotate        bool   `json:"auto_rotate"`
-	AutoRotateKnown   bool   `json:"-"`
+	AutoRotate        *bool  `json:"auto_rotate,omitempty"`
 	// RotationSettings retains raw adapter settings for exact cleanup. Missing
 	// entries are unknown; the literal "null" represents an absent Android key.
 	// This private snapshot must never become an API or evidence payload.
 	RotationSettings  map[string]string        `json:"-"`
-	BatteryLevel      int                      `json:"battery_level,omitempty"`
-	Charging          bool                     `json:"charging"`
-	ChargingKnown     bool                     `json:"-"`
+	BatteryLevel      *int                     `json:"battery_level,omitempty"`
+	Charging          *bool                    `json:"charging,omitempty"`
 	ThermalStatus     string                   `json:"thermal_status,omitempty"`
 	DisplayWidth      int                      `json:"display_width,omitempty"`
 	DisplayHeight     int                      `json:"display_height,omitempty"`
@@ -660,44 +681,18 @@ type DeviceState struct {
 	Conflicts         map[string]string        `json:"conflicts,omitempty"`
 }
 
-// MarshalJSON does not publish zero-value mobile fields for transports that
-// cannot observe them. A false value remains publishable when its producer
-// marks the field as known.
-func (s DeviceState) MarshalJSON() ([]byte, error) {
-	type alias DeviceState
-	encoded, err := json.Marshal(alias(s))
-	if err != nil {
-		return nil, err
-	}
-	var payload map[string]any
-	if err := json.Unmarshal(encoded, &payload); err != nil {
-		return nil, err
-	}
-	if s.AutoRotateKnown {
-		payload["auto_rotate"] = s.AutoRotate
-	} else {
-		delete(payload, "auto_rotate")
-	}
-	if s.ChargingKnown {
-		payload["charging"] = s.Charging
-	} else {
-		delete(payload, "charging")
-	}
-	if s.BatteryLevel < 0 {
-		delete(payload, "battery_level")
-	}
-	return json.Marshal(payload)
-}
-
 type PropertyValue struct {
-	Value           any       `json:"value,omitempty"`
-	Status          string    `json:"status"`
-	Reason          string    `json:"reason,omitempty"`
-	Transport       string    `json:"transport,omitempty"`
-	SourceTransport string    `json:"source_transport,omitempty"`
-	StateDomain     string    `json:"state_domain,omitempty"`
-	ObservedAt      time.Time `json:"observed_at,omitempty"`
-	Confidence      float64   `json:"confidence,omitempty"`
+	Value           any    `json:"value,omitempty"`
+	Status          string `json:"status"`
+	Reason          string `json:"reason,omitempty"`
+	Transport       string `json:"transport,omitempty"`
+	SourceTransport string `json:"source_transport,omitempty"`
+	StateDomain     string `json:"state_domain,omitempty"`
+	// ObservedAt is a pointer so an unobserved value omits the field rather than
+	// publishing the zero time. An explicit zero or false Value is a real
+	// observation and survives; only a missing observation is unavailable.
+	ObservedAt *time.Time `json:"observed_at,omitempty"`
+	Confidence float64    `json:"confidence,omitempty"`
 }
 
 type StateReader interface {
@@ -1003,12 +998,23 @@ func observedTypeMatches(valueType string, value any) bool {
 	}
 }
 
+// TimePtr returns nil for the zero time and a pointer otherwise. It exists for
+// the optional observation-time fields on the wire contract: a zero time must
+// be omitted, not published, because a freshness check would read it as a very
+// old but real observation. Use it wherever an observation time may be unset.
+func TimePtr(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
+}
+
 type SensorReading struct {
-	Name       string    `json:"name"`
-	Value      any       `json:"value"`
-	Unit       string    `json:"unit,omitempty"`
-	ObservedAt time.Time `json:"observed_at"`
-	StateClass string    `json:"state_class,omitempty"`
+	Name       string     `json:"name"`
+	Value      any        `json:"value"`
+	Unit       string     `json:"unit,omitempty"`
+	ObservedAt *time.Time `json:"observed_at,omitempty"`
+	StateClass string     `json:"state_class,omitempty"`
 }
 
 type SensorReader interface {
@@ -1026,14 +1032,13 @@ type MediaController interface {
 }
 
 type Declaration struct {
-	DeviceID        string                `json:"device_id,omitempty"`
-	Transport       string                `json:"transport,omitempty"`
-	StrategyID      string                `json:"strategy_id"`
-	Description     string                `json:"description"`
-	SupportedHostOS []string              `json:"supported_host_os"`
-	Reason          string                `json:"reason,omitempty"`
-	Status          string                `json:"status"`
-	Capabilities    map[string]Capability `json:"capabilities"`
+	DeviceID     string                `json:"device_id,omitempty"`
+	Transport    string                `json:"transport,omitempty"`
+	StrategyID   string                `json:"strategy_id"`
+	Description  string                `json:"description"`
+	Reason       string                `json:"reason,omitempty"`
+	Status       string                `json:"status"`
+	Capabilities map[string]Capability `json:"capabilities"`
 	// Operations are transport-neutral semantic operations advertised by the
 	// strategy. They are optional so existing strategies can adopt them
 	// incrementally.
@@ -1043,7 +1048,8 @@ type Declaration struct {
 	// canonical placement.SubstrateKind value (for example "macos-host" for a
 	// CoreSimulator host). They are a requirement the resolver matches against
 	// a fleet inventory, not a probe result: Substrate A or B means either can
-	// host it. Empty keeps the legacy SupportedHostOS gate.
+	// host it. This is the only host-capability declaration; an empty list
+	// defaults to the native substrate.
 	Substrates          []string             `json:"substrates,omitempty"`
 	NextActions         []string             `json:"next_actions,omitempty"`
 	Promotable          bool                 `json:"promotable"`
@@ -1060,8 +1066,10 @@ type StateObservation struct {
 	Interval time.Duration `json:"interval,omitempty"`
 }
 
-// HostOS is the host operating-system seam used by strategy resolution. It is
-// runtime.GOOS in production and intentionally mutable in tests so every
+// HostOS is the host operating-system seam used by adapter-local runtime
+// behaviour (for example a desktop session's Wayland branch), not by strategy
+// declarations. Host capability is declared as substrates, never as an OS list.
+// It is runtime.GOOS in production and intentionally mutable in tests so every
 // platform branch can be proven without pretending to be on another host.
 var HostOS = runtime.GOOS
 

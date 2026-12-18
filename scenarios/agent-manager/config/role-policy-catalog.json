@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "metadata": {
     "catalogId": "agent-manager-coding-role-policy",
-    "updatedAt": "2026-12-15"
+    "updatedAt": "2026-12-17"
   },
   "defaultRole": "code.default",
   "roles": {
@@ -189,9 +189,11 @@
       ]
     },
     "browser.agent": {
-      "description": "Codex browser tasks through the BAS-owned session broker; saved permission profile, run grant and budget are required.",
-      "intent": "agent task that borrows a BAS browser session",
-      "orderingReason": "Explicit opt-in role; browser authority is a separate run capability, never inferred from ordinary code execution.",
+      "managedBrowser": true,
+      "selectedTabBrowser": true,
+      "description": "Use an isolated Device Control browser by default. A saved profile can specify sites, limits and additional permissions.",
+      "intent": "agent task that borrows a Device Control browser session",
+      "orderingReason": "The run receives a separate browser grant. Personal tabs always require their own approval.",
       "candidates": [
         {
           "runner": "codex",

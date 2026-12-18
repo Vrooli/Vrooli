@@ -262,7 +262,8 @@
       "profileMinimal": "Low-resource node (minimal)",
       "profileProduction": "Production host (production)",
       "profileDevelopment": "Full development host (development)",
-      "profileHelp": "Minimal installs no resources, scenarios, or managed-service resource artifacts. Development installs the full toolchain and generated packages."
+      "profileHelp": "Minimal installs no resources, scenarios, or managed-service resource artifacts. Development installs the full toolchain and generated packages.",
+      "endpointRequired": "Enter or wait for the control-plane URL. The command cannot be generated until the new machine has a reachable URL to dial."
     },
     "pairing": {
       "approvalError": "The pairing decision could not be completed. Refresh and try again.",
@@ -303,7 +304,12 @@
       "windowsLabel": "Windows PowerShell",
       "copyNodeCommand": "Copy command",
       "copiedNodeCommand": "Copied",
-      "requestId": "Request ID"
+      "requestId": "Request ID",
+      "nodeCommandEndpointRequired": "Enter or wait for the control-plane URL before copying a node command.",
+      "approvalCommandHeading": "Owner CLI approval command",
+      "approvalCommandHelp": "Equivalent one-line command for a terminal on the control plane. It uses the request id, the selected preset, and the three words shown on the joining machine.",
+      "copyApprovalCommand": "Copy CLI command",
+      "copiedApprovalCommand": "Copied"
     },
     "readiness": {
       "absent": "! absent",

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"slices"
 	"strings"
 	"time"
@@ -14,6 +15,10 @@ import (
 
 	"github.com/google/uuid"
 )
+
+// routedActuationTTL bounds the node-local session the node mints to apply a
+// dispatched actuation whose reach Bridge confirmed (D-034).
+const routedActuationTTL = 30 * time.Second
 
 // DirectActuation is the small, lease-owned command surface used by a remote
 // control. It intentionally has no flow/evidence fields.
@@ -414,10 +419,26 @@ func (s *Service) ActuateDevice(ctx context.Context, deviceID, actor, leaseToken
 		return Audit{}, fmt.Errorf("direct actuation requires a lease")
 	}
 	session, err := s.sessionToken(ctx, deviceID, leaseToken, false)
-	if err != nil {
+	if err == nil {
+		return s.actuate(ctx, session, actor, request)
+	}
+	// A dispatched actuation carries a lease the control plane holds. The node
+	// accepts it only when Bridge confirms it is held (D-034): it asks Bridge
+	// rather than trusting the presented token, then performs the effect under
+	// its own bounded session (D-008 — this scenario owns operation).
+	if !s.routedLeaseHeld(ctx, deviceID, leaseToken) {
 		return Audit{}, err
 	}
-	return s.actuate(ctx, session, actor, request)
+	bridged, acquireErr := s.acquireSession(ctx, deviceID, actor, routedActuationTTL, false)
+	if acquireErr != nil {
+		return Audit{}, acquireErr
+	}
+	defer func() {
+		if _, releaseErr := s.ReleaseContext(context.Background(), bridged.ID); releaseErr != nil {
+			log.Printf("release routed actuation session %s: %v", bridged.ID, releaseErr)
+		}
+	}()
+	return s.actuate(ctx, bridged, actor, request)
 }
 
 func (s *Service) actuate(ctx context.Context, session Session, actor string, request DirectActuation) (Audit, error) {
@@ -611,9 +632,9 @@ func (s *Service) transportForDirectActuation(deviceID string, request DirectAct
 		if !profileAvailable(profile) || !declaresDirectAction(profile, request) {
 			continue
 		}
-		observedAt := profile.ObservedAt
-		if observedAt.IsZero() {
-			observedAt = record.ObservedAt
+		observedAt := record.ObservedAt
+		if profile.ObservedAt != nil {
+			observedAt = *profile.ObservedAt
 		}
 		if !recentRouteObservation(observedAt, now) {
 			continue

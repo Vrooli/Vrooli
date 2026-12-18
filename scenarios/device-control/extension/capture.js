@@ -186,7 +186,7 @@ async function preview(requestId, lease, retry = true) {
     return { screenshot, frame: { documentId: proof.documentId, pageWidth, pageHeight, url: tab.url, width: screenshot.width, height: screenshot.height } };
   }
   try {
-    const result = await tabDeadline(capture(), 1500);
+    const result = await tabDeadline(capture(), 2500);
     if (!same()) return;
     const after = await sharedTab(lease);
     if (!after) return revokeLease(lease);

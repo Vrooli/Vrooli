@@ -4,7 +4,7 @@
 
 Choose a computer in **Devices → Desktops** or open **Desktop** on the same machine in Web Console. The first screen checks readiness without opening your display. **Online** means Bridge can reach the computer. Someone may still need to sign in.
 
-- **Waiting for sign-in** — sign in or unlock the linked account on the computer. Leave the panel open. It checks every 12 seconds while visible and when you return. **Check now** inside the monitor checks immediately.
+- **Waiting for sign-in** — on a linked Mac, choose **Sign in to Mac**. Other computers need an active login. Leave the panel open. It checks every 12 seconds while visible and when you return. **Check now** inside the monitor checks immediately.
 - **Screen access needed** — on a Mac, allow the companion under **Privacy & Security → Screen & System Audio Recording**. **Accessibility** controls input separately. Your Mac may ask you to reopen the companion.
 - **Setup needed** — start the companion for the linked login. See the [desktop companion guide](../../ops/desktop-companion/README.md) for platform checks and how to stop sharing.
 - **Reachable** — choose **View only** or **Open with control**. You can release control and continue watching.
@@ -13,7 +13,23 @@ To add a computer, choose **Connect → Desktop display → Another computer**. 
 
 ### When a screen locks
 
-Use **Wake and unlock** on an Android phone when available and configured. A linked Mac, Windows or Linux computer needs its own signed-in, unlocked desktop. **Check now** only checks readiness. An enrollment key can update the companion but cannot sign a person into a desktop. For jobs that must continue unattended, choose an isolated browser or emulator.
+On a linked Mac, choose **Sign in to Mac**. Check the account shown. Enter the password that unlocks that Mac and choose **Sign in**. Take your time typing. The connection to Apple starts when you submit the form. If the linked account has changed, the form clears before it sends anything to Apple.
+
+Finish any remaining steps in the Mac window. You can use **Keyboard** on a phone. The window stays open for up to five minutes. Choose **End session** to close it.
+
+If desktop control is ready, the viewer switches when the first frame arrives. If that fails, keep using Screen Sharing and choose **Retry desktop**. Ending a connection leaves the Mac in its current login state.
+
+- **Allow this account** means Screen Sharing excludes the linked account. Ask the Mac owner to review **System Settings → General → Sharing → Screen Sharing → Allow access for**. See [Apple’s guide](https://support.apple.com/guide/mac-help/turn-screen-sharing-on-or-off-mh11848/mac).
+- **Apple Screen Sharing declined this sign-in** means the Mac refused the request. Group membership alone cannot explain why. Pause before trying again. Choose **Check last sign-in** to check the most recent local refusal from the past 30 minutes without sending a password. The Mac compares the account names locally. A hidden or absent record leaves the cause unknown. No automatic retry takes place.
+- If the Mac reports a different name, check the linked account with the computer owner. A matching name confirms only which account reached the Mac. Keep the form and account details private.
+- **Check Mac permissions** appears when the Mac reports Remote Management settings. Open **System Settings → General → Sharing** on the Mac. Choose the info button beside **Remote Management**. Review **Observe** and **Control** for the linked user with the Mac owner. Leave unrelated accounts and the separate VNC password option alone. [Apple explains these permissions](https://support.apple.com/en-mt/guide/remote-desktop/apdfab787da/mac).
+- A view-only setting or missing direct permission may explain a refusal. Access can also come from a group or a managed profile. When the app cannot confirm control, it leaves the cause open. Checking settings never retries a password or changes permissions.
+- A temporary lock, required password change or account restriction comes from the Mac’s directory service. Resolve the indicated issue with the account owner before signing in again.
+- **The connection closed** means the Mac did not confirm the result. Recheck the desktop before starting another session.
+- If the Mac pauses sign-in, wait for it to allow attempts again. Never send a password or a screenshot of the form to an agent.
+- **Check now** only checks readiness. The Mac must be running Bridge and Apple Screen Sharing. A startup disk waiting for FileVault unlock cannot run the Bridge helper.
+
+For a physical Android phone, choose **Wake and unlock** if configured. The Android unlock profile applies only to that device. Windows and Linux need an active desktop session. Use an isolated browser or emulator for unattended work.
 
 ## Connect this computer in Studio
 

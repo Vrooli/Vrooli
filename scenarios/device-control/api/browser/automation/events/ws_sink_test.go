@@ -82,7 +82,7 @@ func (s *stubHub) BroadcastPerfStats(sessionID string, stats any) {}
 
 func (s *stubHub) HasExecutionFrameSubscribers(executionID string) bool { return false }
 
-func (s *stubHub) BroadcastExecutionFrame(executionID string, frame *wsHub.ExecutionFrame) {}
+func (s *stubHub) BroadcastExecutionFrame(frame wsHub.ExecutionFrame) {}
 
 func (s *stubHub) BroadcastPageEvent(sessionID string, event any) {}
 

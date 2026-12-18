@@ -48,9 +48,9 @@ func (s *Service) requireCurrentEffectRoute(deviceID, requestedTransport string)
 		if !ok || !profileAvailable(profile) {
 			return "", fmt.Errorf("transport %q has no current Device Control observation for device %q", transport, deviceID)
 		}
-		observedAt := profile.ObservedAt
-		if observedAt.IsZero() {
-			observedAt = record.ObservedAt
+		observedAt := record.ObservedAt
+		if profile.ObservedAt != nil {
+			observedAt = *profile.ObservedAt
 		}
 		if !recentRouteObservation(observedAt, time.Now().UTC()) {
 			return "", fmt.Errorf("transport %q observation is stale for device %q", transport, deviceID)

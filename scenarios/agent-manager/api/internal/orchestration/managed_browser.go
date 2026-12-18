@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// ManagedBrowser grants only the isolated default. Custom backends and
+// managedBrowser grants only the isolated default. Custom backends and
 // additional permissions still require explicit browser.session candidates.
 func managedBrowser(runner domain.RunnerType) *browsercapability.Capability {
 	return &browsercapability.Capability{
@@ -75,15 +75,22 @@ func (o *Orchestrator) applyManagedBrowser(cfg *domain.RunConfig, req CreateRunR
 		}
 		cfg.Features.BrowserCapability = capability
 	}
+	// A role that accepts explicit profiles can already have this candidate.
+	// Retain the resolver's availability verdict and its original position.
+	for _, candidate := range snapshot.BrowserCandidates {
+		if candidate.RunnerType == cfg.RunnerType && candidate.ResourceRole == browsercapability.ResourceRoleSession {
+			return
+		}
+	}
 	snapshot.BrowserCandidates = append(snapshot.BrowserCandidates, domain.ExecutionBrowserCandidate{RunnerType: cfg.RunnerType, ResourceRole: browsercapability.ResourceRoleSession, Available: true})
 }
 
-// GetBrowserRun projects the current default only for profileless Web Console
-// attachments. Recheck the live lease on every read, including settlement.
+// GetBrowserRun projects the default for a profileless coding agent whose
+// local launch lease is still valid. Recheck each read, including settlement.
 // A deterministic signed receipt binds all operations to one run and revision.
 func (o *Orchestrator) GetBrowserRun(ctx context.Context, id uuid.UUID) (*domain.Run, error) {
 	run, err := o.GetStoredRun(ctx, id)
-	if err != nil || run == nil || run.ResolvedConfig != nil || run.ExecutionMode != domain.ExecutionModeAttached || run.Status != domain.RunStatusRunning || run.WebConsoleSessionID == "" || len(o.identitySecret) == 0 {
+	if err != nil || run == nil || run.ResolvedConfig != nil || run.ExecutionMode != domain.ExecutionModeAttached || run.Status != domain.RunStatusRunning || len(o.identitySecret) == 0 {
 		return run, err
 	}
 	revision := o.rolePolicy.Active()
@@ -95,12 +102,17 @@ func (o *Orchestrator) GetBrowserRun(ctx context.Context, id uuid.UUID) (*domain
 	// The process is already running. Its verified harness is independent
 	// of which model the default role would select for a new run.
 	runner := domain.RunnerType(run.HarnessKind)
-	if !runner.IsValid() || !role.ManagedBrowser || !o.verifiedAttachedSessionBinding(ctx, run) {
+	if !runner.IsValid() || !role.ManagedBrowser {
+		return run, nil
+	}
+	owner := o.verifiedAttachmentOwner(ctx, run)
+	inConsole := owner == "web-console-session" && run.WebConsoleSessionID != ""
+	if !inConsole && owner != "terminal" && owner != "desktop-app" {
 		return run, nil
 	}
 	capability := managedBrowser(runner)
-	capability.DefaultAttachedBudget = true
-	capability.SelectedTabBrowser = role.SelectedTabBrowser
+	capability.DefaultAttachedBudget = inConsole
+	capability.SelectedTabBrowser = inConsole && role.SelectedTabBrowser
 	mac := hmac.New(sha256.New, o.identitySecret)
 	fmt.Fprintf(mac, "managed-browser/%s/%s", run.ID, revision.Digest())
 	// Include the effective permissions so a policy code change invalidates old receipts.
@@ -136,7 +148,7 @@ func (o *Orchestrator) ListBrowserPaneRuns(ctx context.Context, session, thread 
 	}
 	var matched []*domain.Run
 	for _, run := range runs {
-		if run == nil || run.WebConsoleSessionID != session || run.Status != domain.RunStatusRunning {
+		if run == nil || run.WebConsoleSessionID != session || (run.Status != domain.RunStatusRunning && !o.hasParkedBrowserPane(run)) {
 			continue
 		}
 		if run.ExecutionMode == domain.ExecutionModeAttached {

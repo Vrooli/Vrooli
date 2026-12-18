@@ -11,6 +11,7 @@ import "./connections.css";
 const scenes = {
   desktop: [coast, "#c8e7e6"],
   browser: [skyline, "#c9e4f6"],
+  chrome: [skyline, "#c9e4f6"],
   android: [forest, "#d2ebd9"],
   ios: [dunes, "#f6dfbf"],
   tv: [canyon, "#ebd4c8"],
@@ -22,7 +23,7 @@ export function ConnectionArt({ kind, compact = false }: { kind: ConnectionKind;
   const id = useId().replace(/:/g, "");
   const [scenery, tone] = scenes[kind];
   const phone = kind === "android" || kind === "emulator" || kind === "ios";
-  const browser = kind === "browser";
+  const browser = kind === "browser" || kind === "chrome";
   const w = phone ? 46 : kind === "tv" ? 152 : 140;
   const h = phone ? 91 : browser ? 84 : 78;
   const r = phone ? 11 : browser ? 9 : 6;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchRuntimeConfig } from "@vrooli/api-base";
-import { ArrowRight, Check, Copy, Link2Off, ShieldCheck } from "lucide-react";
+import { Check, Copy, Link2Off, ShieldCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -11,10 +11,11 @@ import {
   detectBridge,
   isLocalOrigin,
   needsUpdate,
+  sendChromeAgentTab,
   sendChromePairing,
 } from "../../../extension-client/bridge";
 import { ChromeArt } from "../../../extension-client/ChromeArt";
-import { ChromeInstall, ChromeShare } from "../../../extension-client/ChromeGuide";
+import { ChromeAgentTabs, ChromeChooser, ChromeInstall, ChromeShare, ChromeTimer } from "../../../extension-client/ChromeGuide";
 import { chromeSetup, closeSurface, inviteChrome, listSurfaces, surfacesKey } from "../api/surfaces";
 import { Failure, Loading } from "../components/Feedback";
 import { useTranslation } from "../i18n";
@@ -85,7 +86,8 @@ export function ChromeSetup({ open }: { open: (id: string) => void }) {
     enabled: desktop,
     retry: false,
   });
-  const [attempt, setAttempt] = useState<"preparing" | number>();
+  const [attempt, setAttempt] = useState<"preparing" | "agent-tabs" | number>();
+  const [attemptKind, setAttemptKind] = useState<"existing" | "new">("existing");
   const [notice, setNotice] = useState<Problem>();
   const version = useQuery({
     queryKey: ["chrome-version"],
@@ -107,23 +109,40 @@ export function ChromeSetup({ open }: { open: (id: string) => void }) {
     setNotice(problem);
   }
 
-  async function connect() {
+  async function connect(kind: "existing" | "new" = "existing") {
     if (current.current) return;
     const controller = new AbortController();
     const { signal } = controller;
     current.current = controller;
+    setAttemptKind(kind);
     setAttempt("preparing");
     setNotice(undefined);
     try {
       const grant = await inviteChrome(signal);
-      const until = await sendChromePairing(grant.id, signal, grant);
+      let canCancel = false;
+      const cancel = () => { if (canCancel) void cancelStudioRequest(grant.id); };
+      signal.addEventListener("abort", cancel, { once: true });
+      let until = kind === "new"
+        ? await sendChromeAgentTab(grant.id, signal, grant)
+        : await sendChromePairing(grant.id, signal, grant);
+      if (kind === "new" && until === "agent-tabs") {
+        canCancel = true;
+        setAttempt("agent-tabs");
+        while (current.current === controller && until === "agent-tabs") {
+          const bridge = await detectBridge().catch(() => undefined);
+          signal.throwIfAborted();
+          if (bridge && bridge.agentTabsAllowed) until = await sendChromeAgentTab(grant.id, signal, grant);
+          if (until === "agent-tabs" || !bridge || !bridge.agentTabsAllowed) {
+            await new Promise((resolve) => window.setTimeout(resolve, 1250));
+          }
+        }
+        if (current.current !== controller) return;
+      }
       if (typeof until !== "number") {
         if (!signal.aborted) finish(until === "busy" ? "busy" : "failed");
         return;
       }
-      const cancel = () => void cancelStudioRequest(grant.id);
-      if (signal.aborted) return cancel();
-      signal.addEventListener("abort", cancel, { once: true });
+      canCancel = true;
       setAttempt(until);
       // Chrome can throttle this tab while the person is in the extension.
       // Check for an accepted share before declaring a late wake-up expired.
@@ -162,13 +181,55 @@ export function ChromeSetup({ open }: { open: (id: string) => void }) {
       </div>
     );
   if (typeof attempt === "number") {
+    if (attemptKind === "new") {
+      return (
+        <div className="vc-guide">
+          <ChromeArt scene="ready" />
+          <div className="vc-heading">
+            <span className="vc-share-status" role="status">{t(labels.openingControlled)}</span>
+            <ChromeTimer until={attempt} label={t(labels.expires)} />
+          </div>
+          <p>{t(labels.newControlledHint)}</p>
+          <button type="button" onClick={() => finish()}>
+            {t(strings.common.cancel)}
+          </button>
+        </div>
+      );
+    }
     return (
       <div className="stack">
-        <ChromeShare t={(key) => t(labels[key])} until={attempt} />
+        <ChromeShare t={(key) => t(labels[key])} until={attempt} variant="existing" />
         <button type="button" onClick={() => finish()}>
           {t(strings.common.cancel)}
         </button>
       </div>
+    );
+  }
+  if (attempt === "agent-tabs") {
+    return (
+      <ChromeChooser
+        scene="agent-tabs"
+        title={t(labels.available)}
+        lead={t(labels.scope)}
+        startLabel={t(labels.newControlled)}
+        startHint={t(labels.newControlledHint)}
+        existingLabel={t(labels.share)}
+        existingHint={t(labels.shareHint)}
+        disabled
+        onStart={() => undefined}
+        onExisting={() => undefined}
+      >
+        <ChromeAgentTabs
+          title={t(labels.agentTabsTitle)}
+          lead={t(labels.agentTabsLead)}
+          steps={[t(labels.agentTabsStep1), t(labels.agentTabsStep2), t(labels.agentTabsStep3)]}
+          privacy={t(labels.agentTabsPrivacy)}
+          actions={<>
+            <span className="vc-share-status" role="status">{t(labels.agentTabsChecking)}</span>
+            <button type="button" onClick={() => finish()}>{t(strings.common.cancel)}</button>
+          </>}
+        />
+      </ChromeChooser>
     );
   }
   if (version.isPending) return <Loading>{t(labels.checking)}</Loading>;
@@ -200,26 +261,31 @@ export function ChromeSetup({ open }: { open: (id: string) => void }) {
       </div>
     );
   return (
-    <div className="vc-guide">
-      <ChromeArt scene="ready" />
-      <h3 role="status">{t(labels.available)}</h3>
-      <p>{t(labels.scope)}</p>
+    <ChromeChooser
+      scene="ready"
+      title={t(labels.available)}
+      lead={t(labels.scope)}
+      startLabel={t(attempt ? labels.preparing : labels.newControlled)}
+      startHint={t(labels.newControlledHint)}
+      existingLabel={t(attempt ? labels.preparing : labels.share)}
+      existingHint={t(labels.shareHint)}
+      disabled={Boolean(attempt)}
+      onStart={() => void connect("new")}
+      onExisting={() => void connect("existing")}
+    >
       <p className="vc-note">
         <ShieldCheck size={17} aria-hidden />
         {t(labels.private)}
       </p>
       {notice && <p role="alert">{t(labels[notice])}</p>}
-      <button type="button" className="primary" disabled={Boolean(attempt)} onClick={() => void connect()}>
-        {t(attempt ? labels.preparing : labels.share)}
-        <ArrowRight size={17} className="back-arrow" aria-hidden />
-      </button>
+      <p className="vc-note">{t(labels.agentTabsHint)}</p>
       {outdated && (
         <details>
           <summary>{update}</summary>
           {install}
         </details>
       )}
-    </div>
+    </ChromeChooser>
   );
 }
 

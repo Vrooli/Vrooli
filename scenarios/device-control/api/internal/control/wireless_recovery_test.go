@@ -50,7 +50,7 @@ func TestFailedWirelessRecoveryWithdrawsStaleRouteWithoutActuation(t *testing.T)
 		ID: "wireless-device", Kind: "physical", Serial: "serial-1", StrategyID: fixture.ID(), Transport: "wireless",
 		Endpoint: fixture.WirelessEndpoint(), Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now,
 		Capabilities: []strategy.Capability{{Name: strategy.CapInput, Status: strategy.StatusAvailable}},
-		Transports:   []strategy.DeviceTransport{{Name: "wireless", StrategyID: fixture.ID(), Endpoint: fixture.WirelessEndpoint(), Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapInput: {Name: strategy.CapInput, Status: strategy.StatusAvailable}}}},
+		Transports:   []strategy.DeviceTransport{{Name: "wireless", StrategyID: fixture.ID(), Endpoint: fixture.WirelessEndpoint(), Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(now), Capabilities: map[string]strategy.Capability{strategy.CapInput: {Name: strategy.CapInput, Status: strategy.StatusAvailable}}}},
 	})
 	svc.transportStrategies["wireless-device"] = fixture
 

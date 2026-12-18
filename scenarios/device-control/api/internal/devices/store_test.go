@@ -156,8 +156,8 @@ func TestAggregateHealthReportsPartialAvailabilityWithCause(t *testing.T) {
 	health, reason := AggregateHealth(Record{
 		Health: "available",
 		Transports: []strategy.DeviceTransport{
-			{Name: "cast", Health: "available", ObservedAt: now},
-			{Name: "remote", Health: "unreachable", HealthReason: "remote certificate expired", ObservedAt: now},
+			{Name: "cast", Health: "available", ObservedAt: strategy.TimePtr(now)},
+			{Name: "remote", Health: "unreachable", HealthReason: "remote certificate expired", ObservedAt: strategy.TimePtr(now)},
 		},
 	}, now, 15*time.Minute)
 	require.Equal(t, "degraded", health)
@@ -168,7 +168,7 @@ func TestAggregateHealthReportsPartialAvailabilityWithCause(t *testing.T) {
 func TestAggregateHealthDoesNotTreatUnobservedOrStaleTransportAsAvailable(t *testing.T) {
 	now := time.Date(2026, 9, 6, 20, 0, 0, 0, time.UTC)
 	for _, observed := range []time.Time{{}, now.Add(-16 * time.Minute)} {
-		health, _ := AggregateHealth(Record{Health: "unreachable", Transports: []strategy.DeviceTransport{{Name: "wireless", Health: "available", ObservedAt: observed}}}, now, 15*time.Minute)
+		health, _ := AggregateHealth(Record{Health: "unreachable", Transports: []strategy.DeviceTransport{{Name: "wireless", Health: "available", ObservedAt: strategy.TimePtr(observed)}}}, now, 15*time.Minute)
 		require.Equal(t, "unreachable", health)
 	}
 }

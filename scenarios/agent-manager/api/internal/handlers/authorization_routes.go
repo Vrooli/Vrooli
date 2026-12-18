@@ -309,7 +309,7 @@ func AgentOperationMiddleware(next http.Handler) http.Handler {
 					return
 				}
 			}
-			// BAS may reach only its run-specific evidence and workflow authorization
+			// Device Control may reach only its run-specific evidence and workflow authorization
 			// checks plus the existing broker evidence ingest. Each handler verifies
 			// the signed run token, persisted browser capability, matching grant
 			// receipt, and exact operation target.
@@ -319,7 +319,7 @@ func AgentOperationMiddleware(next http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			// LPBS may resolve one exact-run BAS proof for its existing settlement
+			// LPBS may resolve one exact-run Device Control proof for its existing settlement
 			// reservation through this dedicated route only. The handler verifies the
 			// exact service subject and narrower settlement-attestation scope.
 			if isBrowserSettlementAttestationRoute(r) && p.IsVerified() && p.Subject == browserSettlementAttestationSubject {
@@ -367,7 +367,7 @@ func AgentOperationMiddleware(next http.Handler) http.Handler {
 		}
 		if ok && p.Kind == identity.ActorAgent && p.IsVerified() && r.Method == http.MethodPost && r.URL.Path == "/api/v1/browser/record-evidence" {
 			// This route is explicitly run-agent self-report for transcript continuity.
-			// It is not BAS evidence, proof of a live browser session or billing input;
+			// It is not Device Control evidence, proof of a live browser session or billing input;
 			// the handler still requires the token subject and context principal match.
 			next.ServeHTTP(w, r)
 			return
@@ -485,7 +485,7 @@ func isBrowserEvidenceBrokerIngestRoute(r *http.Request) bool {
 		return false
 	}
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
-	if len(parts) != 5 || parts[0] != "api" || parts[1] != "v1" || parts[2] != "browser" || parts[3] != "bas-evidence" {
+	if len(parts) != 5 || parts[0] != "api" || parts[1] != "v1" || parts[2] != "browser" || parts[3] != "evidence" {
 		return false
 	}
 	_, err := uuid.Parse(parts[4])
@@ -673,7 +673,7 @@ func agentOperationRoute(r *http.Request, interactive bool) bool {
 	case "/api/v1/browser/authorize-open", "/api/v1/browser/resolve-caller", "/api/v1/browser/resolve-profile", "/api/v1/browser/resolve-context", browserTargetAuthorizePath, deviceTargetAuthorizePath:
 		// These exact run-scoped routes authenticate the signed run token and
 		// target grant inside their handlers. Tab-consent issue and
-		// verification use a separate BAS service role below.
+		// verification use a separate Device Control service role below.
 		return true
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/v1/annotations/") {

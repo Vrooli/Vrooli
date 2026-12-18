@@ -43,7 +43,7 @@ test("ContextAttachmentEditor disables mutating controls and tag creation at the
   renderWithProviders(createElement(ContextAttachmentEditor, { attachments: [attachment("unknown", { tags })], onChange: vi.fn(), disabled: true }));
   assert.equal(screen.getByRole("button", { name: "File" }).hasAttribute("disabled"), true);
   assert.equal(screen.getByPlaceholderText("Add tag...").hasAttribute("disabled"), true);
-  assert.equal(screen.queryByLabelText("File Path *"), null);
+  assert.ok(screen.queryByLabelText("File Path *") === null);
 });
 
 test("ContextAttachmentEditor normalizes tags and leaves blank or duplicate tag attempts alone", async () => {

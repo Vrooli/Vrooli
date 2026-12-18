@@ -48,7 +48,7 @@ func bridgeRouteGapRecord(id, strategyID string, capabilities ...string) deviced
 		Status: strategy.StatusUnavailable, Health: "degraded", HealthReason: currentRouteObservationGap,
 		ObservedAt: now, Transports: []strategy.DeviceTransport{{
 			StrategyID: strategyID, Name: "wireless", Health: strategy.StatusUnavailable,
-			HealthReason: currentRouteObservationGap, ObservedAt: now, Capabilities: capabilitiesByName,
+			HealthReason: currentRouteObservationGap, ObservedAt: strategy.TimePtr(now), Capabilities: capabilitiesByName,
 		}},
 	}
 }
@@ -133,7 +133,7 @@ func TestRequireCurrentEffectRouteRejectsStaleProfile(t *testing.T) {
 	svc.devices.UpsertIdentity(devicedomain.Record{
 		ID: "stale-device", StrategyID: fake.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable,
 		ObservedAt: observedAt, Transports: []strategy.DeviceTransport{{
-			Name: "usb", StrategyID: fake.ID(), Health: strategy.StatusAvailable, ObservedAt: observedAt,
+			Name: "usb", StrategyID: fake.ID(), Health: strategy.StatusAvailable, ObservedAt: strategy.TimePtr(observedAt),
 			Capabilities: map[string]strategy.Capability{strategy.CapInput: {Name: strategy.CapInput, Status: strategy.StatusAvailable}},
 		}},
 	})

@@ -2,10 +2,8 @@ package control
 
 import (
 	"context"
-	"encoding/json"
-	"io"
-	"os"
-	"os/exec"
+	"errors"
+	"log"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -14,6 +12,8 @@ import (
 
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/storage"
+	"github.com/vrooli/platform-go/substrate"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidguest"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
@@ -26,6 +26,9 @@ type IsolatedAndroid struct {
 	Target  DeviceTarget
 	Done    <-chan struct{}
 	Close   func() error
+	// Plan is the machine-derived launch decision the guest runtime used, so a
+	// caller can record why these flags were chosen.
+	Plan substrate.LaunchPlan
 }
 
 // RetireIdle atomically fences new input and replay leases before closure.
@@ -45,120 +48,94 @@ func (g *IsolatedAndroid) RetireIdle() error {
 // StartIsolatedAndroid deliberately accepts no existing AVD name or target
 // selector. The SDK chooses a fresh private home and reports verified boot.
 func StartIsolatedAndroid(ctx context.Context, owner string) (*IsolatedAndroid, error) {
-	cmd := exec.Command("resource-android-sdk", "avd-session", "--json")
-	input, err := cmd.StdinPipe()
+	// The guest runtime is a substrate Provider. This function owns the control
+	// plane around it (a private ADB server, scoped inventory and teardown) and
+	// never names the resource process, so a second backend for the same
+	// substrate can replace the provider without touching this code.
+	provider := androidguest.New()
+	guest, err := provider.Launch(ctx, substrate.GuestRequest{Kind: androidguest.Kind()})
 	if err != nil {
-		return nil, ErrAndroidEmulatorUnavailable
-	}
-	output, err := cmd.StdoutPipe()
-	if err != nil {
-		_ = input.Close()
-		return nil, ErrAndroidEmulatorUnavailable
-	}
-	if err := cmd.Start(); err != nil {
-		_ = input.Close()
-		_ = output.Close()
-		return nil, ErrAndroidEmulatorUnavailable
-	}
-	type receipt struct {
-		AndroidEmulatorBoot
-		ServerPort string `json:"server_port"`
-		Home       string `json:"home"`
-	}
-	ready := make(chan receipt, 1)
-	done := make(chan struct{})
-	var exitErr error
-	go func() {
-		defer close(done)
-		var boot receipt
-		if json.NewDecoder(io.LimitReader(output, 4096)).Decode(&boot) == nil {
-			ready <- boot
+		if errors.Is(err, androidguest.ErrBusy) {
+			return nil, ErrAndroidEmulatorBusy
 		}
-		exitErr = cmd.Wait()
-	}()
+		return nil, ErrAndroidEmulatorUnavailable
+	}
+	plan := substrate.LaunchPlan{}
+	if guest.Plan != nil {
+		plan = *guest.Plan
+	}
+	log.Printf("isolated android guest plan: kind=%s accel=%s gpu=%s cores=%d memory_mb=%d", plan.Kind, plan.Accel, plan.GPU, plan.Cores, plan.MemoryMB)
+	done := guest.Done
 	stop := sync.OnceValue(func() error {
-		_ = input.Close()
-		select {
-		case <-done:
-		case <-time.After(5 * time.Second):
-			_ = cmd.Process.Signal(os.Interrupt)
-			<-done
-		}
-		if exitErr != nil {
+		if err := guest.Close(context.Background()); err != nil {
 			return ErrAndroidEmulatorUnavailable
 		}
 		return nil
 	})
-	select {
-	case boot := <-ready:
-		port, err := strconv.ParseUint(boot.ServerPort, 10, 16)
-		if err != nil || port <= 1024 || port == 5037 || !filepath.IsAbs(boot.Home) || filepath.Base(boot.Home) != boot.Profile ||
-			!androidProfileID.MatchString(boot.Profile) || !strings.HasPrefix(boot.Profile, "agent-avd-") || !androidEmulatorSerial.MatchString(boot.Serial) {
-			break
+	boot := AndroidEmulatorBoot{Profile: guest.Profile, Serial: guest.Serial}
+	serverPort := guest.Metadata["server_port"]
+	home := guest.Metadata["home"]
+	port, portErr := strconv.ParseUint(serverPort, 10, 16)
+	if portErr != nil || port <= 1024 || port == 5037 || !filepath.IsAbs(home) || filepath.Base(home) != boot.Profile ||
+		!androidProfileID.MatchString(boot.Profile) || !strings.HasPrefix(boot.Profile, "agent-avd-") || !androidEmulatorSerial.MatchString(boot.Serial) {
+		_ = stop()
+		return nil, ErrAndroidEmulatorUnavailable
+	}
+	// The private server and in-memory inventory are scoped to this run.
+	// No user profile, persisted pairing or owner evidence database is shared.
+	adapter := androidadb.NewIsolatedGuest(serverPort, home, boot.Serial)
+	service := New(registry.New(adapter))
+	// This private ADB server and all its forwards die with the guest.
+	service.isolatedAndroid = true
+	service.fileRoots = filerouting.New(storage.Paths{DataDir: home})
+	readyCtx, cancelReady := context.WithCancel(ctx)
+	defer cancelReady()
+	go func() {
+		select {
+		case <-done:
+			cancelReady()
+		case <-readyCtx.Done():
 		}
-		// The private server and in-memory inventory are scoped to this run.
-		// No user profile, persisted pairing or owner evidence database is shared.
-		adapter := androidadb.NewIsolatedGuest(boot.ServerPort, boot.Home, boot.Serial)
-		service := New(registry.New(adapter))
-		// This private ADB server and all its forwards die with the guest.
-		service.isolatedAndroid = true
-		service.fileRoots = filerouting.New(storage.Paths{DataDir: boot.Home})
-		readyCtx, cancelReady := context.WithCancel(ctx)
-		defer cancelReady()
-		go func() {
+	}()
+	target, err := service.readyAndroidEmulator(readyCtx, owner, boot)
+	if err != nil || target.Kind != "emulator" || !identity.IsAndroidAVD(target.ID) || target.Driver != "idle" || !target.CanObserve || !target.CanControl {
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = service.QuiesceObservers(shutdown)
+		adapter.CloseGuestDisplay()
+		_ = stop()
+		return nil, ErrAndroidEmulatorUnavailable
+	}
+	// A guest can run longer than the normal route freshness window.
+	// Its private inventory has no operator viewer polling to renew it.
+	inventory, stopInventory := context.WithCancel(context.Background())
+	drained := make(chan struct{})
+	go func() {
+		defer close(drained)
+		ticker := time.NewTicker(currentRouteObservationMaxAge / 2)
+		defer ticker.Stop()
+		for {
 			select {
 			case <-done:
-				cancelReady()
-			case <-readyCtx.Done():
+				return
+			case <-inventory.Done():
+				return
+			case <-ticker.C:
+				_, _ = service.DiscoverDevices(inventory, "android", "")
 			}
-		}()
-		target, err := service.readyAndroidEmulator(readyCtx, owner, boot.AndroidEmulatorBoot)
-		if err != nil || target.Kind != "emulator" || !identity.IsAndroidAVD(target.ID) || target.Driver != "idle" || !target.CanObserve || !target.CanControl {
-			shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			_ = service.QuiesceObservers(shutdown)
-			adapter.CloseGuestDisplay()
-			break
 		}
-		// A guest can run longer than the normal route freshness window.
-		// Its private inventory has no operator viewer polling to renew it.
-		inventory, stopInventory := context.WithCancel(context.Background())
-		drained := make(chan struct{})
-		go func() {
-			defer close(drained)
-			ticker := time.NewTicker(currentRouteObservationMaxAge / 2)
-			defer ticker.Stop()
-			for {
-				select {
-				case <-done:
-					return
-				case <-inventory.Done():
-					return
-				case <-ticker.C:
-					_, _ = service.DiscoverDevices(inventory, "android", "")
-				}
-			}
-		}()
-		closeGuest := sync.OnceValue(func() error {
-			stopInventory()
-			<-drained
-			shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			err := service.QuiesceObservers(shutdown)
-			adapter.CloseGuestDisplay()
-			if stopErr := stop(); stopErr != nil {
-				return stopErr
-			}
-			return err
-		})
-		return &IsolatedAndroid{Service: service, Target: target, Done: done, Close: closeGuest}, nil
-	case <-done:
-		if exit, ok := exitErr.(*exec.ExitError); ok && exit.ExitCode() == 4 {
-			_ = stop()
-			return nil, ErrAndroidEmulatorBusy
+	}()
+	closeGuest := sync.OnceValue(func() error {
+		stopInventory()
+		<-drained
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		err := service.QuiesceObservers(shutdown)
+		adapter.CloseGuestDisplay()
+		if stopErr := stop(); stopErr != nil {
+			return stopErr
 		}
-	case <-ctx.Done():
-	}
-	_ = stop()
-	return nil, ErrAndroidEmulatorUnavailable
+		return err
+	})
+	return &IsolatedAndroid{Service: service, Target: target, Done: done, Close: closeGuest, Plan: plan}, nil
 }

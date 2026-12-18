@@ -492,6 +492,8 @@ port alone cannot establish which AVD should own the older evidence.
 
 Use these exact names in a native flow’s `steps[].kind` field. For example, use `key` with `target` set to `HOME` on an Android transport that offers that key. Check `executable_step_kinds` for the selected transport first. A capability alone cannot prove that the adapter implements a particular step. The runner checks every step, any additional `required_capabilities` and its arguments before the first action.
 
+The same catalog is queryable at `GET /api/v1/operations` (or `device-control strategy steps`). Each entry carries the step’s requirement, planner label, risk and execution rules, so a program can plan without parsing this page.
+
 The **Agent** column describes what a planner can propose. A dash means the operation is excluded. Each proposal still requires an active grant, the current turn and a valid lease for device actions. The default policy requires confirmation for a listed risk. Semantic targets also inherit risk from the observed control label. Confirmation cannot enable an unavailable operation.
 
 **Preview** means the step still runs when `suppress_actuation` is set. Preview can read the screen and retain evidence. **Retry** means a bounded retry budget applies. The runner never repeats an effect to resolve a lost acknowledgement. **Assertion** marks a check that can conclude a reusable flow.
@@ -638,7 +640,7 @@ implementation will resolve — recorded as unknown rather than guessed.
 | `push` observation | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | `semantic-tree` | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ? |
 | `app-lifecycle` | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ? |
-| `permission-control` | ✅ | ❌ | ❌ | ✅ | ⚠️ | ❌ | ➖ |
+| `permissions` | ✅ | ❌ | ❌ | ✅ | ⚠️ | ❌ | ➖ |
 | `network-control` | ✅ | ❌ | ❌ | ⚠️ | ❌ | ❌ | ✅ |
 | `orientation` | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ➖ |
 | `clipboard` | ✅ | ❌ | ❌ | ✅ | ? | ? | ✅ |
@@ -959,6 +961,15 @@ when its dump format is recognized. Unknown configuration fails with no invented
 false value. This query changes no services and returns no other service names,
 raw dumps or screen contents. Permission, binding and Home behavior are separate
 claims.
+
+`accessibility-enable` is the matching typed configuration operation used by
+Device Control's Portal TV launcher repair. Its package and value identify one
+already-installed service class; it requires an unlocked, lit screen, preserves
+all other configured services, sets accessibility enabled when needed, and
+reads both settings back. It accepts no raw preference key, arbitrary shell
+command, or observation-only token for ordinary input; Device Control runs it
+under its authenticated workspace management path without occupying the
+operator's exclusive input lease.
 
 `foreground-state` retains independent top-resumed/activity and focused-window
 components, boot count and uptime when readable. It explicitly reports a

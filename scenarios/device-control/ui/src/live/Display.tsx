@@ -96,7 +96,7 @@ export function Display({
     if (press && press.id !== event.pointerId) return;
     mark(point, press ? "press" : "hover");
     if (!press) {
-      if (pointing && !event.buttons && event.pointerType !== "touch" && (!atomic || !modifiers(event).length))
+      if (control.mine && pointing && !event.buttons && event.pointerType !== "touch" && (!atomic || !modifiers(event).length))
         send(pointer("move", point, size, "left", modifiers(event)));
       return;
     }
@@ -215,7 +215,7 @@ export function Display({
       el.removeEventListener("pointercancel", end);
       el.removeEventListener("lostpointercapture", release);
     };
-  }, [canvas, interactive, size, pointing, atomic, scrolling, send, mark, prefs.invertScroll]);
+  }, [canvas, interactive, size, pointing, atomic, scrolling, send, mark, prefs.invertScroll, control.mine]);
 
   // Only a device that is asleep or locked has state to show on its picture.
   const idle = surface.availability === "ready" && (surface.lock_state === "locked" || surface.screen_state === "off");

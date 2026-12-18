@@ -18,7 +18,7 @@ import (
 	eventpb "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-events/v1/domain"
 )
 
-const goalHomeRef = "scenarios/browser-automation-studio/docs/internal/goal"
+const goalHomeRef = "scenarios/device-control/docs/internal/goal"
 
 // fakeSpend meters the runs it knows; any other run is unmetered.
 type fakeSpend struct {

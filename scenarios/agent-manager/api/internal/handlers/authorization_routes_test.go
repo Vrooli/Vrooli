@@ -321,7 +321,7 @@ func TestPolicyValidationAndPreviewReadsDoNotOpenMutationRoutes(t *testing.T) {
 	}
 }
 
-func TestBrowserTabConsentRoutesRequireDedicatedBASServiceRole(t *testing.T) {
+func TestBrowserTabConsentRoutesRequireDedicatedDeviceControlServiceRole(t *testing.T) {
 	for _, path := range []string{"/api/v1/browser/tab-consent/issue", "/api/v1/browser/tab-consent/verify", "/api/v1/browser/tab-consent/revoke"} {
 		for _, tc := range []struct {
 			name    string
@@ -330,10 +330,10 @@ func TestBrowserTabConsentRoutesRequireDedicatedBASServiceRole(t *testing.T) {
 			scopes  []string
 			want    int
 		}{
-			{name: "dedicated BAS role", kind: identity.ActorService, subject: BrowserTabConsentBrokerServiceSubject, scopes: []string{BrowserTabConsentBrokerScope}, want: http.StatusNoContent},
+			{name: "dedicated Device Control role", kind: identity.ActorService, subject: BrowserTabConsentBrokerServiceSubject, scopes: []string{BrowserTabConsentBrokerScope}, want: http.StatusNoContent},
 			{name: "wrong service scope", kind: identity.ActorService, subject: BrowserTabConsentBrokerServiceSubject, scopes: []string{"agent-manager:write"}, want: http.StatusForbidden},
 			{name: "run agent", kind: identity.ActorAgent, subject: "run-1", scopes: []string{"agent-manager:write"}, want: http.StatusForbidden},
-			{name: "other service", kind: identity.ActorService, subject: "browser-automation-studio-agent-manager", scopes: []string{BrowserTabConsentBrokerScope}, want: http.StatusForbidden},
+			{name: "other service", kind: identity.ActorService, subject: "device-control-agent-manager", scopes: []string{BrowserTabConsentBrokerScope}, want: http.StatusForbidden},
 		} {
 			t.Run(path+"/"+tc.name, func(t *testing.T) {
 				reached := false
@@ -357,16 +357,16 @@ func TestOnlyNamedServicesReachTheirExactBrowserEvidenceRoutes(t *testing.T) {
 		kind                identity.ActorKind
 		want                int
 	}{
-		{"BAS exact grant request", "/api/v1/browser/evidence/authorize/123e4567-e89b-12d3-a456-426614174000", orchestration.BrowserEvidenceServiceSubject, identity.ActorService, http.StatusNoContent},
-		{"BAS exact broker ingest", "/api/v1/browser/bas-evidence/123e4567-e89b-12d3-a456-426614174000", orchestration.BrowserEvidenceServiceSubject, identity.ActorService, http.StatusNoContent},
+		{"Device Control exact grant request", "/api/v1/browser/evidence/authorize/123e4567-e89b-12d3-a456-426614174000", orchestration.BrowserEvidenceServiceSubject, identity.ActorService, http.StatusNoContent},
+		{"Device Control exact broker ingest", "/api/v1/browser/evidence/123e4567-e89b-12d3-a456-426614174000", orchestration.BrowserEvidenceServiceSubject, identity.ActorService, http.StatusNoContent},
 		{"LPBS exact settlement attestation", "/api/v1/browser/settlement-attestation/123e4567-e89b-12d3-a456-426614174000", browserSettlementAttestationSubject, identity.ActorService, http.StatusNoContent},
 		{"LPBS wildcard attestation", "/api/v1/browser/settlement-attestation/*", browserSettlementAttestationSubject, identity.ActorService, http.StatusForbidden},
-		{"BAS cannot call LPBS attestation", "/api/v1/browser/settlement-attestation/123e4567-e89b-12d3-a456-426614174000", orchestration.BrowserEvidenceServiceSubject, identity.ActorService, http.StatusForbidden},
-		{"BAS wildcard", "/api/v1/browser/evidence/authorize/*", orchestration.BrowserEvidenceServiceSubject, identity.ActorService, http.StatusForbidden},
+		{"Device Control cannot call LPBS attestation", "/api/v1/browser/settlement-attestation/123e4567-e89b-12d3-a456-426614174000", orchestration.BrowserEvidenceServiceSubject, identity.ActorService, http.StatusForbidden},
+		{"Device Control wildcard", "/api/v1/browser/evidence/authorize/*", orchestration.BrowserEvidenceServiceSubject, identity.ActorService, http.StatusForbidden},
 		{"other service", "/api/v1/browser/evidence/authorize/123e4567-e89b-12d3-a456-426614174000", "other-service", identity.ActorService, http.StatusForbidden},
-		{"BAS on run-agent route", "/api/v1/browser/record-evidence", orchestration.BrowserEvidenceServiceSubject, identity.ActorService, http.StatusForbidden},
+		{"Device Control on run-agent route", "/api/v1/browser/record-evidence", orchestration.BrowserEvidenceServiceSubject, identity.ActorService, http.StatusForbidden},
 		{"verified run on self-report route", "/api/v1/browser/record-evidence", "123e4567-e89b-12d3-a456-426614174000", identity.ActorAgent, http.StatusNoContent},
-		{"run cannot call BAS ingest", "/api/v1/browser/bas-evidence/123e4567-e89b-12d3-a456-426614174000", "123e4567-e89b-12d3-a456-426614174000", identity.ActorAgent, http.StatusForbidden},
+		{"run cannot call Device Control ingest", "/api/v1/browser/evidence/123e4567-e89b-12d3-a456-426614174000", "123e4567-e89b-12d3-a456-426614174000", identity.ActorAgent, http.StatusForbidden},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			reached := false

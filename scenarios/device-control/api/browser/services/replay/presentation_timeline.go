@@ -2,6 +2,7 @@ package replay
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -204,10 +205,30 @@ func loadTelemetryJSONSlice(path *string) ([]any, error) {
 	return entries, nil
 }
 
-// readArtifactSidecar is the shared file-read owner for export metadata sidecars.
-// Callers retain their distinct JSON/protojson decoding and best-effort policies.
+// A missing file may have a fallback, but a link or unexpected file type
+// is not a missing file. Keep lookups inside the opened directory.
 func readArtifactSidecar(path string) ([]byte, error) {
-	return os.ReadFile(path)
+	dir, name := filepath.Dir(path), filepath.Base(path)
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("expected an artifact directory")
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	info, err = root.Lstat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("expected a regular artifact file")
+	}
+	return root.ReadFile(name)
 }
 
 func telemetryArtifactToExport(kind string, artifact *bastelemetry.TelemetryArtifact, payload map[string]any) TimelineArtifact {

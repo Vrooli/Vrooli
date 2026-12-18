@@ -143,6 +143,9 @@ func groupWithClock(core *cliapp.ScenarioApp, now func() time.Time) cliapp.Subco
 		command("onboard-network", "Onboard a directly-addressable network ADB endpoint (TV/box, classic TCP 5555 or Wireless Debugging/TLS)", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "endpoint", Required: true, Description: "host:port of the ADB endpoint (e.g. 192.0.2.25:5555)"}, {Name: "attach-to", Description: "existing device id (for example the Cast TV) that this ADB endpoint belongs to; folds ADB in as another transport of the same device"}}}, func(ctx cliapp.RunContext) error {
 			return post(ctx, core, "/devices/onboard-network", map[string]string{"endpoint": ctx.Flag("endpoint"), "attach_to": ctx.Flag("attach-to")}, "Network device onboarding")
 		}),
+		command("pair-wireless", "Pair an Android phone's Wireless debugging using the six-digit code shown on the phone", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "code", Required: true, Description: "six-digit code under Pair device with pairing code"}, {Name: "endpoint", Description: "pairing host:port; discovered over mDNS when omitted"}}}, func(ctx cliapp.RunContext) error {
+			return post(ctx, core, "/devices/pair-wireless", map[string]string{"code": ctx.Flag("code"), "endpoint": ctx.Flag("endpoint")}, "Android wireless pairing")
+		}),
 		command("promote", "Promote an onboarded Android device to wireless ADB", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "USB-onboarded device id"}}, Flags: []cliapp.Flag{{Name: "transport", Required: true, Description: "wireless"}}}, func(ctx cliapp.RunContext) error {
 			if ctx.Flag("transport") != "wireless" {
 				return fmt.Errorf("transport must be wireless")
@@ -243,12 +246,19 @@ func pairInteractive(ctx cliapp.RunContext, core *cliapp.ScenarioApp, deviceID s
 
 func StrategyGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 	return cliapp.SubcommandGroup{Name: "strategy", Description: "Inspect and verify control strategies", NeedsAPI: true, Subcommands: []cliapp.Command{
-		command("list", "List every strategy and its probed disposition", cliapp.ArgSchema{}, func(ctx cliapp.RunContext) error {
+		command("list", "List every strategy and its probed disposition", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "full", Bool: true, Description: "print the complete declaration with every capability probe"}}}, func(ctx cliapp.RunContext) error {
 			b, e := core.Request(http.MethodGet, "/strategies", nil, nil)
 			if e != nil {
 				return e
 			}
-			return emit(ctx, b, "Strategies")
+			if ctx.BoolFlag("full") {
+				return emit(ctx, b, "Strategies")
+			}
+			compact, e := compactStrategiesAt(b)
+			if e != nil {
+				return e
+			}
+			return emitValue(ctx, compact, "Strategies")
 		}),
 		command("verify", "Run the fixed conformance suite", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "strategy id"}}}, func(ctx cliapp.RunContext) error {
 			b, e := core.Request(http.MethodGet, "/strategies/"+ctx.Positional("id")+"/verify", nil, nil)
@@ -256,6 +266,57 @@ func StrategyGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 				return e
 			}
 			return emit(ctx, b, "Conformance")
+		}),
+		command("placement", "Show where each strategy can run: substrate candidates and any gap", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: false, Description: "limit to one strategy id"}}}, func(ctx cliapp.RunContext) error {
+			b, e := core.Request(http.MethodGet, "/strategies", nil, nil)
+			if e != nil {
+				return e
+			}
+			plan, e := placementPlanAt(b, ctx.Positional("id"))
+			if e != nil {
+				return e
+			}
+			return emitValue(ctx, plan, "Placement")
+		}),
+		command("steps", "List the native step kinds a flow may use and what each requires", cliapp.ArgSchema{}, func(ctx cliapp.RunContext) error {
+			b, e := core.Request(http.MethodGet, "/operations", nil, nil)
+			if e != nil {
+				return e
+			}
+			return emit(ctx, b, "Step kinds")
+		}),
+		command("matrix", "Show which transport can do each capability and step kind", cliapp.ArgSchema{}, func(ctx cliapp.RunContext) error {
+			b, e := core.Request(http.MethodGet, "/strategies", nil, nil)
+			if e != nil {
+				return e
+			}
+			matrix, e := capabilityMatrixAt(b)
+			if e != nil {
+				return e
+			}
+			return emitValue(ctx, matrix, "Capability matrix")
+		}),
+	}}
+}
+
+// SubstrateGroup reads the canonical execution-substrate model for this host:
+// the catalogue, the live probe, the machine profile and the providers linked
+// into the API process, plus a per-substrate doctor. Read-only.
+func SubstrateGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
+	return cliapp.SubcommandGroup{Name: "substrate", Description: "Inspect the execution-substrate model for this machine", NeedsAPI: true, Subcommands: []cliapp.Command{
+		command("report", "Report the substrate catalogue, host probe, machine profile and linked providers", cliapp.ArgSchema{}, func(ctx cliapp.RunContext) error {
+			b, e := core.Request(http.MethodGet, "/substrates", nil, nil)
+			if e != nil {
+				return e
+			}
+			return emit(ctx, b, "Substrates")
+		}),
+		command("doctor", "Per-substrate readiness with a named remedy for every gap", cliapp.ArgSchema{}, func(ctx cliapp.RunContext) error {
+			b, e := core.Request(http.MethodGet, "/substrates/doctor", nil, nil)
+			if e != nil {
+				return e
+			}
+			return emit(ctx, b, "Substrate doctor")
 		}),
 	}}
 }

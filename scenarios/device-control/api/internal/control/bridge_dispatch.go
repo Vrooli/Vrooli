@@ -18,7 +18,7 @@ import (
 	runsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/runs/runs_v1connect"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/shared"
 
-	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/placement"
+	"github.com/vrooli/platform-go/substrate"
 )
 
 // ErrFleetDispatchUnavailable means no Bridge dispatch client is configured, so
@@ -356,7 +356,7 @@ func (s *Service) FleetDevices(ctx context.Context) []FleetNodeDevices {
 	limit := make(chan struct{}, 4)
 	for index, node := range inventory.Nodes {
 		wait.Add(1)
-		go func(index int, node placement.Node) {
+		go func(index int, node substrate.Node) {
 			defer wait.Done()
 			select {
 			case limit <- struct{}{}:
@@ -372,9 +372,9 @@ func (s *Service) FleetDevices(ctx context.Context) []FleetNodeDevices {
 	return results
 }
 
-func (s *Service) fleetNodeDevices(ctx context.Context, node placement.Node) FleetNodeDevices {
+func (s *Service) fleetNodeDevices(ctx context.Context, node substrate.Node) FleetNodeDevices {
 	entry := FleetNodeDevices{NodeID: node.ID, Kind: string(node.Kind)}
-	if node.Kind == placement.LocalNode {
+	if node.Kind == substrate.LocalNode {
 		encoded, err := json.Marshal(s.CachedDevices())
 		if err != nil {
 			entry.Status, entry.Error = "unavailable", err.Error()

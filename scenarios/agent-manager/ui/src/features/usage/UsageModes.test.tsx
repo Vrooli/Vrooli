@@ -53,7 +53,7 @@ test("a quota-lever card starts a mode: unmeasured range, real reach, future-onl
   await user.click(within(sheet).getByTestId("mode-start"));
   await waitFor(() => assert.equal(measures.startUsageMode.mock.calls.length, 1));
   assert.deepEqual(measures.startUsageMode.mock.calls[0]?.[0], { preset: "one-tier-down", runner: "codex", role: "", profile: "", until: "weekly-reset" });
-  await waitFor(() => assert.equal(screen.queryByTestId("usage-mode-sheet"), null));
+  await waitFor(() => assert.ok(screen.queryByTestId("usage-mode-sheet") === null));
 });
 
 test("a refused start (not a verified operator) says so and keeps the sheet open", async () => {
@@ -75,7 +75,7 @@ test("the banner says what, until when and the burn since start, ends the mode, 
   assert.match(banner.textContent ?? "", /by operator@example.com/);
   assert.match(within(banner).getByTestId("mode-until").textContent ?? "", /^until /);
   assert.match(within(banner).getByTestId("mode-burn").textContent ?? "", /2\.4.*Codex/);
-  assert.equal(screen.queryByTestId("mode-open-sheet"), null, "with a mode on, the banner is the control");
+  assert.ok(screen.queryByTestId("mode-open-sheet") === null, "with a mode on, the banner is the control");
   await user.click(within(banner).getByTestId("mode-extend"));
   await user.click(await within(banner).findByTestId("mode-extend-off"));
   await waitFor(() => assert.equal(measures.extendUsageMode.mock.calls.length, 1));
@@ -118,7 +118,7 @@ test("switching running work previews every run and its re-read cost, changes no
   await user.click(within(panel).getByTestId("mode-switch-confirm"));
   await waitFor(() => assert.equal(measures.rebaseUsageModeRuns.mock.calls.length, 2));
   assert.deepEqual(measures.rebaseUsageModeRuns.mock.calls[1]?.[0], { modeId: "um-test-1", runIds: ["11111111-aaaa"], dryRun: false }, "only the runs that can switch are sent");
-  await waitFor(() => assert.equal(within(panel).queryByTestId("mode-switch-confirm"), null));
+  await waitFor(() => assert.ok(within(panel).queryByTestId("mode-switch-confirm") === null));
 });
 
 test("a refused switch says why and leaves the panel usable", async () => {

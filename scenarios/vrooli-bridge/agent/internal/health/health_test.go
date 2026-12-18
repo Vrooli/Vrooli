@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/vrooli/platform-go/hostruntime"
+	"github.com/vrooli/platform-go/substrate"
 	"github.com/vrooli/vrooli/packages/capabilityprobe"
 )
 
@@ -88,7 +88,7 @@ func TestSubstrateObservationsReportNativeAndHostSubstrates(t *testing.T) {
 	observations := SubstrateObservations(time.Unix(0, 0))
 	byID := make(map[string]capabilityprobe.Observation, len(observations))
 	for _, observation := range observations {
-		require.Equal(t, hostruntime.Capability, observation.Capability, "every substrate observation shares one capability id")
+		require.Equal(t, substrate.CapabilityID, observation.Capability, "every substrate observation shares one capability id")
 		require.Equal(t, observation.ID != "", true)
 		byID[observation.ID] = observation
 	}
@@ -114,7 +114,7 @@ func TestSystemSamplerHeartbeatCarriesSubstrates(t *testing.T) {
 	s.refresh()
 	found := false
 	for _, item := range s.Sample().Capabilities {
-		if item.Capability == hostruntime.Capability {
+		if item.Capability == substrate.CapabilityID {
 			found = true
 		}
 	}

@@ -9,7 +9,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -21,13 +20,13 @@ import (
 
 const (
 	browserEvidenceVerifierPrincipal = "agent-manager-browser-evidence-verifier"
-	browserEvidenceVerifierResource  = "browser-automation-studio"
-	browserEvidenceVerifierAudience  = "scenario-authenticator:browser-automation-studio"
-	browserEvidenceVerifierScope     = "browser-automation-studio:browser-evidence.verify"
-	browserEvidenceVerifierIdentity  = "scenario-authenticator/service-principal/agent-manager-browser-evidence-verifier/browser-automation-studio"
+	browserEvidenceVerifierResource  = "device-control"
+	browserEvidenceVerifierAudience  = "scenario-authenticator:device-control"
+	browserEvidenceVerifierScope     = "device-control:browser-evidence.verify"
+	browserEvidenceVerifierIdentity  = "scenario-authenticator/service-principal/agent-manager-browser-evidence-verifier/device-control"
 )
 
-// DiscoveredBrowserEvidenceProofVerifier calls the BAS owner callback using
+// DiscoveredBrowserEvidenceProofVerifier calls the Device Control owner callback using
 // Agent Manager's dedicated, operator-issued service principal. Its credential
 // is read from credential authority on exchange; this client never forwards
 // inbound run identity, browser grants, cookies, or bearer headers.
@@ -39,7 +38,7 @@ type DiscoveredBrowserEvidenceProofVerifier struct {
 
 // NewDiscoveredBrowserEvidenceProofVerifier builds an unconfigured-safe client.
 // Until the operator issues the declared principal credential, calls fail
-// closed at token exchange and the BAS evidence route cannot append events.
+// closed at token exchange and the Device Control evidence route cannot append events.
 func NewDiscoveredBrowserEvidenceProofVerifier() *DiscoveredBrowserEvidenceProofVerifier {
 	transport := &http.Transport{
 		DialContext:  (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
@@ -69,7 +68,7 @@ func NewDiscoveredBrowserEvidenceProofVerifier() *DiscoveredBrowserEvidenceProof
 	return &DiscoveredBrowserEvidenceProofVerifier{
 		Tokens: tokens, Client: client,
 		ResolveURL: func(ctx context.Context) (string, error) {
-			return discovery.ResolveScenarioURLDefault(ctx, "browser-automation-studio")
+			return discovery.ResolveScenarioURLDefault(ctx, "device-control")
 		},
 	}
 }
@@ -85,10 +84,10 @@ func (c *DiscoveredBrowserEvidenceProofVerifier) VerifyBrowserEvidenceProof(ctx 
 		return BrowserEvidenceObservation{}, err
 	}
 	if strings.TrimSpace(response.Observation.Kind) == "" || strings.TrimSpace(response.Observation.SessionID) == "" || response.Observation.State != "closed" {
-		return BrowserEvidenceObservation{}, errors.New("BAS evidence verifier returned an incomplete or non-closed observation")
+		return BrowserEvidenceObservation{}, errors.New("Device Control evidence verifier returned an incomplete or non-closed observation")
 	}
 	if response.Observation.SessionMinutes < 0 || response.Observation.Actions < 0 || response.Observation.Bytes < 0 {
-		return BrowserEvidenceObservation{}, errors.New("BAS evidence verifier returned negative measurements")
+		return BrowserEvidenceObservation{}, errors.New("Device Control evidence verifier returned negative measurements")
 	}
 	return response.Observation, nil
 }
@@ -103,58 +102,58 @@ func (c *DiscoveredBrowserEvidenceProofVerifier) ConsumeBrowserEvidenceProof(ctx
 		return err
 	}
 	if !response.Consumed {
-		return errors.New("BAS evidence verifier did not consume the proof reference")
+		return errors.New("Device Control evidence verifier did not consume the proof reference")
 	}
 	return nil
 }
 
 func (c *DiscoveredBrowserEvidenceProofVerifier) post(ctx context.Context, path string, body any, output any) error {
 	if c == nil || c.Tokens == nil || c.Client == nil || c.ResolveURL == nil {
-		return errors.New("BAS evidence verifier is not configured")
+		return errors.New("Device Control evidence verifier is not configured")
 	}
 	base, err := c.ResolveURL(ctx)
 	if err != nil {
-		return errors.New("BAS evidence verifier endpoint is unavailable")
+		return errors.New("Device Control evidence verifier endpoint is unavailable")
 	}
-	parsed, err := url.Parse(strings.TrimSpace(base))
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return errors.New("BAS evidence verifier endpoint is invalid")
+	origin, err := discovery.ParseHTTPOrigin(base)
+	if err != nil {
+		return errors.New("Device Control evidence verifier endpoint is invalid")
 	}
 	token, err := c.Tokens.Token(ctx)
 	if err != nil {
-		return errors.New("BAS evidence verifier service identity unavailable")
+		return errors.New("Device Control evidence verifier service identity unavailable")
 	}
 	payload, err := json.Marshal(body)
 	if err != nil {
-		return errors.New("BAS evidence verifier request could not be encoded")
+		return errors.New("Device Control evidence verifier request could not be encoded")
 	}
-	endpoint := strings.TrimRight(parsed.String(), "/") + path
+	endpoint := origin.String() + path
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
 	if err != nil {
-		return errors.New("BAS evidence verifier request could not be created")
+		return errors.New("Device Control evidence verifier request could not be created")
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Authorization", "Bearer "+token)
 	response, err := c.Client.Do(request)
 	if err != nil {
-		return errors.New("BAS evidence verifier request failed")
+		return errors.New("Device Control evidence verifier request failed")
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return fmt.Errorf("BAS evidence verifier refused the request (HTTP %d)", response.StatusCode)
+		return fmt.Errorf("Device Control evidence verifier refused the request (HTTP %d)", response.StatusCode)
 	}
 	responseBody, err := io.ReadAll(io.LimitReader(response.Body, (64<<10)+1))
 	if err != nil || len(responseBody) > 64<<10 {
-		return errors.New("BAS evidence verifier response exceeded its size limit")
+		return errors.New("Device Control evidence verifier response exceeded its size limit")
 	}
 	decoder := json.NewDecoder(bytes.NewReader(responseBody))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(output); err != nil {
-		return errors.New("BAS evidence verifier response was invalid")
+		return errors.New("Device Control evidence verifier response was invalid")
 	}
 	var trailing any
 	if err := decoder.Decode(&trailing); err != io.EOF {
-		return errors.New("BAS evidence verifier response had trailing data")
+		return errors.New("Device Control evidence verifier response had trailing data")
 	}
 	return nil
 }

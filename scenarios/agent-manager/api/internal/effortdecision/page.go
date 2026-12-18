@@ -31,7 +31,7 @@ func Page(d goalhome.Decision, f operatordecision.Facts, goalHome string) string
 }
 
 // HomeName names the work a goal home holds in words, for the decision's
-// subject and page: "scenarios/browser-automation-studio/docs/internal/goal" is
+// subject and page: "scenarios/device-control/docs/internal/goal" is
 // "Browser automation studio", a research cohort folder is its name without the
 // date. The stored path stays in the correlation, never on the cover.
 func HomeName(home string) string {

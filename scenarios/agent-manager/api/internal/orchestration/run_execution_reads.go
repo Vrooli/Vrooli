@@ -278,22 +278,31 @@ func (o *Orchestrator) VerifyIdentityToken(ctx context.Context, token string) (*
 // A persisted attach header is only a locator. Recheck it against the existing
 // session-owner lease proof and the current kernel process identity.
 func (o *Orchestrator) verifiedAttachedSessionBinding(ctx context.Context, run *domain.Run) bool {
+	return run.WebConsoleSessionID != "" && o.verifiedAttachmentOwner(ctx, run) == "web-console-session"
+}
+
+// Only the observed lease identifies a launch owner. A terminal launch can
+// receive an isolated browser without acquiring Web Console session authority.
+func (o *Orchestrator) verifiedAttachmentOwner(ctx context.Context, run *domain.Run) string {
 	if o.sessionBindingProofReader == nil || run.RunnerPID <= 1 {
-		return false
+		return ""
 	}
 	proof, err := o.sessionBindingProofReader.ReadSessionBinding(ctx, SessionBindingRequest{RunID: run.ID, HarnessSessionID: run.HarnessSessionID, WebConsoleSessionID: run.WebConsoleSessionID, HarnessKind: run.HarnessKind, ProcessID: run.RunnerPID})
 	if err != nil {
-		return false
+		return ""
 	}
 	binding, err := cliutil.ObserveProcessBinding(run.RunnerPID)
 	if err != nil {
-		return false
+		return ""
 	}
-	if proof.OwnerKind != "web-console-session" || !validSessionBindingTuple(proof, run.ID, run.HarnessSessionID, run.WebConsoleSessionID, run.HarnessKind, binding) {
-		return false
+	if proof.WebConsoleSessionID != run.WebConsoleSessionID || !validSessionBindingTuple(proof, run.ID, run.HarnessSessionID, run.WebConsoleSessionID, run.HarnessKind, binding) {
+		return ""
 	}
 	latest, err := o.runs.Get(ctx, run.ID)
-	return err == nil && sameRenewalBinding(run, latest) && latest.IdentityTokenHash == run.IdentityTokenHash
+	if err != nil || !sameRenewalBinding(run, latest) || latest.IdentityTokenHash != run.IdentityTokenHash {
+		return ""
+	}
+	return proof.OwnerKind
 }
 
 // Status Operations

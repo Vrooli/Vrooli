@@ -32,7 +32,7 @@ test("a standing rule stays visible with what it does and how often it ran, and 
   assert.match(panel.textContent ?? "", /notice instead of a question/);
   assert.match(panel.textContent ?? "", /Started 2 times/);
   await user.click(within(panel).getByTestId("auto-save-off-codex"));
-  await waitFor(() => assert.equal(screen.queryByTestId("auto-save-rules"), null));
+  await waitFor(() => assert.ok(screen.queryByTestId("auto-save-rules") === null));
   const write = calls.find((call) => call.method === "POST");
   assert.ok(write?.url.endsWith("/usage/modes/auto-save"));
   assert.deepEqual(JSON.parse(write?.body ?? "{}"), { runner: "codex", enabled: false });
@@ -42,5 +42,5 @@ test("nothing is shown while no rule is on", async () => {
   const calls = serve([]);
   renderWithProviders(createElement(AutoSaveRules));
   await waitFor(() => assert.equal(calls.length > 0, true));
-  assert.equal(screen.queryByTestId("auto-save-rules"), null);
+  assert.ok(screen.queryByTestId("auto-save-rules") === null);
 });

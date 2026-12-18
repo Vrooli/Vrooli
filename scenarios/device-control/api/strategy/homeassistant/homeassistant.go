@@ -194,7 +194,7 @@ func (s *Strategy) ReadSensors(ctx context.Context) ([]strategy.SensorReading, e
 		return nil, err
 	}
 	unit, _ := entity.Attributes["unit_of_measurement"].(string)
-	return []strategy.SensorReading{{Name: entity.EntityID, Value: entity.State, Unit: unit, ObservedAt: time.Now().UTC(), StateClass: strategy.StateBearing}}, nil
+	return []strategy.SensorReading{{Name: entity.EntityID, Value: entity.State, Unit: unit, ObservedAt: strategy.TimePtr(time.Now().UTC()), StateClass: strategy.StateBearing}}, nil
 }
 
 func (s *Strategy) ControlMedia(ctx context.Context, command strategy.MediaCommand) error {

@@ -109,9 +109,9 @@ func (s *Service) runDeviceObserver(ctx context.Context, record devicedomain.Rec
 	now := time.Now()
 	for _, selected := range candidates {
 		if len(record.Transports) > 0 {
-			observed := selected.ObservedAt
-			if observed.IsZero() {
-				observed = record.ObservedAt
+			observed := record.ObservedAt
+			if selected.ObservedAt != nil {
+				observed = *selected.ObservedAt
 			}
 			if !profileAvailable(selected) || !recentRouteObservation(observed, now) {
 				continue

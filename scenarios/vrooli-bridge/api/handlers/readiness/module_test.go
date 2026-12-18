@@ -3,6 +3,7 @@ package readiness
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -236,5 +237,143 @@ func TestFirewallMutationRequiresOwnerAndConfirmation(t *testing.T) {
 	router.ServeHTTP(previewResponse, preview)
 	if previewResponse.Code != http.StatusOK || len(broker.requests) != 1 || !strings.Contains(previewResponse.Body.String(), `"status":"preview"`) {
 		t.Fatalf("preview=%d body=%s requests=%d", previewResponse.Code, previewResponse.Body.String(), len(broker.requests))
+	}
+}
+
+func TestReadinessPublishesCanonicalSetupProfiles(t *testing.T) {
+	store := newReadinessStore(t, internalreadiness.Endpoint{URL: "http://192.168.1.173:18767", Mode: "lan", Source: "configured"})
+	router := mux.NewRouter()
+	Module(readyPinger{}, stubOnboard{}, store, true, Dependencies{}).Mount(router)
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/readiness", nil).WithContext(auth.WithIdentity(context.Background(), auth.Identity{OwnerID: "owner"}))
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	for _, expected := range []string{`"profiles"`, `"name":"minimal"`, `"name":"development"`, `"name":"production"`, `"bridge-node"`, `"skip_generated_packages":true`} {
+		if !strings.Contains(response.Body.String(), expected) {
+			t.Fatalf("body %q missing %q", response.Body.String(), expected)
+		}
+	}
+}
+
+func TestJoinCommandRendersFromSharedContractAndResolvesEndpoint(t *testing.T) {
+	store := newReadinessStore(t, internalreadiness.Endpoint{URL: "http://192.168.1.173:18767", Mode: "lan", Source: "configured"})
+	router := mux.NewRouter()
+	Module(readyPinger{}, stubOnboard{}, store, true, Dependencies{}).Mount(router)
+	post := func(body string, owner bool) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodPost, "/api/v1/readiness/join-command", strings.NewReader(body))
+		if owner {
+			request = request.WithContext(auth.WithIdentity(request.Context(), auth.Identity{OwnerID: "owner"}))
+		}
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		return response
+	}
+	if response := post(`{"os":"unix"}`, false); response.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated status=%d", response.Code)
+	}
+	response := post(`{"os":"windows","name":"win box","profile":"presence"}`, true)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	body := response.Body.String()
+	decoded := struct {
+		Version         string `json:"version"`
+		OS              string `json:"os"`
+		Profile         string `json:"profile"`
+		ControlPlaneURL string `json:"control_plane_url"`
+		Commands        struct {
+			Unix    string `json:"unix"`
+			Windows string `json:"windows"`
+		} `json:"commands"`
+	}{}
+	if err := json.Unmarshal(response.Body.Bytes(), &decoded); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if decoded.Version != "v1" || decoded.OS != "windows" || decoded.Profile != "minimal" || decoded.ControlPlaneURL != "http://192.168.1.173:18767" {
+		t.Fatalf("decoded metadata = %+v", decoded)
+	}
+	for _, expected := range []string{
+		`-ControlPlaneUrl 'http://192.168.1.173:18767'`,
+		`-Profile 'minimal'`,
+		`-NodeName 'win box'`,
+		`bridge-node.sh`,
+		`install/bridge-node.ps1`,
+	} {
+		if !strings.Contains(body, expected) {
+			t.Fatalf("body %q missing %q", body, expected)
+		}
+	}
+	if response := post(`{"os":"plan9"}`, true); response.Code != http.StatusBadRequest {
+		t.Fatalf("unsupported os status=%d", response.Code)
+	}
+	if response := post(`{"os":"unix","profile":"staging"}`, true); response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "unknown setup profile") {
+		t.Fatalf("unknown profile status=%d body=%s", response.Code, response.Body.String())
+	}
+	if response := post(`{"os":"unix","endpoint":"http://user:secret@bridge.test"}`, true); response.Code != http.StatusBadRequest {
+		t.Fatalf("credential endpoint status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestJoinCommandUsesExplicitEndpointAndInstallBaseAndKeepsCodeInEnv(t *testing.T) {
+	store := newReadinessStore(t, internalreadiness.Endpoint{URL: "http://192.168.1.173:18767", Mode: "lan", Source: "configured"})
+	router := mux.NewRouter()
+	Module(readyPinger{}, stubOnboard{}, store, true, Dependencies{}).Mount(router)
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/readiness/join-command", strings.NewReader(`{"name":"my laptop","profile":"development","endpoint":"http://cp/o'brien:18767/","install_base":"https://raw.githubusercontent.com/Fork/Vrooli/main/install/","pairing_code":"AB12-CD34"}`))
+	request = request.WithContext(auth.WithIdentity(request.Context(), auth.Identity{OwnerID: "owner"}))
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	decoded := struct {
+		InstallBaseURL string `json:"install_base_url"`
+		Commands       struct {
+			Unix    string `json:"unix"`
+			Windows string `json:"windows"`
+		} `json:"commands"`
+	}{}
+	if err := json.Unmarshal(response.Body.Bytes(), &decoded); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if decoded.InstallBaseURL != "https://raw.githubusercontent.com/Fork/Vrooli/main/install" {
+		t.Fatalf("install base = %q", decoded.InstallBaseURL)
+	}
+	for _, expected := range []string{
+		`--control-plane-url 'http://cp/o'\''brien:18767'`,
+		`--profile 'development'`,
+		`--node-name 'my laptop'`,
+		`BRIDGE_PAIRING_CODE='AB12-CD34'`,
+	} {
+		if !strings.Contains(decoded.Commands.Unix, expected) {
+			t.Fatalf("unix command %q missing %q", decoded.Commands.Unix, expected)
+		}
+	}
+	for _, expected := range []string{
+		`-ControlPlaneUrl 'http://cp/o''brien:18767'`,
+		`-Profile 'development'`,
+		`-NodeName 'my laptop'`,
+		`$env:BRIDGE_PAIRING_CODE = 'AB12-CD34'`,
+		`https://raw.githubusercontent.com/Fork/Vrooli/main/install/bridge-node.ps1`,
+	} {
+		if !strings.Contains(decoded.Commands.Windows, expected) {
+			t.Fatalf("windows command %q missing %q", decoded.Commands.Windows, expected)
+		}
+	}
+	if strings.Contains(decoded.Commands.Unix, "--code") || strings.Contains(decoded.Commands.Windows, "pair redeem") {
+		t.Fatalf("pairing code leaked into join argv: %+v", decoded.Commands)
+	}
+}
+
+func TestJoinCommandRequiresConfiguredEndpointWhenNoneSupplied(t *testing.T) {
+	router := mux.NewRouter()
+	Module(readyPinger{}, stubOnboard{}, newReadinessStore(t, internalreadiness.Endpoint{}), true, Dependencies{}).Mount(router)
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/readiness/join-command", strings.NewReader(`{"os":"unix"}`)).
+		WithContext(auth.WithIdentity(context.Background(), auth.Identity{OwnerID: "owner"}))
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), "no advertised endpoint") {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
 }

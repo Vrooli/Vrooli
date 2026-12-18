@@ -1,3 +1,4 @@
+import { browserAccess } from "../lib/browserAccess";
 import { selectors } from "../consts/selectors";
 import { buildGoalBrief, validateGoalBrief } from "@vrooli/goal-brief";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -59,10 +60,7 @@ interface AgentConfigData {
   runMode: RunMode;
   executionMode: ExecutionMode;
   skipPermissionPrompt: boolean;
-  networkAccess: "none" | "localhost" | "full";
-  features?: {
-    enableBrowser?: boolean;
-  };
+  networkAccess: "default" | "none" | "localhost" | "full";
   extraFlags?: Record<string, string[]>;
 }
 
@@ -74,43 +72,11 @@ const STEPS: { num: Step; label: string; icon: React.ReactNode }[] = [
   { num: 3, label: "Review", icon: <Rocket className="h-4 w-4" /> },
 ];
 
-function browserAccessSummary(profile: AgentProfile): string | null {
-  const raw = profile.features?.browserCapabilityJson?.trim();
-  if (!raw) return null;
-  try {
-    const capability = JSON.parse(raw) as {
-      enabled?: boolean;
-      mode?: string;
-      permissions?: { level?: string; allowedOrigins?: unknown; requireApprovalFor?: unknown; view?: boolean; control?: boolean };
-      budget?: { sessionMinutes?: number; actions?: number; bytes?: number };
-    };
-    if (capability.enabled !== true) return null;
-    const permissions = capability.permissions;
-    if (!permissions) return "Configured browser access; permission details unavailable";
-    const origins = Array.isArray(permissions.allowedOrigins)
-      ? permissions.allowedOrigins.filter((origin): origin is string => typeof origin === "string" && origin.trim() !== "")
-      : [];
-    const access = permissions.level === "act" && permissions.control
-      ? "observe and act"
-      : permissions.view ? "observe" : "view disabled";
-    const approval = permissions.level !== "act" || !permissions.control
-      ? "browser actions disabled"
-      : Array.isArray(permissions.requireApprovalFor) && permissions.requireApprovalFor.includes("control")
-        ? "browser actions require approval"
-        : "browser actions need no per-action approval";
-    const originScope = origins.length ? origins.join(", ") : "no allowed origins";
-    const minutes = capability.budget?.sessionMinutes;
-    const actions = capability.budget?.actions;
-    const bytes = capability.budget?.bytes;
-    const dataLimit = typeof bytes !== "number" || !Number.isFinite(bytes)
-      ? "data limit unavailable"
-      : bytes >= 1024 * 1024
-        ? `${(bytes / (1024 * 1024)).toFixed(bytes % (1024 * 1024) === 0 ? 0 : 1)} MiB`
-        : `${new Intl.NumberFormat().format(bytes)} bytes`;
-    return `${access} · ${capability.mode ?? "browser"} · ${originScope} · ${approval} · ${minutes ?? "?"} min · ${actions ?? "?"} actions · ${dataLimit}`;
-  } catch {
-    return "Configured browser access; permission details unavailable";
+function browserPolicyHint(network: AgentConfigData["networkAccess"]): string {
+  if (network === "none" || network === "localhost") {
+    return "This network limit turns off automatic browser access for the run.";
   }
+  return "The agent can browse websites and test local apps in an isolated browser. Personal tabs need your approval. You handle passwords and sign-ins.";
 }
 
 export function QuickRunDialog({
@@ -185,8 +151,7 @@ export function QuickRunDialog({
     runMode: RunMode.SANDBOXED,
     executionMode: ExecutionMode.CODEC_PIPE,
     skipPermissionPrompt: true,
-    networkAccess: "localhost",
-    features: { enableBrowser: false },
+    networkAccess: "default",
     extraFlags: {},
   });
   const [existingSandboxId, setExistingSandboxId, clearSandboxStorage] = usePersistedFormState("quick-run-sandbox", "");
@@ -237,8 +202,7 @@ export function QuickRunDialog({
       runMode: RunMode.SANDBOXED,
       executionMode: ExecutionMode.CODEC_PIPE,
       skipPermissionPrompt: true,
-      networkAccess: "localhost",
-      features: { enableBrowser: false },
+      networkAccess: "default",
       extraFlags: {},
     });
     setPersistedAttachments([]);
@@ -362,7 +326,9 @@ export function QuickRunDialog({
           runRequest.executionMode = ExecutionMode.INTERACTIVE;
         }
         runRequest.skipPermissionPrompt = agentConfig.skipPermissionPrompt;
-        runRequest.networkAccess = agentConfig.networkAccess;
+        // Omitting the override keeps the runner local and lets the role
+        // supply a separate isolated browser. An explicit limit applies to both.
+        if (agentConfig.networkAccess !== "default") runRequest.networkAccess = agentConfig.networkAccess;
         if (agentConfig.extraFlags && Object.keys(agentConfig.extraFlags).length > 0) {
           runRequest.extraFlags = agentConfig.extraFlags;
         }
@@ -567,8 +533,7 @@ export function QuickRunDialog({
               <RclTabs
                 mode="controlled"
                 active={agentConfig.mode}
-                onChange={(selection) => {
-                  const mode = typeof selection === "string" ? selection : selection.id;
+                onChange={(mode) => {
                   if (mode === "profile" || mode === "custom") {
                     setAgentConfig({ ...agentConfig, mode });
                   }
@@ -621,6 +586,7 @@ export function QuickRunDialog({
                           {(() => {
                             const profile = getSelectedProfile();
                             if (!profile) return null;
+                            const access = browserAccess(profile.features?.browserCapabilityJson);
                             return (
                               <div className="space-y-2 text-sm">
                                 <div className="flex flex-wrap gap-2">
@@ -634,16 +600,16 @@ export function QuickRunDialog({
                                   {profile.networkAccess != null && (
                                     <Badge variant="outline">Net: {networkAccessLabel(profile.networkAccess)}</Badge>
                                   )}
-                                  {profile.features?.browserCapabilityJson && <Badge variant="outline">BAS browser session</Badge>}
+                                  {access && <Badge variant="outline">{access.label}</Badge>}
                                 </div>
                                 {profile.description && (
                                   <p className="text-muted-foreground">
                                     {profile.description}
                                   </p>
                                 )}
-                                {browserAccessSummary(profile) && (
+                                {access && (
                                   <p data-testid="quick-run-browser-access-summary" className="rounded-md border border-border bg-background px-3 py-2 text-xs">
-                                    <span className="font-medium">Browser access: </span>{browserAccessSummary(profile)}
+                                    <span className="font-medium">Browser access: </span>{access.summary}
                                   </p>
                                 )}
                               </div>
@@ -784,18 +750,19 @@ export function QuickRunDialog({
                       onChange={(e) =>
                         setAgentConfig({
                           ...agentConfig,
-                          networkAccess: e.target.value as "none" | "localhost" | "full",
+                          networkAccess: e.target.value as AgentConfigData["networkAccess"],
                         })
                       }
                       className="h-8 rounded border border-input bg-background px-2 text-sm"
                     >
+                      <option value="default">Default · local runner and isolated browser</option>
                       <option value="none">None</option>
                       <option value="localhost">Localhost</option>
                       <option value="full">Full</option>
                     </select>
                   </label>
 
-                  <p className="rounded-md border border-border p-3 text-xs text-muted-foreground">BAS browser sessions require a saved Agent Manager profile with a BAS permission profile and bounded limits. Choose that profile above, or configure one in Profiles. This quick run’s legacy browser-tool flag does not grant BAS access.</p>
+                  <p className="rounded-md border border-border p-3 text-xs text-muted-foreground">{browserPolicyHint(agentConfig.networkAccess)}</p>
 
                   <div className="space-y-2">
                     <Label htmlFor="existingSandboxId">Reuse Sandbox ID (optional)</Label>
@@ -892,6 +859,7 @@ export function QuickRunDialog({
                       {(() => {
                         const profile = getSelectedProfile();
                         if (!profile) return null;
+                        const access = browserAccess(profile.features?.browserCapabilityJson);
                         return (
                           <>
                             <div>
@@ -909,16 +877,16 @@ export function QuickRunDialog({
                               {profile.networkAccess != null && (
                                 <Badge variant="outline">Net: {networkAccessLabel(profile.networkAccess)}</Badge>
                               )}
-                              {profile.features?.browserCapabilityJson && <Badge variant="outline">BAS browser session</Badge>}
+                              {access && <Badge variant="outline">{access.label}</Badge>}
                               {profile.extraFlags && Object.entries(profile.extraFlags).map(([rt, flagList]) =>
                                 flagList.flags?.map((flag, i) => (
                                   <Badge key={`${rt}-${i}`} variant="outline">{rt}: {flag}</Badge>
                                 ))
                               )}
                             </div>
-                            {browserAccessSummary(profile) && (
+                            {access && (
                               <p data-testid="quick-run-browser-access-summary" className="mt-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs">
-                                <span className="font-medium">Browser access: </span>{browserAccessSummary(profile)}
+                                <span className="font-medium">Browser access: </span>{access.summary}
                               </p>
                             )}
                           </>
@@ -950,6 +918,7 @@ export function QuickRunDialog({
                           ))
                         )}
                       </div>
+                      <p className="mt-2 text-xs text-muted-foreground">{browserPolicyHint(agentConfig.networkAccess)}</p>
                     </>
                   )}
                   {existingSandboxId.trim() !== "" && (

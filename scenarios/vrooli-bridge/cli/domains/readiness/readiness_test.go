@@ -50,3 +50,52 @@ func TestFirewallAllowSendsExplicitConfirmation(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "Firewall allow: changed")
 }
+
+func TestJoinCommandUsesServerRenderedContract(t *testing.T) {
+	core := clitest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/readiness":
+			_, _ = io.WriteString(w, `{"status":"ready","endpoint":"http://192.168.1.173:18767","port":18767,"endpoint_source":"configured","install_base_url":"https://raw.githubusercontent.com/Fork/Vrooli/main/install","reachability_mode":"lan","local_api":true}`)
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/readiness/join-command":
+			body, err := io.ReadAll(r.Body)
+			require.NoError(t, err)
+			require.JSONEq(t, `{"os":"windows","name":"win-box","profile":"minimal","install_base":""}`, string(body))
+			_, _ = io.WriteString(w, `{"version":"v1","os":"windows","profile":"minimal","control_plane_url":"http://192.168.1.173:18767","install_base_url":"https://raw.githubusercontent.com/Fork/Vrooli/main/install","commands":{"unix":"UNIX-RENDERED-COMMAND","windows":"WINDOWS-RENDERED-COMMAND"}}`)
+		default:
+			t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+	}))
+	var out bytes.Buffer
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{
+		{Name: "os", Default: "unix"},
+		{Name: "name"},
+		{Name: "profile", Default: "minimal"},
+		{Name: "install-base"},
+	}}
+	err := joinCommand(cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Core: core, Stdout: &out, Schema: schema, Flags: map[string]string{"os": "windows", "name": "win-box", "profile": "minimal"}}))
+	require.NoError(t, err)
+	require.Contains(t, out.String(), "Run this on the new machine:")
+	require.Contains(t, out.String(), "Setup profile: minimal")
+	require.Contains(t, out.String(), "WINDOWS-RENDERED-COMMAND")
+	require.NotContains(t, out.String(), "UNIX-RENDERED-COMMAND")
+}
+
+func TestJoinCommandSurfacesServerValidationErrors(t *testing.T) {
+	core := clitest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/readiness" {
+			_, _ = io.WriteString(w, `{"status":"ready","endpoint":"http://192.168.1.173:18767","port":18767,"endpoint_source":"configured","reachability_mode":"lan","local_api":true}`)
+			return
+		}
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"code":"invalid_argument","message":"unknown setup profile \\"staging\\""}`)
+	}))
+	var out bytes.Buffer
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{
+		{Name: "os", Default: "unix"},
+		{Name: "name"},
+		{Name: "profile", Default: "minimal"},
+		{Name: "install-base"},
+	}}
+	err := joinCommand(cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Core: core, Stdout: &out, Schema: schema, Flags: map[string]string{"os": "unix", "profile": "staging"}}))
+	require.Error(t, err)
+}

@@ -280,10 +280,8 @@ func (s *Service) readDeviceProfiles(ctx context.Context, record devicedomain.Re
 		readCount++
 		if readCount == 1 {
 			combined.AutoRotate = state.AutoRotate
-			combined.AutoRotateKnown = state.AutoRotateKnown
 			combined.BatteryLevel = state.BatteryLevel
 			combined.Charging = state.Charging
-			combined.ChargingKnown = state.ChargingKnown
 			combined.ThermalStatus = state.ThermalStatus
 			combined.DisplayWidth = state.DisplayWidth
 			combined.DisplayHeight = state.DisplayHeight
@@ -360,8 +358,8 @@ func (s *Service) readDeviceProfiles(ctx context.Context, record devicedomain.Re
 				if value.StateDomain == "" {
 					value.StateDomain = stateDomainFor(transport, name)
 				}
-				if value.ObservedAt.IsZero() {
-					value.ObservedAt = time.Now().UTC()
+				if value.ObservedAt == nil {
+					value.ObservedAt = strategy.TimePtr(time.Now().UTC())
 				}
 				combined.Properties[name] = value
 				propertySources[name] = candidateDescriptor
@@ -412,7 +410,7 @@ func (s *Service) readDeviceProfiles(ctx context.Context, record devicedomain.Re
 func hasObservedDeviceState(state strategy.DeviceState) bool {
 	if state.ForegroundPackage != "" || (state.ScreenState != "" && state.ScreenState != "unknown") ||
 		(state.LockState != "" && state.LockState != "unknown") || (state.DreamState != "" && state.DreamState != "unknown") ||
-		state.Orientation != "" || state.AutoRotateKnown || state.ChargingKnown || state.BatteryLevel > 0 ||
+		state.Orientation != "" || state.AutoRotate != nil || state.Charging != nil || (state.BatteryLevel != nil && *state.BatteryLevel > 0) ||
 		state.ThermalStatus != "" || state.DisplayWidth > 0 || state.DisplayHeight > 0 || state.DisplayDensity > 0 ||
 		state.WirelessDebugging != nil {
 		return true

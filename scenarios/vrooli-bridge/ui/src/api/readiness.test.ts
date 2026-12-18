@@ -7,7 +7,7 @@ vi.mock("./client", async (importOriginal) => {
   return { ...actual, authedFetch, decodeApiError };
 });
 
-import { fetchBridgeReadiness, performBridgeFirewallAction } from "./readiness";
+import { fetchBridgeJoinCommands, fetchBridgeReadiness, performBridgeFirewallAction } from "./readiness";
 
 describe("bridge readiness API", () => {
   beforeEach(() => { decodeApiError.mockResolvedValue(new Error("readiness failed")); });
@@ -29,5 +29,34 @@ describe("bridge readiness API", () => {
   it("rejects a failed firewall action response", async () => {
     authedFetch.mockResolvedValue({ ok: false });
     await expect(performBridgeFirewallAction("inspect", "192.0.2.10")).rejects.toThrow("readiness failed");
+  });
+
+  it("requests canonical join commands from the control plane", async () => {
+    authedFetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ version: "v1", profile: "minimal", commands: { unix: "unix-cmd", windows: "windows-cmd" } }),
+    });
+    await expect(
+      fetchBridgeJoinCommands({ os: "windows", name: "win box", profile: "minimal", endpoint: "http://cp:18767", installBase: undefined, pairingCode: "AB12" }),
+    ).resolves.toMatchObject({ profile: "minimal", commands: { unix: "unix-cmd", windows: "windows-cmd" } });
+    expect(authedFetch).toHaveBeenLastCalledWith(
+      expect.stringMatching(/\/readiness\/join-command$/),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          os: "windows",
+          name: "win box",
+          profile: "minimal",
+          endpoint: "http://cp:18767",
+          install_base: "",
+          pairing_code: "AB12",
+        }),
+      }),
+    );
+  });
+
+  it("rejects a failed join-command response", async () => {
+    authedFetch.mockResolvedValue({ ok: false });
+    await expect(fetchBridgeJoinCommands({})).rejects.toThrow("readiness failed");
   });
 });

@@ -856,7 +856,7 @@
               "[TODO]"
             ],
             "requiredLinks": [
-              "../../api/internal/placement",
+              "../../../../packages/platform-go/substrate",
               "../internal/DECISIONS.md"
             ]
           }

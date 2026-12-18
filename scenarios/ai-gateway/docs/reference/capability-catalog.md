@@ -63,6 +63,7 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `decide.short` | decision | 30000 | 2 |
 | `decide.short.accurate` | decision | 120000 | 2 |
 | `detect.pii.default` | typed_value | 45000 | 1 |
+| `device-control.diagnose` | typed_value | 20000 | 2 |
 | `device-control.plan` | typed_value | 90000 | 4 |
 | `device-control.visual-plan` | typed_value | 90000 | 4 |
 | `device.geometry.byok` | typed_value | 120000 | 1 |
@@ -164,6 +165,8 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `decide.short.accurate` | `ollaya` | `decide.local.coba-1b` | Measured bake-off 2026-11-20: the only measured cleared-rights model larger than Coba 400M (3.5 GiB, about 6 s warm for three questions); its gain over the 400M is within a few gold rows. |
 | `decide.short.accurate` | `ollaya` | `decide.local` | Local Laya keeps escalation available when Coba 1B cannot be admitted. |
 | `detect.pii.default` | `pii-detector` | `pii.small` | The pii-detector resource owns the tiered PII model policy (pii.small default -> pii.default -> pii.large) and always runs the deterministic regex/checksum pass. |
+| `device-control.diagnose` | `ollama` | `chat.default` | Analyze a failed control step on this host. |
+| `device-control.diagnose` | `lpbs` | `extract.structured` | Only a reviewed summary with an approved credit ceiling may use the hosted route. |
 | `device-control.plan` | `ollama` | `chat.default` | Use Ollama's existing local generation role with gateway schema validation; the dedicated resource extraction role is not yet available. |
 | `device-control.plan` | `openrouter` | `extract.structured` | Hosted structured-output fallback when the local planning resource is unavailable. |
 | `device-control.plan` | `orcarouter` | `extract.structured` | Hosted OrcaRouter structured planning fallback. |

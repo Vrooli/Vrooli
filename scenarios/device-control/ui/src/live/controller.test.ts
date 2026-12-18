@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { axisValues, formatController, bindings, directions, limitButtons } from "./controller";
+import { axisValues, formatController, bindings, controllerSlots, directions, limitButtons } from "./controller";
 
 describe("controller profile mapping", () => {
   it("describes recorded holds using profile button IDs and signed axis values", () => {
@@ -55,5 +55,31 @@ describe("controller profile mapping", () => {
     ]);
     expect(axisValues({ simultaneous_buttons: true, axes }, [0, NaN])).toEqual([]);
     expect(axisValues({ simultaneous_buttons: true }, [1, 1])).toEqual([]);
+  });
+
+  it("maps profile buttons and aliases onto an on-screen controller layout", () => {
+    const commands = ["confirm", "cancel", "menu", "home", "DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT", "L1", "R2", "SELECT", "START", "L3"];
+    const profile = {
+      simultaneous_buttons: true,
+      buttons: [
+        { name: "confirm", aliases: ["BUTTON_A", "SOUTH"] },
+        { name: "cancel", aliases: ["BUTTON_B", "EAST"] },
+        { name: "menu", aliases: ["BUTTON_X", "WEST"] },
+        { name: "home", aliases: ["BUTTON_Y", "NORTH"] },
+      ],
+    };
+    const slots = controllerSlots(profile, commands);
+    expect(slots.face).toEqual({ south: "confirm", east: "cancel", west: "menu", north: "home" });
+    expect(slots.pad.DPAD_UP).toBe("DPAD_UP");
+    expect(slots.shoulders).toEqual({ l1: "L1", r1: undefined, l2: undefined, r2: "R2" });
+    expect(slots.center).toEqual({ select: "SELECT", start: "START", home: undefined });
+    expect(slots.sticks).toEqual({ l3: "L3", r3: undefined });
+    expect(slots.extra).toEqual([]);
+  });
+
+  it("falls back to remote directional labels and extra controls when the profile is partial", () => {
+    const slots = controllerSlots({ simultaneous_buttons: false }, ["DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT", "DPAD_CENTER", "BACK", "MENU", "HOME", "CUSTOM"]);
+    expect(slots.face).toEqual({ south: "DPAD_CENTER", east: "BACK", west: "MENU", north: "HOME" });
+    expect(slots.extra).toEqual(["CUSTOM"]);
   });
 });

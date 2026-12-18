@@ -35,10 +35,10 @@ test("ReviewModal shows a read-only review and points approvals to the inbox", a
 
   // The inbox pointer is present; approve/reject controls are NOT.
   assert.ok(screen.getByText(/Web Console approvals inbox/));
-  assert.equal(screen.queryByRole("button", { name: "Approve" }), null);
-  assert.equal(screen.queryByRole("button", { name: "Reject" }), null);
-  assert.equal(screen.queryByRole("button", { name: /Confirm Approval/ }), null);
-  assert.equal(screen.queryByRole("button", { name: /Confirm Rejection/ }), null);
+  assert.ok(screen.queryByRole("button", { name: "Approve" }) === null);
+  assert.ok(screen.queryByRole("button", { name: "Reject" }) === null);
+  assert.ok(screen.queryByRole("button", { name: /Confirm Approval/ }) === null);
+  assert.ok(screen.queryByRole("button", { name: /Confirm Rejection/ }) === null);
 
   // Loading state still renders.
   rendered.rerender(createElement(ReviewModal, {
@@ -64,7 +64,7 @@ test("deleted-sandbox review explains unavailable decisions without directing to
     open: true, onOpenChange: vi.fn(), run, diff: null, diffLoading: false,
   }));
   assert.ok(screen.getByRole("status").textContent?.includes("sandbox was deleted"));
-  assert.equal(screen.queryByText(/Web Console approvals inbox/), null);
+  assert.ok(screen.queryByText(/Web Console approvals inbox/) === null);
   assert.ok(screen.getByText("No diff available"));
 });
 
@@ -75,12 +75,12 @@ test("ReviewModal labels a pending approval count unavailable even outside needs
   }));
   assert.ok(screen.getByText("File count unavailable"));
   assert.ok(screen.getByText("Unavailable"));
-  assert.equal(screen.queryByText("None"), null);
+  assert.ok(screen.queryByText("None") === null);
   rendered.rerender(createElement(ReviewModal, {
     open: true, onOpenChange: vi.fn(), run, diff: null, diffLoading: true,
   }));
   assert.ok(screen.getByText("File count unavailable"));
-  assert.equal(screen.queryByText("None"), null);
+  assert.ok(screen.queryByText("None") === null);
 });
 
 test("ReviewModal does not treat an unverified empty diff response as zero files", () => {
@@ -91,7 +91,7 @@ test("ReviewModal does not treat an unverified empty diff response as zero files
   }));
   assert.ok(screen.getByText("File count unavailable"));
   assert.ok(screen.getByText("Unavailable"));
-  assert.equal(screen.queryByText("None"), null);
+  assert.ok(screen.queryByText("None") === null);
   assert.ok(screen.getByText("Diff evidence is incomplete; changes and file count are unverified."));
 });
 
@@ -113,5 +113,5 @@ test("ReviewModal shows zero only for an explicitly verified empty diff", () => 
   }));
   assert.ok(screen.getByText("0 changed files in the verified diff"));
   assert.ok(screen.getByText("0", { selector: "div" }));
-  assert.equal(screen.queryByText("File count unavailable"), null);
+  assert.ok(screen.queryByText("File count unavailable") === null);
 });

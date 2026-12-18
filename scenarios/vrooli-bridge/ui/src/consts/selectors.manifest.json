@@ -137,6 +137,10 @@
       "testId": "fleet-pairing-copy-windows-command",
       "selector": "[data-testid=\"fleet-pairing-copy-windows-command\"]"
     },
+    "fleet.pairing.nodeCommandEndpointRequired": {
+      "testId": "fleet-pairing-node-command-endpoint-required",
+      "selector": "[data-testid=\"fleet-pairing-node-command-endpoint-required\"]"
+    },
     "fleet.pairingRequests.panel": {
       "testId": "fleet-pairing-requests",
       "selector": "[data-testid=\"fleet-pairing-requests\"]"
@@ -188,6 +192,10 @@
     "fleet.join.copy": {
       "testId": "fleet-join-copy",
       "selector": "[data-testid=\"fleet-join-copy\"]"
+    },
+    "fleet.join.endpointRequired": {
+      "testId": "fleet-join-endpoint-required",
+      "selector": "[data-testid=\"fleet-join-endpoint-required\"]"
     },
     "fleet.onboard.form": {
       "testId": "fleet-onboard-form",
@@ -616,6 +624,28 @@
         }
       ]
     },
+    "fleet.pairingRequests.approvalCommand": {
+      "description": "Pairing request owner approval command by id",
+      "selectorPattern": "[data-testid=\"fleet-pairing-request-approval-command-${id}\"]",
+      "testIdPattern": "fleet-pairing-request-approval-command-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    },
+    "fleet.pairingRequests.approvalCommandCopy": {
+      "description": "Pairing request owner approval command copy action by id",
+      "selectorPattern": "[data-testid=\"fleet-pairing-request-approval-command-copy-${id}\"]",
+      "testIdPattern": "fleet-pairing-request-approval-command-copy-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    },
     "fleet.pairingRequests.wordsMatch": {
       "description": "Pairing request word match by id",
       "selectorPattern": "[data-testid=\"fleet-pairing-request-words-match-${id}\"]",
@@ -790,7 +820,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "11bd40692d6bcc12a17d5d226a3a398211e7fe994f86443929a8bd1e54a3bd80",
-    "ui/src/consts/selectors.ts": "312042b0fa6bada3a8192998cfd5428bfd634e1320e66892fd01a0143616d2ea",
+    "ui/src/consts/selectors.ts": "d5362610d42f032c5306a1cac47a6e5cd9aa34ebef2625d23bf44f7c4bf58b19",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

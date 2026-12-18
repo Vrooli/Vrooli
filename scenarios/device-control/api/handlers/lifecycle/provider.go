@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	requestlifecycle "github.com/vrooli/api-core/lifecycle"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	commonconnect "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1/commonv1connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -33,6 +34,7 @@ func Schema() string {
 
 type Provider struct {
 	startup chan struct{}
+	closing chan struct{}
 	commonconnect.UnimplementedLifecycleMaintenanceServiceHandler
 	db                 *sql.DB
 	mu                 sync.Mutex
@@ -108,16 +110,32 @@ func New(ctx context.Context, db *sql.DB) (*Provider, error) {
 // Later maintenance uses the ordinary owner quiescence and exit protocol.
 func (p *Provider) StartupAdmission() <-chan struct{} { return p.startup }
 
+// Each admission period owns one signal. Wake long-lived streams as soon
+// as the durable gate closes, before Drain waits for their handlers to exit.
+func (p *Provider) setClosedLocked(closed bool) {
+	p.closed = closed
+	if closed && p.closing != nil {
+		close(p.closing)
+		p.closing = nil
+	} else if !closed && p.closing == nil {
+		p.closing = make(chan struct{})
+	}
+}
+
 func (p *Provider) refreshLocked(ctx context.Context) error {
 	var closed int
 	err := p.db.QueryRowContext(ctx, `SELECT closed,operation_id,fence_token,revision,quiesced_operation_id,quiesced_fence_token,quiesced_revision FROM device_control_lifecycle_fence WHERE singleton=1`).Scan(&closed, &p.operation, &p.token, &p.revision, &p.quiescedOperation, &p.quiescedToken, &p.quiescedRevision)
 	if err != nil {
-		p.closed = true
+		// Refuse this request, but a disconnected caller does not mean the
+		// durable gate closed for other, already admitted viewers.
+		if ctx.Err() == nil {
+			p.setClosedLocked(true)
+		}
 		return err
 	}
-	p.closed = closed != 0
+	p.setClosedLocked(closed != 0)
 	if p.revision < 0 || p.closed != (p.operation != "") || p.closed != (p.token != "") {
-		p.closed = true
+		p.setClosedLocked(true)
 		return errors.New("durable lifecycle fence is inconsistent")
 	}
 	// A replacement may resume only when the prior generation durably recorded
@@ -164,20 +182,20 @@ func ensureQuiescenceReceiptColumns(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
-func (p *Provider) admit(ctx context.Context) (func(), error) {
+func (p *Provider) admit(ctx context.Context) (func(), <-chan struct{}, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err := p.refreshLocked(ctx); err != nil {
-		return nil, errors.New("admission closed: durable lifecycle state unavailable")
+		return nil, nil, errors.New("admission closed: durable lifecycle state unavailable")
 	}
 	if p.closed {
-		return nil, errors.New("admission closed for lifecycle maintenance")
+		return nil, nil, errors.New("admission closed for lifecycle maintenance")
 	}
 	p.active++
 	var once sync.Once
 	return func() {
 		once.Do(func() { p.mu.Lock(); p.active--; close(p.changed); p.changed = make(chan struct{}); p.mu.Unlock() })
-	}, nil
+	}, p.closing, nil
 }
 
 func isHealthPath(path string) bool { return path == "/health" || path == "/api/v1/health" }
@@ -191,13 +209,13 @@ func (p *Provider) Middleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		leave, err := p.admit(r.Context())
+		leave, closing, err := p.admit(r.Context())
 		if err != nil {
 			http.Error(w, "service unavailable: lifecycle admission closed", http.StatusServiceUnavailable)
 			return
 		}
 		defer leave()
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, r.WithContext(requestlifecycle.WithClosing(r.Context(), closing)))
 	})
 }
 
@@ -212,7 +230,7 @@ func (p *Provider) Prepare(ctx context.Context, req *connect.Request[commonv1.Li
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err := p.refreshLocked(ctx); err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, err)
+		return nil, fenceError(ctx, err)
 	}
 	if p.closed && p.operation != m.GetOperationId() && !m.GetEmergencyOverride() {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("another lifecycle operation holds the fence"))
@@ -226,13 +244,14 @@ func (p *Provider) Prepare(ctx context.Context, req *connect.Request[commonv1.Li
 		rev := p.revision + 1
 		res, err := p.db.ExecContext(ctx, `UPDATE device_control_lifecycle_fence SET closed=1,operation_id=?,fence_token=?,revision=?,updated_at=?,quiesced_operation_id='',quiesced_fence_token='',quiesced_revision=0 WHERE singleton=1 AND revision=?`, m.GetOperationId(), token, rev, time.Now().UTC().Format(time.RFC3339Nano), p.revision)
 		if err != nil {
-			return nil, connect.NewError(connect.CodeUnavailable, err)
+			return nil, fenceError(ctx, err)
 		}
 		n, _ := res.RowsAffected()
 		if n != 1 {
 			return nil, connect.NewError(connect.CodeAborted, errors.New("lifecycle fence changed"))
 		}
-		p.closed, p.operation, p.token, p.revision = true, m.GetOperationId(), token, rev
+		p.setClosedLocked(true)
+		p.operation, p.token, p.revision = m.GetOperationId(), token, rev
 		p.quiescedOperation, p.quiescedToken, p.quiescedRevision = "", "", 0
 		// An override adopts a new fence, but cannot reconstruct an owner that
 		// this API instance already stopped. Keep stop-begun sticky until exit.
@@ -247,7 +266,7 @@ func (p *Provider) Status(ctx context.Context, req *connect.Request[commonv1.Lif
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err := p.refreshLocked(ctx); err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, err)
+		return nil, fenceError(ctx, err)
 	}
 	if req.Msg.GetRevision() > 0 && req.Msg.GetRevision() != p.revision {
 		return nil, connect.NewError(connect.CodeAborted, errors.New("lifecycle revision mismatch"))
@@ -320,7 +339,7 @@ func (p *Provider) Drain(ctx context.Context, req *connect.Request[commonv1.Life
 		p.mu.Lock()
 		if err := p.refreshLocked(ctx); err != nil {
 			p.mu.Unlock()
-			return nil, connect.NewError(connect.CodeUnavailable, err)
+			return nil, fenceError(ctx, err)
 		}
 		if !p.closed || p.operation != req.Msg.GetOperationId() || p.token != req.Msg.GetFenceToken() || p.revision != req.Msg.GetRevision() {
 			p.mu.Unlock()
@@ -332,7 +351,7 @@ func (p *Provider) Drain(ctx context.Context, req *connect.Request[commonv1.Life
 				res, err := p.db.ExecContext(ctx, `UPDATE device_control_lifecycle_fence SET quiesced_operation_id=?,quiesced_fence_token=?,quiesced_revision=?,updated_at=? WHERE singleton=1 AND closed=1 AND operation_id=? AND fence_token=? AND revision=?`, p.operation, p.token, p.revision, time.Now().UTC().Format(time.RFC3339Nano), req.Msg.GetOperationId(), req.Msg.GetFenceToken(), req.Msg.GetRevision())
 				if err != nil {
 					p.mu.Unlock()
-					return nil, connect.NewError(connect.CodeUnavailable, err)
+					return nil, fenceError(ctx, err)
 				}
 				if n, _ := res.RowsAffected(); n != 1 {
 					p.mu.Unlock()
@@ -350,7 +369,7 @@ func (p *Provider) Drain(ctx context.Context, req *connect.Request[commonv1.Life
 		}
 		select {
 		case <-ctx.Done():
-			return nil, connect.NewError(connect.CodeDeadlineExceeded, ctx.Err())
+			return nil, fenceError(ctx, ctx.Err())
 		case <-ch:
 		case <-time.After(250 * time.Millisecond):
 			// Owner state can change without another HTTP admission transition
@@ -364,7 +383,7 @@ func (p *Provider) Resume(ctx context.Context, req *connect.Request[commonv1.Lif
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err := p.refreshLocked(ctx); err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, err)
+		return nil, fenceError(ctx, err)
 	}
 	if !p.closed || req.Msg.GetOperationId() != p.operation || req.Msg.GetFenceToken() != p.token || req.Msg.GetRevision() != p.revision {
 		return nil, connect.NewError(connect.CodeAborted, errors.New("lifecycle fence identity mismatch"))
@@ -379,13 +398,13 @@ func (p *Provider) Resume(ctx context.Context, req *connect.Request[commonv1.Lif
 	next := p.revision + 1
 	res, err := p.db.ExecContext(ctx, `UPDATE device_control_lifecycle_fence SET closed=0,operation_id='',fence_token='',revision=?,updated_at=?,quiesced_operation_id='',quiesced_fence_token='',quiesced_revision=0 WHERE singleton=1 AND revision=? AND fence_token=?`, next, time.Now().UTC().Format(time.RFC3339Nano), p.revision, p.token)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, err)
+		return nil, fenceError(ctx, err)
 	}
 	n, _ := res.RowsAffected()
 	if n != 1 {
 		return nil, connect.NewError(connect.CodeAborted, errors.New("lifecycle fence changed"))
 	}
-	p.closed = false
+	p.setClosedLocked(false)
 	if p.startup != nil {
 		select {
 		case <-p.startup:
@@ -405,6 +424,17 @@ func (p *Provider) Resume(ctx context.Context, req *connect.Request[commonv1.Lif
 	return connect.NewResponse(&commonv1.LifecycleResumeResponse{Standing: s}), nil
 }
 
+func fenceError(ctx context.Context, err error) error {
+	switch ctx.Err() {
+	case context.DeadlineExceeded:
+		return connect.NewError(connect.CodeDeadlineExceeded, ctx.Err())
+	case context.Canceled:
+		return connect.NewError(connect.CodeCanceled, ctx.Err())
+	default:
+		return connect.NewError(connect.CodeUnavailable, err)
+	}
+}
+
 func (p *Provider) validate(ctx context.Context, op, token string, revision int64) error {
 	if op == "" || token == "" || revision <= 0 {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("operation_id, fence_token and revision are required"))
@@ -412,7 +442,7 @@ func (p *Provider) validate(ctx context.Context, op, token string, revision int6
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err := p.refreshLocked(ctx); err != nil {
-		return connect.NewError(connect.CodeUnavailable, err)
+		return fenceError(ctx, err)
 	}
 	if !p.closed || p.operation != op || p.token != token || p.revision != revision {
 		return connect.NewError(connect.CodeAborted, errors.New("lifecycle fence identity mismatch"))

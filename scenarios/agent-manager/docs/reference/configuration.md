@@ -111,9 +111,17 @@ A role may also declare ordered `browserCandidates` with the resource role
 for that role's ordinary execution. It is kept separate from model candidates:
 the role's `managedBrowser` flag enables a fresh isolated browser for ordinary
 eligible top-level runs. Explicit tool, effect and network restrictions take
-precedence. Profileless Web Console agents use the default role and must have
-a verified, live session binding. Agent Manager checks that binding when the
-CLI resolves context. A browser opens only on demand.
+precedence. A new top-level run with no saved profile or explicit role uses
+the catalog's `defaultRole`. Quick Run leaves network policy at its default
+unless you choose a limit. The local runner and its isolated browser have
+separate network policies. Selecting localhost-only or offline explicitly
+disables automatic browser access.
+
+Agent Manager checks the run signature and live process binding when a
+profileless coding agent in Web Console, a terminal or the desktop app
+requests a browser. Terminal and desktop agents receive isolated access
+only. A browser opens on demand. The executor and verified browser context
+endpoint receive the grant receipt. General run details show the policy.
 
 The managed default permits HTTP and HTTPS, including local sites, with a
 60-minute, 1000-action, 256 MiB budget. The shipping catalog also sets
@@ -122,11 +130,12 @@ The managed default permits HTTP and HTTPS, including local sites, with a
 checks apply to both. A run cannot enable this option through request JSON.
 
 The default stays isolated. Requesting `profile_mode=user_attached` from
-Agent Manager selects `selected-tab-default` for an eligible run. The user
-must still share a specific tab through the extension. The grant excludes
+Agent Manager selects `selected-tab-default` for an eligible run. An agent
+with a live Web Console conversation can request one tab there. The owner
+approves the request and shares a specific tab in Chrome. The grant excludes
 history, credential references and extension administration. Custom browser
 modes use explicit candidates,
-a saved permission profile and a bounded run grant. BAS owns session creation
+a saved permission profile and a bounded run grant. Device Control owns session creation
 and action authorization.
 
 | Variable | Default | Effect |

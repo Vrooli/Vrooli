@@ -171,7 +171,7 @@ func (e *Emitter) EmitRetryAttempt(p RetryAttemptPayload) {
 	e.Emit(p)
 }
 
-// EmitBrowserSession records one BAS-owned browser session's lifecycle and
+// EmitBrowserSession records one Device Control-owned browser session's lifecycle and
 // metering report. It carries counts and labels, never page content.
 func (e *Emitter) EmitBrowserSession(p BrowserSessionPayload) {
 	e.Emit(p)

@@ -1,3 +1,4 @@
+import { browserAccess } from "../lib/browserAccess";
 import type React from "react";
 import { statusTone } from "../lib/display";
 import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
@@ -355,6 +356,7 @@ interface RunDetailsContentProps {
 }
 
 export function RunDetailsContent({ run, diff, taskTitle, profileName, durationMs, costTotals }: RunDetailsContentProps) {
+  const access = browserAccess(run.resolvedConfig?.features?.browserCapabilityJson);
 	const { title: runTitle } = runHeading(run, taskTitle);
 	const fullLabel = run.label || taskTitle;
 	const fileCount = reviewFileCount(run, diff);
@@ -463,9 +465,9 @@ export function RunDetailsContent({ run, diff, taskTitle, profileName, durationM
               {run.resolvedConfig.effort}
             </div>
           ) : null}
-          {run.resolvedConfig?.features?.enableBrowser && (
+          {access && (
             <div className="col-span-2 flex flex-wrap gap-1">
-              <Badge variant="outline">Browser</Badge>
+              <Badge variant="outline">{access.label}</Badge>
             </div>
           )}
           {run.resolvedConfig?.extraFlags && Object.entries(run.resolvedConfig.extraFlags).map(([rt, list]) =>

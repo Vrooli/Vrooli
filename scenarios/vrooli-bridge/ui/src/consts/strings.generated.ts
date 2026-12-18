@@ -275,6 +275,7 @@ export const strings = {
       profileProduction: "fleet.join.profileProduction",
       profileDevelopment: "fleet.join.profileDevelopment",
       profileHelp: "fleet.join.profileHelp",
+      endpointRequired: "fleet.join.endpointRequired",
     },
     pairing: {
       approvalError: "fleet.pairing.approvalError",
@@ -316,6 +317,11 @@ export const strings = {
       copyNodeCommand: "fleet.pairing.copyNodeCommand",
       copiedNodeCommand: "fleet.pairing.copiedNodeCommand",
       requestId: "fleet.pairing.requestId",
+      nodeCommandEndpointRequired: "fleet.pairing.nodeCommandEndpointRequired",
+      approvalCommandHeading: "fleet.pairing.approvalCommandHeading",
+      approvalCommandHelp: "fleet.pairing.approvalCommandHelp",
+      copyApprovalCommand: "fleet.pairing.copyApprovalCommand",
+      copiedApprovalCommand: "fleet.pairing.copiedApprovalCommand",
     },
     readiness: {
       absent: "fleet.readiness.absent",

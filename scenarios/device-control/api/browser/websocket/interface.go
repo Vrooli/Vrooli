@@ -45,7 +45,7 @@ type HubInterface interface {
 	// BroadcastTimelineEntry sends the canonical TimelineEntry stream payload.
 	BroadcastTimelineEntry(sessionID string, entry *bastimeline.TimelineEntry) BroadcastResult
 
-	// BroadcastBinaryFrame sends the canonical source header and JPEG payload.
+	// BroadcastBinaryFrame takes ownership of the immutable viewer header and JPEG.
 	BroadcastBinaryFrame(sessionID string, jpegData []byte)
 
 	// HasRecordingFrameSubscribers reports binary-frame consumers for the session.
@@ -68,9 +68,9 @@ type HubInterface interface {
 	// Used to avoid processing frames when no one is watching.
 	HasExecutionFrameSubscribers(executionID string) bool
 
-	// BroadcastExecutionFrame sends a frame to clients subscribed to execution frame streaming.
+	// BroadcastExecutionFrame takes ownership of the immutable execution preview.
 	// This enables live preview of workflow execution.
-	BroadcastExecutionFrame(executionID string, frame *ExecutionFrame)
+	BroadcastExecutionFrame(frame ExecutionFrame)
 
 	// BroadcastExportProgress sends export progress updates to subscribed clients.
 	// Clients can subscribe to either a specific export ID or an execution ID.

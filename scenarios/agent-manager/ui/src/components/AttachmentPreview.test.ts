@@ -26,5 +26,5 @@ test("AttachmentPreviewList composes accessible RCL file cards and removes the s
   assert.deepEqual(onRemove.mock.calls, [["error"]]);
 
   rerender(createElement(AttachmentPreviewList, { attachments: [], onRemove }));
-  assert.equal(screen.queryByTestId("attachment-preview-container"), null);
+  assert.ok(screen.queryByTestId("attachment-preview-container") === null);
 });

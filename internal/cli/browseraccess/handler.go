@@ -192,7 +192,7 @@ func Handler(cfg Config) func(context.Context, []string) error {
 		case "capabilities":
 			path, method = "/browser/capabilities/profile?required="+url.QueryEscape(required), http.MethodGet
 		case "open":
-			if startURL == "" {
+			if startURL == "" && backend != "chrome" {
 				return errors.New("open requires --start-url")
 			}
 			if backend == "chrome" {
@@ -206,6 +206,9 @@ func Handler(cfg Config) func(context.Context, []string) error {
 				chrome, err = connectChrome(ctx, client, cfg.ResolveConsole, token, startURL)
 				if err != nil {
 					return err
+				}
+				if startURL == "" {
+					break
 				}
 				path, method = "/browser/sessions/"+chrome.SessionID+"/task", http.MethodPost
 				body = map[string]string{"operation": "navigate", "url": startURL}
@@ -343,6 +346,9 @@ func Handler(cfg Config) func(context.Context, []string) error {
 		default:
 			return fmt.Errorf("unknown browser operation %q\n%s", args[0], helpText)
 		}
+		if chrome != nil && path == "" {
+			return json.NewEncoder(cfg.Stdout).Encode(chrome)
+		}
 		b := brokerClient{baseURL: endpoint, token: token, grant: grant, client: client}
 		data, err := b.request(ctx, method, path, body)
 		if err != nil {
@@ -444,7 +450,7 @@ Operations:
   mcp                                  Serve persistent stdio MCP tools
   capabilities [--required observe,control]  Preview the current grant and all backend limits before opening
   open --start-url URL [--backend managed|installed|user_attached] [--reuse-mode fresh|clean|reuse]
-  open --backend chrome --start-url URL   Use the opted-in Chrome host through Web Console
+  open --backend chrome [--start-url URL] Use the opted-in Chrome host through Web Console
   screenshot (--url URL | --scenario NAME [--path /route]) --out NEW_FILE [--width PX --height PX]
   elements SESSION_ID                    Read the page by role, name and short-lived reference
   observe SESSION_ID [--out NEW_FILE]

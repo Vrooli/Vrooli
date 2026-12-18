@@ -67,7 +67,7 @@ func TestBrowserPaneControlYieldsAndReturnsOnlyTheExactInteractiveRun(t *testing
 	if err := repos.Runs.Update(ctx, run); err != nil {
 		t.Fatal(err)
 	}
-	binding := BrowserPaneControlBinding{RunID: run.ID, OwnerSubject: "human-owner", WebConsoleSessionID: "exact-wc-session", ThreadID: "exact-thread", BASSessionID: "exact-bas", GrantReceipt: "persisted-grant", ProfileID: "persisted-profile"}
+	binding := BrowserPaneControlBinding{RunID: run.ID, OwnerSubject: "human-owner", WebConsoleSessionID: "exact-wc-session", ThreadID: "exact-thread", BrowserSessionID: "exact-bas", GrantReceipt: "persisted-grant", ProfileID: "persisted-profile"}
 
 	yield, err := svc.YieldBrowserPaneControl(ctx, binding)
 	if err != nil || yield.Receipt == "" || !yield.ExpiresAt.After(time.Now()) || yield.ExpiresAt.After(time.Now().Add(BrowserPaneControlLeaseTTL+time.Second)) {
@@ -77,8 +77,21 @@ func TestBrowserPaneControlYieldsAndReturnsOnlyTheExactInteractiveRun(t *testing
 	if err != nil || parked.Status != domain.RunStatusParked || parked.AwaitHandle == nil || parked.AwaitHandle.Producer != ProducerBrowserPaneControl {
 		t.Fatalf("agent was not durably yielded: run=%+v err=%v", parked, err)
 	}
-	if _, err := svc.YieldBrowserPaneControl(ctx, func() BrowserPaneControlBinding { b := binding; b.BASSessionID = "competing-bas"; return b }()); err == nil {
-		t.Fatal("a competing BAS session joined an existing run yield")
+	if _, active := svc.CurrentBrowserPaneControl(binding); active {
+		t.Fatal("unconfirmed control resumed")
+	}
+	deadline := yield.ExpiresAt.Add(-time.Second)
+	if err := svc.ConfirmBrowserPaneControl(binding, yield.Receipt, deadline); err != nil {
+		t.Fatal(err)
+	}
+	if current, active := svc.CurrentBrowserPaneControl(binding); !active || !current.Reused || current.Receipt != yield.Receipt || !current.ExpiresAt.Equal(deadline) {
+		t.Fatal("lost active private lease")
+	}
+	if got, err := svc.ListBrowserPaneRuns(ctx, binding.WebConsoleSessionID, binding.ThreadID); err != nil || len(got) != 1 || got[0].ID != run.ID {
+		t.Fatalf("lost parked browser on reconnect: %v", err)
+	}
+	if _, err := svc.YieldBrowserPaneControl(ctx, func() BrowserPaneControlBinding { b := binding; b.BrowserSessionID = "competing-bas"; return b }()); err == nil {
+		t.Fatal("a competing Device Control session joined an existing run yield")
 	}
 	if err := svc.ReturnBrowserPaneControl(ctx, binding, "wrong-receipt"); err == nil {
 		t.Fatal("wrong receipt returned the run")

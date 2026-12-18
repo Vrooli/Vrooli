@@ -20,7 +20,7 @@ test("filter and sort dropdowns select visible options and close for escape or o
   assert.deepEqual(filter.mock.calls, [["failed"]]);
   fireEvent.click(screen.getByRole("button", { name: "Run sort" }));
   fireEvent.keyDown(document, { key: "Escape" });
-  assert.equal(screen.queryByRole("button", { name: "Oldest" }), null);
+  assert.ok(screen.queryByRole("button", { name: "Oldest" }) === null);
   fireEvent.click(screen.getByRole("button", { name: "Run sort" }));
   fireEvent.click(screen.getByRole("button", { name: "Oldest" }));
   assert.deepEqual(sort.mock.calls, [["oldest"]]);
@@ -34,5 +34,5 @@ test("mobile detail modal locks scrolling and guards rapid close requests until 
   fireEvent.click(screen.getByLabelText("Close"));
   act(() => vi.advanceTimersByTime(150));
   assert.deepEqual(close.mock.calls, [[]]);
-  assert.equal(screen.queryByText("Evidence"), null);
+  assert.ok(screen.queryByText("Evidence") === null);
 });

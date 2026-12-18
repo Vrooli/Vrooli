@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	requestlifecycle "github.com/vrooli/api-core/lifecycle"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	_ "modernc.org/sqlite"
 )
@@ -128,7 +129,7 @@ func TestManagedComponentQuiescenceAndExitStayBehindSameClosedFence(t *testing.T
 	if !final.Msg.Standing.Drained || !final.Msg.Standing.AdmissionClosed || final.Msg.Standing.FenceToken != s.FenceToken || final.Msg.Standing.Revision != s.Revision {
 		t.Fatalf("unsafe final drain: %+v", final.Msg.Standing)
 	}
-	if _, err = p.admit(ctx); err == nil {
+	if _, _, err = p.admit(ctx); err == nil {
 		t.Fatal("component completion reopened ordinary admission")
 	}
 	if _, err = p.Resume(ctx, connect.NewRequest(&commonv1.LifecycleResumeRequest{OperationId: "op", FenceToken: s.FenceToken, Revision: s.Revision})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
@@ -220,7 +221,7 @@ func TestLifecycleDurableFenceRequiresExactResumeIdentity(t *testing.T) {
 func TestResumeRefusesWhilePreviouslyAdmittedRequestIsActive(t *testing.T) {
 	_, p := testProvider(t)
 	setEmptyCompleteInventory(p)
-	leave, err := p.admit(context.Background())
+	leave, _, err := p.admit(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,5 +423,76 @@ func TestIdleOwnersWithQuiescenceOwedAreNotDrainedUntilQuiesced(t *testing.T) {
 	}
 	if result := quiesced.Msg.GetStanding(); !result.GetDrained() || result.GetQuiescencePending() {
 		t.Fatalf("quiescing did not complete the drain: %+v", result)
+	}
+}
+
+func TestMaintenanceReleasesStreamsForEachAdmissionPeriod(t *testing.T) {
+	_, p := testProvider(t)
+	setEmptyCompleteInventory(p)
+	ctx := context.Background()
+	for _, id := range []string{"first", "after-resume"} {
+		opened := make(chan (<-chan struct{}), 1)
+		done := make(chan struct{})
+		stop := make(chan struct{})
+		defer close(stop)
+		stream := p.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			closing := requestlifecycle.Closing(r.Context())
+			opened <- closing
+			select {
+			case <-closing:
+			case <-stop:
+			}
+		}))
+		go func() {
+			defer close(done)
+			stream.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/frames", nil))
+		}()
+		select {
+		case signal := <-opened:
+			if signal == nil {
+				t.Fatal("frame stream did not receive a maintenance signal")
+			}
+			select {
+			case <-signal:
+				t.Fatal("new stream inherited a closed signal")
+			default:
+			}
+		case <-done:
+			t.Fatal("stream exited before maintenance")
+		case <-time.After(time.Second):
+			t.Fatal("stream was not admitted")
+		}
+		prep, err := p.Prepare(ctx, connect.NewRequest(&commonv1.LifecyclePrepareRequest{OperationId: id, Reason: "replace"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-done:
+		case <-time.After(time.Second):
+			t.Fatal("maintenance waited for the peer to disconnect")
+		}
+		standing := prep.Msg.GetStanding()
+		if _, err := p.Resume(ctx, connect.NewRequest(&commonv1.LifecycleResumeRequest{OperationId: id, FenceToken: standing.FenceToken, Revision: standing.Revision})); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestCancelledAdmissionDoesNotInterruptExistingStreams(t *testing.T) {
+	_, p := testProvider(t)
+	leave, closing, err := p.admit(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer leave()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, _, err := p.admit(ctx); err == nil {
+		t.Fatal("cancelled request was admitted")
+	}
+	select {
+	case <-closing:
+		t.Fatal("cancelled request disconnected a different viewer")
+	default:
 	}
 }

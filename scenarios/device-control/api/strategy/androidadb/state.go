@@ -337,17 +337,18 @@ func (a *Adapter) ReadState(ctx context.Context) (strategy.DeviceState, error) {
 		state.RotationSettings["accelerometer_rotation"] = value
 	}
 	if strings.TrimSpace(autoRotate) == "0" || strings.TrimSpace(autoRotate) == "1" {
-		state.AutoRotate = strings.TrimSpace(autoRotate) == "1"
-		state.AutoRotateKnown = true
+		enabled := strings.TrimSpace(autoRotate) == "1"
+		state.AutoRotate = &enabled
 	}
 	battery := probe("battery", "shell", "dumpsys", "battery")
-	state.BatteryLevel, state.Charging = batteryState(battery)
-	if state.BatteryLevel < 0 {
+	level, charging := batteryState(battery)
+	if level < 0 {
 		if battery != "" {
 			state.Unavailable["battery"] = "adb " + strings.Join(a.args("shell", "dumpsys", "battery"), " ")
 		}
 	} else {
-		state.ChargingKnown = true
+		state.BatteryLevel = &level
+		state.Charging = &charging
 	}
 	thermal := probe("thermal_status", "shell", "dumpsys", "thermalservice")
 	state.ThermalStatus = thermalState(thermal)
@@ -372,7 +373,7 @@ func (a *Adapter) ReadState(ctx context.Context) (strategy.DeviceState, error) {
 		state.Properties = map[string]strategy.PropertyValue{}
 		observedAt := time.Now().UTC()
 		for name, value := range metrics.Values() {
-			state.Properties[name] = strategy.PropertyValue{Value: value, Status: strategy.StatusAvailable, Transport: "android-adb", SourceTransport: a.transport, StateDomain: "android_window." + name, ObservedAt: observedAt, Confidence: 1}
+			state.Properties[name] = strategy.PropertyValue{Value: value, Status: strategy.StatusAvailable, Transport: "android-adb", SourceTransport: a.transport, StateDomain: "android_window." + name, ObservedAt: strategy.TimePtr(observedAt), Confidence: 1}
 		}
 	} else {
 		state.Unavailable["android_window_metrics"] = "Android window inset and IME sources were not found in the bounded dumpsys window output"

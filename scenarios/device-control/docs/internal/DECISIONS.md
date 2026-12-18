@@ -391,7 +391,7 @@ hypervisor and evidence class — as constants.
 
 *Decision.* An adapter declares the **execution substrates** that can host it
 (`Declaration.Substrates`, for example `macos-host` or `linux-kvm`). A pure
-resolver (`api/internal/placement`) matches those requirements against an
+resolver (`packages/platform-go/substrate`) matches those requirements against an
 inventory of machines the operator may place work on — local, trusted fleet
 nodes, and rented cloud — and returns an ordered plan: local first, remote
 second, with an explicit gap when nothing satisfies the requirement. The
@@ -413,11 +413,20 @@ would duplicate authority (D-008). Silently fall back to a weaker local
 substrate: rejected, it violates the "never choose a different node implicitly"
 rule and would upgrade evidence.
 
-*Migration.* `ResolveHostSupport` and `SupportedHostOS` remain for adapters that
-have not migrated; placement derives an equivalent requirement from the host
-list. The iOS adapters declare `macos-host` today. The Android isolated guest
-should declare `linux-kvm` (and `windows-whpx` where it becomes available) when
-the guest path becomes substrate-driven.
+*Migration (complete).* `SupportedHostOS`, `ResolveHostSupport`,
+`WithSupportedHostOS`, `UnsupportedReason` and the host-list branch of the
+requirement are removed. Every adapter declares substrates: the phone/ADB,
+Android TV Remote, Cast and host-desktop adapters declare `host-native`; the iOS
+adapters declare `macos-host`. The catalogue `Hosts` field and the new
+`Inevitable` flag are now load-bearing: `Resolve` refuses a node whose operating
+system the catalogue does not scope a substrate to, and `InevitableFor(hostOS)`
+derives the substrates a machine provides without a probe (native everywhere,
+plus the macOS toolchain host on macOS), so the OS-to-substrate knowledge lives
+in exactly one place. `strategy.HostOS` remains only for adapter-local runtime
+behaviour such as a desktop session's Wayland branch; it no longer gates a
+declaration. The Android isolated guest should still declare `linux-kvm` (and
+`windows-whpx` where it becomes available) once that guest path is
+substrate-driven, because conformance accepts any catalogued substrate.
 
 *`vrooli-emulator`.* Removed from the tree. It carried forked
 desktop-live-session and screen-recording code with no live consumer; the work
@@ -556,10 +565,16 @@ trust it: rejected, it lets the node execute an unverifiable assertion. Relax th
 node's lease requirement for any dispatched verb unconditionally: rejected, it
 removes the fence entirely.
 
-*Remaining.* `GetDeviceLease` on Bridge and the node's Bridge-verified lease path
-are not implemented; a routed actuation is refused today. Screen recording routes
-through the artifact path (D-033). The identity handshake for actuation is the
-same serial-or-Bridge-id rule as capture.
+*Implemented.* `GetDeviceLease` reads Bridge's reach record (owner-gated), and
+the node's `ActuateDevice` consults it. A token Bridge does not confirm keeps the
+ordinary lease error; a token Bridge confirms held authorizes the operation — the
+node asks Bridge rather than trusting the assertion, then applies the input under
+its own short-lived, bounded session (`routedActuationTTL`). That keeps this
+scenario the authority for its own lease semantics (D-008) while Bridge stays the
+authority for reach, so the node never acts on an unverifiable assertion and a
+released or expired token can never authorize a later effect. Screen recording
+routes through the artifact path (D-033). The identity handshake for actuation is
+the same serial-or-Bridge-id rule as capture.
 
 ## Superseded Decisions
 

@@ -82,34 +82,34 @@ func freezeAuthorizationDecision(p *domain.PendingAuthorizationRequest) {
 		effects["approve"] = "Treasury records this run's spending once. The permission then ends."
 		effects["reject"] = "Nothing is recorded; this run's spending stays out of the research budget."
 	case isBrowserEvidenceRecordRequest(p):
-		p.DecisionSubject = "Let Browser Automation Studio report one run's browser session evidence?"
-		p.DecisionQuestion = fmt.Sprintf("Browser Automation Studio wants to report browser session evidence for one agent run. Allow this exact run for the next %s?", life)
-		big.WriteString("Browser Automation Studio asked Agent Manager to append sanitized browser session and action evidence to one active agent run. ")
+		p.DecisionSubject = "Let Device Control report one run's browser session evidence?"
+		p.DecisionQuestion = fmt.Sprintf("Device Control wants to report browser session evidence for one agent run. Allow this exact run for the next %s?", life)
+		big.WriteString("Device Control asked Agent Manager to append sanitized browser session and action evidence to one active agent run. ")
 		big.WriteString("Approving allows only the named run, only the browser-evidence.record operation, and only until the one-time permission expires or you revoke it. ")
-		big.WriteString("It does not open a browser, prove that a session was live, authorize another run, or grant billing authority. BAS must separately prove that each session is active in its broker before any evidence can be trusted. ")
+		big.WriteString("It does not open a browser, prove that a session was live, authorize another run, or grant billing authority. Device Control must separately prove that each session is active in its broker before any evidence can be trusted. ")
 		big.WriteString("Refusing records no browser evidence. If you do not answer, nothing is granted.")
-		lead = "Browser Automation Studio needs one-time permission to report evidence for this exact run."
+		lead = "Device Control needs one-time permission to report evidence for this exact run."
 		allows = []string{"Append sanitized browser session/action evidence to this one run", "Within " + life + ", after which the permission ends"}
-		never = []string{"Open or control a browser", "Report evidence for another run", "Assert that a browser session is live without BAS broker proof", "Authorize usage or billing"}
-		effects["approve"] = "BAS may report evidence for this run after its broker validates the active session."
+		never = []string{"Open or control a browser", "Report evidence for another run", "Assert that a browser session is live without Device Control broker proof", "Authorize usage or billing"}
+		effects["approve"] = "Device Control may report evidence for this run after its broker validates the active session."
 		effects["reject"] = "No browser evidence permission is granted."
 	case isBrowserWorkflowRequest(p):
 		projectID, runID, _ := browserWorkflowTarget(p.Target)
-		operationName, allowed, prohibited := "read saved workflows", "Read workflows saved in this BAS project during this run", []string{"Save or change workflows", "Access another BAS project or another run", "Control a browser or bypass BAS workflow checks"}
+		operationName, allowed, prohibited := "read saved workflows", "Read workflows saved in this Device Control project during this run", []string{"Save or change workflows", "Access another Device Control project or another run", "Control a browser or bypass Device Control workflow checks"}
 		if p.Operation == browserWorkflowWriteOperation {
-			operationName, allowed = "write workflows", "Create or update workflows, including compiling this run's BAS-accepted actions and supplied typed assertions, in this project"
-			prohibited = []string{"Read saved workflows", "Write another BAS project or use this grant in another run", "Control a browser or bypass BAS action policy"}
+			operationName, allowed = "write workflows", "Create or update workflows, including compiling this run's Device Control-accepted actions and supplied typed assertions, in this project"
+			prohibited = []string{"Read saved workflows", "Write another Device Control project or use this grant in another run", "Control a browser or bypass Device Control action policy"}
 		}
-		p.DecisionSubject = "Let Browser Automation Studio " + operationName + "?"
-		p.DecisionQuestion = fmt.Sprintf("Browser Automation Studio requests permission to %s in project %s for run %s. Allow it for the next %s?", operationName, projectID, runID, life)
-		big.WriteString("Browser Automation Studio requests one-time, run-bound authority to ")
+		p.DecisionSubject = "Let Device Control " + operationName + "?"
+		p.DecisionQuestion = fmt.Sprintf("Device Control requests permission to %s in project %s for run %s. Allow it for the next %s?", operationName, projectID, runID, life)
+		big.WriteString("Device Control requests one-time, run-bound authority to ")
 		big.WriteString(operationName)
-		big.WriteString(" for one exact BAS project. The permission expires automatically and can be revoked. It does not change browser permissions or authorize browser actions.")
-		lead = "Review the exact BAS project and active browser run before approving this workflow operation."
+		big.WriteString(" for one exact Device Control project. The permission expires automatically and can be revoked. It does not change browser permissions or authorize browser actions.")
+		lead = "Review the exact Device Control project and active browser run before approving this workflow operation."
 		allows = []string{allowed, "Only for project " + projectID, "Only during run " + runID.String(), "Within " + life + ", after which the permission ends"}
 		never = prohibited
-		effects["approve"] = "BAS may perform this one workflow operation for the named project and run."
-		effects["reject"] = "No BAS project workflow permission is granted."
+		effects["approve"] = "Device Control may perform this one workflow operation for the named project and run."
+		effects["reject"] = "No Device Control project workflow permission is granted."
 	case p.Kind == domain.PendingAuthorizationKindOneTime:
 		p.DecisionSubject = fmt.Sprintf("Let %s start agent runs for the next %s?", subjectWho, life)
 		p.DecisionQuestion = fmt.Sprintf("%s tried to start an agent run without permission. Let it start runs for the next %s, %s?", who, life, concurrencyWords(p))
@@ -161,9 +161,9 @@ func authorizationFacts(p *domain.PendingAuthorizationRequest) operatordecision.
 	if isResearchBudgetIngestRequest(p) {
 		allow, reason = "Allow this one report", "Allow it only if you recognize this research run and want its spending counted."
 	} else if isBrowserEvidenceRecordRequest(p) {
-		allow, reason = "Allow this one run's browser evidence", "Allow only if you recognize the active browser-capable run; BAS must still prove each session from its broker."
+		allow, reason = "Allow this one run's browser evidence", "Allow only if you recognize the active browser-capable run; Device Control must still prove each session from its broker."
 	} else if isBrowserWorkflowRequest(p) {
-		allow, reason = "Allow this one workflow operation", "Allow only if the named project and active run are correct; BAS independently enforces browser and workflow ownership."
+		allow, reason = "Allow this one workflow operation", "Allow only if the named project and active run are correct; Device Control independently enforces browser and workflow ownership."
 	}
 	facts := operatordecision.Facts{
 		SubjectKey: p.SubjectKey, Subject: p.DecisionSubject, Question: p.DecisionQuestion,

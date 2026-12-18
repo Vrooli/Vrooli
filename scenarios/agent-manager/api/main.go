@@ -734,7 +734,7 @@ func main() {
 		defer stopWorkspaceProvider()
 	}
 	if workspaceipc.PrivateEnabled() {
-		stopConsent, consentErr := workspaceipc.ServePrivate(srv.eventsCtx, "agent-manager", "browser-automation-studio", srv.browserConsentMux)
+		stopConsent, consentErr := workspaceipc.ServePrivate(srv.eventsCtx, "agent-manager", "device-control", srv.browserConsentMux)
 		if consentErr != nil {
 			log.Printf("private browser consent unavailable: %v", consentErr)
 		} else {

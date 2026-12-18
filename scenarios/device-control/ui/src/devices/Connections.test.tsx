@@ -196,6 +196,17 @@ describe("operator connections", () => {
     onlyInventory(calls);
   });
 
+  it("offers Google Chrome directly from Connect and opens the Chrome connection view", async () => {
+    const { user } = visit(({ path }) =>
+      path === "/surfaces/chrome" ? Response.json({ available: true, folder: "/workspace/extension" }) : undefined,
+    );
+    await user.click(await button(i18n.t(strings.welcome.connect)));
+    const chrome = await button(new RegExp(i18n.t(strings.connect.chrome)));
+    expect(chrome).toBeVisible();
+    await user.click(chrome);
+    expect(await screen.findByText(i18n.t(strings.chrome.install))).toBeVisible();
+  });
+
   function studioResponse(body: unknown, options: ResponseInit = {}) {
     return Response.json(body, { ...options, headers: { "X-Surface-Scope": "fixture-operator" } });
   }
@@ -573,7 +584,7 @@ describe("operator connections", () => {
     await waitFor(() => expect(signal?.aborted).toBe(true));
   });
 
-  it("distinguishes optional checks and preserves the host's observations", async () => {
+  it("presents the Android ladder as a status card and preserves the host's observations", async () => {
     const evidence = "Host evidence";
     const { user, calls } = visit(({ path }) => {
       if (path === "/devices/connect")
@@ -594,16 +605,15 @@ describe("operator connections", () => {
     await user.click(await button("Connect a device"));
     await user.click(await screen.findByTestId(selectors.pages.chooseAndroid));
     await user.click(await button("Check connection"));
-    expect(await screen.findByText(i18n.t(strings.checks.debugging))).toBeVisible();
-    expect(
-      await screen.findByText(
-        [i18n.t(strings.checks.unavailable), i18n.t(strings.checks.optional)].join(" · "),
-      ),
-    ).toBeVisible();
-    expect(await screen.findByText(i18n.t(strings.checks.unlockHint))).toBeVisible();
+    // The ladder becomes a plain-language, illustrated status card, open
+    // because the person just asked to check.
+    expect(await screen.findByText(i18n.t(strings.status.wirelessOff.title))).toBeVisible();
+    expect(await screen.findByText(i18n.t(strings.status.wirelessOff.step1))).toBeVisible();
+    // Host observations stay available, verbatim, behind the technical disclosure.
     expect(await screen.findByText(evidence)).not.toBeVisible();
-    await user.click(await screen.findByText(i18n.t(strings.checks.diagnostics)));
+    await user.click(await screen.findByText(i18n.t(strings.status.technical)));
     expect(await screen.findByText(evidence)).toBeVisible();
+    expect(await screen.findByText(/usb-debugging/)).toBeVisible();
     expect(calls.filter((call) => call.path === "/devices/connect").map((call) => call.body)).toEqual([
       JSON.stringify({ kind: "android" }),
     ]);

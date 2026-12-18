@@ -18,6 +18,7 @@ import (
 	"vrooli-bridge/internal/registry"
 
 	"github.com/vrooli/api-core/schedule"
+	"github.com/vrooli/platform-go/desktopowner"
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
@@ -33,8 +34,11 @@ func Module(db *database.RoutedDB, clk schedule.Clock, sshSvc *ssh.Service, regi
 	attempts, _ := internalonboard.NewSQLiteRepository(db, clk).(attemptReader)
 	path, handler := machinesconnect.NewMachineServiceHandler(NewConnectHandler(Deps{Service: svc, DesktopLinks: links, Attempts: attempts, Projection: composedProjection{registry: registrySvc, presence: presenceHub}, Audit: audit, HostKeyResetter: sshSvc, NodeRevoker: nodeRevoker{registry: registrySvc, pairing: pairingSvc, presence: presenceHub, interactive: closeInteractive}, Repairer: machineRepairer{service: onboardSvc, trust: svc, registry: registrySvc}, StoreRotator: newStoreRotator(onboardSvc, svc, registrySvc, sshSvc), Logger: logger}))
 	return module.Module{
-		Name:      "machines",
-		Mount:     func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler}) },
+		Name: "machines",
+		Mount: func(r *mux.Router) {
+			connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler})
+			r.Handle(desktopowner.MacLoginPath, macLoginHandler{links, audit}).Methods("POST")
+		},
 		Endpoints: Endpoints,
 	}
 }

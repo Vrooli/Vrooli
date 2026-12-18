@@ -101,7 +101,7 @@ test("a refused start says only a verified operator can start it and stays on th
   await user.click(await screen.findByTestId("learn-role-code.default"));
   await user.click(screen.getByTestId("learn-start"));
   assert.match((await screen.findByTestId("learn-start-error")).textContent ?? "", /Only a verified operator can start Learn mode/);
-  assert.equal(screen.queryByTestId("evidence-landed"), null);
+  assert.ok(screen.queryByTestId("evidence-landed") === null);
 });
 
 test("an unreadable role list says nothing can be chosen, and no quiet roles read as an empty state", async () => {
@@ -157,7 +157,7 @@ test("a comparison without enough data says what is still needed and how long it
   assert.match(needed, /Still needed: 66 more accepted outcomes/);
   assert.match(needed, /over 3 years, at least 15 months|over 3 years/);
   assert.match(needed, /variance assumed/);
-  assert.equal(within(card).queryByTestId("experiment-recommendation"), null);
+  assert.ok(within(card).queryByTestId("experiment-recommendation") === null);
 });
 
 test("with no comparison the panel says so and links to setup; an unreadable one says it is unavailable", async () => {
@@ -188,11 +188,11 @@ test("a paused comparison that includes sessions shows its state, unknown ranges
   assert.match(card.textContent ?? "", /your own sessions included in day blocks/);
   assert.match(within(card).getByTestId("experiment-arm-incumbent").textContent ?? "", /unknown per accepted outcome.*rework unknown/);
   assert.match(within(card).getByTestId("experiment-arm-challenger").textContent ?? "", /1 exception$/);
-  assert.equal(within(card).queryByTestId("experiment-stats"), null);
-  assert.equal(within(card).queryByTestId("experiment-policy-ops"), null);
+  assert.ok(within(card).queryByTestId("experiment-stats") === null);
+  assert.ok(within(card).queryByTestId("experiment-policy-ops") === null);
   assert.match(within(card).getByTestId("experiment-recommendation").textContent ?? "", /role has no resource entry/);
   assert.match(within(card).getByTestId("experiment-decision").textContent ?? "", /Decision approved\. approved by operator@example\.com\. Not applied\./);
-  assert.equal(within(card).queryByTestId("experiment-propose"), null);
+  assert.ok(within(card).queryByTestId("experiment-propose") === null);
 });
 
 test("an ended comparison with a higher-looks-better verdict gives no recommendation", async () => {
@@ -201,7 +201,7 @@ test("an ended comparison with a higher-looks-better verdict gives no recommenda
   const card = await screen.findByTestId("experiment-card");
   assert.match(card.textContent ?? "", /Ended/);
   assert.equal(within(card).getByTestId("experiment-verdict").textContent, "Higher looks better");
-  assert.equal(within(card).queryByTestId("experiment-recommendation"), null);
+  assert.ok(within(card).queryByTestId("experiment-recommendation") === null);
 });
 
 test("a role that only ever finishes is told no verdict is reachable, not given a long wait", async () => {
@@ -239,7 +239,7 @@ test("a design that is not randomized is not labelled so, and the heading makes 
   assert.equal(within(card).getByTestId("experiment-design").textContent, "Observational");
   const panel = screen.getByTestId("evidence-experiments");
   assert.doesNotMatch(panel.textContent ?? "", /fair comparison/);
-  assert.equal(within(panel).queryByText("Randomized comparisons"), null);
+  assert.ok(within(panel).queryByText("Randomized comparisons") === null);
 });
 
 test("inconclusive and withheld verdicts are named, not shown as not enough data", async () => {
@@ -249,7 +249,7 @@ test("inconclusive and withheld verdicts are named, not shown as not enough data
     const card = await screen.findByTestId("experiment-card");
     assert.equal(within(card).getByTestId("experiment-verdict").textContent, label);
     assert.doesNotMatch(within(card).getByTestId("experiment-sentence").textContent ?? "", /not enough data/);
-    assert.equal(within(card).queryByTestId("experiment-needed"), null);
+    assert.ok(within(card).queryByTestId("experiment-needed") === null);
     unmount();
   }
 });

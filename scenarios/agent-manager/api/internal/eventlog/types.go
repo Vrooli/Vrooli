@@ -25,6 +25,7 @@
 package eventlog
 
 import (
+	browserclosure "github.com/vrooli/vrooli/packages/browser-closure"
 	"time"
 
 	"agent-manager/internal/domain"
@@ -238,30 +239,18 @@ type RetryAttemptPayload struct {
 
 // BrowserSessionPayload records sanitized run-reported session lifecycle and
 // metering counters without page content, credentials, or URLs. This event is
-// not trusted usage evidence until BAS attests it through an owner-controlled
+// not trusted usage evidence until Device Control attests it through an owner-controlled
 // service identity.
 type BrowserSessionPayload struct {
-	SessionID         string                  `json:"session_id"`
-	Mode              string                  `json:"mode"`
-	PermissionProfile string                  `json:"permission_profile"`
-	State             string                  `json:"state"`
-	SessionMinutes    int64                   `json:"session_minutes,omitempty"`
-	Actions           int64                   `json:"actions,omitempty"`
-	Bytes             int64                   `json:"bytes,omitempty"`
-	Runtime           *BrowserRuntimeEvidence `json:"runtime,omitempty"`
-	ReportedBy        string                  `json:"reported_by"`
-}
-
-// BrowserRuntimeEvidence is copied only from the BAS-authenticated closed
-// session proof. It names a verified bundle route and contains no host path.
-type BrowserRuntimeEvidence struct {
-	BundleVersion  string `json:"bundle_version"`
-	BrowserVersion string `json:"browser_version"`
-	ClosureSHA256  string `json:"closure_sha256"`
-	Driver         string `json:"driver"`
-	DriverVersion  string `json:"driver_version"`
-	Source         string `json:"source"`
-	Channel        string `json:"channel"`
+	SessionID         string                   `json:"session_id"`
+	Mode              string                   `json:"mode"`
+	PermissionProfile string                   `json:"permission_profile"`
+	State             string                   `json:"state"`
+	SessionMinutes    int64                    `json:"session_minutes,omitempty"`
+	Actions           int64                    `json:"actions,omitempty"`
+	Bytes             int64                    `json:"bytes,omitempty"`
+	Runtime           *browserclosure.Evidence `json:"runtime,omitempty"`
+	ReportedBy        string                   `json:"reported_by"`
 }
 
 // BrowserActionPayload records a run-reported bounded action category and outcome only.
