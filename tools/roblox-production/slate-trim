@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Report the playback timestamp of the first clear frame after a visual slate."""
+
+import argparse
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+FRAME_TIME = re.compile(rb"\bn:\s*\d+\s+pts:\s*\S+\s+pts_time:(\S+)")
+SAMPLE_FILTER = (
+    # Sample the bottom stripe of both tiles. Studio controls can overlap the top.
+    "format=rgb24,crop=iw*0.12:ih*0.012:iw*0.02:ih*0.066:exact=1,"
+    "scale=2:1:flags=area,showinfo"
+)
+
+
+def slate_visible(pixels: bytes) -> bool:
+    left_r, left_g, left_b, right_r, right_g, right_b = pixels
+    return (
+        left_r >= 192 and left_g <= 64 and left_b >= 192
+        and right_r <= 64 and right_g >= 192 and right_b >= 192
+    )
+
+
+def detect(input_path: Path, scan_seconds: int) -> str:
+    result = subprocess.run(
+        [
+            "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "info",
+            "-filter_threads", "1", "-t", str(scan_seconds), "-i", str(input_path.resolve()),
+            "-map", "0:v:0", "-an", "-vf", SAMPLE_FILTER, "-fps_mode", "passthrough",
+            "-c:v", "rawvideo", "-threads:v", "1", "-f", "rawvideo", "pipe:1",
+        ],
+        capture_output=True,
+        check=False,
+    )
+    if result.returncode:
+        raise ValueError(f"FFmpeg could not decode the take.\n{result.stderr.decode(errors='replace').strip()}")
+
+    timestamps = FRAME_TIME.findall(result.stderr)
+    bytes_per_frame = 6
+    if not timestamps or len(result.stdout) != bytes_per_frame * len(timestamps):
+        raise ValueError("Decoded slate samples do not match frame timestamps.")
+
+    visible_frames = 0
+    first_clear = None
+    for frame, timestamp in enumerate(timestamps):
+        start = frame * bytes_per_frame
+        if slate_visible(result.stdout[start:start + bytes_per_frame]):
+            visible_frames += 1
+            first_clear = None
+        elif visible_frames >= 3:
+            if first_clear is not None:
+                return first_clear.decode("ascii")
+            first_clear = timestamp
+        else:
+            visible_frames = 0
+
+    raise ValueError(f"No complete slate transition found within {scan_seconds} seconds.")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("take", type=Path, help="local captured video")
+    parser.add_argument("--scan-seconds", type=int, default=15, choices=range(1, 121), metavar="1–120")
+    args = parser.parse_args()
+    try:
+        print(detect(args.take, args.scan_seconds))
+    except (OSError, ValueError) as error:
+        print(f"slate-trim: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

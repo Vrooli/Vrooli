@@ -1,0 +1,53 @@
+{
+  "createdAt": "2026-12-15T07:28:44.811864748Z",
+  "drafts": [
+    "I will conduct an accessibility audit of your 5-page website and provide a prioritized findings report including screenshots for each issue identified. This audit focuses exclusively on identifying and documenting barriers; it does not include the technical work to remediate these issues. You can verify the scope by reviewing the list of reported errors against the specific pages provided. To ensure I provide an accurate assessment, do you require the audit to include mobile-specific versions of these pages?"
+  ],
+  "guidance": [
+    "Use the buyer's actual brief and submission requirements. State the result they need, the deliverable offered, scope boundaries, timing, fee or pricing basis only when supplied, assumptions, acceptance check, and the smallest next decision. Connect relevant proof to the proposed work; label samples and limitations honestly. Separate buyer-stated facts, observed evidence, and proposed approach. Do not invent experience, capacity, credentials, savings, guarantees, deadlines, or buyer intent. Surface the missing question that could materially change scope. Keep the proposal easy to assess and remove generic sales language. Drafting does not authorize submission, outreach, or a price commitment. If asked for alternatives, make each approach materially distinct and compare fit and delivery risk.",
+    "Example briefs for this format. Do not answer these examples or reuse their facts.\nDraft a fixed-scope pilot from this client brief; state deliverables, exclusions, acceptance check, evidence, assumptions, and one scope question without inventing fee or timing.\nCompare a proof-first and a risk-first proposal opening for this real brief and recommend one based on the buyer's stated concern.",
+    "proposal-writing\n### Before drafting\n\nRead the buyer's words and submission instructions. Identify the acceptance condition, the biggest unknown and one piece of evidence you can share. Separate what the buyer said, what you observed and what you propose. Preserve required wording, price, scope and commitments across versions.\n\n### Choose evidence that fits the deliverable\n\n- For a walkthrough, start with the reader's own task. Show where to start, what to do and how to tell it worked. If the product is unknown, ask for its name and the task. Omit unrelated screenshots.\n- For spreadsheet work, give a worked example in the workbook or the message. Show the input, exact matching rule, changed cells and one ambiguous case left untouched. Check the exported file. Label fictional data and limit claims to the conditions tested. A decorative PDF adds work when a buyer needs to inspect cells.\n- Check whether the buyer can explain why each attachment belongs after reading the first paragraph. Remove any that require private context. Use a short question about scope alone when guessing would change the offer.\n\n### Two templates\n\nUse these as structures. Write each draft in the sender's voice and remove the scaffolding.\n\n**A · Show the work.** Open with the buyer's concrete task. Point to a detail in an available sample and explain how to check it. Name what the buyer gets. Close with the smallest decision that unlocks delivery.\n\n**B · Resolve the risk.** Start with the failure that matters to this buyer. Describe a first check and what you would do with each result. Connect the same sample to the check. Offer the same deliverable and decision.\n\nFor example, a fictional shop wants a reorder sheet. Its sample lists two pack sizes under one name. The proposed scope is a spreadsheet with a review tab.\n\n\u003e **A** In the sample sheet, filter for “House Blend.” The 250 g and 1 kg bags have separate reorder totals. I’d build your weekly sheet that way and send rows with missing sizes to a review tab. Can you share one week’s export with customer details removed?\n\n\u003e **B** If we group by product name, a kilo bag of House Blend counts as a small one. I’d check the pack size before totaling each row. The sample shows how the weekly reorder sheet would split the two sizes. Missing sizes would go to a review tab. Can you share one week’s export with customer details removed?\n\n### Buyer review\n\nRead the first screen as the buyer. Underline the detail that changes the proposed work. Remove credentials that do not support that choice. Replace broad promises with an acceptance check. If either opening could go to an unrelated buyer, return to the brief. Verify links and strip private notes, invented experience and unsupported results from both drafts.",
+    "creative-pairs\n### Design the comparison\n\nRead the brief and previous feedback. Name the viewer, the decision and what they should remember after one pass. Hold the facts, audience, format, length budget and intended action steady. Predict how one change will affect recall or action. Use the closest template below or derive one from the work.\n\n| Work | A | B | Test after one pass |\n|---|---|---|---|\n| Client proposal | Demonstrate the result | Resolve the main risk | Can the buyer describe what they would receive and check? Read `prompt-manager skill read proposal-writing`. |\n| Video | Open on the finished output, rewind to the decisive action, replay the change | Start with the obstacle, follow the action, reveal the same output | Can a viewer watching muted identify what changed and how? Use `launch-video` for launch production. |\n| Picture book | Let the picture reveal a secret before the character discovers it | Conceal the same secret until the page turn | Where can a child predict the discovery? Read aloud and inspect the facing pages with `book-studio-book-design`. |\n| Nonfiction chapter or article | Work through a case, then extract the rule | Teach the rule, then test it on the same case | Can the reader apply it to a fresh case? |\n| Deck or visual | Lead with the decision and annotate the evidence | Lead with a close-up of the evidence and reveal the decision | Can the viewer point to the detail that supports the decision? |\n| Email or landing page | Start with a recognizable incident | Start with the reader's desired outcome | Can the reader identify when to act and what happens next? |\n\n### Review the actual work\n\nUse the research in `~/.vrooli/research/library/design-intelligence/lists/08-ai-slop-tells-and-unslop.md` for worked redesigns. Apply these checks even when the library is offline.\n\n1. Swap the subject or recipient. If the work still fits, rebuild the opening around a verified detail that changes the story or decision.\n2. Inspect the whole piece at delivery size. Find defaults that repeat together, such as a slogan, identical cards and decorative badges. Replace that structure with the subject's own material. For example, show the disputed line of a receipt where the reader needs to check a total.\n3. For video, inspect the poster, every shot and transitions in the export. Never add small top or bottom demo text or equivalent sample, draft, concept or production labels anywhere in frame. Remove baked-in labels at source and render again. Keep accessible captions legible. Place necessary context in accompanying copy.\n4. Run the same test on both versions. If both fail, revisit the premise. If only one fails, repair it before comparison. If the difference disappears in a plain outline, check that the intended visual or audio change still affects the test."
+  ],
+  "id": "e36a9fcd-828a-472c-90b2-ae27f9fd82b7",
+  "model": "gemma4:12b",
+  "request": {
+    "count": 1,
+    "localOnly": true,
+    "message": "Draft a proposal for a 5-page accessibility audit for a small library website. Deliverable: a prioritized findings report with screenshots. Excludes remediation. The buyer has not supplied a budget or deadline. Ask one scope question about whether mobile pages are included. Do not invent experience or results.",
+    "mode": "completion",
+    "situation": "proposal"
+  },
+  "situation": {
+    "description": "Pitch a specific freelance project or paid engagement to one client. Define deliverables, scope, assumptions and acceptance criteria.",
+    "examples": [
+      "Draft a fixed-scope pilot from this client brief; state deliverables, exclusions, acceptance check, evidence, assumptions, and one scope question without inventing fee or timing.",
+      "Compare a proof-first and a risk-first proposal opening for this real brief and recommend one based on the buyer's stated concern."
+    ],
+    "id": "proposal",
+    "instructions": "Use the buyer's actual brief and submission requirements. State the result they need, the deliverable offered, scope boundaries, timing, fee or pricing basis only when supplied, assumptions, acceptance check, and the smallest next decision. Connect relevant proof to the proposed work; label samples and limitations honestly. Separate buyer-stated facts, observed evidence, and proposed approach. Do not invent experience, capacity, credentials, savings, guarantees, deadlines, or buyer intent. Surface the missing question that could materially change scope. Keep the proposal easy to assess and remove generic sales language. Drafting does not authorize submission, outreach, or a price commitment. If asked for alternatives, make each approach materially distinct and compare fit and delivery risk.",
+    "pinned": true,
+    "skills": [
+      "proposal-writing",
+      "creative-pairs"
+    ],
+    "sources": [
+      "scenarios/prompt-manager/store/skills/packs/core/proposal-writing/SKILL.md",
+      "scenarios/prompt-manager/store/skills/packs/core/creative-pairs/SKILL.md"
+    ],
+    "title": "Client proposal"
+  },
+  "status": "done",
+  "steps": [
+    {
+      "costMicros": 0,
+      "inputTokens": 1640,
+      "model": "gemma4:12b",
+      "name": "draft",
+      "outputTokens": 92,
+      "promptHash": "c90e1092532234551d105dad70136c794d0bc0488cafd22a99212bcf977bcee6",
+      "provider": "ollama",
+      "role": "write.default"
+    }
+  ]
+}

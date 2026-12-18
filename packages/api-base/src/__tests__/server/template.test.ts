@@ -7,11 +7,13 @@ import express from 'express'
 import { createScenarioServer, startScenarioServer } from '../../server/template.js'
 import * as proxyModule from '../../server/proxy.js'
 import type { ServerTemplateOptions } from '../../shared/types.js'
+import { once } from 'node:events'
 import type { Server } from 'node:http'
 import * as http from 'node:http'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import * as os from 'node:os'
+import * as zlib from 'node:zlib'
 
 // Helper to make HTTP requests to test server
 async function makeRequest(server: Server, path: string, method: string = 'GET'): Promise<{
@@ -44,6 +46,46 @@ async function makeRequest(server: Server, path: string, method: string = 'GET')
         } catch {
           resolve({ status: res.statusCode || 500, body: body, headers: res.headers })
         }
+      })
+    })
+
+    req.on('error', reject)
+    req.setTimeout(1000, () => {
+      req.destroy()
+      reject(new Error('Request timeout'))
+    })
+    req.end()
+  })
+}
+
+async function makeRawRequest(server: Server, path: string, headers?: http.OutgoingHttpHeaders): Promise<{
+  status: number
+  body: Buffer
+  headers: http.IncomingHttpHeaders
+}> {
+  const address = server.address()
+  if (!address || typeof address === 'string') {
+    throw new Error('Server not listening')
+  }
+
+  return new Promise((resolve, reject) => {
+    const req = http.request({
+      hostname: 'localhost',
+      port: address.port,
+      path,
+      method: 'GET',
+      headers,
+    }, (res) => {
+      const chunks: Buffer[] = []
+      res.on('data', chunk => {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+      })
+      res.on('end', () => {
+        resolve({
+          status: res.statusCode || 500,
+          body: Buffer.concat(chunks),
+          headers: res.headers,
+        })
       })
     })
 
@@ -266,42 +308,6 @@ describe('createScenarioServer', () => {
     expect(app).toBeDefined()
   })
 
-  it('accepts CORS configuration', () => {
-    const options: ServerTemplateOptions = {
-      uiPort: 3000,
-      apiPort: 8080,
-      distDir: './dist',
-      cors: '*',
-    }
-
-    const app = createScenarioServer(options)
-    expect(app).toBeDefined()
-  })
-
-  it('accepts custom CORS origins array', () => {
-    const options: ServerTemplateOptions = {
-      uiPort: 3000,
-      apiPort: 8080,
-      distDir: './dist',
-      cors: ['http://example.com', 'http://test.com'],
-    }
-
-    const app = createScenarioServer(options)
-    expect(app).toBeDefined()
-  })
-
-  it('disables CORS when set to false', () => {
-    const options: ServerTemplateOptions = {
-      uiPort: 3000,
-      apiPort: 8080,
-      distDir: './dist',
-      cors: false,
-    }
-
-    const app = createScenarioServer(options)
-    expect(app).toBeDefined()
-  })
-
   it('enables verbose logging', () => {
     const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
 
@@ -451,7 +457,6 @@ describe('createScenarioServer', () => {
       apiProxyPath: '/api',
       configEndpoint: '/config',
       healthEndpoint: '/health',
-      cors: '*',
       verbose: true,
       injectMetadata: false,
       injectConfig: true,
@@ -619,21 +624,6 @@ describe('createScenarioServer HTTP endpoints', () => {
     expect(result.body.api_connectivity.connected).toBe(false)
   })
 
-  it('CORS headers are set for localhost by default', async () => {
-    const app = createScenarioServer({
-      uiPort: 33005,
-      apiPort: 8080,
-      distDir: './dist',
-    })
-
-    server = app.listen(0)
-    const result = await makeRequest(server, '/health')
-
-    // CORS headers are only set when origin is sent, but middleware exists
-    // Health returns 503 when API is unreachable
-    expect(result.status).toBe(503)
-  })
-
   it('custom setupRoutes is called', async () => {
     const app = createScenarioServer({
       uiPort: 33006,
@@ -743,6 +733,34 @@ describe('createScenarioServer HTTP endpoints', () => {
 
       expect(result.status).toBe(200)
       expect(result.headers['cache-control']).toBe('public, max-age=31536000, immutable')
+    } finally {
+      temp.cleanup()
+    }
+  })
+
+  it('compresses static JavaScript assets when the client accepts gzip', async () => {
+    const source = `console.log("${'compressible '.repeat(300)}")`
+    const temp = createTempDist('<html><body>assets</body></html>', {
+      'assets/app-main-abc12345.js': source,
+    })
+
+    try {
+      const app = createScenarioServer({
+        uiPort: 33015,
+        apiPort: 8080,
+        distDir: temp.distDir,
+      })
+
+      server = app.listen(0)
+      const result = await makeRawRequest(server, '/assets/app-main-abc12345.js', {
+        'Accept-Encoding': 'gzip',
+      })
+
+      expect(result.status).toBe(200)
+      expect(result.headers['content-encoding']).toBe('gzip')
+      expect(result.headers['vary']).toContain('Accept-Encoding')
+      expect(result.headers['content-length']).toBeUndefined()
+      expect(zlib.gunzipSync(result.body).toString('utf-8')).toBe(source)
     } finally {
       temp.cleanup()
     }
@@ -867,45 +885,189 @@ describe('createScenarioServer HTTP endpoints', () => {
   })
 })
 
-describe('startScenarioServer', () => {
-  // startScenarioServer returns Express app, not Server - just test it calls listen
-  it('calls createScenarioServer and listen', async () => {
-    const originalListen = console.log
-    const logs: string[] = []
+describe('createScenarioServer Connect-RPC proxy', () => {
+  let uiServer: Server | null = null
+  let apiServer: Server | null = null
+  let apiPort = 0
+  const apiRequests: Array<{ method: string; url: string; body: string }> = []
 
-    // Create promise that resolves when server logs
-    const logPromise = new Promise<void>((resolve) => {
-      console.log = (...args: any[]) => {
-        logs.push(args.join(' '))
-        if (logs.length === 1) {
-          resolve()
+  beforeEach(async () => {
+    apiRequests.length = 0
+    apiServer = http.createServer((req, res) => {
+      let body = ''
+      req.on('data', (chunk) => {
+        body += chunk
+      })
+      req.on('end', () => {
+        apiRequests.push({ method: req.method || '', url: req.url || '', body })
+        // Echo back the request so the test can verify the path was forwarded
+        // unchanged and the body survived intact.
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ receivedPath: req.url, receivedBody: body }))
+      })
+    })
+    await new Promise<void>((resolve) => {
+      apiServer!.listen(0, () => {
+        const addr = apiServer!.address()
+        if (addr && typeof addr !== 'string') {
+          apiPort = addr.port
         }
-      }
+        resolve()
+      })
     })
-
-    // Start on a high port to avoid conflicts
-    const app = startScenarioServer({
-      uiPort: 33009,
-      apiPort: 8080,
-      distDir: './dist',
-    })
-
-    expect(app).toBeDefined()
-    expect(typeof app.use).toBe('function')
-
-    // Wait for server to start logging
-    await logPromise
-    console.log = originalListen
-
-    expect(logs.length).toBeGreaterThan(0)
-    expect(logs[0]).toContain('listening on port')
   })
 
-  it('accepts all ServerTemplateOptions', () => {
-    const originalLog = console.log
-    console.log = () => {} // Silence output
+  afterEach(async () => {
+    const stops: Array<Promise<void>> = []
+    if (uiServer) {
+      const s = uiServer
+      uiServer = null
+      stops.push(new Promise<void>((resolve) => s.close(() => resolve())))
+    }
+    if (apiServer) {
+      const s = apiServer
+      apiServer = null
+      stops.push(new Promise<void>((resolve) => s.close(() => resolve())))
+    }
+    await Promise.all(stops)
+  })
 
-    const app = startScenarioServer({
+  it('proxies Connect-RPC paths (dotted package + UpperCamel method) to the API unchanged', async () => {
+    const app = createScenarioServer({
+      uiPort: 34001,
+      apiPort,
+      distDir: './dist',
+    })
+    uiServer = app.listen(0)
+
+    const result = await postJson(
+      uiServer,
+      '/vrooli.example.v1.demo.DemoService/Echo',
+      { hello: 'world' },
+    )
+
+    expect(result.status).toBe(200)
+    expect(apiRequests).toHaveLength(1)
+    expect(apiRequests[0].method).toBe('POST')
+    expect(apiRequests[0].url).toBe('/vrooli.example.v1.demo.DemoService/Echo')
+    expect(JSON.parse(apiRequests[0].body)).toEqual({ hello: 'world' })
+    expect(result.body.receivedPath).toBe('/vrooli.example.v1.demo.DemoService/Echo')
+  })
+
+  it('still proxies legacy /api paths alongside Connect paths', async () => {
+    const app = createScenarioServer({
+      uiPort: 34002,
+      apiPort,
+      distDir: './dist',
+    })
+    uiServer = app.listen(0)
+
+    const result = await postJson(uiServer, '/api/v1/legacy', { ok: true })
+
+    expect(result.status).toBe(200)
+    expect(apiRequests).toHaveLength(1)
+    expect(apiRequests[0].url).toBe('/api/v1/legacy')
+  })
+
+  it('does not match SPA routes or non-dotted paths', async () => {
+    const temp = createTempDist('<html><body>spa</body></html>')
+    try {
+      const app = createScenarioServer({
+        uiPort: 34003,
+        apiPort,
+        distDir: temp.distDir,
+      })
+      uiServer = app.listen(0)
+
+      // Plain SPA route — no dot in first segment.
+      const spa = await makeRequest(uiServer, '/login')
+      expect(spa.status).toBe(200)
+      expect(typeof spa.body).toBe('string')
+      expect(spa.body).toContain('spa')
+
+      // Dotted first segment but lowercase second segment (asset-like).
+      const asset = await makeRequest(uiServer, '/foo.bar/baz')
+      // Falls through to SPA fallback, not proxied.
+      expect(asset.status).toBe(200)
+      expect(typeof asset.body).toBe('string')
+
+      expect(apiRequests).toHaveLength(0)
+    } finally {
+      temp.cleanup()
+    }
+  })
+
+  it('does not match static asset paths', async () => {
+    const temp = createTempDist('<html><body>x</body></html>', {
+      'assets/app-main-abc12345.js': 'console.log("ok")',
+    })
+    try {
+      const app = createScenarioServer({
+        uiPort: 34004,
+        apiPort,
+        distDir: temp.distDir,
+      })
+      uiServer = app.listen(0)
+
+      const result = await makeRequest(uiServer, '/assets/app-main-abc12345.js')
+      expect(result.status).toBe(200)
+      expect(apiRequests).toHaveLength(0)
+    } finally {
+      temp.cleanup()
+    }
+  })
+})
+
+describe('startScenarioServer', () => {
+  async function startOnEphemeralPort(options: ServerTemplateOptions) {
+    const listenOnPort = http.Server.prototype.listen
+    const listen = vi.spyOn(http.Server.prototype, 'listen').mockImplementationOnce(
+      function (this: Server, _port: number, host: string, onListening: () => void) {
+        // Assert the requested port in the test, while binding the real server to a kernel-selected port.
+        return Reflect.apply(listenOnPort, this, [{ port: 0, host }, onListening])
+      },
+    )
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const signals = ['SIGINT', 'SIGTERM'] as const
+    const existingListeners = signals.map((signal) => process.listeners(signal))
+    let server: Server | undefined
+
+    try {
+      const app = startScenarioServer(options)
+      server = listen.mock.instances[0]
+      expect(listen).toHaveBeenCalledWith(Number(options.uiPort), '0.0.0.0', expect.any(Function))
+      if (!server.listening) {
+        await once(server, 'listening')
+      }
+
+      expect(typeof app.use).toBe('function')
+      expect((await makeRequest(server, '/config')).status).toBe(200)
+      expect(log).toHaveBeenCalledWith(
+        `${options.serviceName ?? 'Scenario'} UI server listening on port ${options.uiPort}`,
+      )
+    } finally {
+      listen.mockRestore()
+      log.mockRestore()
+      signals.forEach((signal, index) => {
+        for (const listener of process.listeners(signal)) {
+          if (!existingListeners[index].includes(listener)) {
+            process.removeListener(signal, listener)
+          }
+        }
+      })
+      if (server?.listening) {
+        const listeningServer = server
+        await new Promise<void>((resolve) => listeningServer.close(() => resolve()))
+      }
+    }
+  }
+
+  it('creates a listening scenario server', async () => {
+    await startOnEphemeralPort({ uiPort: 33009, apiPort: 8080, distDir: './dist' })
+  })
+
+  it('accepts all ServerTemplateOptions', async () => {
+    await startOnEphemeralPort({
       uiPort: 33011,
       apiPort: 8080,
       wsPort: 8081,
@@ -913,9 +1075,5 @@ describe('startScenarioServer', () => {
       serviceName: 'test-service',
       version: '1.0.0',
     })
-
-    console.log = originalLog
-
-    expect(app).toBeDefined()
   })
 })

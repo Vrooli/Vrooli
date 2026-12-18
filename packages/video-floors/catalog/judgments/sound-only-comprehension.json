@@ -1,0 +1,11 @@
+{
+  "id": "sound-only-comprehension",
+  "title": "Sound-only comprehension",
+  "domain": "judgment",
+  "prompt": "Listen with picture off. Can a first-time listener follow the premise, the turn and the promise without seeing the visuals?",
+  "evidenceGrade": "judgment",
+  "source": "video-production-craft/lists/07-mix-and-loudness.md#dialogue-first-priority",
+  "relatedRules": [
+    "audio-loudness"
+  ]
+}

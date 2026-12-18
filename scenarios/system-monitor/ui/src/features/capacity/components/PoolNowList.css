@@ -1,0 +1,30 @@
+.pool-now__list { display: grid; gap: 1.1rem; margin: 0; padding: 0; list-style: none; }
+.pool-now__row { display: grid; gap: .45rem; min-inline-size: 0; }
+
+.pool-now__head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; row-gap: .1rem; min-inline-size: 0; }
+.pool-now__title { margin: 0; color: var(--color-text-heading); font-size: .9rem; font-weight: 650; }
+.pool-now__device {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: .75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pool-now__headline { margin-inline-start: auto; color: var(--color-foreground); font-size: .85rem; font-weight: 600; }
+
+.pool-now__note { margin: 0; color: var(--color-text-secondary); font-size: .75rem; line-height: 1.45; overflow-wrap: break-word; }
+
+.pool-now__key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem .9rem;
+  margin: 1rem 0 0;
+  padding-block-start: .7rem;
+  border-block-start: var(--border-hairline) solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: .72rem;
+}
+.pool-now__key > span { display: inline-flex; align-items: center; gap: .35rem; }
+

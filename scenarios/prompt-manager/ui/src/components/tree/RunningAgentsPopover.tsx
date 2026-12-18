@@ -7,13 +7,18 @@
  * to avoid duplicate polling. Falls back to self-polling if no data is provided.
  */
 
-import { useState, useEffect, useRef, useLayoutEffect } from 'react'
+import { useState, useEffect, useRef, useLayoutEffect, type CSSProperties } from 'react'
 import { Activity, Square, Loader2, Crosshair, ExternalLink } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { useRunningAgents, type TeamGroup } from '@/hooks/useRunningAgents'
-import { useAgentPositionStore } from '@/stores/agentPositionStore'
-import { useCameraStore } from '@/stores/cameraStore'
-import { useSelectionStore } from '@/stores/selectionStore'
+import { runDetailPath, worldPath } from '@/app/routes/route-paths'
+
+const menuPositionStyle = (position: { top: number; left: number; width: number }): CSSProperties => ({
+    '--menu-top': `${position.top}px`,
+    '--menu-left': `${position.left}px`,
+    '--menu-width': `${position.width}px`,
+  } as CSSProperties)
 
 interface RunningAgentsPopoverProps {
   onNavigateToMember: (teamId: string, agentId: string) => void
@@ -33,6 +38,7 @@ export function RunningAgentsPopover({
   stoppingIds: stoppingIdsProp,
   className,
 }: RunningAgentsPopoverProps) {
+  const navigate = useNavigate()
   // Fallback to self-polling only if no data provided
   const hasExternalData = groupedByTeamProp !== undefined
   const fallback = useRunningAgents({ enabled: !hasExternalData })
@@ -113,7 +119,7 @@ export function RunningAgentsPopover({
         ref={triggerRef}
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/25 transition-colors"
+        className="flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-medium bg-app-success/15 text-app-success dark:text-app-success hover:bg-app-success/25 transition-colors"
         title={`${count} running agent${count !== 1 ? 's' : ''}`}
       >
         <Activity className="h-3.5 w-3.5 animate-pulse" />
@@ -124,15 +130,8 @@ export function RunningAgentsPopover({
       {isOpen && (
         <div
           ref={dropdownRef}
-          style={{
-            position: 'fixed',
-            top: position.top,
-            left: position.left,
-            width: position.width,
-            maxWidth: 'calc(100vw - 16px)',
-            maxHeight: 'calc(100vh - 16px)',
-          }}
-          className="z-50 overflow-y-auto bg-popover border border-border rounded-lg shadow-lg animate-in fade-in-0 zoom-in-95 duration-100"
+          style={menuPositionStyle(position)}
+          className="fixed top-[var(--menu-top)] left-[var(--menu-left)] w-[var(--menu-width)] max-w-[calc(100vw-16px)] max-h-[calc(100vh-16px)] z-50 overflow-y-auto bg-popover border border-border rounded-lg shadow-lg animate-in fade-in-0 zoom-in-95 duration-100"
         >
           {/* Header */}
           <div className="flex items-center justify-between px-3 py-2 border-b border-border">
@@ -164,7 +163,7 @@ export function RunningAgentsPopover({
                         setIsOpen(false)
                       }}
                     >
-                      <Activity className="h-3 w-3 text-emerald-500 flex-shrink-0 animate-pulse" />
+                      <Activity className="h-3 w-3 text-app-success flex-shrink-0 animate-pulse" />
                       <div className="flex-1 min-w-0">
                         <div className="text-xs font-medium text-foreground truncate">
                           {agent.agentName || agent.agentId}
@@ -182,7 +181,7 @@ export function RunningAgentsPopover({
                           title="Open run detail view"
                           onClick={(e) => {
                             e.stopPropagation()
-                            useSelectionStore.getState().setSelectedRunId(agent.runId)
+                            navigate(runDetailPath(agent.runId))
                             setIsOpen(false)
                           }}
                         >
@@ -197,8 +196,8 @@ export function RunningAgentsPopover({
                         title="Focus in World View"
                         onClick={(e) => {
                           e.stopPropagation()
-                          const pos = useAgentPositionStore.getState().getPosition(agent.agentId)
-                          if (pos) useCameraStore.getState().zoomToAgent(agent.agentId, pos)
+                          navigate(worldPath({ focus: agent.agentId }))
+                          setIsOpen(false)
                         }}
                       >
                         <Crosshair className="h-3.5 w-3.5" />

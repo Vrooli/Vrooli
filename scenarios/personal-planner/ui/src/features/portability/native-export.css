@@ -1,0 +1,21 @@
+.native-export {
+  display: grid;
+  gap: .5rem;
+}
+
+.native-export p {
+  margin: 0;
+}
+
+.native-export-download {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--color-foreground);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.native-export-download:hover {
+  text-decoration-thickness: .15em;
+}

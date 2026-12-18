@@ -1,0 +1,36 @@
+{
+  "rule": "film-required-stems",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "film": {
+        "stems": [
+          {
+            "role": "dia"
+          },
+          {
+            "role": "fx"
+          }
+        ]
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "film": {
+        "stems": [
+          {
+            "role": "dia"
+          },
+          {
+            "role": "mx"
+          },
+          {
+            "role": "fx"
+          }
+        ]
+      }
+    }
+  }
+}

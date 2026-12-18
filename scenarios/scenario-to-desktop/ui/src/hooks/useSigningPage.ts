@@ -5,24 +5,32 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect, useCallback } from "react";
+import { fetchScenarioDesktopStatus } from "../lib/api";
+import { signingConnectClient } from "../lib/api/connect";
+import type {
+  DiscoveredCertificate,
+  SigningConfig,
+  SigningReadinessResponse,
+  SigningValidationResult,
+  ToolDetectionResult,
+} from "../domain/signing";
 import {
-  fetchSigningConfig,
-  saveSigningConfig,
-  validateSigningConfig,
-  checkSigningReadiness,
-  fetchSigningPrerequisites,
-  deleteSigningConfig,
-  discoverCertificates,
-  generateLinuxSigningKey,
-  fetchScenarioDesktopStatus,
-  type SigningConfig,
-  type SigningReadinessResponse,
-  type SigningValidationResult,
-  type ToolDetectionResult,
-  type DiscoveredCertificate,
-} from "../lib/api";
-import type { ScenarioDesktopStatus, ScenariosResponse } from "../components/scenario-inventory/types";
-import { applyCertificateToConfig, type SigningPlatform } from "../services/signing.service";
+  presentDiscoveredCertificates,
+  presentSigningPrerequisites,
+  presentSigningReadiness,
+  presentSigningValidation,
+  signingConfigFromProto,
+  signingConfigToProto,
+  signingPlatformToProto,
+} from "../domain/signing";
+import type {
+  ScenarioDesktopStatus,
+  ScenariosResponse,
+} from "../components/scenario-inventory/types";
+import {
+  applyCertificateToConfig,
+  type SigningPlatform,
+} from "../services/signing.service";
 
 // ============================================================================
 // Types
@@ -63,6 +71,15 @@ export interface UseSigningPageReturn {
   // Key generation
   keygenMessage: string | undefined;
   keygenPending: boolean;
+  keyForm: { name: string; email: string; logicalId: string } | null;
+  setKeyForm: (value: { name: string; email: string; logicalId: string } | null) => void;
+  requestGenerateKey: () => void;
+  confirmRotate: boolean;
+  setConfirmRotate: (value: boolean) => void;
+  submitGenerateKey: (force?: boolean) => Promise<void>;
+  confirmDelete: boolean;
+  setConfirmDelete: (value: boolean) => void;
+  confirmDeleteConfig: () => void;
 
   // Validation
   validationResult: SigningValidationResult | undefined;
@@ -80,7 +97,7 @@ export interface UseSigningPageReturn {
   handleSave: () => void;
   handleValidate: () => void;
   handleDelete: () => void;
-  handleGenerateKey: () => Promise<void>;
+  handleGenerateKey: () => void;
   applyCertificate: (cert: DiscoveredCertificate) => void;
   refetchConfig: () => void;
   refetchReadiness: () => void;
@@ -90,16 +107,24 @@ export interface UseSigningPageReturn {
 // Hook Implementation
 // ============================================================================
 
-export function useSigningPage(props: UseSigningPageProps): UseSigningPageReturn {
+export function useSigningPage(
+  props: UseSigningPageProps,
+): UseSigningPageReturn {
   const { initialScenario, onScenarioChange } = props;
   const queryClient = useQueryClient();
 
   // ========== Local State ==========
   const [selectedScenario, setSelectedScenarioInternal] = useState<string>("");
-  const [localConfig, setLocalConfig] = useState<SigningConfig>({ enabled: false });
+  const [localConfig, setLocalConfig] = useState<SigningConfig>({
+    enabled: false,
+  });
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  const [discoverPlatform, setDiscoverPlatform] = useState<SigningPlatform>("windows");
+  const [discoverPlatform, setDiscoverPlatform] =
+    useState<SigningPlatform>("windows");
   const [discovered, setDiscovered] = useState<DiscoveredCertificate[]>([]);
+  const [keyForm, setKeyForm] = useState<{ name: string; email: string; logicalId: string } | null>(null);
+  const [confirmRotate, setConfirmRotate] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [keygenMessage, setKeygenMessage] = useState<string | undefined>();
 
   // ========== Queries ==========
@@ -116,39 +141,91 @@ export function useSigningPage(props: UseSigningPageProps): UseSigningPageReturn
     refetch: refetchConfig,
   } = useQuery({
     queryKey: ["signing-config", selectedScenario],
-    queryFn: () => fetchSigningConfig(selectedScenario),
+    queryFn: () =>
+      signingConnectClient.getSigningConfig({ scenarioName: selectedScenario }),
     enabled: !!selectedScenario,
   });
 
-  const { data: readinessData, refetch: refetchReadiness } = useQuery<SigningReadinessResponse>({
-    queryKey: ["signing-readiness", selectedScenario],
-    queryFn: () => checkSigningReadiness(selectedScenario),
-    enabled: !!selectedScenario,
-  });
+  const { data: readinessData, refetch: refetchReadiness } =
+    useQuery<SigningReadinessResponse>({
+      queryKey: ["signing-readiness", selectedScenario],
+      queryFn: async () =>
+        presentSigningReadiness(
+          await signingConnectClient.getSigningReadiness({
+            scenarioName: selectedScenario,
+          }),
+        ),
+      enabled: !!selectedScenario,
+    });
 
   const {
     data: prerequisitesData,
     refetch: refetchPrerequisites,
     isFetching: prerequisitesLoading,
-  } = useQuery<{ tools: ToolDetectionResult[] }>({
+  } = useQuery<ToolDetectionResult[]>({
     queryKey: ["signing-prerequisites"],
-    queryFn: fetchSigningPrerequisites,
+    queryFn: async () =>
+      presentSigningPrerequisites(
+        await signingConnectClient.listSigningPrerequisites({}),
+      ),
   });
 
   // ========== Mutations ==========
 
   const validateMutation = useMutation({
-    mutationFn: () => validateSigningConfig(selectedScenario),
+    mutationFn: async () => {
+      const current = await signingConnectClient.getSigningConfig({
+        scenarioName: selectedScenario,
+      });
+      return presentSigningValidation(
+        await signingConnectClient.validateSigningConfig({
+          scenarioName: selectedScenario,
+          config: current.config,
+        }),
+      );
+    },
   });
 
   const generateKeyMutation = useMutation({
-    mutationFn: (payload: Parameters<typeof generateLinuxSigningKey>[1]) =>
-      generateLinuxSigningKey(selectedScenario, payload),
+    mutationFn: (payload: {
+      name?: string;
+      email?: string;
+      passphrase?: string;
+      passphrase_env?: string;
+      homedir?: string;
+      expiry?: string;
+      logical_id?: string;
+      force?: boolean;
+    }) => {
+      if (payload.passphrase)
+        throw new Error(
+          "passphrase is not supported; provide passphrase_env instead",
+        );
+      return signingConnectClient.generateLinuxSigningKey({
+        scenarioName: selectedScenario,
+        name: payload.name,
+        email: payload.email,
+        passphraseEnv: payload.passphrase_env,
+        homedir: payload.homedir,
+        expiry: payload.expiry,
+        logicalId: payload.logical_id,
+        force: payload.force,
+        exportPublic: true,
+      });
+    },
     onSuccess: (resp) => {
       setHasUnsavedChanges(false);
-      setKeygenMessage(`Generated key ${resp.fingerprint} in ${resp.homedir}`);
-      queryClient.invalidateQueries({ queryKey: ["signing-config", selectedScenario] });
-      queryClient.invalidateQueries({ queryKey: ["signing-readiness", selectedScenario] });
+      const custody = resp.logicalId
+        ? `custodied as ${resp.logicalId}`
+        : "custodied in the credential authority";
+      const rotation = resp.message ? ` ${resp.message}` : "";
+      setKeygenMessage(`Ready with key ${resp.fingerprint} (${custody}).${rotation}`);
+      void queryClient.invalidateQueries({
+        queryKey: ["signing-config", selectedScenario],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["signing-readiness", selectedScenario],
+      });
     },
     onError: (err: unknown) => {
       const message = err instanceof Error ? err.message : String(err);
@@ -157,34 +234,54 @@ export function useSigningPage(props: UseSigningPageProps): UseSigningPageReturn
   });
 
   const saveMutation = useMutation({
-    mutationFn: (config: SigningConfig) => saveSigningConfig(selectedScenario, config),
+    mutationFn: (config: SigningConfig) =>
+      signingConnectClient.putSigningConfig({
+        scenarioName: selectedScenario,
+        config: signingConfigToProto(config),
+      }),
     onSuccess: () => {
       setHasUnsavedChanges(false);
-      queryClient.invalidateQueries({ queryKey: ["signing-config", selectedScenario] });
-      queryClient.invalidateQueries({ queryKey: ["signing-readiness", selectedScenario] });
+      void queryClient.invalidateQueries({
+        queryKey: ["signing-config", selectedScenario],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["signing-readiness", selectedScenario],
+      });
     },
   });
 
   const deleteMutation = useMutation({
-    mutationFn: () => deleteSigningConfig(selectedScenario),
+    mutationFn: () =>
+      signingConnectClient.deleteSigningConfig({
+        scenarioName: selectedScenario,
+      }),
     onSuccess: () => {
       setLocalConfig({ enabled: false });
       setHasUnsavedChanges(false);
-      queryClient.invalidateQueries({ queryKey: ["signing-config", selectedScenario] });
-      queryClient.invalidateQueries({ queryKey: ["signing-readiness", selectedScenario] });
+      void queryClient.invalidateQueries({
+        queryKey: ["signing-config", selectedScenario],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["signing-readiness", selectedScenario],
+      });
     },
   });
 
   const discoverMutation = useMutation({
-    mutationFn: () => discoverCertificates(discoverPlatform),
+    mutationFn: async () =>
+      presentDiscoveredCertificates(
+        await signingConnectClient.discoverSigningCertificates({
+          platform: signingPlatformToProto(discoverPlatform),
+        }),
+      ),
     onSuccess: (resp) => {
-      setDiscovered(resp.certificates || []);
+      setDiscovered(resp);
       if (typeof window !== "undefined") {
-        const soonest = (resp.certificates || []).find(
-          (c) => !c.is_expired && typeof c.days_to_expiry === "number"
+        const soonest = resp.find(
+          (c) => !c.is_expired && typeof c.days_to_expiry === "number",
         );
         if (soonest) {
-          const warning = `Signing certificate expires in ${soonest.days_to_expiry} days (${soonest.expires_at || "date unknown"}).`;
+          const warning = `Signing certificate expires in ${String(soonest.days_to_expiry)} days (${soonest.expires_at || "date unknown"}).`;
           window.localStorage.setItem("std_signing_expiry_warning", warning);
         }
       }
@@ -196,7 +293,7 @@ export function useSigningPage(props: UseSigningPageProps): UseSigningPageReturn
   // Sync local state when config data changes
   useEffect(() => {
     if (configData?.config) {
-      setLocalConfig(configData.config);
+      setLocalConfig(signingConfigFromProto(configData.config));
       setHasUnsavedChanges(false);
     } else if (configData && !configData.config) {
       setLocalConfig({ enabled: false });
@@ -223,7 +320,7 @@ export function useSigningPage(props: UseSigningPageProps): UseSigningPageReturn
       setSelectedScenarioInternal(name);
       onScenarioChange?.(name);
     },
-    [onScenarioChange]
+    [onScenarioChange],
   );
 
   const handleConfigChange = useCallback((updates: Partial<SigningConfig>) => {
@@ -231,37 +328,46 @@ export function useSigningPage(props: UseSigningPageProps): UseSigningPageReturn
     setHasUnsavedChanges(true);
   }, []);
 
-  const handleGenerateKey = useCallback(async () => {
+  const handleGenerateKey = useCallback(() => {
     if (!selectedScenario) return;
-    const name =
-      typeof window !== "undefined" ? window.prompt("Name for GPG UID (required)", selectedScenario) : "";
-    if (name === null) return;
-    const email = typeof window !== "undefined" ? window.prompt("Email for GPG UID (optional)", "") : "";
-    if (email === null) return;
-    const passphrase =
-      typeof window !== "undefined" ? window.prompt("Passphrase (optional, leave blank for none)", "") : "";
+    const currentLogicalId = localConfig.linux?.managed_key?.logical_id;
+    setKeyForm({ name: selectedScenario, email: "", logicalId: currentLogicalId ?? "" });
+  }, [selectedScenario, localConfig]);
 
+  const submitGenerateKey = useCallback(async (force = false) => {
+    if (!keyForm) return;
     try {
       await generateKeyMutation.mutateAsync({
-        name: name || undefined,
-        email: email || undefined,
-        passphrase: passphrase || undefined,
-        passphrase_env: "GPG_PASSPHRASE",
+        name: keyForm.name || undefined,
+        email: keyForm.email || undefined,
         expiry: "1y",
+        logical_id: keyForm.logicalId || undefined,
+        force,
       });
+      setKeyForm(null);
+      setConfirmRotate(false);
       await refetchConfig();
       await refetchReadiness();
     } catch (err) {
       console.error(err);
     }
-  }, [selectedScenario, generateKeyMutation, refetchConfig, refetchReadiness]);
+  }, [keyForm, generateKeyMutation, refetchConfig, refetchReadiness]);
+
+  const requestGenerateKey = useCallback(() => {
+    if (!keyForm?.name.trim()) return;
+    const currentLogicalId = localConfig.linux?.managed_key?.logical_id;
+    if (currentLogicalId && currentLogicalId === (keyForm.logicalId || undefined)) setConfirmRotate(true);
+    else void submitGenerateKey(false);
+  }, [keyForm, localConfig, submitGenerateKey]);
 
   const applyCertificate = useCallback(
     (cert: DiscoveredCertificate) => {
       setHasUnsavedChanges(true);
-      setLocalConfig((prev) => applyCertificateToConfig(discoverPlatform, cert, prev));
+      setLocalConfig((prev) =>
+        applyCertificateToConfig(discoverPlatform, cert, prev),
+      );
     },
-    [discoverPlatform]
+    [discoverPlatform],
   );
 
   const handleSave = useCallback(() => {
@@ -273,9 +379,7 @@ export function useSigningPage(props: UseSigningPageProps): UseSigningPageReturn
   }, [validateMutation]);
 
   const handleDelete = useCallback(() => {
-    if (confirm("Are you sure you want to delete this signing configuration?")) {
-      deleteMutation.mutate();
-    }
+    setConfirmDelete(true);
   }, [deleteMutation]);
 
   // ========== Return ==========
@@ -290,22 +394,28 @@ export function useSigningPage(props: UseSigningPageProps): UseSigningPageReturn
     localConfig,
     hasUnsavedChanges,
     configLoading,
-    serverConfig: configData?.config ?? null,
+    serverConfig: configData?.config
+      ? signingConfigFromProto(configData.config)
+      : null,
 
     // Readiness
     readinessData,
 
     // Prerequisites
-    prerequisitesData: prerequisitesData?.tools || [],
+    prerequisitesData: prerequisitesData || [],
     prerequisitesLoading,
-    refetchPrerequisites,
+    refetchPrerequisites: () => {
+      void refetchPrerequisites();
+    },
 
     // Certificate discovery
     discoverPlatform,
     setDiscoverPlatform,
     discovered,
     discoverPending: discoverMutation.isPending,
-    onDiscover: () => discoverMutation.mutate(),
+    onDiscover: () => {
+      discoverMutation.mutate();
+    },
 
     // Key generation
     keygenMessage,
@@ -317,10 +427,10 @@ export function useSigningPage(props: UseSigningPageProps): UseSigningPageReturn
 
     // Mutations
     savePending: saveMutation.isPending,
-    saveError: saveMutation.error as Error | null,
+    saveError: saveMutation.error,
     deletePending: deleteMutation.isPending,
-    deleteError: deleteMutation.error as Error | null,
-    validateError: validateMutation.error as Error | null,
+    deleteError: deleteMutation.error,
+    validateError: validateMutation.error,
 
     // Actions
     handleConfigChange,
@@ -328,8 +438,21 @@ export function useSigningPage(props: UseSigningPageProps): UseSigningPageReturn
     handleValidate,
     handleDelete,
     handleGenerateKey,
+    keyForm,
+    setKeyForm,
+    requestGenerateKey,
+    confirmRotate,
+    setConfirmRotate,
+    submitGenerateKey,
+    confirmDelete,
+    setConfirmDelete,
+    confirmDeleteConfig: () => { deleteMutation.mutate(); setConfirmDelete(false); },
     applyCertificate,
-    refetchConfig,
-    refetchReadiness,
+    refetchConfig: () => {
+      void refetchConfig();
+    },
+    refetchReadiness: () => {
+      void refetchReadiness();
+    },
   };
 }

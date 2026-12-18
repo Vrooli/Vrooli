@@ -7,111 +7,93 @@
 #   make       - Show help
 #   make start - Start this scenario
 #   make stop  - Stop this scenario
-#   make test  - Run scenario tests
+#   make test  - Full Test Genie plan (blocked until delegated phases are admitted)
+#   make test-unit - Run only the configured unit phase
 #   make logs  - Show scenario logs
 #   make clean - Clean build artifacts
+#
+# This Makefile is a thin wrapper. All user-facing output (status, banners,
+# colors) is owned by the `vrooli scenario` CLI itself.
 
-.PHONY: help start stop test logs status clean build dev run fmt fmt-go fmt-ui lint lint-go lint-ui check
+.PHONY: help start run stop restart test test-unit safety-admission temporal-models logs status clean build dev fmt fmt-go fmt-ui lint lint-go lint-ui check setup open
 
 .DEFAULT_GOAL := help
 
 SCENARIO_NAME := $(notdir $(CURDIR))
 
-GREEN := \033[1;32m
-YELLOW := \033[1;33m
-BLUE := \033[1;34m
-RED := \033[1;31m
-RESET := \033[0m
+# Go's default VCS stamping inspects the surrounding Git worktree, including
+# modified-state detection. GCT validation must not touch a real repository.
+override GOFLAGS += -buildvcs=false
+export GOFLAGS
 
-help: ## Show this help message
-	@echo "$(BLUE)📦 $(SCENARIO_NAME) Scenario Commands$(RESET)"
-	@echo ""
-	@echo "$(YELLOW)Usage:$(RESET)"
-	@echo "  make <command>"
-	@echo ""
-	@echo "$(YELLOW)Commands:$(RESET)"
-	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
-		awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-12s$(RESET) %s\n", $$1, $$2}'
-	@echo ""
-	@echo "$(RED)⚠️  IMPORTANT:$(RESET) Never run ./api/$(SCENARIO_NAME)-api directly!"
-	@echo "    Always use 'make start' or 'vrooli scenario start $(SCENARIO_NAME)'"
+# Shared toolchain floor (mk/toolchain.mk) and build targets (mk/scenario.mk); a custom body for one of them is declared in SCENARIO_CUSTOM_TARGETS.
+-include ../../mk/scenario.mk
 
-start: ## Start this scenario
-	@echo "$(BLUE)🚀 Starting $(SCENARIO_NAME) scenario...$(RESET)"
-	@vrooli scenario start $(SCENARIO_NAME)
+help: ## Show the supported scenario entrypoints
+	@printf "Vrooli scenario entrypoints for %s\n\n" "$(SCENARIO_NAME)"
+	@printf "  make setup                      Run scenario setup lifecycle\n"
+	@printf "  make start                      Start the scenario\n"
+	@printf "  make stop                       Stop the scenario\n"
+	@printf "  make restart                    Restart the scenario\n"
+	@printf "  make status                     Show scenario runtime status\n"
+	@printf "  make logs                       Show scenario logs\n"
+	@printf "  make test                       Full Test Genie plan (currently blocked)\n"
+	@printf "  make test-unit                  Run only the configured unit phase\n"
+	@printf "  make temporal-models            Check formal lifecycle models and production replays\n"
+	@printf "  make open                       Open the scenario in a browser\n"
+	@printf "  make run                        Alias for make start\n"
+	@printf "  make dev                        Alias for make start\n"
+	@printf "\n"
+	@printf "For scenario-specific commands, prefer the scenario CLI or 'vrooli scenario ...'.\n"
 
-stop: ## Stop this scenario
-	@echo "$(YELLOW)⏹️  Stopping $(SCENARIO_NAME) scenario...$(RESET)"
-	@vrooli scenario stop $(SCENARIO_NAME)
+start: ## Start the scenario
+	@vrooli scenario start "$(SCENARIO_NAME)"
 
-test: ## Run scenario tests
-	@echo "$(BLUE)🧪 Testing $(SCENARIO_NAME) scenario...$(RESET)"
-	@vrooli scenario test $(SCENARIO_NAME)
+stop: ## Stop the scenario
+	@vrooli scenario stop "$(SCENARIO_NAME)"
+
+restart: ## Restart the scenario
+	@vrooli scenario restart "$(SCENARIO_NAME)"
+
+test: ## Full scenario suite is intentionally blocked until all delegated phases are admitted
+	@printf "Full Test Genie suite is not yet admitted. Use make test-unit for the gated unit phase.\n"
+	@exit 2
+
+test-unit: ## Run only the unit phase; Test Genie enforces the configured admission gate before package tests
+	@test-genie execute "$(SCENARIO_NAME)" --phases unit --wait
+
+safety-admission: ## Reject undeclared process and Git routes from GCT test sources
+	@cd api && GOCACHE=/tmp/gct-go-build-cache GOTMPDIR=/tmp go test . -run '^TestSafetyAdmissionGate$$' -count=1
+
+temporal-models: safety-admission ## Verify Level 5 lifecycle contracts, Quint models, artifacts and production replays
+	@set -eu; for contract in $$(rg --files api ui | rg '/flow/flow\.json$$' | sort); do flow=$$(sed -n 's/^[[:space:]]*"flowId":[[:space:]]*"\([^"]*\)".*/\1/p' "$$contract"); test -n "$$flow"; flow-verifier verify check --root . --flow "$$flow"; done
+	@cd api && GOCACHE=/tmp/gct-go-build-cache GOTMPDIR=/tmp go test ./internal/reviewjobs/... ./internal/commitattempt/flow ./internal/proposals/... ./internal/source-mirror/flow ./internal/pushsafety/...
+	@cd api && GOCACHE=/tmp/gct-go-build-cache GOTMPDIR=/tmp go test ./internal/baseline ./internal/baseline/collectiondiff/flow ./internal/baseline/lifecycleflow/flow ./internal/baseline/snapshotintent/flow ./internal/baseline/diffintent/flow ./internal/baseline/collectionmember/flow -run '^(TestCollectionDiffLifecyclePureOwnerReplay|TestCollectionDiffAggregatePureOwnerReplay|TestCollectionDiffChildLifecycleFormalReplay|TestBaselineIdentityLifecycleFormalReplay|TestBaselineIdentityLifecyclePureOwnerReplay|TestBaselineIdentityLifecycleRejectsInvalidRunAndOverflow|TestCreateCompensatesWhenReadyLifecyclePersistenceFails|TestSnapshotIntentLifecycleFormalReplay|TestDiffIntentLifecycleFormalReplay|TestCollectionMemberCaptureFormalReplay|TestSnapshotIntentLifecycleProductionReplay|TestDiffIntentLifecycleProductionReplay|TestCollectionMemberCaptureLifecycleProductionReplay|TestIntentAndCollectionMemberOwnersRejectReopen|TestSnapshotIntentStorageRejectsTerminalReopen|TestDiffIntentStorageRejectsConflictingTerminalReplay|TestCollectionMemberStorageRejectsTerminalRewrite)$$'
+	@cd api && GOCACHE=/tmp/gct-go-build-cache GOTMPDIR=/tmp go test . -run '^(TestCommitAttempt|TestSourceMirrorStore|TestSourceMirrorOperationGraph|TestSourceMirrorOperationFormalReplay|TestSourceMirrorStoreReturnsUntouchedInterruptedApplyToPrepared)'
+	@pnpm --dir ui exec vitest run src/features/commit-message/draft-session/flow/flow.test.ts
 
 logs: ## Show scenario logs
-	@echo "$(BLUE)📜 Logs for $(SCENARIO_NAME):$(RESET)"
-	@vrooli scenario logs $(SCENARIO_NAME) --tail 50
+	@vrooli scenario logs "$(SCENARIO_NAME)" --tail 50
 
-status: ## Show scenario status
-	@echo "$(BLUE)📊 Status of $(SCENARIO_NAME):$(RESET)"
-	@vrooli scenario status $(SCENARIO_NAME)
+status: ## Show scenario runtime status
+	@vrooli scenario status "$(SCENARIO_NAME)"
 
 clean: ## Clean build artifacts
-	@echo "$(YELLOW)🧹 Cleaning $(SCENARIO_NAME) build artifacts...$(RESET)"
 	@rm -rf ui/dist 2>/dev/null || true
-	@rm -f api/$(SCENARIO_NAME)-api api/$(SCENARIO_NAME) api/git-control-tower-api 2>/dev/null || true
-	@echo "$(GREEN)✓ Cleaned$(RESET)"
-
-build: ## Build the scenario
-	@echo "$(BLUE)🏗️  Building $(SCENARIO_NAME)...$(RESET)"
-	@if [ -f api/go.mod ]; then \
-		cd api && go build -o git-control-tower-api .; \
-	fi
-	@if [ -f ui/package.json ]; then \
-		cd ui && pnpm run build; \
-	fi
-
-dev: ## Start development mode
-	@echo "$(BLUE)🔧 Starting $(SCENARIO_NAME) in development mode...$(RESET)"
-	@vrooli scenario start $(SCENARIO_NAME)
+	@rm -f api/$(SCENARIO_NAME)-api api/$(SCENARIO_NAME) 2>/dev/null || true
 
 fmt: fmt-go fmt-ui ## Format all code
 
-fmt-go: ## Format Go code
-	@if [ -d api ] && find api -name "*.go" | head -1 | grep -q .; then \
-		echo "$(BLUE)🎨 Formatting Go code...$(RESET)"; \
-		if command -v gofumpt >/dev/null 2>&1; then \
-			cd api && gofumpt -w .; \
-		elif command -v gofmt >/dev/null 2>&1; then \
-			cd api && gofmt -w .; \
-		fi; \
-		echo "$(GREEN)✓ Go code formatted$(RESET)"; \
-	else \
-		echo "$(YELLOW)No Go code to format$(RESET)"; \
-	fi
-
-fmt-ui: ## Format UI code
-	@echo "$(YELLOW)UI formatting not configured$(RESET)"
-
 lint: lint-go lint-ui ## Lint all code
-
-lint-go: ## Lint Go code
-	@if [ -d api ] && find api -name "*.go" | head -1 | grep -q .; then \
-		echo "$(BLUE)🔍 Linting Go code...$(RESET)"; \
-		if command -v golangci-lint >/dev/null 2>&1; then \
-			cd api && golangci-lint run ./...; \
-		elif command -v go >/dev/null 2>&1; then \
-			cd api && go vet ./... && go fmt ./...; \
-		fi; \
-		echo "$(GREEN)✓ Go code linted$(RESET)"; \
-	else \
-		echo "$(YELLOW)No Go code to lint$(RESET)"; \
-	fi
-
-lint-ui: ## Lint UI code
-	@echo "$(YELLOW)UI lint not configured$(RESET)"
 
 check: fmt lint test ## Run full quality gates
 
+setup: ## Run scenario setup lifecycle
+	@vrooli scenario setup "$(SCENARIO_NAME)"
+
+open: ## Open the scenario in a browser
+	@vrooli scenario open "$(SCENARIO_NAME)"
+
 # Development shortcuts
 run: start
+dev: start

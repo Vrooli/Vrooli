@@ -9,10 +9,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Heart, RefreshCw, ChevronLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { StatusBadge } from "../components/dashboard";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { Card } from "../components/ui";
 import { fetchDomains, type Domain } from "../lib/api";
 import { formatRelativeTime } from "../lib/format";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export default function DomainsPage() {
   const domainsQuery = useQuery({
@@ -37,13 +38,13 @@ export default function DomainsPage() {
             {domainsQuery.data?.count ?? 0} domain{domainsQuery.data?.count !== 1 ? "s" : ""} registered
           </p>
         </div>
-        <button
+        <RclButton type="submit"
           onClick={() => domainsQuery.refetch()}
           className="ml-auto p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
           disabled={domainsQuery.isFetching}
         >
           <RefreshCw className={`w-5 h-5 ${domainsQuery.isFetching ? "animate-spin" : ""}`} />
-        </button>
+        </RclButton>
       </div>
 
       {/* Loading state */}
@@ -53,7 +54,7 @@ export default function DomainsPage() {
 
       {/* Empty state */}
       {!domainsQuery.isLoading && (!domainsQuery.data?.domains || domainsQuery.data.domains.length === 0) && (
-        <Card padding="lg" className="text-center py-12">
+        <Card padding="spacious" className="text-center py-12">
           <Heart className="w-16 h-16 mx-auto text-slate-700 mb-4" />
           <h2 className="text-xl font-medium text-slate-300 mb-2">No domains registered</h2>
           <p className="text-slate-500 max-w-md mx-auto">
@@ -76,13 +77,17 @@ export default function DomainsPage() {
                 key={domain.name}
                 to={`/domains/${domain.name}`}
               >
-                <Card interactive padding="lg">
+                <Card interactive padding="spacious">
                   <div className="flex items-start justify-between">
                     <div>
                       <h3 className="font-medium text-lg">{domain.display_name}</h3>
                       <p className="text-sm text-slate-400">{domain.name}</p>
                     </div>
-                    <StatusBadge status={domain.status} />
+                    <StatusBadge
+                      tone={domain.status === "active" ? "success" : domain.status === "unhealthy" ? "danger" : "neutral"}
+                    >
+                      {domain.status}
+                    </StatusBadge>
                   </div>
                   {domain.description && (
                     <p className="mt-3 text-sm text-slate-400 line-clamp-2">{domain.description}</p>
@@ -125,13 +130,17 @@ export default function DomainsPage() {
                 to={`/domains/${domain.name}`}
                 className="opacity-60"
               >
-                <Card interactive padding="lg">
+                <Card interactive padding="spacious">
                   <div className="flex items-start justify-between">
                     <div>
                       <h3 className="font-medium text-lg">{domain.display_name}</h3>
                       <p className="text-sm text-slate-400">{domain.name}</p>
                     </div>
-                    <StatusBadge status={domain.status} />
+                    <StatusBadge
+                      tone={domain.status === "active" ? "success" : domain.status === "unhealthy" ? "danger" : "neutral"}
+                    >
+                      {domain.status}
+                    </StatusBadge>
                   </div>
                   {domain.description && (
                     <p className="mt-3 text-sm text-slate-400 line-clamp-2">{domain.description}</p>

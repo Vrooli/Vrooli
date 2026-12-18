@@ -1,0 +1,61 @@
+:root {
+  color-scheme: light;
+  --target: 40px;
+  --ink: #192c29;
+  --muted: #576a64;
+  --accent: #116254;
+  --on-accent: #fff;
+  --strong: #094e42;
+  --paper: #f6f6f2;
+  --surface: #fff;
+  --line: #dce2dd;
+  --hover-line: #9ab8ad;
+  --soft: #e6f0ea;
+  --focus: #07836c;
+  --danger: #a53629;
+  --danger-soft: #fff2ee;
+  --danger-line: #efcdc4;
+  --card: var(--surface);
+}
+:root[data-resolved-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e1eee9;
+  --muted: #a1b8ad;
+  --accent: #92dfc8;
+  --on-accent: #102a24;
+  --strong: #b0f9dc;
+  --paper: #0e1918;
+  --surface: #172623;
+  --line: #32443f;
+  --hover-line: #598776;
+  --soft: #223e36;
+  --focus: #74e9c3;
+  --danger: #ffb5a7;
+  --danger-soft: #422c28;
+  --danger-line: #634039;
+}
+:root, :root[data-resolved-theme] {
+  --color-background: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface);
+  --color-surface-muted: var(--soft);
+  --color-foreground: var(--ink);
+  --color-muted-foreground: var(--muted);
+  --color-border: var(--line);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--on-accent);
+  --color-destructive: var(--danger);
+}
+
+:root[data-high-contrast] {
+  --muted: #354940;
+  --line: #7c9289;
+  --hover-line: #174b3d;
+  --focus: #004a3b;
+}
+:root[data-resolved-theme="dark"][data-high-contrast] {
+  --muted: #cadfd6;
+  --line: #738d81;
+  --hover-line: #acead5;
+  --focus: #b1ffeb;
+}

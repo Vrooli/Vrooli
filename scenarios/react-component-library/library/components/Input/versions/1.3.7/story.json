@@ -1,0 +1,178 @@
+{
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "loading",
+      "reason": "Input has no loading prop; the story rendered the plain text specimen, so it asserted nothing about loading.",
+      "replacedBy": "text"
+    },
+    {
+      "id": "error",
+      "reason": "Input has no error prop and no invalid styling of its own; the story rendered the plain text specimen. Invalid treatment lives in InputGroup tone.",
+      "replacedBy": "text"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "aria-label": "Component name",
+        "defaultValue": "Aurora",
+        "disabled": false,
+        "placeholder": "Component name",
+        "readOnly": false,
+        "type": "text"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Component name",
+          "role": "textbox"
+        },
+        {
+          "attribute": "type",
+          "kind": "attribute",
+          "selector": "[data-rcl-input]",
+          "value": "text"
+        },
+        {
+          "attribute": "value",
+          "kind": "attribute",
+          "selector": "[data-rcl-input]",
+          "value": "Aurora"
+        }
+      ],
+      "id": "text",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Text field with a value",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "aria-label": "Search components",
+        "defaultValue": "Aurora",
+        "disabled": false,
+        "placeholder": "Search components",
+        "readOnly": false,
+        "type": "search"
+      },
+      "axis": "type",
+      "covers": {
+        "type": [
+          "search"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "type",
+          "kind": "attribute",
+          "selector": "[data-rcl-input]",
+          "value": "search"
+        },
+        {
+          "kind": "role",
+          "name": "Search components",
+          "role": "searchbox"
+        }
+      ],
+      "id": "search",
+      "name": "Search field",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "aria-label": "Saved component",
+        "defaultValue": "Existing value",
+        "disabled": true,
+        "placeholder": "Component name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "expect": [
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-input]",
+          "value": ""
+        },
+        {
+          "attribute": "value",
+          "kind": "attribute",
+          "selector": "[data-rcl-input]",
+          "value": "Existing value"
+        }
+      ],
+      "id": "disabled",
+      "name": "Disabled field keeps its value",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "aria-label": "Component name",
+        "defaultValue": "",
+        "disabled": false,
+        "placeholder": "Component name",
+        "readOnly": false,
+        "type": "text"
+      },
+      "expect": [
+        {
+          "attribute": "value",
+          "kind": "attribute",
+          "selector": "[data-rcl-input]",
+          "value": ""
+        },
+        {
+          "attribute": "placeholder",
+          "kind": "attribute",
+          "selector": "[data-rcl-input]",
+          "value": "Component name"
+        }
+      ],
+      "id": "empty",
+      "name": "No value shows the placeholder",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "aria-label": "Component name",
+        "defaultValue": "https://registry.internal.example.com/v2/aurora/components/forms/input/manifests/sha256-9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "disabled": false,
+        "placeholder": "A deliberately long placeholder that describes every accepted component name format in detail",
+        "readOnly": false,
+        "type": "text"
+      },
+      "expect": [
+        {
+          "attribute": "value",
+          "kind": "attribute",
+          "selector": "[data-rcl-input]",
+          "value": "https://registry.internal.example.com/v2/aurora/components/forms/input/manifests/sha256-9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+        }
+      ],
+      "geometry": {
+        "width": "320px"
+      },
+      "id": "overflow",
+      "name": "Long unbroken value",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Input"
+}

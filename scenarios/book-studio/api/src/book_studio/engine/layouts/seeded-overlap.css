@@ -1,0 +1,2 @@
+/* Deliberately seeded defect fixture: recreates the old out-of-flow sheet class. */
+.page { position: absolute; break-after: page; }

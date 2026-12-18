@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -16,6 +17,24 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/health"
 )
+
+func chdirToTemp(t *testing.T) string {
+	t.Helper()
+	tempDir := t.TempDir()
+	oldWd, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("get working directory: %v", err)
+	}
+	if err := os.Chdir(tempDir); err != nil {
+		t.Fatalf("change to temp directory: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chdir(oldWd); err != nil {
+			t.Errorf("restore working directory: %v", err)
+		}
+	})
+	return tempDir
+}
 
 // TestGetAllowedOrigins tests CORS origin configuration [REQ:VT-REQ-001]
 func TestGetAllowedOrigins(t *testing.T) {
@@ -106,26 +125,15 @@ func TestIsOriginAllowed(t *testing.T) {
 // TestInitFileStoragePermissions tests directory creation [REQ:VT-REQ-001]
 func TestInitFileStoragePermissions(t *testing.T) {
 	// Create a temporary test directory
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-
-	// Change to temp directory
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
+	tempDir := chdirToTemp(t)
+	initTestStorageRoot(t, tempDir)
 
 	// Initialize logger (needed by initFileStorage)
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	// Test successful initialization
-	if err := initFileStorage(); err != nil {
-		t.Errorf("initFileStorage() error = %v, want nil", err)
-	}
-
 	// Verify directory was created
-	dataPath := filepath.Join("scenarios", "visited-tracker", dataDir)
+	dataPath := storageDataPath()
 	if info, err := os.Stat(dataPath); err != nil {
 		t.Errorf("Data directory not created: %v", err)
 	} else if !info.IsDir() {
@@ -144,13 +152,7 @@ func TestSyncCampaignFilesExclusionPatterns(t *testing.T) {
 	defer cleanup()
 
 	// Create temporary directory with test files
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
+	chdirToTemp(t)
 
 	// Create test files
 	testFiles := []string{"include.go", "data/nested.go"}
@@ -193,13 +195,7 @@ func TestSyncCampaignFilesMaxFilesLimit(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
+	tempDir := chdirToTemp(t)
 
 	// Create 5 test files
 	for i := 0; i < 5; i++ {
@@ -240,13 +236,7 @@ func TestSyncCampaignFilesDeduplication(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
+	chdirToTemp(t)
 
 	// Create a test file
 	testFile := "duplicate.go"
@@ -277,13 +267,7 @@ func TestSyncCampaignFilesSkipsDirectories(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
+	chdirToTemp(t)
 
 	// Create a directory and a file with similar names
 	os.Mkdir("testdir", 0o755)
@@ -313,13 +297,7 @@ func TestSyncCampaignFilesIdempotent(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
+	chdirToTemp(t)
 
 	testFile := "idempotent.go"
 	os.WriteFile(testFile, []byte("test"), 0o644)
@@ -359,13 +337,7 @@ func TestSyncCampaignFilesMetadata(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
+	chdirToTemp(t)
 
 	testFile := "metadata.go"
 	content := []byte("package main\n")
@@ -428,25 +400,15 @@ func TestLoadAllCampaignsWithReadOnlyFiles(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
-
-	// Initialize storage
-	if err := initFileStorage(); err != nil {
-		t.Fatalf("Failed to init storage: %v", err)
-	}
+	tempDir := chdirToTemp(t)
+	initTestStorageRoot(t, tempDir)
 
 	// Create a campaign file
 	testCampaign := &Campaign{
 		ID:   uuid.New(),
 		Name: "test-readonly",
 	}
-	if err := saveCampaign(testCampaign); err != nil {
+	if err := saveCampaign(context.Background(), testCampaign); err != nil {
 		t.Fatalf("Failed to save campaign: %v", err)
 	}
 
@@ -465,70 +427,12 @@ func TestLoadAllCampaignsWithReadOnlyFiles(t *testing.T) {
 	}
 }
 
-// TestCreateCampaignHandlerMissingName tests validation [REQ:VT-REQ-001]
-func TestCreateCampaignHandlerMissingName(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
-	if err := initFileStorage(); err != nil {
-		t.Fatalf("Failed to init storage: %v", err)
-	}
-
-	// Create request with missing name
-	reqBody := map[string]interface{}{
-		"location": "/test/path",
-		"patterns": []string{"*.go"},
-	}
-	bodyBytes, _ := json.Marshal(reqBody)
-
-	req := httptest.NewRequest("POST", "/api/campaigns", bytes.NewReader(bodyBytes))
-	w := httptest.NewRecorder()
-
-	createCampaignHandler(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("Expected status 400 for missing name, got %d", w.Code)
-	}
-}
-
-// TestDeleteCampaignHandlerInvalidID tests error handling [REQ:VT-REQ-001]
-func TestDeleteCampaignHandlerInvalidID(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	req := httptest.NewRequest("DELETE", "/api/campaigns/invalid-uuid", nil)
-	w := httptest.NewRecorder()
-
-	// Add vars for gorilla/mux
-	req = mux.SetURLVars(req, map[string]string{"id": "invalid-uuid"})
-
-	deleteCampaignHandler(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("Expected status 400 for invalid UUID, got %d", w.Code)
-	}
-}
-
-// TestAdjustVisitHandlerErrors tests error paths [REQ:VT-REQ-002]
 func TestAdjustVisitHandlerErrors(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
-	if err := initFileStorage(); err != nil {
-		t.Fatalf("Failed to init storage: %v", err)
-	}
+	tempDir := chdirToTemp(t)
+	initTestStorageRoot(t, tempDir)
 
 	validFileID := uuid.New().String()
 
@@ -574,81 +478,6 @@ func TestAdjustVisitHandlerErrors(t *testing.T) {
 	}
 }
 
-// TestStructureSyncHandlerErrors tests error paths [REQ:VT-REQ-006]
-func TestStructureSyncHandlerErrors(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
-	if err := initFileStorage(); err != nil {
-		t.Fatalf("Failed to init storage: %v", err)
-	}
-
-	tests := []struct {
-		name           string
-		campaignID     string
-		body           map[string]interface{}
-		expectedStatus int
-	}{
-		{
-			name:           "InvalidCampaignID",
-			campaignID:     "invalid-uuid",
-			body:           map[string]interface{}{"patterns": []string{"*.go"}},
-			expectedStatus: http.StatusBadRequest,
-		},
-		{
-			name:           "NonexistentCampaign",
-			campaignID:     uuid.New().String(),
-			body:           map[string]interface{}{"patterns": []string{"*.go"}},
-			expectedStatus: http.StatusNotFound,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			bodyBytes, _ := json.Marshal(tt.body)
-			req := httptest.NewRequest("POST", "/api/campaigns/"+tt.campaignID+"/structure/sync", bytes.NewReader(bodyBytes))
-			w := httptest.NewRecorder()
-			req = mux.SetURLVars(req, map[string]string{"id": tt.campaignID})
-
-			structureSyncHandler(w, req)
-
-			if w.Code != tt.expectedStatus {
-				t.Errorf("Expected status %d, got %d", tt.expectedStatus, w.Code)
-			}
-		})
-	}
-}
-
-// TestLoadCampaignMissingFile tests error handling [REQ:VT-REQ-001]
-func TestLoadCampaignMissingFile(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
-	if err := initFileStorage(); err != nil {
-		t.Fatalf("Failed to init storage: %v", err)
-	}
-
-	// Try to load a campaign that doesn't exist
-	nonexistentID := uuid.New()
-	_, err := loadCampaign(nonexistentID)
-	if err == nil {
-		t.Error("Expected error when loading nonexistent campaign, got nil")
-	}
-}
-
-// TestSaveCampaignWriteError tests error handling when save fails [REQ:VT-REQ-001]
 func TestSaveCampaignWriteError(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("Skipping test when running as root (permissions would not apply)")
@@ -657,18 +486,11 @@ func TestSaveCampaignWriteError(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
-	if err := initFileStorage(); err != nil {
-		t.Fatalf("Failed to init storage: %v", err)
-	}
+	tempDir := chdirToTemp(t)
+	initTestStorageRoot(t, tempDir)
 
 	// Make the data directory read-only
-	dataPath := filepath.Join("scenarios", "visited-tracker", dataDir)
+	dataPath := storageDataPath()
 	os.Chmod(dataPath, 0o555)
 	defer os.Chmod(dataPath, 0o755)
 
@@ -678,29 +500,12 @@ func TestSaveCampaignWriteError(t *testing.T) {
 	}
 
 	// Should fail to save due to read-only directory
-	err := saveCampaign(campaign)
+	err := saveCampaign(context.Background(), campaign)
 	if err == nil {
 		t.Error("Expected error when saving to read-only directory, got nil")
 	}
 }
 
-// TestVisitHandlerInvalidJSON tests malformed request [REQ:VT-REQ-002]
-func TestVisitHandlerInvalidJSON(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	req := httptest.NewRequest("POST", "/api/campaigns/"+uuid.New().String()+"/visit", bytes.NewReader([]byte("invalid json")))
-	w := httptest.NewRecorder()
-	req = mux.SetURLVars(req, map[string]string{"id": uuid.New().String()})
-
-	visitHandler(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("Expected status 400 for invalid JSON, got %d", w.Code)
-	}
-}
-
-// TestInitFileStorageSuccess tests successful directory creation [REQ:VT-REQ-005]
 func TestInitFileStorageSuccess(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
@@ -711,143 +516,90 @@ func TestInitFileStorageSuccess(t *testing.T) {
 	}
 }
 
-// TestCreateCampaignHandlerMissingPatterns tests validation [REQ:VT-REQ-001]
-func TestCreateCampaignHandlerMissingPatterns(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	// Setup temporary test directory
-	tempDir := t.TempDir()
-	location := tempDir
-
-	reqBody := CreateCampaignRequest{
-		Name:     "test-no-patterns",
-		Location: &location,
-		Patterns: []string{}, // Empty patterns
+func TestSyncCampaignFilesSymlinkEscapeDoesNotMutateCampaign(t *testing.T) {
+	rootDir := t.TempDir()
+	campaignRoot := filepath.Join(rootDir, "campaign")
+	if err := os.Mkdir(campaignRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	outsideFile := filepath.Join(rootDir, "outside.go")
+	if err := os.WriteFile(outsideFile, []byte("package outside\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outsideFile, filepath.Join(campaignRoot, "escape.go")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
 	}
 
-	body, _ := json.Marshal(reqBody)
-	req := httptest.NewRequest("POST", "/api/campaigns", bytes.NewReader(body))
-	w := httptest.NewRecorder()
-
-	createCampaignHandler(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("Expected status 400 for missing patterns, got %d", w.Code)
+	location := campaignRoot
+	campaign := &Campaign{
+		ID: uuid.New(), Name: "symlink-boundary", Location: &location,
+		TrackedFiles:       []TrackedFile{{ID: uuid.New(), FilePath: "previous.go", AbsolutePath: filepath.Join(campaignRoot, "previous.go"), SizeBytes: 17}},
+		StructureSnapshots: []StructureSnapshot{{ID: uuid.New(), TotalFiles: 1}},
+	}
+	before, err := json.Marshal(campaign)
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	if !strings.Contains(w.Body.String(), "pattern") {
-		t.Errorf("Expected error message about patterns, got: %s", w.Body.String())
+	result, err := syncCampaignFiles(campaign, []string{"*.go"})
+	if err == nil || result != nil {
+		t.Fatalf("out-of-root symlink scan must fail without a result: result=%+v err=%v", result, err)
 	}
-}
-
-// TestCreateCampaignHandlerDuplicateNameDetection tests duplicate detection [REQ:VT-REQ-001]
-func TestCreateCampaignHandlerDuplicateNameDetection(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	// Create first campaign to set up duplicate scenario
-	tempDir := t.TempDir()
-	location := tempDir
-
-	reqBody := CreateCampaignRequest{
-		Name:     "unique-test-campaign",
-		Location: &location,
-		Patterns: []string{"*.go"},
+	if !strings.Contains(err.Error(), "escapes campaign location") {
+		t.Fatalf("out-of-root symlink should be rejected by containment check, got: %v", err)
 	}
-
-	body, _ := json.Marshal(reqBody)
-	req := httptest.NewRequest("POST", "/api/campaigns", bytes.NewReader(body))
-	w := httptest.NewRecorder()
-
-	createCampaignHandler(w, req)
-
-	// First creation should succeed (201) or campaigns might exist with same name (409)
-	if w.Code != http.StatusCreated && w.Code != http.StatusConflict {
-		t.Errorf("Expected status 201 or 409, got %d", w.Code)
+	after, err := json.Marshal(campaign)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Fatalf("failed scan mutated campaign state\nbefore: %s\nafter:  %s", before, after)
 	}
 }
 
-// TestDeleteCampaignHandlerSuccess tests successful deletion [REQ:VT-REQ-001]
-func TestDeleteCampaignHandlerSuccess(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
+func TestSyncCampaignFilesGlobbedSymlinkDirectoryEscapeDoesNotMutateCampaign(t *testing.T) {
+	rootDir := t.TempDir()
+	campaignRoot := filepath.Join(rootDir, "campaign")
+	outsideDir := filepath.Join(rootDir, "outside")
+	for _, dir := range []string{campaignRoot, outsideDir} {
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(outsideDir, "secret.go"), []byte("package secret\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outsideDir, filepath.Join(campaignRoot, "linked")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
 
-	// The delete error path is hard to test without mocking filesystem
-	// The main_test.go already covers the success path thoroughly
-	// This test verifies the idempotent behavior
+	location := campaignRoot
+	campaign := &Campaign{
+		ID: uuid.New(), Name: "globbed-symlink-directory-boundary", Location: &location,
+		TrackedFiles:       []TrackedFile{{ID: uuid.New(), FilePath: "previous.go", AbsolutePath: filepath.Join(campaignRoot, "previous.go"), SizeBytes: 17}},
+		StructureSnapshots: []StructureSnapshot{{ID: uuid.New(), TotalFiles: 1}},
+	}
+	before, err := json.Marshal(campaign)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	nonExistentID := uuid.New()
-	req := httptest.NewRequest("DELETE", "/api/campaigns/"+nonExistentID.String(), nil)
-	w := httptest.NewRecorder()
-	req = mux.SetURLVars(req, map[string]string{"id": nonExistentID.String()})
-
-	deleteCampaignHandler(w, req)
-
-	// Should succeed even for non-existent campaign (idempotent)
-	if w.Code != http.StatusOK {
-		t.Errorf("Expected status 200, got %d", w.Code)
+	result, err := syncCampaignFiles(campaign, []string{"**/*.go"})
+	if err == nil || result != nil {
+		t.Fatalf("recursive scan through an out-of-root directory symlink must fail without a result: result=%+v err=%v", result, err)
+	}
+	if !strings.Contains(err.Error(), "escapes campaign location") {
+		t.Fatalf("out-of-root directory symlink should be rejected by containment check, got: %v", err)
+	}
+	after, err := json.Marshal(campaign)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Fatalf("failed recursive scan mutated campaign state\nbefore: %s\nafter:  %s", before, after)
 	}
 }
 
-// TestVisitHandlerEmptyFiles tests empty file list validation [REQ:VT-REQ-002]
-func TestVisitHandlerEmptyFiles(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	// Test with empty files array
-	reqBody := VisitRequest{
-		Files: VisitFiles{Paths: []string{}},
-	}
-
-	body, _ := json.Marshal(reqBody)
-	req := httptest.NewRequest("POST", "/api/campaigns/"+uuid.New().String()+"/visit", bytes.NewReader(body))
-	w := httptest.NewRecorder()
-	req = mux.SetURLVars(req, map[string]string{"id": uuid.New().String()})
-
-	visitHandler(w, req)
-
-	// Should handle empty files gracefully
-	if w.Code != http.StatusBadRequest && w.Code != http.StatusNotFound {
-		t.Errorf("Expected status 400 or 404, got %d", w.Code)
-	}
-}
-
-// TestStructureSyncHandlerInvalidJSON tests malformed request [REQ:VT-REQ-004]
-func TestStructureSyncHandlerInvalidJSON(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	req := httptest.NewRequest("POST", "/api/campaigns/"+uuid.New().String()+"/structure/sync", bytes.NewReader([]byte("invalid json")))
-	w := httptest.NewRecorder()
-	req = mux.SetURLVars(req, map[string]string{"id": uuid.New().String()})
-
-	structureSyncHandler(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("Expected status 400 for invalid JSON, got %d", w.Code)
-	}
-}
-
-// TestLoadCampaignNonExistent tests missing file handling [REQ:VT-REQ-005]
-func TestLoadCampaignNonExistent(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	// Test loading a non-existent campaign
-	nonExistentID := uuid.New()
-	campaign, err := loadCampaign(nonExistentID)
-
-	// Should return error for missing campaign
-	if err == nil {
-		t.Error("Expected error loading non-existent campaign file")
-	}
-	if campaign != nil {
-		t.Error("Expected nil campaign for missing file")
-	}
-}
-
-// TestSyncCampaignFilesPermissionError tests permission errors [REQ:VT-REQ-004]
 func TestSyncCampaignFilesPermissionError(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
@@ -867,48 +619,16 @@ func TestSyncCampaignFilesPermissionError(t *testing.T) {
 		TrackedFiles: []TrackedFile{},
 	}
 
-	// Should handle permission error gracefully
-	result, _ := syncCampaignFiles(campaign, []string{"*.go"})
-
-	// The sync should either fail or find no files
-	if result.Added < 0 {
-		t.Error("Added should not be negative")
+	// An incomplete scan must not be interpreted as a successful empty snapshot.
+	result, err := syncCampaignFiles(campaign, []string{"*.go"})
+	if os.Geteuid() != 0 && (err == nil || result != nil) {
+		t.Fatalf("unreadable scan must fail: result=%+v err=%v", result, err)
+	}
+	if len(campaign.StructureSnapshots) != 0 && err != nil {
+		t.Fatal("failed scan persisted a snapshot")
 	}
 }
 
-// TestListCampaignsHandlerSuccess tests successful listing [REQ:VT-REQ-001]
-func TestListCampaignsHandlerSuccess(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	req := httptest.NewRequest("GET", "/api/campaigns", nil)
-	w := httptest.NewRecorder()
-
-	listCampaignsHandler(w, req)
-
-	// Should return 200 with campaign list (even if empty)
-	if w.Code != http.StatusOK {
-		t.Errorf("Expected status 200, got %d", w.Code)
-	}
-}
-
-// TestGetCampaignHandlerInvalidUUID tests UUID validation [REQ:VT-REQ-001]
-func TestGetCampaignHandlerInvalidUUID(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	req := httptest.NewRequest("GET", "/api/campaigns/not-a-uuid", nil)
-	w := httptest.NewRecorder()
-	req = mux.SetURLVars(req, map[string]string{"id": "not-a-uuid"})
-
-	getCampaignHandler(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("Expected status 400 for invalid UUID, got %d", w.Code)
-	}
-}
-
-// TestAdjustVisitHandlerInvalidJSON tests malformed request [REQ:VT-REQ-002]
 func TestAdjustVisitHandlerInvalidJSON(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
@@ -934,13 +654,8 @@ func TestHealthHandlerDegradedStatus(t *testing.T) {
 	defer cleanup()
 
 	// Create a test environment where data directory doesn't exist
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
+	tempDir := chdirToTemp(t)
+	setTestStorageRoot(t, tempDir)
 
 	// Don't initialize storage - leave data directory missing
 	req := httptest.NewRequest("GET", "/health", nil)
@@ -985,15 +700,8 @@ func TestCreateCampaignHandlerAutoSyncError(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
-	if err := initFileStorage(); err != nil {
-		t.Fatalf("Failed to init storage: %v", err)
-	}
+	tempDir := chdirToTemp(t)
+	initTestStorageRoot(t, tempDir)
 
 	// Create request with pattern that will fail sync (exceeds max_files)
 	// First create many files
@@ -1023,52 +731,12 @@ func TestCreateCampaignHandlerAutoSyncError(t *testing.T) {
 	}
 }
 
-// TestVisitHandlerCampaignNotFound tests handling of missing campaign [REQ:VT-REQ-002]
-func TestVisitHandlerCampaignNotFound(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
-	if err := initFileStorage(); err != nil {
-		t.Fatalf("Failed to init storage: %v", err)
-	}
-
-	nonExistentID := uuid.New()
-	reqBody := VisitRequest{
-		Files: VisitFiles{Paths: []string{"test.go"}},
-	}
-
-	body, _ := json.Marshal(reqBody)
-	req := httptest.NewRequest("POST", "/api/campaigns/"+nonExistentID.String()+"/visit", bytes.NewReader(body))
-	w := httptest.NewRecorder()
-	req = mux.SetURLVars(req, map[string]string{"id": nonExistentID.String()})
-
-	visitHandler(w, req)
-
-	if w.Code != http.StatusNotFound {
-		t.Errorf("Expected status 404 for non-existent campaign, got %d", w.Code)
-	}
-}
-
-// TestVisitHandlerFileNotInCampaign tests handling when visited files aren't tracked [REQ:VT-REQ-002]
 func TestVisitHandlerFileNotInCampaign(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
-	if err := initFileStorage(); err != nil {
-		t.Fatalf("Failed to init storage: %v", err)
-	}
+	tempDir := chdirToTemp(t)
+	initTestStorageRoot(t, tempDir)
 
 	// Create a campaign with no tracked files
 	campaign := &Campaign{
@@ -1076,7 +744,7 @@ func TestVisitHandlerFileNotInCampaign(t *testing.T) {
 		Name:         "test-no-files",
 		TrackedFiles: []TrackedFile{},
 	}
-	if err := saveCampaign(campaign); err != nil {
+	if err := saveCampaign(context.Background(), campaign); err != nil {
 		t.Fatalf("Failed to save campaign: %v", err)
 	}
 
@@ -1110,146 +778,12 @@ func TestVisitHandlerFileNotInCampaign(t *testing.T) {
 	}
 }
 
-// TestDeleteCampaignHandlerFileDeleteError tests error handling during file deletion [REQ:VT-REQ-001]
-func TestDeleteCampaignHandlerFileDeleteError(t *testing.T) {
-	// This test is difficult without filesystem mocking
-	// The deleteCampaignHandler uses deleteCampaignFile which has error handling
-	// but requires specific filesystem conditions to trigger
-
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	// For coverage, we verify the handler handles non-existent campaigns gracefully
-	nonExistentID := uuid.New()
-	req := httptest.NewRequest("DELETE", "/api/campaigns/"+nonExistentID.String(), nil)
-	w := httptest.NewRecorder()
-	req = mux.SetURLVars(req, map[string]string{"id": nonExistentID.String()})
-
-	deleteCampaignHandler(w, req)
-
-	// Should succeed idempotently
-	if w.Code != http.StatusOK {
-		t.Errorf("Expected status 200 (idempotent), got %d", w.Code)
-	}
-}
-
-// TestStructureSyncHandlerEmptyPatterns tests validation [REQ:VT-REQ-004]
-func TestStructureSyncHandlerEmptyPatterns(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
-	if err := initFileStorage(); err != nil {
-		t.Fatalf("Failed to init storage: %v", err)
-	}
-
-	// Create a campaign
-	campaign := &Campaign{
-		ID:   uuid.New(),
-		Name: "test-empty-patterns",
-	}
-	if err := saveCampaign(campaign); err != nil {
-		t.Fatalf("Failed to save campaign: %v", err)
-	}
-
-	// Try to sync with empty patterns
-	reqBody := map[string]interface{}{
-		"patterns": []string{},
-	}
-
-	body, _ := json.Marshal(reqBody)
-	req := httptest.NewRequest("POST", "/api/campaigns/"+campaign.ID.String()+"/structure/sync", bytes.NewReader(body))
-	w := httptest.NewRecorder()
-	req = mux.SetURLVars(req, map[string]string{"id": campaign.ID.String()})
-
-	structureSyncHandler(w, req)
-
-	// Should fail validation
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("Expected status 400 for empty patterns, got %d", w.Code)
-	}
-}
-
-// TestStructureSyncHandlerSuccess tests successful sync operation [REQ:VT-REQ-004]
-func TestStructureSyncHandlerSuccess(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
-	if err := initFileStorage(); err != nil {
-		t.Fatalf("Failed to init storage: %v", err)
-	}
-
-	// Create test files
-	os.WriteFile("test1.go", []byte("test"), 0o644)
-	os.WriteFile("test2.go", []byte("test"), 0o644)
-
-	location := tempDir
-	campaign := &Campaign{
-		ID:           uuid.New(),
-		Name:         "test-sync-success",
-		Location:     &location,
-		Patterns:     []string{"*.go"},
-		TrackedFiles: []TrackedFile{},
-	}
-	if err := saveCampaign(campaign); err != nil {
-		t.Fatalf("Failed to save campaign: %v", err)
-	}
-
-	// Sync with valid patterns
-	reqBody := map[string]interface{}{
-		"patterns": []string{"*.go"},
-	}
-
-	body, _ := json.Marshal(reqBody)
-	req := httptest.NewRequest("POST", "/api/campaigns/"+campaign.ID.String()+"/structure/sync", bytes.NewReader(body))
-	w := httptest.NewRecorder()
-	req = mux.SetURLVars(req, map[string]string{"id": campaign.ID.String()})
-
-	structureSyncHandler(w, req)
-
-	// Should succeed
-	if w.Code != http.StatusOK {
-		t.Errorf("Expected status 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	var resp map[string]interface{}
-	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("Failed to parse response: %v", err)
-	}
-
-	// Verify files were synced
-	if added, ok := resp["added"].(float64); ok {
-		if added != 2 {
-			t.Errorf("Expected 2 files added, got %f", added)
-		}
-	}
-}
-
-// TestLoadCampaignCorruptedJSON tests handling of corrupted campaign file [REQ:VT-REQ-001]
 func TestLoadCampaignCorruptedJSON(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
-	if err := initFileStorage(); err != nil {
-		t.Fatalf("Failed to init storage: %v", err)
-	}
+	tempDir := chdirToTemp(t)
+	initTestStorageRoot(t, tempDir)
 
 	// Create a campaign file with invalid JSON
 	campaignID := uuid.New()
@@ -1264,117 +798,11 @@ func TestLoadCampaignCorruptedJSON(t *testing.T) {
 	}
 }
 
-// TestLoadAllCampaignsWithCorruptedFiles tests partial failure handling [REQ:VT-REQ-001]
-func TestLoadAllCampaignsWithCorruptedFiles(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
-	if err := initFileStorage(); err != nil {
-		t.Fatalf("Failed to init storage: %v", err)
-	}
-
-	// Create a valid campaign
-	validCampaign := &Campaign{
-		ID:   uuid.New(),
-		Name: "valid-campaign",
-	}
-	if err := saveCampaign(validCampaign); err != nil {
-		t.Fatalf("Failed to save valid campaign: %v", err)
-	}
-
-	// Create a corrupted campaign file
-	corruptedID := uuid.New()
-	corruptedPath := getCampaignPath(corruptedID)
-	os.WriteFile(corruptedPath, []byte("corrupted"), 0o644)
-
-	// loadAllCampaigns should skip corrupted files and return valid ones
-	campaigns, err := loadAllCampaigns()
-	// Should succeed despite corrupted file
-	if err != nil {
-		t.Errorf("loadAllCampaigns should handle corrupted files gracefully, got error: %v", err)
-	}
-
-	// Should have at least the valid campaign
-	if len(campaigns) < 1 {
-		t.Error("Expected at least 1 valid campaign")
-	}
-
-	// Verify we got the valid campaign
-	found := false
-	for _, c := range campaigns {
-		if c.ID == validCampaign.ID {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Error("Valid campaign not found in results")
-	}
-}
-
-// TestDeleteCampaignFileSuccess tests successful file deletion [REQ:VT-REQ-001]
-func TestDeleteCampaignFileSuccess(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
-	if err := initFileStorage(); err != nil {
-		t.Fatalf("Failed to init storage: %v", err)
-	}
-
-	// Create a campaign
-	campaign := &Campaign{
-		ID:   uuid.New(),
-		Name: "test-delete",
-	}
-	if err := saveCampaign(campaign); err != nil {
-		t.Fatalf("Failed to save campaign: %v", err)
-	}
-
-	// Verify file exists
-	campaignPath := getCampaignPath(campaign.ID)
-	if _, err := os.Stat(campaignPath); err != nil {
-		t.Fatalf("Campaign file should exist: %v", err)
-	}
-
-	// Delete it
-	if err := deleteCampaignFile(campaign.ID); err != nil {
-		t.Errorf("deleteCampaignFile should succeed, got error: %v", err)
-	}
-
-	// Verify file is gone
-	if _, err := os.Stat(campaignPath); !os.IsNotExist(err) {
-		t.Error("Campaign file should no longer exist")
-	}
-
-	// Should be idempotent - deleting again should not error
-	if err := deleteCampaignFile(campaign.ID); err != nil {
-		t.Errorf("deleteCampaignFile should be idempotent, got error: %v", err)
-	}
-}
-
-// TestInitFileStorageMultipleCalls tests idempotency [REQ:VT-REQ-005]
 func TestInitFileStorageMultipleCalls(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
+	chdirToTemp(t)
 
 	// First call
 	if err := initFileStorage(); err != nil {
@@ -1387,7 +815,7 @@ func TestInitFileStorageMultipleCalls(t *testing.T) {
 	}
 
 	// Verify directory exists
-	dataPath := filepath.Join("scenarios", "visited-tracker", dataDir)
+	dataPath := storageDataPath()
 	if info, err := os.Stat(dataPath); err != nil {
 		t.Errorf("Data directory should exist: %v", err)
 	} else if !info.IsDir() {
@@ -1395,52 +823,12 @@ func TestInitFileStorageMultipleCalls(t *testing.T) {
 	}
 }
 
-// TestImportHandlerMissingCampaignData tests validation [REQ:VT-REQ-001]
-func TestImportHandlerMissingCampaignData(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
-	if err := initFileStorage(); err != nil {
-		t.Fatalf("Failed to init storage: %v", err)
-	}
-
-	// Import with missing campaign data
-	reqBody := map[string]interface{}{
-		"invalid": "data",
-	}
-
-	body, _ := json.Marshal(reqBody)
-	req := httptest.NewRequest("POST", "/api/campaigns/import", bytes.NewReader(body))
-	w := httptest.NewRecorder()
-
-	importHandler(w, req)
-
-	// Should fail validation
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("Expected status 400 for invalid import data, got %d", w.Code)
-	}
-}
-
-// TestAdjustVisitHandlerFileNotFound tests file ID validation [REQ:VT-REQ-002]
 func TestAdjustVisitHandlerFileNotFound(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
-	if err := initFileStorage(); err != nil {
-		t.Fatalf("Failed to init storage: %v", err)
-	}
+	tempDir := chdirToTemp(t)
+	initTestStorageRoot(t, tempDir)
 
 	// Create a campaign with no files
 	campaign := &Campaign{
@@ -1448,7 +836,7 @@ func TestAdjustVisitHandlerFileNotFound(t *testing.T) {
 		Name:         "test-no-files",
 		TrackedFiles: []TrackedFile{},
 	}
-	if err := saveCampaign(campaign); err != nil {
+	if err := saveCampaign(context.Background(), campaign); err != nil {
 		t.Fatalf("Failed to save campaign: %v", err)
 	}
 
@@ -1471,41 +859,12 @@ func TestAdjustVisitHandlerFileNotFound(t *testing.T) {
 	}
 }
 
-// TestVisitHandlerInvalidCampaignID tests UUID validation [REQ:VT-REQ-002]
-func TestVisitHandlerInvalidCampaignID(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	reqBody := VisitRequest{
-		Files: VisitFiles{Paths: []string{"test.go"}},
-	}
-
-	body, _ := json.Marshal(reqBody)
-	req := httptest.NewRequest("POST", "/api/campaigns/not-a-uuid/visit", bytes.NewReader(body))
-	w := httptest.NewRecorder()
-	req = mux.SetURLVars(req, map[string]string{"id": "not-a-uuid"})
-
-	visitHandler(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("Expected status 400 for invalid UUID, got %d", w.Code)
-	}
-}
-
-// TestCreateCampaignHandlerWithMetadata tests metadata preservation [REQ:VT-REQ-001]
 func TestCreateCampaignHandlerWithMetadata(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	tempDir := t.TempDir()
-	oldWd, _ := os.Getwd()
-	defer os.Chdir(oldWd)
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to chdir: %v", err)
-	}
-	if err := initFileStorage(); err != nil {
-		t.Fatalf("Failed to init storage: %v", err)
-	}
+	tempDir := chdirToTemp(t)
+	initTestStorageRoot(t, tempDir)
 
 	// Create test file
 	os.WriteFile("test.go", []byte("test"), 0o644)

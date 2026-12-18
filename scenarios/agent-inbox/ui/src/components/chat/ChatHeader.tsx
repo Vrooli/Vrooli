@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Mail, MailOpen, Star, Archive, Trash2, Edit3, MoreVertical, Download, ChevronLeft, Menu } from "lucide-react";
-import { Button } from "../ui/button";
-import { Tooltip } from "../ui/tooltip";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
 import { Dropdown, DropdownItem, DropdownSeparator } from "../ui/dropdown";
 import { ChatStatusIcon } from "./ChatStatusIcon";
 import { ModeSelector, type ChatMode } from "./ModeSelector";
@@ -55,7 +55,7 @@ export function ChatHeader({
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showExportDialog, setShowExportDialog] = useState(false);
 
-  const chatLabelIds = chat.label_ids || [];
+  const chatLabelIds = chat.label_ids;
   const assignedLabels = labels.filter((l) => chatLabelIds.includes(l.id));
   const availableLabels = labels.filter((l) => !chatLabelIds.includes(l.id));
 
@@ -63,7 +63,7 @@ export function ChatHeader({
     <>
       <header className="pl-2 lg:pl-4 pr-3 lg:pr-4 h-14 border-b border-white/10 bg-slate-950/50 flex items-center" data-testid={chatHeaderTestIds.container}>
         {isMobile && (
-          <Button variant="ghost" size="icon" onClick={onBackToList ?? onOpenSidebar} className="h-9 w-9 shrink-0 mr-1 lg:hidden">
+          <Button variant="ghost" size="icon" onClick={onBackToList ?? onOpenSidebar} className="h-9 w-9 shrink-0 mr-1 lg:hidden" shape="square">
             {onBackToList ? <ChevronLeft className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
         )}
@@ -88,11 +88,11 @@ export function ChatHeader({
 
           <Dropdown
             trigger={
-              <Tooltip content="More actions">
-                <Button variant="ghost" size="icon" data-testid={chatHeaderTestIds.moreActionsButton} aria-label="Open more chat actions">
+              <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" data-testid={chatHeaderTestIds.moreActionsButton} aria-label="Open more chat actions" shape="square">
                   <MoreVertical className="h-4 w-4" />
                 </Button>
-              </Tooltip>
+              </TooltipTrigger><TooltipContent>More actions</TooltipContent></Tooltip>
             }
             align="right"
           >
@@ -147,7 +147,7 @@ export function ChatHeader({
         </div>
       </header>
 
-      <RenameDialog open={showRenameDialog} onClose={() => setShowRenameDialog(false)} chatName={chat.name ?? ""} onRename={(name) => onUpdateChat({ name })} />
+      <RenameDialog open={showRenameDialog} onClose={() => setShowRenameDialog(false)} chatName={chat.name} onRename={(name) => onUpdateChat({ name })} />
       <DeleteDialog open={showDeleteDialog} onClose={() => setShowDeleteDialog(false)} chatName={chat.name} onDelete={onDelete} confirmTestId={chatHeaderTestIds.confirmDeleteButton} />
       <ExportDialog open={showExportDialog} onClose={() => setShowExportDialog(false)} chatId={chat.id} chatName={chat.name} />
     </>

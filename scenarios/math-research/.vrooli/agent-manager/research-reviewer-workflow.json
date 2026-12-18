@@ -1,0 +1,133 @@
+{
+  "schemaVersion": "agent-workflow/v1",
+  "owner": "math-research",
+  "key": "math-research/research-reviewer",
+  "version": "1.0.3",
+  "description": "Return a scoped verdict and bounded findings from a fresh independent review execution.",
+  "trigger": {"initiators": ["programmatic", "agent"], "selfTrigger": {"mode": "deny"}},
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "basis": {"type": "object"},
+      "draft": {"type": "string", "minLength": 1, "maxLength": 16000},
+      "findings": {"type": "array", "maxItems": 6}
+    },
+    "required": ["basis", "draft", "findings"],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {"result": {"type": "object"}},
+    "required": ["result"],
+    "additionalProperties": false
+  },
+  "entryNode": "review",
+  "nodes": [
+    {
+      "id": "review",
+      "kind": "run",
+      "run": {
+        "profileKey": "math-research/research-reviewer",
+        "tag": "math-research-peer-reviewer",
+        "force": true,
+        "promptRef": {"skillId": "math-research-peer-review"},
+        "resultSpec": {
+          "version": "result-spec/v1",
+          "kind": "json_schema",
+          "extractionMode": "deterministic_only",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "verdict": {"type": "string", "enum": ["accepted", "changes_required", "inconclusive"]},
+              "reviewedScope": {"type": "string", "minLength": 1, "maxLength": 2048},
+              "coverageLimits": {"type": "string", "minLength": 1, "maxLength": 2048},
+              "publicationChecks": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "status": {"type": "string", "enum": ["supported", "defect", "insufficient"]},
+                    "detail": {"type": "string", "minLength": 1, "maxLength": 400},
+                    "paths": {
+                      "type": "array", "maxItems": 4, "uniqueItems": true,
+                      "items": {"type": "string", "minLength": 1}
+                    }
+                  },
+                  "required": ["status", "detail", "paths"],
+                  "additionalProperties": false
+                }
+              },
+              "findings": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {"type": "string", "enum": ["prior_work", "coverage", "correctness", "reproducibility", "exposition"]},
+                    "description": {"type": "string", "minLength": 1, "maxLength": 1024}
+                  },
+                  "required": ["kind", "description"],
+                  "additionalProperties": false
+                }
+              },
+              "priorResolutions": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "index": {"type": "integer", "minimum": 0, "maximum": 5},
+                    "resolved": {"type": "boolean"},
+                    "detail": {"type": "string", "minLength": 1, "maxLength": 1024}
+                  },
+                  "required": ["index", "resolved", "detail"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["verdict", "reviewedScope", "coverageLimits", "findings", "priorResolutions"],
+            "additionalProperties": false
+          }
+        },
+        "bindings": [
+          {"name": "basis", "source": "workflow_input", "selector": "$.basis", "limit": 1, "maxBytes": 150000, "renderAs": "json_pretty", "missingPolicy": "error"},
+          {"name": "draft", "source": "workflow_input", "selector": "$.draft", "limit": 1, "maxBytes": 96002, "renderAs": "json_pretty", "missingPolicy": "error"},
+          {"name": "findings", "source": "workflow_input", "selector": "$.findings", "limit": 6, "maxBytes": 48000, "renderAs": "json_pretty", "missingPolicy": "error"}
+        ],
+        "maxTurns": 8,
+        "timeoutSeconds": 190,
+        "sandboxConfig": {
+          "mode": "protected",
+          "manualReview": false,
+          "autoApply": false,
+          "applyOnFailure": false,
+          "networkMode": "full",
+          "writePolicy": {"paths": []}
+        }
+      }
+    },
+    {
+      "id": "complete",
+      "kind": "end",
+      "end": {
+        "status": "succeeded",
+        "bindings": [
+          {"name": "result", "source": "structured_result", "selector": "node=review;$.value", "limit": 1, "maxBytes": 102400, "renderAs": "json", "missingPolicy": "error"}
+        ]
+      }
+    }
+  ],
+  "edges": [{"from": "review", "to": "complete"}],
+  "budgets": {
+    "wallTimeSeconds": 210,
+    "maxTurns": 8,
+    "maxTokens": 75000,
+    "maxChargeMicroUsd": 1000000,
+    "maxNodeAttempts": 1,
+    "maxChildren": 1,
+    "maxConcurrency": 1,
+    "maxRecursion": 1,
+    "maxRetries": 1,
+    "maxWaitSeconds": 1
+  }
+}

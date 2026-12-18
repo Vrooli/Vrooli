@@ -87,7 +87,7 @@ export function CombineActionBar({
             'flex-1 flex items-center justify-center gap-2 px-3 py-2 text-sm',
             'rounded-lg transition-colors',
             copySuccess
-              ? 'bg-green-600 hover:bg-green-600 text-white'
+              ? 'bg-app-success hover:bg-app-success text-white'
               : 'bg-primary hover:bg-primary/90 text-primary-foreground',
             (selectedCount === 0 || isCopying) && 'opacity-50 cursor-not-allowed'
           )}

@@ -8,7 +8,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Search, Database, HardDrive, FileEdit, Star } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Popover } from '@/components/shared/Popover'
+import { Popover, PopoverContent, PopoverTrigger } from '@vrooli/react-component-library/Popover/1'
 import { FilterPopoverSection } from './FilterPopoverSection'
 import type { FilterState, UsagePreset, StatusFilter } from '@/types/filterSort'
 import { DEFAULT_FILTER_STATE } from '@/types/filterSort'
@@ -19,9 +19,9 @@ import { countActiveFilters } from '@/services/filterSortService'
 // ---------------------------------------------------------------------------
 
 const FOLDER_INFO: Record<string, { label: string; icon: typeof Database; color: string }> = {
-  core: { label: 'Core', icon: Database, color: 'text-blue-400' },
-  local: { label: 'Local', icon: HardDrive, color: 'text-green-400' },
-  drafts: { label: 'Drafts', icon: FileEdit, color: 'text-amber-400' },
+  core: { label: 'Core', icon: Database, color: 'text-app-primary' },
+  local: { label: 'Local', icon: HardDrive, color: 'text-app-success' },
+  drafts: { label: 'Drafts', icon: FileEdit, color: 'text-app-warning' },
 }
 
 // ---------------------------------------------------------------------------
@@ -41,21 +41,23 @@ const USAGE_PRESETS: { value: UsagePreset; label: string }[] = [
 interface FilterPopoverProps {
   isOpen: boolean
   onClose: () => void
+  onOpenChange?: (open: boolean) => void
   onApply: (state: FilterState) => void
   filterState: FilterState
   availableTags: string[]
   availableFolders: string[]
-  anchorRef?: React.RefObject<HTMLElement | null>
+  trigger?: React.ReactElement
 }
 
 export function FilterPopover({
   isOpen,
   onClose,
+  onOpenChange,
   onApply,
   filterState,
   availableTags,
   availableFolders,
-  anchorRef,
+  trigger = <button type="button">Filter</button>,
 }: FilterPopoverProps) {
   // Pending state (buffered until Apply)
   const [pending, setPending] = useState<FilterState>(filterState)
@@ -82,11 +84,6 @@ export function FilterPopover({
     setPending(DEFAULT_FILTER_STATE)
   }
 
-  // Anchor position
-  const rect = anchorRef?.current?.getBoundingClientRect()
-  const x = rect?.left
-  const y = rect ? rect.bottom + 4 : undefined
-
   const filteredTags = tagSearch
     ? availableTags.filter((t) => t.toLowerCase().includes(tagSearch.toLowerCase()))
     : availableTags
@@ -94,14 +91,9 @@ export function FilterPopover({
   const pendingCount = countActiveFilters(pending)
 
   return (
-    <Popover
-      isOpen={isOpen}
-      onClose={onClose}
-      x={x}
-      y={y}
-      className="w-60"
-      testId="filter-popover"
-    >
+    <Popover open={isOpen} onOpenChange={(open) => (open ? onOpenChange?.(true) : onClose())} placement="bottom-start">
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <PopoverContent placement="bottom-start" responsive="none" initialFocus="none" className="w-60" data-testid="filter-popover">
       <div className="max-h-[400px] overflow-y-auto">
         {/* Storage */}
         {availableFolders.length > 0 && (
@@ -252,8 +244,8 @@ export function FilterPopover({
                   className={cn(
                     'h-4 w-4',
                     pending.minRating != null && n <= pending.minRating
-                      ? 'fill-amber-400 text-amber-400'
-                      : 'text-muted-foreground hover:text-amber-400'
+                      ? 'fill-app-warning text-app-warning'
+                      : 'text-muted-foreground hover:text-app-warning'
                   )}
                 />
               </button>
@@ -323,6 +315,7 @@ export function FilterPopover({
           </button>
         </div>
       </div>
+      </PopoverContent>
     </Popover>
   )
 }

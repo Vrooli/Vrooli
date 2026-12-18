@@ -1,0 +1,37 @@
+.wc-tv-remote {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: 0.625rem;
+  inset-block-end: 0.625rem;
+  max-inline-size: calc(100cqw - 1.25rem);
+}
+
+.wc-tv-remote[data-open="true"] {
+  inline-size: 16rem;
+}
+
+.wc-tv-remote-panel:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  max-block-size: calc(100cqh - 1.25rem);
+}
+
+@container (width < 38rem) {
+  .wc-device-screen:has(.wc-tv-remote[data-open="true"]) .wc-device-screen-status {
+    align-self: start;
+  }
+
+  .wc-device-screen[data-preview-status] .wc-tv-remote-panel:not([hidden]) {
+    max-block-size: calc(100cqh - 9.25rem);
+  }
+}
+
+@container (width < 38rem) and (height < 29rem) {
+  .wc-device-screen:has(.wc-tv-remote[data-open="true"]) .wc-device-status-icon {
+    display: none;
+  }
+
+  .wc-device-screen[data-preview-status] .wc-tv-remote-panel:not([hidden]) {
+    max-block-size: calc(100cqh - 6.25rem);
+  }
+}

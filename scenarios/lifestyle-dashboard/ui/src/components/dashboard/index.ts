@@ -7,11 +7,10 @@
  * codebase "scream" its purpose.
  */
 
-export { StatusBadge } from "./StatusBadge";
 export { DomainCard } from "./DomainCard";
 export { EventRow } from "./EventRow";
 export { TimelineChart } from "./TimelineChart";
-export { StatCard } from "./StatCard";
+export { StatCard } from "@vrooli/react-component-library/StatCard/1";
 export { DomainBreakdown } from "./DomainBreakdown";
 export { Header } from "./Header";
 export { LifestyleScoreCard } from "./LifestyleScoreCard";

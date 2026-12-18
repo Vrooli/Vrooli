@@ -1,16 +1,15 @@
 /**
  * Debug modal showing full pipeline store state as JSON.
  *
- * Uses a snapshot approach to avoid React Error #185: "Cannot update
+ * Uses a snapshot approach to avoid React error 185: "Cannot update
  * component while rendering a different component". The store is polled
  * every 2s, so subscribing during render causes race conditions.
  */
 
 import { useState, useCallback } from "react";
-import { createPortal } from "react-dom";
-import { X, Copy, Check, RefreshCw } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
-import { Button } from "../ui/button";
+import { Copy, Check, RefreshCw } from "lucide-react";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { usePipelineStore } from "../../store";
 import { writeToClipboard } from "../../lib/browser";
 
@@ -49,7 +48,13 @@ export function DebugJsonModal({ open, onClose }: DebugJsonModalProps) {
   // Don't render anything if not open
   if (!open) return null;
 
-  return <DebugJsonModalContent onClose={onClose} copied={copied} setCopied={setCopied} />;
+  return (
+    <DebugJsonModalContent
+      onClose={onClose}
+      copied={copied}
+      setCopied={setCopied}
+    />
+  );
 }
 
 interface DebugJsonModalContentProps {
@@ -58,8 +63,12 @@ interface DebugJsonModalContentProps {
   setCopied: (value: boolean) => void;
 }
 
-function DebugJsonModalContent({ onClose, copied, setCopied }: DebugJsonModalContentProps) {
-  // Snapshot state on mount to avoid render-during-render issues (React Error #185).
+function DebugJsonModalContent({
+  onClose,
+  copied,
+  setCopied,
+}: DebugJsonModalContentProps) {
+  // Snapshot state on mount to avoid render-during-render issues (React error 185).
   // The store polls every 2s, so subscribing would cause re-renders during render.
   // Use useState with lazy initializer to capture state once on mount.
   const [storeState, setStoreState] = useState(getStoreSnapshot);
@@ -69,88 +78,55 @@ function DebugJsonModalContent({ onClose, copied, setCopied }: DebugJsonModalCon
   }, []);
 
   // Safe JSON stringify that handles non-serializable values
-  const jsonString = JSON.stringify(storeState, (_key, value: unknown) => {
-    if (value instanceof Date) return value.toISOString();
-    if (typeof value === 'function') return '[Function]';
-    if (value === undefined) return null;
-    if (typeof value === 'bigint') return (value as bigint).toString();
-    return value;
-  }, 2);
+  const jsonString = JSON.stringify(
+    storeState,
+    (_key, value: unknown) => {
+      if (value instanceof Date) return value.toISOString();
+      if (typeof value === "function") return "[Function]";
+      if (value === undefined) return null;
+      if (typeof value === "bigint") return value.toString();
+      return value;
+    },
+    2,
+  );
 
   const handleCopy = async () => {
     const result = await writeToClipboard(jsonString);
     if (result.success) {
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => {
+        setCopied(false);
+      }, 2000);
     }
   };
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
+  return (
+    <ResponsiveDialog
+      open
+      onClose={onClose}
+      title="Pipeline Store Debug"
+      closeLabel="Close pipeline store debug"
+      dismissAffordance="close"
+      ariaLabel="Pipeline store debug"
+      size="lg"
+      headerActions={
+        <>
+          <Button type="button" variant="outline" size="sm" onClick={handleRefresh} title="Refresh snapshot" shape="square">
+            <RefreshCw className="h-4 w-4" />
+            Refresh
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => void handleCopy()} shape="square">
+            {copied ? <><Check className="h-4 w-4 text-[color:var(--color-success-green-400)]" />Copied</> : <><Copy className="h-4 w-4" />Copy</>}
+          </Button>
+        </>
+      }
+      subheader={<p className="px-4 py-2 text-sm text-app-muted-foreground">Full pipeline store state for debugging purposes.</p>}
+      contentClassName="min-h-0 overflow-auto p-4"
+      panelClassName="!max-h-[90dvh] !bg-[color:var(--color-neutral-slate-950)]/90"
     >
-      <Card className="w-full max-w-4xl max-h-[90vh] flex flex-col border-slate-800 bg-slate-950/90 shadow-xl">
-        <CardHeader className="flex flex-row items-start justify-between gap-4 shrink-0">
-          <div className="space-y-1">
-            <CardTitle className="text-lg text-slate-100">Pipeline Store Debug</CardTitle>
-            <p className="text-sm text-slate-400">
-              Full pipeline store state for debugging purposes.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleRefresh}
-              className="h-8 gap-2"
-              title="Refresh snapshot"
-            >
-              <RefreshCw className="h-4 w-4" />
-              Refresh
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleCopy}
-              className="h-8 gap-2"
-            >
-              {copied ? (
-                <>
-                  <Check className="h-4 w-4 text-green-400" />
-                  Copied
-                </>
-              ) : (
-                <>
-                  <Copy className="h-4 w-4" />
-                  Copy
-                </>
-              )}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onClose}
-              className="h-8 w-8 p-0"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="flex-1 min-h-0 overflow-auto">
-          <pre className="h-full rounded-lg bg-slate-900/80 p-4 text-xs text-slate-300 font-mono whitespace-pre-wrap break-words">
-            {jsonString}
-          </pre>
-        </CardContent>
-      </Card>
-    </div>,
-    document.body
+      <pre className="rounded-lg bg-app-surface/80 p-4 text-xs text-[color:var(--color-neutral-slate-300)] font-mono whitespace-pre-wrap break-words">
+        {jsonString}
+      </pre>
+    </ResponsiveDialog>
   );
 }

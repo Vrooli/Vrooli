@@ -1,0 +1,19 @@
+{
+  "question":"Send this message to the program coordinator?",
+  "accountId":"account-example",
+  "providerId":"gmail",
+  "providerAccountId":"provider-account-example",
+  "bindingId":"binding-example",
+  "sender":"Taylor <taylor@example.test>",
+  "recipients":[{"kind":"to", "name":"Morgan", "address":"morgan@example.test"}],
+  "subject":"A printable workshop resource",
+  "body":"Hi Morgan,\n\nWould a printable workshop resource help your team? I can share an example if useful.\n\nBest,\nTaylor",
+  "context":"A fictional example of an inquiry about a workshop resource.",
+  "verification":{"status":"partial", "details":"The public mailbox was listed; the coordinator's responsibility has not been confirmed.", "checkedAt":"2026-12-01T12:00:00Z"},
+  "reviewFiles":[{"name":"Workshop example.pdf", "ref":"review/Workshop example.pdf", "sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],
+  "attachments":[],
+  "followUp":{"owner":"Workshop team", "onReply":"Route the response to the workshop team for review.", "onSilence":"Review whether to follow up after one week; a follow-up requires its own approval."},
+  "revision":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "options":[{"key":"approve", "label":"Approve this email", "effect":"Authorize the exact displayed revision through Mail."}, {"key":"decline", "label":"Do not send", "effect":"Keep the message unsent."}],
+  "sampleNotice":"Illustrative data — no message is sent from this preview."
+}

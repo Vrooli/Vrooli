@@ -1,0 +1,599 @@
+{
+ "schema": "book-interiors/template/v1",
+ "type": "manga",
+ "title": "Manga (right-to-left print)",
+ "audience": "teen and adult",
+ "built": "2026-12-11",
+ "list": "11-book-type-templates",
+ "book_studio_reading_level": "none",
+ "source_key": "NN/slug = list NN in lists/, item slug (or table slug) inside it",
+ "params": {
+  "trim and bleed": {
+   "page_ratio": {
+    "value": {
+     "page": [
+      0.65,
+      0.71
+     ],
+     "spread": [
+      1.34,
+      1.4
+     ]
+    },
+    "source": [
+     "05/manga-page-ratio"
+    ]
+   },
+   "trim_in": {
+    "value": "5.5 x 8.5",
+    "range": [
+     "5.5 x 8.5",
+     "6 x 9",
+     "7 x 10"
+    ],
+    "source": [
+     "05/manga-page-ratio",
+     "10/kdp-japan-trims"
+    ],
+    "estimate": true,
+    "note": "picked from the KDP trim table to land in the 0.65-0.71 band; 05 open question: no manga trim in mm captured"
+   },
+   "margin_by_book": {
+    "value": {
+     "white_margin_pct": {
+      "Chainsaw": 5,
+      "Dungeon": 3,
+      "Akuyaku": 3,
+      "Otome": 3,
+      "Gen": "6-8 sides, 4 top, 9 bottom",
+      "Blame": "2-5 frames to trim",
+      "Akira and Alita": "0 on bleed sides"
+     }
+    },
+    "range": [
+     3,
+     5
+    ],
+    "source": [
+     "05/manga-margin-by-book"
+    ],
+    "note": "a house parameter: pick one set per book; default 3-5 %"
+   },
+   "live_area": {
+    "value": "text inside the live area",
+    "source": [
+     "05/manga-live-area"
+    ]
+   },
+   "bleed": {
+    "value": "all or nothing; never toward the fold; allow fold loss",
+    "source": [
+     "05/manga-bleed-all-or-nothing",
+     "05/manga-never-bleed-into-fold",
+     "05/manga-fold-loss"
+    ]
+   }
+  },
+  "pagination": {
+   "art_share_pct": {
+    "value": [
+     88,
+     97
+    ],
+    "source": [
+     "05/manga-art-share"
+    ]
+   },
+   "chapter_length_pages": {
+    "value": [
+     20,
+     56
+    ],
+    "source": [
+     "05/manga-chapter-length"
+    ],
+    "note": "first chapters"
+   },
+   "pagination_parity": {
+    "value": "RTL: odd pages on the left, even on the right (reverse of LTR); roman front matter; a chapter opener on a verso gets a full-bleed splash recto",
+    "source": [
+     "05/manga-pagination-parity",
+     "05/manga-spread-page-numbering"
+    ]
+   },
+   "spread_use": {
+    "value": {
+     "one_image_designed_across_gutter": true,
+     "least_important_art_in_middle": true,
+     "frequency": "about 1 per 8-10 pages in an action run; 3 in 53 pages (Chainsaw)"
+    },
+    "source": [
+     "05/manga-spread-use"
+    ]
+   }
+  },
+  "grid and panels": {
+   "panels_per_page": {
+    "value": {
+     "default": [
+      4,
+      7
+     ],
+     "dialogue": [
+      4,
+      6
+     ],
+     "action_peak": [
+      1,
+      3
+     ],
+     "ceiling": 9
+    },
+    "source": [
+     "05/manga-panels-per-page-table"
+    ],
+    "note": "estimates by eye; 1980s-90s ran 8-10"
+   },
+   "tier_count": {
+    "value": {
+     "default": 3,
+     "range": [
+      3,
+      4
+     ]
+    },
+    "source": [
+     "05/manga-tier-count"
+    ],
+    "note": "more is overcrowded; focal panel and a cut toward the flip"
+   },
+   "gutter": {
+    "value": {
+     "pct_of_page_width": 2,
+     "range": [
+      1.5,
+      2.5
+     ],
+     "black_ground_pages": "black gutters"
+    },
+    "source": [
+     "05/manga-gutter-values"
+    ]
+   },
+   "gutter_sets_order": {
+    "value": true,
+    "source": [
+     "05/manga-gutter-sets-reading-order"
+    ]
+   },
+   "anchor_panel": {
+    "value": true,
+    "source": [
+     "05/manga-anchor-panel",
+     "05/manga-panel-size-follows-importance"
+    ]
+   },
+   "four_sided_default": {
+    "value": true,
+    "source": [
+     "05/manga-four-sided-panels"
+    ]
+   },
+   "diagonals_budget": {
+    "value": {
+     "max_per_page": 2,
+     "angle_deg": [
+      8,
+      20
+     ],
+     "keep_one_straight_tier": true,
+     "action_page_alita": [
+      3,
+      5
+     ],
+     "calm_pages": "right-angled three-tier grid"
+    },
+    "source": [
+     "05/manga-diagonals-budget"
+    ]
+   },
+   "splash_cadence": {
+    "value": "one per 8 to 12 pages",
+    "source": [
+     "05/manga-splash-cadence"
+    ]
+   },
+   "attention_hierarchy": {
+    "value": true,
+    "source": [
+     "05/manga-attention-hierarchy"
+    ]
+   },
+   "shrinking_panels_before_flip": {
+    "value": true,
+    "source": [
+     "05/manga-shrinking-panels-before-flip",
+     "05/manga-page-turn-setup-payoff"
+    ]
+   },
+   "mirror_pair": {
+    "value": "facing pages designed as a pair",
+    "source": [
+     "05/manga-mirror-pair"
+    ]
+   }
+  },
+  "direction": {
+   "reading_order": {
+    "value": "right to left, top to bottom; letterer reads in that order",
+    "source": [
+     "05/manga-rtl-order",
+     "05/manga-letterer-reading-order"
+    ]
+   },
+   "flipped_edition_hazard": {
+    "value": "do not mirror art with text; rules in the item",
+    "source": [
+     "05/manga-flipped-edition-hazard",
+     "05/manga-direction-mirror-rules"
+    ]
+   },
+   "cover_layout": {
+    "value": "RTL cover layout and ebook metadata",
+    "source": [
+     "05/manga-rtl-cover-layout",
+     "05/manga-rtl-ebook-metadata"
+    ]
+   }
+  },
+  "lettering": {
+   "size_table": {
+    "value": {
+     "regular_speech_pct_of_page_height": 1.2,
+     "heavy_pct_of_page_height": 3,
+     "display_pct_of_page_height": [
+      8,
+      12
+     ]
+    },
+    "source": [
+     "05/manga-three-size-system",
+     "05/manga-lettering-size-table"
+    ],
+    "estimate": true,
+    "note": "from sheets; scale with an emotion score, not line length"
+   },
+   "balloon_count_and_area": {
+    "value": {
+     "talk_page": [
+      3,
+      6
+     ],
+     "action_page": [
+      0,
+      1
+     ],
+     "balloon_share_of_panel_pct_max": 45,
+     "balloon_width_pct_of_page": [
+      15,
+      30
+     ]
+    },
+    "source": [
+     "05/manga-balloon-count-and-area"
+    ],
+    "note": "Blame 15 % of panel max; Gen 25-45 %"
+   },
+   "case": {
+    "value": "one house setting: caps (most English manga) or mixed case; crossbar I only for the speaker I",
+    "source": [
+     "05/manga-caps-versus-mixed-case"
+    ]
+   },
+   "containers_by_role": {
+    "value": true,
+    "source": [
+     "05/manga-text-containers-by-role"
+    ]
+   },
+   "oversize_shout": {
+    "value": "no balloon",
+    "source": [
+     "05/manga-oversize-shout-no-balloon"
+    ]
+   },
+   "tall_balloons": {
+    "value": "hyphenation per the item",
+    "source": [
+     "05/manga-tall-balloons-and-hyphenation"
+    ]
+   },
+   "chains": {
+    "value": true,
+    "source": [
+     "05/manga-balloon-chains"
+    ]
+   },
+   "rules_of_five": {
+    "value": true,
+    "source": [
+     "05/manga-lettering-rules-of-five"
+    ]
+   },
+   "sfx": {
+    "value": "handle per the item; keep original and gloss",
+    "source": [
+     "05/manga-sfx-handling",
+     "04/sfx-keep-original-and-gloss",
+     "04/manga-sfx-and-text-direction"
+    ]
+   },
+   "black_text_panel": {
+    "value": true,
+    "source": [
+     "05/manga-black-text-panel"
+    ]
+   },
+   "word_budget_by_beat": {
+    "value": true,
+    "source": [
+     "05/manga-word-budget-by-beat"
+    ]
+   },
+   "wordless_runs": {
+    "value": true,
+    "source": [
+     "05/manga-wordless-runs"
+    ]
+   },
+   "three_size_system": {
+    "value": true,
+    "source": [
+     "05/manga-three-size-system"
+    ]
+   }
+  },
+  "tone and ink": {
+   "screentone": {
+    "value": {
+     "frequency_lpi_max": 60,
+     "source_dpi": 600
+    },
+    "source": [
+     "05/tone-moire-spec"
+    ],
+    "note": "see 05/tone-moire-causes"
+   },
+   "tone_method": {
+    "value": "three values",
+    "source": [
+     "05/tone-method-three-values",
+     "05/tone-line-weight-by-stakes"
+    ]
+   },
+   "speed_lines": {
+    "value": "per the grammar item",
+    "source": [
+     "05/speed-line-grammar"
+    ]
+   },
+   "sfx_letter_styles": {
+    "value": true,
+    "source": [
+     "05/sfx-letter-styles"
+    ]
+   }
+  },
+  "furniture": {
+   "magazine_furniture": {
+    "value": true,
+    "source": [
+     "05/manga-magazine-furniture",
+     "05/manga-folio-and-running-head"
+    ]
+   },
+   "chapter_opening": {
+    "value": {
+     "colour_pages": [
+      1,
+      4
+     ],
+     "rest": "black and white with screentone"
+    },
+    "source": [
+     "05/manga-chapter-opening-order",
+     "05/manga-colour-page-economy"
+    ]
+   },
+   "cold_open_then_title": {
+    "value": true,
+    "source": [
+     "05/manga-cold-open-then-title"
+    ]
+   },
+   "tagline": {
+    "value": "free corner",
+    "source": [
+     "05/manga-tagline-in-free-corner"
+    ]
+   },
+   "chapter_end": {
+    "value": "end tags; last page loudest; tonal fade ending",
+    "source": [
+     "05/manga-chapter-end-tags",
+     "05/manga-last-page-loudest",
+     "05/manga-tonal-fade-ending"
+    ]
+   },
+   "blank_page_and_banner": {
+    "value": true,
+    "source": [
+     "05/manga-blank-page-and-banner"
+    ]
+   },
+   "volume": {
+    "value": "tank cover plate; volume front matter",
+    "source": [
+     "05/volume-tank-cover-plate",
+     "05/volume-front-matter-akira",
+     "05/volume-chapter-opener-blame"
+    ]
+   },
+   "colour_by_beat": {
+    "value": "ground colour by beat; intensity curve",
+    "source": [
+     "05/manga-ground-colour-by-beat",
+     "05/manga-intensity-curve"
+    ]
+   }
+  }
+ },
+ "page_types": [
+  {
+   "id": "page",
+   "role": "standard 3-5 tier page",
+   "share": "most pages",
+   "text": "RTL tiers with an anchor panel.",
+   "source": [
+    "05/manga-tier-count",
+    "05/manga-anchor-panel"
+   ]
+  },
+  {
+   "id": "splash",
+   "role": "splash",
+   "share": "1 per 8-12 pages",
+   "text": "Cadence per the item.",
+   "source": [
+    "05/manga-splash-cadence"
+   ]
+  },
+  {
+   "id": "opener-colour",
+   "role": "colour opening pages",
+   "share": "1-4 per chapter",
+   "text": "Colour opening.",
+   "source": [
+    "05/manga-colour-page-economy"
+   ]
+  },
+  {
+   "id": "black-text",
+   "role": "black text panel",
+   "share": "sparing",
+   "text": "Text on black.",
+   "source": [
+    "05/manga-black-text-panel"
+   ]
+  }
+ ],
+ "sequence_rules": [
+  {
+   "id": "turn",
+   "rule": "Setup before the flip, payoff after.",
+   "source": [
+    "05/manga-page-turn-setup-payoff"
+   ]
+  },
+  {
+   "id": "opening",
+   "rule": "Cold open, then title.",
+   "source": [
+    "05/manga-cold-open-then-title"
+   ]
+  }
+ ],
+ "weak_form_replaced": [
+  {
+   "weak": "LTR flow, small picture and caption",
+   "instead": "RTL pages with tiers and tone",
+   "source": [
+    "05/manga-fake-page-checklist"
+   ]
+  }
+ ],
+ "randomise": {
+  "note": "A generator may vary only the parameters below, within the stated range or choices, and must keep every invariant. Same seed, same book.",
+  "parameters": [
+   {
+    "name": "splash interval",
+    "path": "grid and panels.splash_cadence",
+    "kind": "int",
+    "range": [
+     8,
+     12
+    ],
+    "source": [
+     "05/manga-splash-cadence"
+    ]
+   },
+   {
+    "name": "gutter",
+    "path": "grid and panels.gutter",
+    "kind": "range",
+    "range": [
+     1.5,
+     2.5
+    ],
+    "source": [
+     "05/manga-gutter-values"
+    ]
+   },
+   {
+    "name": "tier count",
+    "path": "grid and panels.tier_count",
+    "kind": "choice",
+    "choices": [
+     3,
+     4,
+     5
+    ],
+    "source": [
+     "05/manga-tier-count"
+    ]
+   },
+   {
+    "name": "colour opener pages",
+    "path": "furniture.chapter_opening",
+    "kind": "int",
+    "range": [
+     1,
+     4
+    ],
+    "source": [
+     "05/manga-colour-page-economy"
+    ]
+   }
+  ],
+  "invariants": [
+   {
+    "id": "rtl",
+    "rule": "reading order right to left",
+    "source": [
+     "05/manga-rtl-order"
+    ]
+   },
+   {
+    "id": "tone-lpi",
+    "rule": "screentone at most 60 lpi",
+    "source": [
+     "05/tone-moire-spec"
+    ]
+   },
+   {
+    "id": "no-fold-bleed",
+    "rule": "no bleed toward the fold",
+    "source": [
+     "05/manga-never-bleed-into-fold"
+    ]
+   }
+  ]
+ },
+ "counts": {
+  "params": 48,
+  "page_types": 4,
+  "sequence_rules": 2,
+  "randomised": 4,
+  "invariants": 3
+ }
+}

@@ -1,0 +1,553 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": [
+      {
+        "default": true,
+        "kind": "boolean",
+        "label": "Open",
+        "path": "open"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Title",
+        "path": "title"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Description",
+        "path": "description"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Search placeholder",
+        "path": "placeholder"
+      },
+      {
+        "default": "default",
+        "kind": "enum",
+        "label": "Status",
+        "options": [
+          "default",
+          "loading",
+          "empty",
+          "request-error",
+          "retry"
+        ],
+        "path": "status"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Error message",
+        "path": "errorMessage"
+      },
+      {
+        "kind": "array",
+        "label": "Commands",
+        "path": "commands"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "commands": [
+          {
+            "description": "Navigate to the active workspace.",
+            "group": "Workspace",
+            "id": "open-workspace",
+            "label": "Open workspace",
+            "shortcut": "Enter"
+          },
+          {
+            "description": "Share access without leaving the keyboard.",
+            "group": "Workspace",
+            "id": "invite-collaborator",
+            "label": "Invite collaborator",
+            "shortcut": "I"
+          },
+          {
+            "description": "Download the latest adoption report.",
+            "group": "Reports",
+            "id": "export-report",
+            "label": "Export report"
+          }
+        ],
+        "description": "Search workspace actions.",
+        "open": true,
+        "placeholder": "Search commands…",
+        "status": "default",
+        "title": "Command palette"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Palette",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Command palette",
+          "role": "dialog"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-command-palette-option]",
+          "value": "3"
+        },
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-command-palette]",
+          "value": "default"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Grouped workspace commands",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "commands": [
+          {
+            "description": "Navigate to the active workspace.",
+            "group": "Workspace",
+            "id": "open-workspace",
+            "label": "Open workspace",
+            "shortcut": "Enter"
+          },
+          {
+            "description": "Share access without leaving the keyboard.",
+            "group": "Workspace",
+            "id": "invite-collaborator",
+            "label": "Invite collaborator",
+            "shortcut": "I"
+          },
+          {
+            "description": "Download the latest adoption report.",
+            "group": "Reports",
+            "id": "export-report",
+            "label": "Export report"
+          }
+        ],
+        "description": "Search workspace actions.",
+        "open": true,
+        "placeholder": "Search commands…",
+        "status": "loading",
+        "title": "Command palette"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Palette",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "loading"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-command-palette]",
+          "value": "loading"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-command-palette-option]",
+          "value": "0"
+        }
+      ],
+      "id": "status-loading",
+      "name": "Loading commands",
+      "role": "axis",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "commands": [
+          {
+            "description": "Navigate to the active workspace.",
+            "group": "Workspace",
+            "id": "open-workspace",
+            "label": "Open workspace",
+            "shortcut": "Enter"
+          },
+          {
+            "description": "Share access without leaving the keyboard.",
+            "group": "Workspace",
+            "id": "invite-collaborator",
+            "label": "Invite collaborator",
+            "shortcut": "I"
+          },
+          {
+            "description": "Download the latest adoption report.",
+            "group": "Reports",
+            "id": "export-report",
+            "label": "Export report"
+          }
+        ],
+        "description": "Search workspace actions.",
+        "errorMessage": "The command service did not respond.",
+        "open": true,
+        "placeholder": "Search commands…",
+        "status": "request-error",
+        "title": "Command palette"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Palette",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "request-error"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "The command service did not respond."
+        },
+        {
+          "kind": "role",
+          "name": "Try again",
+          "role": "button"
+        }
+      ],
+      "id": "status-request-error",
+      "name": "Commands failed to load",
+      "role": "axis",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "commands": [],
+        "description": "Search workspace actions.",
+        "open": true,
+        "placeholder": "Search commands…",
+        "status": "empty",
+        "title": "Command palette"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Palette",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "empty"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No matching commands"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-command-palette-option]",
+          "value": "0"
+        },
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-command-palette]",
+          "value": "empty"
+        }
+      ],
+      "id": "status-empty",
+      "name": "No commands registered",
+      "role": "axis",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "commands": [
+          {
+            "description": "Navigate to the active workspace.",
+            "group": "Workspace",
+            "id": "open-workspace",
+            "label": "Open workspace",
+            "shortcut": "Enter"
+          },
+          {
+            "description": "Share access without leaving the keyboard.",
+            "group": "Workspace",
+            "id": "invite-collaborator",
+            "label": "Invite collaborator",
+            "shortcut": "I"
+          },
+          {
+            "description": "Download the latest adoption report.",
+            "group": "Reports",
+            "id": "export-report",
+            "label": "Export report"
+          }
+        ],
+        "description": "Search workspace actions.",
+        "open": true,
+        "placeholder": "Search commands…",
+        "status": "retry",
+        "title": "Command palette"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Palette",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "retry"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Commands could not be refreshed. Your last available actions remain safe to retry."
+        },
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-command-palette]",
+          "value": "retry"
+        }
+      ],
+      "id": "status-retry",
+      "name": "Commands need a retry",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "commands": [
+          {
+            "description": "Navigate to the active workspace.",
+            "group": "Workspace",
+            "id": "open-workspace",
+            "label": "Open workspace",
+            "shortcut": "Enter"
+          }
+        ],
+        "description": "Search workspace actions.",
+        "open": true,
+        "placeholder": "Search commands…",
+        "title": "Command palette"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Palette",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-command-palette-option]",
+          "value": "1"
+        },
+        {
+          "kind": "role",
+          "name": "Open workspace Navigate to the active workspace. Workspace Enter",
+          "role": "option"
+        }
+      ],
+      "id": "one",
+      "name": "A single command",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "commands": [
+          {
+            "description": "Navigate to the active workspace.",
+            "group": "Workspace",
+            "id": "open-workspace",
+            "label": "Open workspace",
+            "shortcut": "Enter"
+          },
+          {
+            "description": "Share access without leaving the keyboard.",
+            "group": "Workspace",
+            "id": "invite-collaborator",
+            "label": "Invite collaborator",
+            "shortcut": "I"
+          },
+          {
+            "description": "Download the latest adoption report.",
+            "group": "Reports",
+            "id": "export-report",
+            "label": "Export report"
+          },
+          {
+            "description": "Jump straight to the section.",
+            "group": "Navigate",
+            "id": "go-overview",
+            "label": "Go to Overview"
+          },
+          {
+            "description": "Jump straight to the section.",
+            "group": "Navigate",
+            "id": "go-activity",
+            "label": "Go to Activity"
+          },
+          {
+            "description": "Jump straight to the section.",
+            "group": "Navigate",
+            "id": "go-billing",
+            "label": "Go to Billing"
+          },
+          {
+            "description": "Jump straight to the section.",
+            "group": "Navigate",
+            "id": "go-members",
+            "label": "Go to Members"
+          },
+          {
+            "description": "Jump straight to the section.",
+            "group": "Navigate",
+            "id": "go-settings",
+            "label": "Go to Settings"
+          },
+          {
+            "description": "Jump straight to the section.",
+            "group": "Navigate",
+            "id": "go-usage",
+            "label": "Go to Usage"
+          },
+          {
+            "description": "Jump straight to the section.",
+            "group": "Navigate",
+            "id": "go-audit log",
+            "label": "Go to Audit log"
+          },
+          {
+            "description": "Jump straight to the section.",
+            "group": "Navigate",
+            "id": "go-integrations",
+            "label": "Go to Integrations"
+          },
+          {
+            "description": "Jump straight to the section.",
+            "group": "Navigate",
+            "id": "go-support",
+            "label": "Go to Support"
+          }
+        ],
+        "description": "Search workspace actions.",
+        "open": true,
+        "placeholder": "Search commands…",
+        "title": "Command palette"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Palette",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-command-palette-option]",
+          "value": "12"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-command-palette-group]",
+          "value": "3"
+        }
+      ],
+      "id": "many",
+      "name": "Many commands in several groups",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "commands": [
+          {
+            "description": "Review and apply every pending workspace configuration change before publishing across all connected environments.",
+            "group": "Workspace",
+            "id": "long",
+            "label": "Archive every inactive scenario that has not been opened during the last ninety days",
+            "shortcut": "Shift+Alt+Enter"
+          }
+        ],
+        "description": "Review and apply every pending workspace configuration change before publishing and notify every collaborator who is subscribed to this workspace.",
+        "open": true,
+        "placeholder": "Review and apply every pending workspace configuration change before publishing",
+        "title": "Review and apply every pending workspace configuration change before publishing"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Palette",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Review and apply every pending workspace configuration change before publishing"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='overlays.command-palette']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long copy stays inside the panel",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "CommandPalette"
+}

@@ -1,0 +1,415 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "git-control-tower.queue-admission-commit.concurrent.api",
+  "domain": "reviewjobs",
+  "description": "A later selection can admit and durably queue suggestion work while the current commit head is reserved and retired, without changing queue order.",
+  "model": {
+    "module": "QueueAdmissionCommit",
+    "seed": "2026121001",
+    "maxSteps": 5,
+    "traceCount": 4,
+    "verify": {
+      "invariants": [
+        "TypeOK",
+        "IllegalTransitionsPreserveState",
+        "SingleCommitHead",
+        "SuggestionAdmissionIndependent"
+      ]
+    }
+  },
+  "states": [
+    {
+      "id": "ready",
+      "quint": "Ready",
+      "initial": true
+    },
+    {
+      "id": "tail_queued",
+      "quint": "TailQueued"
+    },
+    {
+      "id": "tail_admitting",
+      "quint": "TailAdmitting"
+    },
+    {
+      "id": "tail_job_queued",
+      "quint": "TailJobQueued"
+    },
+    {
+      "id": "head_reserved",
+      "quint": "HeadReserved"
+    },
+    {
+      "id": "head_retired",
+      "quint": "HeadRetired",
+      "terminal": true
+    }
+  ],
+  "events": [
+    {
+      "id": "enqueue_tail",
+      "quint": "EnqueueTail"
+    },
+    {
+      "id": "admit_tail",
+      "quint": "AdmitTail"
+    },
+    {
+      "id": "attach_job",
+      "quint": "AttachJob"
+    },
+    {
+      "id": "reserve_head",
+      "quint": "ReserveHead"
+    },
+    {
+      "id": "retire_head",
+      "quint": "RetireHead"
+    }
+  ],
+  "transitionDefaults": {
+    "invalid": {
+      "to": "self",
+      "wantError": true
+    },
+    "terminal": {
+      "to": "self",
+      "wantError": true
+    }
+  },
+  "transitions": [
+    {
+      "from": "ready",
+      "event": "enqueue_tail",
+      "to": "tail_queued"
+    },
+    {
+      "from": "tail_queued",
+      "event": "admit_tail",
+      "to": "tail_admitting"
+    },
+    {
+      "from": "tail_admitting",
+      "event": "attach_job",
+      "to": "tail_job_queued"
+    },
+    {
+      "from": "tail_job_queued",
+      "event": "reserve_head",
+      "to": "head_reserved"
+    },
+    {
+      "from": "head_reserved",
+      "event": "retire_head",
+      "to": "head_retired"
+    }
+  ],
+  "invariants": [
+    {
+      "id": "type_ok",
+      "quint": "TypeOK",
+      "description": "The product fixture remains within all declared lifecycle domains."
+    },
+    {
+      "id": "illegal_transitions_preserve_state",
+      "quint": "IllegalTransitionsPreserveState",
+      "description": "Invalid lifecycle actions leave state unchanged."
+    }
+  ],
+  "traces": [
+    {
+      "name": "later_suggestion_does_not_block_current_commit",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "enqueue_tail",
+          "want": "tail_queued",
+          "wantError": false
+        },
+        {
+          "event": "admit_tail",
+          "want": "tail_admitting",
+          "wantError": false
+        },
+        {
+          "event": "attach_job",
+          "want": "tail_job_queued",
+          "wantError": false
+        },
+        {
+          "event": "reserve_head",
+          "want": "head_reserved",
+          "wantError": false
+        },
+        {
+          "event": "retire_head",
+          "want": "head_retired",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "runtime": {
+    "go": {
+      "package": "flow",
+      "statusType": "QueueConcurrencyStatus",
+      "eventType": "QueueConcurrencyEvent",
+      "constantPrefix": "QueueConcurrency"
+    }
+  },
+  "replay": {
+    "transition": {
+      "function": "TransitionQueueConcurrency",
+      "stateType": "QueueConcurrencyStatus",
+      "statusField": "Status"
+    }
+  },
+  "product": {
+    "variables": [
+      {
+        "id": "commit_head",
+        "quint": "commitHead",
+        "values": [
+          {
+            "id": "staged",
+            "quint": "HeadStaged"
+          },
+          {
+            "id": "commit_pending",
+            "quint": "HeadCommitPending"
+          },
+          {
+            "id": "committed",
+            "quint": "HeadCommitted"
+          }
+        ]
+      },
+      {
+        "id": "queued_tail",
+        "quint": "queuedTail",
+        "values": [
+          {
+            "id": "absent",
+            "quint": "TailAbsent"
+          },
+          {
+            "id": "queued",
+            "quint": "TailQueuedValue"
+          },
+          {
+            "id": "commit_pending",
+            "quint": "TailCommitPending"
+          }
+        ]
+      },
+      {
+        "id": "suggestion",
+        "quint": "suggestion",
+        "values": [
+          {
+            "id": "idle",
+            "quint": "SuggestionIdle"
+          },
+          {
+            "id": "admitting",
+            "quint": "SuggestionAdmitting"
+          },
+          {
+            "id": "job_queued",
+            "quint": "SuggestionJobQueued"
+          }
+        ]
+      }
+    ],
+    "initial": {
+      "commit_head": "staged",
+      "queued_tail": "absent",
+      "suggestion": "idle"
+    },
+    "transitions": [
+      {
+        "fromStatus": "ready",
+        "event": "enqueue_tail",
+        "from": {
+          "commit_head": "staged",
+          "queued_tail": "absent",
+          "suggestion": "idle"
+        },
+        "toStatus": "tail_queued",
+        "to": {
+          "commit_head": "staged",
+          "queued_tail": "queued",
+          "suggestion": "idle"
+        }
+      },
+      {
+        "fromStatus": "tail_queued",
+        "event": "admit_tail",
+        "from": {
+          "commit_head": "staged",
+          "queued_tail": "queued",
+          "suggestion": "idle"
+        },
+        "toStatus": "tail_admitting",
+        "to": {
+          "commit_head": "staged",
+          "queued_tail": "queued",
+          "suggestion": "admitting"
+        }
+      },
+      {
+        "fromStatus": "tail_admitting",
+        "event": "attach_job",
+        "from": {
+          "commit_head": "staged",
+          "queued_tail": "queued",
+          "suggestion": "admitting"
+        },
+        "toStatus": "tail_job_queued",
+        "to": {
+          "commit_head": "staged",
+          "queued_tail": "queued",
+          "suggestion": "job_queued"
+        }
+      },
+      {
+        "fromStatus": "tail_job_queued",
+        "event": "reserve_head",
+        "from": {
+          "commit_head": "staged",
+          "queued_tail": "queued",
+          "suggestion": "job_queued"
+        },
+        "toStatus": "head_reserved",
+        "to": {
+          "commit_head": "commit_pending",
+          "queued_tail": "queued",
+          "suggestion": "job_queued"
+        }
+      },
+      {
+        "fromStatus": "head_reserved",
+        "event": "retire_head",
+        "from": {
+          "commit_head": "commit_pending",
+          "queued_tail": "queued",
+          "suggestion": "job_queued"
+        },
+        "toStatus": "head_retired",
+        "to": {
+          "commit_head": "committed",
+          "queued_tail": "queued",
+          "suggestion": "job_queued"
+        }
+      }
+    ],
+    "invariants": [
+      {
+        "id": "single_commit_head",
+        "quint": "SingleCommitHead",
+        "description": "Only the current head may be reserved for commit.",
+        "expression": "queuedTail != TailCommitPending"
+      },
+      {
+        "id": "suggestion_admission_independent",
+        "quint": "SuggestionAdmissionIndependent",
+        "description": "A tail suggestion admission or durable job remains live while the current head is reserved or retired.",
+        "expression": "(suggestion == SuggestionAdmitting or suggestion == SuggestionJobQueued) and (commitHead == HeadCommitPending or commitHead == HeadCommitted) implies queuedTail == TailQueuedValue"
+      }
+    ],
+    "traces": [
+      {
+        "name": "production_later_suggestion_does_not_block_current_commit",
+        "initialStatus": "ready",
+        "initial": {
+          "commit_head": "staged",
+          "queued_tail": "absent",
+          "suggestion": "idle"
+        },
+        "steps": [
+          {
+            "event": "enqueue_tail",
+            "wantStatus": "tail_queued",
+            "wantError": false,
+            "state": {
+              "commit_head": "staged",
+              "queued_tail": "queued",
+              "suggestion": "idle"
+            },
+            "effects": {
+              "active_entries": 2,
+              "commit_pending_entries": 0,
+              "start_claims": 0,
+              "queued_jobs": 0
+            }
+          },
+          {
+            "event": "admit_tail",
+            "wantStatus": "tail_admitting",
+            "wantError": false,
+            "state": {
+              "commit_head": "staged",
+              "queued_tail": "queued",
+              "suggestion": "admitting"
+            },
+            "effects": {
+              "active_entries": 2,
+              "commit_pending_entries": 0,
+              "start_claims": 1,
+              "queued_jobs": 0
+            }
+          },
+          {
+            "event": "attach_job",
+            "wantStatus": "tail_job_queued",
+            "wantError": false,
+            "state": {
+              "commit_head": "staged",
+              "queued_tail": "queued",
+              "suggestion": "job_queued"
+            },
+            "effects": {
+              "active_entries": 2,
+              "commit_pending_entries": 0,
+              "start_claims": 0,
+              "queued_jobs": 1
+            }
+          },
+          {
+            "event": "reserve_head",
+            "wantStatus": "head_reserved",
+            "wantError": false,
+            "state": {
+              "commit_head": "commit_pending",
+              "queued_tail": "queued",
+              "suggestion": "job_queued"
+            },
+            "effects": {
+              "active_entries": 2,
+              "commit_pending_entries": 1,
+              "start_claims": 0,
+              "queued_jobs": 1
+            }
+          },
+          {
+            "event": "retire_head",
+            "wantStatus": "head_retired",
+            "wantError": false,
+            "state": {
+              "commit_head": "committed",
+              "queued_tail": "queued",
+              "suggestion": "job_queued"
+            },
+            "effects": {
+              "active_entries": 1,
+              "commit_pending_entries": 0,
+              "start_claims": 0,
+              "queued_jobs": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

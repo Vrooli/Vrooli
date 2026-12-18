@@ -1,0 +1,32 @@
+.remote-desktop[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(100dvw, 100rem);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: var(--surface);
+  color: inherit;
+  border: none;
+  padding: 0;
+  margin: auto;
+}
+.remote-desktop header {
+  padding: max(0.5rem, env(safe-area-inset-top)) 1rem 0.5rem;
+}
+.remote-desktop iframe {
+  width: 100%;
+  flex: 1;
+  border: none;
+}
+.remote-desktop p {
+  padding: 1rem;
+}
+
+.computer-list {display:grid; border:1px solid var(--line);border-radius:20px;overflow:hidden;background:var(--surface)}
+.computer-list .menurow {margin:0;padding:16px;gap:14px;border:0;border-radius:0;width:100%;text-align:start}
+.computer-list .menurow + .menurow {border-top:1px solid var(--line)}
+.computer-icon {display:grid;place-items:center;width:44px;aspect-ratio:1;border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--accent);flex:none}
+.computer-list .grow {min-width:0;overflow-wrap:anywhere}
+.computer-card .device-body > .back-arrow { color:var(--muted); margin-inline:4px 6px }
+.computer-list .menurow:focus-visible {outline-offset:-3px}

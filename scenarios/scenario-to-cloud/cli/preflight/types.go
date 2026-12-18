@@ -1,20 +1,48 @@
 // Package preflight provides VPS preflight check commands for the CLI.
 package preflight
 
-// Response represents the response from preflight checks.
+import setup "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/setup"
+
+// Response represents the response from preflight checks. The field names
+// mirror the API's domain.PreflightResponse exactly; an earlier shape here
+// used `name`/`passed`, which no producer ever sent, so every check decoded
+// as an unnamed failure and the CLI could not tell pass from warn from fail.
 type Response struct {
-	OK        bool     `json:"ok"`
-	Checks    []Check  `json:"checks"`
-	Issues    []string `json:"issues,omitempty"`
-	Timestamp string   `json:"timestamp"`
+	OK        bool              `json:"ok"`
+	Checks    []Check           `json:"checks"`
+	Issues    []ValidationIssue `json:"issues,omitempty"`
+	Timestamp string            `json:"timestamp"`
 }
+
+// CheckStatus is a preflight check's outcome.
+type CheckStatus string
+
+const (
+	// CheckPass means the condition holds.
+	CheckPass CheckStatus = "pass"
+	// CheckWarn means the condition is imperfect but does not block a
+	// deployment. Warnings are printed and never change the exit code.
+	CheckWarn CheckStatus = "warn"
+	// CheckFail means the condition blocks a deployment.
+	CheckFail CheckStatus = "fail"
+)
 
 // Check represents a single preflight check result.
 type Check struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Passed  bool   `json:"passed"`
-	Message string `json:"message,omitempty"`
+	ID      string            `json:"id"`
+	Title   string            `json:"title"`
+	Status  CheckStatus       `json:"status"`
+	Details string            `json:"details,omitempty"`
+	Hint    string            `json:"hint,omitempty"`
+	Data    map[string]string `json:"data,omitempty"`
+}
+
+// ValidationIssue is one manifest problem reported alongside the checks.
+type ValidationIssue struct {
+	Path     string `json:"path"`
+	Message  string `json:"message"`
+	Hint     string `json:"hint,omitempty"`
+	Severity string `json:"severity"`
 }
 
 // FixResponse represents a generic response from fix operations.
@@ -26,25 +54,12 @@ type FixResponse struct {
 	Timestamp string   `json:"timestamp"`
 }
 
-// FixPortsRequest represents the request for fixing port conflicts.
-type FixPortsRequest struct {
-	Host              string   `json:"host"`
-	Port              int      `json:"port,omitempty"`
-	User              string   `json:"user,omitempty"`
-	KeyPath           string   `json:"key_path"`
-	Ports             []int    `json:"ports,omitempty"`               // Specific ports to fix, empty = all conflicting
-	PIDs              []int    `json:"pids,omitempty"`                // Optional explicit PIDs to stop
-	Services          []string `json:"services,omitempty"`            // Optional explicit services to stop
-	PreferServiceStop *bool    `json:"prefer_service_stop,omitempty"` // Prefer stopping owning systemd service first
-}
-
 // FixFirewallRequest represents the request for fixing firewall rules.
 type FixFirewallRequest struct {
-	Host    string `json:"host"`
-	Port    int    `json:"port,omitempty"`
-	User    string `json:"user,omitempty"`
-	KeyPath string `json:"key_path"`
-	Ports   []int  `json:"ports,omitempty"` // Specific ports to open
+	Host  string `json:"host"`
+	Port  int    `json:"port,omitempty"`
+	User  string `json:"user,omitempty"`
+	Ports []int  `json:"ports,omitempty"` // Specific ports to open
 }
 
 // FixFirewallResponse represents firewall rule update results.
@@ -61,7 +76,6 @@ type FixProcessesRequest struct {
 	Host       string `json:"host"`
 	Port       int    `json:"port,omitempty"`
 	User       string `json:"user,omitempty"`
-	KeyPath    string `json:"key_path"`
 	Workdir    string `json:"workdir"`
 	ScenarioID string `json:"scenario_id,omitempty"`
 }
@@ -75,67 +89,10 @@ type FixProcessesResponse struct {
 	Timestamp string `json:"timestamp"`
 }
 
-// DiskUsageResponse represents the response from disk usage query.
-type DiskUsageResponse struct {
-	OK          bool             `json:"ok"`
-	FreeSpace   string           `json:"free_space"`
-	FreeBytes   int64            `json:"free_bytes"`
-	TotalSpace  string           `json:"total_space"`
-	TotalBytes  int64            `json:"total_bytes"`
-	UsedPercent int              `json:"used_percent"`
-	LargestDirs []DiskUsageEntry `json:"largest_dirs,omitempty"`
-	Timestamp   string           `json:"timestamp"`
-}
-
-// DiskUsageEntry represents one directory usage row.
-type DiskUsageEntry struct {
-	Path  string `json:"path"`
-	Size  string `json:"size"`
-	Bytes int64  `json:"bytes"`
-}
-
-// DiskUsageRequest represents the request for disk usage.
-type DiskUsageRequest struct {
-	Host    string `json:"host"`
-	Port    int    `json:"port,omitempty"`
-	User    string `json:"user,omitempty"`
-	KeyPath string `json:"key_path"`
-}
-
-// DiskCleanupRequest represents the request for disk cleanup.
-type DiskCleanupRequest struct {
-	Host    string   `json:"host"`
-	Port    int      `json:"port,omitempty"`
-	User    string   `json:"user,omitempty"`
-	KeyPath string   `json:"key_path"`
-	Actions []string `json:"actions,omitempty"` // apt_clean, journal_vacuum, docker_prune, tmp_clean
-}
-
-// DiskCleanupResponse represents the response from disk cleanup.
-type DiskCleanupResponse struct {
-	OK            bool                `json:"ok"`
-	SpaceFreed    string              `json:"space_freed"`
-	SpaceFreedKB  int64               `json:"space_freed_kb"`
-	Message       string              `json:"message,omitempty"`
-	ActionsRun    []string            `json:"actions_run,omitempty"`
-	ActionsFailed []string            `json:"actions_failed,omitempty"`
-	ActionResults []DiskCleanupAction `json:"action_results,omitempty"`
-	Timestamp     string              `json:"timestamp"`
-}
-
-// DiskCleanupAction captures execution details for one cleanup action.
-type DiskCleanupAction struct {
-	Action   string `json:"action"`
-	OK       bool   `json:"ok"`
-	ExitCode int    `json:"exit_code"`
-	Summary  string `json:"summary,omitempty"`
-	Stderr   string `json:"stderr,omitempty"`
-	Hint     string `json:"hint,omitempty"`
-}
-
 // RequirementsResponse represents canonical VPS requirements from the API.
 type RequirementsResponse struct {
-	VPS struct {
+	Workloads []*setup.Workload `json:"workloads"`
+	VPS       struct {
 		OS struct {
 			RequiredID            string   `json:"required_id"`
 			RequiredFamily        string   `json:"required_family"`
@@ -161,4 +118,17 @@ type RequirementsResponse struct {
 			BootstrapFlow  string `json:"bootstrap_flow"`
 		} `json:"authentication"`
 	} `json:"vps"`
+}
+
+// CapacityReview carries the typed lease, approved host and worker settings.
+type CapacityReview struct {
+	Workload          *setup.Workload   `json:"workload"`
+	State             string            `json:"state"`
+	NextAction        string            `json:"next_action"`
+	LeaseEndsAt       string            `json:"lease_ends_at"`
+	AdmitBefore       string            `json:"admit_before"`
+	TargetSHA256      string            `json:"target_sha256"`
+	BindingSHA256     string            `json:"binding_sha256"`
+	ReviewedAt        string            `json:"reviewed_at"`
+	WorkerEnvironment map[string]string `json:"worker_environment"`
 }

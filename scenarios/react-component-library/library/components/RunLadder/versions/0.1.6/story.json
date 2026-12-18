@@ -1,0 +1,478 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "items": [
+          {
+            "name": "postgres",
+            "outcome": "succeeded"
+          },
+          {
+            "name": "web-console",
+            "outcome": "running"
+          },
+          {
+            "error": "Port 8020 is already in use.",
+            "name": "audio-tools",
+            "outcome": "failed"
+          }
+        ],
+        "phases": [
+          {
+            "durationMs": 4200,
+            "id": "resources",
+            "label": "Resources",
+            "state": "complete"
+          },
+          {
+            "detail": "3 of 5 started",
+            "id": "scenarios",
+            "label": "Scenarios",
+            "state": "active"
+          },
+          {
+            "id": "verify",
+            "label": "Verify",
+            "state": "pending"
+          }
+        ],
+        "resumeNote": "Resumed after reconnect",
+        "runId": "run-2026-10-30"
+      },
+      "expect": [
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-testid='run-ladder']",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "value": "run-2026-10-30"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='run-ladder'] [data-testid='run-items'] li",
+          "value": "3"
+        },
+        {
+          "kind": "text",
+          "value": "Port 8020 is already in use."
+        },
+        {
+          "kind": "text",
+          "value": "Resumed after reconnect"
+        }
+      ],
+      "id": "in-progress",
+      "name": "Run in progress",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "name": "postgres",
+            "outcome": "succeeded"
+          },
+          {
+            "name": "web-console",
+            "outcome": "running"
+          },
+          {
+            "error": "Port 8020 is already in use.",
+            "name": "audio-tools",
+            "outcome": "failed"
+          }
+        ],
+        "phases": [
+          {
+            "durationMs": 4200,
+            "id": "resources",
+            "label": "Resources",
+            "state": "complete"
+          },
+          {
+            "detail": "3 of 5 started",
+            "id": "scenarios",
+            "label": "Scenarios",
+            "state": "active"
+          },
+          {
+            "id": "verify",
+            "label": "Verify",
+            "state": "pending"
+          }
+        ],
+        "reconnecting": true,
+        "resumeNote": "Resumed after reconnect",
+        "runId": "run-2026-10-30"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Connection dropped. Retrying; current progress is preserved.",
+          "role": "status"
+        }
+      ],
+      "id": "reconnecting",
+      "name": "Connection dropped",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "name": "postgres",
+            "outcome": "succeeded"
+          },
+          {
+            "name": "audio-tools",
+            "outcome": "skipped"
+          }
+        ],
+        "phases": [
+          {
+            "id": "resources",
+            "label": "Resources",
+            "state": "complete"
+          },
+          {
+            "id": "verify",
+            "label": "Verify",
+            "state": "complete"
+          }
+        ],
+        "runId": "run-2026-10-31"
+      },
+      "expect": [
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-testid='run-ladder']",
+          "value": "false"
+        },
+        {
+          "kind": "text",
+          "value": "skipped"
+        }
+      ],
+      "id": "finished",
+      "name": "Run finished",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "error": "Port 8020 is already in use.",
+            "name": "audio-tools",
+            "outcome": "failed"
+          }
+        ],
+        "phases": [
+          {
+            "id": "resources",
+            "label": "Resources",
+            "state": "complete"
+          },
+          {
+            "detail": "audio-tools did not start",
+            "id": "scenarios",
+            "label": "Scenarios",
+            "state": "failed"
+          }
+        ],
+        "runId": "run-2026-10-32"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "audio-tools did not start"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-testid='run-ladder'] [data-rcl-progress-rung][data-state='failed']",
+          "value": "failed"
+        }
+      ],
+      "id": "failed-phase",
+      "name": "Failed phase",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "items": [],
+        "phases": []
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='run-ladder'] [data-rcl-progress-rung]",
+          "value": "0"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='run-ladder'] [data-testid='run-items'] li",
+          "value": "0"
+        },
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-testid='run-ladder']",
+          "value": "false"
+        }
+      ],
+      "id": "empty",
+      "name": "Nothing planned yet",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "name": "web-console",
+            "outcome": "running"
+          }
+        ],
+        "phases": [
+          {
+            "detail": "3 of 5 started",
+            "id": "scenarios",
+            "label": "Scenarios",
+            "state": "active"
+          }
+        ],
+        "runId": "run-1"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='run-ladder'] [data-rcl-progress-rung]",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='run-ladder'] [data-testid='run-items'] li",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "name": "One phase and one item",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "name": "scenario-1",
+            "outcome": "succeeded"
+          },
+          {
+            "name": "scenario-2",
+            "outcome": "succeeded"
+          },
+          {
+            "name": "scenario-3",
+            "outcome": "succeeded"
+          },
+          {
+            "name": "scenario-4",
+            "outcome": "succeeded"
+          },
+          {
+            "name": "scenario-5",
+            "outcome": "succeeded"
+          },
+          {
+            "name": "scenario-6",
+            "outcome": "pending"
+          },
+          {
+            "name": "scenario-7",
+            "outcome": "pending"
+          },
+          {
+            "name": "scenario-8",
+            "outcome": "pending"
+          },
+          {
+            "name": "scenario-9",
+            "outcome": "pending"
+          },
+          {
+            "name": "scenario-10",
+            "outcome": "pending"
+          },
+          {
+            "name": "scenario-11",
+            "outcome": "pending"
+          },
+          {
+            "name": "scenario-12",
+            "outcome": "pending"
+          }
+        ],
+        "phases": [
+          {
+            "id": "p1",
+            "label": "Phase 1",
+            "state": "complete"
+          },
+          {
+            "id": "p2",
+            "label": "Phase 2",
+            "state": "complete"
+          },
+          {
+            "id": "p3",
+            "label": "Phase 3",
+            "state": "complete"
+          },
+          {
+            "id": "p4",
+            "label": "Phase 4",
+            "state": "complete"
+          },
+          {
+            "id": "p5",
+            "label": "Phase 5",
+            "state": "complete"
+          },
+          {
+            "id": "p6",
+            "label": "Phase 6",
+            "state": "active"
+          },
+          {
+            "id": "p7",
+            "label": "Phase 7",
+            "state": "pending"
+          },
+          {
+            "id": "p8",
+            "label": "Phase 8",
+            "state": "pending"
+          },
+          {
+            "id": "p9",
+            "label": "Phase 9",
+            "state": "pending"
+          },
+          {
+            "id": "p10",
+            "label": "Phase 10",
+            "state": "pending"
+          },
+          {
+            "id": "p11",
+            "label": "Phase 11",
+            "state": "pending"
+          },
+          {
+            "id": "p12",
+            "label": "Phase 12",
+            "state": "pending"
+          }
+        ],
+        "runId": "run-12"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='run-ladder'] [data-rcl-progress-rung]",
+          "value": "8"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='run-ladder'] [data-testid='run-items'] li",
+          "value": "12"
+        },
+        {
+          "kind": "text",
+          "value": "scenario-12"
+        },
+        {
+          "kind": "text",
+          "value": "4 more phases are not shown."
+        },
+        {
+          "kind": "text",
+          "value": "Phase 9"
+        }
+      ],
+      "id": "many",
+      "name": "Twelve phases windowed to eight",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "error": "Port 8020 is already in use by phase label that keeps going across every workspace, scenario and deployment target in the run until it must wrap",
+            "name": "scenario-name-name-name-name-name-name-name-name-name-name-",
+            "outcome": "failed"
+          }
+        ],
+        "phases": [
+          {
+            "detail": "phase label that keeps going across every workspace, scenario and deployment target in the run until it must wrap",
+            "id": "long",
+            "label": "Verification-phase-unbroken-x",
+            "state": "active"
+          },
+          {
+            "id": "long2",
+            "label": "phase label that keeps going across every workspace, scenario and deployment target in the run until it must wrap",
+            "state": "pending"
+          }
+        ],
+        "resumeNote": "phase label that keeps going across every workspace, scenario and deployment target in the run until it must wrap",
+        "runId": "run-2026-10-30-2026-10-30-2026-10-30-2026-10-30-2026-10-30-2026-10-30-"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Verification-phase"
+        },
+        {
+          "kind": "text",
+          "value": "phase label that keeps going ac…"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='run-ladder'] [data-rcl-progress-rung]",
+          "value": "2"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='run-ladder']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long labels and errors wrap",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "RunLadder"
+}

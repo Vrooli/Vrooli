@@ -1,0 +1,261 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "notApplicable": {
+    "empty": "Transition only animates the boundary around whatever children it is given; with no children it is an empty element that paints nothing and exposes nothing to assert on."
+  },
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "A single motion grammar",
+        "duration": "quick",
+        "initial": false,
+        "keepMounted": false,
+        "kind": "fade",
+        "present": true
+      },
+      "description": "The default kind at rest: present, with the shared lifecycle.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "A single motion grammar"
+        },
+        {
+          "attribute": "data-transition-kind",
+          "kind": "attribute",
+          "selector": "[data-rcl-transition]",
+          "value": "fade"
+        },
+        {
+          "attribute": "data-presence-phase",
+          "kind": "attribute",
+          "selector": "[data-rcl-presence]",
+          "value": "entered"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Fade, settled",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "A single motion grammar",
+        "duration": "quick",
+        "initial": false,
+        "keepMounted": false,
+        "kind": "scale",
+        "present": true
+      },
+      "axis": "kind",
+      "covers": {
+        "kind": [
+          "scale"
+        ]
+      },
+      "description": "The scale kind at rest.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "A single motion grammar"
+        },
+        {
+          "attribute": "data-transition-kind",
+          "kind": "attribute",
+          "selector": "[data-rcl-transition]",
+          "value": "scale"
+        }
+      ],
+      "id": "kind-scale",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "scale kind",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "A single motion grammar",
+        "duration": "quick",
+        "initial": false,
+        "keepMounted": false,
+        "kind": "slide",
+        "present": true
+      },
+      "axis": "kind",
+      "covers": {
+        "kind": [
+          "slide"
+        ]
+      },
+      "description": "The slide kind at rest.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "A single motion grammar"
+        },
+        {
+          "attribute": "data-transition-kind",
+          "kind": "attribute",
+          "selector": "[data-rcl-transition]",
+          "value": "slide"
+        }
+      ],
+      "id": "kind-slide",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "slide kind",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "A single motion grammar",
+        "duration": "quick",
+        "initial": false,
+        "keepMounted": false,
+        "kind": "blur",
+        "present": true
+      },
+      "axis": "kind",
+      "covers": {
+        "kind": [
+          "blur"
+        ]
+      },
+      "description": "The blur kind at rest.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "A single motion grammar"
+        },
+        {
+          "attribute": "data-transition-kind",
+          "kind": "attribute",
+          "selector": "[data-rcl-transition]",
+          "value": "blur"
+        }
+      ],
+      "id": "kind-blur",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "blur kind",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "A single motion grammar",
+        "duration": "quick",
+        "initial": false,
+        "keepMounted": false,
+        "kind": "crossfade",
+        "present": true
+      },
+      "axis": "kind",
+      "covers": {
+        "kind": [
+          "crossfade"
+        ]
+      },
+      "description": "The crossfade kind at rest.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "A single motion grammar"
+        },
+        {
+          "attribute": "data-transition-kind",
+          "kind": "attribute",
+          "selector": "[data-rcl-transition]",
+          "value": "crossfade"
+        }
+      ],
+      "id": "kind-crossfade",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "crossfade kind",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "A single motion grammar",
+        "duration": "quick",
+        "initial": false,
+        "keepMounted": true,
+        "kind": "fade",
+        "present": false
+      },
+      "description": "With keepMounted an exited transition stays in the tree, hidden.",
+      "expect": [
+        {
+          "attribute": "data-presence-hidden",
+          "kind": "attribute",
+          "selector": "[data-rcl-presence]",
+          "value": "true"
+        }
+      ],
+      "id": "hidden",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Exited, kept mounted",
+      "reason": "An exited boundary is display: none by design; it keeps its place in the tree and paints nothing.",
+      "rendersNothing": true,
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "A deliberately long transition description that must wrap cleanly across several lines inside the boundary without widening it",
+        "duration": "quick",
+        "initial": false,
+        "keepMounted": false,
+        "kind": "fade",
+        "present": true
+      },
+      "description": "Long content wraps inside the boundary instead of widening it.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "must wrap cleanly"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-transition]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long content",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Transition"
+}

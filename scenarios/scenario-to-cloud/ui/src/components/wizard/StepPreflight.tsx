@@ -1,10 +1,13 @@
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 import { useCallback, useMemo, useState } from "react";
-import { Shield, Play, CheckCircle2, AlertTriangle, XCircle, Server, Globe, Key, Network, HardDrive, Cpu, Wifi, Loader2, Zap, Trash2, Info, ChevronDown, ChevronUp, Copy, Check, Package, Activity, Database, Square, X } from "lucide-react";
-import { Button } from "../ui/button";
-import { Alert } from "../ui/alert";
+import { Shield, Play, CheckCircle2, AlertTriangle, XCircle, Server, Globe, Key, Network, HardDrive, Cpu, Wifi, Loader2, Zap, ChevronDown, ChevronUp, Copy, Check, Package, Activity, Database, Square, X } from "lucide-react";
+import { Button } from "../ui/button-adapter";
+import { Alert } from "@vrooli/react-component-library/Alert/1";
 import type { useDeployment } from "../../hooks/useDeployment";
-import type { PreflightCheck, PreflightCheckStatus, DiskUsageResponse, DiskUsageEntry } from "../../lib/api";
-import { stopPortServices, getDiskUsage, runDiskCleanup, stopScenarioProcesses, openFirewallPorts } from "../../lib/api";
+import type { PreflightCheck, PreflightCheckStatus } from "../../lib/api";
+import { stopPortServices, stopScenarioProcesses, openFirewallPorts } from "../../lib/api";
 import { DEFAULT_VPS_WORKDIR } from "../../lib/constants";
 
 interface StepPreflightProps {
@@ -146,33 +149,33 @@ function getStatusColor(state: CheckState) {
   switch (state) {
     case "pass":
       return {
-        bg: "bg-emerald-500/20",
-        text: "text-emerald-400",
-        border: "border-emerald-500/30",
+        bg: "bg-[color:var(--color-success-emerald-500)]/20",
+        text: "text-[color:var(--color-success-emerald-400)]",
+        border: "border-[color:var(--color-success-emerald-500)]/30",
       };
     case "warn":
       return {
-        bg: "bg-amber-500/20",
-        text: "text-amber-400",
-        border: "border-amber-500/30",
+        bg: "bg-[color:var(--color-warning-amber-500)]/20",
+        text: "text-[color:var(--color-warning-amber-400)]",
+        border: "border-[color:var(--color-warning-amber-500)]/30",
       };
     case "fail":
       return {
-        bg: "bg-red-500/20",
-        text: "text-red-400",
-        border: "border-red-500/30",
+        bg: "bg-[color:var(--color-danger-red-500)]/20",
+        text: "text-[color:var(--color-danger-red-400)]",
+        border: "border-[color:var(--color-danger-red-500)]/30",
       };
     case "running":
       return {
-        bg: "bg-blue-500/20",
-        text: "text-blue-400",
-        border: "border-blue-500/30",
+        bg: "bg-[color:var(--color-primary-blue-500)]/20",
+        text: "text-[color:var(--color-primary-blue-400)]",
+        border: "border-[color:var(--color-primary-blue-500)]/30",
       };
     case "pending":
       return {
-        bg: "bg-slate-700",
-        text: "text-slate-400",
-        border: "border-slate-700",
+        bg: "bg-[color:var(--color-neutral-slate-700)]",
+        text: "text-[color:var(--color-neutral-slate-400)]",
+        border: "border-[color:var(--color-neutral-slate-700)]",
       };
   }
 }
@@ -235,11 +238,11 @@ interface ActionButtonProps {
 function ActionButton({ onClick, loading, icon: Icon, children, variant = "primary" }: ActionButtonProps) {
   const baseClasses = "inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors";
   const variantClasses = variant === "primary"
-    ? "bg-blue-600 hover:bg-blue-500 text-white"
-    : "bg-slate-700 hover:bg-slate-600 text-slate-200";
+    ? "bg-[color:var(--color-primary-blue-600)] hover:bg-[color:var(--color-primary-blue-500)] text-[color:var(--color-contrast-light)]"
+    : "bg-[color:var(--color-neutral-slate-700)] hover:bg-[color:var(--color-neutral-slate-600)] text-[color:var(--color-neutral-slate-200)]";
 
   return (
-    <button
+    <RclButton
       onClick={onClick}
       disabled={loading}
       className={`${baseClasses} ${variantClasses} disabled:opacity-50 disabled:cursor-not-allowed`}
@@ -250,7 +253,7 @@ function ActionButton({ onClick, loading, icon: Icon, children, variant = "prima
         <Icon className="h-3 w-3" />
       )}
       {children}
-    </button>
+    </RclButton>
   );
 }
 
@@ -280,15 +283,15 @@ function CopyButton({ text }: CopyButtonProps) {
   };
 
   return (
-    <button
+    <RclButton
       onClick={handleCopy}
-      className="inline-flex items-center gap-1 px-2 py-0.5 text-xs bg-slate-700 hover:bg-slate-600 rounded transition-colors"
+      className="inline-flex items-center gap-1 px-2 py-0.5 text-xs bg-[color:var(--color-neutral-slate-700)] hover:bg-[color:var(--color-neutral-slate-600)] rounded transition-colors"
       title="Copy to clipboard"
     >
       {copied ? (
         <>
-          <Check className="h-3 w-3 text-green-400" />
-          <span className="text-green-400">Copied!</span>
+          <Check className="h-3 w-3 text-[color:var(--color-success-green-400)]" />
+          <span className="text-[color:var(--color-success-green-400)]">Copied!</span>
         </>
       ) : (
         <>
@@ -296,111 +299,7 @@ function CopyButton({ text }: CopyButtonProps) {
           <span>Copy</span>
         </>
       )}
-    </button>
-  );
-}
-
-interface DiskUsageModalProps {
-  usage: DiskUsageResponse | null;
-  loading: boolean;
-  onClose: () => void;
-  onCleanup: (actions: string[]) => void;
-  cleanupLoading: boolean;
-}
-
-export function DiskUsageModal({ usage, loading, onClose, onCleanup, cleanupLoading }: DiskUsageModalProps) {
-  if (!usage && !loading) return null;
-
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={onClose}>
-      <div className="bg-slate-800 rounded-lg p-6 max-w-lg w-full mx-4 max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <h3 className="text-lg font-semibold text-slate-200 mb-4 flex items-center gap-2">
-          <HardDrive className="h-5 w-5" />
-          Disk Usage Details
-        </h3>
-
-        {loading ? (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-8 w-8 animate-spin text-blue-400" />
-          </div>
-        ) : usage ? (
-          <div className="space-y-4">
-            {/* Summary */}
-            <div className="grid grid-cols-3 gap-4">
-              <div className="bg-slate-700/50 rounded-lg p-3 text-center">
-                <div className="text-2xl font-bold text-slate-200">{usage.free_space}</div>
-                <div className="text-xs text-slate-400">Free</div>
-              </div>
-              <div className="bg-slate-700/50 rounded-lg p-3 text-center">
-                <div className="text-2xl font-bold text-slate-200">{usage.total_space}</div>
-                <div className="text-xs text-slate-400">Total</div>
-              </div>
-              <div className="bg-slate-700/50 rounded-lg p-3 text-center">
-                <div className="text-2xl font-bold text-slate-200">{usage.used_percent}%</div>
-                <div className="text-xs text-slate-400">Used</div>
-              </div>
-            </div>
-
-            {/* Largest directories */}
-            {usage.largest_dirs && usage.largest_dirs.length > 0 && (
-              <div>
-                <h4 className="text-sm font-medium text-slate-300 mb-2">Largest Directories</h4>
-                <div className="bg-slate-900/50 rounded-lg p-3 space-y-1">
-                  {usage.largest_dirs.map((dir: DiskUsageEntry, i: number) => (
-                    <div key={i} className="flex justify-between text-sm">
-                      <span className="text-slate-400 font-mono truncate">{dir.path}</span>
-                      <span className="text-slate-300 ml-2">{dir.size}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Cleanup actions */}
-            <div>
-              <h4 className="text-sm font-medium text-slate-300 mb-2">Quick Cleanup</h4>
-              <div className="flex flex-wrap gap-2">
-                <ActionButton
-                  onClick={() => onCleanup(["apt_clean"])}
-                  loading={cleanupLoading}
-                  icon={Trash2}
-                  variant="secondary"
-                >
-                  Clean apt cache
-                </ActionButton>
-                <ActionButton
-                  onClick={() => onCleanup(["journal_vacuum"])}
-                  loading={cleanupLoading}
-                  icon={Trash2}
-                  variant="secondary"
-                >
-                  Vacuum journals
-                </ActionButton>
-                <ActionButton
-                  onClick={() => onCleanup(["docker_prune"])}
-                  loading={cleanupLoading}
-                  icon={Trash2}
-                  variant="secondary"
-                >
-                  Prune Docker
-                </ActionButton>
-                <ActionButton
-                  onClick={() => onCleanup(["apt_clean", "journal_vacuum", "docker_prune", "tmp_clean"])}
-                  loading={cleanupLoading}
-                  icon={Zap}
-                >
-                  Run All
-                </ActionButton>
-              </div>
-            </div>
-          </div>
-        ) : null}
-
-        <div className="mt-6 flex justify-end">
-          <Button variant="ghost" onClick={onClose}>Close</Button>
-        </div>
-      </div>
-    </div>
+    </RclButton>
   );
 }
 
@@ -448,30 +347,30 @@ export function PortStopModal({
   const hasSelections = selectedServices || selectedPIDs;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={onClose}>
-      <div className="bg-slate-800 rounded-lg p-6 max-w-lg w-full mx-4 max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 bg-[color:var(--color-contrast-dark)]/50 flex items-center justify-center z-50" onClick={onClose}>
+      <div className="bg-[color:var(--color-neutral-slate-800)] rounded-lg p-6 max-w-lg w-full mx-4 max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold text-slate-200 flex items-center gap-2">
+          <h3 className="text-lg font-semibold text-[color:var(--color-neutral-slate-200)] flex items-center gap-2">
             <Network className="h-5 w-5" />
             Stop Services on Ports 80/443
           </h3>
-          <button
+          <RclButton
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-200"
+            className="text-[color:var(--color-neutral-slate-400)] hover:text-[color:var(--color-neutral-slate-200)]"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
-          </button>
+          </RclButton>
         </div>
 
         <div className="space-y-4">
-          <div className="text-xs text-slate-400">
+          <div className="text-xs text-[color:var(--color-neutral-slate-400)]">
             Ports 80/443 must be free for Caddy to complete Let's Encrypt HTTP-01 challenges.
           </div>
 
           <div>
-            <h4 className="text-sm font-medium text-slate-300 mb-2">Detected listeners</h4>
-            <div className="bg-slate-900/50 rounded-lg p-3 space-y-1 text-xs text-slate-300">
+            <h4 className="text-sm font-medium text-[color:var(--color-neutral-slate-300)] mb-2">Detected listeners</h4>
+            <div className="bg-[color:var(--color-neutral-slate-900)]/50 rounded-lg p-3 space-y-1 text-xs text-[color:var(--color-neutral-slate-300)]">
               {bindings.map((binding, index) => (
                 <div key={`${binding.port}-${binding.pid ?? index}`}>
                   {formatPortBinding(binding)}
@@ -481,31 +380,29 @@ export function PortStopModal({
           </div>
 
           <div>
-            <h4 className="text-sm font-medium text-slate-300 mb-2">Stop actions</h4>
+            <h4 className="text-sm font-medium text-[color:var(--color-neutral-slate-300)] mb-2">Stop actions</h4>
             {services.length === 0 && pidLabels.size === 0 ? (
-              <div className="text-xs text-slate-400">
+              <div className="text-xs text-[color:var(--color-neutral-slate-400)]">
                 No actionable service or PID data was detected. Re-run preflight with SSH access that can read process info, or stop the listener manually.
               </div>
             ) : (
-              <div className="space-y-2 text-xs text-slate-300">
+              <div className="space-y-2 text-xs text-[color:var(--color-neutral-slate-300)]">
                 {services.map((service) => (
                   <label key={service} className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
+                    <RclCheckbox
                       checked={selections.services[service] ?? false}
                       onChange={() => onToggleService(service)}
-                      className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-700 text-blue-500 focus:ring-blue-500"
+                      className="h-3.5 w-3.5 rounded border-[color:var(--color-neutral-slate-600)] bg-[color:var(--color-neutral-slate-700)] text-[color:var(--color-primary-blue-500)] focus:ring-[color:var(--color-primary-blue-500)]"
                     />
                     <span>Stop service {service}</span>
                   </label>
                 ))}
                 {Array.from(pidLabels.entries()).map(([pid, label]) => (
                   <label key={pid} className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
+                    <RclCheckbox
                       checked={selections.pids[pid] ?? false}
                       onChange={() => onTogglePID(pid)}
-                      className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-700 text-blue-500 focus:ring-blue-500"
+                      className="h-3.5 w-3.5 rounded border-[color:var(--color-neutral-slate-600)] bg-[color:var(--color-neutral-slate-700)] text-[color:var(--color-primary-blue-500)] focus:ring-[color:var(--color-primary-blue-500)]"
                     />
                     <span>{label}</span>
                   </label>
@@ -514,7 +411,7 @@ export function PortStopModal({
             )}
           </div>
 
-          <div className="text-xs text-slate-400">
+          <div className="text-xs text-[color:var(--color-neutral-slate-400)]">
             We try to stop systemd services first when possible, then fall back to terminating specific PIDs.
           </div>
         </div>
@@ -568,7 +465,6 @@ function CheckItem({
 
   // Determine if this check has actions available
   const hasPortsAction = id === "ports_80_443" && state === "fail" && portBindings.length > 0;
-  const hasDiskAction = id === "disk_free" && (state === "fail" || state === "warn");
   const hasFirewallAction = id === "firewall_inbound" && state === "fail";
   const hasDNSInstructions =
     (id === "dns_edge_apex" || id === "dns_edge_www" || id === "dns_do_origin") &&
@@ -583,7 +479,7 @@ function CheckItem({
   const actionsEnabled = context === "wizard" || context === "redeploy";
 
   return (
-    <li className={`p-3 rounded-lg bg-slate-800/50 border ${colors.border}`}>
+    <li className={`p-3 rounded-lg bg-[color:var(--color-neutral-slate-800)]/50 border ${colors.border}`}>
       <div className="flex items-center gap-4">
         <div className="flex-shrink-0">
           <div className={`w-8 h-8 rounded-full flex items-center justify-center ${colors.bg}`}>
@@ -591,16 +487,16 @@ function CheckItem({
           </div>
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-slate-200">{title}</p>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-sm font-medium text-[color:var(--color-neutral-slate-200)]">{title}</p>
+          <p className="text-xs text-[color:var(--color-neutral-slate-400)] mt-0.5">
             {details || description}
           </p>
           {id === "ports_80_443" && portBindings.length > 0 && state === "fail" && (
-            <div className="mt-2 text-xs text-slate-300">
-              <div className="font-medium text-slate-400">Detected listeners</div>
+            <div className="mt-2 text-xs text-[color:var(--color-neutral-slate-300)]">
+              <div className="font-medium text-[color:var(--color-neutral-slate-400)]">Detected listeners</div>
               <div className="mt-1 space-y-1">
                 {portBindings.map((binding, index) => (
-                  <div key={`${binding.port}-${binding.pid ?? index}`} className="text-slate-300">
+                  <div key={`${binding.port}-${binding.pid ?? index}`} className="text-[color:var(--color-neutral-slate-300)]">
                     {formatPortBinding(binding)}
                   </div>
                 ))}
@@ -617,16 +513,6 @@ function CheckItem({
               icon={Zap}
             >
               Review & Stop
-            </ActionButton>
-          )}
-          {actionsEnabled && hasDiskAction && onAction && (
-            <ActionButton
-              onClick={() => onAction("show_disk")}
-              loading={actionLoading}
-              icon={Info}
-              variant="secondary"
-            >
-              Details
             </ActionButton>
           )}
           {actionsEnabled && hasFirewallAction && onAction && (
@@ -660,7 +546,7 @@ function CheckItem({
           {StatusIcon ? (
             <StatusIcon className={`h-5 w-5 ${colors.text} ${state === "running" ? "animate-spin" : ""}`} />
           ) : (
-            <div className="w-5 h-5 rounded-full border-2 border-slate-600" />
+            <div className="w-5 h-5 rounded-full border-2 border-[color:var(--color-neutral-slate-600)]" />
           )}
         </div>
       </div>
@@ -669,18 +555,18 @@ function CheckItem({
       {hint && state !== "pass" && state !== "pending" && state !== "running" && (
         <div className="mt-2 ml-12">
           {isMultiLineHint ? (
-            <div className={`text-xs ${colors.text} bg-slate-900/50 rounded px-3 py-2`}>
-              <button
+            <div className={`text-xs ${colors.text} bg-[color:var(--color-neutral-slate-900)]/50 rounded px-3 py-2`}>
+              <RclButton
                 onClick={() => setExpanded(!expanded)}
                 className="flex items-center gap-1 font-medium hover:underline"
               >
                 {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                 {expanded ? "Hide instructions" : "Show instructions"}
-              </button>
+              </RclButton>
               {expanded && (
                 <div className="mt-2 space-y-2">
                   {hint.split("\n\n").map((section, i) => (
-                    <div key={i} className="text-slate-300">
+                    <div key={i} className="text-[color:var(--color-neutral-slate-300)]">
                       {section.split("\n").map((line, j) => {
                         // Check if line looks like a command
                         if (line.startsWith("- ") && line.includes(":")) {
@@ -688,7 +574,7 @@ function CheckItem({
                           return (
                             <div key={j} className="ml-2">
                               <span className="font-medium">{provider}:</span>
-                              <span className="text-slate-400">{rest.join(":")}</span>
+                              <span className="text-[color:var(--color-neutral-slate-400)]">{rest.join(":")}</span>
                             </div>
                           );
                         }
@@ -698,16 +584,23 @@ function CheckItem({
                   ))}
                   {hasDNSInstructions && data?.vps_ips && (
                     <div className="mt-2 flex items-center gap-2">
-                      <span className="text-slate-400">Target IP:</span>
-                      <code className="bg-slate-800 px-2 py-0.5 rounded text-slate-200">{data.vps_ips.split(",")[0]}</code>
-                      <CopyButton text={data.vps_ips.split(",")[0]} />
+                      <span className="text-[color:var(--color-neutral-slate-400)]">Target IP:</span>
+                      {(() => {
+                        const firstIP = data.vps_ips.split(",")[0];
+                        return firstIP ? (
+                          <>
+                            <code className="bg-[color:var(--color-neutral-slate-800)] px-2 py-0.5 rounded text-[color:var(--color-neutral-slate-200)]">{firstIP}</code>
+                            <CopyButton text={firstIP} />
+                          </>
+                        ) : null;
+                      })()}
                     </div>
                   )}
                 </div>
               )}
             </div>
           ) : (
-            <div className={`text-xs ${colors.text} bg-slate-900/50 rounded px-2 py-1`}>
+            <div className={`text-xs ${colors.text} bg-[color:var(--color-neutral-slate-900)]/50 rounded px-2 py-1`}>
               <span className="font-medium">Hint:</span> {hint}
             </div>
           )}
@@ -719,27 +612,22 @@ function CheckItem({
 
 type PreflightManifest = {
   scenario?: { id?: string };
-  target?: { vps?: { host?: string; port?: number; user?: string; key_path?: string; workdir?: string } };
+  target?: { vps?: { host?: string; port?: number; user?: string; workdir?: string } };
 };
 
 export interface UsePreflightActionsOptions {
   manifest: PreflightManifest | null;
-  sshKeyPath?: string | null;
   preflightChecks: PreflightCheck[] | null;
   onRecheck?: () => Promise<void> | void;
 }
 
 export function usePreflightActions({
   manifest,
-  sshKeyPath,
   preflightChecks,
   onRecheck,
 }: UsePreflightActionsOptions) {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [diskUsage, setDiskUsage] = useState<DiskUsageResponse | null>(null);
-  const [showDiskModal, setShowDiskModal] = useState(false);
-  const [cleanupLoading, setCleanupLoading] = useState(false);
   const [showPortModal, setShowPortModal] = useState(false);
   const [portSelections, setPortSelections] = useState<{ services: Record<string, boolean>; pids: Record<number, boolean> }>({
     services: {},
@@ -757,16 +645,15 @@ export function usePreflightActions({
       host: vps?.host || "",
       port: vps?.port || 22,
       user: vps?.user || "root",
-      key_path: vps?.key_path || sshKeyPath || "",
       workdir: vps?.workdir || DEFAULT_VPS_WORKDIR,
     };
-  }, [manifest, sshKeyPath]);
+  }, [manifest]);
 
   const handleAction = useCallback(async (checkId: string, action: string) => {
     setActionError(null);
     const sshConfig = getSSHConfig();
-    if (!sshConfig.host || !sshConfig.key_path) {
-      setActionError("Missing SSH configuration. Please configure VPS host and SSH key in the Manifest step.");
+    if (!sshConfig.host) {
+      setActionError("Missing target host. Configure the VPS host in the Manifest step.");
       return;
     }
 
@@ -783,7 +670,6 @@ export function usePreflightActions({
           host: sshConfig.host,
           port: sshConfig.port,
           user: sshConfig.user,
-          key_path: sshConfig.key_path,
           ports: [80, 443],
         });
         if (result.ok) {
@@ -793,24 +679,12 @@ export function usePreflightActions({
         }
         return;
       }
-      if (action === "show_disk") {
-        const usage = await getDiskUsage({
-          host: sshConfig.host,
-          port: sshConfig.port,
-          user: sshConfig.user,
-          key_path: sshConfig.key_path,
-        });
-        setDiskUsage(usage);
-        setShowDiskModal(true);
-        return;
-      }
       if (action === "stop_scenario" || action === "stop_all") {
         const scenarioId = action === "stop_scenario" ? manifest?.scenario?.id : undefined;
         const result = await stopScenarioProcesses({
           host: sshConfig.host,
           port: sshConfig.port,
           user: sshConfig.user,
-          key_path: sshConfig.key_path,
           workdir: sshConfig.workdir,
           scenario_id: scenarioId,
         });
@@ -830,8 +704,8 @@ export function usePreflightActions({
 
   const handlePortStop = useCallback(async () => {
     const sshConfig = getSSHConfig();
-    if (!sshConfig.host || !sshConfig.key_path) {
-      setActionError("Missing SSH configuration. Please configure VPS host and SSH key in the Manifest step.");
+    if (!sshConfig.host) {
+      setActionError("Missing target host. Configure the VPS host in the Manifest step.");
       return;
     }
 
@@ -853,7 +727,6 @@ export function usePreflightActions({
         host: sshConfig.host,
         port: sshConfig.port,
         user: sshConfig.user,
-        key_path: sshConfig.key_path,
         services,
         pids,
         prefer_service_stop: true,
@@ -892,42 +765,9 @@ export function usePreflightActions({
     }));
   }, []);
 
-  const handleCleanup = useCallback(async (actions: string[]) => {
-    const sshConfig = getSSHConfig();
-    if (!sshConfig.host || !sshConfig.key_path) return;
-
-    setCleanupLoading(true);
-    try {
-      await runDiskCleanup({
-        host: sshConfig.host,
-        port: sshConfig.port,
-        user: sshConfig.user,
-        key_path: sshConfig.key_path,
-        actions,
-      });
-      const usage = await getDiskUsage({
-        host: sshConfig.host,
-        port: sshConfig.port,
-        user: sshConfig.user,
-        key_path: sshConfig.key_path,
-      });
-      setDiskUsage(usage);
-      await onRecheck?.();
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      setActionError(`Cleanup failed: ${errorMessage}`);
-    } finally {
-      setCleanupLoading(false);
-    }
-  }, [getSSHConfig, onRecheck]);
-
   return {
     actionLoading,
     actionError,
-    diskUsage,
-    showDiskModal,
-    setShowDiskModal,
-    cleanupLoading,
     showPortModal,
     setShowPortModal,
     portSelections,
@@ -937,7 +777,6 @@ export function usePreflightActions({
     handlePortStop,
     togglePortService,
     togglePortPID,
-    handleCleanup,
   };
 }
 
@@ -958,7 +797,7 @@ export function PreflightChecksPanel({
 }: PreflightChecksPanelProps) {
   return (
     <div className="space-y-3">
-      <h4 className="text-sm font-medium text-slate-300">
+      <h4 className="text-sm font-medium text-[color:var(--color-neutral-slate-300)]">
         Preflight Checks ({checksToDisplay.length})
       </h4>
       <ul className="space-y-2">
@@ -992,7 +831,6 @@ export function StepPreflight({ deployment }: StepPreflightProps) {
     setPreflightOverride,
     runPreflight,
     parsedManifest,
-    sshKeyPath,
   } = deployment;
 
   // Get manifest from parsed result
@@ -1003,10 +841,6 @@ export function StepPreflight({ deployment }: StepPreflightProps) {
   const {
     actionLoading,
     actionError,
-    diskUsage,
-    showDiskModal,
-    setShowDiskModal,
-    cleanupLoading,
     showPortModal,
     setShowPortModal,
     portSelections,
@@ -1015,10 +849,8 @@ export function StepPreflight({ deployment }: StepPreflightProps) {
     handlePortStop,
     togglePortService,
     togglePortPID,
-    handleCleanup,
   } = usePreflightActions({
     manifest,
-    sshKeyPath,
     preflightChecks,
     onRecheck: runPreflight,
   });
@@ -1029,9 +861,9 @@ export function StepPreflight({ deployment }: StepPreflightProps) {
   return (
     <div className="space-y-6">
       {/* Info Banner */}
-      <Alert variant="info" title="VPS Preflight Checks">
+      <Alert tone="info" title="VPS Preflight Checks" descriptionAs="div" description={<>
         Before deployment, we verify your target server is properly configured and accessible.
-      </Alert>
+      </>} />
 
       {/* Run Preflight Button */}
       <div className="flex items-center gap-3">
@@ -1050,46 +882,46 @@ export function StepPreflight({ deployment }: StepPreflightProps) {
 
       {/* Error from API call itself */}
       {preflightError && (
-        <Alert variant="error" title="Preflight Failed">
+        <Alert tone="danger" title="Preflight Failed" descriptionAs="div" description={<>
           {preflightError}
-        </Alert>
+        </>} />
       )}
 
       {/* Error from action buttons (stop processes, etc.) */}
       {actionError && (
-        <Alert variant="error" title="Action Failed">
+        <Alert tone="danger" title="Action Failed" descriptionAs="div" description={<>
           {actionError}
-        </Alert>
+        </>} />
       )}
 
       {/* Success - all passed */}
       {preflightPassed === true && warnCount === 0 && !isRunningPreflight && (
-        <Alert variant="success" title="Preflight Passed">
+        <Alert tone="success" title="Preflight Passed" descriptionAs="div" description={<>
           <div className="flex items-center gap-2">
             <Shield className="h-4 w-4" />
             All checks passed. Your server is ready for deployment.
           </div>
-        </Alert>
+        </>} />
       )}
 
       {/* Partial Success - passed with warnings */}
       {preflightPassed === true && warnCount > 0 && !isRunningPreflight && (
-        <Alert variant="warning" title="Preflight Passed with Warnings">
+        <Alert tone="warning" title="Preflight Passed with Warnings" descriptionAs="div" description={<>
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4" />
             {warnCount} warning{warnCount !== 1 ? "s" : ""} detected. Review before proceeding.
           </div>
-        </Alert>
+        </>} />
       )}
 
       {/* Failed - has failures */}
       {preflightPassed === false && failCount > 0 && !isRunningPreflight && !preflightError && (
-        <Alert variant="error" title="Preflight Failed">
+        <Alert tone="danger" title="Preflight Failed" descriptionAs="div" description={<>
           <div className="flex items-center gap-2">
             <XCircle className="h-4 w-4" />
             {failCount} check{failCount !== 1 ? "s" : ""} failed. Address the issues below before deployment.
           </div>
-        </Alert>
+        </>} />
       )}
 
       {/* Preflight Checks List - Always visible */}
@@ -1102,36 +934,24 @@ export function StepPreflight({ deployment }: StepPreflightProps) {
 
       {/* Override checkbox - shown when preflight fails but checks have run */}
       {preflightPassed === false && preflightChecks !== null && !isRunningPreflight && (
-        <div className="mt-4 p-4 bg-slate-800/50 border border-amber-500/30 rounded-lg">
+        <div className="mt-4 p-4 bg-[color:var(--color-neutral-slate-800)]/50 border border-[color:var(--color-warning-amber-500)]/30 rounded-lg">
           <label className="flex items-start gap-3 cursor-pointer">
-            <input
-              type="checkbox"
+            <RclCheckbox
               checked={preflightOverride}
               onChange={(e) => setPreflightOverride(e.target.checked)}
-              className="mt-1 h-4 w-4 rounded border-slate-600 bg-slate-700 text-amber-500 focus:ring-amber-500"
+              className="mt-1 h-4 w-4 rounded border-[color:var(--color-neutral-slate-600)] bg-[color:var(--color-neutral-slate-700)] text-[color:var(--color-warning-amber-500)] focus:ring-[color:var(--color-warning-amber-500)]"
             />
             <div>
-              <span className="text-sm font-medium text-amber-400">
+              <span className="text-sm font-medium text-[color:var(--color-warning-amber-400)]">
                 Continue anyway despite failed checks
               </span>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-[color:var(--color-neutral-slate-400)] mt-1">
                 Some issues (like DNS not yet configured) can be resolved after deployment.
                 Check this box if you understand the risks and want to proceed.
               </p>
             </div>
           </label>
         </div>
-      )}
-
-      {/* Disk Usage Modal */}
-      {showDiskModal && (
-        <DiskUsageModal
-          usage={diskUsage}
-          loading={actionLoading === "disk_free:show_disk"}
-          onClose={() => setShowDiskModal(false)}
-          onCleanup={handleCleanup}
-          cleanupLoading={cleanupLoading}
-        />
       )}
 
       {/* Port Stop Modal */}

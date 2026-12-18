@@ -1,0 +1,260 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "message": "The service did not respond. Your local changes are safe.",
+        "title": "Sync could not finish"
+      },
+      "description": "The title and message name what broke, with no action offered.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Sync could not finish"
+        },
+        {
+          "kind": "text",
+          "value": "The service did not respond. Your local changes are safe."
+        },
+        {
+          "kind": "count",
+          "selector": "button",
+          "value": "0"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Failure with a message",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "message": "The service did not respond. Your local changes are safe.",
+        "title": "Sync could not finish"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Retryable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "With a retry callback the next action is one button.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "role",
+          "name": "Try again",
+          "role": "button"
+        }
+      ],
+      "id": "retryable",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Retryable failure",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "message": "",
+        "title": "Sync could not finish"
+      },
+      "description": "An empty message leaves the title and the alert in place.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Sync could not finish"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No message",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "correlationId": "run_9f3c1a77e4",
+        "detail": "node reach transport node=\"25c7e426-c76c-421a-8351-aaf964589802\" verb=\"vrooli-onboarding\"\nscenario proxy returned 502 Bad Gateway:\n  scenario method api/v2.operator-inputs is not in the governed catalog",
+        "message": "Its bridge agent is running an older catalog. Re-apply the profile to update it.",
+        "title": "This machine can't answer configuration questions yet"
+      },
+      "composition": {
+        "specimen": {
+          "export": "WithAction",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The sentence and the verbatim dump are for two different readers; the dump starts closed.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Re-apply the profile to update it."
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid='feedback.error-state-disclosure']"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-error-disclosure][open]",
+          "value": "0"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid='story-error-action']"
+        }
+      ],
+      "id": "detail-collapsed",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Cause present but collapsed",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "correlationId": "run_9f3c1a77e4",
+        "detail": "node reach transport node=\"25c7e426-c76c-421a-8351-aaf964589802\" verb=\"vrooli-onboarding\"\nscenario proxy returned 502 Bad Gateway:\n  scenario method api/v2.operator-inputs is not in the governed catalog",
+        "message": "Its bridge agent is running an older catalog. Re-apply the profile to update it.",
+        "title": "This machine can't answer configuration questions yet"
+      },
+      "composition": {
+        "specimen": {
+          "export": "WithAction",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A native details element: the dump is keyboard-reachable and findable once open.",
+      "expect": [
+        {
+          "attribute": "open",
+          "kind": "attribute",
+          "selector": "[data-rcl-error-disclosure]",
+          "value": ""
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid='feedback.error-state-trace']"
+        },
+        {
+          "kind": "text",
+          "value": "is not in the governed catalog"
+        },
+        {
+          "kind": "text",
+          "value": "run_9f3c1a77e4"
+        }
+      ],
+      "id": "detail-opened",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "selector": "[data-testid='feedback.error-state-disclosure'] summary"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Opening the disclosure reveals the cause",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "correlationId": "run_2b8d40c1aa",
+        "message": "The control plane did not answer. Nothing was changed.",
+        "title": "The fleet could not be read"
+      },
+      "description": "correlationId is worth showing even with nothing to collapse, and no disclosure appears for it alone.",
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-testid='feedback.error-state-correlation']"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='feedback.error-state-disclosure']",
+          "value": "0"
+        },
+        {
+          "kind": "text",
+          "value": "run_2b8d40c1aa"
+        }
+      ],
+      "id": "correlation-only",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Identifier with no dump behind it",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "message": "This deliberately long error explanation wraps across several lines while preserving the alert semantics and the title, and it never widens the surface that holds it.",
+        "title": "Sync could not finish"
+      },
+      "description": "A long message wraps and keeps the alert semantics.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "never widens the surface"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[role='alert']"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long message",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ErrorState"
+}

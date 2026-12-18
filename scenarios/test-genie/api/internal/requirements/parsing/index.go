@@ -245,9 +245,6 @@ func (idx *ModuleIndex) IsAncestor(ancestorID, descendantID string) bool {
 	visited := make(map[string]bool)
 
 	for {
-		if current == normalizedAncestor {
-			return true
-		}
 		if visited[current] {
 			return false // Cycle detected
 		}
@@ -256,6 +253,9 @@ func (idx *ModuleIndex) IsAncestor(ancestorID, descendantID string) bool {
 		parent, ok := idx.ParentIndex[current]
 		if !ok {
 			return false
+		}
+		if parent == normalizedAncestor {
+			return true
 		}
 		current = parent
 	}

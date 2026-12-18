@@ -1,0 +1,151 @@
+{
+  "variant": 1,
+  "role": "illustration",
+  "title": "Clear Notes at Work",
+  "subject": "a clean four-step message flow arranged left to right as four simple blank visual blocks: a situation scene, a magnifying glass detail, a question envelope, and a forward arrow path, connected in clear order on a tidy desk",
+  "style_id": "clean-workbook-diagram-illustration",
+  "style_name": "Clean Workbook Diagram Illustration",
+  "summary": "Clear instructional spot art and gentle diagrams with bold silhouettes, flat colour and open paper ground.",
+  "medium": "raster",
+  "aesthetic_refs": [
+    "poster-looks-tested-recipes#neo-swiss",
+    "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+    "surfaces-materials-finishes#surfaces-materials-finishes-square-dot-grid"
+  ],
+  "form": {
+    "palette": {
+      "option": "navy-marigold-paper",
+      "prompt": "deep navy ink, marigold accent and paper white",
+      "source": "set"
+    },
+    "composition": {
+      "option": "isolated-object",
+      "prompt": "one isolated object or small group centered on clean paper with generous margin",
+      "source": "set"
+    },
+    "surface": {
+      "option": "flat-print",
+      "prompt": "clean flat print shapes with very subtle paper grain",
+      "source": "set"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "set",
+    "composition": "set",
+    "surface": "set"
+  },
+  "prompt": "Interior educational illustration for a workbook about a clean four-step message flow arranged left to right as four simple blank visual blocks: a situation scene, a magnifying glass detail, a question envelope, and a forward arrow path, connected in clear order on a tidy desk. Clean instructional spot illustration and gentle diagram: bold simple silhouettes, two or three disciplined flat colours, generous white paper ground, crisp edges, friendly clarity and strong readability at small print size. deep navy ink, marigold accent and paper white one isolated object or small group centered on clean paper with generous margin clean flat print shapes with very subtle paper grain Show only the requested object or simple sequence; no letters, labels, numbers, arrows with text or watermark. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+  "negative": "cluttered scene, muddy shading, photorealistic texture, dark background, tiny illegible detail, text, labels, numbers, logo, watermark, signature, frame, border, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_illustration",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-illustration",
+      "--prompt",
+      "Interior educational illustration for a workbook about a clean four-step message flow arranged left to right as four simple blank visual blocks: a situation scene, a magnifying glass detail, a question envelope, and a forward arrow path, connected in clear order on a tidy desk. Clean instructional spot illustration and gentle diagram: bold simple silhouettes, two or three disciplined flat colours, generous white paper ground, crisp edges, friendly clarity and strong readability at small print size. deep navy ink, marigold accent and paper white one isolated object or small group centered on clean paper with generous margin clean flat print shapes with very subtle paper grain Show only the requested object or simple sequence; no letters, labels, numbers, arrows with text or watermark. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+      "--negative",
+      "cluttered scene, muddy shading, photorealistic texture, dark background, tiny illegible detail, text, labels, numbers, logo, watermark, signature, frame, border, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "--width",
+      "1536",
+      "--height",
+      "768",
+      "--seed",
+      "1977367112",
+      "--width-in",
+      "8.5",
+      "--height-in",
+      "11",
+      "--wait",
+      "--out",
+      "out/clean-workbook-diagram-illustration-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-illustration --prompt \"Interior educational illustration for a workbook about a clean four-step message flow arranged left to right as four simple blank visual blocks: a situation scene, a magnifying glass detail, a question envelope, and a forward arrow path, connected in clear order on a tidy desk. Clean instructional spot illustration and gentle diagram: bold simple silhouettes, two or three disciplined flat colours, generous white paper ground, crisp edges, friendly clarity and strong readability at small print size. deep navy ink, marigold accent and paper white one isolated object or small group centered on clean paper with generous margin clean flat print shapes with very subtle paper grain Show only the requested object or simple sequence; no letters, labels, numbers, arrows with text or watermark. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.\" --negative \"cluttered scene, muddy shading, photorealistic texture, dark background, tiny illegible detail, text, labels, numbers, logo, watermark, signature, frame, border, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 1536 --height 768 --seed 1977367112 --width-in 8.5 --height-in 11 --wait --out out/clean-workbook-diagram-illustration-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 1536,
+    "height_px": 768,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 8.5,
+      "height": 11
+    },
+    "placement": "page",
+    "live_type": "typeset text in the book layout, never inside the illustration"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "27df10b4f8d19356d7398665ef06ab52f80758e540c0221a7ff61768b1a914ec",
+    "negative_sha256": "b55ba0519135373425b5441395c5743d1343da7ff6a9f06aa823cb7cb58012f4",
+    "seed": 1977367112,
+    "aesthetic_refs": [
+      "poster-looks-tested-recipes#neo-swiss",
+      "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+      "surfaces-materials-finishes#surfaces-materials-finishes-square-dot-grid"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "1bit-ink-readability",
+    "quiet-zone-clear",
+    "no-lettering-in-art",
+    "small-size-clarity"
+  ],
+  "evidence": [
+    "book-interiors 06/workbook-art",
+    "book-interiors 07/art-share-floor",
+    "design-intelligence L14 print legibility"
+  ],
+  "defaults_why": "",
+  "kind": "illustration",
+  "group": "clear-notes",
+  "job_name": "clear-notes-lesson-flow",
+  "dest": "assets/illustrations/clear-notes/lesson-flow.jpg",
+  "print_box_in": {
+    "width": 7.2,
+    "height": 3.3
+  },
+  "upscale_scale": 4,
+  "book_type": "exercise-workbook",
+  "placement": "page",
+  "width_px": 1536,
+  "height_px": 768
+}

@@ -1,0 +1,36 @@
+{
+  "schema": "research-desk.interventions/v1",
+  "about": "Checklist intervention registry. This accepted contract is SUPERVISOR.md §3; map/08 §5.2 proposals are not part of this table yet.",
+  "buckets": [
+    "hollow_phase",
+    "failed_verification",
+    "two_window_stall",
+    "starved",
+    "attempts_exhausted_or_second_failure",
+    "overage",
+    "wrong_direction",
+    "growth_exceeded",
+    "churn_exceeded",
+    "busywork",
+    "drift",
+    "idle",
+    "nudge",
+    "audit_due"
+  ],
+  "rules": [
+    {"id":"G7", "priority":1, "scope":"effort", "bucket":"hollow_phase", "predicate":"every item in phase p is done or dropped and phase_gate[p] fails", "action":"Do not advance; turn the failing gate output into new gap items in that phase."},
+    {"id":"I4", "priority":2, "scope":"item", "bucket":"failed_verification", "predicate":"the item is claimed and its verification failed once", "action":"Return the submission to the same worker once with the failing proof output; a second failure goes to I3."},
+    {"id":"G2", "priority":3, "scope":"effort", "bucket":"two_window_stall", "predicate":"done_w is zero for two consecutive windows while claimed is positive", "action":"Apply I1 to every claimed item now; check that workers are actually alive."},
+    {"id":"G3", "priority":4, "scope":"effort", "bucket":"starved", "predicate":"ready is zero, claimed is zero, and unfinished is positive", "action":"No runnable work or active worker remains. Reorder or split prerequisites, or answer decisions within the manager's authority."},
+    {"id":"I3", "priority":5, "scope":"item", "bucket":"attempts_exhausted_or_second_failure", "predicate":"attempts is at least three or a second verification failed", "action":"No fourth identical relaunch. Diagnose once; then re-brief at a stronger model once, split, or turn it into a DECIDE item."},
+    {"id":"I2", "priority":6, "scope":"item", "bucket":"overage", "predicate":"age_h is greater than four times budget_h", "action":"Stop the worker, record what it learned under the item, release with attempt + 1; split first if size is L."},
+    {"id":"G6", "priority":7, "scope":"effort", "bucket":"wrong_direction", "predicate":"a debt metric that the current phase must reduce went up over two windows", "action":"Pause ADD items in the area. Dispatch REMOVE and MERGE items first; each return states its line delta."},
+    {"id":"G1", "priority":8, "scope":"effort", "bucket":"growth_exceeded", "predicate":"after phase zero, added_w is greater than max(discovery_floor, 0.5 times done_w) in both windows", "action":"Freeze. New items go to INBOX.md; triage each cycle and admit only items that serve a phase gate."},
+    {"id":"G4", "priority":9, "scope":"effort", "bucket":"churn_exceeded", "predicate":"reopened_w divided by max(done_w, 1) is greater than 0.3", "action":"Rewrite proofs of open items in the area as runnable commands; add a reviewer pass for that area."},
+    {"id":"G9", "priority":10, "scope":"effort", "bucket":"busywork", "predicate":"every item done in the last two windows is size S while an L item has been ready for two windows", "action":"Give the next free long-lived worker the oldest ready L item."},
+    {"id":"G5", "priority":11, "scope":"effort", "bucket":"drift", "predicate":"concentration is greater than 0.6 while a lower phase has ready items", "action":"Send the next dispatches to the lowest ready phase."},
+    {"id":"G8", "priority":12, "scope":"effort", "bucket":"idle", "predicate":"workers_live is less than cap and ready is positive", "action":"Dispatch ready items, lowest phase first, related items batched to one worker."},
+    {"id":"I1", "priority":13, "scope":"item", "bucket":"nudge", "predicate":"age_h is greater than twice budget_h with no progress note in the last budget", "action":"Ask the worker one question: submit now, split into 2–4 smaller items, or block on a named dependency or decision."},
+    {"id":"G10", "priority":14, "scope":"effort", "bucket":"audit_due", "predicate":"verified item count reaches a multiple of policy.audit_every not yet audited", "action":"An independent reviewer re-checks one random done item end to end. A failure applies G4 to its area."}
+  ]
+}

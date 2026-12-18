@@ -1,0 +1,265 @@
+.desktop-control-pane {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  color: var(--color-foreground);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  container-type: inline-size;
+}
+.desktop-control-pane[data-fullscreen] {
+  --color-background: #090f18;
+  --color-foreground: #e9f1fc;
+  --color-muted-foreground: #acbed7;
+  --color-surface: #101b2b;
+  --color-surface-raised: #1a2940;
+  --color-surface-muted: #101b2b;
+  --color-surface-sunken: #0a1220;
+  --color-border: #30435d;
+  --color-border-strong: #5d7595;
+  --color-primary: #22d3ee;
+  --color-accent: #22d3ee;
+  --color-primary-foreground: #071821;
+  --color-focus: #67e8f9;
+  --color-danger: #fca5a5;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(5rem, 1fr) auto;
+  width: 100%;
+  height: var(--wc-app-height, 100dvh);
+  max-height: none;
+  margin: 0;
+  padding: var(--wc-safe-top, env(safe-area-inset-top)) var(--wc-safe-right, env(safe-area-inset-right)) var(--wc-safe-bottom, env(safe-area-inset-bottom)) var(--wc-safe-left, env(safe-area-inset-left));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 0;
+  z-index: 100;
+  color-scheme: dark;
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
+.desktop-control-pane[data-fullscreen]::backdrop { background: #090f18; }
+.desktop-control-header {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  min-block-size: 3.25rem;
+  padding: .28rem .65rem;
+}
+.desktop-control-pane[data-fullscreen] .desktop-control-header {
+  grid-row: 1;
+  background: linear-gradient(#080d15, #111b2a);
+  border-bottom: 1px solid #26354a;
+}
+.desktop-control-target {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.desktop-control-target > svg { flex: none; color: var(--color-muted-foreground); }
+.desktop-control-target > div { min-width: 0; }
+.desktop-control-header > button, .desktop-control-header > span { flex-shrink: 0; }
+.desktop-control-target h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .95rem; font-weight: 675; }
+.desktop-control-meta, .desktop-control-status {
+  display: flex;
+  align-items: center;
+  column-gap: .5rem;
+  row-gap: 0;
+  flex-wrap: wrap;
+  min-width: 0;
+  font-size: .85rem;
+  font-weight: 650;
+}
+.desktop-control-meta { font-size: .75rem; }
+.desktop-control-meta:empty { display: none; }
+.desktop-control-detail { color: var(--color-muted-foreground); font-size: .72rem; font-weight: 500; white-space: nowrap; }
+.desktop-control-active { color: color-mix(in srgb, var(--color-success, #31c695) 58%, var(--color-foreground)); }
+.desktop-control-pane[data-fullscreen] .desktop-control-detail { color: #acbed7; }
+.desktop-control-pane[data-fullscreen] .desktop-control-active { color: #85e0be; }
+.desktop-control-status .desktop-control-end { margin-inline-start: auto; flex: none; }
+.desktop-control-pane :is(.desktop-control-end, .desktop-control-release)[data-rcl-button] {
+  padding-inline: .56rem;
+  color: color-mix(in srgb, var(--color-accent) 76%, var(--color-foreground));
+}
+.desktop-control-display select {
+  max-width: 8rem;
+  min-height: 44px;
+  border-radius: 14px;
+  padding-inline: .65rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-raised);
+  color: var(--color-foreground);
+}
+.desktop-control-options {
+  display: grid;
+  justify-items: start;
+  gap: .25rem;
+  padding: .5rem .75rem;
+  border-block: 1px solid var(--color-border);
+  background: var(--color-surface-raised);
+  font-size: .85rem;
+}
+.desktop-control-options details { padding-inline: .4rem; color: var(--color-muted-foreground); }
+.desktop-control-options summary { display: list-item; min-height: 2rem; cursor: pointer; }
+.desktop-control-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.desktop-control-screen {
+  aspect-ratio: 16 / 9;
+  min-width: 0;
+  min-height: 10rem;
+}
+.desktop-control-screen-full {
+  grid-row: 3;
+  height: 100%;
+  min-height: 5rem;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+.desktop-control-below {
+  display: grid;
+  gap: .52rem;
+  padding: .4rem .65rem .55rem;
+}
+.desktop-control-pane[data-fullscreen] .desktop-control-below {
+  grid-row: 4;
+  width: min(100%, 70rem);
+  justify-self: center;
+  min-width: 0;
+}
+.desktop-control-connecting {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #e9f1fc;
+  pointer-events: none;
+}
+.desktop-control-private {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  place-content: center;
+  gap: .6rem;
+  padding: 1rem;
+  text-align: center;
+  background: #090f18;
+  color: #c3d2e6;
+  font-size: .875rem;
+}
+.desktop-control-grip { justify-self: center; }
+.desktop-control-deck {
+  display: grid;
+  gap: .3rem;
+  min-width: 0;
+}
+.desktop-control-modes {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1fr;
+  align-items: center;
+  gap: .2rem;
+  min-width: 0;
+  padding: .16rem;
+  border: 1px solid var(--color-border);
+  border-radius: .85rem;
+}
+.desktop-control-modes > button[data-rcl-button] {
+  min-width: 0;
+  padding-inline: .24rem;
+  font-size: .74rem;
+}
+.desktop-control-modes > button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
+  background: color-mix(in srgb, var(--color-accent) 15%, var(--color-surface-raised));
+}
+.desktop-keyboard-toolbar { min-width: 0; }
+.desktop-keyboard-toolbar .toolbar-overflow-strip {
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+.desktop-control-footer, .desktop-control-notice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .35rem .75rem;
+  color: var(--color-muted-foreground);
+  font-size: .78rem;
+}
+.desktop-control-footer button { margin-inline-start: auto; }
+.desktop-control-notice { padding: .35rem .65rem; }
+
+.desktop-control-entry {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 1rem;
+  padding: clamp(1rem, 5vw, 2rem);
+  min-height: 10rem;
+  font-size: .875rem;
+}
+.desktop-control-error {
+  padding: .55rem .75rem;
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  color: var(--color-foreground);
+  font-size: .85rem;
+}
+.desktop-text-bridge {
+  display: grid;
+  gap: .2rem;
+  min-inline-size: 0;
+}
+.desktop-text-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: var(--rcl-group-pad, .75rem);
+  border: 0;
+  background: transparent;
+  color: var(--color-foreground);
+  font-size: 1rem;
+}
+.desktop-text-input:focus { outline: none; }
+.desktop-text-message { padding-inline: .5rem; color: var(--color-muted-foreground); font-size: .78rem; }
+@container (min-width: 52rem) {
+  .desktop-control-deck {
+    grid-template-columns: 13rem minmax(0, 1fr);
+    align-items: center;
+  }
+  .desktop-keyboard-toolbar { grid-column: 2; grid-row: 1; }
+  .desktop-text-bridge, .desktop-control-trackpad { grid-column: 1 / -1; }
+}
+/* The viewport already shrinks for the OS keyboard. Keep the composer and
+   remote keys in reach without spending a third row on pointer mode. */
+.desktop-control-pane[data-keyboard-open]:has(.desktop-text-input:focus) .desktop-control-deck {
+  grid-template-columns: minmax(0, 1fr);
+}
+.desktop-control-pane[data-keyboard-open]:has(.desktop-text-input:focus) .desktop-keyboard-toolbar {
+  grid-column: auto;
+  grid-row: auto;
+}
+.desktop-control-pane[data-keyboard-open]:has(.desktop-text-input:focus) :is(.desktop-control-modes, .desktop-control-trackpad) {
+  display: none;
+}
+@container (max-width: 25rem) {
+  .desktop-control-pane[data-keyboard-open] .desktop-control-meta .desktop-control-detail {
+    display: none;
+  }
+}
+@media (max-height: 460px) {
+  .desktop-control-pane[data-fullscreen] .desktop-control-below { gap: .25rem; padding-block: .25rem; }
+  .desktop-control-pane[data-fullscreen] .desktop-control-target > svg { display: none; }
+}

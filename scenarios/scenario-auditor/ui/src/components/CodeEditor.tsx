@@ -1,3 +1,4 @@
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
 import React, { useRef, useEffect } from 'react'
 import { Highlight, themes } from 'prism-react-renderer'
 
@@ -54,7 +55,7 @@ export function CodeEditor({ value, onChange, language = 'go', placeholder, clas
   return (
     <div className={`relative bg-gray-900 border border-gray-600 rounded-lg overflow-hidden ${className}`}>
       {/* Editable textarea - on top for input */}
-      <textarea
+      <RclTextarea
         ref={textareaRef}
         value={value}
         onChange={handleChange}

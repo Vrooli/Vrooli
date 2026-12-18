@@ -15,7 +15,7 @@ describe('WebSockets: Host and Child', () => {
   let ctx: TestContext
 
   beforeAll(async () => {
-    ctx = await setupTestEnvironment(2000)
+    ctx = await setupTestEnvironment()
   }, 60000)
 
   afterAll(async () => {

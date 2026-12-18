@@ -1,0 +1,94 @@
+{
+  "metadata": {
+    "name": "p1-reference-scale-api-budget",
+    "description": "Enforce the initial 500 ms p95 for warm Today reads and durable native task creation. Measures 50 same-origin requests per operation after warmup against the disposable reference-scale dataset. [REQ:PLAN-P1-011]",
+    "requirement": "OT-P1-011",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "surface": "performance-reference-scale-api",
+      "routed_isolation": "true",
+      "requires_confirmation": "true"
+    },
+    "execution_mode": "mutating"
+  },
+  "settings": {
+    "viewport_width": 390,
+    "viewport_height": 844
+  },
+  "nodes": [
+    {
+      "id": "open-planner",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "metadata": {
+          "label": "Open the Planner origin for the isolated fixture setup"
+        },
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "personal-planner",
+          "scenario_path": "/",
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
+        }
+      }
+    },
+    {
+      "id": "today-ready",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "metadata": {
+          "label": "Wait for the app shell before seeding"
+        },
+        "wait": {
+          "selector": "@selector/pages.today",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        }
+      }
+    },
+    {
+      "id": "seed-reference-scale",
+      "action": {
+        "type": "ACTION_TYPE_EVALUATE",
+        "metadata": {
+          "label": "Seed the fixed profile only in the active routed lease"
+        },
+        "evaluate": {
+          "expression": "(async () => {\n  const d = new Date();\n  const localDate = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;\n  const response = await fetch('/api/v1/dev/test-fixtures/performance/reference-scale-v1', {\n    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ local_date: localDate })\n  });\n  if (!response.ok) throw new Error(`reference fixture returned ${response.status}`);\n  const result = await response.json();\n  const expected = { work_items: 1000, calendar_events: 10000, allocations: 10000, manual_actuals: 10000, goals: 1 };\n  if (result.fixture !== 'p1-reference-scale-v1' || result.local_date !== localDate || !result.authored_fingerprint || !result.lease_id || JSON.stringify(result.counts) !== JSON.stringify(expected)) {\n    throw new Error(`unexpected fixed fixture receipt: ${JSON.stringify(result)}`);\n  }\n  return { fixture: result.fixture, local_date: result.local_date, counts: result.counts, fingerprint: result.authored_fingerprint, lease_id: result.lease_id };\n})()",
+          "store_result": "planner_reference_scale_fixture_receipt"
+        }
+      }
+    },
+    {
+      "id": "measure-warm-api",
+      "action": {
+        "type": "ACTION_TYPE_EVALUATE",
+        "metadata": {
+          "label": "Measure warm Today reads and native command acknowledgments against the 500 ms p95 budget"
+        },
+        "evaluate": {
+          "expression": "(async () => {\n  const date = new Date();\n  const localDate = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');\n  const rpc = async (service, method, message) => {\n    const start = performance.now();\n    const response = await fetch('/vrooli.personal_planner.v1.' + service + '/' + method, {\n      method: 'POST',\n      cache: 'no-store',\n      headers: { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1' },\n      body: JSON.stringify(message),\n    });\n    if (!response.ok) throw new Error(method + ' returned HTTP ' + response.status);\n    const body = await response.json();\n    return { body, elapsedMs: performance.now() - start };\n  };\n  const today = async () => {\n    const sample = await rpc('calendar.CalendarService', 'ListTodayAllocations', { localDate });\n    if (!sample.body.allocations?.some((allocation) => allocation.title?.startsWith('P1 Reference work'))) {\n      throw new Error('Today did not read the fixed reference dataset');\n    }\n    return sample.elapsedMs;\n  };\n  const runKey = 'perf-reference:' + crypto.getRandomValues(new Uint32Array(4)).join('-');\n  const ids = new Set();\n  const createTask = async (sampleNumber) => {\n    const title = 'Reference acknowledgment sample ' + sampleNumber;\n    const sample = await rpc('work.WorkService', 'CreateWorkItem', {\n      title, remainingMinutes: 15, idempotencyKey: runKey + ':' + sampleNumber,\n    });\n    const item = sample.body.workItem;\n    if (!item?.id || item.title !== title || ids.has(item.id)) {\n      throw new Error('Native task creation did not acknowledge a distinct durable task');\n    }\n    ids.add(item.id);\n    return sample.elapsedMs;\n  };\n  for (let warmup = 0; warmup < 5; warmup++) {\n    await today();\n    await createTask(warmup);\n  }\n  const collect = async (sample) => {\n    const timings = [];\n    for (let index = 5; index < 55; index++) timings.push(await sample(index));\n    timings.sort((a, b) => a - b);\n    const rounded = (value) => Math.round(value * 100) / 100;\n    return { count: timings.length, medianMs: rounded((timings[24] + timings[25]) / 2),\n      p95Ms: rounded(timings[47]), maxMs: rounded(timings[49]) };\n  };\n  const todayRead = await collect(today);\n  const nativeWrite = await collect(createTask);\n  if (todayRead.p95Ms >= 500 || nativeWrite.p95Ms >= 500) {\n    throw new Error('Warm latency budget failed: ' + JSON.stringify({ todayRead, nativeWrite }));\n  }\n  return { todayRead, nativeWrite, samplesPerOperation: 50, requestClock: 'same-origin fetch through the UI proxy, including decode',\n    budgetMs: 500, localDate };\n})()",
+          "store_result": "planner_reference_warm_api_budget"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-open-to-today",
+      "source": "open-planner",
+      "target": "today-ready"
+    },
+    {
+      "id": "edge-today-to-seed",
+      "source": "today-ready",
+      "target": "seed-reference-scale"
+    },
+    {
+      "id": "edge-seed-to-measure",
+      "source": "seed-reference-scale",
+      "target": "measure-warm-api"
+    }
+  ]
+}

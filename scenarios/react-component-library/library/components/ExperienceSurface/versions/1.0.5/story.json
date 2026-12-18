@@ -1,0 +1,425 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "as",
+      "reason": "Exercised the element option through a hand-built specimen; the as-div, as-main and as-aside stories now cover it from args.",
+      "replacedBy": "as-div"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "as": "section",
+        "children": "Results are ready",
+        "state": "ready",
+        "surfaceId": "results"
+      },
+      "description": "A ready surface exposes its identity and lifecycle state.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Results are ready"
+        },
+        {
+          "attribute": "data-experience-state",
+          "kind": "attribute",
+          "selector": "[data-experience-surface=\"results\"]",
+          "value": "ready"
+        },
+        {
+          "attribute": "data-experience-surface",
+          "kind": "attribute",
+          "selector": "[data-experience-surface=\"results\"]",
+          "value": "results"
+        }
+      ],
+      "id": "ready",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Ready",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "as": "section",
+        "children": "Loading results",
+        "state": "loading",
+        "statusMessage": "Loading results",
+        "surfaceId": "results"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "loading"
+        ]
+      },
+      "description": "A loading surface is busy and announces its status.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Loading results",
+          "role": "status"
+        },
+        {
+          "attribute": "data-experience-state",
+          "kind": "attribute",
+          "selector": "[data-experience-surface=\"results\"]",
+          "value": "loading"
+        },
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-experience-surface=\"results\"]",
+          "value": "true"
+        }
+      ],
+      "id": "loading",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Loading",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "as": "section",
+        "children": "No results",
+        "state": "empty",
+        "surfaceId": "results"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "empty"
+        ]
+      },
+      "description": "An empty surface exposes the empty state without an announcement.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No results"
+        },
+        {
+          "attribute": "data-experience-state",
+          "kind": "attribute",
+          "selector": "[data-experience-surface=\"results\"]",
+          "value": "empty"
+        },
+        {
+          "kind": "count",
+          "selector": "[role='status']",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Empty",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "as": "section",
+        "children": "Some results are unavailable",
+        "state": "partial",
+        "statusMessage": "Some results are unavailable",
+        "surfaceId": "results"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "partial"
+        ]
+      },
+      "description": "A partial surface announces that some content is missing.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Some results are unavailable",
+          "role": "status"
+        },
+        {
+          "attribute": "data-experience-state",
+          "kind": "attribute",
+          "selector": "[data-experience-surface=\"results\"]",
+          "value": "partial"
+        }
+      ],
+      "id": "partial",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Partial",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "as": "section",
+        "children": "Results could not load",
+        "state": "error",
+        "statusMessage": "Results could not load",
+        "surfaceId": "results"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "error"
+        ]
+      },
+      "description": "A failed surface announces the failure.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Results could not load",
+          "role": "status"
+        },
+        {
+          "attribute": "data-experience-state",
+          "kind": "attribute",
+          "selector": "[data-experience-surface=\"results\"]",
+          "value": "error"
+        }
+      ],
+      "id": "error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Error",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "as": "section",
+        "children": "Static guidance",
+        "state": "static",
+        "surfaceId": "guidance"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "static"
+        ]
+      },
+      "description": "A static surface is guidance that never changes state.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Static guidance"
+        },
+        {
+          "attribute": "data-experience-state",
+          "kind": "attribute",
+          "selector": "[data-experience-surface=\"guidance\"]",
+          "value": "static"
+        }
+      ],
+      "id": "static",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Static",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "as": "div",
+        "children": "Results are ready",
+        "state": "ready",
+        "surfaceId": "results"
+      },
+      "axis": "as",
+      "covers": {
+        "as": [
+          "div"
+        ]
+      },
+      "description": "The surface can render as a div.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Results are ready"
+        },
+        {
+          "kind": "count",
+          "selector": "div[data-experience-surface=\"results\"]",
+          "value": "1"
+        }
+      ],
+      "id": "as-div",
+      "inert": {
+        "reason": "The element option changes the landmark role only; a surface owns no layout or paint, so every element draws the same box as the default.",
+        "sameAs": "ready"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "As a div",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "as": "main",
+        "children": "Results are ready",
+        "state": "ready",
+        "surfaceId": "results"
+      },
+      "axis": "as",
+      "covers": {
+        "as": [
+          "main"
+        ]
+      },
+      "description": "The surface can render as the page's main landmark.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "main"
+        },
+        {
+          "kind": "count",
+          "selector": "main[data-experience-surface=\"results\"]",
+          "value": "1"
+        }
+      ],
+      "id": "as-main",
+      "inert": {
+        "reason": "The element option changes the landmark role only; a surface owns no layout or paint, so every element draws the same box as the default.",
+        "sameAs": "ready"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "As main",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "as": "aside",
+        "children": "Results are ready",
+        "state": "ready",
+        "surfaceId": "results"
+      },
+      "axis": "as",
+      "covers": {
+        "as": [
+          "aside"
+        ]
+      },
+      "description": "The surface can render as a complementary landmark.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "complementary"
+        },
+        {
+          "kind": "count",
+          "selector": "aside[data-experience-surface=\"results\"]",
+          "value": "1"
+        }
+      ],
+      "id": "as-aside",
+      "inert": {
+        "reason": "The element option changes the landmark role only; a surface owns no layout or paint, so every element draws the same box as the default.",
+        "sameAs": "ready"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "As aside",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "as": "section",
+        "children": "",
+        "state": "ready",
+        "surfaceId": "results"
+      },
+      "description": "A surface with nothing inside is an empty region with no height.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-experience-surface=\"results\"]",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-experience-surface=\"results\"] \u003e *",
+          "value": "0"
+        }
+      ],
+      "id": "no-children",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No children",
+      "reason": "The surface only wraps the content it is given; with no children it is an empty region with no painted content.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "as": "section",
+        "children": "Results for the regional operations review board could not load: record-0123456789abcdef0123456789abcdef",
+        "state": "error",
+        "statusMessage": "The results for record-0123456789abcdef0123456789abcdef could not be loaded because the regional operations service did not respond in time.",
+        "surfaceId": "results"
+      },
+      "description": "Long content and status wrap inside the surface.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-experience-surface=\"results\"]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long content and status",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ExperienceSurface"
+}

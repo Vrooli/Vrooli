@@ -1,0 +1,364 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "chat",
+    "title": "Chat",
+    "routes": [
+      "/chat"
+    ],
+    "purpose": "Continue a Portal conversation in a calm thread view with collapsible history, conversation settings and search, a message composer, and accessible route actions.",
+    "prd_refs": [
+      "OT-P0-005",
+      "OT-P0-006"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Keep the Portal conversation workspace mounted while navigating between Home, Chat and Apps."
+    },
+    {
+      "statement": "Present a centered message thread and composer, with conversation history and model/search controls available in disclosures."
+    },
+    {
+      "statement": "Expose explicit search and app navigation actions before the conversation workspace."
+    },
+    {
+      "statement": "When optional providers are unavailable, keep persisted history, search feedback and local chat controls usable."
+    },
+    {
+      "statement": "Keep direct Open and Expand routes available for owner UI failures, and expose an explicit retry that reloads the same validated preview target."
+    }
+  ],
+  "states": [
+    {
+      "id": "workspace-loading",
+      "description": "Portal is loading the actor's conversations and selected thread."
+    },
+    {
+      "id": "conversation-ready",
+      "description": "The selected conversation and composer are available; history and settings remain collapsible."
+    },
+    {
+      "id": "conversation-empty",
+      "description": "No messages exist for the selected or new conversation."
+    },
+    {
+      "id": "history-open",
+      "description": "The user opens the conversation list to select a thread or create an LLM or agent chat."
+    },
+    {
+      "id": "settings-open",
+      "description": "The user opens mode, model, passive search and ecosystem search controls."
+    },
+    {
+      "id": "provider-unavailable",
+      "description": "A provider action is unavailable; Portal retains the route, selected conversation and workspace."
+    },
+    {
+      "id": "search-focused",
+      "description": "A Chat route search request opens conversation settings and focuses the ecosystem search input."
+    },
+    {
+      "id": "application-attached",
+      "description": "An owner-resolved application is attached as a non-interactive preview with explicit viewer and direct-open actions."
+    },
+    {
+      "id": "application-preview-unavailable",
+      "description": "The owner preview cannot load; the conversation and explicit app navigation controls remain available."
+    },
+    {
+      "id": "mobile-navigation-open",
+      "description": "At viewport widths through 960px, the route disclosure is available before Chat content. The floating dock contains Home, Chat and Apps; Reports and Settings remain in the disclosure."
+    }
+  ],
+  "elements": [
+    {
+      "id": "chat-region",
+      "role": "region",
+      "name": "Chat"
+    },
+    {
+      "id": "mobile-navigation-menu",
+      "role": "button",
+      "name": "Open navigation"
+    },
+    {
+      "id": "mobile-navigation-panel",
+      "role": "navigation",
+      "name": "Desktop navigation"
+    },
+    {
+      "id": "history-disclosure",
+      "role": "button",
+      "name": "Conversation list"
+    },
+    {
+      "id": "settings-disclosure",
+      "role": "button",
+      "name": "Mode · Model · Search"
+    },
+    {
+      "id": "search-action",
+      "role": "button",
+      "name": "Search"
+    },
+    {
+      "id": "apps-action",
+      "role": "button",
+      "name": "Browse apps"
+    },
+    {
+      "id": "conversation-thread",
+      "role": "log",
+      "name": "Conversation messages"
+    },
+    {
+      "id": "composer",
+      "role": "textbox",
+      "name": "Message"
+    },
+    {
+      "id": "search-input",
+      "role": "textbox",
+      "name": "Draft"
+    },
+    {
+      "id": "application-widget",
+      "role": "region",
+      "name": "Owner application preview"
+    },
+    {
+      "id": "application-expand",
+      "role": "button",
+      "name": "Expand owner app"
+    },
+    {
+      "id": "application-open",
+      "role": "button",
+      "name": "Open owner app"
+    },
+    {
+      "id": "application-retry",
+      "role": "button",
+      "name": "Retry preview"
+    },
+    {
+      "id": "application-pin",
+      "role": "button",
+      "name": "Pin owner app"
+    },
+    {
+      "id": "message-edit",
+      "role": "button",
+      "name": "Edit message"
+    },
+    {
+      "id": "send-action",
+      "role": "button",
+      "name": "Send message"
+    }
+  ],
+  "claims": [
+    {
+      "id": "chat-workspace-present",
+      "type": "element-present",
+      "statement": "Chat presents the persistent Portal conversation workspace with a message thread and composer.",
+      "tier": "machine",
+      "elements": [
+        "chat-region",
+        "conversation-thread",
+        "composer"
+      ],
+      "states": [
+        "workspace-loading",
+        "conversation-ready",
+        "conversation-empty",
+        "provider-unavailable"
+      ]
+    },
+    {
+      "id": "chat-route-actions",
+      "type": "keyboard-reachable",
+      "statement": "Search and Apps actions are keyboard reachable on Chat.",
+      "tier": "machine",
+      "elements": [
+        "search-action",
+        "apps-action"
+      ],
+      "states": [
+        "conversation-ready",
+        "conversation-empty"
+      ]
+    },
+    {
+      "id": "mobile-shell-navigation",
+      "type": "keyboard-reachable",
+      "statement": "At viewport widths through 960px, keyboard users can open the route menu before traversing Chat content and activate Home, Chat, Apps, Reports or Settings while the Home/Chat/Apps floating dock remains available.",
+      "tier": "machine",
+      "elements": [
+        "mobile-navigation-menu",
+        "mobile-navigation-panel"
+      ],
+      "states": [
+        "mobile-navigation-open"
+      ]
+    },
+    {
+      "id": "history-disclosure-route",
+      "type": "element-present",
+      "statement": "Conversation history and create-chat controls remain available from the collapsed history disclosure.",
+      "tier": "machine",
+      "elements": [
+        "history-disclosure"
+      ],
+      "states": [
+        "conversation-ready",
+        "history-open"
+      ]
+    },
+    {
+      "id": "search-focus-binding",
+      "type": "element-present",
+      "statement": "The Search action opens conversation settings and focuses the ecosystem search input.",
+      "tier": "machine",
+      "elements": [
+        "search-input",
+        "search-action",
+        "settings-disclosure"
+      ],
+      "states": [
+        "settings-open",
+        "search-focused"
+      ]
+    },
+    {
+      "id": "application-widget-retains-chat",
+      "type": "element-present",
+      "statement": "An attached owner app uses the non-interactive preview component while the Portal conversation route remains mounted.",
+      "tier": "machine",
+      "elements": [
+        "application-widget",
+        "conversation-thread",
+        "composer"
+      ],
+      "states": [
+        "application-attached",
+        "application-preview-unavailable"
+      ]
+    },
+    {
+      "id": "application-widget-owner-actions",
+      "type": "keyboard-reachable",
+      "statement": "Expand routes to the interactive Portal owner viewer and Open reaches the resolved owner URL, while the thumbnail itself stays non-interactive.",
+      "tier": "machine",
+      "elements": [
+        "application-widget",
+        "application-expand",
+        "application-open"
+      ],
+      "states": [
+        "application-attached",
+        "application-preview-unavailable"
+      ]
+    },
+    {
+      "id": "mobile-message-edit-reachability",
+      "type": "keyboard-reachable",
+      "statement": "At 320px and 360px, a visible message Edit action remains above the fixed navigation dock and is keyboard reachable.",
+      "tier": "machine",
+      "elements": [
+        "message-edit"
+      ],
+      "states": [
+        "conversation-ready"
+      ]
+    },
+    {
+      "id": "application-widget-retry",
+      "type": "keyboard-reachable",
+      "statement": "The app preview retry reloads the same validated owner target while chat remains mounted; Open and Expand retain their direct owner routes.",
+      "tier": "machine",
+      "elements": [
+        "application-widget",
+        "application-retry",
+        "application-open",
+        "application-expand",
+        "composer"
+      ],
+      "states": [
+        "application-attached",
+        "application-preview-unavailable"
+      ]
+    },
+    {
+      "id": "chat-send-keyboard-reachability",
+      "type": "keyboard-reachable",
+      "statement": "The Send control can receive visible keyboard focus above the mobile navigation dock; a reachability probe does not activate it or submit a message.",
+      "tier": "manual",
+      "elements": [
+        "send-action"
+      ],
+      "states": [
+        "conversation-ready",
+        "conversation-empty"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "chat-region": {
+        "testid": "page-chat"
+      },
+      "mobile-navigation-menu": {
+        "testid": "layout-shell-menu"
+      },
+      "mobile-navigation-panel": {
+        "testid": "layout-shell-menu-panel"
+      },
+      "history-disclosure": {
+        "testid": "chat-sidebar"
+      },
+      "settings-disclosure": {
+        "testid": "chat-options-disclosure"
+      },
+      "search-action": {
+        "testid": "studio-chat-search-action"
+      },
+      "apps-action": {
+        "testid": "studio-chat-apps-action"
+      },
+      "conversation-thread": {
+        "testid": "chat-message-list"
+      },
+      "composer": {
+        "testid": "chat-composer-input"
+      },
+      "search-input": {
+        "testid": "search-omnibox-input"
+      },
+      "application-widget": {
+        "testid": "chat-application-widget"
+      },
+      "application-expand": {
+        "testid": "chat-application-widget-expand"
+      },
+      "application-open": {
+        "testid": "chat-application-widget-open"
+      },
+      "application-pin": {
+        "testid": "chat-application-widget-pin"
+      },
+      "message-edit": {
+        "testid": "chat-edit-button"
+      },
+      "application-retry": {
+        "testid": "chat-application-widget-retry"
+      },
+      "send-action": {
+        "testid": "chat-send-button"
+      }
+    }
+  }
+}

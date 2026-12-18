@@ -1,0 +1,353 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "description": "A new version is ready to install.",
+        "descriptionAs": "span",
+        "title": "Update available",
+        "tone": "info"
+      },
+      "description": "Persistent message content stays out of the live region; tone remains visible and named without colour.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-alert][role]",
+          "value": "0"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-alert][aria-live]",
+          "value": "0"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-alert]",
+          "value": "info"
+        },
+        {
+          "kind": "role",
+          "name": "Information",
+          "role": "img"
+        },
+        {
+          "kind": "text",
+          "value": "Update available"
+        },
+        {
+          "kind": "text",
+          "value": "A new version is ready to install."
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Information message",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "description": "A new version is ready to install.",
+        "descriptionAs": "span",
+        "title": "Workspace saved",
+        "tone": "success"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "success"
+        ]
+      },
+      "description": "A persistent success message does not interrupt or announce on page load.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-alert][aria-live]",
+          "value": "0"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-alert]",
+          "value": "success"
+        },
+        {
+          "kind": "role",
+          "name": "Success",
+          "role": "img"
+        }
+      ],
+      "id": "tone-success",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Success",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A new version is ready to install.",
+        "descriptionAs": "span",
+        "title": "Storage almost full",
+        "tone": "warning"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "warning"
+        ]
+      },
+      "description": "A persistent warning message does not interrupt or announce on page load.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-alert][aria-live]",
+          "value": "0"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-alert]",
+          "value": "warning"
+        },
+        {
+          "kind": "role",
+          "name": "Warning",
+          "role": "img"
+        }
+      ],
+      "id": "tone-warning",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Warning",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A new version is ready to install.",
+        "descriptionAs": "span",
+        "title": "Sync failed",
+        "tone": "danger"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "danger"
+        ]
+      },
+      "description": "A persistent error message waits for an explicit announcement choice.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-alert][role]",
+          "value": "0"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-alert]",
+          "value": "danger"
+        },
+        {
+          "kind": "role",
+          "name": "Error",
+          "role": "img"
+        }
+      ],
+      "id": "tone-danger",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Error",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "announce": "polite",
+        "description": "A background sync completed.",
+        "title": "Workspace saved",
+        "tone": "success"
+      },
+      "axis": "announce",
+      "covers": { "announce": ["polite"] },
+      "description": "A non-urgent update can be announced politely when it is inserted.",
+      "expect": [
+        { "kind": "role", "role": "status" },
+        { "attribute": "aria-live", "kind": "attribute", "selector": "[data-rcl-alert]", "value": "polite" },
+        { "attribute": "aria-atomic", "kind": "attribute", "selector": "[data-rcl-alert]", "value": "true" }
+      ],
+      "id": "announce-polite",
+      "interactions": [{ "kind": "settle" }],
+      "name": "Announce politely",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "announce": "assertive",
+        "description": "The service stopped unexpectedly.",
+        "title": "Service unavailable",
+        "tone": "danger"
+      },
+      "axis": "announce",
+      "covers": { "announce": ["assertive"] },
+      "description": "A newly inserted urgent update can interrupt with an assertive announcement.",
+      "expect": [
+        { "kind": "role", "role": "alert" },
+        { "attribute": "aria-live", "kind": "attribute", "selector": "[data-rcl-alert]", "value": "assertive" },
+        { "attribute": "aria-atomic", "kind": "attribute", "selector": "[data-rcl-alert]", "value": "true" }
+      ],
+      "id": "announce-assertive",
+      "interactions": [{ "kind": "settle" }],
+      "name": "Announce urgently",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A new version is ready to install.",
+        "descriptionAs": "div",
+        "title": "Update available",
+        "tone": "info"
+      },
+      "axis": "descriptionAs",
+      "covers": {
+        "descriptionAs": [
+          "div"
+        ]
+      },
+      "description": "A block-level description stays in normal page reading order without creating a live announcement.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "div[data-rcl-alert-description]",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "A new version is ready to install."
+        }
+      ],
+      "id": "description-div",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Block description",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A new version is ready to install.",
+        "descriptionAs": "span",
+        "dismissible": true,
+        "title": "Update available",
+        "tone": "info"
+      },
+      "description": "A dismiss control joins the message with a named button.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Dismiss message",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Update available"
+        }
+      ],
+      "id": "dismissible",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Dismissible",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "description": "",
+        "descriptionAs": "span",
+        "title": "Update available",
+        "tone": "info"
+      },
+      "description": "With no description the message is just its title and the description region is not rendered.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Update available"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-alert-description]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Title only",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "description": "This alert contains deliberately long copy so the message wraps while its tone, dismissal affordance, and readable boundary remain visible.",
+        "descriptionAs": "span",
+        "dismissible": true,
+        "title": "Update available",
+        "tone": "info"
+      },
+      "description": "A long description wraps inside the message and the dismiss control stays reachable.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "readable boundary remain visible"
+        },
+        {
+          "kind": "role",
+          "name": "Dismiss message",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-alert]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long description",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Alert"
+}

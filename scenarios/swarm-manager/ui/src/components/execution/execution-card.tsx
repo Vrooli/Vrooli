@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { ArrowUpRight, ChevronDown, ChevronUp, ExternalLink, Loader2, MessageSquare, RefreshCw } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { IdentityBadge } from "../ui/identity-badge";
 import { cn, formatRelativeTime, canFollowUpExecution, canRunPostRunChecks, resolvePostRunExecution } from "../../lib";
+import { buildAgentRunUrl } from "../../services/external-links";
 import {
   BACKLOG_KIND_LABELS,
   EXECUTION_STATUS_COLORS,
@@ -82,17 +83,17 @@ export function ExecutionCard({
           <span
             className={`inline-block h-2 w-2 rounded-full ${EXECUTION_STATUS_COLORS[item.status] ?? "bg-slate-500"}`}
           />
-          <span className="text-xs uppercase tracking-wider text-slate-400">
+          <span className="text-xs uppercase tracking-wider text-app-muted-foreground">
             {formatExecutionStatus(item.status)}
           </span>
         </div>
         <div className="flex items-center gap-1.5">
           {item.operation ? (
-            <span className="rounded bg-slate-700/60 px-1.5 py-0.5 text-[11px] text-slate-400">
+            <span className="rounded bg-slate-700/60 px-1.5 py-0.5 text-[11px] text-app-muted-foreground">
               {item.operation}
             </span>
           ) : null}
-          <span className="rounded bg-slate-700/50 px-1.5 py-0.5 text-[11px] text-slate-400">
+          <span className="rounded bg-slate-700/50 px-1.5 py-0.5 text-[11px] text-app-muted-foreground">
             {formatExecutionMode(item.mode)}
           </span>
         </div>
@@ -148,7 +149,7 @@ export function ExecutionCard({
       {hasReviewTrigger && (
         <Button
           size="sm"
-          variant="outline"
+          variant="ghost" data-swarm-outline="true"
           onClick={(e) => {
             e.stopPropagation();
             triggerReview?.();
@@ -182,7 +183,7 @@ export function ExecutionCard({
           {canCancel && (
             <Button
               size="sm"
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               disabled={isBusy}
               onClick={(event) => {
                 event.preventDefault();
@@ -198,7 +199,7 @@ export function ExecutionCard({
           {canRetry && (
             <Button
               size="sm"
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               disabled={isBusy}
               onClick={(event) => {
                 event.preventDefault();
@@ -214,7 +215,7 @@ export function ExecutionCard({
           {canFollowUp && (
             <Button
               size="sm"
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               onClick={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
@@ -233,12 +234,12 @@ export function ExecutionCard({
       <div className="flex flex-wrap items-center gap-2 border-t border-white/5 pt-2">
         {item.runId && agentManagerUiUrl ? (
           <a
-            href={`${agentManagerUiUrl}/runs/${item.runId}`}
+            href={buildAgentRunUrl(agentManagerUiUrl, item.runId) ?? "#"}
             target="_blank"
             rel="noopener noreferrer"
             onClick={(event) => event.stopPropagation()}
           >
-            <Button size="sm" variant="outline" className="border-slate-600/40 text-slate-400 hover:text-slate-200">
+            <Button size="sm" variant="ghost" data-swarm-outline="true" className="border-slate-600/40 text-app-muted-foreground hover:text-slate-200">
               <ExternalLink className="mr-1.5 h-3 w-3" />
               Run
             </Button>
@@ -246,8 +247,8 @@ export function ExecutionCard({
         ) : null}
         <Button
           size="sm"
-          variant="outline"
-          className="border-slate-600/40 text-slate-400 hover:text-slate-200"
+          variant="ghost" data-swarm-outline="true"
+          className="border-slate-600/40 text-app-muted-foreground hover:text-slate-200"
           onClick={() => onViewTrace(item.executionId)}
         >
           {traceLoading ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" /> : null}
@@ -267,7 +268,7 @@ export function ExecutionCard({
 
       {/* Collapsible ID details */}
       {showDetails && (
-        <div className="space-y-1 rounded-md bg-slate-800/50 px-2.5 py-2 font-mono text-[11px] text-slate-500">
+        <div className="space-y-1 rounded-md bg-app-surface-muted/50 px-2.5 py-2 font-mono text-[11px] text-slate-500">
           <p>exec {item.executionId}</p>
           {item.runId ? <p>run {item.runId}</p> : null}
           {item.taskId ? <p>task {item.taskId}</p> : null}

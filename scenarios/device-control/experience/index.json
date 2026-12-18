@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-index",
+  "schemaVersion": "1.0.0",
+  "contract": {
+    "kind": "scenario-experience",
+    "schema": "scenario-experience-spec/v1"
+  },
+  "scenario": "device-control",
+  "description": "Connect an authorized browser or device, control it in Live, then save and test a repeatable program.",
+  "pages": [
+    {
+      "id": "devices",
+      "path": "pages/devices.json",
+      "title": "Devices",
+      "status": "active"
+    },
+    {
+      "id": "live",
+      "path": "pages/live.json",
+      "title": "Live",
+      "status": "active"
+    },
+    {
+      "id": "library",
+      "path": "pages/library.json",
+      "title": "Library",
+      "status": "active"
+    },
+    {
+      "id": "runs",
+      "path": "pages/runs.json",
+      "title": "Runs",
+      "status": "active"
+    },
+    {
+      "id": "schedules",
+      "path": "pages/schedules.json",
+      "title": "Schedules",
+      "status": "active"
+    },
+    {
+      "id": "settings",
+      "path": "pages/settings.json",
+      "title": "Settings",
+      "status": "active"
+    }
+  ],
+  "journeys": [
+    {
+      "id": "record-repair-and-retest",
+      "path": "journeys/record-repair-and-retest.json",
+      "title": "Record, repair and retest a browser action",
+      "status": "active"
+    },
+    {
+      "id": "notice-and-stop-an-unexpected-session",
+      "path": "journeys/notice-and-stop-an-unexpected-session.json",
+      "title": "Review and stop an active session",
+      "status": "active"
+    }
+  ]
+}

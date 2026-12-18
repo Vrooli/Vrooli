@@ -1,0 +1,17 @@
+[data-rcl-spinner] {
+  box-sizing: border-box;
+  width: var(--icon-size-md);
+  height: var(--icon-size-md);
+  border: var(--border-strong) solid var(--color-border);
+  border-top-color: var(--color-primary);
+  border-radius: var(--radius-pill);
+  animation: rcl-spinner-spin var(--dur-slow) linear infinite;
+}
+
+@keyframes rcl-spinner-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-rcl-spinner] { animation-duration: calc(var(--dur-slow) * 4); }
+}

@@ -1,0 +1,104 @@
+name: Linux Math Research verification
+
+on:
+  push:
+    branches: [master]
+    paths: &math_research_inputs
+      - '.github/workflows/math-research.yml'
+      - '.vrooli/repo-contract.json'
+      - '.vrooli/resources/blueprints/mathlib.json'
+      - 'cmd/vrooli/**'
+      - 'go.mod'
+      - 'go.sum'
+      - 'internal/cli/resourcehandlers/**'
+      - 'internal/cliinstall/**'
+      - 'internal/hostreqkit/**'
+      - 'internal/resources/**'
+      - 'internal/tools/elan/**'
+      - 'internal/tools/go/**'
+      - 'packages/api-core/**'
+      - 'packages/binaryfetch/**'
+      - 'packages/cli-core/**'
+      - 'packages/cliresolve/**'
+      - 'packages/envkit-go/**'
+      - 'packages/platform-go/**'
+      - 'packages/proto/go.*'
+      - 'packages/proto/schemas/math-research/**'
+      - 'packages/proto/gen/.vrooli-proto-artifact.json'
+      - 'packages/proto/gen/go/math-research/**'
+      - 'packages/repo-contract-go/**'
+      - 'resources/mathlib/**'
+      - 'scenarios/math-research/**'
+      - 'scenarios/performance-health/.vrooli/test-genie.json'
+      - 'scenarios/test-genie/api/go.mod'
+      - 'scenarios/test-genie/api/go.sum'
+      - 'scenarios/test-genie/api/internal/orchestrator/**'
+      - 'scenarios/test-genie/schemas/test-genie-phase-descriptor.schema.json'
+      - 'scenarios/ui-health/.vrooli/test-genie.json'
+      - 'scenarios/workflow-health/.vrooli/test-genie.json'
+      - 'scripts/test-math-research-clean-host.sh'
+  pull_request:
+    branches: [master]
+    paths: *math_research_inputs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      GOFLAGS: -p=4
+      GOMAXPROCS: '4'
+      GOWORK: 'off'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Prepare Linux proof prerequisites and storage
+        run: |
+          # The hosted runner reserves 14 GB free. Remove unused runner SDKs
+          # to make room for the toolchain, Mathlib cache, and Go build.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift
+          sudo apt-get update
+          sudo apt-get install --yes bubblewrap zstd
+          df -h "$RUNNER_TEMP"
+
+      - name: Read pinned Go version
+        id: go-version
+        run: echo "value=$(jq -r '.version' internal/tools/go/tool.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Install pinned Go toolchain
+        uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: ${{ steps.go-version.outputs.value }}
+          cache: false
+
+      - name: Verify headless phase planning
+        working-directory: scenarios/test-genie/api
+        run: |
+          evidence_dir="$RUNNER_TEMP/math-research-evidence"
+          mkdir -p "$evidence_dir"
+          go test -count=1 -json ./internal/orchestrator \
+            -run '^TestSuiteOrchestratorPlansBrowserPhasesForUISurfaces$' | tee "$evidence_dir/phase-plan.jsonl"
+          jq -e -s 'any(.[]; .Action == "pass" and .Test == "TestSuiteOrchestratorPlansBrowserPhasesForUISurfaces")' \
+            "$evidence_dir/phase-plan.jsonl" >/dev/null
+
+      - name: Install a fresh Mathlib profile and replay proofs
+        run: scripts/test-math-research-clean-host.sh "$RUNNER_TEMP/math-research-evidence"
+
+      - name: Upload replay evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: math-research-linux-replay
+          path: ${{ runner.temp }}/math-research-evidence
+          if-no-files-found: warn
+          retention-days: 14

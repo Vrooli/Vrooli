@@ -1,0 +1,131 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "library",
+    "title": "Library",
+    "routes": [
+      "/library"
+    ],
+    "purpose": "Find an existing program, adapt a recording or build a draft. Review its destinations and validation before running it.",
+    "prd_refs": [
+      "OT-P0-005",
+      "OT-P1-008"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Make a draft editable without running it."
+    },
+    {
+      "statement": "Incomplete input, validation and approval each need their own feedback."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Saved programs and available sources.",
+      "setup": {
+        "route": "/library"
+      }
+    },
+    {
+      "id": "browser-draft",
+      "description": "Start a new, unsaved browser draft.",
+      "setup": {
+        "route": "/library",
+        "query": {
+          "new": "browser"
+        }
+      }
+    },
+    {
+      "id": "device-draft",
+      "description": "Start a new, unsaved device draft.",
+      "setup": {
+        "route": "/library",
+        "query": {
+          "new": "device"
+        }
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "library",
+      "name": "Library",
+      "description": "The Library route opens the program catalog.",
+      "role": "generic"
+    },
+    {
+      "id": "editor",
+      "name": "Program editor",
+      "description": "The empty browser draft opens in the editor.",
+      "role": "generic"
+    },
+    {
+      "id": "test",
+      "name": "Test program",
+      "description": "The Test program action leads to a review before dispatch.",
+      "role": "button"
+    },
+    {
+      "id": "review",
+      "name": "Program review",
+      "description": "Review lists destinations and the requirements for validation.",
+      "role": "generic"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "library": {
+        "testid": "page-library"
+      },
+      "editor": {
+        "testid": "program-editor"
+      },
+      "test": {
+        "testid": "program-review-test"
+      },
+      "review": {
+        "testid": "program-review"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "library-visible",
+      "type": "element-present",
+      "statement": "The Library route opens the program catalog.",
+      "elements": [
+        "library"
+      ],
+      "states": [
+        "default"
+      ],
+      "tier": "machine",
+      "rationale": "The program catalog is a primary destination."
+    },
+    {
+      "id": "editor-visible",
+      "type": "element-present",
+      "statement": "The empty browser draft opens in the editor.",
+      "elements": [
+        "editor"
+      ],
+      "states": [
+        "browser-draft"
+      ],
+      "tier": "machine",
+      "rationale": "An empty draft can be reached directly without creating a run."
+    },
+    {
+      "id": "review-safety",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Open a recording draft, resolve missing targets, save, then choose Test program. Validate the intended steps. Verify Run once stays disabled until approved and editing an input revokes the prior approval.",
+      "rationale": "Review protects the operator from executing a changed definition."
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "scenario": "knowledge-observatory",
+  "input_digest": "sha256:78b8658409166c04792dd3d525c89cd9013884699a9091b34c9b95f499ef87aa",
+  "input_files": [
+    "schemas/common/v1/maturity.proto",
+    "schemas/common/v1/validation_target.proto",
+    "schemas/knowledge-observatory/v1/api.proto",
+    "schemas/knowledge-observatory/v1/knowledge_base.proto",
+    "vendor/protovalidate/buf/validate/validate.proto"
+  ],
+  "toolchain": {
+    "buf": "1.37.0",
+    "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
+    "generator_digest": "sha256:219ac60ba6bd351984d966a611027b1358c836ac09f959ac9c37137ba960f50f",
+    "plugins": {
+      "protoc": "34.1",
+      "protoc-gen-connect-go": "v1.19.2",
+      "protoc-gen-es": "2.12.0",
+      "protoc-gen-go": "v1.36.11"
+    }
+  },
+  "outputs": {
+    "gen/go/knowledge-observatory/v1/api.pb.go": "sha256:60396d155ff08b6631f06da407fe00ab20106e1b88052b0b57ee9e144e8d4cb5",
+    "gen/go/knowledge-observatory/v1/knowledge_base.pb.go": "sha256:c568ffdc555bfee9c507de05d58f6d05b6346f271bb0ec17299bb8d608dde699",
+    "gen/go/knowledge-observatory/v1/knowledgeobservatoryv1connect/api.connect.go": "sha256:916cceec5745968966905443ffc4f263f3f29ac33c09b1a22cf8c39b6dc2e1e9",
+    "gen/go/knowledge-observatory/v1/knowledgeobservatoryv1connect/knowledge_base.connect.go": "sha256:0b6672cafa84f0f72f4b4612bec1d1f89d3c63a057365306b65921aa8c4dd224",
+    "gen/python/knowledge_observatory/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/knowledge_observatory/v1/api_pb2.py": "sha256:81528dab1a04a4794be86b955a00b210d7a75456ac74c917e71e3e52724bc3fc",
+    "gen/python/knowledge_observatory/v1/api_pb2.pyi": "sha256:1e7693709227c615b7525b7b2ea771db1c8f4953ea7ee2d3197145cf03f94dfb",
+    "gen/python/knowledge_observatory/v1/knowledge_base_pb2.py": "sha256:8d836e71e9f4889dab4f09c75faf1e95c41ce5cfcfadc380a2f82437d7186135",
+    "gen/python/knowledge_observatory/v1/knowledge_base_pb2.pyi": "sha256:9a6923e56cbf61f8b7f678510bae5e11eeec1f8bf49f8ab2f78a207516178f27",
+    "gen/python/knowledge_observatory/v1/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/typescript/knowledge-observatory/v1/api_pb.ts": "sha256:0aab9a461bceeeb511794d0a9b9b04aeb1c9ddaa79263ae0b0316f84099a6d56",
+    "gen/typescript/knowledge-observatory/v1/knowledge_base_pb.ts": "sha256:962819cd221451374cff73a40523a5a6e1c052e68f681135ab5cc0ec0e924b9e",
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331"
+  }
+}

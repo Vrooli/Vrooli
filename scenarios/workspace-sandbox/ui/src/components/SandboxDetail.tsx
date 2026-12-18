@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { Profiler, useState, useRef, useEffect } from "react";
 import {
   Box,
   Clock,
@@ -11,6 +11,7 @@ import {
   XCircle,
   Square,
   Play,
+  PauseCircle,
   Loader2,
   Copy,
   Check,
@@ -21,11 +22,13 @@ import {
   ChevronRight,
   Tag,
 } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "./ui/card";
-import { Badge } from "./ui/badge";
-import { Button } from "./ui/button";
+import { Card, CardHeader, CardTitle, CardContent } from "@vrooli/react-component-library/Card/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ScrollArea } from "./ui/scroll-area";
-import { DiffViewer, type HunkSelection } from "./DiffViewer";
+import { SandboxChanges } from "./SandboxChanges";
+import type { HunkSelection } from "../lib/sandboxPatch";
+import { onProfilerRender } from "../lib/profiler";
 import type { Sandbox, DiffResult, Status, ViewMode } from "../lib/api";
 import { formatBytes, formatRelativeTime } from "../lib/api";
 import { cn, truncatePath, formatOwner, sandboxDisplayName } from "../lib/utils";
@@ -56,52 +59,60 @@ interface SandboxDetailProps {
   // Review mode state (lifted to parent)
   isReviewMode: boolean;
   onReviewModeChange: (enabled: boolean) => void;
-  selectedFileIds: string[];
-  onSelectedFileIdsChange: (ids: string[]) => void;
   selectedHunks: HunkSelection[];
   onSelectedHunksChange: (hunks: HunkSelection[]) => void;
   // View mode props
   viewMode?: ViewMode;
   onViewModeChange?: (mode: ViewMode) => void;
-  /** When true, hide the DiffViewer section (used on mobile where diff has its own tab) */
+  /** When true, hide the SandboxChanges section (used on mobile where diff has its own tab) */
   hideDiffViewer?: boolean;
 }
 
-const STATUS_CONFIG: Record<Status, { icon: React.ReactNode; label: string; variant: Status }> = {
+const STATUS_CONFIG: Record<Status, { icon: React.ReactNode; label: string; tone: "neutral" | "info" | "success" | "warning" | "danger" }> = {
   creating: {
     icon: <Loader2 className="h-4 w-4 animate-spin" />,
     label: "Creating",
-    variant: "creating",
+    tone: "info",
   },
   active: {
     icon: <Play className="h-4 w-4" />,
     label: "Active",
-    variant: "active",
+    tone: "success",
   },
   stopped: {
     icon: <Square className="h-4 w-4" />,
     label: "Stopped",
-    variant: "stopped",
+    tone: "warning",
+  },
+  checkpointing: {
+    icon: <PauseCircle className="h-4 w-4" />,
+    label: "Checkpointing",
+    tone: "info",
+  },
+  checkpointed: {
+    icon: <PauseCircle className="h-4 w-4" />,
+    label: "Checkpointed",
+    tone: "info",
   },
   approved: {
     icon: <CheckCircle className="h-4 w-4" />,
     label: "Approved",
-    variant: "approved",
+    tone: "success",
   },
   rejected: {
     icon: <XCircle className="h-4 w-4" />,
     label: "Rejected",
-    variant: "rejected",
+    tone: "danger",
   },
   deleted: {
     icon: <Box className="h-4 w-4" />,
     label: "Deleted",
-    variant: "deleted",
+    tone: "neutral",
   },
   error: {
     icon: <AlertCircle className="h-4 w-4" />,
     label: "Error",
-    variant: "error",
+    tone: "danger",
   },
 };
 
@@ -176,7 +187,15 @@ function reservedPathValue(sandbox: Sandbox): { display: string; copyable: boole
   return { display: reserved.join(", "), copyable: true };
 }
 
-export function SandboxDetail({
+export function SandboxDetail(props: SandboxDetailProps) {
+  return (
+    <Profiler id="SandboxDetail" onRender={onProfilerRender}>
+      <SandboxDetailImpl {...props} />
+    </Profiler>
+  );
+}
+
+function SandboxDetailImpl({
   sandbox,
   diff,
   isDiffLoading,
@@ -198,8 +217,6 @@ export function SandboxDetail({
   isDiscarding: _isDiscarding,
   isReviewMode,
   onReviewModeChange,
-  selectedFileIds,
-  onSelectedFileIdsChange,
   selectedHunks,
   onSelectedHunksChange,
   viewMode,
@@ -229,7 +246,9 @@ export function SandboxDetail({
     localStorage.setItem("wsb.detailsCollapsed", String(isDetailsCollapsed));
   }, [isDetailsCollapsed]);
 
-  // Header resize state
+  // Header resize state. During a drag we write the height directly to the
+  // header element via RAF; React state and localStorage update only on
+  // mouseup. See docs/perf/2026-05-03-history-fileviewer-resize.md F1/F2/F8.
   const HEADER_MIN_HEIGHT = 200;
   const DIFF_MIN_HEIGHT = 200;
   const [headerHeight, setHeaderHeight] = useState(() => {
@@ -237,62 +256,73 @@ export function SandboxDetail({
     const stored = Number(localStorage.getItem("wsb.detailsHeight"));
     return Number.isFinite(stored) && stored > 0 ? stored : 400;
   });
-  const [isResizingHeader, setIsResizingHeader] = useState(false);
+  const headerHeightRef = useRef(headerHeight);
+  headerHeightRef.current = headerHeight;
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const headerResize = useRef<{ top: number; height: number } | null>(null);
+  const headerPaneRef = useRef<HTMLDivElement | null>(null);
+  const headerResize = useRef<
+    | { top: number; height: number; current: number }
+    | null
+  >(null);
 
-  // Header resize handler
   const handleHeaderResizeStart = (event: React.MouseEvent<HTMLDivElement>) => {
     event.preventDefault();
-    if (!containerRef.current) return;
+    if (!containerRef.current || !headerPaneRef.current) return;
 
     const rect = containerRef.current.getBoundingClientRect();
+    const startHeight = headerPaneRef.current.getBoundingClientRect().height;
     headerResize.current = {
       top: rect.top,
       height: rect.height,
+      current: startHeight,
     };
-    setIsResizingHeader(true);
-  };
 
-  // Header resize mouse events
-  useEffect(() => {
-    if (!isResizingHeader) return;
+    let rafId = 0;
+    let pendingHeight = startHeight;
 
-    const handleMove = (event: MouseEvent) => {
+    const applyHeight = () => {
+      rafId = 0;
+      if (!headerPaneRef.current || !headerResize.current) return;
+      headerPaneRef.current.style.height = `${pendingHeight}px`;
+      headerResize.current.current = pendingHeight;
+    };
+
+    const handleMove = (e: MouseEvent) => {
       if (!headerResize.current) return;
-      const nextHeight = event.clientY - headerResize.current.top;
+      const nextHeight = e.clientY - headerResize.current.top;
       const maxHeight = headerResize.current.height - DIFF_MIN_HEIGHT;
-      const clampedHeight = Math.max(HEADER_MIN_HEIGHT, Math.min(maxHeight, nextHeight));
-      setHeaderHeight(clampedHeight);
+      pendingHeight = Math.max(HEADER_MIN_HEIGHT, Math.min(maxHeight, nextHeight));
+      if (rafId === 0) rafId = requestAnimationFrame(applyHeight);
     };
 
     const handleUp = () => {
-      setIsResizingHeader(false);
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        applyHeight();
+      }
+      const settled = headerResize.current?.current ?? startHeight;
       headerResize.current = null;
+      window.removeEventListener("mousemove", handleMove);
+      window.removeEventListener("mouseup", handleUp);
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
+      setHeaderHeight(settled);
+      try {
+        localStorage.setItem("wsb.detailsHeight", String(settled));
+      } catch {
+        // see App.tsx — silently skip persistence if localStorage is unusable
+      }
     };
 
     document.body.style.cursor = "row-resize";
     document.body.style.userSelect = "none";
     window.addEventListener("mousemove", handleMove);
     window.addEventListener("mouseup", handleUp);
+  };
 
-    return () => {
-      window.removeEventListener("mousemove", handleMove);
-      window.removeEventListener("mouseup", handleUp);
-      document.body.style.cursor = "";
-      document.body.style.userSelect = "";
-    };
-  }, [isResizingHeader]);
-
-  // Persist header height to localStorage
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    localStorage.setItem("wsb.detailsHeight", String(headerHeight));
-  }, [headerHeight]);
-
-  // Constrain header height when container shrinks
+  // Constrain header height when container shrinks. Observer attaches once;
+  // latest height is read via ref so we don't tear down/rebuild on each drag
+  // step (F8).
   useEffect(() => {
     if (!containerRef.current || typeof ResizeObserver === "undefined") return;
 
@@ -300,7 +330,7 @@ export function SandboxDetail({
       if (!containerRef.current) return;
       const height = containerRef.current.clientHeight;
       const maxHeader = Math.max(HEADER_MIN_HEIGHT, height - DIFF_MIN_HEIGHT);
-      if (headerHeight > maxHeader) {
+      if (headerHeightRef.current > maxHeader) {
         setHeaderHeight(maxHeader);
       }
     };
@@ -309,7 +339,7 @@ export function SandboxDetail({
     const observer = new ResizeObserver(clamp);
     observer.observe(containerRef.current);
     return () => observer.disconnect();
-  }, [headerHeight]);
+  }, []);
 
   // Empty state
   if (!sandbox) {
@@ -329,7 +359,7 @@ export function SandboxDetail({
 
   const statusConfig = STATUS_CONFIG[sandbox.status];
   const canStop = sandbox.status === "active";
-  const canStart = sandbox.status === "stopped";
+  const canStart = sandbox.status === "stopped" || sandbox.status === "checkpointed";
   const canApproveReject = sandbox.status === "active" || sandbox.status === "stopped";
   // When noLock is true, acceptance rules don't apply - show simplified "Approve All" button
   const isNoLock = sandbox.noLock === true;
@@ -344,6 +374,7 @@ export function SandboxDetail({
     <div className="h-full flex flex-col" data-testid={SELECTORS.detailPanel} ref={containerRef}>
       {/* Details Panel */}
       <div
+        ref={headerPaneRef}
         className={hideDiffViewer ? "flex-1 min-h-0" : "flex-shrink-0"}
         style={hideDiffViewer || isDetailsCollapsed ? undefined : { height: headerHeight }}
       >
@@ -363,7 +394,7 @@ export function SandboxDetail({
               Details
             </CardTitle>
             <div className="flex items-center gap-2">
-              <Badge variant={statusConfig.variant}>
+              <Badge tone={statusConfig.tone}>
                 <span className="flex items-center gap-1.5">
                   {statusConfig.icon}
                   {statusConfig.label}
@@ -464,7 +495,7 @@ export function SandboxDetail({
                   <MetadataRow
                     icon={<Server className="h-3.5 w-3.5" />}
                     label="Driver"
-                    value={`${sandbox.driver} v${sandbox.driverVersion}`}
+                    value={`${sandbox.driverId} v${sandbox.driverVersion}`}
                   />
                   {sandbox.mergedDir && sandbox.status === "active" && (
                     <MetadataRow
@@ -520,11 +551,11 @@ export function SandboxDetail({
               {canStop && (
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="xs"
                   onClick={onStop}
                   disabled={isStopping}
                   data-testid={SELECTORS.stopButton}
-                >
+                 shape="square">
                   {isStopping ? (
                     <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
                   ) : (
@@ -537,27 +568,27 @@ export function SandboxDetail({
               {canStart && (
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="xs"
                   onClick={onStart}
                   disabled={isStarting}
                   data-testid={SELECTORS.startButton}
-                >
+                 shape="square">
                   {isStarting ? (
                     <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
                   ) : (
                     <Play className="h-3.5 w-3.5 mr-1.5" />
                   )}
-                  Start
+                  {sandbox.status === "checkpointed" ? "Resume" : "Start"}
                 </Button>
               )}
 
               {sandbox.status === "active" && onLaunchAgent && (
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="xs"
                   onClick={onLaunchAgent}
                   data-testid={SELECTORS.launchAgentButton}
-                >
+                 shape="square">
                   <Terminal className="h-3.5 w-3.5 mr-1.5" />
                   Launch Agent
                 </Button>
@@ -573,18 +604,17 @@ export function SandboxDetail({
               {!hideDiffViewer && canApproveReject && onApproveSelected && (
                 <Button
                   variant={isReviewMode ? "default" : "outline"}
-                  size="sm"
+                  size="xs"
                   onClick={() => {
                     const newMode = !isReviewMode;
                     onReviewModeChange(newMode);
                     if (!newMode) {
                       // Clear selections when exiting review mode
-                      onSelectedFileIdsChange([]);
                       onSelectedHunksChange([]);
                     }
                   }}
                   data-testid="selection-mode-toggle"
-                >
+                 shape="square">
                   <MousePointerClick className="h-3.5 w-3.5 mr-1.5" />
                   {isReviewMode ? "Exit Review" : "Review"}
                 </Button>
@@ -594,7 +624,7 @@ export function SandboxDetail({
               {!hideDiffViewer && canApproveReject && isReviewMode && hasSelection && onApproveSelected && (
                 <Button
                   variant="success"
-                  size="sm"
+                  size="xs"
                   onClick={() => {
                     onApproveSelected({
                       hunkRanges: selectedHunks.map((h) => ({
@@ -604,12 +634,11 @@ export function SandboxDetail({
                       })),
                     });
                     // Clear selections after approval
-                    onSelectedFileIdsChange([]);
                     onSelectedHunksChange([]);
                   }}
                   disabled={isApproving}
                   data-testid="approve-selected-button"
-                >
+                 shape="square">
                   {isApproving ? (
                     <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
                   ) : (
@@ -628,14 +657,14 @@ export function SandboxDetail({
                         <span className="text-xs text-slate-400 mr-1">Approve all changes?</span>
                         <Button
                           variant="success"
-                          size="sm"
+                          size="xs"
                           onClick={() => {
                             (onOverrideAcceptance || onApprove)();
                             setShowApproveAllConfirm(false);
                           }}
                           disabled={isApproving}
                           data-testid={SELECTORS.confirmApprove}
-                        >
+                         shape="square">
                           {isApproving ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           ) : (
@@ -644,21 +673,21 @@ export function SandboxDetail({
                         </Button>
                         <Button
                           variant="ghost"
-                          size="sm"
+                          size="xs"
                           onClick={() => setShowApproveAllConfirm(false)}
                           data-testid={SELECTORS.cancelAction}
-                        >
+                         shape="square">
                           No
                         </Button>
                       </div>
                     ) : (
                       <Button
                         variant="success"
-                        size="sm"
+                        size="xs"
                         onClick={() => setShowApproveAllConfirm(true)}
                         disabled={isApproving}
                         data-testid={SELECTORS.approveButton}
-                      >
+                       shape="square">
                         <CheckCircle className="h-3.5 w-3.5 mr-1.5" />
                         Approve All
                       </Button>
@@ -671,14 +700,14 @@ export function SandboxDetail({
                           <span className="text-xs text-slate-400 mr-1">Approve accepted changes?</span>
                           <Button
                             variant="success"
-                            size="sm"
+                            size="xs"
                             onClick={() => {
                               onApprove();
                               setShowApproveConfirm(false);
                             }}
                             disabled={isApproving}
                             data-testid={SELECTORS.confirmApprove}
-                          >
+                           shape="square">
                             {isApproving ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             ) : (
@@ -687,24 +716,24 @@ export function SandboxDetail({
                           </Button>
                           <Button
                             variant="ghost"
-                            size="sm"
+                            size="xs"
                             onClick={() => setShowApproveConfirm(false)}
                             data-testid={SELECTORS.cancelAction}
-                          >
+                           shape="square">
                             No
                           </Button>
                         </div>
                       ) : (
                         <Button
                           variant="success"
-                          size="sm"
+                          size="xs"
                           onClick={() => {
                             setShowApproveAllConfirm(false);
                             setShowApproveConfirm(true);
                           }}
                           disabled={isApproving}
                           data-testid={SELECTORS.approveButton}
-                        >
+                         shape="square">
                           <CheckCircle className="h-3.5 w-3.5 mr-1.5" />
                           Approve Accepted
                         </Button>
@@ -717,13 +746,13 @@ export function SandboxDetail({
                             <span className="text-xs text-slate-400 mr-1">Override acceptance rules?</span>
                             <Button
                               variant="success"
-                              size="sm"
+                              size="xs"
                               onClick={() => {
                                 onOverrideAcceptance();
                                 setShowApproveAllConfirm(false);
                               }}
                               disabled={isApproving}
-                            >
+                             shape="square">
                               {isApproving ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                               ) : (
@@ -732,22 +761,22 @@ export function SandboxDetail({
                             </Button>
                             <Button
                               variant="ghost"
-                              size="sm"
+                              size="xs"
                               onClick={() => setShowApproveAllConfirm(false)}
-                            >
+                             shape="square">
                               No
                             </Button>
                           </div>
                         ) : (
                           <Button
                             variant="outline"
-                            size="sm"
+                            size="xs"
                             onClick={() => {
                               setShowApproveConfirm(false);
                               setShowApproveAllConfirm(true);
                             }}
                             disabled={isApproving}
-                          >
+                           shape="square">
                             <CheckCircle className="h-3.5 w-3.5 mr-1.5" />
                             Override Acceptance
                           </Button>
@@ -760,15 +789,15 @@ export function SandboxDetail({
                     <div className="flex items-center gap-1">
                       <span className="text-xs text-slate-400 mr-1">Discard changes?</span>
                       <Button
-                        variant="destructive"
-                        size="sm"
+                        variant="danger"
+                        size="xs"
                         onClick={() => {
                           onReject();
                           setShowRejectConfirm(false);
                         }}
                         disabled={isRejecting}
                         data-testid={SELECTORS.confirmReject}
-                      >
+                       shape="square">
                         {isRejecting ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
@@ -777,21 +806,21 @@ export function SandboxDetail({
                       </Button>
                       <Button
                         variant="ghost"
-                        size="sm"
+                        size="xs"
                         onClick={() => setShowRejectConfirm(false)}
                         data-testid={SELECTORS.cancelAction}
-                      >
+                       shape="square">
                         No
                       </Button>
                     </div>
                   ) : (
                     <Button
-                      variant="destructive"
-                      size="sm"
+                      variant="danger"
+                      size="xs"
                       onClick={() => setShowRejectConfirm(true)}
                       disabled={isRejecting}
                       data-testid={SELECTORS.rejectButton}
-                    >
+                     shape="square">
                       <XCircle className="h-3.5 w-3.5 mr-1.5" />
                       Reject
                     </Button>
@@ -805,14 +834,14 @@ export function SandboxDetail({
                   <div className="flex items-center gap-1">
                     <span className="text-xs text-red-400 mr-1">Delete sandbox?</span>
                     <Button
-                      variant="destructive"
-                      size="sm"
+                      variant="danger"
+                      size="xs"
                       onClick={() => {
                         onDelete();
                         setShowDeleteConfirm(false);
                       }}
                       disabled={isDeleting}
-                    >
+                     shape="square">
                       {isDeleting ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
@@ -821,20 +850,20 @@ export function SandboxDetail({
                     </Button>
                     <Button
                       variant="ghost"
-                      size="sm"
+                      size="xs"
                       onClick={() => setShowDeleteConfirm(false)}
-                    >
+                     shape="square">
                       No
                     </Button>
                   </div>
                 ) : (
                   <Button
                     variant="ghost"
-                    size="sm"
+                    size="xs"
                     onClick={() => setShowDeleteConfirm(true)}
                     disabled={isDeleting}
                     data-testid={SELECTORS.deleteButton}
-                  >
+                   shape="square">
                     <Trash2 className="h-3.5 w-3.5 mr-1.5" />
                     Delete
                   </Button>
@@ -848,6 +877,7 @@ export function SandboxDetail({
       {/* Header/Diff Resize Handle - only show when details expanded and diff visible */}
       {!hideDiffViewer && !isDetailsCollapsed && (
         <div
+          data-testid="header-resize-handle"
           className="h-1.5 bg-slate-900 hover:bg-slate-700 cursor-row-resize flex-shrink-0"
           onMouseDown={handleHeaderResizeStart}
         />
@@ -856,16 +886,12 @@ export function SandboxDetail({
       {/* Diff Viewer - hidden on mobile (separate tab) */}
       {!hideDiffViewer && (
         <div className="flex-1 min-h-0">
-          <DiffViewer
+          <SandboxChanges
             diff={diff}
             isLoading={isDiffLoading}
             error={diffError}
             showFileActions={canApproveReject && !!onDiscardFile}
             onRejectFile={onDiscardFile}
-            // File selection props for partial approval
-            showFileSelection={isReviewMode && canApproveReject}
-            selectedFiles={selectedFileIds}
-            onFileSelectionChange={onSelectedFileIdsChange}
             // Hunk selection props for partial approval
             showHunkSelection={isReviewMode && canApproveReject}
             selectedHunks={selectedHunks}

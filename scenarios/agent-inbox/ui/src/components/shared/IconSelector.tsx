@@ -115,7 +115,7 @@ export function IconSelector({
                   className={cn(
                     "flex flex-col items-center gap-1 p-2 rounded-lg transition-colors",
                     isSelected
-                      ? "bg-indigo-600/30 ring-1 ring-indigo-500"
+                      ? "bg-app-primary/30 ring-1 ring-indigo-500"
                       : "hover:bg-white/5"
                   )}
                   title={iconName}

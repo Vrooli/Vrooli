@@ -1,0 +1,65 @@
+.prepared-shortfall {
+  --shortfall-border: color-mix(in srgb, var(--color-warning) 50%, var(--color-border));
+  scroll-margin-block: 72px;
+  padding: clamp(16px, 2.2vw, 26px);
+  border: 1px solid var(--shortfall-border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--color-warning) 7%, var(--color-surface));
+}
+
+.prepared-shortfall-heading { display: flex; align-items: center; gap: 10px; }
+.prepared-shortfall-heading svg { width: 21px; height: 21px; flex: none; }
+.prepared-shortfall-heading h2 { margin: 0; font: 500 clamp(24px, 3vw, 33px)/1.1 var(--font-display); }
+.prepared-shortfall-status { margin-block-start: 10px; }
+.prepared-shortfall-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
+  gap: 12px clamp(16px, 3vw, 36px);
+  margin-block-start: 14px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--shortfall-border);
+}
+
+.prepared-shortfall-donor h3 { margin: 0; font: 500 24px/1.2 var(--font-display); }
+.prepared-shortfall-donor p, .prepared-shortfall-rows p, .prepared-repair-note, .prepared-repair-meal {
+  margin: 4px 0;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+}
+
+.prepared-shortfall a { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; min-inline-size:44px; flex-shrink:0; font-size: 13px; font-weight: 700; }
+.prepared-shortfall-rows { margin: 0; padding: 0; list-style: none; }
+.prepared-shortfall-rows > li { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-width: 0; padding-block: 8px; }
+.prepared-shortfall-rows > li + li { border-block-start: 1px solid var(--color-border); }
+.prepared-shortfall-rows small { margin-inline-start: 8px; color: var(--color-muted-foreground); }
+.prepared-shortfall-warning { color: color-mix(in srgb, var(--color-danger) 80%, var(--color-foreground)); font-weight: 650; }
+.prepared-shortfall-rows .week-primary-button { flex-shrink: 0; min-block-size: 44px; }
+
+.prepared-repair-dialog { max-height: min(88dvh, 790px); }
+.prepared-repair-options { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; border: 0; }
+.prepared-repair-options label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.prepared-repair-options label:has(input:checked) { border-color: var(--color-focus); background: color-mix(in srgb, var(--color-focus) 6%, var(--color-surface)); }
+.prepared-repair-options input { margin-block-start: 4px; accent-color: var(--color-focus); }
+.prepared-repair-options small { display: block; margin-block-start: 2px; color: var(--color-muted-foreground); }
+.prepared-repair-result { margin: 16px 0 10px; border-block: 1px solid var(--color-border); }
+.prepared-repair-result > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px; padding-block: 8px; }
+.prepared-repair-result > div + div { border-block-start: 1px solid var(--color-border); }
+.prepared-repair-result dt { font-weight: 650; }
+.prepared-repair-result dd { margin: 0; }
+.prepared-repair-dialog .week-swap-detail { margin-block-start: 10px; }
+
+@media (max-width: 680px) {
+  .prepared-shortfall-group { grid-template-columns: 1fr; }
+  .prepared-shortfall-rows > li { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .prepared-shortfall-rows .week-primary-button { justify-content: center; inline-size: 100%; }
+}

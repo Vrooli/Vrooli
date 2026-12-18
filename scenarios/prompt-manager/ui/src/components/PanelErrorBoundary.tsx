@@ -90,19 +90,19 @@ export class PanelErrorBoundary extends React.Component<
       <div
         className={cn(
           'flex flex-col items-center justify-center p-6 h-full min-h-[200px]',
-          'bg-red-950/20 border border-red-900/30 rounded-lg',
+          'bg-app-danger/20 border border-app-danger/30 rounded-lg',
           className
         )}
       >
-        <div className="flex items-center justify-center w-12 h-12 mb-4 bg-red-900/30 rounded-full">
-          <AlertTriangle className="w-6 h-6 text-red-400" />
+        <div className="flex items-center justify-center w-12 h-12 mb-4 bg-app-danger/30 rounded-full">
+          <AlertTriangle className="w-6 h-6 text-app-danger" />
         </div>
 
-        <h3 className="text-sm font-medium text-red-300 mb-1">
+        <h3 className="text-sm font-medium text-app-danger mb-1">
           {panelName ? `${panelName} Error` : 'Something went wrong'}
         </h3>
 
-        <p className="text-xs text-red-400/80 mb-4 text-center max-w-xs">
+        <p className="text-xs text-app-danger/80 mb-4 text-center max-w-xs">
           {error?.message ?? 'An unexpected error occurred'}
         </p>
 
@@ -111,8 +111,8 @@ export class PanelErrorBoundary extends React.Component<
           onClick={this.handleRetry}
           className={cn(
             'flex items-center gap-2 px-3 py-1.5 text-xs font-medium',
-            'text-red-300 bg-red-900/30 hover:bg-red-900/50',
-            'border border-red-800/50 rounded-md transition-colors'
+            'text-app-danger bg-app-danger/30 hover:bg-app-danger/50',
+            'border border-app-danger/50 rounded-md transition-colors'
           )}
         >
           <RefreshCw className="w-3.5 h-3.5" />

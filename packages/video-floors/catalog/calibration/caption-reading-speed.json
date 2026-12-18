@@ -1,0 +1,35 @@
+{
+  "rule": "caption-reading-speed",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "text": {
+        "captions": [
+          {
+            "id": "c1",
+            "family": "broadcast-subtitle",
+            "text": "This is a much too long sentence for one second of reading.",
+            "start": 0,
+            "end": 1.0
+          }
+        ]
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "text": {
+        "captions": [
+          {
+            "id": "c1",
+            "family": "broadcast-subtitle",
+            "text": "Short line.",
+            "start": 0,
+            "end": 1.2
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "description": "One table of cases for 'which versions can a finding still be fixed in': the latest release and the open draft of each asset. Read by library/story-scope.spec.ts (the jsdom story spec's scope) and by api/internal/gates/version_helpers_test.go (isAuthoredVersion, the story gates' scope), so the two cannot drift. `manifest` is the asset's component.json pointers, null when the asset has no manifest, or \"unreadable\" for a manifest that is not valid JSON. `tsApplies` is false for a case the spec cannot reach (an unreadable manifest fails the spec's import before any story is scoped).",
+  "cases": [
+    {
+      "name": "latest release",
+      "path": "components/Card/versions/1.3.1/story.json",
+      "manifest": { "latest": "1.3.1", "draft": "1.3.2-draft.1" },
+      "authored": true
+    },
+    {
+      "name": "open draft",
+      "path": "components/Card/versions/1.3.2-draft.1/story.json",
+      "manifest": { "latest": "1.3.1", "draft": "1.3.2-draft.1" },
+      "authored": true
+    },
+    {
+      "name": "earlier immutable release",
+      "path": "components/Card/versions/1.3.0/story.json",
+      "manifest": { "latest": "1.3.1", "draft": "1.3.2-draft.1" },
+      "authored": false
+    },
+    {
+      "name": "no draft: latest only",
+      "path": "components/Tag/versions/2.0.0/story.json",
+      "manifest": { "latest": "2.0.0", "draft": "" },
+      "authored": true
+    },
+    {
+      "name": "no draft: earlier release",
+      "path": "components/Tag/versions/1.9.0/story.json",
+      "manifest": { "latest": "2.0.0", "draft": "" },
+      "authored": false
+    },
+    {
+      "name": "no manifest: every version is authored",
+      "path": "support/Glyph/versions/0.1.0/story.json",
+      "manifest": null,
+      "authored": true
+    },
+    {
+      "name": "pointer is compared exactly, not trimmed",
+      "path": "components/Card/versions/1.3.1/story.json",
+      "manifest": { "latest": " 1.3.1 ", "draft": "" },
+      "authored": false
+    },
+    {
+      "name": "unreadable manifest is not authored",
+      "path": "components/Card/versions/1.3.1/story.json",
+      "manifest": "unreadable",
+      "authored": false,
+      "tsApplies": false
+    }
+  ]
+}

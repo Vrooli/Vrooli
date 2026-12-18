@@ -1,12 +1,14 @@
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 import { AgentInfo, RuleImplementationStatus, RuleScenarioTestResult, RuleTestStatus, Scenario } from '@/types/api'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Brain, CheckCircle, ChevronDown, CircleStop, Clock, Code, Eye, EyeOff, FileText, Info, Play, Plus, RefreshCw, Search, Shield, Target, Terminal, TestTube, X, XCircle } from 'lucide-react'
+import { AlertTriangle, Brain, CheckCircle, ChevronDown, CircleStop, Clock, Code, Eye, EyeOff, Info, Play, RefreshCw, Search, Shield, Target, Terminal, TestTube, X, XCircle } from 'lucide-react'
 import { Highlight, themes } from 'prism-react-renderer'
 import React, { useEffect, useMemo, useState } from 'react'
 import { CodeEditor } from '../components/CodeEditor'
 import ManageProtectedScenariosDialog from '../components/ManageProtectedScenariosDialog'
-import type { ReportPayload } from '../components/ReportIssueDialog'
-import ReportIssueDialog from '../components/ReportIssueDialog'
 import ScenarioTestResults from '../components/ScenarioTestResults'
 import { TARGET_BADGE_CLASSES, TARGET_CATEGORY_CONFIG } from '../constants/ruleCategories'
 import { apiService } from '../services/api'
@@ -157,7 +159,7 @@ function RuleCard({ rule, status, onViewRule, onToggleRule }: {
                 </div>
               </div>
             )}
-            <button
+            <RclButton
               className="text-gray-400 hover:text-gray-600 transition-colors"
               onClick={(event) => {
                 event.stopPropagation()
@@ -167,7 +169,7 @@ function RuleCard({ rule, status, onViewRule, onToggleRule }: {
               type="button"
             >
               <Terminal className="h-5 w-5" />
-            </button>
+            </RclButton>
           </div>
         </div>
 
@@ -211,8 +213,7 @@ function RuleCard({ rule, status, onViewRule, onToggleRule }: {
               onClick={(event) => event.stopPropagation()}
               title={isExternalRule ? 'Managed by external provider' : undefined}
             >
-              <input
-                type="checkbox"
+              <RclCheckbox
                 checked={rule.enabled}
                 onChange={handleToggle}
                 className="sr-only peer"
@@ -241,17 +242,6 @@ export default function RulesManager() {
   const [isRunningPlayground, setIsRunningPlayground] = useState(false)
   const [isLaunchingAgent, setIsLaunchingAgent] = useState(false)
   const [agentError, setAgentError] = useState<string | null>(null)
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-  const [isCreatingRule, setIsCreatingRule] = useState(false)
-  const [createError, setCreateError] = useState<string | null>(null)
-  const [createSuccess, setCreateSuccess] = useState<string | null>(null)
-  const [createForm, setCreateForm] = useState({
-    name: '',
-    description: '',
-    category: 'api',
-    severity: 'medium',
-    motivation: '',
-  })
   const [isScenarioTestModalOpen, setIsScenarioTestModalOpen] = useState(false)
   const [isRunningScenarioTest, setIsRunningScenarioTest] = useState(false)
   const [scenarioTestResults, setScenarioTestResults] = useState<RuleScenarioTestResult[]>([])
@@ -259,7 +249,6 @@ export default function RulesManager() {
   const [scenarioTestCompletedAt, setScenarioTestCompletedAt] = useState<Date | null>(null)
   const [scenarioSearchTerm, setScenarioSearchTerm] = useState('')
   const [selectedScenarios, setSelectedScenarios] = useState<Set<string>>(new Set())
-  const [isReportDialogOpen, setIsReportDialogOpen] = useState(false)
   const [isProtectedScenariosDialogOpen, setIsProtectedScenariosDialogOpen] = useState(false)
   const queryClient = useQueryClient()
 
@@ -327,7 +316,6 @@ export default function RulesManager() {
 
   const protectedScenarios = protectedScenariosData?.protected_scenarios || []
 
-  const apiCategories = (rulesData?.categories || {}) as Record<string, { name?: string }>
   const executionInfo = ruleDetail?.execution_info
 
 
@@ -353,14 +341,6 @@ export default function RulesManager() {
     }
     return list.filter(option => option.name.toLowerCase().includes(term))
   }, [scenarioOptions, scenarioSearchTerm])
-  const createCategoryEntries: Array<[string, { name?: string }]> = Object.keys(apiCategories).length > 0
-    ? Object.entries(apiCategories)
-    : [
-      ['api', { name: 'API Standards' }],
-      ['config', { name: 'Configuration' }],
-      ['test', { name: 'Testing' }],
-      ['ui', { name: 'User Interface' }],
-    ]
 
   // Run tests when rule is selected and tests tab is active
   const runRuleTests = async () => {
@@ -424,10 +404,6 @@ export default function RulesManager() {
     }
   }
 
-  const handleSubmitReport = async (payload: ReportPayload) => {
-    return await apiService.reportRuleIssue(payload)
-  }
-
   const handleStopAgent = async (agentId: string) => {
     setAgentError(null)
     setIsLaunchingAgent(true)
@@ -439,66 +415,6 @@ export default function RulesManager() {
       setAgentError((error as Error).message)
     } finally {
       setIsLaunchingAgent(false)
-    }
-  }
-
-  const severityOptions = ['critical', 'high', 'medium', 'low']
-
-  const openCreateRuleModal = () => {
-    const availableCategories = createCategoryEntries.map(([key]) => key as string)
-    const defaultCategory = availableCategories.includes('api')
-      ? 'api'
-      : (availableCategories[0] || 'api')
-
-    setCreateForm({
-      name: '',
-      description: '',
-      category: defaultCategory,
-      severity: 'medium',
-      motivation: '',
-    })
-    setCreateError(null)
-    setCreateSuccess(null)
-    setIsCreateModalOpen(true)
-  }
-
-  const handleCreateRule = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-
-    if (!createForm.name.trim() || !createForm.description.trim()) {
-      setCreateError('Rule name and description are required')
-      return
-    }
-
-    setCreateError(null)
-    setIsCreatingRule(true)
-
-    try {
-      const payload = {
-        name: createForm.name.trim(),
-        description: createForm.description.trim(),
-        category: createForm.category,
-        severity: createForm.severity,
-        motivation: createForm.motivation.trim(),
-      }
-
-      const response = await apiService.createRuleWithAI(payload)
-
-      setIsCreateModalOpen(false)
-
-      // Show success with clickable link to issue
-      const successMessage = response.issueUrl
-        ? `Rule creation issue created for "${payload.name}". View at: ${response.issueUrl}`
-        : response.message || `Rule creation issue created for ${payload.name}`
-
-      setCreateSuccess(successMessage)
-
-      // No need to refresh agents - issue is in app-issue-tracker now
-      await refetch()
-    } catch (error) {
-      setCreateError(error instanceof Error ? error.message : 'Failed to create rule creation issue')
-    } finally {
-      setIsCreatingRule(false)
     }
   }
 
@@ -614,7 +530,11 @@ export default function RulesManager() {
     })
 
     Object.keys(base).forEach(categoryId => {
-      base[categoryId].sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+      const categoryRules = base[categoryId]
+      if (!categoryRules) {
+        return
+      }
+      categoryRules.sort((a, b) => (a.name || '').localeCompare(b.name || ''))
     })
 
     return base
@@ -660,7 +580,7 @@ export default function RulesManager() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <button
+          <RclButton
             type="button"
             className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
             onClick={handleRefreshRules}
@@ -669,8 +589,8 @@ export default function RulesManager() {
           >
             <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {isRefreshing ? 'Refreshing...' : 'Refresh'}
-          </button>
-          <button
+          </RclButton>
+          <RclButton
             type="button"
             className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
             onClick={() => setIsProtectedScenariosDialogOpen(true)}
@@ -678,27 +598,9 @@ export default function RulesManager() {
           >
             <Shield className="mr-2 h-4 w-4" />
             Protected Scenarios
-          </button>
-          <button
-            type="button"
-            className="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-            data-testid="create-rule-btn"
-            onClick={openCreateRuleModal}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            Create Rule
-          </button>
+          </RclButton>
         </div>
       </div>
-
-      {createSuccess && (
-        <div className="mb-6 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-          <div className="flex items-start">
-            <CheckCircle className="mr-2 h-4 w-4 flex-shrink-0" />
-            <span>{createSuccess}</span>
-          </div>
-        </div>
-      )}
 
       {/* Filters */}
       <div className="mb-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
@@ -706,7 +608,7 @@ export default function RulesManager() {
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
             <Search className="h-5 w-5 text-gray-400" />
           </div>
-          <input
+          <RclInput
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -715,19 +617,20 @@ export default function RulesManager() {
             data-testid="rule-search"
           />
         </div>
-        <select
+        <RclSelect
           value={selectedCategory}
           onChange={(e) => setSelectedCategory(e.target.value)}
-          className="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:w-48"
+          className="sm:w-48"
           data-testid="category-filter"
-        >
-          <option value="">All Targets</option>
-          {targetCategoryEntries.map(([key, category]) => (
-            <option key={key} value={key}>
-              {category.label}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: "", label: "All Targets" },
+            ...targetCategoryEntries.map(([key, category]) => ({
+              value: key,
+              label: category.label,
+            })),
+          ]}
+          aria-label="Filter by target category"
+        />
       </div>
 
       {/* Rules Display */}
@@ -805,14 +708,14 @@ export default function RulesManager() {
             />
             <div className="relative transform overflow-hidden rounded-lg bg-white px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
               <div className="absolute right-0 top-0 hidden pr-4 pt-4 sm:block">
-                <button
+                <RclButton
                   type="button"
                   className="rounded-md bg-white text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
                   onClick={() => setIsScenarioTestModalOpen(false)}
                 >
                   <span className="sr-only">Close</span>
                   <X className="h-6 w-6" />
-                </button>
+                </RclButton>
               </div>
 
               <div>
@@ -830,7 +733,7 @@ export default function RulesManager() {
               <div className="mt-5 space-y-4">
                 <div>
                   <label htmlFor="scenario-search" className="sr-only">Search scenarios</label>
-                  <input
+                  <RclInput
                     id="scenario-search"
                     type="text"
                     value={scenarioSearchTerm}
@@ -851,8 +754,7 @@ export default function RulesManager() {
                       {filteredScenarioOptions.length > 0 && (
                         <div className="sticky top-0 z-10 border-b border-gray-200 bg-white px-3 py-2">
                           <label className="flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer">
-                            <input
-                              type="checkbox"
+                            <RclCheckbox
                               checked={(() => {
                                 const nonProtectedFiltered = filteredScenarioOptions.filter(s => !protectedScenarios.includes(s.name))
                                 return nonProtectedFiltered.length > 0 && nonProtectedFiltered.every(s => selectedScenarios.has(s.name))
@@ -883,8 +785,7 @@ export default function RulesManager() {
                             return (
                               <li key={option.name} className={`px-3 py-3 ${isProtected ? 'bg-gray-50 opacity-60' : 'hover:bg-gray-50'}`}>
                                 <label className={`flex items-center gap-3 ${isProtected ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
-                                  <input
-                                    type="checkbox"
+                                  <RclCheckbox
                                     checked={selectedScenarios.has(option.name)}
                                     onChange={(e) => {
                                       if (isProtected) return
@@ -922,7 +823,7 @@ export default function RulesManager() {
                   <span className="text-sm text-gray-600">
                     {selectedScenarios.size} scenario{selectedScenarios.size !== 1 ? 's' : ''} selected
                   </span>
-                  <button
+                  <RclButton
                     type="button"
                     onClick={handleRunScenarioTests}
                     disabled={selectedScenarios.size === 0 || isRunningScenarioTest}
@@ -939,7 +840,7 @@ export default function RulesManager() {
                         Run Tests
                       </>
                     )}
-                  </button>
+                  </RclButton>
                 </div>
               </div>
             </div>
@@ -947,139 +848,6 @@ export default function RulesManager() {
         </div>
       )}
 
-      {/* Create Rule Modal */}
-      {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto">
-          <div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-            <div className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" onClick={() => setIsCreateModalOpen(false)} />
-
-            <div className="relative transform overflow-hidden rounded-lg bg-white px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-xl sm:p-6">
-              <div className="absolute right-0 top-0 hidden pr-4 pt-4 sm:block">
-                <button
-                  type="button"
-                  className="rounded-md bg-white text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-                  onClick={() => setIsCreateModalOpen(false)}
-                >
-                  <span className="sr-only">Close</span>
-                  <X className="h-6 w-6" />
-                </button>
-              </div>
-
-              <div className="sm:flex sm:items-start">
-                <div className="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-blue-100 sm:mx-0 sm:h-10 sm:w-10">
-                  <Plus className="h-6 w-6 text-blue-600" />
-                </div>
-                <div className="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                  <h3 className="text-base font-semibold leading-6 text-gray-900">Create New Rule</h3>
-                  <p className="mt-1 text-sm text-gray-500">Provide the details for the rule you want an agent to implement.</p>
-                </div>
-              </div>
-
-              <form className="mt-5 space-y-4" onSubmit={handleCreateRule}>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700" htmlFor="rule-name">Rule name</label>
-                  <input
-                    id="rule-name"
-                    type="text"
-                    className="mt-1 w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-                    value={createForm.name}
-                    onChange={(e) => setCreateForm(prev => ({ ...prev, name: e.target.value }))}
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700" htmlFor="rule-description">What should this rule enforce?</label>
-                  <textarea
-                    id="rule-description"
-                    className="mt-1 w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-                    rows={4}
-                    value={createForm.description}
-                    onChange={(e) => setCreateForm(prev => ({ ...prev, description: e.target.value }))}
-                    required
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700" htmlFor="rule-category">Category</label>
-                    <select
-                      id="rule-category"
-                      className="mt-1 w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-                      value={createForm.category}
-                      onChange={(e) => setCreateForm(prev => ({ ...prev, category: e.target.value }))}
-                    >
-                      {createCategoryEntries.map(([key, value]: [string, any]) => (
-                        <option key={key} value={key}>{value.name || key}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700" htmlFor="rule-severity">Severity</label>
-                    <select
-                      id="rule-severity"
-                      className="mt-1 w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-                      value={createForm.severity}
-                      onChange={(e) => setCreateForm(prev => ({ ...prev, severity: e.target.value }))}
-                    >
-                      {severityOptions.map(option => (
-                        <option key={option} value={option}>{option}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700" htmlFor="rule-motivation">Additional context (optional)</label>
-                  <textarea
-                    id="rule-motivation"
-                    className="mt-1 w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-                    rows={3}
-                    value={createForm.motivation}
-                    onChange={(e) => setCreateForm(prev => ({ ...prev, motivation: e.target.value }))}
-                    placeholder="Share scenarios, edge cases, or references that will help the agent design the rule."
-                  />
-                </div>
-
-                {createError && (
-                  <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                    {createError}
-                  </div>
-                )}
-
-                <div className="flex items-center justify-end gap-3 pt-2">
-                  <button
-                    type="button"
-                    className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-                    onClick={() => setIsCreateModalOpen(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-blue-400"
-                    disabled={isCreatingRule}
-                  >
-                    {isCreatingRule ? 'Starting agent…' : 'Start Agent'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Report Issue Dialog */}
-      <ReportIssueDialog
-        isOpen={isReportDialogOpen}
-        onClose={() => setIsReportDialogOpen(false)}
-        ruleId={selectedRule}
-        ruleName={ruleDetail?.rule?.name || null}
-        scenarioTestResults={scenarioTestResults}
-        protectedScenarios={protectedScenarios}
-        onSubmitReport={handleSubmitReport}
-      />
 
       {/* Rule Detail Modal */}
       {selectedRule && (() => {
@@ -1095,14 +863,14 @@ export default function RulesManager() {
 
               <div className="relative transform overflow-hidden rounded-lg bg-white px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl sm:p-6">
                 <div className="absolute right-0 top-0 hidden pr-4 pt-4 sm:block">
-                  <button
+                  <RclButton
                     type="button"
                     className="rounded-md bg-white text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
                     onClick={() => setSelectedRule(null)}
                   >
                     <span className="sr-only">Close</span>
                     <X className="h-6 w-6" />
-                  </button>
+                  </RclButton>
                 </div>
 
                 <div className="sm:flex sm:items-start">
@@ -1140,7 +908,7 @@ export default function RulesManager() {
                 <div className="mt-5 border-b border-gray-200">
                   <div className="flex space-x-8">
                     {!isExternalRule && (
-                      <button
+                      <RclButton
                         onClick={() => setActiveTab('implementation')}
                         className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'implementation'
                           ? 'border-blue-500 text-blue-600'
@@ -1149,10 +917,10 @@ export default function RulesManager() {
                       >
                         <Code className="h-4 w-4 inline-block mr-2" />
                         Implementation
-                      </button>
+                      </RclButton>
                     )}
                     {!isExternalRule && (
-                      <button
+                      <RclButton
                         onClick={() => {
                           setActiveTab('tests')
                           if (!testResults && !isRunningTests) runRuleTests()
@@ -1172,10 +940,10 @@ export default function RulesManager() {
                             {testResults.error ? 'Error' : `${testResults.passed}/${testResults.total_tests} correct`}
                           </span>
                         )}
-                      </button>
+                      </RclButton>
                     )}
                     {!isExternalRule && (
-                      <button
+                      <RclButton
                         onClick={() => setActiveTab('playground')}
                         className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'playground'
                           ? 'border-blue-500 text-blue-600'
@@ -1184,7 +952,7 @@ export default function RulesManager() {
                       >
                         <Play className="h-4 w-4 inline-block mr-2" />
                         Playground
-                      </button>
+                      </RclButton>
                     )}
                     {isExternalRule && (
                       <div className="py-2 px-1 border-b-2 border-blue-500 font-medium text-sm text-blue-600">
@@ -1224,7 +992,7 @@ export default function RulesManager() {
 
                       {executionInfo && (
                         <div className="rounded-lg border border-blue-200 bg-blue-50/80 text-blue-900 shadow-sm">
-                          <button
+                          <RclButton
                             type="button"
                             onClick={() => setExecutionInfoExpanded(prev => !prev)}
                             className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left"
@@ -1242,7 +1010,7 @@ export default function RulesManager() {
                               className={'h-4 w-4 text-blue-600 transition-transform ' + (executionInfoExpanded ? 'rotate-180' : '')}
                               aria-hidden="true"
                             />
-                          </button>
+                          </RclButton>
                           {executionInfoExpanded && (
                             <div className="space-y-3 border-t border-blue-100 px-4 py-3 text-sm">
                               <div className="flex flex-wrap items-center gap-2">
@@ -1331,7 +1099,7 @@ export default function RulesManager() {
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <h4 className="text-lg font-medium text-gray-900">Test Cases</h4>
                         <div className="flex flex-wrap items-center gap-2">
-                          <button
+                          <RclButton
                             onClick={runRuleTests}
                             disabled={isRunningTests}
                             className="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
@@ -1342,8 +1110,8 @@ export default function RulesManager() {
                               <Play className="h-4 w-4 mr-2" />
                             )}
                             {isRunningTests ? 'Running...' : 'Run All Tests'}
-                          </button>
-                          <button
+                          </RclButton>
+                          <RclButton
                             onClick={() => {
                               setScenarioSearchTerm('')
                               setIsScenarioTestModalOpen(true)
@@ -1357,15 +1125,7 @@ export default function RulesManager() {
                               <Target className="h-4 w-4 mr-2" />
                             )}
                             {isRunningScenarioTest ? 'Testing...' : 'Test on Scenario'}
-                          </button>
-                          <button
-                            onClick={() => setIsReportDialogOpen(true)}
-                            disabled={!selectedRule}
-                            className="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
-                          >
-                            <FileText className="h-4 w-4 mr-2" />
-                            Report
-                          </button>
+                          </RclButton>
                         </div>
                       </div>
 
@@ -1421,14 +1181,14 @@ export default function RulesManager() {
                               </div>
                             </div>
                             <div className="flex items-center gap-3">
-                              <button
+                              <RclButton
                                 onClick={() => handleStopAgent(agent.id)}
                                 disabled={isLaunchingAgent}
                                 className="inline-flex items-center px-3 py-2 border border-red-200 text-sm font-medium rounded-md text-red-600 hover:bg-red-50 disabled:opacity-50"
                               >
                                 <CircleStop className="h-4 w-4 mr-2" />
                                 Stop
-                              </button>
+                              </RclButton>
                             </div>
                           </div>
                         </div>
@@ -1542,7 +1302,7 @@ export default function RulesManager() {
                                   <div>
                                     <div className="flex items-center justify-between mb-2">
                                       <h6 className="text-sm font-medium text-gray-900">Execution Output</h6>
-                                      <button
+                                      <RclButton
                                         onClick={() => setShowExecutionOutput(prev => ({
                                           ...prev,
                                           [index]: !prev[index]
@@ -1560,14 +1320,14 @@ export default function RulesManager() {
                                             Show
                                           </>
                                         )}
-                                      </button>
+                                      </RclButton>
                                     </div>
 
                                     {showExecutionOutput[index] && (
                                       <div className="bg-gray-50 rounded p-3 text-xs space-y-2">
                                         <div className="flex items-center gap-2 text-gray-600">
                                           <span className="font-medium">Method:</span>
-                                          <span className={`px-2 py-0.5 rounded text-xs ${test.execution_output.method === 'judge0' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
+                                          <span className={`px-2 py-0.5 rounded text-xs ${test.execution_output.method === 'sandbox' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
                                             }`}>
                                             {test.execution_output.method}
                                           </span>
@@ -1624,7 +1384,7 @@ export default function RulesManager() {
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
                         <h4 className="text-lg font-medium text-gray-900">Test Playground</h4>
-                        <button
+                        <RclButton
                           onClick={runPlaygroundTest}
                           disabled={isRunningPlayground || !playgroundCode.trim()}
                           className="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
@@ -1635,7 +1395,7 @@ export default function RulesManager() {
                             <Play className="h-4 w-4 mr-2" />
                           )}
                           {isRunningPlayground ? 'Testing...' : 'Test Code'}
-                        </button>
+                        </RclButton>
                       </div>
 
                       <div>
@@ -1702,7 +1462,7 @@ export default function RulesManager() {
                                 <div className="bg-gray-50 rounded p-3 text-xs space-y-2">
                                   <div className="flex items-center gap-2 text-gray-600">
                                     <span className="font-medium">Method:</span>
-                                    <span className={`px-2 py-0.5 rounded text-xs ${playgroundResult.test_result.execution_output.method === 'judge0' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
+                                    <span className={`px-2 py-0.5 rounded text-xs ${playgroundResult.test_result.execution_output.method === 'sandbox' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
                                       }`}>
                                       {playgroundResult.test_result.execution_output.method}
                                     </span>
@@ -1752,13 +1512,13 @@ export default function RulesManager() {
                 </div>
 
                 <div className="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
-                  <button
+                  <RclButton
                     type="button"
                     className="inline-flex w-full justify-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 sm:ml-3 sm:w-auto"
                     onClick={() => setSelectedRule(null)}
                   >
                     Close
-                  </button>
+                  </RclButton>
                 </div>
               </div>
             </div>

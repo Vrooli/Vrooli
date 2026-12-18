@@ -1,0 +1,160 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "findings": [
+          {
+            "assetId": "data-display.score-gauge",
+            "id": "a11y",
+            "message": "Missing evidence",
+            "remediation": "Capture the declared viewports.",
+            "severity": "error"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Gate findings",
+          "role": "list"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display-finding-list'] \u003e ul \u003e li",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "Missing evidence"
+        }
+      ],
+      "id": "default",
+      "name": "Default",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "findings": [
+          {
+            "assetId": "data-display.score-gauge",
+            "id": "f0",
+            "message": "Missing evidence",
+            "remediation": "Capture the declared viewports.",
+            "severity": "error"
+          },
+          {
+            "assetId": "data-display.score-gauge",
+            "id": "f1",
+            "message": "Missing evidence",
+            "remediation": "Capture the declared viewports.",
+            "severity": "warning"
+          },
+          {
+            "assetId": "data-display.score-gauge",
+            "id": "f2",
+            "message": "Missing evidence",
+            "remediation": "Capture the declared viewports.",
+            "severity": "info"
+          },
+          {
+            "assetId": "data-display.score-gauge",
+            "id": "f3",
+            "message": "Missing evidence",
+            "remediation": "Capture the declared viewports.",
+            "severity": "error"
+          },
+          {
+            "assetId": "data-display.score-gauge",
+            "id": "f4",
+            "message": "Missing evidence",
+            "remediation": "Capture the declared viewports.",
+            "severity": "warning"
+          },
+          {
+            "assetId": "data-display.score-gauge",
+            "id": "f5",
+            "message": "Missing evidence",
+            "remediation": "Capture the declared viewports.",
+            "severity": "info"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Gate findings",
+          "role": "list"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display-finding-list'] \u003e ul \u003e li",
+          "value": "6"
+        }
+      ],
+      "id": "many",
+      "mode": "pinned",
+      "name": "Many findings",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "findings": []
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "No findings.",
+          "role": "status"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display-finding-list'] ul, [data-testid='data-display-finding-list'] li",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "mode": "pinned",
+      "name": "No findings",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "findings": [
+          {
+            "assetId": "data-display.score-gauge",
+            "id": "long",
+            "message": "A deliberately long finding message that repeats itself so the wrapping behaviour is proven at a phone width: the evidence for this asset is missing at every declared viewport. the evidence for this asset is missing at every declared viewport. the evidence for this asset is missing at every declared viewport. ",
+            "remediation": "Capture the declared viewports, then rerun the component test sweep for this exact library version and publish only once the report is current.",
+            "severity": "error"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Gate findings",
+          "role": "list"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display-finding-list'] \u003e ul \u003e li",
+          "value": "1"
+        }
+      ],
+      "id": "overflow",
+      "mode": "pinned",
+      "name": "Long finding",
+      "role": "boundary"
+    }
+  ],
+  "title": "FindingList"
+}

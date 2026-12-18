@@ -1,0 +1,7 @@
+.gpu-device-card__process-name {
+  overflow-wrap: anywhere;
+}
+
+.gpu-device-card__process-memory {
+  white-space: nowrap;
+}

@@ -1,0 +1,61 @@
+@import "./design-tokens.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --rcl-safe-top: env(safe-area-inset-top);
+  --rcl-safe-right: env(safe-area-inset-right);
+  --rcl-safe-bottom: env(safe-area-inset-bottom);
+  --rcl-safe-left: env(safe-area-inset-left);
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  margin: 0;
+  padding: var(--rcl-safe-top) var(--rcl-safe-right) var(--rcl-safe-bottom) var(--rcl-safe-left);
+}
+
+:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@layer utilities {
+  .min-h-dvh {
+    min-height: 100dvh;
+  }
+
+  .h-dvh {
+    height: 100dvh;
+  }
+
+  .pt-safe {
+    padding-top: var(--rcl-safe-top);
+  }
+
+  .pr-safe {
+    padding-right: var(--rcl-safe-right);
+  }
+
+  .pb-safe {
+    padding-bottom: var(--rcl-safe-bottom);
+  }
+
+  .bottom-safe {
+    bottom: calc(1.5rem + var(--rcl-safe-bottom, 0px));
+  }
+
+  .pl-safe {
+    padding-left: var(--rcl-safe-left);
+  }
+
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

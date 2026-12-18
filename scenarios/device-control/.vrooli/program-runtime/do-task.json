@@ -1,0 +1,222 @@
+{
+  "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
+  "name": "device-control.do-task",
+  "version": "2",
+  "helpers": {
+    "program": "2"
+  },
+  "purpose": "Run a selected assertion-bearing flow or a bounded owner agent for an explicit goal, after exact device identity checks.",
+  "inputs": {
+    "device": {
+      "type": "string",
+      "required": true
+    },
+    "context_key": {
+      "type": "string",
+      "description": "Required when selecting or discovering reusable flows"
+    },
+    "actor": {
+      "type": "string",
+      "required": true
+    },
+    "flow_id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer"
+    },
+    "flow": {
+      "type": "object"
+    },
+    "advice_attempt_id": {
+      "type": "string",
+      "default": ""
+    },
+    "goal": {"type": "string", "description": "Free-form device goal; requires exactly one independent terminal assertion"},
+    "expect_selected": {"type": "string"},
+    "expect_foreground_package": {"type": "string"},
+    "expect_screen_state": {"type": "string"},
+    "dry_run": {"type": "boolean", "default": false},
+    "planning_mode": {
+      "type": "string",
+      "enum": ["automatic", "direct", "decide_accurate_controller"],
+      "default": "automatic",
+      "description": "Validated owner route for the inner device agent"
+    },
+    "observation_preference": {
+      "type": "string",
+      "enum": ["semantic-first", "image-first", "semantic-only", "image-only"],
+      "default": "semantic-first",
+      "description": "Owner-selected order or restriction for semantic accessibility and image observations"
+    },
+    "ai_source": {
+      "type": "string",
+      "enum": ["local", "own-key", "vrooli-credits"],
+      "default": "local",
+      "description": "Device inference source. Direct remote calls require the consumer bearer and source-scoped Gateway consent. Agent Manager run-bound calls use the human-approved run source, operation proof, and spend policy; Gateway resolves owner BYOK or issues an LPBS operation assertion for credits. Credit calls also require Device Control's LPBS caller principal. These routes are source-wired but remain unavailable until their required principals are issued and runtime-qualified."
+    },
+    "ai_max_spend_micros": {
+      "type": "integer",
+      "description": "For Vrooli credits, the positive total spend ceiling divided across bounded device-agent iterations. For an Agent Manager-bound own-key run, supplies the positive per-call ceiling within the run policy. Not required for direct BYOK calls."
+    },
+    "max_iterations": {"type": "integer", "default": 8},
+    "max_duration_ms": {"type": "integer", "default": 90000}
+  },
+  "assumptions": [
+    "Device Control owns identity, leases and verified execution"
+  ],
+  "invariants": [
+    "Print one bounded envelope on every path",
+    "Never select a flow from relevance alone",
+    "Child acknowledgements do not establish task success",
+    "Agent success requires the owner run to pass the independent terminal assertion"
+  ],
+  "bindings": [
+    {
+      "id": "device-control/device/list",
+      "effect": "read",
+      "via": "lib"
+    },
+    {
+      "id": "device-control/flow/list",
+      "effect": "read",
+      "via": "lib"
+    },
+    {
+      "id": "device-control/flow/get",
+      "effect": "read",
+      "via": "lib"
+    },
+    {
+      "id": "device-control/flow/replay",
+      "effect": "write",
+      "via": "lib"
+    },
+    {
+      "id": "device-control/flow/validate",
+      "effect": "read",
+      "via": "lib"
+    },
+    {
+      "id": "device-control/flow/run",
+      "effect": "write",
+      "via": "lib"
+    },
+    {
+      "id": "device-control/flow/save",
+      "effect": "write",
+      "via": "lib"
+    },
+    {
+      "id": "device-control/agent/start",
+      "effect": "write"
+    }
+  ],
+  "verbs": [
+    "learn.choose",
+    "learn.feedback",
+    "learn.note",
+    "learn.outcome",
+    "learn.result",
+    "learn.task",
+    "lib"
+  ],
+  "outputs": {
+    "status": {
+      "enum": [
+        "ok",
+        "partial",
+        "failed",
+        "unavailable",
+        "refused"
+      ]
+    },
+    "phase": {
+      "enum": [
+        "validate",
+        "collect",
+        "act",
+        "report"
+      ]
+    },
+    "signals": {
+      "outcome": "Domain-verified task outcome, unknown when no action is selected",
+      "device_id": "Resolved durable device identity",
+    "inference_source": "Owner-reported selected source for the agent run, unknown when omitted",
+    "inference_source_policy_verified": "True when measured calls match the requested source; remote sources require at least one measured inference call, and local permits a verified zero-call run",
+    "inference_calls": "Bounded per-call role, source, outcome, model/provider, latency, usage, cost provenance, privacy class, and input modality evidence; null means the owner omitted or malformed this measurement, [] means a known zero-call run; request and frame identifiers are omitted",
+    "inference_call_count": "Count of owner-reported inference calls when available; unknown when the owner omits or malforms the call list",
+      "stage_metrics": "Bounded observation policy, selected modalities, fallback reasons, semantic decision bypass reason, and semantic, visual capture, visual preparation, decision, action, and verification timings; null means owner stage evidence was omitted or malformed",
+      "duration_ms": "Owner-reported agent duration; null when omitted, malformed, or negative",
+      "planner_calls": "Owner-reported planner invocation count; null when omitted, malformed, or negative",
+      "action_attempts": "Owner-reported action attempt count; null when omitted, malformed, or negative",
+      "action_completions": "Owner-reported action completion count; null when omitted, malformed, or negative",
+      "learning": "Durable feedback_ref identifies this task or exact artifact; preserve it and send a later correction with program-runtime.learning-feedback or learn.feedback."
+    },
+    "errors": {
+      "classes": [
+        "invalid_input",
+        "operation_unavailable",
+        "selection_required",
+        "device_selection_required",
+        "identity_mismatch",
+        "flow_failed",
+        "capability_gap",
+        "invalid_response",
+        "agent_not_verified",
+        "source_policy_violation",
+        "source_evidence_unknown",
+        "scenario_unreachable",
+        "binding_error",
+        "no_grant",
+        "not_run_eligible",
+        "deadline_exceeded",
+        "kernel_runtime",
+        "remote_error",
+        "no_governed_binding"
+      ]
+    },
+    "evidence": "Owner execution references"
+  },
+  "budget": {
+    "wall_ms": 120000,
+    "inference_calls": 32,
+    "delegated_runs": 0,
+    "materialize_limit": 5
+  },
+  "fixtures": [
+    {
+      "id": "missing-input",
+      "inputs": {},
+      "expect": {
+        "admission_error": "invalid_argument"
+      },
+      "requires": [
+        "device-control"
+      ]
+    },
+    {
+      "id": "live-valid",
+      "inputs": {
+        "device": "fixture",
+        "context_key": "fixture",
+        "actor": "fixture"
+      },
+      "expect": {
+        "status": [
+          "ok",
+          "partial",
+          "unavailable",
+          "refused",
+          "failed"
+        ]
+      },
+      "requires": [
+        "device-control"
+      ],
+      "note": "Valid bounded exercise fixture added after admission-only fixtures left the contract unexercised."
+    }
+  ],
+  "rung": "S3",
+  "owner_skill": "device-control"
+}

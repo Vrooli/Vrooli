@@ -1,0 +1,139 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Three runs finished today.",
+        "id": "recent",
+        "note": "Updated a minute ago",
+        "title": "Recent activity"
+      },
+      "description": "A section groups a heading, a note and its content.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Recent activity",
+          "role": "heading"
+        },
+        {
+          "kind": "role",
+          "name": "Recent activity",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "Updated a minute ago"
+        },
+        {
+          "kind": "text",
+          "value": "Three runs finished today."
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Section with note",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "actions": "Open all",
+        "children": "Three runs finished today.",
+        "id": "recent",
+        "note": "Updated a minute ago",
+        "title": "Recent activity"
+      },
+      "description": "Actions sit on the heading row, opposite the title.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Recent activity",
+          "role": "heading"
+        },
+        {
+          "kind": "text",
+          "value": "Open all"
+        }
+      ],
+      "id": "actions",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Heading actions",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "",
+        "id": "recent",
+        "note": "Updated a minute ago",
+        "title": "Recent activity"
+      },
+      "description": "With no content the section keeps its heading and note.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Recent activity",
+          "role": "heading"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-page-section-note]",
+          "value": "1"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No content",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Three runs finished today.",
+        "id": "recent",
+        "note": "A deliberately long note that explains the section at length and must wrap cleanly beneath the heading without pushing the section wider than its container.",
+        "title": "A deliberately long section title that must wrap across several lines without widening the section or clipping"
+      },
+      "description": "A long title and note wrap inside the section instead of widening it.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "must wrap across several lines"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-page-section]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long title and note",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ]
+}

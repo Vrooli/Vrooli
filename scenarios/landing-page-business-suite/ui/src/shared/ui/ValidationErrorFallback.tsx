@@ -50,14 +50,14 @@ export function ValidationErrorFallback({
 
   if (variant === 'minimal') {
     return (
-      <div className="flex items-center gap-2 text-sm text-amber-300">
+      <div className="flex items-center gap-2 text-sm text-app-warning">
         <AlertTriangle className="h-4 w-4 flex-shrink-0" />
         <span>{context ? `Failed to load ${context}` : 'Data validation failed'}</span>
         {onRetry && (
           <button
             type="button"
             onClick={onRetry}
-            className="text-amber-200 hover:text-amber-100 underline underline-offset-2"
+            className="text-app-warning hover:text-app-warning underline underline-offset-2"
           >
             Retry
           </button>
@@ -68,16 +68,16 @@ export function ValidationErrorFallback({
 
   if (variant === 'inline') {
     return (
-      <div className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3">
-        <AlertTriangle className="h-5 w-5 text-amber-400 flex-shrink-0 mt-0.5" />
+      <div className="flex items-start gap-3 rounded-lg border border-app-warning/30 bg-app-warning/10 px-4 py-3">
+        <AlertTriangle className="h-5 w-5 text-app-warning flex-shrink-0 mt-0.5" />
         <div className="flex-1 space-y-2">
-          <p className="text-sm text-amber-200">
+          <p className="text-sm text-app-warning">
             {context ? `Unable to display ${context}` : 'Data format error'}
           </p>
           {shouldShowDetails && (
-            <details className="text-xs text-amber-300/70">
-              <summary className="cursor-pointer hover:text-amber-300">Technical details</summary>
-              <pre className="mt-2 whitespace-pre-wrap break-all bg-black/20 p-2 rounded">
+            <details className="text-xs text-app-warning/70">
+              <summary className="cursor-pointer hover:text-app-warning">Technical details</summary>
+              <pre className="mt-2 whitespace-pre-wrap break-all bg-app-background/20 p-2 rounded">
                 {error}
               </pre>
             </details>
@@ -87,7 +87,7 @@ export function ValidationErrorFallback({
               onClick={onRetry}
               size="sm"
               variant="ghost"
-              className="gap-1.5 text-amber-200 hover:text-amber-100 hover:bg-amber-500/20"
+              className="gap-1.5 text-app-warning hover:text-app-warning hover:bg-app-warning/20"
             >
               <RefreshCw className="h-3 w-3" />
               Retry
@@ -100,34 +100,34 @@ export function ValidationErrorFallback({
 
   // Card variant (default)
   return (
-    <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-6 space-y-4">
+    <div className="rounded-xl border border-app-warning/20 bg-app-warning/5 p-6 space-y-4">
       <div className="flex items-start gap-4">
-        <div className="w-12 h-12 rounded-full bg-amber-500/20 flex items-center justify-center flex-shrink-0">
-          <AlertTriangle className="w-6 h-6 text-amber-400" />
+        <div className="w-12 h-12 rounded-full bg-app-warning/20 flex items-center justify-center flex-shrink-0">
+          <AlertTriangle className="w-6 h-6 text-app-warning" />
         </div>
         <div className="flex-1 space-y-1">
-          <h3 className="font-semibold text-amber-200">
+          <h3 className="font-semibold text-app-warning">
             {context ? `Unable to load ${context}` : 'Data Validation Error'}
           </h3>
-          <p className="text-sm text-amber-300/80">
+          <p className="text-sm text-app-warning/80">
             The data received doesn't match the expected format. This may be a temporary issue.
           </p>
         </div>
       </div>
 
       {shouldShowDetails && (
-        <details className="text-sm text-amber-300/70 bg-black/20 rounded-lg overflow-hidden">
-          <summary className="cursor-pointer hover:text-amber-300 px-4 py-2 bg-black/20">
+        <details className="text-sm text-app-warning/70 bg-app-background/20 rounded-lg overflow-hidden">
+          <summary className="cursor-pointer hover:text-app-warning px-4 py-2 bg-app-background/20">
             View technical details
           </summary>
           <div className="p-4 space-y-3">
             <div>
-              <p className="text-xs uppercase tracking-wide text-amber-400/50 mb-1">Error</p>
+              <p className="text-xs uppercase tracking-wide text-app-warning/50 mb-1">Error</p>
               <pre className="whitespace-pre-wrap break-all text-xs">{error}</pre>
             </div>
             {rawData !== undefined && (
               <div>
-                <p className="text-xs uppercase tracking-wide text-amber-400/50 mb-1">Raw Data</p>
+                <p className="text-xs uppercase tracking-wide text-app-warning/50 mb-1">Raw Data</p>
                 <pre className="whitespace-pre-wrap break-all text-xs max-h-40 overflow-auto">
                   {JSON.stringify(rawData, null, 2)}
                 </pre>
@@ -142,7 +142,7 @@ export function ValidationErrorFallback({
           <Button
             onClick={onRetry}
             size="sm"
-            className="gap-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200"
+            className="gap-2 bg-app-warning/20 hover:bg-app-warning/30 text-app-warning"
           >
             <RefreshCw className="h-4 w-4" />
             Try Again
@@ -153,7 +153,7 @@ export function ValidationErrorFallback({
             onClick={onReport}
             size="sm"
             variant="outline"
-            className="gap-2 border-amber-500/30 text-amber-200 hover:bg-amber-500/10"
+            className="gap-2 border-app-warning/30 text-app-warning hover:bg-app-warning/10"
           >
             <Bug className="h-4 w-4" />
             Report Issue

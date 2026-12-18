@@ -277,6 +277,10 @@ export class GamepadInputManager {
       return;
     }
 
+    // Confirmation and Back stay at one action per press, even when the
+    // first action replaces the focused screen.
+    if (action === 'select' || action === 'back') return;
+
     // Source was already active with the same action — check key-repeat.
     const elapsed = now - existing.pressTs;
     if (elapsed < this.repeatInitialDelayMs) return;

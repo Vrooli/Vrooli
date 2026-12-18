@@ -3,10 +3,10 @@
  */
 
 import { useState } from 'react'
-import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Agent } from '@/types/agent'
 import { AgentColorBadge } from '@/components/shared/AgentColorBadge'
+import { ResponsiveDialog } from '@vrooli/react-component-library/ResponsiveDialog/1'
 
 export interface MemberPickerModalProps {
   availableAgents: Agent[]
@@ -25,29 +25,14 @@ export function MemberPickerModal({ availableAgents, onSelect, onClose }: Member
   )
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-        onClick={onClose}
-      />
-
-      {/* Modal */}
-      <div className="relative w-full max-w-md mx-4 bg-card border border-border rounded-xl shadow-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-          <h3 className="font-medium">Add Team Member</h3>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        {/* Search */}
-        <div className="px-4 py-3 border-b border-border">
+    <ResponsiveDialog
+      open
+      onOpenChange={(open) => { if (!open) onClose(); }}
+      title="Add Team Member"
+      closeLabel="Close member picker"
+      size="sm"
+      subheader={
+        <div className="p-3">
           <input
             type="text"
             value={search}
@@ -62,8 +47,9 @@ export function MemberPickerModal({ availableAgents, onSelect, onClose }: Member
             autoFocus
           />
         </div>
-
-        {/* Agents list */}
+      }
+      contentPadding="none"
+    >
         <div className="max-h-64 overflow-y-auto">
           {filteredAgents.length === 0 ? (
             <div className="px-4 py-8 text-center text-sm text-muted-foreground">
@@ -100,7 +86,6 @@ export function MemberPickerModal({ availableAgents, onSelect, onClose }: Member
             </ul>
           )}
         </div>
-      </div>
-    </div>
+    </ResponsiveDialog>
   )
 }

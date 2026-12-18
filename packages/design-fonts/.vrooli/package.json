@@ -1,0 +1,30 @@
+{
+  "$schema": "schemas/package.schema.json",
+  "version": "1.0.0",
+  "package": {
+    "name": "design-fonts",
+    "display_name": "github.com/vrooli/design-fonts",
+    "description": "Licensed, locally embedded typography assets and deterministic font resolution.",
+    "kind": "go_runtime",
+    "language": "go",
+    "module_identifiers": ["github.com/vrooli/design-fonts"],
+    "adoption": {
+      "scenario_adoptable": true,
+      "allowed_consumers": ["scenario_api", "scenario_test"],
+      "adoption_modes": ["go_module_replace"]
+    },
+    "lifecycle": {
+      "test": [
+        {
+          "name": "test",
+          "run": ["go", "test", "./..."]
+        }
+      ]
+    },
+    "refresh": {
+      "strategy": "restart_running_consumers",
+      "restart_running_consumers": true
+    },
+    "docs": ["docs/package-governance.md"]
+  }
+}

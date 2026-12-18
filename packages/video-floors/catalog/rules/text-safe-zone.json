@@ -1,0 +1,15 @@
+{
+  "id": "text-safe-zone",
+  "title": "Text layers stay inside the destination safe zone",
+  "domain": "text",
+  "detector": "textSafeZoneCheck",
+  "severity": "error",
+  "threshold": {
+    "requireProfile": true
+  },
+  "description": "Every visible caption/overlay bounding box sits inside the chosen platform or broadcast safe rectangle.",
+  "fix": "Move or resize the text layer into the safe rectangle; check the profile margins.",
+  "evidenceGrade": "estimate",
+  "source": "video-production-craft/lists/03-safe-zones-and-legibility.md#safe-zone-is-a-bbox-check",
+  "calibration": "text-safe-zone.json"
+}

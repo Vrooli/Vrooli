@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "primitive",
+  "catalogId": "motion.curve-plot",
+  "deprecatedVersions": [],
+  "description": "Plots a cubic-bezier easing curve and its animated progress point.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native motion specimen",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "CurvePlot",
+  "draft": "2.0.0-draft.1",
+  "evictedVersions": [],
+  "latest": "1.0.0",
+  "libraryId": "react-component-library:CurvePlot",
+  "tags": [
+    "motion",
+    "visualization"
+  ]
+}

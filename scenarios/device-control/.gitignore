@@ -1,0 +1,43 @@
+# Host and per-instance binaries
+/api/api
+/api/main
+/api/device-control
+/api/device-control-api
+/api/device-control-api-*
+/api/device-control-desktop-helper
+/api/device-control-desktop-helper-*
+/api/device-control-companion
+/api/device-control-companion-*
+/api/*.exe
+/cli/cli
+/cli/main
+/cli/*.exe
+/cli/bin/
+/api/bin/
+
+# Generated tests, build products and local evidence
+/api/*.test
+/cli/*.test
+/api/*.out
+/cli/*.out
+/api/*.prof
+/cli/*.prof
+/ui/dist/
+/ui/dist-*/
+/ui/node_modules/
+/ui/.vite/
+/android-capture/.gradle/
+/android-capture/app/build/
+/android-capture/build/
+/_apalache-out/
+/fixtures/hello-mobile.apk
+/.build-fingerprint.json
+
+# Local state and reproducible desktop runtimes
+/data/
+/logs/
+/api/uploads/
+/resources/playwright/
+/resources/playwright-driver/
+/resources/managed-browser/
+/resources/.build-driver-*/

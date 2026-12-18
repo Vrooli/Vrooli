@@ -1,0 +1,20 @@
+.focus-dial {
+  position: relative;
+  width: min(100%, 19.5rem);
+  justify-self: center;
+  container-type: inline-size;
+  background: radial-gradient(circle, transparent 34%, color-mix(in srgb,var(--signal) 15%,transparent) 51%,transparent 68%);
+}
+.focus-dial svg { position: relative; display: block; width: 100%; stroke: currentColor; fill: none; }
+.focus-ribbon { opacity: .32; }
+.signal-motion[data-playing] + svg .focus-ribbon { display: none; }
+.focus-arc, .focus-dot { filter: drop-shadow(0 0 4px currentColor); }
+.focus-dial div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: .15rem; font-size: clamp(.75rem, 5cqi, .95rem); }
+.focus-dial strong { font-size: 20cqi; letter-spacing: -.065em; line-height: 1.15; font-weight: 500; color: var(--color-text-heading); }
+[data-resource=network] .focus-dial strong { font-size: 16cqi; }
+.focus-dial small { color: var(--color-text-secondary); }
+.focus-dial small { font-size: clamp(.7rem,4.5cqi,.82rem); }
+[data-resource=memory] .signal-motion,
+.resource-focus[data-elevated=true] .signal-motion { filter: grayscale(1) sepia(1) saturate(5) hue-rotate(338deg) brightness(1.4); }
+[data-resource=gpu][data-elevated=false] .signal-motion { filter: hue-rotate(98deg); }
+.focus-dial em { font-size: .52em; font-style: normal; letter-spacing: -.03em; }

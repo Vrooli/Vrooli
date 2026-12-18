@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { AgentInfo } from '@/types/api'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
@@ -199,21 +200,21 @@ export default function App() {
                 </div>
 
                 {/* Desktop collapse toggle - expanded state */}
-                <button
+                <RclButton
                   className="hidden md:flex items-center justify-center h-8 w-8 rounded-lg hover:bg-dark-100 transition-colors"
                   onClick={() => setSidebarCollapsed(true)}
                   title="Collapse sidebar"
                 >
                   <ChevronLeft className="h-4 w-4 text-dark-600" />
-                </button>
+                </RclButton>
 
                 {/* Mobile close button */}
-                <button
+                <RclButton
                   className="md:hidden"
                   onClick={() => setSidebarOpen(false)}
                 >
                   <X className="h-5 w-5 text-dark-500" />
-                </button>
+                </RclButton>
               </>
             ) : (
               <>
@@ -224,22 +225,22 @@ export default function App() {
                   </div>
 
                   {/* Desktop expand toggle - collapsed state */}
-                  <button
+                  <RclButton
                     className="hidden md:flex items-center justify-center h-8 w-8 rounded-lg hover:bg-dark-100 transition-colors"
                     onClick={() => setSidebarCollapsed(false)}
                     title="Expand sidebar"
                   >
                     <ChevronRight className="h-4 w-4 text-dark-600" />
-                  </button>
+                  </RclButton>
                 </div>
 
                 {/* Mobile close button - still needed when collapsed on mobile */}
-                <button
+                <RclButton
                   className="md:hidden absolute top-4 right-3"
                   onClick={() => setSidebarOpen(false)}
                 >
                   <X className="h-5 w-5 text-dark-500" />
-                </button>
+                </RclButton>
               </>
             )}
           </div>
@@ -310,7 +311,7 @@ export default function App() {
               const isActive = currentView === item.id
 
               return (
-                <button
+                <RclButton
                   key={item.id}
                   onClick={() => {
                     navigate(item.path)
@@ -347,7 +348,7 @@ export default function App() {
                   {sidebarCollapsed && item.id === 'automated-fixes' && (
                     <div className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-danger-500" title="Automated fixes inactive" />
                   )}
-                </button>
+                </RclButton>
               )
             })}
           </nav>
@@ -377,7 +378,7 @@ export default function App() {
         {/* Top bar */}
         <header className="sticky top-0 z-30 flex h-16 items-center gap-4 bg-white/80 backdrop-blur-xl border-b border-dark-200 px-4 sm:px-6">
           {/* Mobile menu button or Desktop expand button when collapsed */}
-          <button
+          <RclButton
             className={clsx(
               "flex items-center justify-center h-9 w-9 rounded-lg hover:bg-dark-100 transition-colors",
               sidebarCollapsed ? "block" : "md:hidden"
@@ -392,7 +393,7 @@ export default function App() {
             title={sidebarCollapsed ? "Expand sidebar" : "Open menu"}
           >
             <Menu className="h-6 w-6 text-dark-600" />
-          </button>
+          </RclButton>
 
           <div className="flex flex-1 items-center justify-between">
             <h1 className="text-lg font-semibold text-dark-900">
@@ -405,13 +406,13 @@ export default function App() {
                 <div
                   className="relative"
                 >
-                  <button
+                  <RclButton
                     className="inline-flex items-center gap-2 rounded-md border border-primary-200 bg-white px-3 py-2 text-sm font-medium text-primary-700 shadow-sm hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-400"
                     onClick={() => setAgentsMenuOpen(prev => !prev)}
                   >
                     <Brain className="h-4 w-4" />
                     <span>{activeAgentsData.count} Active</span>
-                  </button>
+                  </RclButton>
                   {agentsMenuOpen && (
                     <div className="absolute right-0 z-40 mt-2 w-72 overflow-hidden rounded-lg border border-dark-200 bg-white shadow-xl">
                       <div className="border-b border-dark-100 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-dark-500">
@@ -448,7 +449,7 @@ export default function App() {
                                 </div>
                               )}
                               <div className="mt-3 flex items-center justify-end">
-                                <button
+                                <RclButton
                                   type="button"
                                   className="inline-flex items-center gap-1.5 rounded-md border border-danger-200 bg-white px-2 py-1 text-xs font-medium text-danger-600 shadow-sm hover:bg-danger-50 focus:outline-none focus:ring-2 focus:ring-danger-300 disabled:cursor-not-allowed disabled:opacity-60"
                                   onClick={event => {
@@ -468,7 +469,7 @@ export default function App() {
                                       <span>Stop agent</span>
                                     </>
                                   )}
-                                </button>
+                                </RclButton>
                               </div>
                               {stopError && (
                                 <div className="mt-1 text-xs text-danger-600">

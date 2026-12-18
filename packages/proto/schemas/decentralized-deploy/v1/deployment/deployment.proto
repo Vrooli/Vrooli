@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package vrooli.decentralized_deploy.v1.deployment;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/decentralized-deploy/v1/deployment;deployment_v1";
+
+import "google/protobuf/struct.proto";
+
+message CapabilitiesDescription {
+  google.protobuf.Struct report = 1;
+}
+
+// DeploymentService exposes the local-first decentralized storage and naming
+// lifecycle to the scenario CLI. Compute-provider operations remain owned by
+// Compute Manager and enter this flow only through a compute reference.
+service DeploymentService {
+  rpc Deploy(DeployRequest) returns (DeployResponse);
+  rpc Get(GetRequest) returns (GetResponse);
+  rpc Resolve(ResolveRequest) returns (ResolveResponse);
+  rpc Renew(RenewRequest) returns (RenewResponse);
+  rpc Teardown(TeardownRequest) returns (TeardownResponse);
+}
+
+message DeploymentReceipt {
+  string id = 1;
+  string storage_provider = 2;
+  string content_id = 3;
+  string content_uri = 4;
+  string state = 5;
+  repeated NamedContent names = 6;
+  string compute_reference = 7;
+}
+
+message NamedContent {
+  string provider = 1;
+  string name = 2;
+  string target = 3;
+}
+
+message DeployRequest {
+  string id = 1;
+  string name = 2;
+  string compute_reference = 3;
+  string storage_provider = 4;
+}
+
+message DeployResponse {
+  DeploymentReceipt deployment = 1;
+}
+
+message GetRequest {
+  string id = 1;
+}
+
+message GetResponse {
+  DeploymentReceipt deployment = 1;
+}
+
+message ResolveRequest {
+  string id = 1;
+}
+
+message ResolveResponse {
+  DeploymentReceipt deployment = 1;
+  bytes content = 2;
+}
+
+message RenewRequest {
+  string id = 1;
+}
+
+message RenewResponse {
+  DeploymentReceipt deployment = 1;
+}
+
+message TeardownRequest {
+  string id = 1;
+}
+
+message TeardownResponse {
+  DeploymentReceipt deployment = 1;
+}
+

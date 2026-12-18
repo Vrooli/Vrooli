@@ -1,0 +1,627 @@
+{
+  "schema": "research-desk.topic-model/v1",
+  "topic": "niche-book-production",
+  "updated": "2026-12-04",
+  "dimensions": [
+    {
+      "id": "writing",
+      "name": "Whole-book writing and utility",
+      "target": "Whole original books beat matched peers under calibrated critics and pass uncoached reader-agent tasks"
+    },
+    {
+      "id": "craft",
+      "name": "Covers, illustration and interior",
+      "target": "Reference-level cover and interior craft, every exact version critic-scored"
+    },
+    {
+      "id": "studio",
+      "name": "Book Studio creation and customization",
+      "target": "Four of five fresh creator agents go from brief to export in the Studio UI"
+    },
+    {
+      "id": "speed",
+      "name": "Speed, cost and workload",
+      "target": "Halve attributable machine cost, wall time and creator effort against the best quality-qualified baseline"
+    },
+    {
+      "id": "niche",
+      "name": "Niche and commercial learning",
+      "target": "Independent replay on unseen seeds, including a defensible no-fit outcome"
+    }
+  ],
+  "workstreams": [
+    {
+      "id": "NB1",
+      "title": "Complete original books and editorial workflow",
+      "shape": "climb",
+      "state": "open",
+      "size_hours": [
+        220,
+        360
+      ],
+      "dimensions": [
+        "writing"
+      ],
+      "brief": "work/NB1/BRIEF.md",
+      "measure": {
+        "name": "Blind win rate against frozen matched peers",
+        "metric": "win",
+        "unit": "win rate",
+        "better": "higher",
+        "target": 0.5
+      },
+      "judge": {
+        "kind": "critic",
+        "rubric": "knowledge/BOOK-QUALITY-BENCHMARK.md",
+        "deliverable_ids": [
+          "nb-print-wrap",
+          "nb-birding-page"
+        ]
+      },
+      "pace": {
+        "per_10h": 0.03,
+        "basis": "guess"
+      },
+      "serves": [
+        {
+          "ref": "goal:fallback",
+          "why": "first books on sale"
+        }
+      ],
+      "limits": {
+        "cost_per_unit": {
+          "cash_usd": 0
+        }
+      }
+    },
+    {
+      "id": "NB4",
+      "title": "Critic loop and quality evaluation",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        60,
+        120
+      ],
+      "dimensions": [
+        "writing",
+        "craft"
+      ],
+      "measure": {
+        "name": "Critic-loop checks passed",
+        "metric": "check",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "serves": [
+        {
+          "ref": "goal:fallback",
+          "why": "first books on sale"
+        }
+      ],
+      "finish": {
+        "checks": [
+          "nb4-calibrated",
+          "nb4-peers-frozen",
+          "nb4-seeded-defects"
+        ]
+      }
+    },
+    {
+      "id": "NB7",
+      "title": "Visual identities and covers",
+      "shape": "climb",
+      "state": "open",
+      "size_hours": [
+        120,
+        200
+      ],
+      "dimensions": [
+        "craft"
+      ],
+      "measure": {
+        "name": "Cover win rate at thumbnail, spread and actual size",
+        "metric": "win",
+        "unit": "win rate"
+      },
+      "judge": {
+        "kind": "critic",
+        "rubric": "covers rubric",
+        "deliverable_ids": [
+          "nb-print-wrap"
+        ]
+      }
+    },
+    {
+      "id": "NB9",
+      "title": "Illustration and print prep",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        60,
+        100
+      ],
+      "dimensions": [
+        "craft"
+      ],
+      "measure": {
+        "name": "Local picture chain checks",
+        "metric": "check",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "finish": {
+        "checks": [
+          "nb9-licensed",
+          "nb9-gpu-admission",
+          "nb9-print-enlarge",
+          "nb9-one-chain"
+        ]
+      }
+    },
+    {
+      "id": "NB10",
+      "title": "Native Book Studio creation",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        100,
+        160
+      ],
+      "dimensions": [
+        "studio"
+      ],
+      "measure": {
+        "name": "Fresh creator agents from brief to export",
+        "metric": "check",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "finish": {
+        "checks": [
+          "nb10-creator-export"
+        ]
+      }
+    },
+    {
+      "id": "NB11",
+      "title": "Time and cost to accepted output",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        80,
+        140
+      ],
+      "dimensions": [
+        "speed"
+      ],
+      "measure": {
+        "name": "Speed and cost checks passed on both formats",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "finish": {
+        "checks": [
+          "nb11-briefs-frozen",
+          "nb11-baseline-qualified",
+          "nb11-quality-floor",
+          "nb11-wall-time-half",
+          "nb11-machine-cost-half",
+          "nb11-editor-time-half",
+          "nb11-warm-preview",
+          "nb11-one-page-revision",
+          "nb11-cold-sample",
+          "nb11-cold-draft",
+          "nb11-revision-and-recovery",
+          "nb11-fresh-producer"
+        ]
+      }
+    },
+    {
+      "id": "NB2",
+      "title": "Niche-choice method",
+      "shape": "answer",
+      "state": "open",
+      "size_hours": [
+        80,
+        130
+      ],
+      "dimensions": [
+        "niche"
+      ],
+      "measure": {
+        "name": "Expected monthly royalties by niche",
+        "metric": "range",
+        "unit": "USD per month"
+      },
+      "judge": {
+        "kind": "engine"
+      }
+    },
+    {
+      "id": "NB3",
+      "title": "Production and reproduction",
+      "shape": "reach",
+      "state": "landed",
+      "size_hours": [
+        120,
+        200
+      ],
+      "measure": {
+        "name": "Packaging and second-producer checks",
+        "metric": "check",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "finish": {
+        "checks": [
+          "nb3-second-producer"
+        ]
+      }
+    }
+  ],
+  "later": [
+    {
+      "id": "NB12",
+      "outcome": "Seasonal and evergreen collection in three or more formats",
+      "size_hours": [
+        120,
+        200
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "pictures",
+      "name": "Book pictures",
+      "unit": "picture",
+      "drivers": [
+        {
+          "id": "pages",
+          "name": "Pages with pictures",
+          "kind": "number",
+          "min": 0,
+          "max": 32,
+          "default": 32
+        },
+        {
+          "id": "size",
+          "name": "Picture size",
+          "kind": "choice",
+          "default": "plate",
+          "options": [
+            {
+              "id": "plate",
+              "name": "Small plate",
+              "multiplier": 1
+            },
+            {
+              "id": "half",
+              "name": "Half page",
+              "multiplier": 1.6
+            },
+            {
+              "id": "full",
+              "name": "Full bleed",
+              "multiplier": 2.6,
+              "blocks": [
+                "local"
+              ],
+              "why": "full bleed needs enlarging for print and the enlarging weights are not licensed"
+            }
+          ]
+        }
+      ],
+      "routes": [
+        {
+          "id": "local",
+          "name": "Local model on our machine",
+          "tool": "image-tools",
+          "blocked_by": [
+            "no eligible model licensed for books we sell"
+          ]
+        },
+        {
+          "id": "service",
+          "name": "Paid image service",
+          "tool": "ai-gateway",
+          "blocked_by": [
+            "zero-spend rule"
+          ]
+        },
+        {
+          "id": "drawn",
+          "name": "Agent-drawn, everyday model",
+          "tool": "agent-manager",
+          "blocked_by": []
+        },
+        {
+          "id": "drawn-plus",
+          "name": "Agent-drawn, strongest model",
+          "tool": "agent-manager",
+          "blocked_by": []
+        }
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "id": "picture-book",
+      "name": "picture book",
+      "workstream": "NB1",
+      "uses": [
+        "pictures"
+      ],
+      "drivers": {
+        "pages": 32,
+        "size": "plate"
+      },
+      "income_line": "O3"
+    }
+  ],
+  "references": {
+    "tiers": [
+      {
+        "tier": 0,
+        "frozen_on": "2026-12-02",
+        "frozen_by": "NB4 reviewer (not a maker)",
+        "workstreams": [
+          "NB1"
+        ],
+        "items": [
+          {
+            "id": "bookdash-elephant",
+            "title": "Book Dash: The Elephant and the Ant",
+            "path": "inputs/peers/bookdash-elephant.pdf"
+          },
+          {
+            "id": "bookdash-river",
+            "title": "Book Dash: Down by the River",
+            "path": "inputs/peers/bookdash-river.pdf"
+          },
+          {
+            "id": "bookdash-moon",
+            "title": "Book Dash: Counting the Moon",
+            "path": "inputs/peers/bookdash-moon.pdf"
+          }
+        ]
+      }
+    ],
+    "corpora": [
+      {
+        "id": "picture-book-examples",
+        "path": "inputs/inspiration",
+        "purpose": "Unfrozen picture-book examples to learn from; never scored.",
+        "refreshed_on": "2026-12-04"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "id": "nb4-calibrated",
+      "name": "Critic orders the operator's rated versions",
+      "workstream": "NB4",
+      "targets": [
+        "writing",
+        "covers"
+      ]
+    },
+    {
+      "id": "nb4-peers-frozen",
+      "name": "Matched peers frozen by a non-maker",
+      "workstream": "NB4",
+      "targets": [
+        "picture book",
+        "workbook"
+      ]
+    },
+    {
+      "id": "nb4-seeded-defects",
+      "name": "Seeded defects caught on whole editions",
+      "workstream": "NB4",
+      "targets": [
+        "picture book"
+      ]
+    },
+    {
+      "id": "nb9-licensed",
+      "name": "Licensed for books we sell",
+      "workstream": "NB9",
+      "targets": [
+        "local chain"
+      ]
+    },
+    {
+      "id": "nb9-gpu-admission",
+      "name": "Graphics-memory admission",
+      "workstream": "NB9",
+      "targets": [
+        "local chain"
+      ]
+    },
+    {
+      "id": "nb9-print-enlarge",
+      "name": "Enlarged for print",
+      "workstream": "NB9",
+      "targets": [
+        "local chain"
+      ]
+    },
+    {
+      "id": "nb9-one-chain",
+      "name": "One chain from brief to print PDF",
+      "workstream": "NB9",
+      "targets": [
+        "local chain"
+      ]
+    },
+    {
+      "id": "nb10-creator-export",
+      "name": "Fresh creator agent from brief to export",
+      "workstream": "NB10",
+      "targets": [
+        "agent-1",
+        "agent-2",
+        "agent-3",
+        "agent-4",
+        "agent-5"
+      ],
+      "command": "test-genie suite book-studio creator-export"
+    },
+    {
+      "id": "nb3-second-producer",
+      "name": "Second producer reproduces the edition",
+      "workstream": "NB3",
+      "targets": [
+        "original programme"
+      ]
+    },
+    {
+      "id": "nb11-briefs-frozen",
+      "name": "Two unseen briefs are frozen before any measured run",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-baseline-qualified",
+      "name": "The strongest quality-qualified simple baseline is named and hash-bound per format before any saving is calculated",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-quality-floor",
+      "name": "Integrated-route editions meet the benchmark quality floor under calibrated critics and fresh reader agents",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-wall-time-half",
+      "name": "Wall time per accepted book is at least 50% below the qualified baseline",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-machine-cost-half",
+      "name": "Attributable machine and provider cost per accepted book is at least 50% below the qualified baseline",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-editor-time-half",
+      "name": "Active creator and editor minutes per accepted book are at least 50% below the qualified baseline",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-warm-preview",
+      "name": "A warm style-only preview of an existing project has p95 at or under 2 s with zero inference and zero generated-art calls",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-one-page-revision",
+      "name": "A cached one-page revision proof has p95 at or under 15 s with unchanged source and assets reused",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-cold-sample",
+      "name": "A cold request reaches a useful editable sample at p90 within 60 s for a workbook and 180 s for illustrated work, including queue and admission",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-cold-draft",
+      "name": "A cold brief reaches an exportable review draft at p90 within 10 min for a 32-60 page workbook and 25 min for a 24-32 page illustrated book",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-revision-and-recovery",
+      "name": "A style change and a content revision replay on the accepted editions, and an interrupted run recovers with no duplicate or lost work and verified exports",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-fresh-producer",
+      "name": "A fresh producer runs the documented route and reproduces the measurements without hidden task keys",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    }
+  ],
+  "options": [
+    {
+      "id": "niche-first",
+      "workstreams": [
+        "NB2"
+      ],
+      "source": "OPTIONS.json",
+      "decision": {
+        "line": 1000,
+        "unit": "USD per month",
+        "better": "higher"
+      },
+      "items": [
+        {
+          "id": "birding-journals",
+          "name": "Birding field journals"
+        },
+        {
+          "id": "kids-picture",
+          "name": "Children's picture books"
+        },
+        {
+          "id": "workbooks",
+          "name": "Skill workbooks"
+        }
+      ]
+    }
+  ]
+}

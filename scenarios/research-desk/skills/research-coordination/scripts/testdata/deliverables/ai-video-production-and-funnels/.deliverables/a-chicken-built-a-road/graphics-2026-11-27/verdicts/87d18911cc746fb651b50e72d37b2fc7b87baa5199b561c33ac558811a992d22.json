@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-28T03:43:44.569646Z",
+  "decision": "rate_only",
+  "deliverable_id": "a-chicken-built-a-road",
+  "manifest_sha256": "6fe773de2b1ae81ab5f0e6caec906ffdff521ab84833f81ea834cb98752d4c46",
+  "note": "Thanks! I'd say it's like an 8.5 out of 10 now. The only specific complaints are that st the end it says \"pick one\" instead of something like \"guess in the comments\", and also it looks like you tried highlighting a square at some point but only guessed its position and it didn't really work out. So I think we're much closer to ask acceptable video generation pipeline. At least for minecraft. Make sure my feedback is stored and proceed with anything left that needs maturation or cleanup or debt reduction or anything to make this type of video.\n\nThen I’d like you to continue ambitiously driving this video generation research forward. Minecraft videos are only one type of video. So i think I’d like you to pick another video type this time. We’re stuck on the roblox one until I’m able to sign in, so let’s pick another type. There are lots of different types of videos, and I don’t want to pigeonhole us into only supporting certain ones. So maybe pick a few different types. Hopefully though this we can continue to mature the existing tools we’ve been using, develop new ones, and start to discover how to best manage video generation more broadly. Like idk if we need to store assets for different videos like json and blender models and such (depending on the video), and if we’d be using asset studio, document manager, or something else. And idk how we can best manage the data for videos so that we can come back to videos later and create part twos and whole video series and things like that. Like I feel like that’d be the natural next step once we start getting more video types mastered, since creating one cool video in isolation isn’t really helpful if we can’t recreate the success or expand upon it.\n\nThink hard and exercise creative thinking",
+  "ref": "research:ai-video-production-and-funnels/runs/village-chicken-review-20261127/operator-feedback.md",
+  "schema_version": 1,
+  "score": 8.5,
+  "sha256": "f03b8f50740a6899d717fecddb2a4d07ef52e7b0f053b43fd95523d3e73bd07b",
+  "source": "operator-file",
+  "version": "graphics-2026-11-27"
+}

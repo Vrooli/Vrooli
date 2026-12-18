@@ -1,0 +1,55 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "incidents",
+    "title": "Incidents",
+    "routes": [
+      "/incidents"
+    ],
+    "purpose": "Inspect active alerts and recent changes before deciding whether to acknowledge an incident.",
+    "prd_refs": [
+      "OT-P0-002"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Acknowledgment preserves an active condition until new evidence clears it."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "The operator opens this route on the local machine."
+    }
+  ],
+  "elements": [
+    {
+      "id": "page-heading",
+      "role": "heading",
+      "name": "Incidents"
+    }
+  ],
+  "claims": [
+    {
+      "id": "route-identity",
+      "type": "element-present",
+      "statement": "The Incidents heading identifies the destination.",
+      "tier": "machine",
+      "elements": [
+        "page-heading"
+      ],
+      "states": [
+        "default"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "page-heading": {
+        "selector": "main h1"
+      }
+    }
+  }
+}

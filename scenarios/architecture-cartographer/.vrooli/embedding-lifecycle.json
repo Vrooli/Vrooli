@@ -1,0 +1,49 @@
+{
+  "version": 3,
+  "pointer_epoch": 1,
+  "active": {
+    "collection": "architecture-cartographer-domains",
+    "spec": {
+      "Name": "architecture-cartographer-domains",
+      "DenseSize": 768,
+      "DenseDistance": "Cosine",
+      "Sparse": false,
+      "SparseModifier": "",
+      "Model": "nomic-embed-text:latest",
+      "Role": "embedding.default",
+      "PolicySchemaVersion": "2026-06-10",
+      "RecipeID": "",
+      "RecipeCanonical": "",
+      "Storage": {
+        "OnDiskVectors": false,
+        "OnDiskPayload": false,
+        "OnDiskSparse": false,
+        "OnDiskHNSW": false,
+        "HNSWM": 0,
+        "HNSWEFConstruct": 0,
+        "FullScanThreshold": 0,
+        "IndexingThreshold": 0,
+        "MaxOptimizationThreads": 0,
+        "UpsertBatchSize": 0,
+        "ScalarQuantization": false,
+        "Quantile": 0,
+        "QuantizationAlwaysRAM": false
+      }
+    },
+    "last_active_epoch": 1,
+    "tuning": {
+      "engine": "dense",
+      "embed_model": "nomic-embed-text",
+      "embed_task_prefix": false,
+      "rerank_enabled": false,
+      "rerank_blend": false,
+      "rerank_shortlist": 50,
+      "rerank_preference": "cross_encoder_preferred",
+      "hybrid_fusion": "rrf",
+      "floor": {
+        "max_gap": 0,
+        "hard_floor": 0
+      }
+    }
+  }
+}

@@ -38,12 +38,12 @@ export function ToggleSwitch({
       onClick={onToggle}
       className={cn(
         "relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-50",
-        checked ? checkedClassName ?? "bg-amber-500" : uncheckedClassName ?? "bg-slate-700",
+        checked ? checkedClassName ?? "bg-app-warning" : uncheckedClassName ?? "bg-app-surface",
         className
       )}
     >
       {loading ? (
-        <RefreshCw className="absolute left-1/2 h-4 w-4 -translate-x-1/2 animate-spin text-white" />
+        <RefreshCw className="absolute left-1/2 h-4 w-4 -translate-x-1/2 animate-spin text-app-foreground" />
       ) : (
         <span
           className={cn(

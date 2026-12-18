@@ -41,6 +41,7 @@ export {
 // Control Client
 export {
     createRuntimeControlClient,
+    waitForRuntimeStartup,
     createFetchRuntimeHttpClient,
     createRealTimer,
     createNodeRuntimeFileSystem,

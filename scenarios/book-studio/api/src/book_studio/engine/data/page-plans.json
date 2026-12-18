@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "plans": [
+    {
+      "id": "picture-book-32",
+      "page_count": 32,
+      "front_matter_pages": 2,
+      "spread_count": 14,
+      "pages_per_spread": 2,
+      "back_matter_pages": 2,
+      "paragraph_styles": ["picture-book-narrative"],
+      "adjacent_layouts_differ": true,
+      "minimum_distinct_layouts": 3,
+      "minimum_art_area_fraction": 0.5
+    }
+  ]
+}

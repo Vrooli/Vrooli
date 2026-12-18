@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@/test-utils/renderWithProviders'
 import type { GraphResponse } from '@/lib/schemas'
 
 // ============================================================================
@@ -25,8 +25,10 @@ vi.mock('@monaco-editor/react', async () => {
   }
 })
 
-vi.mock('@/hooks/use-toast', () => ({
-  toast: vi.fn(),
+const toastMock = vi.hoisted(() => vi.fn())
+
+vi.mock('@/lib/notifications', () => ({
+  useNotifications: () => toastMock,
 }))
 
 const MOCK_GRAPH_RESPONSE: GraphResponse = {

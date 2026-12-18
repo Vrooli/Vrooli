@@ -1,0 +1,1176 @@
+{
+  "schema": "cli-primitive-evidence/v1",
+  "do_not_edit": "GENERATED FILE — do not edit by hand. Regenerate it from the scenario's CLI evidence test (UPDATE_CLI_EVIDENCE=1), which rebuilds this artifact from cli/manifest.json and the cli-core primitive handlers.",
+  "source_manifest": "cli/manifest.json",
+  "scenario": "device-control",
+  "generator": "v1.0.0",
+  "manifest_hash": "0c145d70700411f9016cdbe5cbf0eba01b097cd0f1dedc3222098bb084b32d29",
+  "commands": [
+    {
+      "path": "agent abort",
+      "group": "agent",
+      "command": "abort",
+      "binding": "."
+    },
+    {
+      "path": "agent attach",
+      "group": "agent",
+      "command": "attach",
+      "binding": "."
+    },
+    {
+      "path": "agent emulator",
+      "group": "agent",
+      "command": "emulator"
+    },
+    {
+      "path": "agent frame",
+      "group": "agent",
+      "command": "frame",
+      "binding": "."
+    },
+    {
+      "path": "agent key",
+      "group": "agent",
+      "command": "key",
+      "binding": "."
+    },
+    {
+      "path": "agent promote",
+      "group": "agent",
+      "command": "promote",
+      "binding": "."
+    },
+    {
+      "path": "agent release",
+      "group": "agent",
+      "command": "release",
+      "binding": "."
+    },
+    {
+      "path": "agent start",
+      "group": "agent",
+      "command": "start",
+      "binding": "AgentService.StartAgent",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "agent swipe",
+      "group": "agent",
+      "command": "swipe"
+    },
+    {
+      "path": "agent tap",
+      "group": "agent",
+      "command": "tap",
+      "binding": "."
+    },
+    {
+      "path": "audit list",
+      "group": "audit",
+      "command": "list",
+      "binding": "EvidenceService.ListAudit"
+    },
+    {
+      "path": "auth create",
+      "group": "auth",
+      "command": "create",
+      "binding": "AuthenticationService.CreateProfile"
+    },
+    {
+      "path": "auth delete-credential",
+      "group": "auth",
+      "command": "delete-credential",
+      "binding": "."
+    },
+    {
+      "path": "auth get",
+      "group": "auth",
+      "command": "get",
+      "binding": "AuthenticationService.GetProfile"
+    },
+    {
+      "path": "auth list",
+      "group": "auth",
+      "command": "list",
+      "binding": "AuthenticationService.ListProfiles"
+    },
+    {
+      "path": "auth provision",
+      "group": "auth",
+      "command": "provision",
+      "binding": "."
+    },
+    {
+      "path": "auth revoke",
+      "group": "auth",
+      "command": "revoke",
+      "binding": "AuthenticationService.RevokeProfile"
+    },
+    {
+      "path": "auth test",
+      "group": "auth",
+      "command": "test",
+      "binding": "AuthenticationService.TestProfile"
+    },
+    {
+      "path": "auth unlock",
+      "group": "auth",
+      "command": "unlock",
+      "binding": "AuthenticationService.UnlockDevice"
+    },
+    {
+      "path": "auth update",
+      "group": "auth",
+      "command": "update",
+      "binding": "AuthenticationService.UpdateProfile"
+    },
+    {
+      "path": "browser act",
+      "group": "browser",
+      "command": "act",
+      "binding": "BrowserSessionService.Act"
+    },
+    {
+      "path": "browser ai ai-analyze",
+      "group": "browser ai",
+      "command": "ai-analyze",
+      "binding": "AIService.AIAnalyzeElements"
+    },
+    {
+      "path": "browser ai analyze-elements",
+      "group": "browser ai",
+      "command": "analyze-elements",
+      "binding": "AIService.AnalyzeElements"
+    },
+    {
+      "path": "browser ai dom-tree",
+      "group": "browser ai",
+      "command": "dom-tree",
+      "binding": "AIService.GetDOMTree"
+    },
+    {
+      "path": "browser ai element-at-coordinate",
+      "group": "browser ai",
+      "command": "element-at-coordinate",
+      "binding": "AIService.GetElementAtCoordinate"
+    },
+    {
+      "path": "browser ai link-preview",
+      "group": "browser ai",
+      "command": "link-preview",
+      "binding": "AIService.GetLinkPreview"
+    },
+    {
+      "path": "browser ai preview-screenshot",
+      "group": "browser ai",
+      "command": "preview-screenshot",
+      "binding": "AIService.TakePreviewScreenshot"
+    },
+    {
+      "path": "browser attach",
+      "group": "browser",
+      "command": "attach",
+      "binding": "BrowserSessionService.AttachSession"
+    },
+    {
+      "path": "browser capabilities",
+      "group": "browser",
+      "command": "capabilities",
+      "binding": "."
+    },
+    {
+      "path": "browser capture",
+      "group": "browser",
+      "command": "capture",
+      "binding": "CaptureService.Capture"
+    },
+    {
+      "path": "browser close",
+      "group": "browser",
+      "command": "close",
+      "binding": "BrowserSessionService.CloseSession"
+    },
+    {
+      "path": "browser consumer-declarations validate",
+      "group": "browser consumer-declarations",
+      "command": "validate",
+      "binding": "ConsumerDeclarationsService.Validate"
+    },
+    {
+      "path": "browser draft-trace",
+      "group": "browser",
+      "command": "draft-trace",
+      "binding": "BrowserSessionService.DraftTrace"
+    },
+    {
+      "path": "browser drills list",
+      "group": "browser drills",
+      "command": "list",
+      "binding": "FailureDrillService.ListDrills"
+    },
+    {
+      "path": "browser drills run",
+      "group": "browser drills",
+      "command": "run",
+      "binding": "FailureDrillService.RunDrill"
+    },
+    {
+      "path": "browser elements",
+      "group": "browser",
+      "command": "elements",
+      "binding": "."
+    },
+    {
+      "path": "browser executions get",
+      "group": "browser executions",
+      "command": "get",
+      "binding": "ExecutionsService.GetExecution"
+    },
+    {
+      "path": "browser executions list",
+      "group": "browser executions",
+      "command": "list",
+      "binding": "ExecutionsService.ListExecutions"
+    },
+    {
+      "path": "browser executions purge",
+      "group": "browser executions",
+      "command": "purge",
+      "binding": "."
+    },
+    {
+      "path": "browser executions purge-preview",
+      "group": "browser executions",
+      "command": "purge-preview",
+      "binding": "."
+    },
+    {
+      "path": "browser executions recorded-har",
+      "group": "browser executions",
+      "command": "recorded-har",
+      "binding": "ExecutionsService.GetExecutionRecordedHar"
+    },
+    {
+      "path": "browser executions recorded-traces",
+      "group": "browser executions",
+      "command": "recorded-traces",
+      "binding": "ExecutionsService.GetExecutionRecordedTraces"
+    },
+    {
+      "path": "browser executions recorded-videos",
+      "group": "browser executions",
+      "command": "recorded-videos",
+      "binding": "ExecutionsService.GetExecutionRecordedVideos"
+    },
+    {
+      "path": "browser executions replay-package",
+      "group": "browser executions",
+      "command": "replay-package",
+      "binding": "ExecutionsService.GetExecutionReplayPackage"
+    },
+    {
+      "path": "browser executions resume",
+      "group": "browser executions",
+      "command": "resume",
+      "binding": "ExecutionsService.ResumeExecution"
+    },
+    {
+      "path": "browser executions retention-preview",
+      "group": "browser executions",
+      "command": "retention-preview",
+      "binding": "ExecutionsService.PreviewExecutionArtifactRetention"
+    },
+    {
+      "path": "browser executions retention-run",
+      "group": "browser executions",
+      "command": "retention-run",
+      "binding": "ExecutionsService.RunExecutionArtifactRetention"
+    },
+    {
+      "path": "browser executions screenshots",
+      "group": "browser executions",
+      "command": "screenshots",
+      "binding": "ExecutionsService.GetExecutionScreenshots"
+    },
+    {
+      "path": "browser executions seed-cleanup",
+      "group": "browser executions",
+      "command": "seed-cleanup",
+      "binding": "ExecutionsService.ScheduleExecutionSeedCleanup"
+    },
+    {
+      "path": "browser executions stop",
+      "group": "browser executions",
+      "command": "stop",
+      "binding": "ExecutionsService.StopExecution"
+    },
+    {
+      "path": "browser executions timeline",
+      "group": "browser executions",
+      "command": "timeline",
+      "binding": "ExecutionsService.GetExecutionTimeline"
+    },
+    {
+      "path": "browser executions wait-for",
+      "group": "browser executions",
+      "command": "wait-for",
+      "binding": "ExecutionsService.WaitForExecution"
+    },
+    {
+      "path": "browser harness",
+      "group": "browser",
+      "command": "harness",
+      "binding": "."
+    },
+    {
+      "path": "browser harnesses",
+      "group": "browser",
+      "command": "harnesses",
+      "binding": "."
+    },
+    {
+      "path": "browser measures p95-duration",
+      "group": "browser measures",
+      "command": "p95-duration",
+      "binding": "vrooli.browser_automation_studio.v1.measures.MeasuresService.ExecutionDurationP95"
+    },
+    {
+      "path": "browser measures pass-rate",
+      "group": "browser measures",
+      "command": "pass-rate",
+      "binding": "vrooli.browser_automation_studio.v1.measures.MeasuresService.ExecutionSuccessRate"
+    },
+    {
+      "path": "browser measures selector-failure-rate",
+      "group": "browser measures",
+      "command": "selector-failure-rate",
+      "binding": "vrooli.browser_automation_studio.v1.measures.MeasuresService.SelectorFailureRate"
+    },
+    {
+      "path": "browser measures step-failure-rate",
+      "group": "browser measures",
+      "command": "step-failure-rate",
+      "binding": "vrooli.browser_automation_studio.v1.measures.MeasuresService.StepFailureRate"
+    },
+    {
+      "path": "browser observability metrics",
+      "group": "browser observability",
+      "command": "metrics",
+      "binding": "ObservabilityService.GetMetrics"
+    },
+    {
+      "path": "browser observability refresh",
+      "group": "browser observability",
+      "command": "refresh",
+      "binding": "ObservabilityService.RefreshObservability"
+    },
+    {
+      "path": "browser observability sessions",
+      "group": "browser observability",
+      "command": "sessions",
+      "binding": "ObservabilityService.GetSessionList"
+    },
+    {
+      "path": "browser observability status",
+      "group": "browser observability",
+      "command": "status",
+      "binding": "ObservabilityService.GetObservability"
+    },
+    {
+      "path": "browser observe",
+      "group": "browser",
+      "command": "observe",
+      "binding": "BrowserSessionService.Observe"
+    },
+    {
+      "path": "browser open",
+      "group": "browser",
+      "command": "open",
+      "binding": "BrowserSessionService.OpenSession"
+    },
+    {
+      "path": "browser playbooks",
+      "group": "browser",
+      "command": "playbooks",
+      "binding": "."
+    },
+    {
+      "path": "browser project-files delete",
+      "group": "browser project-files",
+      "command": "delete",
+      "binding": "ProjectFilesService.DeleteProjectFile"
+    },
+    {
+      "path": "browser project-files mkdir",
+      "group": "browser project-files",
+      "command": "mkdir",
+      "binding": "ProjectFilesService.MkdirProjectPath"
+    },
+    {
+      "path": "browser project-files move",
+      "group": "browser project-files",
+      "command": "move",
+      "binding": "ProjectFilesService.MoveProjectFile"
+    },
+    {
+      "path": "browser project-files open-folder",
+      "group": "browser project-files",
+      "command": "open-folder",
+      "binding": "ProjectFilesService.OpenProjectFolder"
+    },
+    {
+      "path": "browser project-files read",
+      "group": "browser project-files",
+      "command": "read",
+      "binding": "ProjectFilesService.ReadProjectFile"
+    },
+    {
+      "path": "browser project-files resync",
+      "group": "browser project-files",
+      "command": "resync",
+      "binding": "ProjectFilesService.ResyncProjectFiles"
+    },
+    {
+      "path": "browser project-files reveal",
+      "group": "browser project-files",
+      "command": "reveal",
+      "binding": "ProjectFilesService.RevealProjectPath"
+    },
+    {
+      "path": "browser project-files tree",
+      "group": "browser project-files",
+      "command": "tree",
+      "binding": "ProjectFilesService.GetProjectFileTree"
+    },
+    {
+      "path": "browser project-files write",
+      "group": "browser project-files",
+      "command": "write",
+      "binding": "ProjectFilesService.WriteProjectWorkflowFile"
+    },
+    {
+      "path": "browser projects bulk-delete-workflows",
+      "group": "browser projects",
+      "command": "bulk-delete-workflows",
+      "binding": "ProjectsService.BulkDeleteProjectWorkflows"
+    },
+    {
+      "path": "browser projects create",
+      "group": "browser projects",
+      "command": "create",
+      "binding": "ProjectsService.CreateProject"
+    },
+    {
+      "path": "browser projects delete",
+      "group": "browser projects",
+      "command": "delete",
+      "binding": "ProjectsService.DeleteProject"
+    },
+    {
+      "path": "browser projects execute-all",
+      "group": "browser projects",
+      "command": "execute-all",
+      "binding": "ProjectsService.ExecuteAllProjectWorkflows"
+    },
+    {
+      "path": "browser projects get",
+      "group": "browser projects",
+      "command": "get",
+      "binding": "ProjectsService.GetProject"
+    },
+    {
+      "path": "browser projects list",
+      "group": "browser projects",
+      "command": "list",
+      "binding": "ProjectsService.ListProjects"
+    },
+    {
+      "path": "browser projects update",
+      "group": "browser projects",
+      "command": "update",
+      "binding": "ProjectsService.UpdateProject"
+    },
+    {
+      "path": "browser projects workflows",
+      "group": "browser projects",
+      "command": "workflows",
+      "binding": "ProjectsService.ListProjectWorkflows"
+    },
+    {
+      "path": "browser promote-trace",
+      "group": "browser",
+      "command": "promote-trace",
+      "binding": "BrowserSessionService.PromoteTrace"
+    },
+    {
+      "path": "browser qualify",
+      "group": "browser",
+      "command": "qualify",
+      "binding": "."
+    },
+    {
+      "path": "browser readiness profile",
+      "group": "browser readiness",
+      "command": "profile",
+      "binding": "ReadinessService.GetReadinessProfile"
+    },
+    {
+      "path": "browser replay-flow",
+      "group": "browser",
+      "command": "replay-flow",
+      "binding": "BrowserSessionService.ReplayWorkflow"
+    },
+    {
+      "path": "browser scenarios list",
+      "group": "browser scenarios",
+      "command": "list",
+      "binding": "ScenariosService.List"
+    },
+    {
+      "path": "browser scenarios port",
+      "group": "browser scenarios",
+      "command": "port",
+      "binding": "ScenariosService.GetPort"
+    },
+    {
+      "path": "browser schema node-types",
+      "group": "browser schema",
+      "command": "node-types",
+      "binding": "SchemaService.GetNodeTypes"
+    },
+    {
+      "path": "browser schema steps",
+      "group": "browser schema",
+      "command": "steps",
+      "binding": "SchemaService.GetStepDefinitions"
+    },
+    {
+      "path": "browser schema workflow",
+      "group": "browser schema",
+      "command": "workflow",
+      "binding": "SchemaService.GetWorkflowSchema"
+    },
+    {
+      "path": "browser sequence",
+      "group": "browser",
+      "command": "sequence",
+      "binding": "BrowserSessionService.RunTask"
+    },
+    {
+      "path": "browser session-profiles create",
+      "group": "browser session-profiles",
+      "command": "create",
+      "binding": "SessionProfilesService.Create"
+    },
+    {
+      "path": "browser session-profiles delete",
+      "group": "browser session-profiles",
+      "command": "delete",
+      "binding": "SessionProfilesService.Delete"
+    },
+    {
+      "path": "browser session-profiles list",
+      "group": "browser session-profiles",
+      "command": "list",
+      "binding": "SessionProfilesService.List"
+    },
+    {
+      "path": "browser session-profiles update",
+      "group": "browser session-profiles",
+      "command": "update",
+      "binding": "SessionProfilesService.Update"
+    },
+    {
+      "path": "browser status",
+      "group": "browser",
+      "command": "status",
+      "binding": "."
+    },
+    {
+      "path": "browser task",
+      "group": "browser",
+      "command": "task",
+      "binding": "."
+    },
+    {
+      "path": "browser trace",
+      "group": "browser",
+      "command": "trace",
+      "binding": "BrowserSessionService.ReadTrace"
+    },
+    {
+      "path": "browser ux-capture",
+      "group": "browser",
+      "command": "ux-capture",
+      "binding": "."
+    },
+    {
+      "path": "browser vision-navigation abort",
+      "group": "browser vision-navigation",
+      "command": "abort",
+      "binding": "VisionNavigationService.AbortNavigation"
+    },
+    {
+      "path": "browser vision-navigation list-navigators",
+      "group": "browser vision-navigation",
+      "command": "list-navigators",
+      "binding": "VisionNavigationService.ListNavigators"
+    },
+    {
+      "path": "browser vision-navigation resume",
+      "group": "browser vision-navigation",
+      "command": "resume",
+      "binding": "VisionNavigationService.ResumeNavigation"
+    },
+    {
+      "path": "browser vision-navigation start",
+      "group": "browser vision-navigation",
+      "command": "start",
+      "binding": "VisionNavigationService.StartNavigation"
+    },
+    {
+      "path": "browser vision-navigation status",
+      "group": "browser vision-navigation",
+      "command": "status",
+      "binding": "VisionNavigationService.GetNavigationStatus"
+    },
+    {
+      "path": "browser workflows create",
+      "group": "browser workflows",
+      "command": "create",
+      "binding": "WorkflowsService.CreateWorkflow"
+    },
+    {
+      "path": "browser workflows delete",
+      "group": "browser workflows",
+      "command": "delete",
+      "binding": "WorkflowsService.DeleteWorkflow"
+    },
+    {
+      "path": "browser workflows execute",
+      "group": "browser workflows",
+      "command": "execute",
+      "binding": "WorkflowsService.ExecuteWorkflow"
+    },
+    {
+      "path": "browser workflows execute-adhoc",
+      "group": "browser workflows",
+      "command": "execute-adhoc",
+      "binding": "WorkflowsService.ExecuteAdhocWorkflow"
+    },
+    {
+      "path": "browser workflows get",
+      "group": "browser workflows",
+      "command": "get",
+      "binding": "WorkflowsService.GetWorkflow"
+    },
+    {
+      "path": "browser workflows list",
+      "group": "browser workflows",
+      "command": "list",
+      "binding": "WorkflowsService.ListWorkflows"
+    },
+    {
+      "path": "browser workflows modify",
+      "group": "browser workflows",
+      "command": "modify",
+      "binding": "WorkflowsService.ModifyWorkflow"
+    },
+    {
+      "path": "browser workflows update",
+      "group": "browser workflows",
+      "command": "update",
+      "binding": "WorkflowsService.UpdateWorkflow"
+    },
+    {
+      "path": "browser workflows validate",
+      "group": "browser workflows",
+      "command": "validate",
+      "binding": "WorkflowsService.ValidateWorkflow"
+    },
+    {
+      "path": "browser workflows validate-resolved",
+      "group": "browser workflows",
+      "command": "validate-resolved",
+      "binding": "WorkflowsService.ValidateResolvedWorkflow"
+    },
+    {
+      "path": "browser workflows version-get",
+      "group": "browser workflows",
+      "command": "version-get",
+      "binding": "WorkflowsService.GetWorkflowVersion"
+    },
+    {
+      "path": "browser workflows version-restore",
+      "group": "browser workflows",
+      "command": "version-restore",
+      "binding": "WorkflowsService.RestoreWorkflowVersion"
+    },
+    {
+      "path": "browser workflows versions",
+      "group": "browser workflows",
+      "command": "versions",
+      "binding": "WorkflowsService.ListWorkflowVersions"
+    },
+    {
+      "path": "conformance plan",
+      "group": "conformance",
+      "command": "plan",
+      "binding": "."
+    },
+    {
+      "path": "conformance run",
+      "group": "conformance",
+      "command": "run",
+      "binding": "."
+    },
+    {
+      "path": "desktop act",
+      "group": "desktop",
+      "command": "act",
+      "binding": "."
+    },
+    {
+      "path": "desktop applications",
+      "group": "desktop",
+      "command": "applications",
+      "binding": "."
+    },
+    {
+      "path": "desktop capture-activation",
+      "group": "desktop",
+      "command": "capture-activation",
+      "binding": "."
+    },
+    {
+      "path": "desktop get-saved-flow",
+      "group": "desktop",
+      "command": "get-saved-flow",
+      "binding": "."
+    },
+    {
+      "path": "desktop list-admissions",
+      "group": "desktop",
+      "command": "list-admissions",
+      "binding": "."
+    },
+    {
+      "path": "desktop observe",
+      "group": "desktop",
+      "command": "observe",
+      "binding": "."
+    },
+    {
+      "path": "desktop open",
+      "group": "desktop",
+      "command": "open",
+      "binding": "."
+    },
+    {
+      "path": "desktop promote-flow",
+      "group": "desktop",
+      "command": "promote-flow",
+      "binding": "."
+    },
+    {
+      "path": "desktop read-activation",
+      "group": "desktop",
+      "command": "read-activation",
+      "binding": "."
+    },
+    {
+      "path": "desktop read-cleanup",
+      "group": "desktop",
+      "command": "read-cleanup",
+      "binding": "."
+    },
+    {
+      "path": "desktop reconcile-open",
+      "group": "desktop",
+      "command": "reconcile-open",
+      "binding": "."
+    },
+    {
+      "path": "desktop resolve",
+      "group": "desktop",
+      "command": "resolve",
+      "binding": "."
+    },
+    {
+      "path": "desktop run-flow",
+      "group": "desktop",
+      "command": "run-flow",
+      "binding": "."
+    },
+    {
+      "path": "desktop run-saved-flow",
+      "group": "desktop",
+      "command": "run-saved-flow",
+      "binding": "."
+    },
+    {
+      "path": "desktop stop",
+      "group": "desktop",
+      "command": "stop",
+      "binding": "."
+    },
+    {
+      "path": "device actuate",
+      "group": "device",
+      "command": "actuate",
+      "binding": "."
+    },
+    {
+      "path": "device app",
+      "group": "device",
+      "command": "app",
+      "binding": "."
+    },
+    {
+      "path": "device capture",
+      "group": "device",
+      "command": "capture",
+      "binding": "."
+    },
+    {
+      "path": "device connect",
+      "group": "device",
+      "command": "connect",
+      "binding": "DeviceService.ConnectDevice"
+    },
+    {
+      "path": "device describe",
+      "group": "device",
+      "command": "describe",
+      "binding": "."
+    },
+    {
+      "path": "device diagnostics",
+      "group": "device",
+      "command": "diagnostics",
+      "binding": "."
+    },
+    {
+      "path": "device discover",
+      "group": "device",
+      "command": "discover",
+      "binding": "."
+    },
+    {
+      "path": "device evidence",
+      "group": "device",
+      "command": "evidence",
+      "binding": "."
+    },
+    {
+      "path": "device forget",
+      "group": "device",
+      "command": "forget",
+      "binding": "."
+    },
+    {
+      "path": "device inspect",
+      "group": "device",
+      "command": "inspect",
+      "binding": "DeviceService.InspectDevice"
+    },
+    {
+      "path": "device inspect-system",
+      "group": "device",
+      "command": "inspect-system",
+      "binding": "DeviceService.InspectSystemInventory"
+    },
+    {
+      "path": "device install",
+      "group": "device",
+      "command": "install",
+      "binding": "DeviceService.InstallApp"
+    },
+    {
+      "path": "device list",
+      "group": "device",
+      "command": "list",
+      "binding": "DeviceService.ListDevices"
+    },
+    {
+      "path": "device merge",
+      "group": "device",
+      "command": "merge",
+      "binding": "."
+    },
+    {
+      "path": "device observe",
+      "group": "device",
+      "command": "observe",
+      "binding": "."
+    },
+    {
+      "path": "device onboard-network",
+      "group": "device",
+      "command": "onboard-network",
+      "binding": "."
+    },
+    {
+      "path": "device open",
+      "group": "device",
+      "command": "open",
+      "binding": "DeviceService.LaunchApp"
+    },
+    {
+      "path": "device pair",
+      "group": "device",
+      "command": "pair",
+      "binding": "."
+    },
+    {
+      "path": "device promote",
+      "group": "device",
+      "command": "promote",
+      "binding": "."
+    },
+    {
+      "path": "device reconnect",
+      "group": "device",
+      "command": "reconnect",
+      "binding": "DeviceService.ReconnectDevice"
+    },
+    {
+      "path": "device record",
+      "group": "device",
+      "command": "record",
+      "binding": "."
+    },
+    {
+      "path": "device relation-confirm",
+      "group": "device",
+      "command": "relation-confirm",
+      "binding": "."
+    },
+    {
+      "path": "device relations",
+      "group": "device",
+      "command": "relations",
+      "binding": "."
+    },
+    {
+      "path": "device screen",
+      "group": "device",
+      "command": "screen",
+      "binding": "."
+    },
+    {
+      "path": "device screenshot",
+      "group": "device",
+      "command": "screenshot",
+      "binding": "DeviceService.CaptureDevice"
+    },
+    {
+      "path": "device semantics",
+      "group": "device",
+      "command": "semantics",
+      "binding": "."
+    },
+    {
+      "path": "device split",
+      "group": "device",
+      "command": "split",
+      "binding": "."
+    },
+    {
+      "path": "device state",
+      "group": "device",
+      "command": "state",
+      "binding": "."
+    },
+    {
+      "path": "device volume",
+      "group": "device",
+      "command": "volume",
+      "binding": "DeviceService.ExecuteVolume"
+    },
+    {
+      "path": "device watch",
+      "group": "device",
+      "command": "watch",
+      "binding": "."
+    },
+    {
+      "path": "fleet artifact",
+      "group": "fleet",
+      "command": "artifact",
+      "binding": "."
+    },
+    {
+      "path": "fleet device-state",
+      "group": "fleet",
+      "command": "device-state",
+      "binding": "."
+    },
+    {
+      "path": "fleet devices",
+      "group": "fleet",
+      "command": "devices",
+      "binding": "."
+    },
+    {
+      "path": "fleet dispatch",
+      "group": "fleet",
+      "command": "dispatch",
+      "binding": "."
+    },
+    {
+      "path": "fleet nodes",
+      "group": "fleet",
+      "command": "nodes",
+      "binding": "."
+    },
+    {
+      "path": "flow export",
+      "group": "flow",
+      "command": "export",
+      "binding": "."
+    },
+    {
+      "path": "flow forget",
+      "group": "flow",
+      "command": "forget",
+      "binding": "."
+    },
+    {
+      "path": "flow get",
+      "group": "flow",
+      "command": "get",
+      "binding": "FlowService.GetSavedFlow"
+    },
+    {
+      "path": "flow list",
+      "group": "flow",
+      "command": "list",
+      "binding": "FlowService.ListSavedFlows"
+    },
+    {
+      "path": "flow replay",
+      "group": "flow",
+      "command": "replay",
+      "binding": "FlowService.RunSavedFlow"
+    },
+    {
+      "path": "flow retain",
+      "group": "flow",
+      "command": "retain",
+      "binding": "."
+    },
+    {
+      "path": "flow retained",
+      "group": "flow",
+      "command": "retained",
+      "binding": "."
+    },
+    {
+      "path": "flow retained-delete",
+      "group": "flow",
+      "command": "retained-delete",
+      "binding": "."
+    },
+    {
+      "path": "flow retained-get",
+      "group": "flow",
+      "command": "retained-get",
+      "binding": "."
+    },
+    {
+      "path": "flow run",
+      "group": "flow",
+      "command": "run",
+      "binding": "FlowService.RunFlow"
+    },
+    {
+      "path": "flow runs",
+      "group": "flow",
+      "command": "runs",
+      "binding": "."
+    },
+    {
+      "path": "flow save",
+      "group": "flow",
+      "command": "save",
+      "binding": "FlowService.SaveValidatedFlow"
+    },
+    {
+      "path": "flow validate",
+      "group": "flow",
+      "command": "validate",
+      "binding": "FlowService.ValidateFlow"
+    },
+    {
+      "path": "session acquire",
+      "group": "session",
+      "command": "acquire",
+      "binding": "SessionService.AcquireSession"
+    },
+    {
+      "path": "session kill",
+      "group": "session",
+      "command": "kill",
+      "binding": "SessionService.KillSession"
+    },
+    {
+      "path": "session list",
+      "group": "session",
+      "command": "list",
+      "binding": "SessionService.ListSessions"
+    },
+    {
+      "path": "session release",
+      "group": "session",
+      "command": "release",
+      "binding": "SessionService.ReleaseSession"
+    },
+    {
+      "path": "strategy list",
+      "group": "strategy",
+      "command": "list",
+      "binding": "StrategyService.ListStrategies"
+    },
+    {
+      "path": "strategy verify",
+      "group": "strategy",
+      "command": "verify",
+      "binding": "StrategyService.VerifyStrategy"
+    },
+    {
+      "path": "verify evidence",
+      "group": "verify",
+      "command": "evidence",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "verify get",
+      "group": "verify",
+      "command": "get",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "verify list",
+      "group": "verify",
+      "command": "list",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "verify website",
+      "group": "verify",
+      "command": "website",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    }
+  ]
+}

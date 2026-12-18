@@ -1,0 +1,216 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "cells": [
+          {
+            "captureRef": "captures/mobile-light.png",
+            "id": "mobile-light",
+            "status": "pass",
+            "theme": "light",
+            "viewport": "mobile"
+          },
+          {
+            "id": "desktop-dark",
+            "status": "missing",
+            "theme": "dark",
+            "viewport": "desktop"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Evidence captures",
+          "role": "list"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='visualization.capture-grid'] li",
+          "value": "2"
+        },
+        {
+          "kind": "text",
+          "value": "missing"
+        },
+        {
+          "kind": "count",
+          "selector": "[role='grid'], [role='gridcell'], [role='row']",
+          "value": "0"
+        }
+      ],
+      "id": "default",
+      "name": "Default",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "cells": [
+          {
+            "captureRef": "captures/mobile-light.png",
+            "id": "mobile-light",
+            "status": "pass",
+            "theme": "light",
+            "viewport": "mobile"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Evidence captures",
+          "role": "list"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='visualization.capture-grid'] li",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "mode": "pinned",
+      "name": "One capture",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "cells": [
+          {
+            "id": "c0",
+            "status": "pass",
+            "theme": "light",
+            "viewport": "mobile"
+          },
+          {
+            "id": "c1",
+            "status": "missing",
+            "theme": "dark",
+            "viewport": "tablet"
+          },
+          {
+            "id": "c2",
+            "status": "stale",
+            "theme": "light",
+            "viewport": "desktop"
+          },
+          {
+            "id": "c3",
+            "status": "pass",
+            "theme": "dark",
+            "viewport": "mobile"
+          },
+          {
+            "id": "c4",
+            "status": "missing",
+            "theme": "light",
+            "viewport": "tablet"
+          },
+          {
+            "id": "c5",
+            "status": "stale",
+            "theme": "dark",
+            "viewport": "desktop"
+          },
+          {
+            "id": "c6",
+            "status": "pass",
+            "theme": "light",
+            "viewport": "mobile"
+          },
+          {
+            "id": "c7",
+            "status": "missing",
+            "theme": "dark",
+            "viewport": "tablet"
+          },
+          {
+            "id": "c8",
+            "status": "stale",
+            "theme": "light",
+            "viewport": "desktop"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Evidence captures",
+          "role": "list"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='visualization.capture-grid'] li",
+          "value": "9"
+        }
+      ],
+      "id": "many",
+      "mode": "pinned",
+      "name": "Many captures",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "cells": []
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "No captures.",
+          "role": "status"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='visualization.capture-grid'] ul, [data-testid='visualization.capture-grid'] li",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "mode": "pinned",
+      "name": "No captures",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "cells": [
+          {
+            "captureRef": "captures/an-exceptionally-long-file-name-that-keeps-going-and-going-without-a-break-0123456789.png",
+            "id": "long",
+            "status": "stale",
+            "theme": "dark",
+            "viewport": "an-exceptionally-long-viewport-name-for-a-device-class"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Evidence captures",
+          "role": "list"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='visualization.capture-grid'] li",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "stale"
+        }
+      ],
+      "id": "overflow",
+      "mode": "pinned",
+      "name": "Long reference",
+      "role": "boundary"
+    }
+  ],
+  "title": "CaptureGrid"
+}

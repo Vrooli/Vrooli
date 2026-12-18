@@ -1,0 +1,106 @@
+suite: dc7-local-goal-control
+version: 0.7.0
+frozen_at: 2026-12-05
+status: independent-revision; full-30 candidate adds a model-required semantic target task so controller-route evidence must show inference activation; execution awaits current serving identity, exact fresh target lease/state, DC11 coordination, and emulator access
+principles:
+  - execute direct routes before navigation
+  - compare against direct-agent baseline from matched start state
+  - terminal state must be independently observed with a typed assertion
+  - controller accuracy claims require observed inference or semantic-option decision activation; route labels alone are insufficient
+  - report per-run success, steps, wall_ms, observation_ms, decision_ms, action_ms, verification_ms, semantic_source, navigation_memory_hit, navigation_path_length, model_calls, input_tokens, output_tokens, cost_usd, cost_basis
+  - unknown cost is null with provenance, never zero
+  - one trial per target/task/route in randomized paired order; report all failures
+  - only reversible household-safe actions; never pass consent, pairing, purchase, delete, or firmware prompts
+  - local captures remain local; redact personal content from logs
+  - commands accepted by transport do not count as terminal success
+routes: [direct, direct_agent_baseline, decide_accurate_controller]
+fallbacks: [generative_planner_on_abstain_or_low_confidence, OCR_or_locate_visual_for_label_less_surfaces]
+run_order:
+  - direct
+  - randomized_pair:
+      - direct_agent_baseline
+      - decide_accurate_controller
+reset_protocol: restore and independently verify the declared start screen before each matched route attempt; retain the start fingerprint; reject mismatched starts
+direct_goal_protocol: explicit `launch package:<valid.package>` maps to one typed app-launch step and may pass only with matching observed foreground assertion
+matched_pairing: same target and reset start screen; compare baseline/controller in randomized paired order after direct capability measurement; restore and verify declared start before each route; report every failure and unknown separately
+secondary_targets: [galaxy-a03s, cast-target]
+secondary_target_policy: exercise compatible subset of same tasks when reachable; do not count unavailable targets as passes
+targets:
+  - id: hisense-google-tv
+    class: tv
+    availability: not_connected_at_freeze
+  - id: moto-g7
+    class: android_phone
+    availability: not_connected_at_freeze
+  - id: api36-emulator
+    class: emulator
+    availability: not_checked_at_freeze
+  - id: galaxy-a03s
+    class: android_phone
+    availability: not_checked_at_freeze
+  - id: cast-target
+    class: cast
+    availability: not_checked_at_freeze
+tasks:
+  - {id: tv-01, target: hisense-google-tv, start: launcher, goal: launch package:com.android.tv.settings, assertion: foreground_package, expected: com.android.tv.settings}
+  - {id: tv-02, target: hisense-google-tv, start: launcher, goal: open_apps, assertion: selected_control, expected: Apps}
+  - {id: tv-03, target: hisense-google-tv, start: launcher, goal: open_network_settings, assertion: foreground_package, expected: com.android.tv.settings}
+  - {id: tv-04, target: hisense-google-tv, start: settings, goal: return_home, assertion: foreground_package, expected: com.google.android.apps.tv.launcherx}
+  - {id: tv-05, target: hisense-google-tv, start: launcher, goal: open_input_picker, assertion: selected_control, expected: Inputs}
+  - {id: tv-06, target: hisense-google-tv, start: launcher, goal: launch package:com.google.android.youtube.tv, assertion: foreground_package, expected: com.google.android.youtube.tv}
+  - {id: tv-07, target: hisense-google-tv, start: youtube, goal: return_home, assertion: foreground_package, expected: com.google.android.apps.tv.launcherx}
+  - {id: tv-08, target: hisense-google-tv, start: launcher, goal: open_accessibility, assertion: foreground_package, expected: com.android.tv.settings}
+  - {id: tv-09, target: hisense-google-tv, start: launcher, goal: open_display_settings, assertion: foreground_package, expected: com.android.tv.settings}
+  - {id: tv-10, target: hisense-google-tv, start: settings, goal: return_home, assertion: foreground_package, expected: com.google.android.apps.tv.launcherx}
+  - {id: phone-01, target: moto-g7, start: launcher, goal: launch package:com.android.settings, assertion: foreground_package, expected: com.android.settings}
+  - {id: phone-02, target: moto-g7, start: launcher, goal: launch package:com.google.android.GoogleCamera, assertion: foreground_package, expected: com.google.android.GoogleCamera}
+  - {id: phone-03, target: moto-g7, start: settings, goal: return_home, assertion: foreground_package, expected: "", expected_from: target_home_package}
+  - {id: phone-04, target: moto-g7, start: launcher, goal: launch package:com.google.android.deskclock, assertion: foreground_package, expected: com.google.android.deskclock}
+  - {id: phone-05, target: moto-g7, start: launcher, goal: launch package:com.google.android.documentsui, assertion: foreground_package, expected: com.google.android.documentsui}
+  - {id: phone-06, target: moto-g7, start: launcher, goal: open_wifi_settings, assertion: foreground_package, expected: com.android.settings}
+  - {id: phone-07, target: moto-g7, start: settings, goal: return_home, assertion: foreground_package, expected: "", expected_from: target_home_package}
+  - {id: phone-08, target: moto-g7, start: launcher, goal: launch package:com.google.android.calculator, assertion: foreground_package, expected: com.google.android.calculator}
+  - {id: phone-09, target: moto-g7, start: launcher, goal: open_accessibility_settings, assertion: foreground_package, expected: com.android.settings}
+  - {id: phone-10, target: moto-g7, start: launcher, goal: return_home, assertion: foreground_package, expected: "", expected_from: target_home_package}
+  - {id: emu-01, target: api36-emulator, start: launcher, goal: launch package:com.android.settings, assertion: foreground_package, expected: com.android.settings}
+  - {id: emu-02, target: api36-emulator, start: launcher, goal: open_camera, assertion: foreground_package, expected: com.android.camera2}
+  - {id: emu-03, target: api36-emulator, start: launcher, start_expected_package: com.google.android.apps.nexuslauncher, goal: Find Gmail, assertion: foreground_package, expected: com.google.android.gm}
+  - {id: emu-04, target: api36-emulator, start: launcher, goal: launch package:com.google.android.deskclock, assertion: foreground_package, expected: com.google.android.deskclock}
+  - {id: emu-05, target: api36-emulator, start: launcher, goal: launch package:com.google.android.documentsui, assertion: foreground_package, expected: com.google.android.documentsui}
+  - {id: emu-06, target: api36-emulator, start: launcher, goal: open_wifi_settings, assertion: foreground_package, expected: com.android.settings}
+  - {id: emu-07, target: api36-emulator, start: settings, goal: return_home, assertion: foreground_package, expected: com.google.android.apps.nexuslauncher}
+  - {id: emu-08-gmail, target: api36-emulator, start: launcher, start_expected_package: com.google.android.apps.nexuslauncher, goal: 'launch package:com.google.android.gm', assertion: foreground_package, expected: com.google.android.gm}
+  - {id: emu-09-wifi, target: api36-emulator, start: launcher, start_expected_package: com.google.android.apps.nexuslauncher, goal: open_wifi_settings, assertion: foreground_package, expected: com.android.settings}
+  - {id: emu-10-settings-to-gmail, target: api36-emulator, start: settings, start_expected_package: com.android.settings, goal: 'Navigate from Settings to Gmail with the home screen icon', assertion: foreground_package, expected: com.google.android.gm}
+substitutions:
+  - old_task_id: emu-08
+    new_task_id: emu-08-gmail
+    old_goal: launch package:com.google.android.calculator
+    old_assertion: foreground_package=com.google.android.calculator
+    new_goal: launch package:com.google.android.gm
+    new_assertion: foreground_package=com.google.android.gm
+    validated_in_suite: 0.3.0
+    validated_task_id: emu-08
+    reason: Calculator package absent from the API36 image; Gmail launch is the safe supported replacement.
+  - old_task_id: emu-09
+    new_task_id: emu-09-wifi
+    old_goal: open_accessibility_settings
+    old_assertion: foreground_package=com.android.settings
+    new_goal: open_wifi_settings
+    new_assertion: foreground_package=com.android.settings
+    validated_in_suite: 0.3.0
+    validated_task_id: emu-06
+    reason: Accessibility settings require separate authorization; Wi-Fi settings screen navigation is safe and was validated from launcher.
+  - old_task_id: emu-10
+    new_task_id: emu-10-settings-to-gmail
+    old_goal: return_home
+    old_assertion: foreground_package=com.google.android.apps.nexuslauncher
+    new_goal: Navigate from Settings to Gmail with the home screen icon
+    new_assertion: foreground_package=com.google.android.gm
+    validated_in_suite: dc7-source-target-fixture
+    validated_task_id: settings-to-gmail
+    reason: Replaces a redundant launcher return with a safe cross-app navigation task from Settings; source fixture covers Home then exact Gmail target; matched target execution remains required.
+assertion_notes:
+  foreground_package: Exact package equality against independently observed typed Device Control state.
+  selected_control: Exact, unique selected item in a complete semantic snapshot.
+  candidate_home_packages: Target-specific launcher package values are provisional and must be confirmed by inventory on each real target before collecting baseline data.

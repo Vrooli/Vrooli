@@ -1,0 +1,254 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Rest",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A vertical seam between two regions at its default size.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Resize Sessions",
+          "role": "separator"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-rcl-resize-handle]",
+          "value": "240"
+        },
+        {
+          "attribute": "aria-valuetext",
+          "kind": "attribute",
+          "selector": "[data-rcl-resize-handle]",
+          "value": "Sessions 240 pixels"
+        },
+        {
+          "attribute": "data-axis",
+          "kind": "attribute",
+          "selector": "[data-rcl-resize-handle]",
+          "value": "inline"
+        },
+        {
+          "attribute": "aria-orientation",
+          "kind": "attribute",
+          "selector": "[data-rcl-resize-handle]",
+          "value": "vertical"
+        },
+        {
+          "kind": "layout",
+          "minHeight": 200,
+          "minWidth": 6,
+          "selector": "[data-rcl-resize-handle]"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "At rest",
+      "reason": "At rest the seam is a transparent hit area: it paints only while hovered, dragged, snapped or collapsed, so there is nothing to render.",
+      "rendersNothing": true,
+      "role": "anatomy"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Block",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The same component driving a horizontal seam; PageDown moves to the snap point and the bar shows.",
+      "expect": [
+        {
+          "attribute": "data-axis",
+          "kind": "attribute",
+          "selector": "[data-rcl-resize-handle]",
+          "value": "block"
+        },
+        {
+          "attribute": "aria-orientation",
+          "kind": "attribute",
+          "selector": "[data-rcl-resize-handle]",
+          "value": "horizontal"
+        },
+        {
+          "attribute": "data-snapped",
+          "kind": "attribute",
+          "selector": "[data-rcl-resize-handle]",
+          "value": "true"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-rcl-resize-handle]",
+          "value": "100"
+        }
+      ],
+      "id": "block-snapped",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "name": "Resize Output",
+            "role": "separator"
+          },
+          "text": "PageDown"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Block axis, snapped",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Snapping",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "PageDown moves to the next snap point below the current size and says so.",
+      "expect": [
+        {
+          "attribute": "data-snapped",
+          "kind": "attribute",
+          "selector": "[data-rcl-resize-handle]",
+          "value": "true"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-rcl-resize-handle]",
+          "value": "200"
+        },
+        {
+          "attribute": "aria-valuetext",
+          "kind": "attribute",
+          "selector": "[data-rcl-resize-handle]",
+          "value": "Sessions 200 pixels, snapped"
+        }
+      ],
+      "id": "snapped",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "name": "Resize Sessions",
+            "role": "separator"
+          },
+          "text": "PageDown"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Snapped to a declared point",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Collapsing",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Under its threshold the panel reports itself collapsed and the handle stays as the way back out.",
+      "expect": [
+        {
+          "attribute": "data-collapsed",
+          "kind": "attribute",
+          "selector": "[data-rcl-resize-handle]",
+          "value": "true"
+        },
+        {
+          "attribute": "aria-valuetext",
+          "kind": "attribute",
+          "selector": "[data-rcl-resize-handle]",
+          "value": "Sessions collapsed"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-resize-handle]"
+        }
+      ],
+      "id": "collapsed",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "name": "Resize Sessions",
+            "role": "separator"
+          },
+          "text": "Home"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Below the collapse threshold",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "RightToLeft",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Under dir=rtl an end-edge panel grows toward the left, so ArrowLeft increases its size.",
+      "expect": [
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-rcl-resize-handle]",
+          "value": "256"
+        }
+      ],
+      "id": "rtl",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "name": "Resize Sessions",
+            "role": "separator"
+          },
+          "text": "ArrowLeft"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "name": "Resize Sessions",
+            "role": "separator"
+          },
+          "text": "ArrowLeft"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Right to left",
+      "reason": "Mirrored to the start edge the hit area is still transparent, so no bar paints; the story proves growth direction through the separator's aria-valuenow instead.",
+      "rendersNothing": true,
+      "role": "boundary"
+    }
+  ],
+  "title": "ResizeHandle"
+}

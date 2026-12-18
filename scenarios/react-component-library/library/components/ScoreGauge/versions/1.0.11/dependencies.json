@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 2,
+  "libraryId": "react-component-library:ScoreGauge",
+  "version": "1.0.11",
+  "resolvedAt": "2026-11-26T11:34:52Z",
+  "dependencies": [
+    {
+      "libraryId": "react-component-library:BoundedMeter",
+      "major": 1,
+      "observed": "1.0.10",
+      "rank": 4
+    },
+    {
+      "libraryId": "react-component-library:ClassMerge",
+      "major": 1,
+      "observed": "1.0.6",
+      "rank": 1
+    },
+    {
+      "libraryId": "react-component-library:useLocale",
+      "major": 1,
+      "observed": "1.1.2",
+      "rank": 2
+    }
+  ]
+}

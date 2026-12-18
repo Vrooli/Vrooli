@@ -1,0 +1,82 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-component",
+  "schemaVersion": "1.1.0",
+  "component": {
+    "id": "button-group",
+    "title": "ButtonGroup",
+    "purpose": "Arrange related controls while letting the caller own action order, selection, and responsive wrapping.",
+    "storyRef": "../../library/components/ButtonGroup/versions/1.2.2/story.json"
+  },
+  "states": [
+    {
+      "id": "default",
+      "example": "default",
+      "description": "A trailing group of independently focusable actions."
+    },
+    {
+      "id": "segmented",
+      "example": "segmented",
+      "description": "A caller-managed choice group with a single pressed button."
+    },
+    {
+      "id": "compact-tools",
+      "example": "compact-tools",
+      "description": "A compact row combines text and icon-only tools."
+    },
+    {
+      "id": "narrow-wrap",
+      "example": "narrow-wrap",
+      "description": "Long action labels wrap to fit a narrow column."
+    },
+    {
+      "id": "publishing",
+      "example": "publishing",
+      "description": "Progress is visible while Cancel remains available."
+    }
+  ],
+  "elements": [
+    {
+      "id": "actions",
+      "role": "group",
+      "description": "The named action group."
+    }
+  ],
+  "claims": [
+    {
+      "id": "group-present",
+      "type": "element-present",
+      "statement": "A named group contains the related controls.",
+      "tier": "machine",
+      "elements": [
+        "actions"
+      ],
+      "states": [
+        "default",
+        "segmented",
+        "compact-tools",
+        "narrow-wrap",
+        "publishing"
+      ]
+    },
+    {
+      "id": "visual-hierarchy",
+      "type": "manual-review",
+      "statement": "The pressed choice is visually distinct in light and dark mode.",
+      "tier": "manual",
+      "elements": [
+        "actions"
+      ],
+      "states": [
+        "segmented"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "actions": {
+        "selector": "[data-rcl-button-group]"
+      }
+    }
+  }
+}

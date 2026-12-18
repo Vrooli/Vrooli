@@ -1,0 +1,45 @@
+{
+  "rule": "script-declared-joins",
+  "broken": {
+    "expected": "warn",
+    "input": {
+      "script": {
+        "beats": [
+          {
+            "join": "and-then"
+          },
+          {
+            "join": "and-then"
+          },
+          {
+            "join": "and-then"
+          },
+          {
+            "join": "and-then"
+          }
+        ]
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "script": {
+        "beats": [
+          {
+            "join": "but"
+          },
+          {
+            "join": "therefore"
+          },
+          {
+            "join": "so"
+          },
+          {
+            "join": "but"
+          }
+        ]
+      }
+    }
+  }
+}

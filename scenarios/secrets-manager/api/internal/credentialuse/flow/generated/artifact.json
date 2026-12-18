@@ -1,0 +1,605 @@
+{
+  "schemaVersion": 6,
+  "flowId": "secrets_manager.credential_use.browser_lease",
+  "source": {
+    "contractPath": "api/internal/credentialuse/flow/flow.json",
+    "contractSha256": "3d2ea0c288421e5f93d7d591ee11237d48c064ad5a30b1fc0992a0db00c53a57",
+    "generatorPath": "flow-verifier",
+    "generatorSha256": "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090",
+    "generatorVersion": 7,
+    "modelPath": "api/internal/credentialuse/flow/generated/model.qnt",
+    "modelSha256": "8a6083d12bb71a65e5a3dc0a3ffd3f2c07a1c4d021a2242d97b81c7ea92b6f46",
+    "quintVersion": "0.32.0",
+    "verificationBackend": "apalache"
+  },
+  "commands": {
+    "run": [
+      "quint",
+      "run",
+      "api/internal/credentialuse/flow/generated/model.qnt",
+      "--mbt",
+      "--seed",
+      "20261206",
+      "--max-samples",
+      "6",
+      "--n-traces",
+      "6",
+      "--max-steps",
+      "5",
+      "--out-itf",
+      "<temp-itf-pattern>"
+    ],
+    "test": [
+      "quint",
+      "test",
+      "api/internal/credentialuse/flow/generated/model.qnt",
+      "--seed",
+      "20261206"
+    ],
+    "typecheck": [
+      "quint",
+      "typecheck",
+      "api/internal/credentialuse/flow/generated/model.qnt"
+    ],
+    "verify": [
+      "quint",
+      "verify",
+      "api/internal/credentialuse/flow/generated/model.qnt",
+      "--invariants",
+      "TypeOK",
+      "OnlyPublishedLeasesAreUsable",
+      "TerminalLeasesStayUnusable",
+      "CloseCanRetry",
+      "IllegalTransitionsPreserveState",
+      "--max-steps",
+      "5"
+    ]
+  },
+  "states": [
+    "preparing",
+    "active",
+    "closing",
+    "closed",
+    "expired",
+    "invalidated"
+  ],
+  "events": [
+    "publish",
+    "begin_close",
+    "close_succeeded",
+    "lease_expired",
+    "invalidate"
+  ],
+  "transitions": [
+    {
+      "from": "preparing",
+      "event": "publish",
+      "to": "active",
+      "wantError": false
+    },
+    {
+      "from": "preparing",
+      "event": "begin_close",
+      "to": "preparing",
+      "wantError": true
+    },
+    {
+      "from": "preparing",
+      "event": "close_succeeded",
+      "to": "preparing",
+      "wantError": true
+    },
+    {
+      "from": "preparing",
+      "event": "lease_expired",
+      "to": "preparing",
+      "wantError": true
+    },
+    {
+      "from": "preparing",
+      "event": "invalidate",
+      "to": "invalidated",
+      "wantError": false
+    },
+    {
+      "from": "active",
+      "event": "publish",
+      "to": "active",
+      "wantError": true
+    },
+    {
+      "from": "active",
+      "event": "begin_close",
+      "to": "closing",
+      "wantError": false
+    },
+    {
+      "from": "active",
+      "event": "close_succeeded",
+      "to": "active",
+      "wantError": true
+    },
+    {
+      "from": "active",
+      "event": "lease_expired",
+      "to": "expired",
+      "wantError": false
+    },
+    {
+      "from": "active",
+      "event": "invalidate",
+      "to": "invalidated",
+      "wantError": false
+    },
+    {
+      "from": "closing",
+      "event": "publish",
+      "to": "closing",
+      "wantError": true
+    },
+    {
+      "from": "closing",
+      "event": "begin_close",
+      "to": "closing",
+      "wantError": false
+    },
+    {
+      "from": "closing",
+      "event": "close_succeeded",
+      "to": "closed",
+      "wantError": false
+    },
+    {
+      "from": "closing",
+      "event": "lease_expired",
+      "to": "expired",
+      "wantError": false
+    },
+    {
+      "from": "closing",
+      "event": "invalidate",
+      "to": "invalidated",
+      "wantError": false
+    },
+    {
+      "from": "closed",
+      "event": "publish",
+      "to": "closed",
+      "wantError": true
+    },
+    {
+      "from": "closed",
+      "event": "begin_close",
+      "to": "closed",
+      "wantError": true
+    },
+    {
+      "from": "closed",
+      "event": "close_succeeded",
+      "to": "closed",
+      "wantError": true
+    },
+    {
+      "from": "closed",
+      "event": "lease_expired",
+      "to": "closed",
+      "wantError": true
+    },
+    {
+      "from": "closed",
+      "event": "invalidate",
+      "to": "closed",
+      "wantError": true
+    },
+    {
+      "from": "expired",
+      "event": "publish",
+      "to": "expired",
+      "wantError": true
+    },
+    {
+      "from": "expired",
+      "event": "begin_close",
+      "to": "expired",
+      "wantError": true
+    },
+    {
+      "from": "expired",
+      "event": "close_succeeded",
+      "to": "expired",
+      "wantError": true
+    },
+    {
+      "from": "expired",
+      "event": "lease_expired",
+      "to": "expired",
+      "wantError": true
+    },
+    {
+      "from": "expired",
+      "event": "invalidate",
+      "to": "expired",
+      "wantError": true
+    },
+    {
+      "from": "invalidated",
+      "event": "publish",
+      "to": "invalidated",
+      "wantError": true
+    },
+    {
+      "from": "invalidated",
+      "event": "begin_close",
+      "to": "invalidated",
+      "wantError": true
+    },
+    {
+      "from": "invalidated",
+      "event": "close_succeeded",
+      "to": "invalidated",
+      "wantError": true
+    },
+    {
+      "from": "invalidated",
+      "event": "lease_expired",
+      "to": "invalidated",
+      "wantError": true
+    },
+    {
+      "from": "invalidated",
+      "event": "invalidate",
+      "to": "invalidated",
+      "wantError": true
+    }
+  ],
+  "namedTraces": [
+    {
+      "name": "publish_close_and_retry",
+      "initial": "preparing",
+      "steps": [
+        {
+          "event": "publish",
+          "want": "active",
+          "wantError": false
+        },
+        {
+          "event": "begin_close",
+          "want": "closing",
+          "wantError": false
+        },
+        {
+          "event": "begin_close",
+          "want": "closing",
+          "wantError": false
+        },
+        {
+          "event": "close_succeeded",
+          "want": "closed",
+          "wantError": false
+        },
+        {
+          "event": "publish",
+          "want": "closed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "termination_during_prepare",
+      "initial": "preparing",
+      "steps": [
+        {
+          "event": "invalidate",
+          "want": "invalidated",
+          "wantError": false
+        },
+        {
+          "event": "publish",
+          "want": "invalidated",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "lease_expiry",
+      "initial": "preparing",
+      "steps": [
+        {
+          "event": "publish",
+          "want": "active",
+          "wantError": false
+        },
+        {
+          "event": "lease_expired",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "begin_close",
+          "want": "expired",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "recovery_invalidates_lease",
+      "initial": "preparing",
+      "steps": [
+        {
+          "event": "publish",
+          "want": "active",
+          "wantError": false
+        },
+        {
+          "event": "invalidate",
+          "want": "invalidated",
+          "wantError": false
+        },
+        {
+          "event": "publish",
+          "want": "invalidated",
+          "wantError": true
+        }
+      ]
+    }
+  ],
+  "generatedTraces": [
+    {
+      "name": "generated_model_001",
+      "initial": "preparing",
+      "steps": [
+        {
+          "event": "close_succeeded",
+          "want": "preparing",
+          "wantError": true
+        },
+        {
+          "event": "lease_expired",
+          "want": "preparing",
+          "wantError": true
+        },
+        {
+          "event": "invalidate",
+          "want": "invalidated",
+          "wantError": false
+        },
+        {
+          "event": "begin_close",
+          "want": "invalidated",
+          "wantError": true
+        },
+        {
+          "event": "publish",
+          "want": "invalidated",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_002",
+      "initial": "preparing",
+      "steps": [
+        {
+          "event": "lease_expired",
+          "want": "preparing",
+          "wantError": true
+        },
+        {
+          "event": "close_succeeded",
+          "want": "preparing",
+          "wantError": true
+        },
+        {
+          "event": "begin_close",
+          "want": "preparing",
+          "wantError": true
+        },
+        {
+          "event": "publish",
+          "want": "active",
+          "wantError": false
+        },
+        {
+          "event": "invalidate",
+          "want": "invalidated",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_003",
+      "initial": "preparing",
+      "steps": [
+        {
+          "event": "close_succeeded",
+          "want": "preparing",
+          "wantError": true
+        },
+        {
+          "event": "lease_expired",
+          "want": "preparing",
+          "wantError": true
+        },
+        {
+          "event": "lease_expired",
+          "want": "preparing",
+          "wantError": true
+        },
+        {
+          "event": "begin_close",
+          "want": "preparing",
+          "wantError": true
+        },
+        {
+          "event": "publish",
+          "want": "active",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_004",
+      "initial": "preparing",
+      "steps": [
+        {
+          "event": "begin_close",
+          "want": "preparing",
+          "wantError": true
+        },
+        {
+          "event": "publish",
+          "want": "active",
+          "wantError": false
+        },
+        {
+          "event": "close_succeeded",
+          "want": "active",
+          "wantError": true
+        },
+        {
+          "event": "begin_close",
+          "want": "closing",
+          "wantError": false
+        },
+        {
+          "event": "publish",
+          "want": "closing",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_005",
+      "initial": "preparing",
+      "steps": [
+        {
+          "event": "begin_close",
+          "want": "preparing",
+          "wantError": true
+        },
+        {
+          "event": "lease_expired",
+          "want": "preparing",
+          "wantError": true
+        },
+        {
+          "event": "close_succeeded",
+          "want": "preparing",
+          "wantError": true
+        },
+        {
+          "event": "invalidate",
+          "want": "invalidated",
+          "wantError": false
+        },
+        {
+          "event": "publish",
+          "want": "invalidated",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_006",
+      "initial": "preparing",
+      "steps": [
+        {
+          "event": "lease_expired",
+          "want": "preparing",
+          "wantError": true
+        },
+        {
+          "event": "lease_expired",
+          "want": "preparing",
+          "wantError": true
+        },
+        {
+          "event": "close_succeeded",
+          "want": "preparing",
+          "wantError": true
+        },
+        {
+          "event": "publish",
+          "want": "active",
+          "wantError": false
+        },
+        {
+          "event": "begin_close",
+          "want": "closing",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    "TypeOK",
+    "OnlyPublishedLeasesAreUsable",
+    "TerminalLeasesStayUnusable",
+    "CloseCanRetry",
+    "IllegalTransitionsPreserveState"
+  ],
+  "generatedChecks": [
+    "transitionTable"
+  ],
+  "coverage": {
+    "transitionMatrixComplete": true,
+    "terminalTransitionsChecked": true,
+    "namedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "preparing",
+        "active",
+        "closing",
+        "closed",
+        "expired",
+        "invalidated"
+      ],
+      "coveredEvents": [
+        "publish",
+        "begin_close",
+        "close_succeeded",
+        "lease_expired",
+        "invalidate"
+      ]
+    },
+    "generatedTraces": {
+      "allStatesCovered": false,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "preparing",
+        "active",
+        "closing",
+        "invalidated"
+      ],
+      "coveredEvents": [
+        "publish",
+        "begin_close",
+        "close_succeeded",
+        "lease_expired",
+        "invalidate"
+      ],
+      "coveredPairs": [
+        "preparing/publish",
+        "preparing/begin_close",
+        "preparing/close_succeeded",
+        "preparing/lease_expired",
+        "preparing/invalidate",
+        "active/begin_close",
+        "active/close_succeeded",
+        "active/invalidate",
+        "closing/publish",
+        "invalidated/publish",
+        "invalidated/begin_close"
+      ],
+      "allPairsCovered": false
+    }
+  },
+  "checks": {
+    "typechecked": true,
+    "tested": true,
+    "verified": true,
+    "generatedFromContract": true,
+    "generatedFromModel": true
+  }
+}

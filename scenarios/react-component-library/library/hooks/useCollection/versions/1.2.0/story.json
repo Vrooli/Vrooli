@@ -1,0 +1,172 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "hook",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "SelectableList",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Items",
+          "role": "list"
+        },
+        {
+          "kind": "role",
+          "name": "Select Alpha",
+          "role": "checkbox"
+        },
+        {
+          "attribute": "data-selected",
+          "kind": "attribute",
+          "selector": "[data-testid='row-alpha']",
+          "value": "true"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='row-beta'][data-selected]",
+          "value": "0"
+        },
+        {
+          "kind": "count",
+          "selector": "[role='listitem']",
+          "value": "2"
+        },
+        {
+          "kind": "count",
+          "selector": "[role='listbox'], [role='option'], [aria-selected]",
+          "value": "0"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "selector": "[data-testid='row-alpha']"
+          }
+        }
+      ],
+      "name": "Selectable list",
+      "role": "anatomy"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "KeyboardList",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "tabindex",
+          "kind": "attribute",
+          "selector": "[data-testid='row-beta']",
+          "value": "0"
+        },
+        {
+          "attribute": "tabindex",
+          "kind": "attribute",
+          "selector": "[data-testid='row-alpha']",
+          "value": "-1"
+        },
+        {
+          "kind": "text",
+          "value": "Opened Beta"
+        }
+      ],
+      "id": "keyboard",
+      "interactions": [
+        {
+          "kind": "focus",
+          "target": {
+            "selector": "[data-testid='row-alpha']"
+          }
+        },
+        {
+          "kind": "key",
+          "target": {
+            "selector": "[data-testid='row-alpha']"
+          },
+          "text": "ArrowDown"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "selector": "[data-testid='row-beta']"
+          },
+          "text": "Enter"
+        }
+      ],
+      "name": "Keyboard cursor and open",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "HostedList",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Items",
+          "role": "list"
+        },
+        {
+          "kind": "count",
+          "selector": "li \u003e [data-testid^='row-']",
+          "value": "2"
+        },
+        {
+          "kind": "count",
+          "selector": "[role='list'], [role='listitem']",
+          "value": "0"
+        }
+      ],
+      "id": "hosted",
+      "name": "Rows inside a caller-owned list",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "EmptyList",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Nothing here yet.",
+          "role": "status"
+        },
+        {
+          "kind": "count",
+          "selector": "[role='list'], [aria-label='Items']",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "No rows",
+      "role": "boundary"
+    }
+  ],
+  "title": "useCollection"
+}

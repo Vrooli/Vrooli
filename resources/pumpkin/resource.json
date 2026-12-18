@@ -1,0 +1,149 @@
+{
+  "name": "pumpkin",
+  "display_name": "Pumpkin",
+  "description": "Private Rust Minecraft Java server for scripted worlds and production capture.",
+  "driver": "managed-service",
+  "bundling": "host-required",
+  "deployment": {
+    "profiles": {
+      "desktop": {
+        "linux": {
+          "support": "unsupported",
+          "mode": "manual",
+          "reason": "The managed resource has a Linux amd64 server acquisition and Linux FIFO console adapter, but no desktop deployment integration or desktop target smoke.",
+          "limitations": ["The existing Linux host lifecycle is not a qualified desktop bundle path."]
+        },
+        "macos": {
+          "support": "unsupported",
+          "mode": "manual",
+          "reason": "The pinned Pumpkin server acquisition and FIFO console adapter target Linux amd64 only; there is no macOS acquisition or desktop runtime smoke.",
+          "limitations": ["No macOS server artifact or desktop launch path is declared."]
+        },
+        "windows": {
+          "support": "unsupported",
+          "mode": "manual",
+          "reason": "The pinned Pumpkin server acquisition and FIFO console adapter target Linux amd64 only; there is no Windows acquisition or desktop runtime smoke.",
+          "limitations": ["No Windows server artifact or desktop launch path is declared."]
+        }
+      }
+    }
+  },
+  "privilege": "user",
+  "ports": [
+    {
+      "name": "java",
+      "container": 25575,
+      "host": 25575
+    }
+  ],
+  "health_checks": [
+    {
+      "type": "tcp",
+      "kind": "readiness",
+      "target": "127.0.0.1:${RESOURCE_PORT_JAVA}",
+      "interval_seconds": 3,
+      "timeout_seconds": 3
+    },
+    {
+      "type": "tcp",
+      "kind": "liveness",
+      "target": "127.0.0.1:${RESOURCE_PORT_JAVA}",
+      "interval_seconds": 30,
+      "timeout_seconds": 3
+    }
+  ],
+  "requirements": {
+    "ram_mb": 1024,
+    "disk_mb": 2048,
+    "cpu_cores": 2,
+    "network": "optional",
+    "bucket": "small",
+    "source": "estimated",
+    "confidence": "low",
+    "class": "developer-tooling",
+    "weight": 1
+  },
+  "platforms": {
+    "linux": "partial",
+    "macos": "unsupported",
+    "windows": "unsupported"
+  },
+  "managed_service": {
+    "provider_policy": {
+      "allowed_modes": [
+        "managed-private"
+      ],
+      "external_management": "forbidden",
+      "target_defaults": {
+        "control-plane": "managed-private",
+        "desktop-bundle": "managed-private"
+      }
+    },
+    "artifact": {
+      "path": "server/pumpkin",
+      "version": "0.2.2+26.3-26.60",
+      "sha256_by_platform": {
+        "linux-amd64": "3755df414cdece664223388a93421c5c674682f5b9264387416b8a9074cd8d59"
+      }
+    },
+    "acquisition": {
+      "kind": "url",
+      "license": "GPL-3.0",
+      "targets": [
+        {
+          "when": {
+            "os": "linux",
+            "arch": "amd64"
+          },
+          "url": "https://github.com/Pumpkin-MC/Pumpkin/releases/download/0.2.2%2B26.3-26.60/pumpkin-X64-Linux",
+          "sha256": "3755df414cdece664223388a93421c5c674682f5b9264387416b8a9074cd8d59",
+          "archive": "none",
+          "layout": "file"
+        }
+      ]
+    },
+    "working_directory": "config",
+    "config": {
+      "path": "pumpkin.toml",
+      "content_file": "pumpkin.toml"
+    },
+    "shutdown": {
+      "signal": "interrupt"
+    }
+  },
+  "cli": {
+    "enabled": true,
+    "command": "resource-pumpkin",
+    "adapter": {
+      "kind": "go_module",
+      "module_dir": "cli"
+    },
+    "artifacts": {
+      "manifest": {
+        "location": "sibling"
+      },
+      "build_metadata": {
+        "location": "sibling"
+      }
+    },
+    "distribution": {
+      "kind": "prebuilt_artifact",
+      "artifact_name": "resource-pumpkin_${os}_${arch}"
+    },
+    "invoke": {
+      "kind": "installed_command",
+      "command": "resource-pumpkin"
+    },
+    "freshness": {
+      "inputs": [
+        "cli/**",
+        "README.md",
+        "resource.json",
+        "pumpkin.toml"
+      ]
+    },
+    "source_build": {
+      "kind": "go_module"
+    }
+  }
+}

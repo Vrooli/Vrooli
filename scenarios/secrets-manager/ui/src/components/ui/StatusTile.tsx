@@ -14,12 +14,12 @@ export const StatusTile = ({
   meta?: string;
   intent: Intent;
 }) => (
-  <div className={`rounded-2xl border px-4 py-5 shadow-lg shadow-black/20 ${intentAccent[intent]}`}>
-    <div className="flex items-center justify-between text-xs uppercase tracking-[0.2em] text-white/70">
+  <div className={`rounded-2xl border px-4 py-5 shadow-lg shadow-app-background/20 ${intentAccent[intent]}`}>
+    <div className="flex items-center justify-between text-xs uppercase tracking-[0.2em] text-app-foreground/70">
       <span>{label}</span>
       <Icon className="h-4 w-4" />
     </div>
     <p className="mt-3 text-2xl font-semibold">{value}</p>
-    {meta ? <p className="text-sm text-white/70">{meta}</p> : null}
+    {meta ? <p className="text-sm text-app-foreground/70">{meta}</p> : null}
   </div>
 );

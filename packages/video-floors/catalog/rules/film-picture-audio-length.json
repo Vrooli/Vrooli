@@ -1,0 +1,15 @@
+{
+  "id": "film-picture-audio-length",
+  "title": "Picture and audio durations match",
+  "domain": "film",
+  "detector": "durationMatchCheck",
+  "severity": "error",
+  "threshold": {
+    "maxDeltaSeconds": 0.05
+  },
+  "description": "Decoded audio duration must equal the silent picture master duration within 50 ms.",
+  "fix": "Trim or pad the audio to the picture clock and re-mux with stream copy.",
+  "evidenceGrade": "ship",
+  "source": "video-production-craft/lists/09-timelines-stems-and-rerender.md#the-15-sync-checks",
+  "calibration": "film-picture-audio-length.json"
+}

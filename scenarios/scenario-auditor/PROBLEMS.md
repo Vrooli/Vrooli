@@ -68,7 +68,7 @@ fi
 
 **Validation (2025-10-05 15:28)**:
 ```bash
-# Test with polluted environment (API_PORT=17364 from ecosystem-manager)
+# Test with polluted environment (API_PORT=17364 from swarm-manager)
 bash -c 'export API_PORT=17364; scenario-auditor health'
 # Result: ✅ Correctly connects to 18507 via tier 2 auto-detection
 
@@ -79,7 +79,7 @@ vrooli scenario port scenario-auditor API_PORT
 # All CLI commands working correctly
 scenario-auditor health     # ✅ Detects port 18507
 scenario-auditor rules      # ✅ Lists 34 rules
-scenario-auditor audit scenario-auditor --timeout 120  # ✅ Completes successfully
+scenario-auditor standards scan scenario-auditor --wait --timeout 120s  # ✅ Completes successfully
 ```
 
 **Key Feature**: The `vrooli scenario port` command (tier 2) retrieves the actual port from the lifecycle-managed process, ensuring the CLI always connects to the correct instance even when other scenarios set generic environment variables.
@@ -140,7 +140,6 @@ func test() { client := &http.Client{} }  // Works correctly
 **Results:**
 - ✅ 37 test cases fixed and now passing
 - ✅ Test coverage accurate: 71%+ (was showing 10%)
-- ⚠️ 7 makefile_structure tests still have expectation mismatches (rule stricter than test expectations, not a parsing issue)
 
 **Prevention:**
 - Always use CDATA sections for code/config content in test cases
@@ -434,7 +433,7 @@ scenario-auditor --help
 cd scenarios/scenario-auditor/cli && ./install.sh
 
 # Verify fix
-scenario-auditor audit scenario-auditor --timeout 240
+scenario-auditor standards scan scenario-auditor --wait --timeout 240s
 # Should complete without errors
 ```
 
@@ -507,7 +506,7 @@ Several doc test cases have expectation mismatches but don't affect production f
 - `make test` passes but service lifecycle broken
 
 ### Root Cause
-Cross-scenario environment variable pollution. When scenario-auditor is started from a shell where ecosystem-manager has set `API_PORT=17364`, the scenario-auditor API inherits this polluted environment and attempts to bind to the wrong port.
+Cross-scenario environment variable pollution. When scenario-auditor is started from a shell where swarm-manager has set `API_PORT=17364`, the scenario-auditor API inherits this polluted environment and attempts to bind to the wrong port.
 
 **Evidence**:
 ```bash
@@ -517,14 +516,14 @@ $ vrooli scenario port scenario-auditor API_PORT
 
 # But environment is polluted from another scenario
 $ env | grep API_PORT
-API_PORT=17364  # ← From ecosystem-manager, not scenario-auditor!
+API_PORT=17364  # ← From swarm-manager, not scenario-auditor!
 
 # API startup log shows it reads the wrong port
 [STARTUP] API_PORT=17364
 [STARTUP] Starting HTTP server on port 17364...
 [STARTUP] HTTP server FAILED to start: listen tcp :17364: bind: address already in use
 
-# Port 17364 belongs to ecosystem-manager
+# Port 17364 belongs to swarm-manager
 $ lsof -i :17364
 ecosystem 100401 matthalloran8    7u  IPv6 298417      0t0  TCP *:17364 (LISTEN)
 ```
@@ -578,9 +577,9 @@ exec env -i "${env_array[@]}" setsid bash -c "$cmd"
 Confirmed the fix works correctly:
 
 ```bash
-# Test with polluted environment (from ecosystem-manager)
+# Test with polluted environment (from swarm-manager)
 $ env | grep API_PORT
-API_PORT=17364  # ← Parent shell has wrong port from ecosystem-manager
+API_PORT=17364  # ← Parent shell has wrong port from swarm-manager
 
 # Start scenario-auditor
 $ vrooli scenario start scenario-auditor
@@ -604,6 +603,8 @@ $ make test
 ---
 
 ## Current Status Summary (Updated 2025-10-11)
+
+> **Note**: The `structure`, `config`, and `ui` rule packs (including `env_validation`, `service_ports`, `required_layout`, etc.) referenced in older entries below have since been **migrated to the `structure-health` scenario**, which now backs test-genie's Structure phase. Scenario Auditor now retains only the api, cli, test, and makefile rule packs. Historical entries below are kept as-is for the record. The former seven `makefile_structure` expectation-mismatch notes were retired on 2026-11-24: the rule pack moved to structure-health, and `GOWORK=off go test -tags=ruletests ./...` passes here.
 
 ### ✅ FULLY OPERATIONAL - Environment Isolation Fixed
 The scenario-auditor **now works correctly in all environments** after fixing environment variable pollution in the lifecycle system. See "Critical Issue: Environment Variable Pollution (RESOLVED)" section above.
@@ -737,10 +738,9 @@ For a comprehensive analysis of current state and prioritized improvement recomm
 - **[IMPROVEMENT_RECOMMENDATIONS.md](./IMPROVEMENT_RECOMMENDATIONS.md)**: Detailed baseline analysis, violation breakdown, and prioritized action items
 
 **Prioritized Next Steps**:
-1. **Priority 1** (P1): Align test expectations with actual rule behavior (7 test cases)
-2. **Priority 2** (P1): Reduce false positives in Content-Type and env validation rules
-3. **Priority 3** (P2): Investigate scanner initialization failure (non-blocking)
-4. **Priority 4** (P2): Add context-aware analysis to improve rule accuracy
+1. **Priority 2** (P1): Reduce false positives in Content-Type and env validation rules
+2. **Priority 3** (P2): Investigate scanner initialization failure (non-blocking)
+3. **Priority 4** (P2): Add context-aware analysis to improve rule accuracy
 
 ## Getting Help
 
@@ -756,3 +756,14 @@ If you encounter issues:
 ---
 
 **Last Updated:** 2025-10-11
+
+## Agent Manager boundary status (2026-11-16)
+
+`api/agent_manager_client.go` now uses the generated Agent Manager Connect
+client for `ReconcileScenarioProfiles`, `GetProfile`, `CreateTask`, `CreateRun`,
+and `GetRun`. The remaining REST calls are `EnsureProfile`, `GetTask`,
+`GetRunByTag`, and `StopRunByTag`; the current Agent Manager service has no
+corresponding Connect procedures for those operations. They remain migration
+work until the owner approves a generated procedure or documents a specific
+REST disposition. Focused Connect client coverage lives in
+`api/agent_manager_client_connect_test.go`.

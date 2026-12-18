@@ -71,7 +71,7 @@ export function EdgeLegend({ edgeTypes }: EdgeLegendProps) {
                   markerEnd={`url(#legend-arrow-${type})`}
                 />
               </svg>
-              <span className="text-[10px] text-slate-400">{config.label}</span>
+              <span className="text-[10px] text-app-muted-foreground">{config.label}</span>
             </div>
           ))}
         </div>

@@ -1,0 +1,80 @@
+.scheduled-work { display: grid; gap: .5rem; min-inline-size: 0; }
+.scheduled-work__head { display: flex; align-items: center; gap: .45rem; }
+.scheduled-work__head h3 {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: .82rem;
+  font-weight: 650;
+  letter-spacing: -.015em;
+}
+.scheduled-work__count {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 1.25rem;
+  padding: .04rem .38rem;
+  border-radius: 999px;
+  background: var(--color-accent-subtle);
+  color: var(--color-primary);
+  font-size: .64rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.scheduled-work__rows { display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+.scheduled-work__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .45rem;
+  min-inline-size: 0;
+  padding: .42rem .5rem;
+  border: 1px solid var(--color-border);
+  border-radius: .7rem;
+  background: color-mix(in srgb, var(--color-surface-muted) 65%, transparent);
+}
+.scheduled-work__dot {
+  inline-size: .45rem;
+  block-size: .45rem;
+  margin-block-start: .32rem;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+}
+.scheduled-work__row[data-state="running"] .scheduled-work__dot {
+  background: var(--color-primary);
+  box-shadow: 0 0 .5rem color-mix(in srgb, var(--color-primary) 60%, transparent);
+}
+.scheduled-work__main { display: grid; gap: .08rem; min-inline-size: 0; }
+.scheduled-work__main strong {
+  color: var(--color-text-heading);
+  font-size: .77rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.scheduled-work__main span {
+  color: var(--color-text-muted);
+  font-size: .67rem;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+.scheduled-work__badge {
+  padding: .14rem .42rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text-secondary);
+  font-size: .61rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.scheduled-work__badge[data-state="running"] {
+  color: var(--color-success-foreground);
+  border-color: color-mix(in srgb, var(--color-success) 38%, var(--color-border));
+  background: var(--color-success-muted);
+}
+.scheduled-work__empty,
+.scheduled-work__error {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: .72rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.scheduled-work__error { color: var(--color-warning-foreground); }

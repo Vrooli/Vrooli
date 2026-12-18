@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, type KeyboardEvent, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Button } from '@vrooli/react-component-library/Button/2'
 import { DndContext, DragEndEvent, closestCenter } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import {
@@ -35,6 +36,10 @@ import {
   updateFunnel,
   createProject
 } from '../services/funnels'
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 
 const buildPreviewUrl = (funnelId?: string) => {
   if (!funnelId) {
@@ -583,13 +588,13 @@ const FunnelBuilder = () => {
             <p className="mt-1 text-sm leading-relaxed">{initializationError}</p>
           </div>
           <div className="flex justify-end gap-2">
-            <button
+            <RclButton
               type="button"
               onClick={handleRetryInitialization}
               className="btn btn-primary"
             >
               Try Again
-            </button>
+            </RclButton>
           </div>
         </div>
       </div>
@@ -628,23 +633,24 @@ const FunnelBuilder = () => {
           <aside className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-full flex-col bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-gray-200 px-4 py-4">
               <h3 className="text-lg font-semibold text-gray-900">Funnel Steps</h3>
-              <button
+              <RclButton
                 type="button"
                 onClick={() => setIsMobileSidebarOpen(false)}
                 className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-gray-200 text-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-500"
                 aria-label="Close step navigation"
               >
                 <X className="h-5 w-5" />
-              </button>
+              </RclButton>
             </div>
             <div className="px-4 py-4">
-              <button
+              <Button
+                type="button"
                 onClick={() => openStepSelector('mobile')}
                 className="btn btn-primary w-full"
               >
                 <Plus className="mr-2 h-4 w-4" />
                 Add Step
-              </button>
+              </Button>
             </div>
             {sidebarList}
           </aside>
@@ -658,7 +664,7 @@ const FunnelBuilder = () => {
       >
         {isSidebarCollapsed ? (
           <div className="flex h-full items-center justify-center">
-            <button
+            <RclButton
               type="button"
               onClick={() => setIsSidebarCollapsed(false)}
               className="flex items-center justify-center"
@@ -668,7 +674,7 @@ const FunnelBuilder = () => {
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-100 text-primary-600 shadow-sm">
                 <Layers className="h-5 w-5" aria-hidden="true" />
               </span>
-            </button>
+            </RclButton>
           </div>
         ) : (
           <>
@@ -684,7 +690,7 @@ const FunnelBuilder = () => {
                     <p className="text-xs text-gray-500">Drag to reorder steps</p>
                   </div>
                 </div>
-                <button
+                <RclButton
                   type="button"
                   onClick={() => setIsSidebarCollapsed(true)}
                   className="icon-btn icon-btn-ghost h-9 w-9"
@@ -692,17 +698,18 @@ const FunnelBuilder = () => {
                   title="Collapse step navigation"
                 >
                   <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
-                </button>
+                </RclButton>
               </div>
             </div>
             <div className="px-4 py-4">
-              <button
+              <Button
+                type="button"
                 onClick={() => openStepSelector('desktop')}
                 className="btn btn-primary w-full"
               >
                 <Plus className="mr-2 h-4 w-4" />
                 Add Step
-              </button>
+              </Button>
             </div>
             {sidebarList}
           </>
@@ -713,17 +720,17 @@ const FunnelBuilder = () => {
         <div className="border-b border-gray-200 bg-white px-4 py-4 sm:px-6">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div className="flex items-center gap-3">
-              <button
+              <RclButton
                 type="button"
                 onClick={() => setIsMobileSidebarOpen(true)}
                 className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-gray-200 text-gray-600 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 md:hidden"
                 aria-label="Open step navigation"
               >
                 <Menu className="h-5 w-5" />
-              </button>
+              </RclButton>
               <div>
                 {isEditingName ? (
-                  <input
+                  <RclInput
                     ref={nameInputRef}
                     value={nameDraft}
                     onChange={(event) => setNameDraft(event.target.value)}
@@ -733,7 +740,7 @@ const FunnelBuilder = () => {
                     aria-label="Funnel name"
                   />
                 ) : (
-                  <button
+                  <RclButton
                     type="button"
                     onClick={beginEditingName}
                     className="text-left text-lg font-bold text-gray-900 transition-colors hover:text-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 sm:text-xl"
@@ -741,7 +748,7 @@ const FunnelBuilder = () => {
                     title="Click to rename funnel"
                   >
                     {currentFunnel.name}
-                  </button>
+                  </RclButton>
                 )}
                 <p className="text-sm text-gray-600">{currentFunnel.description}</p>
                 <div className="mt-3 space-y-2">
@@ -749,30 +756,23 @@ const FunnelBuilder = () => {
                     Project
                   </label>
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <select
+                    <RclSelect options={[{ value: "", label: "Select a project…" }, ...projects.map((project) => ({ value: String(project.id), label: String(project.name) }))]}
                       value={currentFunnel.projectId ?? ''}
-                      onChange={(event) =>
+                      onValueChange={(selectedValue) =>
                         updateFunnelDetails({
-                          projectId: event.target.value ? event.target.value : null,
+                          projectId: selectedValue ? selectedValue : null,
                         })
                       }
                       className="input sm:max-w-xs"
-                    >
-                      <option value="">Select a project…</option>
-                      {projects.map((project) => (
-                        <option key={project.id} value={project.id}>
-                          {project.name}
-                        </option>
-                      ))}
-                    </select>
-                    <button
+                    ></RclSelect>
+                    <RclButton
                       type="button"
                       onClick={openProjectModal}
                       className="btn btn-outline sm:w-auto"
                     >
                       <Plus className="mr-2 h-4 w-4" />
                       New Project
-                    </button>
+                    </RclButton>
                   </div>
                   {!currentFunnel.projectId && (
                     <p className="text-xs text-amber-600">
@@ -783,7 +783,7 @@ const FunnelBuilder = () => {
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <button
+              <RclButton
                 type="button"
                 onClick={() => setShowSettings(true)}
                 className="icon-btn icon-btn-ghost"
@@ -791,8 +791,8 @@ const FunnelBuilder = () => {
                 title="Funnel settings"
               >
                 <Settings className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button
+              </RclButton>
+              <RclButton
                 type="button"
                 onClick={handlePreview}
                 className="icon-btn icon-btn-secondary"
@@ -800,8 +800,8 @@ const FunnelBuilder = () => {
                 title="Preview funnel"
               >
                 <Eye className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button
+              </RclButton>
+              <RclButton
                 type="button"
                 onClick={() => void handleSave()}
                 className="icon-btn icon-btn-primary"
@@ -810,7 +810,7 @@ const FunnelBuilder = () => {
                 disabled={isSaving}
               >
                 <Save className="h-4 w-4" aria-hidden="true" />
-              </button>
+              </RclButton>
             </div>
           </div>
         </div>
@@ -869,21 +869,21 @@ const FunnelBuilder = () => {
                 <h3 className="text-lg font-semibold text-gray-900">Create Project</h3>
                 <p className="text-sm text-gray-500">Organize funnels by grouping them into a dedicated project.</p>
               </div>
-              <button
+              <RclButton
                 type="button"
                 onClick={closeProjectModal}
                 className="icon-btn icon-btn-ghost h-9 w-9"
                 aria-label="Close create project dialog"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
-              </button>
+              </RclButton>
             </div>
             <form onSubmit={handleProjectSubmit} className="mt-4 space-y-4">
               <div>
                 <label htmlFor="builder-project-name" className="block text-sm font-medium text-gray-700">
                   Project name
                 </label>
-                <input
+                <RclInput
                   id="builder-project-name"
                   type="text"
                   value={projectDraft.name}
@@ -897,7 +897,7 @@ const FunnelBuilder = () => {
                 <label htmlFor="builder-project-description" className="block text-sm font-medium text-gray-700">
                   Description (optional)
                 </label>
-                <textarea
+                <RclTextarea
                   id="builder-project-description"
                   value={projectDraft.description}
                   onChange={(event) => setProjectDraft((prev) => ({ ...prev, description: event.target.value }))}
@@ -909,12 +909,12 @@ const FunnelBuilder = () => {
                 <p className="text-sm text-amber-600">{projectModalError}</p>
               )}
               <div className="flex justify-end gap-2">
-                <button type="button" onClick={closeProjectModal} className="btn btn-secondary">
+                <RclButton type="button" onClick={closeProjectModal} className="btn btn-secondary">
                   Cancel
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={isSavingProject}>
+                </RclButton>
+                <RclButton type="submit" className="btn btn-primary" disabled={isSavingProject}>
                   {isSavingProject ? 'Saving…' : 'Create Project'}
-                </button>
+                </RclButton>
               </div>
             </form>
           </div>

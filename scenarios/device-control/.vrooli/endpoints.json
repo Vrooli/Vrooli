@@ -1,0 +1,5656 @@
+{
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
+  "version": "1.0.0",
+  "endpoints": [
+    {
+      "id": "health",
+      "path": "/health",
+      "method": "GET",
+      "summary": "Service health check",
+      "description": "Returns API readiness plus dependency status (also mounted at /api/v1/health for client callers).",
+      "category": "system",
+      "response": {
+        "type": "Response",
+        "properties": {
+          "dependencies": "object",
+          "readiness": "boolean",
+          "status": "string"
+        }
+      },
+      "examples": [
+        {
+          "name": "Check health",
+          "curl": "curl http://localhost:${API_PORT}/health"
+        }
+      ],
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Plain GET /health for lifecycle systems, load balancers, and curl probes that cannot use a generated Connect client.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "proto_full_name": "vrooli.device_control.v1.shared.Response",
+            "transport": "json",
+            "conformance": "protojson"
+          },
+          "error": {
+            "proto_full_name": "vrooli.device_control.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
+      }
+    },
+    {
+      "id": "capabilities_describe",
+      "path": "/api/v1/capabilities/describe",
+      "method": "GET",
+      "summary": "Describe declared scenario dependencies and their current recovery actions.",
+      "description": "",
+      "category": "capabilities",
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Operational capability inventory is a plain JSON probe for lifecycle tooling.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "flow_runs_live",
+      "path": "/api/v1/flows/runs",
+      "method": "GET",
+      "summary": "List process-local completed run IDs and active flow count",
+      "description": "",
+      "category": "flows",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "flow_run_cache_forget",
+      "path": "/api/v1/flows/runs/{id}/cache",
+      "method": "DELETE",
+      "summary": "Forget one completed process-local run cache entry",
+      "description": "",
+      "category": "flows",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "flow_runs_retained",
+      "path": "/api/v1/flows/retained",
+      "method": "GET",
+      "summary": "List explicitly retained run IDs",
+      "description": "",
+      "category": "flows",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "flow_run_retain",
+      "path": "/api/v1/flows/{id}/retained",
+      "method": "POST",
+      "summary": "Explicitly retain a completed run and flow",
+      "description": "",
+      "category": "flows",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "flow_run_retained_get",
+      "path": "/api/v1/flows/{id}/retained",
+      "method": "GET",
+      "summary": "Read a retained run and flow",
+      "description": "",
+      "category": "flows",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "flow_run_retained_delete",
+      "path": "/api/v1/flows/{id}/retained",
+      "method": "DELETE",
+      "summary": "Delete a retained run record",
+      "description": "",
+      "category": "flows",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_list",
+      "path": "/api/v1/devices",
+      "method": "GET",
+      "summary": "List devices and probed capabilities",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_discover",
+      "path": "/api/v1/devices/discover",
+      "method": "POST",
+      "summary": "Search selected device transports or browse nearby TV and Cast services",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_semantics",
+      "path": "/api/v1/devices/{id}/semantics",
+      "method": "POST",
+      "summary": "Read a bounded accessibility snapshot under a device lease",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_state",
+      "path": "/api/v1/devices/{id}/state",
+      "method": "GET",
+      "summary": "Read live device state",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_pair_start",
+      "path": "/api/v1/devices/{id}/pair/start",
+      "method": "POST",
+      "summary": "Start the owner-present Android TV Remote pairing handshake",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_pair_complete",
+      "path": "/api/v1/devices/{id}/pair/complete",
+      "method": "POST",
+      "summary": "Complete an owner-present Android TV Remote pairing handshake",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_pair_cancel",
+      "path": "/api/v1/devices/{id}/pair/cancel",
+      "method": "POST",
+      "summary": "Dismiss the active Android TV Remote pairing prompt",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_actuate",
+      "path": "/api/v1/devices/{id}/actuate",
+      "method": "POST",
+      "summary": "Send one lease-owned direct device command",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_controller_hold",
+      "path": "/api/v1/devices/{id}/controller/hold",
+      "method": "POST",
+      "summary": "Hold a complete button/axis state for a bounded interval under an exclusive lease, then release to neutral",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_controller_clear",
+      "path": "/api/v1/devices/{id}/controller/clear",
+      "method": "POST",
+      "summary": "Release all stateful controller buttons and axes under the current exclusive lease",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_screen",
+      "path": "/api/v1/devices/{id}/screen",
+      "method": "POST",
+      "summary": "Wake, sleep or prepare a device with verified state",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_capture",
+      "path": "/api/v1/devices/{id}/capture",
+      "method": "POST",
+      "summary": "Capture a still or bounded recording through the flow owner",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_tv_hardware",
+      "path": "/api/v1/devices/{id}/tv-hardware",
+      "method": "GET",
+      "summary": "Read source-attributed Android TV input, CEC, firmware and capture-path facts",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_tv_input_select",
+      "path": "/api/v1/devices/{id}/tv-input/select",
+      "method": "POST",
+      "summary": "Select one freshly enumerated TV input under a lease and verify current-input readback",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_install",
+      "path": "/api/v1/devices/{id}/install",
+      "method": "POST",
+      "summary": "Install a local APK, verify it, and optionally open and screenshot it",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_launch",
+      "path": "/api/v1/devices/{id}/launch",
+      "method": "POST",
+      "summary": "Open an app by name or package and verify it reached the foreground",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_relations_confirm",
+      "path": "/api/v1/devices/relations/confirm",
+      "method": "POST",
+      "summary": "Confirm a same-host transport candidate as one physical device",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_app_lifecycle",
+      "path": "/api/v1/devices/{id}/apps",
+      "method": "POST",
+      "summary": "Run one confirmed, lease-owned app lifecycle operation",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_merge",
+      "path": "/api/v1/devices/{id}/merge",
+      "method": "POST",
+      "summary": "Merge identities under an owner-asserted claim",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_split",
+      "path": "/api/v1/devices/{id}/split",
+      "method": "POST",
+      "summary": "Split a previously merged identity",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_events",
+      "path": "/api/v1/devices/{id}/events",
+      "method": "GET",
+      "summary": "Stream device state changes over SSE",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "webview_attach",
+      "path": "/api/v1/devices/{id}/webview/attach",
+      "method": "POST",
+      "summary": "Attach to an application WebView under a device lease",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "webview_detach",
+      "path": "/api/v1/devices/{id}/webview/detach",
+      "method": "POST",
+      "summary": "Release a local forward created by an owned WebView attachment",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "webview_recoveries",
+      "path": "/api/v1/devices/{id}/webview/recoveries",
+      "method": "POST",
+      "summary": "List attachment cleanup handles using the original active lease token",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "webview_recoveries_forget",
+      "path": "/api/v1/devices/{id}/webview/recoveries/forget",
+      "method": "POST",
+      "summary": "Forget an ownership-conflict journal without touching its forward",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "auth_profiles_list",
+      "path": "/api/v1/auth/profiles",
+      "method": "GET",
+      "summary": "List authentication profiles",
+      "description": "",
+      "category": "auth",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "auth_profile_create",
+      "path": "/api/v1/auth/profiles",
+      "method": "POST",
+      "summary": "Create a reference-only authentication profile",
+      "description": "",
+      "category": "auth",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "auth_profile_get",
+      "path": "/api/v1/auth/profiles/{id}",
+      "method": "GET",
+      "summary": "Inspect an authentication profile",
+      "description": "",
+      "category": "auth",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "auth_profile_update",
+      "path": "/api/v1/auth/profiles/{id}",
+      "method": "PUT",
+      "summary": "Update authentication profile metadata",
+      "description": "",
+      "category": "auth",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "auth_profile_revoke",
+      "path": "/api/v1/auth/profiles/{id}",
+      "method": "DELETE",
+      "summary": "Revoke an authentication profile",
+      "description": "",
+      "category": "auth",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "auth_profile_provision",
+      "path": "/api/v1/auth/profiles/{id}/provision",
+      "method": "POST",
+      "summary": "Provision a credential from stdin",
+      "description": "",
+      "category": "auth",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "auth_profile_delete_credential",
+      "path": "/api/v1/auth/profiles/{id}/credential",
+      "method": "DELETE",
+      "summary": "Delete an authority-held credential",
+      "description": "",
+      "category": "auth",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "auth_profile_test",
+      "path": "/api/v1/auth/profiles/{id}/test",
+      "method": "POST",
+      "summary": "Check authentication provider readiness",
+      "description": "",
+      "category": "auth",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "auth_unlock",
+      "path": "/api/v1/auth/unlock",
+      "method": "POST",
+      "summary": "Unlock a device and verify the live postcondition",
+      "description": "",
+      "category": "auth",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "flow_export",
+      "path": "/api/v1/flows/{id}/export",
+      "method": "GET",
+      "summary": "Export a completed run as a replayable flow",
+      "description": "",
+      "category": "flows",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_forget",
+      "path": "/api/v1/devices/{id}",
+      "method": "DELETE",
+      "summary": "Forget a retained device identity",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_connect",
+      "path": "/api/v1/devices/connect",
+      "method": "POST",
+      "summary": "Show guided device onboarding",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_onboard_network",
+      "path": "/api/v1/devices/onboard-network",
+      "method": "POST",
+      "summary": "Onboard a directly-addressable network ADB endpoint",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "android_conformance_plan",
+      "path": "/api/v1/conformance/android",
+      "method": "GET",
+      "summary": "Describe the physical Android conformance plan",
+      "description": "",
+      "category": "conformance",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "android_conformance_run",
+      "path": "/api/v1/conformance/android/run",
+      "method": "POST",
+      "summary": "Run physical Android conformance against a fixture",
+      "description": "",
+      "category": "conformance",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "strategies_list",
+      "path": "/api/v1/strategies",
+      "method": "GET",
+      "summary": "List strategy dispositions",
+      "description": "",
+      "category": "strategies",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "strategy_verify",
+      "path": "/api/v1/strategies/{id}/verify",
+      "method": "GET",
+      "summary": "Run fixed strategy conformance",
+      "description": "",
+      "category": "strategies",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "fleet_dispatch",
+      "path": "/api/v1/fleet/dispatch",
+      "method": "POST",
+      "summary": "Run a device-control verb on a trusted node",
+      "description": "",
+      "category": "fleet",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "fleet_nodes",
+      "path": "/api/v1/fleet/nodes",
+      "method": "GET",
+      "summary": "List fleet nodes and their execution substrates",
+      "description": "",
+      "category": "fleet",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "fleet_devices",
+      "path": "/api/v1/fleet/devices",
+      "method": "GET",
+      "summary": "List each node's device inventory",
+      "description": "",
+      "category": "fleet",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "fleet_device_state",
+      "path": "/api/v1/fleet/device-state",
+      "method": "POST",
+      "summary": "Read a device's live state from the node that hosts it",
+      "description": "",
+      "category": "fleet",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "fleet_artifact",
+      "path": "/api/v1/fleet/artifact",
+      "method": "GET",
+      "summary": "Fetch the bytes a dispatched run produced",
+      "description": "",
+      "category": "fleet",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "sessions_list",
+      "path": "/api/v1/sessions",
+      "method": "GET",
+      "summary": "List live leases",
+      "description": "",
+      "category": "sessions",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "sessions_acquire",
+      "path": "/api/v1/sessions/acquire",
+      "method": "POST",
+      "summary": "Acquire an exclusive lease",
+      "description": "",
+      "category": "sessions",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "session_kill",
+      "path": "/api/v1/sessions/{id}/kill",
+      "method": "POST",
+      "summary": "Immediately kill a session",
+      "description": "",
+      "category": "sessions",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "session_release",
+      "path": "/api/v1/sessions/{id}/release",
+      "method": "POST",
+      "summary": "Release a lease",
+      "description": "",
+      "category": "sessions",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "flow_validate",
+      "path": "/api/v1/flows/validate",
+      "method": "POST",
+      "summary": "Preflight a flow against a strategy",
+      "description": "",
+      "category": "flows",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "flow_run",
+      "path": "/api/v1/flows/run",
+      "method": "POST",
+      "summary": "Run a bounded flow",
+      "description": "",
+      "category": "flows",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "audit_list",
+      "path": "/api/v1/evidence/audit",
+      "method": "GET",
+      "summary": "List device verb audit records",
+      "description": "",
+      "category": "evidence",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "artifact_get",
+      "path": "/api/v1/evidence/{id}",
+      "method": "GET",
+      "summary": "Read a retained evidence artifact",
+      "description": "",
+      "category": "evidence",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "anchors_list",
+      "path": "/api/v1/anchors",
+      "method": "GET",
+      "summary": "List saved visual anchors",
+      "description": "",
+      "category": "flows",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "anchors_create",
+      "path": "/api/v1/anchors",
+      "method": "POST",
+      "summary": "Create a normalized visual anchor",
+      "description": "",
+      "category": "flows",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "anchors_delete",
+      "path": "/api/v1/anchors/{id}",
+      "method": "DELETE",
+      "summary": "Delete a visual anchor",
+      "description": "",
+      "category": "flows",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "agents_list",
+      "path": "/api/v1/agents",
+      "method": "GET",
+      "summary": "List deterministic agent runs",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Agent-run inventory is a scenario-owned JSON projection until the agent-run proto is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "agents_start",
+      "path": "/api/v1/agents/start",
+      "method": "POST",
+      "summary": "Start a skill-gated agent run",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "agent_abort",
+      "path": "/api/v1/agents/{id}/abort",
+      "method": "POST",
+      "summary": "Abort an agent run",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "agent_promote",
+      "path": "/api/v1/agents/{id}/promote",
+      "method": "POST",
+      "summary": "Promote a passing agent run",
+      "description": "",
+      "category": "agents",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_targets_list",
+      "path": "/api/v1/device/targets",
+      "method": "GET",
+      "summary": "List local Android workspace targets",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_emulators_list",
+      "path": "/api/v1/device/targets/emulators",
+      "method": "GET",
+      "summary": "List configured Android virtual devices",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_emulator_boot_begin",
+      "path": "/api/v1/device/targets/emulators/{id}/boot",
+      "method": "POST",
+      "summary": "Start or join an Android emulator boot operation",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_emulator_boot_status",
+      "path": "/api/v1/device/targets/emulators/{id}/boot",
+      "method": "GET",
+      "summary": "Read an Android emulator boot operation",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_physical_discover",
+      "path": "/api/v1/device/targets/physical",
+      "method": "GET",
+      "summary": "Discover local physical Android devices",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_physical_reconnect",
+      "path": "/api/v1/device/targets/{id}/reconnect",
+      "method": "POST",
+      "summary": "Recover a known local Android device or emulator",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "The workspace gateway uses an empty POST to recover the selected owner-managed transport.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_emulator_start",
+      "path": "/api/v1/device/targets/emulators/{id}/start",
+      "method": "POST",
+      "summary": "Start a configured Android virtual device",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Resource-backed JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_state",
+      "path": "/api/v1/device/targets/{id}/state",
+      "method": "GET",
+      "summary": "Read a native Android target and current controller",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_ready",
+      "path": "/api/v1/device/targets/{id}/ready",
+      "method": "POST",
+      "summary": "Prepare the owner's physical Android target",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "The verified workspace gateway uses an empty POST to prepare one exact owner-bound physical Android target.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_frame",
+      "path": "/api/v1/device/targets/{id}/frame",
+      "method": "GET",
+      "summary": "Observe a native Android frame without taking control",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "An ephemeral PNG body is decoded directly by the browser image surface."
+      }
+    },
+    {
+      "id": "device_target_frame_stream",
+      "path": "/api/v1/device/targets/{id}/frame-stream",
+      "method": "GET",
+      "summary": "Stream a native Android display without taking control",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "An ephemeral binary feed carries bounded JPEG frames and logical Android input dimensions."
+      }
+    },
+    {
+      "id": "device_target_activity",
+      "path": "/api/v1/device/targets/{id}/activity",
+      "method": "GET",
+      "summary": "Watch transient input feedback for the current Android agent turn",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The selected device viewer consumes a live NDJSON stream of value-free agent contacts. It has no history."
+      }
+    },
+    {
+      "id": "device_target_h264_stream",
+      "path": "/api/v1/device/targets/{id}/h264-stream",
+      "method": "GET",
+      "summary": "Stream encoded Android pictures without taking control",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "An ephemeral binary feed carries bounded H.264 pictures with keyframe flags and host receipt times."
+      }
+    },
+    {
+      "id": "device_target_claim",
+      "path": "/api/v1/device/targets/{id}/claim",
+      "method": "POST",
+      "summary": "Claim or renew exclusive native Android input",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_share",
+      "path": "/api/v1/device/targets/{id}/share",
+      "method": "POST",
+      "summary": "Share exclusive native Android input with a verified run",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_take_control",
+      "path": "/api/v1/device/targets/{id}/take-control",
+      "method": "POST",
+      "summary": "Take back exclusive native Android input from a run",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_return",
+      "path": "/api/v1/device/targets/{id}/return",
+      "method": "POST",
+      "summary": "Return native Android input to the interrupted run",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_release",
+      "path": "/api/v1/device/targets/{id}/release",
+      "method": "POST",
+      "summary": "Release the current native Android input lease",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_input",
+      "path": "/api/v1/device/targets/{id}/input",
+      "method": "POST",
+      "summary": "Send a screen gesture or controller action under the current human lease",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_history",
+      "path": "/api/v1/device/targets/{id}/history",
+      "method": "GET",
+      "summary": "List private Android agent checkpoints for a workspace owner",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_history_image",
+      "path": "/api/v1/device/targets/{id}/history/{checkpoint}",
+      "method": "GET",
+      "summary": "Read the retained PNG for a private Android checkpoint",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The browser displays the private retained PNG directly."
+      }
+    },
+    {
+      "id": "device_target_agent_emulator",
+      "path": "/api/v1/device/targets/agent/emulator",
+      "method": "POST",
+      "summary": "Open a fresh temporary emulator for the current Agent Manager run",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_agent_attach",
+      "path": "/api/v1/device/targets/{id}/agent/attach",
+      "method": "POST",
+      "summary": "Attach the current run to its assigned device or request a reviewed desktop turn",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_agent_frame",
+      "path": "/api/v1/device/targets/{id}/agent/frame",
+      "method": "GET",
+      "summary": "Observe the assigned device frame during the current agent turn",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The native PNG is returned without a JSON encoding round trip."
+      }
+    },
+    {
+      "id": "device_target_agent_input",
+      "path": "/api/v1/device/targets/{id}/agent/input",
+      "method": "POST",
+      "summary": "Send a bounded gesture or navigation action in the current turn",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_agent_release",
+      "path": "/api/v1/device/targets/{id}/agent/release",
+      "method": "POST",
+      "summary": "Release the turn and retire an isolated guest, leaving shared devices running",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_access",
+      "path": "/api/v1/surfaces",
+      "method": "HEAD",
+      "summary": "Check Studio access without loading device or browser metadata",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "A HEAD request returns operator scope in headers only."
+      }
+    },
+    {
+      "id": "surface_list",
+      "path": "/api/v1/surfaces",
+      "method": "GET",
+      "summary": "Read current inventory, capabilities and drivers",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_computers",
+      "path": "/api/v1/surfaces/desktop/computers",
+      "method": "GET",
+      "summary": "Find linked computers without starting a desktop session",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_desktop_check",
+      "path": "/api/v1/surfaces/desktop/setup",
+      "method": "GET",
+      "summary": "Check this local graphical login without sharing the screen",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_desktop_setup",
+      "path": "/api/v1/surfaces/desktop/setup",
+      "method": "POST",
+      "summary": "Confirm local Studio setup on the computer",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_chrome_setup",
+      "path": "/api/v1/surfaces/chrome",
+      "method": "GET",
+      "summary": "Check local Chrome pairing and find the bundled extension",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_chrome",
+      "path": "/api/v1/surfaces/chrome",
+      "method": "POST",
+      "summary": "Offer a short-lived request for the operator to share one Chrome tab",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_compute",
+      "path": "/api/v1/surfaces/compute",
+      "method": "GET",
+      "summary": "List compatible hosts and optionally read the caller’s rentals",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_compute_price",
+      "path": "/api/v1/surfaces/compute/price",
+      "method": "GET",
+      "summary": "Check a current host estimate without ordering",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_browserbase",
+      "path": "/api/v1/surfaces/browserbase",
+      "method": "GET",
+      "summary": "Read the local hosted browser connection and session limit",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_browserbase_test",
+      "path": "/api/v1/surfaces/browserbase/test",
+      "method": "POST",
+      "summary": "Check and save a Browserbase project without creating a session",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_browserbase_disconnect",
+      "path": "/api/v1/surfaces/browserbase/disconnect",
+      "method": "POST",
+      "summary": "Remove local access and release active hosted sessions",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_browser",
+      "path": "/api/v1/surfaces/browser",
+      "method": "POST",
+      "summary": "Open the default browser or create a named persistent browser",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_new_guest",
+      "path": "/api/v1/surfaces/emulators",
+      "method": "POST",
+      "summary": "Start a new temporary Android guest",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_guest_status",
+      "path": "/api/v1/surfaces/emulators/{boot}",
+      "method": "GET",
+      "summary": "Read this owner's temporary Android boot",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_share",
+      "path": "/api/v1/surfaces/{id}/share",
+      "method": "POST",
+      "summary": "Review an exact agent request for this temporary guest or local desktop",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_close",
+      "path": "/api/v1/surfaces/{id}/close",
+      "method": "POST",
+      "summary": "End a Chrome share, idle temporary Android guest or reviewed idle hosted browser",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_emulators",
+      "path": "/api/v1/surfaces/emulators",
+      "method": "GET",
+      "summary": "List Android emulator profiles",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_boot",
+      "path": "/api/v1/surfaces/emulators/{id}/boot",
+      "method": "POST",
+      "summary": "Start or join an Android emulator boot",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_boot_status",
+      "path": "/api/v1/surfaces/emulators/{id}/boot",
+      "method": "GET",
+      "summary": "Read a pending emulator boot",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_state",
+      "path": "/api/v1/surfaces/{id}",
+      "method": "GET",
+      "summary": "Read one surface and its driver",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_open",
+      "path": "/api/v1/surfaces/{id}/open",
+      "method": "POST",
+      "summary": "Reopen a retained surface",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_ready",
+      "path": "/api/v1/surfaces/{id}/ready",
+      "method": "POST",
+      "summary": "Wake this device and unlock it with its saved unlock method",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_lock",
+      "path": "/api/v1/surfaces/{id}/lock",
+      "method": "POST",
+      "summary": "Turn the screen off, which locks a device that has a lock; with restore, only one this workspace unlocked",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_unlock",
+      "path": "/api/v1/surfaces/{id}/unlock",
+      "method": "GET",
+      "summary": "Read how this device unlocks and the methods it can save, never the code",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_unlock_save",
+      "path": "/api/v1/surfaces/{id}/unlock",
+      "method": "POST",
+      "summary": "Save or replace how this device unlocks",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_claim",
+      "path": "/api/v1/surfaces/{id}/claim",
+      "method": "POST",
+      "summary": "Claim input or renew the current human lease",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_release",
+      "path": "/api/v1/surfaces/{id}/release",
+      "method": "POST",
+      "summary": "Release held input and finish the recording",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_take_control",
+      "path": "/api/v1/surfaces/{id}/take-control",
+      "method": "POST",
+      "summary": "Interrupt the observed agent turn",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_return",
+      "path": "/api/v1/surfaces/{id}/return",
+      "method": "POST",
+      "summary": "Restore a verified suspended run",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_frame",
+      "path": "/api/v1/surfaces/{id}/frame",
+      "method": "GET",
+      "summary": "Read the current display",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The viewer decodes the current display bytes directly."
+      }
+    },
+    {
+      "id": "surface_activity",
+      "path": "/api/v1/surfaces/{id}/activity",
+      "method": "GET",
+      "summary": "Follow value-free feedback on the current agent turn",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_frames",
+      "path": "/api/v1/surfaces/{id}/frame-stream",
+      "method": "GET",
+      "summary": "Watch encoded JPEG frames with logical input dimensions",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The viewer decodes the current display bytes directly."
+      }
+    },
+    {
+      "id": "surface_h264",
+      "path": "/api/v1/surfaces/{id}/h264-stream",
+      "method": "GET",
+      "summary": "Watch Android H.264 pictures with keyframe and timing data",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The viewer decodes the current display bytes directly."
+      }
+    },
+    {
+      "id": "surface_input",
+      "path": "/api/v1/surfaces/{id}/input",
+      "method": "POST",
+      "summary": "Apply one leased input event",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_navigate",
+      "path": "/api/v1/surfaces/{id}/navigate",
+      "method": "POST",
+      "summary": "Navigate the bound page or its history",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_viewport",
+      "path": "/api/v1/surfaces/{id}/viewport",
+      "method": "POST",
+      "summary": "Resize the controlled page",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_recordings",
+      "path": "/api/v1/surfaces/{id}/recordings",
+      "method": "GET",
+      "summary": "List the owner's saved recordings",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_recording",
+      "path": "/api/v1/surfaces/{id}/recording",
+      "method": "GET",
+      "summary": "Read the current timeline or one saved recording",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_start",
+      "path": "/api/v1/surfaces/{id}/recording/start",
+      "method": "POST",
+      "summary": "Record successful actions in this turn",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_stop",
+      "path": "/api/v1/surfaces/{id}/recording/stop",
+      "method": "POST",
+      "summary": "Finish this turn's recording",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_history",
+      "path": "/api/v1/surfaces/{id}/history",
+      "method": "GET",
+      "summary": "Read the owner's agent checkpoints",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_checkpoint",
+      "path": "/api/v1/surfaces/{id}/history/{checkpoint}",
+      "method": "GET",
+      "summary": "View a retained agent checkpoint",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The viewer decodes the current display bytes directly."
+      }
+    },
+    {
+      "id": "verification_execute",
+      "path": "/api/v1/verifications",
+      "method": "POST",
+      "summary": "Run one bounded Chromium verification",
+      "description": "",
+      "category": "verification",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "verification_erase",
+      "path": "/api/v1/verifications",
+      "method": "DELETE",
+      "summary": "Erase or revoke one buyer-bound checkout copy by order key",
+      "description": "",
+      "category": "verification",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Buyer-scoped checkout revocation by header. Success has no body.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "verification_list",
+      "path": "/api/v1/verifications",
+      "method": "GET",
+      "summary": "List the caller's latest verification reports",
+      "description": "",
+      "category": "verification",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "verification_capacity",
+      "path": "/api/v1/verifications/capacity",
+      "method": "GET",
+      "summary": "Read current verification admission slots for service orders",
+      "description": "",
+      "category": "verification",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "verification_preflight",
+      "path": "/api/v1/verifications/preflight",
+      "method": "POST",
+      "summary": "Confirm an approved website authorizes a scoped service check",
+      "description": "",
+      "category": "verification",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "verification_report",
+      "path": "/api/v1/verifications/{id}",
+      "method": "GET",
+      "summary": "Read a verification report and evidence hashes",
+      "description": "",
+      "category": "verification",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "verification_compare",
+      "path": "/api/v1/verifications/{id}/compare/{previous}",
+      "method": "GET",
+      "summary": "Compare two checks with identical inputs",
+      "description": "",
+      "category": "verification",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "verification_evidence",
+      "path": "/api/v1/verifications/{id}/evidence/{viewport}",
+      "method": "GET",
+      "summary": "Read a scoped verification screenshot",
+      "description": "",
+      "category": "verification",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Bounded JPEG of the requested viewport."
+      }
+    },
+    {
+      "id": "workbench_browser_recording",
+      "path": "/api/v1/workbench/recordings/program",
+      "method": "POST",
+      "summary": "Open a stopped browser recording as a reusable draft",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_jobs",
+      "path": "/api/v1/workbench/jobs",
+      "method": "GET",
+      "summary": "List private schedules",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_job",
+      "path": "/api/v1/workbench/jobs",
+      "method": "PUT",
+      "summary": "Save a paused schedule and bounded run policy",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_job_active",
+      "path": "/api/v1/workbench/jobs/{id}/active",
+      "method": "PUT",
+      "summary": "Pause or activate a reviewed schedule",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_monitor_review",
+      "path": "/api/v1/workbench/jobs/{id}/monitor-review",
+      "method": "POST",
+      "summary": "Review anonymous checks and their expiry before activation",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_job_request",
+      "path": "/api/v1/workbench/jobs/{id}/request",
+      "method": "POST",
+      "summary": "Reserve one occurrence for review",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_job_runs",
+      "path": "/api/v1/workbench/job-runs",
+      "method": "GET",
+      "summary": "List scheduled and one-time reviews",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_job_report",
+      "path": "/api/v1/workbench/job-runs/{id}",
+      "method": "GET",
+      "summary": "Inspect a scheduled occurrence",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_job_review",
+      "path": "/api/v1/workbench/job-runs/{id}/review",
+      "method": "POST",
+      "summary": "Review one occurrence against current owner availability",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_job_decision",
+      "path": "/api/v1/workbench/job-runs/{id}/decide",
+      "method": "POST",
+      "summary": "Decline or confirm one scoped review",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_programs",
+      "path": "/api/v1/workbench/programs",
+      "method": "GET",
+      "summary": "List current program drafts and bookmarks",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_release_save",
+      "path": "/api/v1/workbench/releases",
+      "method": "PUT",
+      "summary": "Save a browser and Android release check by revision",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_release_remove",
+      "path": "/api/v1/workbench/releases/{id}",
+      "method": "DELETE",
+      "summary": "Remove a release check and its links, keeping source programs and evidence",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_release_review",
+      "path": "/api/v1/workbench/releases/{id}/review",
+      "method": "POST",
+      "summary": "Validate the pinned programs, test inputs and selected Android target",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_release_run",
+      "path": "/api/v1/workbench/releases/{id}/run",
+      "method": "POST",
+      "summary": "Run one confirmed release check in the reviewed order",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_release_runs",
+      "path": "/api/v1/workbench/release-runs",
+      "method": "GET",
+      "summary": "List linked browser and Android results",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_release_report",
+      "path": "/api/v1/workbench/release-runs/{id}",
+      "method": "GET",
+      "summary": "Inspect the pinned release check and its original evidence links",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_release_stop",
+      "path": "/api/v1/workbench/release-runs/{id}/stop",
+      "method": "POST",
+      "summary": "Withdraw this release approval and stop unfinished work",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_release_forget",
+      "path": "/api/v1/workbench/release-runs/{id}",
+      "method": "DELETE",
+      "summary": "Remove a completed release link while keeping its original receipts",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_save",
+      "path": "/api/v1/workbench/programs",
+      "method": "POST",
+      "summary": "Save a new immutable draft revision",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_draft",
+      "path": "/api/v1/workbench/programs/{id}",
+      "method": "GET",
+      "summary": "Open a program revision and its history",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_bookmark",
+      "path": "/api/v1/workbench/bookmark",
+      "method": "PUT",
+      "summary": "Organize an asset by reference",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_suite",
+      "path": "/api/v1/workbench/suites",
+      "method": "PUT",
+      "summary": "Save selected scenario cases as a private suite",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_handoff",
+      "path": "/api/v1/workbench/suites/{id}/handoff",
+      "method": "POST",
+      "summary": "Prepare the Workflow Health command for exactly the reviewed cases",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_check_profiles",
+      "path": "/api/v1/workbench/check-profiles",
+      "method": "GET",
+      "summary": "List reusable browser check profiles",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_save_checks",
+      "path": "/api/v1/workbench/check-profiles",
+      "method": "PUT",
+      "summary": "Save a reusable browser check profile",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_delete_checks",
+      "path": "/api/v1/workbench/check-profiles/{id}",
+      "method": "DELETE",
+      "summary": "Remove a saved check profile without changing prior runs",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_origins",
+      "path": "/api/v1/workbench/origins",
+      "method": "GET",
+      "summary": "Resolve private browser run links to draft revisions",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_review",
+      "path": "/api/v1/workbench/programs/{id}/review",
+      "method": "POST",
+      "summary": "Validate a saved program and its selected targets",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_execute",
+      "path": "/api/v1/workbench/programs/{id}/run",
+      "method": "POST",
+      "summary": "Execute one confirmed program review",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_runs",
+      "path": "/api/v1/workbench/runs",
+      "method": "GET",
+      "summary": "List device program runs",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_report",
+      "path": "/api/v1/workbench/runs/{id}",
+      "method": "GET",
+      "summary": "Inspect a private device run summary",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_catalog",
+      "path": "/api/v1/workbench/catalog",
+      "method": "GET",
+      "summary": "Index scenario-owned workflow assets",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench_source",
+      "path": "/api/v1/workbench/catalog/{id}",
+      "method": "GET",
+      "summary": "Review a checked-in workflow at its source",
+      "description": "",
+      "category": "workbench",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "browser_BrowserSession_OpenSession",
+      "path": "/browser_automation_studio.v1.agentaccess.BrowserSessionService/OpenSession",
+      "method": "POST",
+      "summary": "OpenSession",
+      "description": "",
+      "category": "browser/agentaccess"
+    },
+    {
+      "id": "browser_BrowserSession_Observe",
+      "path": "/browser_automation_studio.v1.agentaccess.BrowserSessionService/Observe",
+      "method": "POST",
+      "summary": "Observe",
+      "description": "",
+      "category": "browser/agentaccess"
+    },
+    {
+      "id": "browser_BrowserSession_Act",
+      "path": "/browser_automation_studio.v1.agentaccess.BrowserSessionService/Act",
+      "method": "POST",
+      "summary": "Act",
+      "description": "",
+      "category": "browser/agentaccess"
+    },
+    {
+      "id": "browser_BrowserSession_AttachSession",
+      "path": "/browser_automation_studio.v1.agentaccess.BrowserSessionService/AttachSession",
+      "method": "POST",
+      "summary": "AttachSession",
+      "description": "",
+      "category": "browser/agentaccess"
+    },
+    {
+      "id": "browser_BrowserSession_RunTask",
+      "path": "/browser_automation_studio.v1.agentaccess.BrowserSessionService/RunTask",
+      "method": "POST",
+      "summary": "RunTask",
+      "description": "",
+      "category": "browser/agentaccess"
+    },
+    {
+      "id": "browser_BrowserSession_ReadTrace",
+      "path": "/browser_automation_studio.v1.agentaccess.BrowserSessionService/ReadTrace",
+      "method": "POST",
+      "summary": "ReadTrace",
+      "description": "",
+      "category": "browser/agentaccess"
+    },
+    {
+      "id": "browser_BrowserSession_DraftTrace",
+      "path": "/browser_automation_studio.v1.agentaccess.BrowserSessionService/DraftTrace",
+      "method": "POST",
+      "summary": "DraftTrace",
+      "description": "",
+      "category": "browser/agentaccess"
+    },
+    {
+      "id": "browser_BrowserSession_PromoteTrace",
+      "path": "/browser_automation_studio.v1.agentaccess.BrowserSessionService/PromoteTrace",
+      "method": "POST",
+      "summary": "PromoteTrace",
+      "description": "",
+      "category": "browser/agentaccess"
+    },
+    {
+      "id": "browser_BrowserSession_ReplayWorkflow",
+      "path": "/browser_automation_studio.v1.agentaccess.BrowserSessionService/ReplayWorkflow",
+      "method": "POST",
+      "summary": "ReplayWorkflow",
+      "description": "",
+      "category": "browser/agentaccess"
+    },
+    {
+      "id": "browser_BrowserSession_CloseSession",
+      "path": "/browser_automation_studio.v1.agentaccess.BrowserSessionService/CloseSession",
+      "method": "POST",
+      "summary": "CloseSession",
+      "description": "",
+      "category": "browser/agentaccess"
+    },
+    {
+      "id": "browser_AI_TakePreviewScreenshot",
+      "path": "/browser_automation_studio.v1.ai.AIService/TakePreviewScreenshot",
+      "method": "POST",
+      "summary": "TakePreviewScreenshot",
+      "description": "",
+      "category": "browser/ai"
+    },
+    {
+      "id": "browser_AI_GetLinkPreview",
+      "path": "/browser_automation_studio.v1.ai.AIService/GetLinkPreview",
+      "method": "POST",
+      "summary": "GetLinkPreview",
+      "description": "",
+      "category": "browser/ai"
+    },
+    {
+      "id": "browser_AI_AnalyzeElements",
+      "path": "/browser_automation_studio.v1.ai.AIService/AnalyzeElements",
+      "method": "POST",
+      "summary": "AnalyzeElements",
+      "description": "",
+      "category": "browser/ai"
+    },
+    {
+      "id": "browser_AI_GetElementAtCoordinate",
+      "path": "/browser_automation_studio.v1.ai.AIService/GetElementAtCoordinate",
+      "method": "POST",
+      "summary": "GetElementAtCoordinate",
+      "description": "",
+      "category": "browser/ai"
+    },
+    {
+      "id": "browser_AI_AIAnalyzeElements",
+      "path": "/browser_automation_studio.v1.ai.AIService/AIAnalyzeElements",
+      "method": "POST",
+      "summary": "AIAnalyzeElements",
+      "description": "",
+      "category": "browser/ai"
+    },
+    {
+      "id": "browser_AI_GetDOMTree",
+      "path": "/browser_automation_studio.v1.ai.AIService/GetDOMTree",
+      "method": "POST",
+      "summary": "GetDOMTree",
+      "description": "",
+      "category": "browser/ai"
+    },
+    {
+      "id": "browser_VisionNavigation_ListNavigators",
+      "path": "/browser_automation_studio.v1.ai.VisionNavigationService/ListNavigators",
+      "method": "POST",
+      "summary": "ListNavigators",
+      "description": "",
+      "category": "browser/ai"
+    },
+    {
+      "id": "browser_VisionNavigation_StartNavigation",
+      "path": "/browser_automation_studio.v1.ai.VisionNavigationService/StartNavigation",
+      "method": "POST",
+      "summary": "StartNavigation",
+      "description": "",
+      "category": "browser/ai"
+    },
+    {
+      "id": "browser_VisionNavigation_GetNavigationStatus",
+      "path": "/browser_automation_studio.v1.ai.VisionNavigationService/GetNavigationStatus",
+      "method": "POST",
+      "summary": "GetNavigationStatus",
+      "description": "",
+      "category": "browser/ai"
+    },
+    {
+      "id": "browser_VisionNavigation_AbortNavigation",
+      "path": "/browser_automation_studio.v1.ai.VisionNavigationService/AbortNavigation",
+      "method": "POST",
+      "summary": "AbortNavigation",
+      "description": "",
+      "category": "browser/ai"
+    },
+    {
+      "id": "browser_VisionNavigation_ResumeNavigation",
+      "path": "/browser_automation_studio.v1.ai.VisionNavigationService/ResumeNavigation",
+      "method": "POST",
+      "summary": "ResumeNavigation",
+      "description": "",
+      "category": "browser/ai"
+    },
+    {
+      "id": "browser_Workflows_ListWorkflows",
+      "path": "/browser_automation_studio.v1.WorkflowsService/ListWorkflows",
+      "method": "POST",
+      "summary": "ListWorkflows",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Workflows_GetWorkflow",
+      "path": "/browser_automation_studio.v1.WorkflowsService/GetWorkflow",
+      "method": "POST",
+      "summary": "GetWorkflow",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Workflows_CreateWorkflow",
+      "path": "/browser_automation_studio.v1.WorkflowsService/CreateWorkflow",
+      "method": "POST",
+      "summary": "CreateWorkflow",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Workflows_UpdateWorkflow",
+      "path": "/browser_automation_studio.v1.WorkflowsService/UpdateWorkflow",
+      "method": "POST",
+      "summary": "UpdateWorkflow",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Workflows_DeleteWorkflow",
+      "path": "/browser_automation_studio.v1.WorkflowsService/DeleteWorkflow",
+      "method": "POST",
+      "summary": "DeleteWorkflow",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Workflows_ExecuteWorkflow",
+      "path": "/browser_automation_studio.v1.WorkflowsService/ExecuteWorkflow",
+      "method": "POST",
+      "summary": "ExecuteWorkflow",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Workflows_ExecuteAdhocWorkflow",
+      "path": "/browser_automation_studio.v1.WorkflowsService/ExecuteAdhocWorkflow",
+      "method": "POST",
+      "summary": "ExecuteAdhocWorkflow",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Workflows_ValidateWorkflow",
+      "path": "/browser_automation_studio.v1.WorkflowsService/ValidateWorkflow",
+      "method": "POST",
+      "summary": "ValidateWorkflow",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Workflows_ValidateResolvedWorkflow",
+      "path": "/browser_automation_studio.v1.WorkflowsService/ValidateResolvedWorkflow",
+      "method": "POST",
+      "summary": "ValidateResolvedWorkflow",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Workflows_ModifyWorkflow",
+      "path": "/browser_automation_studio.v1.WorkflowsService/ModifyWorkflow",
+      "method": "POST",
+      "summary": "ModifyWorkflow",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Workflows_ListWorkflowVersions",
+      "path": "/browser_automation_studio.v1.WorkflowsService/ListWorkflowVersions",
+      "method": "POST",
+      "summary": "ListWorkflowVersions",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Workflows_GetWorkflowVersion",
+      "path": "/browser_automation_studio.v1.WorkflowsService/GetWorkflowVersion",
+      "method": "POST",
+      "summary": "GetWorkflowVersion",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Workflows_RestoreWorkflowVersion",
+      "path": "/browser_automation_studio.v1.WorkflowsService/RestoreWorkflowVersion",
+      "method": "POST",
+      "summary": "RestoreWorkflowVersion",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Executions_ListExecutions",
+      "path": "/browser_automation_studio.v1.ExecutionsService/ListExecutions",
+      "method": "POST",
+      "summary": "ListExecutions",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Executions_GetExecution",
+      "path": "/browser_automation_studio.v1.ExecutionsService/GetExecution",
+      "method": "POST",
+      "summary": "GetExecution",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Executions_WaitForExecution",
+      "path": "/browser_automation_studio.v1.ExecutionsService/WaitForExecution",
+      "method": "POST",
+      "summary": "WaitForExecution",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Executions_GetExecutionTimeline",
+      "path": "/browser_automation_studio.v1.ExecutionsService/GetExecutionTimeline",
+      "method": "POST",
+      "summary": "GetExecutionTimeline",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Executions_GetExecutionReplayPackage",
+      "path": "/browser_automation_studio.v1.ExecutionsService/GetExecutionReplayPackage",
+      "method": "POST",
+      "summary": "GetExecutionReplayPackage",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Executions_StopExecution",
+      "path": "/browser_automation_studio.v1.ExecutionsService/StopExecution",
+      "method": "POST",
+      "summary": "StopExecution",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Executions_ResumeExecution",
+      "path": "/browser_automation_studio.v1.ExecutionsService/ResumeExecution",
+      "method": "POST",
+      "summary": "ResumeExecution",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Executions_GetExecutionScreenshots",
+      "path": "/browser_automation_studio.v1.ExecutionsService/GetExecutionScreenshots",
+      "method": "POST",
+      "summary": "GetExecutionScreenshots",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Executions_GetExecutionRecordedVideos",
+      "path": "/browser_automation_studio.v1.ExecutionsService/GetExecutionRecordedVideos",
+      "method": "POST",
+      "summary": "GetExecutionRecordedVideos",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Executions_GetExecutionRecordedTraces",
+      "path": "/browser_automation_studio.v1.ExecutionsService/GetExecutionRecordedTraces",
+      "method": "POST",
+      "summary": "GetExecutionRecordedTraces",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Executions_GetExecutionRecordedHar",
+      "path": "/browser_automation_studio.v1.ExecutionsService/GetExecutionRecordedHar",
+      "method": "POST",
+      "summary": "GetExecutionRecordedHar",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Executions_ScheduleExecutionSeedCleanup",
+      "path": "/browser_automation_studio.v1.ExecutionsService/ScheduleExecutionSeedCleanup",
+      "method": "POST",
+      "summary": "ScheduleExecutionSeedCleanup",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Executions_PreviewExecutionArtifactRetention",
+      "path": "/browser_automation_studio.v1.ExecutionsService/PreviewExecutionArtifactRetention",
+      "method": "POST",
+      "summary": "PreviewExecutionArtifactRetention",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Executions_RunExecutionArtifactRetention",
+      "path": "/browser_automation_studio.v1.ExecutionsService/RunExecutionArtifactRetention",
+      "method": "POST",
+      "summary": "RunExecutionArtifactRetention",
+      "description": "",
+      "category": "browser/api"
+    },
+    {
+      "id": "browser_Capture_Capture",
+      "path": "/browser_automation_studio.v1.capture.CaptureService/Capture",
+      "method": "POST",
+      "summary": "Capture",
+      "description": "",
+      "category": "browser/capture"
+    },
+    {
+      "id": "browser_Capture_GetCaptureByRequestToken",
+      "path": "/browser_automation_studio.v1.capture.CaptureService/GetCaptureByRequestToken",
+      "method": "POST",
+      "summary": "GetCaptureByRequestToken",
+      "description": "",
+      "category": "browser/capture"
+    },
+    {
+      "id": "browser_ConsumerDeclarations_Validate",
+      "path": "/browser_automation_studio.v1.consumer_declarations.ConsumerDeclarationsService/Validate",
+      "method": "POST",
+      "summary": "Validate",
+      "description": "",
+      "category": "browser/consumer_declarations"
+    },
+    {
+      "id": "browser_FailureDrill_ListDrills",
+      "path": "/browser_automation_studio.v1.drills.FailureDrillService/ListDrills",
+      "method": "POST",
+      "summary": "ListDrills",
+      "description": "",
+      "category": "browser/drills"
+    },
+    {
+      "id": "browser_FailureDrill_RunDrill",
+      "path": "/browser_automation_studio.v1.drills.FailureDrillService/RunDrill",
+      "method": "POST",
+      "summary": "RunDrill",
+      "description": "",
+      "category": "browser/drills"
+    },
+    {
+      "id": "browser_Measures_ExecutionSuccessRate",
+      "path": "/vrooli.browser_automation_studio.v1.measures.MeasuresService/ExecutionSuccessRate",
+      "method": "POST",
+      "summary": "ExecutionSuccessRate",
+      "description": "",
+      "category": "browser/measures"
+    },
+    {
+      "id": "browser_Measures_ExecutionDurationP95",
+      "path": "/vrooli.browser_automation_studio.v1.measures.MeasuresService/ExecutionDurationP95",
+      "method": "POST",
+      "summary": "ExecutionDurationP95",
+      "description": "",
+      "category": "browser/measures"
+    },
+    {
+      "id": "browser_Measures_StepFailureRate",
+      "path": "/vrooli.browser_automation_studio.v1.measures.MeasuresService/StepFailureRate",
+      "method": "POST",
+      "summary": "StepFailureRate",
+      "description": "",
+      "category": "browser/measures"
+    },
+    {
+      "id": "browser_Measures_SelectorFailureRate",
+      "path": "/vrooli.browser_automation_studio.v1.measures.MeasuresService/SelectorFailureRate",
+      "method": "POST",
+      "summary": "SelectorFailureRate",
+      "description": "",
+      "category": "browser/measures"
+    },
+    {
+      "id": "browser_Observability_GetObservability",
+      "path": "/browser_automation_studio.v1.observability.ObservabilityService/GetObservability",
+      "method": "POST",
+      "summary": "GetObservability",
+      "description": "",
+      "category": "browser/observability"
+    },
+    {
+      "id": "browser_Observability_RefreshObservability",
+      "path": "/browser_automation_studio.v1.observability.ObservabilityService/RefreshObservability",
+      "method": "POST",
+      "summary": "RefreshObservability",
+      "description": "",
+      "category": "browser/observability"
+    },
+    {
+      "id": "browser_Observability_GetSessionList",
+      "path": "/browser_automation_studio.v1.observability.ObservabilityService/GetSessionList",
+      "method": "POST",
+      "summary": "GetSessionList",
+      "description": "",
+      "category": "browser/observability"
+    },
+    {
+      "id": "browser_Observability_GetMetrics",
+      "path": "/browser_automation_studio.v1.observability.ObservabilityService/GetMetrics",
+      "method": "POST",
+      "summary": "GetMetrics",
+      "description": "",
+      "category": "browser/observability"
+    },
+    {
+      "id": "browser_ProjectFiles_GetProjectFileTree",
+      "path": "/browser_automation_studio.v1.project_files.ProjectFilesService/GetProjectFileTree",
+      "method": "POST",
+      "summary": "GetProjectFileTree",
+      "description": "",
+      "category": "browser/project_files"
+    },
+    {
+      "id": "browser_ProjectFiles_ReadProjectFile",
+      "path": "/browser_automation_studio.v1.project_files.ProjectFilesService/ReadProjectFile",
+      "method": "POST",
+      "summary": "ReadProjectFile",
+      "description": "",
+      "category": "browser/project_files"
+    },
+    {
+      "id": "browser_ProjectFiles_MkdirProjectPath",
+      "path": "/browser_automation_studio.v1.project_files.ProjectFilesService/MkdirProjectPath",
+      "method": "POST",
+      "summary": "MkdirProjectPath",
+      "description": "",
+      "category": "browser/project_files"
+    },
+    {
+      "id": "browser_ProjectFiles_WriteProjectWorkflowFile",
+      "path": "/browser_automation_studio.v1.project_files.ProjectFilesService/WriteProjectWorkflowFile",
+      "method": "POST",
+      "summary": "WriteProjectWorkflowFile",
+      "description": "",
+      "category": "browser/project_files"
+    },
+    {
+      "id": "browser_ProjectFiles_MoveProjectFile",
+      "path": "/browser_automation_studio.v1.project_files.ProjectFilesService/MoveProjectFile",
+      "method": "POST",
+      "summary": "MoveProjectFile",
+      "description": "",
+      "category": "browser/project_files"
+    },
+    {
+      "id": "browser_ProjectFiles_DeleteProjectFile",
+      "path": "/browser_automation_studio.v1.project_files.ProjectFilesService/DeleteProjectFile",
+      "method": "POST",
+      "summary": "DeleteProjectFile",
+      "description": "",
+      "category": "browser/project_files"
+    },
+    {
+      "id": "browser_ProjectFiles_ResyncProjectFiles",
+      "path": "/browser_automation_studio.v1.project_files.ProjectFilesService/ResyncProjectFiles",
+      "method": "POST",
+      "summary": "ResyncProjectFiles",
+      "description": "",
+      "category": "browser/project_files"
+    },
+    {
+      "id": "browser_ProjectFiles_RevealProjectPath",
+      "path": "/browser_automation_studio.v1.project_files.ProjectFilesService/RevealProjectPath",
+      "method": "POST",
+      "summary": "RevealProjectPath",
+      "description": "",
+      "category": "browser/project_files"
+    },
+    {
+      "id": "browser_ProjectFiles_OpenProjectFolder",
+      "path": "/browser_automation_studio.v1.project_files.ProjectFilesService/OpenProjectFolder",
+      "method": "POST",
+      "summary": "OpenProjectFolder",
+      "description": "",
+      "category": "browser/project_files"
+    },
+    {
+      "id": "browser_Projects_CreateProject",
+      "path": "/browser_automation_studio.v1.projects.ProjectsService/CreateProject",
+      "method": "POST",
+      "summary": "CreateProject",
+      "description": "",
+      "category": "browser/projects"
+    },
+    {
+      "id": "browser_Projects_ListProjects",
+      "path": "/browser_automation_studio.v1.projects.ProjectsService/ListProjects",
+      "method": "POST",
+      "summary": "ListProjects",
+      "description": "",
+      "category": "browser/projects"
+    },
+    {
+      "id": "browser_Projects_GetProject",
+      "path": "/browser_automation_studio.v1.projects.ProjectsService/GetProject",
+      "method": "POST",
+      "summary": "GetProject",
+      "description": "",
+      "category": "browser/projects"
+    },
+    {
+      "id": "browser_Projects_UpdateProject",
+      "path": "/browser_automation_studio.v1.projects.ProjectsService/UpdateProject",
+      "method": "POST",
+      "summary": "UpdateProject",
+      "description": "",
+      "category": "browser/projects"
+    },
+    {
+      "id": "browser_Projects_DeleteProject",
+      "path": "/browser_automation_studio.v1.projects.ProjectsService/DeleteProject",
+      "method": "POST",
+      "summary": "DeleteProject",
+      "description": "",
+      "category": "browser/projects"
+    },
+    {
+      "id": "browser_Projects_ListProjectWorkflows",
+      "path": "/browser_automation_studio.v1.projects.ProjectsService/ListProjectWorkflows",
+      "method": "POST",
+      "summary": "ListProjectWorkflows",
+      "description": "",
+      "category": "browser/projects"
+    },
+    {
+      "id": "browser_Projects_BulkDeleteProjectWorkflows",
+      "path": "/browser_automation_studio.v1.projects.ProjectsService/BulkDeleteProjectWorkflows",
+      "method": "POST",
+      "summary": "BulkDeleteProjectWorkflows",
+      "description": "",
+      "category": "browser/projects"
+    },
+    {
+      "id": "browser_Projects_ExecuteAllProjectWorkflows",
+      "path": "/browser_automation_studio.v1.projects.ProjectsService/ExecuteAllProjectWorkflows",
+      "method": "POST",
+      "summary": "ExecuteAllProjectWorkflows",
+      "description": "",
+      "category": "browser/projects"
+    },
+    {
+      "id": "browser_Readiness_GetReadinessProfile",
+      "path": "/browser_automation_studio.v1.readiness.ReadinessService/GetReadinessProfile",
+      "method": "POST",
+      "summary": "GetReadinessProfile",
+      "description": "",
+      "category": "browser/readiness"
+    },
+    {
+      "id": "browser_Recordings_GetStorageState",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/GetStorageState",
+      "method": "POST",
+      "summary": "GetStorageState",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_ClearAllStorage",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/ClearAllStorage",
+      "method": "POST",
+      "summary": "ClearAllStorage",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_ClearAllCookies",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/ClearAllCookies",
+      "method": "POST",
+      "summary": "ClearAllCookies",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_DeleteCookiesByDomain",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/DeleteCookiesByDomain",
+      "method": "POST",
+      "summary": "DeleteCookiesByDomain",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_DeleteCookie",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/DeleteCookie",
+      "method": "POST",
+      "summary": "DeleteCookie",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_ClearAllLocalStorage",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/ClearAllLocalStorage",
+      "method": "POST",
+      "summary": "ClearAllLocalStorage",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_DeleteLocalStorageByOrigin",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/DeleteLocalStorageByOrigin",
+      "method": "POST",
+      "summary": "DeleteLocalStorageByOrigin",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_DeleteLocalStorageItem",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/DeleteLocalStorageItem",
+      "method": "POST",
+      "summary": "DeleteLocalStorageItem",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_GetServiceWorkers",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/GetServiceWorkers",
+      "method": "POST",
+      "summary": "GetServiceWorkers",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_ClearAllServiceWorkers",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/ClearAllServiceWorkers",
+      "method": "POST",
+      "summary": "ClearAllServiceWorkers",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_DeleteServiceWorker",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/DeleteServiceWorker",
+      "method": "POST",
+      "summary": "DeleteServiceWorker",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_GetHistory",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/GetHistory",
+      "method": "POST",
+      "summary": "GetHistory",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_ClearHistory",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/ClearHistory",
+      "method": "POST",
+      "summary": "ClearHistory",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_DeleteHistoryEntry",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/DeleteHistoryEntry",
+      "method": "POST",
+      "summary": "DeleteHistoryEntry",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_UpdateHistorySettings",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/UpdateHistorySettings",
+      "method": "POST",
+      "summary": "UpdateHistorySettings",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_NavigateToHistoryURL",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/NavigateToHistoryURL",
+      "method": "POST",
+      "summary": "NavigateToHistoryURL",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_GetSessionTabs",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/GetSessionTabs",
+      "method": "POST",
+      "summary": "GetSessionTabs",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_ClearSessionTabs",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/ClearSessionTabs",
+      "method": "POST",
+      "summary": "ClearSessionTabs",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Recordings_DeleteSessionTab",
+      "path": "/browser_automation_studio.v1.recordings.RecordingsService/DeleteSessionTab",
+      "method": "POST",
+      "summary": "DeleteSessionTab",
+      "description": "",
+      "category": "browser/recordings"
+    },
+    {
+      "id": "browser_Scenarios_List",
+      "path": "/browser_automation_studio.v1.scenarios.ScenariosService/List",
+      "method": "POST",
+      "summary": "List",
+      "description": "",
+      "category": "browser/scenarios"
+    },
+    {
+      "id": "browser_Scenarios_GetPort",
+      "path": "/browser_automation_studio.v1.scenarios.ScenariosService/GetPort",
+      "method": "POST",
+      "summary": "GetPort",
+      "description": "",
+      "category": "browser/scenarios"
+    },
+    {
+      "id": "browser_Schema_GetWorkflowSchema",
+      "path": "/browser_automation_studio.v1.schema.SchemaService/GetWorkflowSchema",
+      "method": "POST",
+      "summary": "GetWorkflowSchema",
+      "description": "",
+      "category": "browser/schema"
+    },
+    {
+      "id": "browser_Schema_GetNodeTypes",
+      "path": "/browser_automation_studio.v1.schema.SchemaService/GetNodeTypes",
+      "method": "POST",
+      "summary": "GetNodeTypes",
+      "description": "",
+      "category": "browser/schema"
+    },
+    {
+      "id": "browser_Schema_GetStepDefinitions",
+      "path": "/browser_automation_studio.v1.schema.SchemaService/GetStepDefinitions",
+      "method": "POST",
+      "summary": "GetStepDefinitions",
+      "description": "",
+      "category": "browser/schema"
+    },
+    {
+      "id": "browser_SessionProfiles_List",
+      "path": "/browser_automation_studio.v1.session_profiles.SessionProfilesService/List",
+      "method": "POST",
+      "summary": "List",
+      "description": "",
+      "category": "browser/session_profiles"
+    },
+    {
+      "id": "browser_SessionProfiles_Create",
+      "path": "/browser_automation_studio.v1.session_profiles.SessionProfilesService/Create",
+      "method": "POST",
+      "summary": "Create",
+      "description": "",
+      "category": "browser/session_profiles"
+    },
+    {
+      "id": "browser_SessionProfiles_Update",
+      "path": "/browser_automation_studio.v1.session_profiles.SessionProfilesService/Update",
+      "method": "POST",
+      "summary": "Update",
+      "description": "",
+      "category": "browser/session_profiles"
+    },
+    {
+      "id": "browser_SessionProfiles_Delete",
+      "path": "/browser_automation_studio.v1.session_profiles.SessionProfilesService/Delete",
+      "method": "POST",
+      "summary": "Delete",
+      "description": "",
+      "category": "browser/session_profiles"
+    },
+    {
+      "id": "auth_rpc_list",
+      "path": "/vrooli.device_control.v1.auth.AuthenticationService/ListProfiles",
+      "method": "POST",
+      "summary": "List authentication profiles",
+      "description": "",
+      "category": "auth"
+    },
+    {
+      "id": "auth_rpc_get",
+      "path": "/vrooli.device_control.v1.auth.AuthenticationService/GetProfile",
+      "method": "POST",
+      "summary": "Get authentication profile",
+      "description": "",
+      "category": "auth"
+    },
+    {
+      "id": "auth_rpc_create",
+      "path": "/vrooli.device_control.v1.auth.AuthenticationService/CreateProfile",
+      "method": "POST",
+      "summary": "Create authentication profile",
+      "description": "",
+      "category": "auth"
+    },
+    {
+      "id": "auth_rpc_update",
+      "path": "/vrooli.device_control.v1.auth.AuthenticationService/UpdateProfile",
+      "method": "POST",
+      "summary": "Update authentication profile",
+      "description": "",
+      "category": "auth"
+    },
+    {
+      "id": "auth_rpc_revoke",
+      "path": "/vrooli.device_control.v1.auth.AuthenticationService/RevokeProfile",
+      "method": "POST",
+      "summary": "Revoke authentication profile",
+      "description": "",
+      "category": "auth"
+    },
+    {
+      "id": "auth_rpc_test",
+      "path": "/vrooli.device_control.v1.auth.AuthenticationService/TestProfile",
+      "method": "POST",
+      "summary": "Test authentication profile",
+      "description": "",
+      "category": "auth"
+    },
+    {
+      "id": "auth_rpc_unlock",
+      "path": "/vrooli.device_control.v1.auth.AuthenticationService/UnlockDevice",
+      "method": "POST",
+      "summary": "Unlock a device",
+      "description": "",
+      "category": "auth"
+    },
+    {
+      "id": "agents_rpc_start",
+      "path": "/vrooli.device_control.v1.agents.AgentService/StartAgent",
+      "method": "POST",
+      "summary": "Start a bounded owner-controlled device agent run",
+      "description": "",
+      "category": "agents"
+    },
+    {
+      "id": "device_rpc_list",
+      "path": "/vrooli.device_control.v1.devices.DeviceService/ListDevices",
+      "method": "POST",
+      "summary": "List devices",
+      "description": "",
+      "category": "devices"
+    },
+    {
+      "id": "device_rpc_connect",
+      "path": "/vrooli.device_control.v1.devices.DeviceService/ConnectDevice",
+      "method": "POST",
+      "summary": "Show device onboarding",
+      "description": "",
+      "category": "devices"
+    },
+    {
+      "id": "device_rpc_reconnect",
+      "path": "/vrooli.device_control.v1.devices.DeviceService/ReconnectDevice",
+      "method": "POST",
+      "summary": "Reconnect a wireless device",
+      "description": "",
+      "category": "devices"
+    },
+    {
+      "id": "device_rpc_volume",
+      "path": "/vrooli.device_control.v1.devices.DeviceService/ExecuteVolume",
+      "method": "POST",
+      "summary": "Execute semantic volume operation",
+      "description": "",
+      "category": "devices"
+    },
+    {
+      "id": "device_rpc_capture",
+      "path": "/vrooli.device_control.v1.devices.DeviceService/CaptureDevice",
+      "method": "POST",
+      "summary": "Capture a screenshot or recording of a named device in one call",
+      "description": "",
+      "category": "devices"
+    },
+    {
+      "id": "device_rpc_launch_app",
+      "path": "/vrooli.device_control.v1.devices.DeviceService/LaunchApp",
+      "method": "POST",
+      "summary": "Open an app by name or package and verify the foreground",
+      "description": "",
+      "category": "devices"
+    },
+    {
+      "id": "device_rpc_install_app",
+      "path": "/vrooli.device_control.v1.devices.DeviceService/InstallApp",
+      "method": "POST",
+      "summary": "Install a local APK on a phone, verify it, and optionally open and screenshot it",
+      "description": "",
+      "category": "devices"
+    },
+    {
+      "id": "device_rpc_inspect",
+      "path": "/vrooli.device_control.v1.devices.DeviceService/InspectDevice",
+      "method": "POST",
+      "summary": "Inspect device hardware and runtime",
+      "description": "Read bounded hardware, storage, active WebView, and default Home facts without device writes.",
+      "category": "devices"
+    },
+    {
+      "id": "device_rpc_system_inventory",
+      "path": "/vrooli.device_control.v1.devices.DeviceService/InspectSystemInventory",
+      "method": "POST",
+      "summary": "Read device system inventory",
+      "description": "With a device lease, return bounded CPU, memory, storage, and installed package facts plus an audit receipt.",
+      "category": "devices"
+    },
+    {
+      "id": "strategy_rpc_list",
+      "path": "/vrooli.device_control.v1.strategies.StrategyService/ListStrategies",
+      "method": "POST",
+      "summary": "List strategies",
+      "description": "",
+      "category": "strategies"
+    },
+    {
+      "id": "strategy_rpc_verify",
+      "path": "/vrooli.device_control.v1.strategies.StrategyService/VerifyStrategy",
+      "method": "POST",
+      "summary": "Verify strategy",
+      "description": "",
+      "category": "strategies"
+    },
+    {
+      "id": "session_rpc_list",
+      "path": "/vrooli.device_control.v1.sessions.SessionService/ListSessions",
+      "method": "POST",
+      "summary": "List sessions",
+      "description": "",
+      "category": "sessions"
+    },
+    {
+      "id": "session_rpc_acquire",
+      "path": "/vrooli.device_control.v1.sessions.SessionService/AcquireSession",
+      "method": "POST",
+      "summary": "Acquire session",
+      "description": "",
+      "category": "sessions"
+    },
+    {
+      "id": "session_rpc_kill",
+      "path": "/vrooli.device_control.v1.sessions.SessionService/KillSession",
+      "method": "POST",
+      "summary": "Kill session",
+      "description": "",
+      "category": "sessions"
+    },
+    {
+      "id": "session_rpc_release",
+      "path": "/vrooli.device_control.v1.sessions.SessionService/ReleaseSession",
+      "method": "POST",
+      "summary": "Release session",
+      "description": "",
+      "category": "sessions"
+    },
+    {
+      "id": "flow_rpc_validate",
+      "path": "/vrooli.device_control.v1.flows.FlowService/ValidateFlow",
+      "method": "POST",
+      "summary": "Validate flow",
+      "description": "",
+      "category": "flows"
+    },
+    {
+      "id": "flow_rpc_run",
+      "path": "/vrooli.device_control.v1.flows.FlowService/RunFlow",
+      "method": "POST",
+      "summary": "Run flow",
+      "description": "",
+      "category": "flows"
+    },
+    {
+      "id": "flow_rpc_list_saved",
+      "path": "/vrooli.device_control.v1.flows.FlowService/ListSavedFlows",
+      "method": "POST",
+      "summary": "ListSavedFlows",
+      "description": "",
+      "category": "flows"
+    },
+    {
+      "id": "flow_rpc_get_saved",
+      "path": "/vrooli.device_control.v1.flows.FlowService/GetSavedFlow",
+      "method": "POST",
+      "summary": "GetSavedFlow",
+      "description": "",
+      "category": "flows"
+    },
+    {
+      "id": "flow_rpc_save_validated",
+      "path": "/vrooli.device_control.v1.flows.FlowService/SaveValidatedFlow",
+      "method": "POST",
+      "summary": "SaveValidatedFlow",
+      "description": "",
+      "category": "flows"
+    },
+    {
+      "id": "flow_rpc_replay",
+      "path": "/vrooli.device_control.v1.flows.FlowService/RunSavedFlow",
+      "method": "POST",
+      "summary": "RunSavedFlow",
+      "description": "",
+      "category": "flows"
+    },
+    {
+      "id": "evidence_rpc_list",
+      "path": "/vrooli.device_control.v1.evidence.EvidenceService/ListAudit",
+      "method": "POST",
+      "summary": "List audit",
+      "description": "",
+      "category": "evidence"
+    }
+  ]
+}

@@ -28,6 +28,8 @@ package main
 import (
 	"log"
 
+	"github.com/vrooli/vrooli/packages/credential-authority-go/eventpublishing"
+
 	"github.com/vrooli/api-core/preflight"
 
 	"deployment-manager/server"
@@ -40,6 +42,7 @@ func main() {
 	}) {
 		return // Process was re-exec'd after rebuild
 	}
+	eventpublishing.Register()
 
 	srv, err := server.New()
 	if err != nil {

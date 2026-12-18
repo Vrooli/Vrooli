@@ -94,6 +94,7 @@ export interface SplashWindowConfig {
      * @default true
      */
     allowEscapeClose: boolean;
+    onPhase?: (phase: "created" | "load_completed" | "ready_to_show" | "shown" | "first_paint", observedAt?: string) => void | Promise<void>;
 }
 
 /**
@@ -185,8 +186,8 @@ export const SPLASH_IPC_CHANNELS = {
     STATUS_UPDATE: "splash:status-update",
     /** Splash -> Main: Escape key pressed */
     ESCAPE_PRESSED: "splash:escape-pressed",
-    /** Splash -> Main: Splash ready (loaded) */
-    READY: "splash:ready",
+    /** Splash preload -> Main: Chromium first-paint timestamp */
+    FIRST_PAINT: "splash:first-paint",
     /** Main -> Splash: Append log entry */
     LOG_APPEND: "splash:log-append",
     /** Main -> Splash: Clear all logs */
@@ -210,7 +211,7 @@ export const DEFAULT_SPLASH_CONFIG: SplashWindowConfig = {
     alwaysOnTop: false, // Changed from true to prevent focus trapping
     transparent: true,
     htmlPath: "src/splash.html",
-    preloadPath: "splash-preload.js",
+    preloadPath: "dist/splash-preload.js",
     allowEscapeClose: true,
 };
 

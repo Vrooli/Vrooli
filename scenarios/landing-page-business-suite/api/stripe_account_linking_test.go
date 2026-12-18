@@ -13,179 +13,156 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"landing-page-business-suite-api/internal/commerce"
 )
 
 // ============================================================================
 // Account Linking Tests
 // ============================================================================
 
-// TestLinkUserToStripeCustomer_NewUser verifies linking a new user to a Stripe customer.
-func TestLinkUserToStripeCustomer_NewUser(t *testing.T) {
-	db := setupTestDB(t)
-	defer db.Close()
-	resetStripeTestData(t, db)
-
-	// Create users table
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS users CASCADE;
-		CREATE TABLE users (
-			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-			email VARCHAR(255) UNIQUE NOT NULL,
-			stripe_customer_id VARCHAR(255),
-			has_used_intro BOOLEAN DEFAULT FALSE,
-			email_verified BOOLEAN DEFAULT FALSE,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW(),
-			last_login_at TIMESTAMP
-		)
-	`)
-	require.NoError(t, err)
-
-	service := NewStripeService(db)
-
-	// Link a new user
-	err = service.linkUserToStripeCustomer("newuser@example.com", "cus_new_123")
-	require.NoError(t, err)
-
-	// Verify the user was created with the correct customer ID
-	var email, customerID string
-	err = db.QueryRow(`SELECT email, stripe_customer_id FROM users WHERE email = $1`, "newuser@example.com").Scan(&email, &customerID)
-	require.NoError(t, err)
-	assert.Equal(t, "newuser@example.com", email)
-	assert.Equal(t, "cus_new_123", customerID)
+func accountLinks(service *StripeService) *commerce.AccountLinkService {
+	return commerce.NewAccountLinkService(service.db)
 }
 
-// TestLinkUserToStripeCustomer_ExistingUser_UpdatesCustomerID verifies that
-// linking an existing user updates their Stripe customer ID.
-func TestLinkUserToStripeCustomer_ExistingUser_UpdatesCustomerID(t *testing.T) {
-	db := setupTestDB(t)
-	defer db.Close()
-	resetStripeTestData(t, db)
+type accountLinkTestTable string
 
-	// Create users table
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS users CASCADE;
-		CREATE TABLE users (
-			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-			email VARCHAR(255) UNIQUE NOT NULL,
-			stripe_customer_id VARCHAR(255),
-			has_used_intro BOOLEAN DEFAULT FALSE,
-			email_verified BOOLEAN DEFAULT FALSE,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW(),
-			last_login_at TIMESTAMP
-		)
-	`)
-	require.NoError(t, err)
+const (
+	accountLinkUsers              accountLinkTestTable = "users"
+	accountLinkSubscriptions      accountLinkTestTable = "subscriptions"
+	accountLinkCreditWallets      accountLinkTestTable = "credit_wallets"
+	accountLinkCreditTransactions accountLinkTestTable = "credit_transactions"
+	accountLinkIntroCouponUsage   accountLinkTestTable = "intro_coupon_usage"
+)
 
-	// Insert existing user with old customer ID
-	_, err = db.Exec(`
-		INSERT INTO users (email, stripe_customer_id)
-		VALUES ($1, $2)
-	`, "existing@example.com", "cus_old_123")
-	require.NoError(t, err)
-
-	service := NewStripeService(db)
-
-	// Link with new customer ID
-	err = service.linkUserToStripeCustomer("existing@example.com", "cus_new_456")
-	require.NoError(t, err)
-
-	// Verify the customer ID was updated
-	var customerID string
-	err = db.QueryRow(`SELECT stripe_customer_id FROM users WHERE email = $1`, "existing@example.com").Scan(&customerID)
-	require.NoError(t, err)
-	assert.Equal(t, "cus_new_456", customerID)
+// These minimal schema shapes are shared across the identity tests below. Keep
+// each table optional so a test only grants its handler the persistence surface
+// that the claim needs.
+var accountLinkTestDDL = map[accountLinkTestTable]string{
+	accountLinkUsers: `DROP TABLE IF EXISTS users CASCADE;
+CREATE TABLE users (
+	id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+	email VARCHAR(255) UNIQUE NOT NULL,
+	stripe_customer_id VARCHAR(255),
+	has_used_intro BOOLEAN DEFAULT FALSE,
+	email_verified BOOLEAN DEFAULT FALSE,
+	created_at TIMESTAMP DEFAULT NOW(),
+	updated_at TIMESTAMP DEFAULT NOW(),
+	last_login_at TIMESTAMP
+)`,
+	accountLinkSubscriptions: `DROP TABLE IF EXISTS subscriptions CASCADE;
+CREATE TABLE subscriptions (
+	id SERIAL PRIMARY KEY,
+	subscription_id VARCHAR(255) UNIQUE NOT NULL,
+	customer_id VARCHAR(255),
+	customer_email VARCHAR(255),
+	status VARCHAR(50) NOT NULL,
+	plan_tier VARCHAR(50),
+	price_id VARCHAR(255),
+	bundle_key VARCHAR(100),
+	canceled_at TIMESTAMP,
+	billing_cycle_start INTEGER,
+	created_at TIMESTAMP DEFAULT NOW(),
+	updated_at TIMESTAMP DEFAULT NOW()
+)`,
+	accountLinkCreditWallets: `DROP TABLE IF EXISTS credit_wallets CASCADE;
+CREATE TABLE credit_wallets (
+	id SERIAL PRIMARY KEY,
+	customer_email VARCHAR(255) UNIQUE NOT NULL,
+	balance_credits BIGINT DEFAULT 0,
+	updated_at TIMESTAMP DEFAULT NOW()
+)`,
+	accountLinkCreditTransactions: `DROP TABLE IF EXISTS credit_transactions CASCADE;
+CREATE TABLE credit_transactions (
+	id SERIAL PRIMARY KEY,
+	customer_email VARCHAR(255) NOT NULL,
+	amount_credits BIGINT NOT NULL,
+	transaction_type VARCHAR(50) NOT NULL,
+	stripe_event_id VARCHAR(255) UNIQUE,
+	metadata JSONB DEFAULT '{}'::jsonb,
+	created_at TIMESTAMP DEFAULT NOW()
+)`,
+	accountLinkIntroCouponUsage: `DROP TABLE IF EXISTS intro_coupon_usage CASCADE;
+CREATE TABLE intro_coupon_usage (
+	id SERIAL PRIMARY KEY,
+	email VARCHAR(255) NOT NULL,
+	stripe_customer_id VARCHAR(255),
+	coupon_id VARCHAR(255),
+	plan_tier VARCHAR(50),
+	subscription_id VARCHAR(255),
+	used_at TIMESTAMP DEFAULT NOW()
+)`,
 }
 
-// TestLinkUserToStripeCustomer_EmailNormalized verifies that the email is
-// normalized when linking users.
-func TestLinkUserToStripeCustomer_EmailNormalized(t *testing.T) {
-	db := setupTestDB(t)
-	defer db.Close()
-	resetStripeTestData(t, db)
-
-	// Create users table
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS users CASCADE;
-		CREATE TABLE users (
-			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-			email VARCHAR(255) UNIQUE NOT NULL,
-			stripe_customer_id VARCHAR(255),
-			has_used_intro BOOLEAN DEFAULT FALSE,
-			email_verified BOOLEAN DEFAULT FALSE,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW(),
-			last_login_at TIMESTAMP
-		)
-	`)
-	require.NoError(t, err)
-
-	service := NewStripeService(db)
-
-	// Link with uppercase email
-	err = service.linkUserToStripeCustomer("UPPERCASE@EXAMPLE.COM", "cus_upper_123")
-	require.NoError(t, err)
-
-	// Verify it was stored as lowercase
-	var email string
-	err = db.QueryRow(`SELECT email FROM users WHERE stripe_customer_id = $1`, "cus_upper_123").Scan(&email)
-	require.NoError(t, err)
-	assert.Equal(t, "uppercase@example.com", email)
+func setupAccountLinkTestTables(t *testing.T, db *sql.DB, tables ...accountLinkTestTable) error {
+	t.Helper()
+	for _, table := range tables {
+		ddl, ok := accountLinkTestDDL[table]
+		if !ok {
+			return fmt.Errorf("unknown identity fixture table %q", table)
+		}
+		if _, err := db.Exec(ddl); err != nil {
+			return fmt.Errorf("create identity fixture table %q: %w", table, err)
+		}
+	}
+	return nil
 }
 
-// TestLinkUserToStripeCustomer_RequiresEmailAndCustomerID verifies that both
-// email and customer ID are required.
-func TestLinkUserToStripeCustomer_RequiresEmailAndCustomerID(t *testing.T) {
-	db := setupTestDB(t)
-	defer db.Close()
-
-	service := NewStripeService(db)
-
-	// Test empty email
-	err := service.linkUserToStripeCustomer("", "cus_123")
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "email and customer ID are required")
-
-	// Test empty customer ID
-	err = service.linkUserToStripeCustomer("test@example.com", "")
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "email and customer ID are required")
-
-	// Test both empty
-	err = service.linkUserToStripeCustomer("", "")
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "email and customer ID are required")
-
-	// Test whitespace only
-	err = service.linkUserToStripeCustomer("  ", "   ")
-	require.Error(t, err)
+// TestLinkUserToStripeCustomer preserves creation, replacement, normalization, and
+// required-input behavior through the account-link owner.
+func TestLinkUserToStripeCustomer(t *testing.T) {
+	for _, tc := range []struct {
+		name, email, customerID, priorCustomerID, wantEmail, wantCustomerID string
+		wantError                                                           bool
+	}{
+		{name: "new user", email: "newuser@example.com", customerID: "cus_new_123", wantEmail: "newuser@example.com", wantCustomerID: "cus_new_123"},
+		{name: "replace customer ID", email: "existing@example.com", customerID: "cus_new_456", priorCustomerID: "cus_old_123", wantEmail: "existing@example.com", wantCustomerID: "cus_new_456"},
+		{name: "normalize email", email: "UPPERCASE@EXAMPLE.COM", customerID: "cus_upper_123", wantEmail: "uppercase@example.com", wantCustomerID: "cus_upper_123"},
+		{name: "empty email", email: "", customerID: "cus_123", wantError: true},
+		{name: "empty customer", email: "test@example.com", wantError: true},
+		{name: "both empty", wantError: true},
+		{name: "whitespace", email: "  ", customerID: "   ", wantError: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var db *sql.DB
+			if !tc.wantError {
+				db = setupTestDB(t)
+				resetStripeTestData(t, db)
+				require.NoError(t, setupAccountLinkTestTables(t, db, accountLinkUsers))
+				if tc.priorCustomerID != "" {
+					_, err := db.Exec(`INSERT INTO users (email, stripe_customer_id) VALUES ($1, $2)`, tc.email, tc.priorCustomerID)
+					require.NoError(t, err)
+				}
+			} else {
+				db = setupTestDB(t)
+			}
+			err := accountLinks(NewStripeService(db)).LinkUserToStripeCustomer(tc.email, tc.customerID)
+			if tc.wantError {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), "email and customer ID are required")
+				return
+			}
+			require.NoError(t, err)
+			var email, customerID string
+			err = db.QueryRow(`SELECT email, stripe_customer_id FROM users WHERE stripe_customer_id = $1`, tc.wantCustomerID).Scan(&email, &customerID)
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantEmail, email)
+			assert.Equal(t, tc.wantCustomerID, customerID)
+		})
+	}
 }
 
 // TestAccountLink_CheckoutCompleted_LinksAccount verifies that checkout completion
 // links the user account.
 func TestAccountLink_CheckoutCompleted_LinksAccount(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	resetStripeTestData(t, db)
 
 	// Create required tables
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS intro_coupon_usage CASCADE;
-		DROP TABLE IF EXISTS subscriptions CASCADE;
-		DROP TABLE IF EXISTS checkout_sessions CASCADE;
-		DROP TABLE IF EXISTS users CASCADE;
+	err := setupAccountLinkTestTables(t, db, accountLinkUsers, accountLinkSubscriptions, accountLinkIntroCouponUsage)
+	require.NoError(t, err)
+	_, err = db.Exec(`
+DROP TABLE IF EXISTS checkout_sessions CASCADE;
 
-		CREATE TABLE users (
-			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-			email VARCHAR(255) UNIQUE NOT NULL,
-			stripe_customer_id VARCHAR(255),
-			has_used_intro BOOLEAN DEFAULT FALSE,
-			email_verified BOOLEAN DEFAULT FALSE,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW(),
-			last_login_at TIMESTAMP
-		);
 		CREATE TABLE checkout_sessions (
 			id SERIAL PRIMARY KEY,
 			session_id VARCHAR(255) UNIQUE NOT NULL,
@@ -198,32 +175,20 @@ func TestAccountLink_CheckoutCompleted_LinksAccount(t *testing.T) {
 			amount_cents INTEGER,
 			schedule_id VARCHAR(255),
 			metadata JSONB DEFAULT '{}'::jsonb,
+			visitor_id VARCHAR(255),
+			attribution_session_id VARCHAR(255),
+			variant_slug VARCHAR(100),
+			landing_path VARCHAR(512),
+			device_class VARCHAR(16),
+			utm_source VARCHAR(128),
+			utm_medium VARCHAR(128),
+			utm_campaign VARCHAR(128),
+			referrer_kind VARCHAR(16),
+			country_code CHAR(2),
+			completed_at TIMESTAMP,
 			created_at TIMESTAMP DEFAULT NOW(),
 			updated_at TIMESTAMP DEFAULT NOW()
 		);
-		CREATE TABLE subscriptions (
-			id SERIAL PRIMARY KEY,
-			subscription_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_id VARCHAR(255),
-			customer_email VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			plan_tier VARCHAR(50),
-			price_id VARCHAR(255),
-			bundle_key VARCHAR(100),
-			canceled_at TIMESTAMP,
-			billing_cycle_start INTEGER,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		);
-		CREATE TABLE intro_coupon_usage (
-			id SERIAL PRIMARY KEY,
-			email VARCHAR(255) NOT NULL,
-			stripe_customer_id VARCHAR(255),
-			coupon_id VARCHAR(255),
-			plan_tier VARCHAR(50),
-			subscription_id VARCHAR(255),
-			used_at TIMESTAMP DEFAULT NOW()
-		)
 	`)
 	require.NoError(t, err)
 
@@ -278,26 +243,14 @@ func TestAccountLink_CheckoutCompleted_LinksAccount(t *testing.T) {
 // the user account.
 func TestAccountLink_CreditsTopup_LinksAccount(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	resetStripeTestData(t, db)
 
 	// Create required tables
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS credit_transactions CASCADE;
-		DROP TABLE IF EXISTS credit_wallets CASCADE;
-		DROP TABLE IF EXISTS checkout_sessions CASCADE;
-		DROP TABLE IF EXISTS users CASCADE;
+	err := setupAccountLinkTestTables(t, db, accountLinkUsers, accountLinkCreditWallets, accountLinkCreditTransactions)
+	require.NoError(t, err)
+	_, err = db.Exec(`
+DROP TABLE IF EXISTS checkout_sessions CASCADE;
 
-		CREATE TABLE users (
-			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-			email VARCHAR(255) UNIQUE NOT NULL,
-			stripe_customer_id VARCHAR(255),
-			has_used_intro BOOLEAN DEFAULT FALSE,
-			email_verified BOOLEAN DEFAULT FALSE,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW(),
-			last_login_at TIMESTAMP
-		);
 		CREATE TABLE checkout_sessions (
 			id SERIAL PRIMARY KEY,
 			session_id VARCHAR(255) UNIQUE NOT NULL,
@@ -310,23 +263,20 @@ func TestAccountLink_CreditsTopup_LinksAccount(t *testing.T) {
 			amount_cents INTEGER,
 			schedule_id VARCHAR(255),
 			metadata JSONB DEFAULT '{}'::jsonb,
+			visitor_id VARCHAR(255),
+			attribution_session_id VARCHAR(255),
+			variant_slug VARCHAR(100),
+			landing_path VARCHAR(512),
+			device_class VARCHAR(16),
+			utm_source VARCHAR(128),
+			utm_medium VARCHAR(128),
+			utm_campaign VARCHAR(128),
+			referrer_kind VARCHAR(16),
+			country_code CHAR(2),
+			business_account_id VARCHAR(255),
+			completed_at TIMESTAMP,
 			created_at TIMESTAMP DEFAULT NOW(),
 			updated_at TIMESTAMP DEFAULT NOW()
-		);
-		CREATE TABLE credit_wallets (
-			id SERIAL PRIMARY KEY,
-			customer_email VARCHAR(255) UNIQUE NOT NULL,
-			balance_credits BIGINT DEFAULT 0,
-			updated_at TIMESTAMP DEFAULT NOW()
-		);
-		CREATE TABLE credit_transactions (
-			id SERIAL PRIMARY KEY,
-			customer_email VARCHAR(255) NOT NULL,
-			amount_credits BIGINT NOT NULL,
-			transaction_type VARCHAR(50) NOT NULL,
-			stripe_event_id VARCHAR(255) UNIQUE,
-			metadata JSONB DEFAULT '{}'::jsonb,
-			created_at TIMESTAMP DEFAULT NOW()
 		);
 		CREATE UNIQUE INDEX IF NOT EXISTS idx_credit_transactions_stripe_event_id
 		ON credit_transactions(stripe_event_id) WHERE stripe_event_id IS NOT NULL
@@ -338,24 +288,27 @@ func TestAccountLink_CreditsTopup_LinksAccount(t *testing.T) {
 
 	// Pre-create checkout session
 	_, err = db.Exec(`
-		INSERT INTO checkout_sessions (session_id, customer_email, price_id, status, session_type, amount_cents)
-		VALUES ($1, $2, $3, $4, $5, $6)
-	`, "cs_credits_link", "credits@example.com", "price_credits_link", "open", sessionTypeCreditsTopup, 1000)
+		INSERT INTO checkout_sessions (session_id, customer_email, price_id, status, session_type, amount_cents, business_account_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+	`, "cs_credits_link", "credits@example.com", "price_credits_link", "open", sessionTypeCreditsTopup, 1000, "acct-credits-link")
 	require.NoError(t, err)
+	seedBusinessAccountCreditEmail(t, db, "acct-credits-link", "credits@example.com")
 
 	cfg := DefaultStripeTestConfig()
 	service := ConfigureStripeService(t, db, cfg, nil)
 
 	// Simulate checkout.session.completed webhook for credits
 	event := map[string]interface{}{
-		"id":   "evt_credits_link_123",
-		"type": "checkout.session.completed",
+		"id":       "evt_credits_link_123",
+		"type":     "checkout.session.completed",
+		"livemode": false,
 		"data": map[string]interface{}{
 			"object": map[string]interface{}{
 				"id":             "cs_credits_link",
 				"customer_email": "credits@example.com",
 				"customer":       "cus_credits_link",
 				"amount_total":   1000,
+				"payment_status": "paid",
 			},
 		},
 	}
@@ -378,190 +331,50 @@ func TestAccountLink_CreditsTopup_LinksAccount(t *testing.T) {
 	assert.True(t, customerID.Valid)
 	assert.Equal(t, "cus_credits_link", customerID.String)
 
-	// Verify credits were added
+	// Verify one test-mode funding lot was attributed to the selected account.
 	var balance int64
-	err = db.QueryRow(`SELECT balance_credits FROM credit_wallets WHERE customer_email = $1`, "credits@example.com").Scan(&balance)
+	err = db.QueryRow(`SELECT COALESCE(SUM(granted), 0) FROM credit_funding_lots WHERE business_account_id = $1 AND provider_ref = $2 AND livemode = FALSE AND settlement_state = 'settled'`, "acct-credits-link", "evt_credits_link_123").Scan(&balance)
 	require.NoError(t, err)
 	assert.Equal(t, int64(1000), balance)
+	var legacyCount int
+	err = db.QueryRow(`SELECT COUNT(*) FROM credit_wallets WHERE customer_email = $1`, "credits@example.com").Scan(&legacyCount)
+	require.NoError(t, err)
+	assert.Zero(t, legacyCount, "top-up must not create an email-keyed legacy wallet")
 }
 
 // ============================================================================
 // Customer Lookup Tests
 // ============================================================================
 
-// TestLookupCustomerID_ByEmail verifies looking up a customer ID by email.
-func TestLookupCustomerID_ByEmail(t *testing.T) {
+// TestLookupCustomerID retains normalized-email, direct-ID, missing, and latest
+// eligible-subscription lookup claims through one seeded owner fixture.
+func TestLookupCustomerID(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	resetStripeTestData(t, db)
+	require.NoError(t, setupAccountLinkTestTables(t, db, accountLinkSubscriptions))
 
-	// Create subscriptions table
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS subscriptions CASCADE;
-		CREATE TABLE subscriptions (
-			id SERIAL PRIMARY KEY,
-			subscription_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_id VARCHAR(255),
-			customer_email VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			plan_tier VARCHAR(50),
-			price_id VARCHAR(255),
-			bundle_key VARCHAR(100),
-			canceled_at TIMESTAMP,
-			billing_cycle_start INTEGER,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		)
-	`)
-	require.NoError(t, err)
+	for _, row := range []struct{ subscription, customer, email, status string }{
+		{"sub_lookup_email", "cus_lookup_email", "lookup@example.com", "active"},
+		{"sub_lookup_cus", "cus_direct_lookup", "direct@example.com", "active"},
+		{"sub_old", "cus_old", "multisubscription@example.com", "canceled"},
+		{"sub_new", "cus_new", "multisubscription@example.com", "active"},
+	} {
+		_, err := db.Exec(`INSERT INTO subscriptions (subscription_id, customer_id, customer_email, status, updated_at) VALUES ($1, $2, $3, $4, $5)`, row.subscription, row.customer, row.email, row.status, time.Now().Add(map[bool]time.Duration{true: -24 * time.Hour, false: 0}[row.subscription == "sub_old"]))
+		require.NoError(t, err)
+	}
 
-	// Insert subscription with email
-	_, err = db.Exec(`
-		INSERT INTO subscriptions (subscription_id, customer_id, customer_email, status)
-		VALUES ($1, $2, $3, $4)
-	`, "sub_lookup_email", "cus_lookup_email", "lookup@example.com", "active")
-	require.NoError(t, err)
-
-	service := NewStripeService(db)
-
-	// Lookup by email
-	customerID := service.lookupCustomerID("lookup@example.com")
-	assert.Equal(t, "cus_lookup_email", customerID)
-
-	// Lookup by uppercase email (case insensitive)
-	customerID = service.lookupCustomerID("LOOKUP@EXAMPLE.COM")
-	assert.Equal(t, "cus_lookup_email", customerID)
-}
-
-// TestLookupCustomerID_ByCustomerID verifies looking up by customer ID directly.
-func TestLookupCustomerID_ByCustomerID(t *testing.T) {
-	db := setupTestDB(t)
-	defer db.Close()
-	resetStripeTestData(t, db)
-
-	// Create subscriptions table
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS subscriptions CASCADE;
-		CREATE TABLE subscriptions (
-			id SERIAL PRIMARY KEY,
-			subscription_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_id VARCHAR(255),
-			customer_email VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			plan_tier VARCHAR(50),
-			price_id VARCHAR(255),
-			bundle_key VARCHAR(100),
-			canceled_at TIMESTAMP,
-			billing_cycle_start INTEGER,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		)
-	`)
-	require.NoError(t, err)
-
-	// Insert subscription
-	_, err = db.Exec(`
-		INSERT INTO subscriptions (subscription_id, customer_id, customer_email, status)
-		VALUES ($1, $2, $3, $4)
-	`, "sub_lookup_cus", "cus_direct_lookup", "direct@example.com", "active")
-	require.NoError(t, err)
-
-	service := NewStripeService(db)
-
-	// Lookup by customer ID directly
-	customerID := service.lookupCustomerID("cus_direct_lookup")
-	assert.Equal(t, "cus_direct_lookup", customerID)
-}
-
-// TestLookupCustomerID_NotFound verifies behavior when customer is not found.
-func TestLookupCustomerID_NotFound(t *testing.T) {
-	db := setupTestDB(t)
-	defer db.Close()
-	resetStripeTestData(t, db)
-
-	// Create subscriptions table
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS subscriptions CASCADE;
-		CREATE TABLE subscriptions (
-			id SERIAL PRIMARY KEY,
-			subscription_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_id VARCHAR(255),
-			customer_email VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			plan_tier VARCHAR(50),
-			price_id VARCHAR(255),
-			bundle_key VARCHAR(100),
-			canceled_at TIMESTAMP,
-			billing_cycle_start INTEGER,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		)
-	`)
-	require.NoError(t, err)
-
-	service := NewStripeService(db)
-
-	// Lookup non-existent email
-	customerID := service.lookupCustomerID("notfound@example.com")
-	assert.Equal(t, "", customerID)
-
-	// Lookup non-existent customer ID
-	customerID = service.lookupCustomerID("cus_nonexistent")
-	assert.Equal(t, "", customerID)
-
-	// Lookup empty string
-	customerID = service.lookupCustomerID("")
-	assert.Equal(t, "", customerID)
-}
-
-// TestLookupCustomerID_MostRecentSubscription verifies that the most recent
-// subscription is used for lookup.
-func TestLookupCustomerID_MostRecentSubscription(t *testing.T) {
-	db := setupTestDB(t)
-	defer db.Close()
-	resetStripeTestData(t, db)
-
-	// Create subscriptions table
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS subscriptions CASCADE;
-		CREATE TABLE subscriptions (
-			id SERIAL PRIMARY KEY,
-			subscription_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_id VARCHAR(255),
-			customer_email VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			plan_tier VARCHAR(50),
-			price_id VARCHAR(255),
-			bundle_key VARCHAR(100),
-			canceled_at TIMESTAMP,
-			billing_cycle_start INTEGER,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		)
-	`)
-	require.NoError(t, err)
-
-	now := time.Now()
-
-	// Insert older subscription
-	_, err = db.Exec(`
-		INSERT INTO subscriptions (subscription_id, customer_id, customer_email, status, updated_at)
-		VALUES ($1, $2, $3, $4, $5)
-	`, "sub_old", "cus_old", "multisubscription@example.com", "canceled", now.Add(-24*time.Hour))
-	require.NoError(t, err)
-
-	// Insert newer subscription
-	_, err = db.Exec(`
-		INSERT INTO subscriptions (subscription_id, customer_id, customer_email, status, updated_at)
-		VALUES ($1, $2, $3, $4, $5)
-	`, "sub_new", "cus_new", "multisubscription@example.com", "active", now)
-	require.NoError(t, err)
-
-	service := NewStripeService(db)
-
-	// Should return the most recent (cus_new)
-	customerID := service.lookupCustomerID("multisubscription@example.com")
-	assert.Equal(t, "cus_new", customerID)
+	lookup := accountLinks(NewStripeService(db))
+	for _, tc := range []struct{ query, want string }{
+		{"lookup@example.com", "cus_lookup_email"},
+		{"LOOKUP@EXAMPLE.COM", "cus_lookup_email"},
+		{"cus_direct_lookup", "cus_direct_lookup"},
+		{"multisubscription@example.com", "cus_new"},
+		{"notfound@example.com", ""},
+		{"cus_nonexistent", ""},
+		{"", ""},
+	} {
+		t.Run(tc.query, func(t *testing.T) { assert.Equal(t, tc.want, lookup.LookupCustomerID(tc.query)) })
+	}
 }
 
 // ============================================================================
@@ -572,78 +385,24 @@ func TestLookupCustomerID_MostRecentSubscription(t *testing.T) {
 // propagated to all relevant tables.
 func TestCustomerUpdated_EmailMigration_AllTables(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	resetStripeTestData(t, db)
 
 	// Create all required tables
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS intro_coupon_usage CASCADE;
-		DROP TABLE IF EXISTS credit_transactions CASCADE;
-		DROP TABLE IF EXISTS credit_wallets CASCADE;
-		DROP TABLE IF EXISTS subscriptions CASCADE;
-		DROP TABLE IF EXISTS users CASCADE;
-
-		CREATE TABLE users (
-			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-			email VARCHAR(255) UNIQUE NOT NULL,
-			stripe_customer_id VARCHAR(255),
-			has_used_intro BOOLEAN DEFAULT FALSE,
-			email_verified BOOLEAN DEFAULT FALSE,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW(),
-			last_login_at TIMESTAMP
-		);
-		CREATE TABLE subscriptions (
-			id SERIAL PRIMARY KEY,
-			subscription_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_id VARCHAR(255),
-			customer_email VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			plan_tier VARCHAR(50),
-			price_id VARCHAR(255),
-			bundle_key VARCHAR(100),
-			canceled_at TIMESTAMP,
-			billing_cycle_start INTEGER,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		);
-		CREATE TABLE credit_wallets (
-			id SERIAL PRIMARY KEY,
-			customer_email VARCHAR(255) UNIQUE NOT NULL,
-			balance_credits BIGINT DEFAULT 0,
-			updated_at TIMESTAMP DEFAULT NOW()
-		);
-		CREATE TABLE credit_transactions (
-			id SERIAL PRIMARY KEY,
-			customer_email VARCHAR(255) NOT NULL,
-			amount_credits BIGINT NOT NULL,
-			transaction_type VARCHAR(50) NOT NULL,
-			stripe_event_id VARCHAR(255) UNIQUE,
-			metadata JSONB DEFAULT '{}'::jsonb,
-			created_at TIMESTAMP DEFAULT NOW()
-		);
-		CREATE TABLE intro_coupon_usage (
-			id SERIAL PRIMARY KEY,
-			email VARCHAR(255) NOT NULL,
-			stripe_customer_id VARCHAR(255),
-			coupon_id VARCHAR(255),
-			plan_tier VARCHAR(50),
-			subscription_id VARCHAR(255),
-			used_at TIMESTAMP DEFAULT NOW()
-		)
-	`)
+	err := setupAccountLinkTestTables(t, db, accountLinkUsers, accountLinkSubscriptions, accountLinkCreditWallets, accountLinkCreditTransactions, accountLinkIntroCouponUsage)
 	require.NoError(t, err)
 
 	oldEmail := "oldemail@example.com"
 	newEmail := "newemail@example.com"
 	customerID := "cus_migrate_all"
+	staleSubscriptionEmail := "older_subscription_email@example.com"
+	seedBusinessAccountCreditEmail(t, db, "acct-migrate-all", oldEmail)
 
 	// Insert data in all tables with old email
 	_, err = db.Exec(`INSERT INTO users (email, stripe_customer_id) VALUES ($1, $2)`, oldEmail, customerID)
 	require.NoError(t, err)
 
 	_, err = db.Exec(`INSERT INTO subscriptions (subscription_id, customer_id, customer_email, status) VALUES ($1, $2, $3, $4)`,
-		"sub_migrate_all", customerID, oldEmail, "active")
+		"sub_migrate_all", customerID, staleSubscriptionEmail, "active")
 	require.NoError(t, err)
 
 	_, err = db.Exec(`INSERT INTO credit_wallets (customer_email, balance_credits) VALUES ($1, $2)`, oldEmail, 1000)
@@ -684,22 +443,18 @@ func TestCustomerUpdated_EmailMigration_AllTables(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, newEmail, email)
 
-	// Check credit_wallets table
-	var balance int64
-	err = db.QueryRow(`SELECT balance_credits FROM credit_wallets WHERE customer_email = $1`, newEmail).Scan(&balance)
-	require.NoError(t, err)
-	assert.Equal(t, int64(1000), balance)
-
-	// Verify old email no longer exists in credit_wallets
+	// Current business-account wallet and transaction projections follow the
+	// identity change; the retired email-keyed wallet remains untouched.
+	assertBusinessAccountCreditEmail(t, db, "acct-migrate-all", newEmail)
 	var count int
-	err = db.QueryRow(`SELECT COUNT(*) FROM credit_wallets WHERE customer_email = $1`, oldEmail).Scan(&count)
+	err = db.QueryRow(`SELECT COUNT(*) FROM credit_wallets WHERE customer_email = $1 AND balance_credits = 1000`, oldEmail).Scan(&count)
 	require.NoError(t, err)
-	assert.Equal(t, 0, count)
+	assert.Equal(t, 1, count, "legacy wallet rows are not migrated or treated as authority")
 
 	// Check credit_transactions table
 	err = db.QueryRow(`SELECT customer_email FROM credit_transactions WHERE amount_credits = 1000`).Scan(&email)
 	require.NoError(t, err)
-	assert.Equal(t, newEmail, email)
+	assert.Equal(t, oldEmail, email, "legacy transactions are not the current account ledger")
 
 	// Check intro_coupon_usage table
 	err = db.QueryRow(`SELECT email FROM intro_coupon_usage WHERE stripe_customer_id = $1`, customerID).Scan(&email)
@@ -711,27 +466,10 @@ func TestCustomerUpdated_EmailMigration_AllTables(t *testing.T) {
 // when previous_attributes is not provided in the webhook.
 func TestCustomerUpdated_EmailMigration_NoPreviousAttributes(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	resetStripeTestData(t, db)
 
 	// Create subscriptions table
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS subscriptions CASCADE;
-		CREATE TABLE subscriptions (
-			id SERIAL PRIMARY KEY,
-			subscription_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_id VARCHAR(255),
-			customer_email VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			plan_tier VARCHAR(50),
-			price_id VARCHAR(255),
-			bundle_key VARCHAR(100),
-			canceled_at TIMESTAMP,
-			billing_cycle_start INTEGER,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		)
-	`)
+	err := setupAccountLinkTestTables(t, db, accountLinkSubscriptions)
 	require.NoError(t, err)
 
 	oldEmail := "lookup_old@example.com"
@@ -765,27 +503,10 @@ func TestCustomerUpdated_EmailMigration_NoPreviousAttributes(t *testing.T) {
 // old and new emails are the same.
 func TestCustomerUpdated_SameEmail_NoOp(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	resetStripeTestData(t, db)
 
 	// Create subscriptions table
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS subscriptions CASCADE;
-		CREATE TABLE subscriptions (
-			id SERIAL PRIMARY KEY,
-			subscription_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_id VARCHAR(255),
-			customer_email VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			plan_tier VARCHAR(50),
-			price_id VARCHAR(255),
-			bundle_key VARCHAR(100),
-			canceled_at TIMESTAMP,
-			billing_cycle_start INTEGER,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		)
-	`)
+	err := setupAccountLinkTestTables(t, db, accountLinkSubscriptions)
 	require.NoError(t, err)
 
 	email := "same@example.com"
@@ -823,7 +544,6 @@ func TestCustomerUpdated_SameEmail_NoOp(t *testing.T) {
 // TestCustomerUpdated_MissingEmail_NoOp verifies no crash when email is missing.
 func TestCustomerUpdated_MissingEmail_NoOp(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 
 	service := NewStripeService(db)
 
@@ -843,26 +563,13 @@ func TestCustomerUpdated_MissingEmail_NoOp(t *testing.T) {
 // TestStripeRepository_LinkUserToStripeCustomer verifies the repository method.
 func TestStripeRepository_LinkUserToStripeCustomer(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	resetStripeTestData(t, db)
 
 	// Create users table
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS users CASCADE;
-		CREATE TABLE users (
-			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-			email VARCHAR(255) UNIQUE NOT NULL,
-			stripe_customer_id VARCHAR(255),
-			has_used_intro BOOLEAN DEFAULT FALSE,
-			email_verified BOOLEAN DEFAULT FALSE,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW(),
-			last_login_at TIMESTAMP
-		)
-	`)
+	err := setupAccountLinkTestTables(t, db, accountLinkUsers)
 	require.NoError(t, err)
 
-	repo := NewStripeRepository(db)
+	repo := commerce.NewStripeRepository(db)
 
 	// Test new user
 	err = repo.LinkUserToStripeCustomer("repo@example.com", "cus_repo_123")
@@ -885,84 +592,30 @@ func TestStripeRepository_LinkUserToStripeCustomer(t *testing.T) {
 // TestStripeRepository_MigrateCustomerEmail verifies the repository migration method.
 func TestStripeRepository_MigrateCustomerEmail(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	resetStripeTestData(t, db)
 
 	// Create all required tables
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS intro_coupon_usage CASCADE;
-		DROP TABLE IF EXISTS credit_transactions CASCADE;
-		DROP TABLE IF EXISTS credit_wallets CASCADE;
-		DROP TABLE IF EXISTS subscriptions CASCADE;
-		DROP TABLE IF EXISTS users CASCADE;
-
-		CREATE TABLE users (
-			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-			email VARCHAR(255) UNIQUE NOT NULL,
-			stripe_customer_id VARCHAR(255),
-			has_used_intro BOOLEAN DEFAULT FALSE,
-			email_verified BOOLEAN DEFAULT FALSE,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW(),
-			last_login_at TIMESTAMP
-		);
-		CREATE TABLE subscriptions (
-			id SERIAL PRIMARY KEY,
-			subscription_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_id VARCHAR(255),
-			customer_email VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			plan_tier VARCHAR(50),
-			price_id VARCHAR(255),
-			bundle_key VARCHAR(100),
-			canceled_at TIMESTAMP,
-			billing_cycle_start INTEGER,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		);
-		CREATE TABLE credit_wallets (
-			id SERIAL PRIMARY KEY,
-			customer_email VARCHAR(255) UNIQUE NOT NULL,
-			balance_credits BIGINT DEFAULT 0,
-			updated_at TIMESTAMP DEFAULT NOW()
-		);
-		CREATE TABLE credit_transactions (
-			id SERIAL PRIMARY KEY,
-			customer_email VARCHAR(255) NOT NULL,
-			amount_credits BIGINT NOT NULL,
-			transaction_type VARCHAR(50) NOT NULL,
-			stripe_event_id VARCHAR(255) UNIQUE,
-			metadata JSONB DEFAULT '{}'::jsonb,
-			created_at TIMESTAMP DEFAULT NOW()
-		);
-		CREATE TABLE intro_coupon_usage (
-			id SERIAL PRIMARY KEY,
-			email VARCHAR(255) NOT NULL,
-			stripe_customer_id VARCHAR(255),
-			coupon_id VARCHAR(255),
-			plan_tier VARCHAR(50),
-			subscription_id VARCHAR(255),
-			used_at TIMESTAMP DEFAULT NOW()
-		)
-	`)
+	err := setupAccountLinkTestTables(t, db, accountLinkUsers, accountLinkSubscriptions, accountLinkCreditWallets, accountLinkCreditTransactions, accountLinkIntroCouponUsage)
 	require.NoError(t, err)
 
 	oldEmail := "repo_old@example.com"
 	newEmail := "repo_new@example.com"
 	customerID := "cus_repo_migrate"
+	staleSubscriptionEmail := "repo_stale_subscription@example.com"
+	seedBusinessAccountCreditEmail(t, db, "acct-repo-migrate", oldEmail)
 
 	// Insert test data
 	_, err = db.Exec(`INSERT INTO users (email, stripe_customer_id) VALUES ($1, $2)`, oldEmail, customerID)
 	require.NoError(t, err)
 
 	_, err = db.Exec(`INSERT INTO subscriptions (subscription_id, customer_id, customer_email, status) VALUES ($1, $2, $3, $4)`,
-		"sub_repo", customerID, oldEmail, "active")
+		"sub_repo", customerID, staleSubscriptionEmail, "active")
 	require.NoError(t, err)
 
 	_, err = db.Exec(`INSERT INTO credit_wallets (customer_email, balance_credits) VALUES ($1, $2)`, oldEmail, 500)
 	require.NoError(t, err)
 
-	repo := NewStripeRepository(db)
+	repo := commerce.NewStripeRepository(db)
 
 	err = repo.MigrateCustomerEmail(context.Background(), oldEmail, newEmail, customerID)
 	require.NoError(t, err)
@@ -976,37 +629,22 @@ func TestStripeRepository_MigrateCustomerEmail(t *testing.T) {
 	err = db.QueryRow(`SELECT customer_email FROM subscriptions WHERE customer_id = $1`, customerID).Scan(&email)
 	require.NoError(t, err)
 	assert.Equal(t, newEmail, email)
+	assert.Equal(t, customerID, repo.LookupCustomerID(newEmail), "the migrated email remains a supported subscription lookup identity")
 
-	var balance int64
-	err = db.QueryRow(`SELECT balance_credits FROM credit_wallets WHERE customer_email = $1`, newEmail).Scan(&balance)
+	assertBusinessAccountCreditEmail(t, db, "acct-repo-migrate", newEmail)
+	var count int
+	err = db.QueryRow(`SELECT COUNT(*) FROM credit_wallets WHERE customer_email = $1`, oldEmail).Scan(&count)
 	require.NoError(t, err)
-	assert.Equal(t, int64(500), balance)
+	assert.Equal(t, 1, count, "legacy wallet remains outside the account-scoped ledger")
 }
 
 // TestStripeRepository_LookupCustomerID verifies the repository lookup method.
 func TestStripeRepository_LookupCustomerID(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	resetStripeTestData(t, db)
 
 	// Create subscriptions table
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS subscriptions CASCADE;
-		CREATE TABLE subscriptions (
-			id SERIAL PRIMARY KEY,
-			subscription_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_id VARCHAR(255),
-			customer_email VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			plan_tier VARCHAR(50),
-			price_id VARCHAR(255),
-			bundle_key VARCHAR(100),
-			canceled_at TIMESTAMP,
-			billing_cycle_start INTEGER,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		)
-	`)
+	err := setupAccountLinkTestTables(t, db, accountLinkSubscriptions)
 	require.NoError(t, err)
 
 	// Insert subscription
@@ -1014,7 +652,7 @@ func TestStripeRepository_LookupCustomerID(t *testing.T) {
 		"sub_repo_lookup", "cus_repo_lookup", "repo_lookup@example.com", "active")
 	require.NoError(t, err)
 
-	repo := NewStripeRepository(db)
+	repo := commerce.NewStripeRepository(db)
 
 	// Lookup by email
 	customerID := repo.LookupCustomerID("repo_lookup@example.com")

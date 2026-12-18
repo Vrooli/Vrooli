@@ -1,0 +1,748 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "git-control-tower.stage-dispatch.concurrent.api",
+  "domain": "reviewjobs",
+  "description": "Queue-created stage intent lifecycle: authorization precedes suggestion attachment; durable dispatch lease, expiry recovery/takeover fencing, settlement, failure and retry.",
+  "model": {
+    "module": "StageDispatchConcurrency",
+    "seed": "2026121002",
+    "maxSteps": 1,
+    "traceCount": 1,
+    "verify": {
+      "invariants": [
+        "TypeOK",
+        "IllegalTransitionsPreserveState",
+        "AuthorizedBeforeAttachment",
+        "StageOwnerFence",
+        "ProductStageOwnerFence",
+        "ProductAuthorizedBeforeAttachment"
+      ]
+    }
+  },
+  "states": [
+    {
+      "id": "idle",
+      "quint": "Idle",
+      "initial": true
+    }
+  ],
+  "events": [
+    {
+      "id": "authorize_stage",
+      "quint": "AuthorizeStage"
+    },
+    {
+      "id": "attach_suggestion",
+      "quint": "AttachSuggestion"
+    },
+    {
+      "id": "dispatch_stage",
+      "quint": "DispatchStage"
+    },
+    {
+      "id": "expire_stage_lease",
+      "quint": "ExpireStageLease"
+    },
+    {
+      "id": "takeover_stage",
+      "quint": "TakeoverStage"
+    },
+    {
+      "id": "settle_stale_generation",
+      "quint": "SettleStaleGeneration"
+    },
+    {
+      "id": "settle_stage",
+      "quint": "SettleStage"
+    },
+    {
+      "id": "fail_stage_apply",
+      "quint": "FailStageApply"
+    },
+    {
+      "id": "retry_stage",
+      "quint": "RetryStage"
+    }
+  ],
+  "transitionDefaults": {
+    "invalid": {
+      "to": "self",
+      "wantError": true
+    },
+    "terminal": {
+      "to": "self",
+      "wantError": true
+    }
+  },
+  "transitions": [
+    {
+      "from": "idle",
+      "event": "authorize_stage",
+      "to": "idle"
+    },
+    {
+      "from": "idle",
+      "event": "attach_suggestion",
+      "to": "idle"
+    },
+    {
+      "from": "idle",
+      "event": "dispatch_stage",
+      "to": "idle"
+    },
+    {
+      "from": "idle",
+      "event": "expire_stage_lease",
+      "to": "idle"
+    },
+    {
+      "from": "idle",
+      "event": "takeover_stage",
+      "to": "idle"
+    },
+    {
+      "from": "idle",
+      "event": "settle_stage",
+      "to": "idle"
+    },
+    {
+      "from": "idle",
+      "event": "fail_stage_apply",
+      "to": "idle"
+    },
+    {
+      "from": "idle",
+      "event": "retry_stage",
+      "to": "idle"
+    }
+  ],
+  "invariants": [
+    {
+      "id": "type_ok",
+      "quint": "TypeOK",
+      "description": "Stage intent and suggestion attachment stay in declared domains."
+    },
+    {
+      "id": "illegal_transitions_preserve_state",
+      "quint": "IllegalTransitionsPreserveState",
+      "description": "Out-of-order actions and stale-generation settlement preserve state."
+    },
+    {
+      "id": "authorized_before_attachment",
+      "quint": "AuthorizedBeforeAttachment",
+      "description": "Queue capture creates stage authorization before any suggestion attachment or dispatch."
+    },
+    {
+      "id": "stage_owner_fence",
+      "quint": "StageOwnerFence",
+      "description": "After expiry takeover, the previous generation cannot settle; only current generation settlement is accepted."
+    }
+  ],
+  "traces": [
+    {
+      "name": "stage_authorization_recovery_takeover",
+      "initial": "idle",
+      "steps": [
+        {
+          "event": "authorize_stage",
+          "want": "idle",
+          "wantError": false
+        },
+        {
+          "event": "attach_suggestion",
+          "want": "idle",
+          "wantError": false
+        },
+        {
+          "event": "dispatch_stage",
+          "want": "idle",
+          "wantError": false
+        },
+        {
+          "event": "expire_stage_lease",
+          "want": "idle",
+          "wantError": false
+        },
+        {
+          "event": "takeover_stage",
+          "want": "idle",
+          "wantError": false
+        },
+        {
+          "event": "settle_stale_generation",
+          "want": "idle",
+          "wantError": true
+        },
+        {
+          "event": "settle_stage",
+          "want": "idle",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "stage_failure_retry",
+      "initial": "idle",
+      "steps": [
+        {
+          "event": "authorize_stage",
+          "want": "idle",
+          "wantError": false
+        },
+        {
+          "event": "dispatch_stage",
+          "want": "idle",
+          "wantError": false
+        },
+        {
+          "event": "fail_stage_apply",
+          "want": "idle",
+          "wantError": false
+        },
+        {
+          "event": "retry_stage",
+          "want": "idle",
+          "wantError": false
+        },
+        {
+          "event": "settle_stage",
+          "want": "idle",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "runtime": {
+    "go": {
+      "package": "flow",
+      "statusType": "StageDispatchStatus",
+      "eventType": "StageDispatchEvent",
+      "constantPrefix": "StageDispatch"
+    }
+  },
+  "replay": {
+    "transition": {
+      "function": "TransitionStageDispatch",
+      "stateType": "StageDispatchState",
+      "statusField": "Status"
+    }
+  },
+  "product": {
+    "variables": [
+      {
+        "id": "stage_intent",
+        "quint": "stageIntent",
+        "values": [
+          {
+            "id": "absent",
+            "quint": "StageAbsent"
+          },
+          {
+            "id": "authorized",
+            "quint": "StageAuthorized"
+          },
+          {
+            "id": "dispatch_one",
+            "quint": "StageDispatchOne"
+          },
+          {
+            "id": "recovering_one",
+            "quint": "StageRecoveringOne"
+          },
+          {
+            "id": "dispatch_two",
+            "quint": "StageDispatchTwo"
+          },
+          {
+            "id": "retryable_one",
+            "quint": "StageRetryableOne"
+          },
+          {
+            "id": "settled",
+            "quint": "StageSettled"
+          }
+        ]
+      },
+      {
+        "id": "suggestion",
+        "quint": "suggestionAttached",
+        "values": [
+          {
+            "id": "not_attached",
+            "quint": "SuggestionNotAttached"
+          },
+          {
+            "id": "attached",
+            "quint": "SuggestionAttached"
+          }
+        ]
+      },
+      {
+        "id": "stage_generation",
+        "quint": "stageGeneration",
+        "values": [
+          {
+            "id": "none",
+            "quint": "StageGenerationNone"
+          },
+          {
+            "id": "one",
+            "quint": "StageGenerationOne"
+          },
+          {
+            "id": "two",
+            "quint": "StageGenerationTwo"
+          }
+        ]
+      }
+    ],
+    "initial": {
+      "stage_intent": "absent",
+      "suggestion": "not_attached",
+      "stage_generation": "none"
+    },
+    "transitions": [
+      {
+        "fromStatus": "idle",
+        "event": "authorize_stage",
+        "from": {
+          "stage_intent": "absent",
+          "suggestion": "not_attached",
+          "stage_generation": "none"
+        },
+        "toStatus": "idle",
+        "to": {
+          "stage_intent": "authorized",
+          "suggestion": "not_attached",
+          "stage_generation": "none"
+        }
+      },
+      {
+        "fromStatus": "idle",
+        "event": "attach_suggestion",
+        "from": {
+          "stage_intent": "authorized",
+          "suggestion": "not_attached",
+          "stage_generation": "none"
+        },
+        "toStatus": "idle",
+        "to": {
+          "stage_intent": "authorized",
+          "suggestion": "attached",
+          "stage_generation": "none"
+        }
+      },
+      {
+        "fromStatus": "idle",
+        "event": "dispatch_stage",
+        "from": {
+          "stage_intent": "authorized",
+          "suggestion": "attached",
+          "stage_generation": "none"
+        },
+        "toStatus": "idle",
+        "to": {
+          "stage_intent": "dispatch_one",
+          "suggestion": "attached",
+          "stage_generation": "one"
+        }
+      },
+      {
+        "fromStatus": "idle",
+        "event": "expire_stage_lease",
+        "from": {
+          "stage_intent": "dispatch_one",
+          "suggestion": "attached",
+          "stage_generation": "one"
+        },
+        "toStatus": "idle",
+        "to": {
+          "stage_intent": "recovering_one",
+          "suggestion": "attached",
+          "stage_generation": "one"
+        }
+      },
+      {
+        "fromStatus": "idle",
+        "event": "takeover_stage",
+        "from": {
+          "stage_intent": "recovering_one",
+          "suggestion": "attached",
+          "stage_generation": "one"
+        },
+        "toStatus": "idle",
+        "to": {
+          "stage_intent": "dispatch_two",
+          "suggestion": "attached",
+          "stage_generation": "two"
+        }
+      },
+      {
+        "fromStatus": "idle",
+        "event": "settle_stage",
+        "from": {
+          "stage_intent": "dispatch_two",
+          "suggestion": "attached",
+          "stage_generation": "two"
+        },
+        "toStatus": "idle",
+        "to": {
+          "stage_intent": "settled",
+          "suggestion": "attached",
+          "stage_generation": "two"
+        }
+      },
+      {
+        "fromStatus": "idle",
+        "event": "dispatch_stage",
+        "from": {
+          "stage_intent": "authorized",
+          "suggestion": "not_attached",
+          "stage_generation": "none"
+        },
+        "toStatus": "idle",
+        "to": {
+          "stage_intent": "dispatch_one",
+          "suggestion": "not_attached",
+          "stage_generation": "one"
+        }
+      },
+      {
+        "fromStatus": "idle",
+        "event": "fail_stage_apply",
+        "from": {
+          "stage_intent": "dispatch_one",
+          "suggestion": "not_attached",
+          "stage_generation": "one"
+        },
+        "toStatus": "idle",
+        "to": {
+          "stage_intent": "retryable_one",
+          "suggestion": "not_attached",
+          "stage_generation": "one"
+        }
+      },
+      {
+        "fromStatus": "idle",
+        "event": "retry_stage",
+        "from": {
+          "stage_intent": "retryable_one",
+          "suggestion": "not_attached",
+          "stage_generation": "one"
+        },
+        "toStatus": "idle",
+        "to": {
+          "stage_intent": "dispatch_two",
+          "suggestion": "not_attached",
+          "stage_generation": "two"
+        }
+      },
+      {
+        "fromStatus": "idle",
+        "event": "settle_stage",
+        "from": {
+          "stage_intent": "dispatch_two",
+          "suggestion": "not_attached",
+          "stage_generation": "two"
+        },
+        "toStatus": "idle",
+        "to": {
+          "stage_intent": "settled",
+          "suggestion": "not_attached",
+          "stage_generation": "two"
+        }
+      }
+    ],
+    "invariants": [
+      {
+        "id": "authorized_before_attachment",
+        "quint": "ProductAuthorizedBeforeAttachment",
+        "description": "Suggestion attachment is forbidden before queue-created stage authorization.",
+        "expression": "suggestionAttached == SuggestionAttached implies stageIntent != StageAbsent"
+      },
+      {
+        "id": "stage_owner_fence",
+        "quint": "ProductStageOwnerFence",
+        "description": "Only a current dispatch generation can settle an intent.",
+        "expression": "stageIntent == StageSettled implies stageGeneration == StageGenerationTwo"
+      }
+    ],
+    "traces": [
+      {
+        "name": "sqlite_stage_authorization_recovery_takeover",
+        "initialStatus": "idle",
+        "initial": {
+          "stage_intent": "absent",
+          "suggestion": "not_attached",
+          "stage_generation": "none"
+        },
+        "steps": [
+          {
+            "event": "authorize_stage",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "stage_intent": "authorized",
+              "suggestion": "not_attached",
+              "stage_generation": "none"
+            },
+            "effects": {
+              "stage_intents": 1,
+              "stage_authorized": 1,
+              "stage_dispatching": 0,
+              "stage_recovering": 0,
+              "stage_retryable": 0,
+              "stage_settled": 0,
+              "stage_fence": 0,
+              "suggestion_attached": 0,
+              "stage_generation": 0
+            }
+          },
+          {
+            "event": "attach_suggestion",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "stage_intent": "authorized",
+              "suggestion": "attached",
+              "stage_generation": "none"
+            },
+            "effects": {
+              "stage_intents": 1,
+              "stage_authorized": 1,
+              "stage_dispatching": 0,
+              "stage_recovering": 0,
+              "stage_retryable": 0,
+              "stage_settled": 0,
+              "stage_fence": 0,
+              "suggestion_attached": 1,
+              "stage_generation": 0
+            }
+          },
+          {
+            "event": "dispatch_stage",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "stage_intent": "dispatch_one",
+              "suggestion": "attached",
+              "stage_generation": "one"
+            },
+            "effects": {
+              "stage_intents": 1,
+              "stage_authorized": 1,
+              "stage_dispatching": 1,
+              "stage_recovering": 0,
+              "stage_retryable": 0,
+              "stage_settled": 0,
+              "stage_fence": 1,
+              "suggestion_attached": 1,
+              "stage_generation": 1
+            }
+          },
+          {
+            "event": "expire_stage_lease",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "stage_intent": "recovering_one",
+              "suggestion": "attached",
+              "stage_generation": "one"
+            },
+            "effects": {
+              "stage_intents": 1,
+              "stage_authorized": 1,
+              "stage_dispatching": 0,
+              "stage_recovering": 1,
+              "stage_retryable": 0,
+              "stage_settled": 0,
+              "stage_fence": 1,
+              "suggestion_attached": 1,
+              "stage_generation": 1
+            }
+          },
+          {
+            "event": "takeover_stage",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "stage_intent": "dispatch_two",
+              "suggestion": "attached",
+              "stage_generation": "two"
+            },
+            "effects": {
+              "stage_intents": 1,
+              "stage_authorized": 1,
+              "stage_dispatching": 1,
+              "stage_recovering": 0,
+              "stage_retryable": 0,
+              "stage_settled": 0,
+              "stage_fence": 2,
+              "suggestion_attached": 1,
+              "stage_generation": 2
+            }
+          },
+          {
+            "event": "settle_stale_generation",
+            "wantStatus": "idle",
+            "wantError": true,
+            "state": {
+              "stage_intent": "dispatch_two",
+              "suggestion": "attached",
+              "stage_generation": "two"
+            },
+            "effects": {
+              "stage_intents": 1,
+              "stage_authorized": 1,
+              "stage_dispatching": 1,
+              "stage_recovering": 0,
+              "stage_retryable": 0,
+              "stage_settled": 0,
+              "stage_fence": 2,
+              "suggestion_attached": 1,
+              "stage_generation": 2
+            }
+          },
+          {
+            "event": "settle_stage",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "stage_intent": "settled",
+              "suggestion": "attached",
+              "stage_generation": "two"
+            },
+            "effects": {
+              "stage_intents": 0,
+              "stage_authorized": 0,
+              "stage_dispatching": 0,
+              "stage_recovering": 0,
+              "stage_retryable": 0,
+              "stage_settled": 1,
+              "stage_fence": 2,
+              "suggestion_attached": 1,
+              "stage_generation": 2
+            }
+          }
+        ]
+      },
+      {
+        "name": "sqlite_stage_failure_retry",
+        "initialStatus": "idle",
+        "initial": {
+          "stage_intent": "absent",
+          "suggestion": "not_attached",
+          "stage_generation": "none"
+        },
+        "steps": [
+          {
+            "event": "authorize_stage",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "stage_intent": "authorized",
+              "suggestion": "not_attached",
+              "stage_generation": "none"
+            },
+            "effects": {
+              "stage_intents": 1,
+              "stage_authorized": 1,
+              "stage_dispatching": 0,
+              "stage_recovering": 0,
+              "stage_retryable": 0,
+              "stage_settled": 0,
+              "stage_fence": 0,
+              "suggestion_attached": 0,
+              "stage_generation": 0
+            }
+          },
+          {
+            "event": "dispatch_stage",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "stage_intent": "dispatch_one",
+              "suggestion": "not_attached",
+              "stage_generation": "one"
+            },
+            "effects": {
+              "stage_intents": 1,
+              "stage_authorized": 1,
+              "stage_dispatching": 1,
+              "stage_recovering": 0,
+              "stage_retryable": 0,
+              "stage_settled": 0,
+              "stage_fence": 1,
+              "suggestion_attached": 0,
+              "stage_generation": 1
+            }
+          },
+          {
+            "event": "fail_stage_apply",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "stage_intent": "retryable_one",
+              "suggestion": "not_attached",
+              "stage_generation": "one"
+            },
+            "effects": {
+              "stage_intents": 1,
+              "stage_authorized": 1,
+              "stage_dispatching": 0,
+              "stage_recovering": 0,
+              "stage_retryable": 1,
+              "stage_settled": 0,
+              "stage_fence": 1,
+              "suggestion_attached": 0,
+              "stage_generation": 1
+            }
+          },
+          {
+            "event": "retry_stage",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "stage_intent": "dispatch_two",
+              "suggestion": "not_attached",
+              "stage_generation": "two"
+            },
+            "effects": {
+              "stage_intents": 1,
+              "stage_authorized": 1,
+              "stage_dispatching": 1,
+              "stage_recovering": 0,
+              "stage_retryable": 0,
+              "stage_settled": 0,
+              "stage_fence": 2,
+              "suggestion_attached": 0,
+              "stage_generation": 2
+            }
+          },
+          {
+            "event": "settle_stage",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "stage_intent": "settled",
+              "suggestion": "not_attached",
+              "stage_generation": "two"
+            },
+            "effects": {
+              "stage_intents": 0,
+              "stage_authorized": 0,
+              "stage_dispatching": 0,
+              "stage_recovering": 0,
+              "stage_retryable": 0,
+              "stage_settled": 1,
+              "stage_fence": 2,
+              "suggestion_attached": 0,
+              "stage_generation": 2
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

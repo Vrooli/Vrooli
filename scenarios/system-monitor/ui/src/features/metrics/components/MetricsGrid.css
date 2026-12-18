@@ -1,0 +1,30 @@
+.metrics-grid {
+  container: signal-grid / inline-size;
+}
+
+.metrics-grid__diagnostics a {
+  min-height: var(--tap-target-min);
+  text-decoration: none;
+}
+.metrics-grid__ledger { display: grid; min-inline-size: 0; }
+.metrics-grid__signal { container: metric-signal / inline-size; }
+.metrics-grid__signal + .metrics-grid__signal { border-block-start: var(--border-hairline) solid var(--color-border); }
+
+@container signal-grid (min-width: 64rem) {
+  .metrics-grid__ledger { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .metrics-grid__signal { min-width: 0; padding-inline: var(--space-sm); }
+  .metrics-grid__signal:first-child { padding-inline-start: 0; }
+  .metrics-grid__signal:last-child { padding-inline-end: 0; }
+  .metrics-grid__signal + .metrics-grid__signal {
+    border-block-start: 0;
+    border-inline-start: var(--border-hairline) solid var(--color-border);
+  }
+}
+
+@container signal-grid (max-width: 63.99rem) {
+  .metrics-grid__heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .metrics-grid__context { justify-content: flex-start; }
+}

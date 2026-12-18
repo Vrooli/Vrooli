@@ -1,0 +1,38 @@
+{
+  "rule": "package-before-production",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "package": {
+        "titles": [
+          "Only one",
+          "Only two"
+        ],
+        "thumbnail": {},
+        "expectation": []
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "package": {
+        "titles": [
+          "Title one",
+          "Title two",
+          "Title three"
+        ],
+        "thumbnail": {
+          "elements": [
+            "chicken",
+            "road"
+          ]
+        },
+        "expectation": [
+          "chicken",
+          "road"
+        ]
+      }
+    }
+  }
+}

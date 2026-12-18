@@ -1,0 +1,148 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "The Keeper of Small Rooms",
+  "subject": "a quiet repair shop interior at dawn: a wooden bench with a small brass key, a music box and a blank worn notebook in soft rain light",
+  "style_id": "photographic-literary-cover",
+  "style_name": "Photographic Literary Cover",
+  "summary": "Art-directed evocative photograph/painterly realism with cinematic quiet space.",
+  "medium": "raster",
+  "aesthetic_refs": [
+    "reference-seeds#reference-seeds-1950s-fortune-covers",
+    "poster-look-fusions#poster-look-fusions-sports-photographs",
+    "surfaces-materials-finishes#surfaces-materials-finishes-blurred-photo"
+  ],
+  "form": {
+    "palette": {
+      "option": "muted-film",
+      "prompt": "muted olive, tobacco brown and soft cream light",
+      "source": "random"
+    },
+    "composition": {
+      "option": "single-object",
+      "prompt": "one evocative object on a quiet surface with generous empty space",
+      "source": "random"
+    },
+    "surface": {
+      "option": "fine-film",
+      "prompt": "fine 35mm film grain and gentle halation",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "composition": "random",
+    "surface": "random"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a quiet repair shop interior at dawn: a wooden bench with a small brass key, a music box and a blank worn notebook in soft rain light. Evocative editorial photograph / painterly photorealism with one telling object or place, cinematic restrained light, shallow depth, believable texture, film grain, muted sophisticated palette, and a large quiet low-detail region for a calm open area. muted olive, tobacco brown and soft cream light one evocative object on a quiet surface with generous empty space fine 35mm film grain and gentle halation Do not depict a recognizable real person or a stock-photo setup; no text or signage. The image should suggest a story without illustrating plot mechanics; keep depth/contrast calm in the calm open area and avoid faces looking into the calm open area. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "stock-photo smile, corporate handshake, cluttered scene, busy background behind title, oversaturated Instagram look, plastic 3d, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_cover",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-cover",
+      "--prompt",
+      "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a quiet repair shop interior at dawn: a wooden bench with a small brass key, a music box and a blank worn notebook in soft rain light. Evocative editorial photograph / painterly photorealism with one telling object or place, cinematic restrained light, shallow depth, believable texture, film grain, muted sophisticated palette, and a large quiet low-detail region for a calm open area. muted olive, tobacco brown and soft cream light one evocative object on a quiet surface with generous empty space fine 35mm film grain and gentle halation Do not depict a recognizable real person or a stock-photo setup; no text or signage. The image should suggest a story without illustrating plot mechanics; keep depth/contrast calm in the calm open area and avoid faces looking into the calm open area. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+      "--negative",
+      "stock-photo smile, corporate handshake, cluttered scene, busy background behind title, oversaturated Instagram look, plastic 3d, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+      "--width",
+      "992",
+      "--height",
+      "1536",
+      "--seed",
+      "1091437689",
+      "--width-in",
+      "5.5",
+      "--height-in",
+      "8.5",
+      "--wait",
+      "--out",
+      "out/photographic-literary-cover-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-cover --prompt \"Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a quiet repair shop interior at dawn: a wooden bench with a small brass key, a music box and a blank worn notebook in soft rain light. Evocative editorial photograph / painterly photorealism with one telling object or place, cinematic restrained light, shallow depth, believable texture, film grain, muted sophisticated palette, and a large quiet low-detail region for a calm open area. muted olive, tobacco brown and soft cream light one evocative object on a quiet surface with generous empty space fine 35mm film grain and gentle halation Do not depict a recognizable real person or a stock-photo setup; no text or signage. The image should suggest a story without illustrating plot mechanics; keep depth/contrast calm in the calm open area and avoid faces looking into the calm open area. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.\" --negative \"stock-photo smile, corporate handshake, cluttered scene, busy background behind title, oversaturated Instagram look, plastic 3d, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography\" --width 992 --height 1536 --seed 1091437689 --width-in 5.5 --height-in 8.5 --wait --out out/photographic-literary-cover-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 992,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 5.5,
+      "height": 8.5
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "447240a87c60133acdf29eba9c8283abbe98b47be09e12a2874464b30dd75c1b",
+    "negative_sha256": "aef9defa351b7aa9c9117c5a8337a2794604a7d91577ea3a8ef4b48a7fda5f3f",
+    "seed": 1091437689,
+    "aesthetic_refs": [
+      "reference-seeds#reference-seeds-1950s-fortune-covers",
+      "poster-look-fusions#poster-look-fusions-sports-photographs",
+      "surfaces-materials-finishes#surfaces-materials-finishes-blurred-photo"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "title-contrast-on-art",
+    "no-lettering-in-art",
+    "no-recognizable-real-person"
+  ],
+  "evidence": [
+    "design-intelligence L12 reference-seeds#1950s-Fortune-covers",
+    "book-interiors 01/cover-title-is-art",
+    "design-intelligence L14 cover calm-zone"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately.",
+  "kind": "cover",
+  "group": "small-rooms",
+  "job_name": "small-rooms-cover-3-photographic-literary-cover",
+  "dest": "assets/covers/small-rooms/photographic-literary-cover.png",
+  "print_box_in": {
+    "width": 5.5,
+    "height": 8.5
+  },
+  "upscale_scale": 3
+}

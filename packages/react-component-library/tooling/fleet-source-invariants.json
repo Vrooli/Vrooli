@@ -1,0 +1,6 @@
+{
+  "schema": "rcl-fleet-source-invariants/v1",
+  "scope": "scenario UI source under scenarios/*/ui/src",
+  "rules": ["duplicate-source", "unreachable-route", "non-rcl-control"],
+  "exceptions": []
+}

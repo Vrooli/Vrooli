@@ -1,0 +1,213 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "label": "Median latency",
+        "tone": "neutral",
+        "trend": "4% faster than last week",
+        "unit": "ms",
+        "value": "120"
+      },
+      "expect": [
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.stat-card']",
+          "value": "neutral"
+        },
+        {
+          "kind": "text",
+          "value": "Median latency"
+        },
+        {
+          "kind": "text",
+          "value": "120"
+        },
+        {
+          "kind": "text",
+          "value": "ms"
+        },
+        {
+          "kind": "text",
+          "value": "4% faster than last week"
+        }
+      ],
+      "id": "default",
+      "name": "Neutral metric",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "label": "Median latency",
+        "tone": "success",
+        "trend": "4% faster than last week",
+        "unit": "ms",
+        "value": "120"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "success"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.stat-card']",
+          "value": "success"
+        },
+        {
+          "kind": "text",
+          "value": "120"
+        }
+      ],
+      "id": "tone-success",
+      "name": "Success tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Median latency",
+        "tone": "warning",
+        "trend": "4% faster than last week",
+        "unit": "ms",
+        "value": "120"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "warning"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.stat-card']",
+          "value": "warning"
+        },
+        {
+          "kind": "text",
+          "value": "120"
+        }
+      ],
+      "id": "tone-warning",
+      "name": "Warning tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Median latency",
+        "tone": "danger",
+        "trend": "4% faster than last week",
+        "unit": "ms",
+        "value": "120"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "danger"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.stat-card']",
+          "value": "danger"
+        },
+        {
+          "kind": "text",
+          "value": "120"
+        }
+      ],
+      "id": "tone-danger",
+      "name": "Danger tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Median latency",
+        "tone": "info",
+        "trend": "4% faster than last week",
+        "unit": "ms",
+        "value": "120"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "info"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.stat-card']",
+          "value": "info"
+        },
+        {
+          "kind": "text",
+          "value": "120"
+        }
+      ],
+      "id": "tone-info",
+      "name": "Info tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "",
+        "value": ""
+      },
+      "expect": [
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.stat-card']",
+          "value": "neutral"
+        }
+      ],
+      "id": "empty",
+      "name": "No label or value",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "label": "Median response latency across every workspace, scenario and deployment target that reports to the board",
+        "tone": "neutral",
+        "trend": "Median response latency across every workspace, scenario and deployment target that reports to the board",
+        "unit": "ms",
+        "value": "120"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Median response latency across every workspace"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.stat-card']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long label and trend wrap",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "StatCard"
+}

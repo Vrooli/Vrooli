@@ -1,0 +1,174 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "full-open",
+      "reason": "The full-size open drawer is now the default story, rendered from args alone instead of a hosted specimen.",
+      "replacedBy": "default"
+    },
+    {
+      "id": "compact-open",
+      "reason": "The compact drawer is the size-compact axis story, rendered from args alone instead of a hosted specimen.",
+      "replacedBy": "size-compact"
+    },
+    {
+      "id": "size",
+      "reason": "The old story listed sm, md and lg, which are not DrawerShell sizes; the real sizes are full and compact, covered by default and size-compact.",
+      "replacedBy": "size-compact"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Full-page drawer body content",
+        "closeAriaLabel": "Close drawer",
+        "open": true,
+        "size": "full",
+        "title": "Component details"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Component details",
+          "role": "dialog"
+        },
+        {
+          "kind": "text",
+          "value": "Full-page drawer body content"
+        },
+        {
+          "kind": "role",
+          "name": "Close drawer",
+          "role": "button"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Full drawer",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Compact panel content",
+        "closeAriaLabel": "Close drawer",
+        "open": true,
+        "size": "compact",
+        "title": "Appearance"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "compact"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Appearance",
+          "role": "dialog"
+        },
+        {
+          "kind": "text",
+          "value": "Compact panel content"
+        }
+      ],
+      "id": "size-compact",
+      "name": "Compact centered panel",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Body with supporting context",
+        "closeAriaLabel": "Close drawer",
+        "open": true,
+        "size": "full",
+        "title": "Edit prompt"
+      },
+      "composition": {
+        "specimen": {
+          "export": "WithHeaderExtra",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Updated just now"
+        },
+        {
+          "kind": "text",
+          "value": "Body with supporting context"
+        }
+      ],
+      "id": "with-header-content",
+      "name": "Extra header content",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "",
+        "closeAriaLabel": "Close drawer",
+        "open": true,
+        "size": "full",
+        "title": "Component details"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Component details",
+          "role": "dialog"
+        },
+        {
+          "kind": "role",
+          "name": "Close drawer",
+          "role": "button"
+        }
+      ],
+      "id": "empty",
+      "name": "Drawer without content",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Review and apply every pending workspace configuration change before publishing. Review and apply every pending workspace configuration change before publishing. Review and apply every pending workspace configuration change before publishing. Review and apply every pending workspace configuration change before publishing. Review and apply every pending workspace configuration change before publishing. Review and apply every pending workspace configuration change before publishing. Review and apply every pending workspace configuration change before publishing. Review and apply every pending workspace configuration change before publishing. Review and apply every pending workspace configuration change before publishing. Review and apply every pending workspace configuration change before publishing. Review and apply every pending workspace configuration change before publishing. Review and apply every pending workspace configuration change before publishing. release-2026-11-26-rollout-summary-0123456789abcdef0123456789abcdef",
+        "closeAriaLabel": "Close drawer",
+        "open": true,
+        "size": "full",
+        "title": "Review and apply every pending workspace configuration change before publishing"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Review and apply every pending workspace configuration change before publishing"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[role='dialog']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long title and content stay inside the drawer",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "DrawerShell"
+}

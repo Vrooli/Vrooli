@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-12-10T00:00:00Z",
+  "description": "Get the best practitioners' actual work onto disk (videos, whole accounts, pages, PDFs, book interiors, images, repos, podcasts, docs) through a fallback ladder, make it readable at the lowest cost that keeps the facts, and distill it into a corpus with stable ids that research, skills and producers apply. Use when output quality is the limit, when the operator names a source, or when a domain needs professional knowledge we do not have.",
+  "entry": "SKILL.md",
+  "icon": "download",
+  "id": "reference-intelligence",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "reference-intelligence",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "uvx",
+      "ffmpeg",
+      "python3"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "research",
+    "references",
+    "download",
+    "corpus",
+    "quality",
+    "web"
+  ],
+  "updatedAt": "2026-12-10T00:00:00Z"
+}

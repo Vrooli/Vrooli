@@ -1,0 +1,12 @@
+{
+  "id": "outreach-o2-medical-records-review-o2-001-v1",
+  "accountId": "__BOUND_ACCOUNT_ID__",
+  "content": {
+    "sender": "__APPROVED_SENDING_ADDRESS__",
+    "to": [
+      "patientrelations@haddonfielddental.com"
+    ],
+    "subject": "How does your office track records across systems?",
+    "textBody": "Hi __VERIFY_PUBLIC_CONTACT_NAME__ — I help small medical practices review how records move between intake, scheduling, notes and billing. I am not selling software; I am checking whether a short fixed-fee records-system review would be useful. When a chart or form needs to be found across systems at Haddonfield Dental, how often does someone have to re-enter it?\n\n__APPROVED_FOOTER_SENDER_IDENTITY_AND_OPT_OUT__"
+  }
+}

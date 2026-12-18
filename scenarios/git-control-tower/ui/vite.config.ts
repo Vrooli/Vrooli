@@ -1,31 +1,4 @@
-import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { scenarioViteConfig } from "../../../packages/react-component-library/tooling/scenario-vite-config.mjs";
 
-export default defineConfig({
-  base: "./", // Required for tunnel/proxy contexts
-  plugins: [react()],
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          mermaid: ["mermaid"],
-        },
-      },
-    },
-  },
-  test: {
-    globals: true,
-    environment: "jsdom",
-    coverage: {
-      provider: "v8",
-      reporter: ["json-summary", "json", "text"],
-      reportOnFailure: true,
-      thresholds: {
-        lines: 0,
-        functions: 0,
-        branches: 0,
-        statements: 0
-      }
-    }
-  }
-});
+export default scenarioViteConfig([react()], {build:{rollupOptions:{input:{workspace:"index.html",changesFixture:"experience-fixtures/changes.html",commitFixture:"experience-fixtures/commit.html",proposalReviewFixture:"experience-fixtures/proposal-review.html"}}},test:{setupFiles: ['./src/test-setup.ts'], environment: 'jsdom', coverage:{reportOnFailure: true, include: ['src/**/*.{ts,tsx}'], provider: 'v8', reporter:["json-summary","json","text"],exclude:["src/**/*.test.{ts,tsx}","src/**/*.spec.{ts,tsx}","src/**/*.d.ts","src/main.tsx","src/test-utils/**","src/test-setup.ts","src/consts/strings.generated.ts","src/i18n/locales/**","src/**/generated/**"]}},sourceLibraryPosition:1});

@@ -2,35 +2,42 @@ package collectors
 
 import (
 	"context"
-	"encoding/csv"
 	"errors"
-	"fmt"
-	"io"
-	"os/exec"
-	"strconv"
-	"strings"
+	"runtime"
 	"time"
 
-	"system-monitor-api/internal/models"
+	"github.com/vrooli/vrooli/internal/hostinventory"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
 )
 
-// GPUCollector gathers metrics from NVIDIA GPUs using nvidia-smi.
+// GPUCollector adapts shared host inventory GPU facts into system-monitor metrics.
 type GPUCollector struct {
 	BaseCollector
-	nvidiaSMIPath string
+	snapshots SnapshotProvider
 }
 
-// NewGPUCollector constructs a GPU collector. The collector is disabled automatically
-// when the nvidia-smi binary is not available.
+type liveGPUProvider struct{}
+
+func (liveGPUProvider) Snapshot(ctx context.Context) (hostinventory.Snapshot, error) {
+	if runtime.GOOS == "darwin" {
+		return hostinventory.SystemCollector().CollectDarwinTelemetry(ctx)
+	}
+	return hostinventory.SystemCollector().CollectNvidiaTelemetry(ctx)
+}
+
+// NewGPUCollector constructs a GPU collector. Non-Darwin hosts are disabled
+// when the shared host inventory reports no NVIDIA probe tool; macOS uses
+// native IOKit IOAccelerator counters instead.
 func NewGPUCollector() *GPUCollector {
 	collector := &GPUCollector{
 		BaseCollector: NewBaseCollector("gpu", 15*time.Second),
+		snapshots:     liveGPUProvider{},
 	}
 
-	if path, err := exec.LookPath("nvidia-smi"); err == nil {
-		collector.nvidiaSMIPath = path
-	} else {
-		collector.SetEnabled(false)
+	if runtime.GOOS != "darwin" {
+		if _, err := hostinventory.SystemCollector().Commands.LookPath("nvidia-smi"); err != nil {
+			collector.SetEnabled(false)
+		}
 	}
 
 	return collector
@@ -41,25 +48,98 @@ func NewGPUCollector() *GPUCollector {
 // surface the absence without relying on mock data.
 func (c *GPUCollector) Collect(ctx context.Context) (*MetricData, error) {
 	if !c.IsEnabled() {
-		return nil, fmt.Errorf("gpu collector disabled")
+		return unsupportedMetricData(c.GetName(), "gpu"), nil
 	}
 
-	devices, summary, driverVersion, primaryModel, warnings, err := c.queryGPUMetrics(ctx)
+	snapshot, err := c.snapshots.Snapshot(ctx)
 	if err != nil {
+		if errors.Is(err, ErrStaleHostSnapshot) {
+			observedAt := snapshot.FieldProvenance["gpus"].ObservedAt
+			values := map[string]interface{}{
+				"status":                       "stale",
+				"reason":                       "GPU inventory refresh failed; showing its last observation time",
+				"total_usage_percent_status":   "stale",
+				"total_usage_percent_reason":   "cached GPU inventory could not be refreshed",
+				"average_temperature_c_status": "stale",
+				"average_temperature_c_reason": "cached GPU inventory could not be refreshed",
+				"used_memory_mb_status":        "stale",
+				"used_memory_mb_reason":        "cached GPU inventory could not be refreshed",
+				"total_memory_mb_status":       "stale",
+				"total_memory_mb_reason":       "cached GPU inventory could not be refreshed",
+				"processes_status":             "stale",
+				"processes_reason":             "cached GPU process inventory could not be refreshed",
+				"processes_provenance":         "hostinventory/nvidia_gpu_processes",
+			}
+			if !observedAt.IsZero() {
+				values["total_usage_percent_observed_at"] = observedAt
+				values["average_temperature_c_observed_at"] = observedAt
+				values["used_memory_mb_observed_at"] = observedAt
+				values["total_memory_mb_observed_at"] = observedAt
+			}
+			if processObservedAt := snapshot.FieldProvenance["gpu_processes"].ObservedAt; !processObservedAt.IsZero() {
+				values["processes_observed_at"] = processObservedAt.UTC().Format(time.RFC3339Nano)
+			}
+			return &MetricData{CollectorName: c.GetName(), Timestamp: observedAt, Type: "gpu", Values: values, Tags: map[string]string{"source": "hostinventory/nvidia_gpu"}}, nil
+		}
 		return nil, err
 	}
+	devices, summary, driverVersion, primaryModel := adaptGPUInventory(snapshot)
+	if summary.DeviceCount == 0 {
+		data := unsupportedMetricData(c.GetName(), "gpu")
+		data.Values["reason"] = "native device identity does not provide GPU utilization or dedicated memory telemetry"
+		return data, nil
+	}
+	warnings := append([]string{}, snapshot.Warnings...)
+	if snapshot.ProbeStatuses["nvidia_gpu"] == "not_present" {
+		warnings = append(warnings, "nvidia-smi binary not found")
+	}
 
+	utilizationStatus, utilizationReason := gpuAggregateStatus(snapshot.GPUs, func(g hostinventory.GPU) string { return g.UtilizationStatus }, false)
+	usedStatus, usedReason := gpuAggregateStatus(snapshot.GPUs, func(g hostinventory.GPU) string { return g.VRAMUsedStatus }, true)
+	totalStatus, totalReason := gpuAggregateStatus(snapshot.GPUs, func(g hostinventory.GPU) string { return g.VRAMTotalStatus }, true)
+	temperatureStatus, temperatureReason := gpuTemperatureAggregateStatus(snapshot.GPUs)
 	values := map[string]interface{}{
-		"devices":               devices,
-		"summary":               summary,
-		"driver_version":        driverVersion,
-		"primary_model":         primaryModel,
-		"total_usage_percent":   summary.AverageUtilizationPercent,
-		"device_count":          summary.DeviceCount,
-		"average_usage_percent": summary.AverageUtilizationPercent,
-		"total_memory_mb":       summary.TotalMemoryMB,
-		"used_memory_mb":        summary.UsedMemoryMB,
-		"average_temperature_c": summary.AverageTemperatureC,
+		"devices":                      devices,
+		"summary":                      summary,
+		"driver_version":               driverVersion,
+		"primary_model":                primaryModel,
+		"total_usage_percent":          summary.AverageUtilizationPercent,
+		"device_count":                 summary.DeviceCount,
+		"average_usage_percent":        summary.AverageUtilizationPercent,
+		"total_memory_mb":              summary.TotalMemoryMB,
+		"used_memory_mb":               summary.UsedMemoryMB,
+		"average_temperature_c":        summary.AverageTemperatureC,
+		"total_usage_percent_status":   utilizationStatus,
+		"used_memory_mb_status":        usedStatus,
+		"total_memory_mb_status":       totalStatus,
+		"average_temperature_c_status": temperatureStatus,
+	}
+	if utilizationReason != "" {
+		values["total_usage_percent_reason"] = utilizationReason
+	}
+	if usedReason != "" {
+		values["used_memory_mb_reason"] = usedReason
+	}
+	if totalReason != "" {
+		values["total_memory_mb_reason"] = totalReason
+	}
+	if temperatureReason != "" {
+		values["average_temperature_c_reason"] = temperatureReason
+	}
+	observedAt := snapshot.FieldProvenance["gpus"].ObservedAt
+	if !observedAt.IsZero() {
+		values["total_usage_percent_observed_at"] = observedAt
+		values["average_temperature_c_observed_at"] = observedAt
+		values["used_memory_mb_observed_at"] = observedAt
+		values["total_memory_mb_observed_at"] = observedAt
+	}
+	// Zero per-process VRAM proves absence only when this inventory probe
+	// completed successfully. Carry its provenance into the persisted metric.
+	values["processes_status"] = snapshot.ProbeStatuses["nvidia_gpu_processes"]
+	values["processes_provenance"] = "hostinventory/nvidia_gpu_processes"
+	values["processes_count"] = len(snapshot.GPUProcesses)
+	if observed, ok := snapshot.FieldProvenance["gpu_processes"]; ok {
+		values["processes_observed_at"] = observed.ObservedAt.UTC().Format(time.RFC3339Nano)
 	}
 	if len(warnings) > 0 {
 		values["warnings"] = warnings
@@ -67,226 +147,130 @@ func (c *GPUCollector) Collect(ctx context.Context) (*MetricData, error) {
 
 	return &MetricData{
 		CollectorName: c.GetName(),
-		Timestamp:     time.Now(),
+		Timestamp:     observedAt,
 		Type:          "gpu",
 		Values:        values,
 	}, nil
 }
 
-func (c *GPUCollector) queryGPUMetrics(ctx context.Context) ([]models.GPUDeviceMetrics, models.GPUSummary, string, string, []string, error) {
-	var warnings []string
-	if c.nvidiaSMIPath == "" {
-		return nil, models.GPUSummary{}, "", "", append(warnings, "nvidia-smi binary not found"), nil
-	}
-
-	queryArgs := []string{
-		"--query-gpu=index,name,uuid,driver_version,utilization.gpu,utilization.memory,memory.total,memory.used,temperature.gpu,fan.speed,power.draw,power.limit,clocks.sm,clocks.mem",
-		"--format=csv,noheader,nounits",
-	}
-	cmd := exec.CommandContext(ctx, c.nvidiaSMIPath, queryArgs...)
-	output, err := cmd.Output()
-	if err != nil {
-		// Handle no-device scenarios gracefully
-		if exitErr := (*exec.ExitError)(nil); errors.As(err, &exitErr) {
-			stderr := strings.TrimSpace(string(exitErr.Stderr))
-			if strings.Contains(stderr, "No devices were found") || strings.Contains(string(output), "No devices were found") {
-				warnings = append(warnings, "nvidia-smi reported no GPU devices")
-				return []models.GPUDeviceMetrics{}, models.GPUSummary{DeviceCount: 0}, "", "", warnings, nil
-			}
-		}
-		return nil, models.GPUSummary{}, "", "", warnings, fmt.Errorf("gpu query failed: %w", err)
-	}
-
-	reader := csv.NewReader(strings.NewReader(string(output)))
-	reader.TrimLeadingSpace = true
-
+func adaptGPUInventory(snapshot hostinventory.Snapshot) ([]models.GPUDeviceMetrics, models.GPUSummary, string, string) {
 	var devices []models.GPUDeviceMetrics
 	var summary models.GPUSummary
-	var tempSamples int
 	var driverVersion string
 	var primaryModel string
+	var tempSamples, utilizationSamples, memorySamples int
 
-	for {
-		record, readErr := reader.Read()
-		if errors.Is(readErr, io.EOF) {
-			break
-		}
-		if readErr != nil {
-			return nil, models.GPUSummary{}, "", "", warnings, fmt.Errorf("failed parsing gpu metrics: %w", readErr)
-		}
-		if len(record) < 14 {
-			warnings = append(warnings, fmt.Sprintf("unexpected gpu record length: %d", len(record)))
+	processesByUUID := map[string][]models.GPUProcessInfo{}
+	for _, process := range snapshot.GPUProcesses {
+		processesByUUID[process.GPUUUID] = append(processesByUUID[process.GPUUUID], models.GPUProcessInfo{
+			PID:          process.PID,
+			ProcessName:  process.ProcessName,
+			MemoryUsedMB: float64(process.UsedBytes) / 1024 / 1024,
+		})
+	}
+
+	for _, gpu := range snapshot.GPUs {
+		if gpu.Source == hostinventory.SourceNativeDevice || gpu.Source == hostinventory.SourceDarwinUnifiedMemory || gpu.Source == hostinventory.SourceSystemProfiler || gpu.Source == hostinventory.SourceWMIC {
 			continue
 		}
-
-		device, devWarnings := parseGPUDeviceRecord(record)
-		if device == nil {
-			warnings = append(warnings, devWarnings...)
-			continue
+		summary.DeviceCount++
+		device := models.GPUDeviceMetrics{
+			Index:             gpu.Index,
+			UUID:              gpu.UUID,
+			Name:              gpu.Name,
+			Utilization:       gpu.UtilizationPercent,
+			MemoryUtilization: gpu.MemoryUtilizationPercent,
+			MemoryUsedMB:      float64(gpu.DedicatedVRAMUsedBytes()) / 1024 / 1024,
+			MemoryTotalMB:     float64(gpu.DedicatedVRAMBytes()) / 1024 / 1024,
+			TemperatureC:      gpu.TemperatureC,
+			FanSpeedPercent:   gpu.FanSpeedPercent,
+			PowerDrawW:        gpu.PowerDrawW,
+			PowerLimitW:       gpu.PowerLimitW,
+			SMClockMHz:        gpu.SMClockMHz,
+			MemoryClockMHz:    gpu.MemoryClockMHz,
+			Processes:         processesByUUID[gpu.UUID],
 		}
-		warnings = append(warnings, devWarnings...)
-
 		if driverVersion == "" {
-			driverVersion = strings.TrimSpace(record[3])
+			driverVersion = gpu.DriverVersion
 		}
 		if primaryModel == "" {
-			primaryModel = device.Name
+			primaryModel = gpu.Name
 		}
 
-		devices = append(devices, *device)
-		summary.DeviceCount++
-		summary.TotalUtilizationPercent += device.Utilization
-		summary.TotalMemoryMB += device.MemoryTotalMB
-		summary.UsedMemoryMB += device.MemoryUsedMB
-		if device.TemperatureC != nil {
+		if gpu.UtilizationStatus == "measured" {
+			summary.TotalUtilizationPercent += device.Utilization
+			utilizationSamples++
+		}
+		if gpu.VRAMTotalStatus == "measured" && gpu.VRAMUsedStatus == "measured" {
+			summary.TotalMemoryMB += device.MemoryTotalMB
+			summary.UsedMemoryMB += device.MemoryUsedMB
+			memorySamples++
+		}
+		if gpu.TemperatureStatus == "measured" && device.TemperatureC != nil {
 			summary.AverageTemperatureC += *device.TemperatureC
 			tempSamples++
 		}
-	}
-
-	if summary.DeviceCount > 0 {
-		summary.AverageUtilizationPercent = summary.TotalUtilizationPercent / float64(summary.DeviceCount)
-		if tempSamples > 0 {
-			summary.AverageTemperatureC = summary.AverageTemperatureC / float64(tempSamples)
-		}
-	} else {
-		summary.AverageTemperatureC = 0
-	}
-
-	// Attach process information per GPU
-	processesByUUID, procWarnings := c.queryGPUProcesses(ctx)
-	warnings = append(warnings, procWarnings...)
-	for idx := range devices {
-		if processes, exists := processesByUUID[devices[idx].UUID]; exists {
-			devices[idx].Processes = processes
+		utilMeasured := gpu.UtilizationStatus == "measured"
+		memoryMeasured := gpu.MemoryUtilizationStatus == "measured" && gpu.VRAMTotalStatus == "measured" && gpu.VRAMUsedStatus == "measured"
+		if utilMeasured || memoryMeasured {
+			devices = append(devices, device)
 		}
 	}
 
-	return devices, summary, driverVersion, primaryModel, warnings, nil
+	if utilizationSamples > 0 {
+		summary.AverageUtilizationPercent = summary.TotalUtilizationPercent / float64(utilizationSamples)
+	}
+	if tempSamples > 0 {
+		summary.AverageTemperatureC = summary.AverageTemperatureC / float64(tempSamples)
+	}
+	if memorySamples != summary.DeviceCount {
+		summary.TotalMemoryMB, summary.UsedMemoryMB = 0, 0
+	}
+
+	return devices, summary, driverVersion, primaryModel
 }
 
-func (c *GPUCollector) queryGPUProcesses(ctx context.Context) (map[string][]models.GPUProcessInfo, []string) {
-	if c.nvidiaSMIPath == "" {
-		return map[string][]models.GPUProcessInfo{}, []string{"nvidia-smi binary not found for process query"}
-	}
+func gpuTelemetrySource(g hostinventory.GPU) bool {
+	return g.Source != hostinventory.SourceNativeDevice && g.Source != hostinventory.SourceDarwinUnifiedMemory && g.Source != hostinventory.SourceSystemProfiler && g.Source != hostinventory.SourceWMIC
+}
 
-	cmd := exec.CommandContext(ctx, c.nvidiaSMIPath, "--query-compute-apps=pid,process_name,used_memory,gpu_uuid", "--format=csv,noheader,nounits")
-	output, err := cmd.Output()
-	if err != nil {
-		// When there are no running processes, nvidia-smi returns a zero exit status with a message on stdout.
-		if exitErr := (*exec.ExitError)(nil); errors.As(err, &exitErr) {
-			stderr := strings.TrimSpace(string(exitErr.Stderr))
-			if stderr == "" && strings.Contains(string(output), "No running processes found") {
-				return map[string][]models.GPUProcessInfo{}, nil
-			}
-		}
-		return map[string][]models.GPUProcessInfo{}, []string{fmt.Sprintf("gpu process query failed: %v", err)}
-	}
-
-	trimmed := strings.TrimSpace(string(output))
-	if trimmed == "" || strings.Contains(trimmed, "No running processes found") {
-		return map[string][]models.GPUProcessInfo{}, nil
-	}
-
-	reader := csv.NewReader(strings.NewReader(trimmed))
-	reader.TrimLeadingSpace = true
-
-	processes := make(map[string][]models.GPUProcessInfo)
-	for {
-		record, readErr := reader.Read()
-		if errors.Is(readErr, io.EOF) {
-			break
-		}
-		if readErr != nil {
-			return processes, []string{fmt.Sprintf("failed parsing gpu process record: %v", readErr)}
-		}
-		if len(record) < 4 {
+func gpuAggregateStatus(gpus []hostinventory.GPU, state func(hostinventory.GPU) string, requireAll bool) (string, string) {
+	seen, measured, failed, unsupported := 0, 0, 0, 0
+	for _, gpu := range gpus {
+		if !gpuTelemetrySource(gpu) {
 			continue
 		}
-
-		pid, _ := strconv.Atoi(strings.TrimSpace(record[0]))
-		name := strings.TrimSpace(record[1])
-		memMB, _ := strconv.ParseFloat(strings.TrimSpace(record[2]), 64)
-		uuid := strings.TrimSpace(record[3])
-
-		if uuid == "" {
-			continue
+		seen++
+		switch state(gpu) {
+		case "measured":
+			measured++
+		case "failed":
+			failed++
+		default:
+			unsupported++
 		}
-
-		proc := models.GPUProcessInfo{
-			PID:          pid,
-			ProcessName:  name,
-			MemoryUsedMB: memMB,
+	}
+	if seen == 0 {
+		return "unsupported", "GPU telemetry is unavailable from this inventory source"
+	}
+	if requireAll && measured != seen {
+		if failed > 0 {
+			return "failed", "one or more GPU measurements were invalid"
 		}
-		processes[uuid] = append(processes[uuid], proc)
+		return "unsupported", "not every GPU supports this measurement"
 	}
-
-	return processes, nil
+	if measured > 0 {
+		if measured != seen {
+			return "measured", "average includes only devices with valid utilization telemetry"
+		}
+		return "measured", ""
+	}
+	if failed > 0 {
+		return "failed", "GPU measurement was invalid"
+	}
+	return "unsupported", "GPU measurement is not supported by this device"
 }
 
-func parseGPUDeviceRecord(record []string) (*models.GPUDeviceMetrics, []string) {
-	var warnings []string
-
-	trim := func(input string) string { return strings.TrimSpace(input) }
-
-	index, err := strconv.Atoi(trim(record[0]))
-	if err != nil {
-		warnings = append(warnings, fmt.Sprintf("invalid gpu index: %v", err))
-		return nil, warnings
-	}
-
-	name := trim(record[1])
-	uuid := trim(record[2])
-
-	utilization := parseFloat(trim(record[4]))
-	memoryUtil := parseFloat(trim(record[5]))
-	memoryTotal := parseFloat(trim(record[6]))
-	memoryUsed := parseFloat(trim(record[7]))
-
-	temperature := parseOptionalFloat(trim(record[8]))
-	fanSpeed := parseOptionalFloat(trim(record[9]))
-	powerDraw := parseOptionalFloat(trim(record[10]))
-	powerLimit := parseOptionalFloat(trim(record[11]))
-	smClock := parseOptionalFloat(trim(record[12]))
-	memoryClock := parseOptionalFloat(trim(record[13]))
-
-	device := &models.GPUDeviceMetrics{
-		Index:             index,
-		UUID:              uuid,
-		Name:              name,
-		Utilization:       utilization,
-		MemoryUtilization: memoryUtil,
-		MemoryUsedMB:      memoryUsed,
-		MemoryTotalMB:     memoryTotal,
-		TemperatureC:      temperature,
-		FanSpeedPercent:   fanSpeed,
-		PowerDrawW:        powerDraw,
-		PowerLimitW:       powerLimit,
-		SMClockMHz:        smClock,
-		MemoryClockMHz:    memoryClock,
-	}
-
-	return device, warnings
-}
-
-func parseFloat(value string) float64 {
-	if value == "" || strings.EqualFold(value, "N/A") {
-		return 0
-	}
-	v, err := strconv.ParseFloat(value, 64)
-	if err != nil {
-		return 0
-	}
-	return v
-}
-
-func parseOptionalFloat(value string) *float64 {
-	if value == "" || strings.EqualFold(value, "N/A") {
-		return nil
-	}
-	v, err := strconv.ParseFloat(value, 64)
-	if err != nil {
-		return nil
-	}
-	return &v
+func gpuTemperatureAggregateStatus(gpus []hostinventory.GPU) (string, string) {
+	return gpuAggregateStatus(gpus, func(g hostinventory.GPU) string { return g.TemperatureStatus }, false)
 }

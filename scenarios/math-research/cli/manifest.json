@@ -1,0 +1,270 @@
+{
+  "$schema": "../../../.vrooli/schemas/cli-manifest.schema.json",
+  "name": "math-research",
+  "description": "Register formal targets, check Lean proof terms, and resume research attempts.",
+  "groups": [
+    {
+      "name": "problem",
+      "description": "Immutable sources and formal targets.",
+      "commands": [
+        {
+          "name": "register",
+          "description": "Register a published statement and its exact Lean formalization.",
+          "positionals": [{"name": "id", "required": true}],
+          "flags": [
+            {"name": "source-url", "required": true, "description": "URL of the published statement"},
+            {"name": "statement", "required": true, "description": "File containing the exact published statement"},
+            {"name": "target", "required": true, "description": "Lean file containing the formal proposition"}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "RegisterProblem"},
+          "governance": {"effect": "write", "run_eligible": false},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "get",
+          "description": "Read a registered problem with its exact inputs.",
+          "positionals": [{"name": "id", "required": true}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "GetProblem"},
+          "governance": {"effect": "read", "run_eligible": true},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "review",
+          "description": "Record the reviewer's attestation for the exact statement and Lean target.",
+          "positionals": [{"name": "problem-id", "required": true}],
+          "flags": [
+            {"name": "statement-sha256", "required": true, "description": "Registered statement SHA-256"},
+            {"name": "target-sha256", "required": true, "description": "Registered Lean target SHA-256"},
+            {"name": "reviewer", "required": true, "description": "Reviewer who checked statement correspondence"},
+            {"name": "notes", "required": true, "description": "File containing the review findings and conventions"},
+            {"name": "snapshot", "description": "Catalog snapshot ID that the review uses"}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "RecordStatementReview"},
+          "governance": {"effect": "write", "run_eligible": false},
+          "architecture": {"primitive": "proto_mutation"}
+        }
+      ]
+    },
+    {
+      "name": "catalog",
+      "description": "Read and snapshot public research problem records.",
+      "commands": [
+        {
+          "name": "preview",
+          "description": "Read a public catalog record, compute its digest, and search Palomar and GitHub for candidate results.",
+          "positionals": [{"name": "catalog", "required": true}, {"name": "external-id", "required": true}],
+          "flags": [
+            {"name": "definition", "repeatable": true, "description": "Additional Written on the Wall II definition ID", "bind": {"field": "additional_definition_ids"}},
+            {"name": "priority-query", "repeatable": true, "description": "Public Palomar search phrase or an exact GitHub file or pull request lead", "bind": {"field": "additional_priority_queries"}},
+            {"name": "skip-priority", "bool": true, "description": "Read publisher metadata without running Palomar and GitHub checks"}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "PreviewCatalogEntry"},
+          "governance": {"effect": "read", "run_eligible": true},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "import",
+          "description": "Persist an immutable snapshot after confirming the preview digest.",
+          "positionals": [{"name": "catalog", "required": true}, {"name": "external-id", "required": true}],
+          "flags": [
+            {"name": "definition", "repeatable": true, "description": "Additional definition ID used in the preview", "bind": {"field": "additional_definition_ids"}},
+            {"name": "sha256", "required": true, "description": "SHA-256 from the catalog preview", "bind": {"field": "expected_sha256"}}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "ImportCatalogEntry"},
+          "governance": {"effect": "write", "run_eligible": true},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "get",
+          "description": "Read a saved catalog snapshot without contacting its publisher.",
+          "positionals": [{"name": "snapshot-id", "required": true}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "GetCatalogSnapshot"},
+          "governance": {"effect": "read", "run_eligible": true},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "search-priority",
+          "description": "Search Palomar and GitHub using a saved public catalog snapshot and explicit public leads.",
+          "positionals": [{"name": "snapshot-id", "required": true}],
+          "flags": [{"name": "public-query", "repeatable": true, "description": "Public phrase or an exact GitHub file or pull request lead", "bind": {"field": "public_queries"}}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "SearchCatalogPriority"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:external"]},
+          "architecture": {"primitive": "proto_list"}
+        }
+      ]
+    },
+    {
+      "name": "claim",
+      "description": "Record exact reviewed catalog subproblems, replay evidence, and draft reviews.",
+      "commands": [
+        {
+          "name": "record",
+          "description": "Record a versioned research target and dated prior-work observations.",
+          "flags": [{"name": "input", "required": true, "description": "JSON file containing ReviewedClaimInput"}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "RecordReviewedClaim"},
+          "governance": {"effect": "write", "run_eligible": true},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "get",
+          "description": "Read a saved reviewed claim and its recorded replays.",
+          "positionals": [{"name": "claim-id", "required": true}],
+          "flags": [{"name": "after", "description": "Replay cursor from the previous result page", "bind": {"field": "after_replay_id"}}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "GetReviewedClaim"},
+          "governance": {"effect": "read", "run_eligible": true},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "list",
+          "description": "List reviewed claims for a saved catalog snapshot.",
+          "positionals": [{"name": "snapshot-id", "required": true}],
+          "flags": [{"name": "after", "description": "Claim cursor from the previous result page", "bind": {"field": "after_claim_id"}}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "ListReviewedClaims"},
+          "governance": {"effect": "read", "run_eligible": true},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "record-replay",
+          "description": "Attach a bounded replay observation and artifact hashes to a reviewed claim.",
+          "flags": [{"name": "input", "required": true, "description": "JSON file containing ResearchReplayInput"}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "RecordResearchReplay"},
+          "governance": {"effect": "write", "run_eligible": false},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "record-peer-review",
+          "description": "Record a peer review of an exact research target and draft revision.",
+          "flags": [{"name": "input", "required": true, "description": "JSON file containing PeerReviewInput"}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "RecordPeerReview"},
+          "governance": {"effect": "write", "run_eligible": true},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "peer-reviews",
+          "description": "Read peer review history or the disposition of an exact target and draft revision.",
+          "positionals": [{"name": "claim-id", "required": true}],
+          "flags": [
+            {"name": "target-sha256", "description": "Target digest, paired with the draft digest"},
+            {"name": "draft-sha256", "description": "Draft digest, paired with the target digest"},
+            {"name": "after", "description": "Review cursor from the previous result page", "bind": {"field": "after_review_id"}}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "GetPeerReviews"},
+          "governance": {"effect": "read", "run_eligible": true},
+          "architecture": {"primitive": "proto_list"}
+        }
+      ]
+    },
+    {
+      "name": "proof",
+      "description": "Lean proof checking and receipt replay.",
+      "commands": [
+        {
+          "name": "check",
+          "description": "Check a Lean proof term against the registered proposition and record the verdict.",
+          "positionals": [{"name": "problem-id", "required": true}],
+          "flags": [{"name": "proof", "required": true, "description": "File containing the Lean proof term"}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "CheckProof"},
+          "governance": {"effect": "write", "run_eligible": true},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "replay",
+          "description": "Repeat a recorded check against the same target and compare the evidence.",
+          "positionals": [{"name": "problem-id", "required": true}, {"name": "receipt-id", "required": true}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "ReplayProof"},
+          "governance": {"effect": "read", "run_eligible": true},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "export",
+          "description": "Write a portable ZIP from a verified receipt and recorded statement review.",
+          "positionals": [{"name": "problem-id", "required": true}, {"name": "receipt-id", "required": true}],
+          "flags": [
+            {"name": "output", "required": true, "description": "New ZIP file to write"},
+            {"name": "review-note", "description": "Optional context to include in the ZIP manifest"}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "ExportProof"},
+          "governance": {"effect": "write", "run_eligible": false},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "replay-export",
+          "description": "Recheck a portable proof ZIP against its receipt and checker pins.",
+          "flags": [
+            {"name": "bundle", "required": true, "description": "Portable proof ZIP to replay"},
+            {"name": "sha256", "description": "Expected SHA-256 of the complete ZIP"}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "ReplayExport"},
+          "governance": {"effect": "read", "run_eligible": true},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "status",
+          "description": "Read the local proof verdict, statement review, and recorded external evidence.",
+          "positionals": [{"name": "problem-id", "required": true}, {"name": "receipt-id", "required": true}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "GetProofStatus"},
+          "governance": {"effect": "read", "run_eligible": true},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "record-provenance",
+          "description": "Record evidence of a submission or upstream acceptance for a verified proof.",
+          "positionals": [{"name": "problem-id", "required": true}, {"name": "receipt-id", "required": true}],
+          "flags": [
+            {"name": "destination", "required": true, "description": "Name or URL of the external destination"},
+            {"name": "state", "required": true, "description": "submitted or upstream-accepted"},
+            {"name": "evidence", "required": true, "description": "ID or URL of evidence for the external action"}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "RecordProofProvenance"},
+          "governance": {"effect": "write", "run_eligible": true},
+          "architecture": {"primitive": "proto_mutation"}
+        }
+      ]
+    },
+    {
+      "name": "attempt",
+      "description": "Durable execution context and checkpoints.",
+      "commands": [
+        {
+          "name": "prepare",
+          "description": "Prepare an attempt with a pinned problem and optional finished checkpoint.",
+          "positionals": [{"name": "problem-id", "required": true}, {"name": "attempt-id", "required": true}],
+          "flags": [{"name": "resume-from", "description": "Finished attempt ID whose checkpoint to load"}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "PrepareAttempt"},
+          "governance": {"effect": "write", "run_eligible": true},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "get",
+          "description": "Read a pending attempt or its immutable result.",
+          "positionals": [{"name": "problem-id", "required": true}, {"name": "attempt-id", "required": true}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "GetAttempt"},
+          "governance": {"effect": "read", "run_eligible": true},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "finish",
+          "description": "Record a checkpoint and verify any submitted proof term.",
+          "positionals": [{"name": "problem-id", "required": true}, {"name": "attempt-id", "required": true}],
+          "flags": [
+            {"name": "execution-id", "required": true, "description": "Execution ID that produced the checkpoint"},
+            {"name": "checkpoint", "required": true, "description": "File containing the checkpoint"},
+            {"name": "proof", "description": "File containing the submitted Lean proof term"}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "FinishAttempt"},
+          "governance": {"effect": "write", "run_eligible": true},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "prover-handoff",
+          "description": "Recover and retain one terminal prover's exact proof, checkpoint and accounting.",
+          "positionals": [{"name": "problem-id", "required": true}, {"name": "attempt-id", "required": true}],
+          "flags": [{"name": "execution-id", "required": true, "description": "Agent Manager execution ID for this attempt"}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "RecoverProverHandoff"},
+          "governance": {"effect": "write", "run_eligible": true},
+          "architecture": {"primitive": "proto_mutation"}
+        }
+      ]
+    }
+  ]
+}

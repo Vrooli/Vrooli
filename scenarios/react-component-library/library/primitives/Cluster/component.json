@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "primitive",
+  "catalogId": "primitives.cluster",
+  "deprecatedVersions": [
+    "1.0.0"
+  ],
+  "description": "The wrapping group primitive for tags, actions, metadata, and controls whose items must keep useful spacing at any available width.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "Cluster",
+  "draft": "1.0.3-draft.1",
+  "evictedVersions": [
+    "1.0.0",
+    "1.0.1"
+  ],
+  "latest": "1.0.2",
+  "libraryId": "react-component-library:Cluster",
+  "tags": []
+}

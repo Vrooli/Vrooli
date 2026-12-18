@@ -11,11 +11,13 @@ import (
 	"strings"
 	"time"
 
-	"knowledge-observatory/internal/docschema"
+	"knowledge-observatory/internal/docvalidation"
 	"knowledge-observatory/internal/services/dochealth"
 )
 
 const docHealingSkillID = "documentation-health"
+
+const jobStateWriteTimeout = 5 * time.Second
 
 // JobStore persists healing job state.
 type JobStore interface {
@@ -133,7 +135,11 @@ func (s *Service) StartHealing(ctx context.Context, req HealRequest) (*HealJob, 
 	}
 
 	timeout := time.Duration(req.TimeoutSeconds) * time.Second
-	go s.trackRun(jobID, runID, req, &healthBefore, timeout)
+	// Healing jobs and Agent Manager runs are persisted beyond this HTTP
+	// request. Preserve request values but detach its cancellation; the
+	// normalized timeout bounds this monitor. GetJob reconciles persisted runs
+	// if this process exits before the monitor finishes.
+	go s.trackRun(ctx, jobID, runID, req, &healthBefore, timeout)
 
 	return &HealJob{
 		JobID:        jobID,
@@ -241,8 +247,8 @@ func (s *Service) RejectJob(ctx context.Context, jobID, actor, reason string) (*
 	return s.GetJob(ctx, jobID)
 }
 
-func (s *Service) trackRun(jobID, runID string, req HealRequest, healthBefore *float64, timeout time.Duration) {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+func (s *Service) trackRun(parent context.Context, jobID, runID string, req HealRequest, healthBefore *float64, timeout time.Duration) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), timeout)
 	defer cancel()
 
 	ticker := time.NewTicker(s.pollInterval)
@@ -254,16 +260,18 @@ func (s *Service) trackRun(jobID, runID string, req HealRequest, healthBefore *f
 	for {
 		select {
 		case <-ctx.Done():
-			_ = s.store.FailJob(context.Background(), jobID, "healing job timed out", s.now())
+			cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), jobStateWriteTimeout)
+			_ = s.store.FailJob(cleanupCtx, jobID, "healing job timed out", s.now())
+			cleanupCancel()
 			return
 		case <-ticker.C:
 			run, err := s.agent.GetRun(ctx, runID)
 			if err != nil {
-				lastProgress = s.updateProgress(jobID, lastProgress, "Awaiting agent status...")
+				lastProgress = s.updateProgress(ctx, jobID, lastProgress, "Awaiting agent status...")
 				continue
 			}
 			if run == nil {
-				_ = s.store.FailJob(context.Background(), jobID, "agent run not found", s.now())
+				_ = s.store.FailJob(ctx, jobID, "agent run not found", s.now())
 				return
 			}
 
@@ -272,13 +280,13 @@ func (s *Service) trackRun(jobID, runID string, req HealRequest, healthBefore *f
 				lastSeq = seq
 			}
 			if progress != "" && progress != lastProgress {
-				lastProgress = s.updateProgress(jobID, lastProgress, progress)
+				lastProgress = s.updateProgress(ctx, jobID, lastProgress, progress)
 			}
 
 			switch run.Status {
 			case RunStatusComplete:
 				if err := s.finalizeRun(ctx, jobID, runID, req, healthBefore, run.Summary); err != nil {
-					_ = s.store.FailJob(context.Background(), jobID, err.Error(), s.now())
+					_ = s.store.FailJob(ctx, jobID, err.Error(), s.now())
 				}
 				return
 			case RunStatusFailed, RunStatusCancelled:
@@ -286,7 +294,7 @@ func (s *Service) trackRun(jobID, runID string, req HealRequest, healthBefore *f
 				if message == "" {
 					message = fmt.Sprintf("agent run %s", run.Status)
 				}
-				_ = s.store.FailJob(context.Background(), jobID, message, s.now())
+				_ = s.store.FailJob(ctx, jobID, message, s.now())
 				return
 			}
 		}
@@ -349,9 +357,6 @@ func (s *Service) finalizeRun(ctx context.Context, jobID, runID string, req Heal
 }
 
 func (s *Service) spawnAgent(ctx context.Context, jobID string, req HealRequest, prompt, scopePath, projectRoot string) (string, error) {
-	if err := s.agent.EnsureProfile(ctx); err != nil {
-		return "", err
-	}
 	title := fmt.Sprintf("Documentation healing: %s", req.ScenarioName)
 	runReq := AgentRunRequest{
 		Title:       title,
@@ -383,11 +388,11 @@ func (s *Service) readProgress(ctx context.Context, runID string, afterSequence 
 	return progress, lastSeq
 }
 
-func (s *Service) updateProgress(jobID, prev, progress string) string {
+func (s *Service) updateProgress(ctx context.Context, jobID, prev, progress string) string {
 	if strings.TrimSpace(progress) == "" || progress == prev {
 		return prev
 	}
-	_ = s.store.UpdateProgress(context.Background(), jobID, progress)
+	_ = s.store.UpdateProgress(ctx, jobID, progress)
 	return progress
 }
 
@@ -471,7 +476,7 @@ func (s *Service) estimateHealthAfter(scenarioName string, diff *RunDiff) *float
 		}
 	}
 
-	result, err := docschema.ValidateScenarioDocumentation(tmpScenario)
+	result, err := docvalidation.ValidateScenarioDocumentation(tmpScenario)
 	if err != nil {
 		return nil
 	}
@@ -575,18 +580,13 @@ func (s *Service) validateDiffPaths(scenarioName string, diff *RunDiff) error {
 	return nil
 }
 
-func issuesFromValidation(validation *docschema.ValidationResult) []string {
+func issuesFromValidation(validation *docvalidation.Result) []string {
 	if validation == nil {
 		return nil
 	}
 	issues := make([]string, 0, len(validation.MissingDocs)+len(validation.MisplacedDocs)+len(validation.ExtraDocs))
 	for _, missing := range validation.MissingDocs {
-		expected := missing.ExpectedPath()
-		label := fmt.Sprintf("Missing %s", string(missing))
-		if expected != "" {
-			label = fmt.Sprintf("%s (%s)", label, expected)
-		}
-		issues = append(issues, label)
+		issues = append(issues, fmt.Sprintf("Missing %s", missing))
 	}
 	for _, misplaced := range validation.MisplacedDocs {
 		issues = append(issues, fmt.Sprintf("Misplaced %s -> %s", misplaced.ActualPath, misplaced.ExpectedPath))
@@ -598,7 +598,7 @@ func issuesFromValidation(validation *docschema.ValidationResult) []string {
 	return issues
 }
 
-func (s *Service) buildPrompt(ctx context.Context, req HealRequest, scenarioPath string, validation *docschema.ValidationResult) (string, error) {
+func (s *Service) buildPrompt(ctx context.Context, req HealRequest, scenarioPath string, validation *docvalidation.Result) (string, error) {
 	var skill string
 	if s.skills != nil {
 		content, err := s.skills.GetSkill(ctx, docHealingSkillID)
@@ -619,6 +619,8 @@ func (s *Service) buildPrompt(ctx context.Context, req HealRequest, scenarioPath
 	builder.WriteString(fmt.Sprintf("- Scenario root: %s\n", scenarioPath))
 	if validation != nil {
 		builder.WriteString(fmt.Sprintf("- Current health score: %.2f\n", validation.HealthScore))
+		builder.WriteString(fmt.Sprintf("- Documentation contract/template: %s\n", validation.SourceTemplateID))
+		builder.WriteString(fmt.Sprintf("- Manifest status: %s (%s)\n", validation.ManifestStatus, validation.ManifestPath))
 	}
 	if len(req.Issues) > 0 {
 		builder.WriteString("- Target issues:\n")
@@ -629,7 +631,7 @@ func (s *Service) buildPrompt(ctx context.Context, req HealRequest, scenarioPath
 	builder.WriteString("\nRules:\n")
 	builder.WriteString("- Only modify documentation files (.md/.json/.txt) within the scenario docs or root.\n")
 	builder.WriteString("- Do not change application code or business logic.\n")
-	builder.WriteString("- Prefer moving/mending docs to match the standard layout.\n")
+	builder.WriteString("- Prefer moving/mending docs to match the scenario's resolved documentation contract.\n")
 	builder.WriteString("- Keep changes minimal and focused on documentation health.\n")
 	builder.WriteString("\nDeliverable:\n")
 	builder.WriteString("- Apply fixes directly in the workspace.\n")

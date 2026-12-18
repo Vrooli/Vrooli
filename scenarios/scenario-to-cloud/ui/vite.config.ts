@@ -1,22 +1,5 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { scenarioViteConfig } from "../../../packages/react-component-library/tooling/scenario-vite-config.mjs";
 
-export default defineConfig({
-  base: './',  // Required for tunnel/proxy contexts
-  plugins: [react()],
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    coverage: {
-      provider: 'v8',
-      reporter: ['json-summary', 'json', 'text'],
-      reportOnFailure: true,
-      thresholds: {
-        lines: 0,
-        functions: 0,
-        branches: 0,
-        statements: 0
-      }
-    }
-  }
-});
+export default scenarioViteConfig([react()]);

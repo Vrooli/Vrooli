@@ -1,0 +1,33 @@
+.metric-navigation-context {
+  display: grid;
+  gap: var(--space-2xs);
+  margin-block-end: var(--space-sm);
+  border-block-end: var(--border-hairline) solid var(--color-border);
+}
+
+.metric-navigation-context__item {
+  display: grid;
+  gap: var(--space-3xs);
+  min-inline-size: 0;
+  padding-block: var(--space-2xs);
+}
+
+.metric-navigation-context__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2xs) var(--space-sm);
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.metric-navigation-context__summary strong { color: var(--color-text-heading); }
+.metric-navigation-context__summary strong[data-severity="critical"],
+.metric-navigation-context__summary strong[data-severity="high"] { color: var(--color-danger-foreground); }
+.metric-navigation-context__summary strong[data-severity="warning"],
+.metric-navigation-context__summary strong[data-severity="medium"] { color: var(--color-warning-foreground); }
+
+.metric-navigation-context details { color: var(--color-text-muted); font-size: var(--text-xs); }
+.metric-navigation-context summary { width: fit-content; min-block-size: var(--tap-target-min); cursor: pointer; }
+.metric-navigation-context details p { margin: 0 0 var(--space-3xs); font-size: inherit; }

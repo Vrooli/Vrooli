@@ -1,0 +1,18 @@
+{
+  "id": "overlay-linear-ease",
+  "title": "Overlay entries use eased motion, not linear keys",
+  "domain": "text",
+  "detector": "overlayEaseCheck",
+  "severity": "warning",
+  "threshold": {
+    "forbiddenEases": [
+      "linear"
+    ],
+    "exemptRoles": []
+  },
+  "description": "Linear keyframes are the most-named motion flaw; entries should use ease-out or auto curves.",
+  "fix": "Switch every linear key to Ease Out Cubic or the kit's named ease.",
+  "evidenceGrade": "ship",
+  "source": "video-production-craft/lists/01-caption-styles.md#ease-out-everything",
+  "calibration": "overlay-linear-ease.json"
+}

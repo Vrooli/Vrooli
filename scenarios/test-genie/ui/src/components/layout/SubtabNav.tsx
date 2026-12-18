@@ -2,6 +2,7 @@ import { cn } from "../../lib/utils";
 import type { RunsSubtabKey } from "../../types";
 import { selectors } from "../../consts/selectors";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 interface SubtabNavProps {
   activeSubtab: RunsSubtabKey;
   onSubtabChange: (subtab: RunsSubtabKey) => void;
@@ -16,7 +17,7 @@ export function SubtabNav({ activeSubtab, onSubtabChange }: SubtabNavProps) {
   return (
     <div className="flex gap-1 rounded-full border border-white/10 bg-black/30 p-1">
       {SUBTABS.map((subtab) => (
-        <button
+        <Button
           key={subtab.key}
           type="button"
           onClick={() => onSubtabChange(subtab.key)}
@@ -29,7 +30,7 @@ export function SubtabNav({ activeSubtab, onSubtabChange }: SubtabNavProps) {
           data-testid={subtab.key === "scenarios" ? selectors.runs.subtabScenarios : selectors.runs.subtabHistory}
         >
           {subtab.label}
-        </button>
+        </Button>
       ))}
     </div>
   );

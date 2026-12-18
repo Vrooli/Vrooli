@@ -1,0 +1,524 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "certainty": "observed",
+        "label": "Idle",
+        "status": "idle",
+        "urgency": "ambient"
+      },
+      "description": "A quiet, observed status with its text label; nothing announces it.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Idle",
+          "role": "status"
+        },
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.status-indicator']",
+          "value": "idle"
+        },
+        {
+          "attribute": "aria-live",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.status-indicator']",
+          "value": "off"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-status-certainty]",
+          "value": "0"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Idle",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "certainty": "observed",
+        "label": "Pending",
+        "status": "pending",
+        "urgency": "ambient"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "pending"
+        ]
+      },
+      "description": "A pending status pulses its dot in the warning tone.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Pending",
+          "role": "status"
+        },
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.status-indicator']",
+          "value": "pending"
+        }
+      ],
+      "id": "loading",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pending",
+      "role": "axis",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "certainty": "observed",
+        "label": "Success",
+        "status": "success",
+        "urgency": "ambient"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "success"
+        ]
+      },
+      "description": "A success status uses the success tone.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Success",
+          "role": "status"
+        },
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.status-indicator']",
+          "value": "success"
+        }
+      ],
+      "id": "success",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Success",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "certainty": "observed",
+        "label": "Error",
+        "status": "error",
+        "urgency": "ambient"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "error"
+        ]
+      },
+      "description": "An error status uses the danger tone.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Error",
+          "role": "status"
+        },
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.status-indicator']",
+          "value": "error"
+        }
+      ],
+      "id": "error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Error",
+      "role": "axis",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "certainty": "observed",
+        "label": "Offline",
+        "status": "offline",
+        "urgency": "ambient"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "offline"
+        ]
+      },
+      "description": "An offline status uses the muted tone.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Offline",
+          "role": "status"
+        },
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.status-indicator']",
+          "value": "offline"
+        }
+      ],
+      "id": "offline",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Offline",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "certainty": "scheduled",
+        "label": "Backup",
+        "status": "idle",
+        "urgency": "ambient"
+      },
+      "axis": "certainty",
+      "covers": {
+        "certainty": [
+          "scheduled"
+        ]
+      },
+      "description": "A scheduled status has a dotted outline and a hollow dot, and says so.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "(Scheduled)"
+        },
+        {
+          "attribute": "data-certainty",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.status-indicator']",
+          "value": "scheduled"
+        }
+      ],
+      "id": "certainty-scheduled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Scheduled",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "certainty": "estimated",
+        "label": "Backup",
+        "status": "idle",
+        "urgency": "ambient"
+      },
+      "axis": "certainty",
+      "covers": {
+        "certainty": [
+          "estimated"
+        ]
+      },
+      "description": "An estimated status has a hollow dot and says so.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "(Estimated)"
+        },
+        {
+          "attribute": "data-certainty",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.status-indicator']",
+          "value": "estimated"
+        }
+      ],
+      "id": "certainty-estimated",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Estimated",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "certainty": "predicted",
+        "label": "Backup",
+        "status": "idle",
+        "urgency": "ambient"
+      },
+      "axis": "certainty",
+      "covers": {
+        "certainty": [
+          "predicted"
+        ]
+      },
+      "description": "A predicted status has a dashed outline and a hollow dot, and says so.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "(Predicted)"
+        },
+        {
+          "attribute": "data-certainty",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.status-indicator']",
+          "value": "predicted"
+        }
+      ],
+      "id": "certainty-predicted",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Predicted",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "certainty": "confirmed",
+        "label": "Backup",
+        "status": "success",
+        "urgency": "ambient"
+      },
+      "axis": "certainty",
+      "covers": {
+        "certainty": [
+          "confirmed"
+        ]
+      },
+      "description": "A confirmed status is tinted and says so.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "(Confirmed)"
+        },
+        {
+          "attribute": "data-certainty",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.status-indicator']",
+          "value": "confirmed"
+        }
+      ],
+      "id": "certainty-confirmed",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Confirmed",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "certainty": "observed",
+        "label": "Update ready",
+        "status": "idle",
+        "urgency": "informational"
+      },
+      "axis": "urgency",
+      "covers": {
+        "urgency": [
+          "informational"
+        ]
+      },
+      "description": "An informational status is announced politely.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Update ready",
+          "role": "status"
+        },
+        {
+          "attribute": "aria-live",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.status-indicator']",
+          "value": "polite"
+        }
+      ],
+      "id": "urgency-informational",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Informational",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "certainty": "observed",
+        "label": "Review needed",
+        "status": "pending",
+        "urgency": "actionable"
+      },
+      "axis": "urgency",
+      "covers": {
+        "urgency": [
+          "actionable"
+        ]
+      },
+      "description": "An actionable status is announced politely and drawn with a heavier outline.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Review needed",
+          "role": "status"
+        },
+        {
+          "attribute": "aria-live",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.status-indicator']",
+          "value": "polite"
+        },
+        {
+          "attribute": "data-urgency",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.status-indicator']",
+          "value": "actionable"
+        }
+      ],
+      "id": "urgency-actionable",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Actionable",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "certainty": "observed",
+        "label": "Service down",
+        "status": "error",
+        "urgency": "critical"
+      },
+      "axis": "urgency",
+      "covers": {
+        "urgency": [
+          "critical"
+        ]
+      },
+      "description": "A critical status is an assertive alert.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Service down",
+          "role": "alert"
+        },
+        {
+          "attribute": "aria-live",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.status-indicator']",
+          "value": "assertive"
+        }
+      ],
+      "id": "urgency-critical",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Critical",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "certainty": "observed",
+        "label": "",
+        "status": "idle",
+        "urgency": "ambient"
+      },
+      "description": "With an empty label only the dot remains.",
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.status-indicator']",
+          "value": "idle"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-status-dot]",
+          "value": "1"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No label",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "certainty": "observed",
+        "label": "Synchronisation is still waiting on three upstream services to finish reporting their state for req_7f3a9c1e5b2d4a60918e3c7d5f2b8a14c6e0d9f3a7b1c5e2d8f4a60b9c3e7d15",
+        "status": "idle",
+        "urgency": "ambient"
+      },
+      "description": "A long label and an unbroken id stay on one line and are cut with an ellipsis instead of widening the pill.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "upstream services"
+        },
+        {
+          "kind": "text",
+          "value": "req_7f3a9c1e5b2d4a60918e3c7d5f2b8a14c6e0d9f3a7b1c5e2d8f4a60b9c3e7d15"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='primitives.status-indicator']"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "StatusIndicator"
+}

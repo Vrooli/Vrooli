@@ -1,3 +1,7 @@
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
 import { useState, useMemo, useEffect } from "react";
 import {
   Search,
@@ -17,8 +21,8 @@ import {
   Package,
   ChevronDown,
 } from "lucide-react";
-import { Button } from "../ui/button";
-import { Alert } from "../ui/alert";
+import { Button } from "../ui/button-adapter";
+import { Alert } from "@vrooli/react-component-library/Alert/1";
 import { SelectableCard, CompactSelectableCard, type SelectableCardConfig } from "../ui/selectable-card";
 import { useDeploymentInvestigation } from "../../hooks/useInvestigation";
 import { useDeploymentUrl } from "../../hooks/useDeploymentUrl";
@@ -342,9 +346,9 @@ export function SpawnAgentButton({
         {isAgentLoading ? (
           <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
         ) : isRunning ? (
-          <Loader2 className="h-4 w-4 mr-1.5 animate-spin text-blue-400" />
+          <Loader2 className="h-4 w-4 mr-1.5 animate-spin text-[color:var(--color-primary-blue-400)]" />
         ) : !isAgentAvailable ? (
-          <AlertCircle className="h-4 w-4 mr-1.5 text-amber-400" />
+          <AlertCircle className="h-4 w-4 mr-1.5 text-[color:var(--color-warning-amber-400)]" />
         ) : (
           <Bot className="h-4 w-4 mr-1.5" />
         )}
@@ -353,13 +357,13 @@ export function SpawnAgentButton({
 
       {/* Options modal */}
       {showOptions && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-700 rounded-lg shadow-xl w-[95vw] max-w-2xl mx-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--color-contrast-dark)]/60 backdrop-blur-sm">
+          <div className="bg-[color:var(--color-neutral-slate-900)] border border-[color:var(--color-neutral-slate-700)] rounded-lg shadow-xl w-[95vw] max-w-2xl mx-4">
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[color:var(--color-neutral-slate-700)]">
               <div className="flex items-center gap-2">
-                <Bot className="h-5 w-5 text-blue-400" />
-                <h2 className="text-lg font-semibold text-white">Spawn Agent</h2>
+                <Bot className="h-5 w-5 text-[color:var(--color-primary-blue-400)]" />
+                <h2 className="text-lg font-semibold text-[color:var(--color-contrast-light)]">Spawn Agent</h2>
               </div>
               <Button variant="ghost" size="sm" onClick={handleReset}>
                 <X className="h-4 w-4" />
@@ -369,20 +373,20 @@ export function SpawnAgentButton({
             {/* Content */}
             <div className="px-6 py-4 space-y-6 max-h-[70vh] overflow-y-auto">
               {!isAgentAvailable && (
-                <Alert variant="warning" title="Agent Manager Unavailable">
+                <Alert tone="warning" title="Agent Manager Unavailable" descriptionAs="div" description={<>
                   The agent-manager service is not running. Start it to enable tasks.
-                </Alert>
+                </>} />
               )}
 
               {triggerError && (
-                <Alert variant="error" title="Task Failed">
+                <Alert tone="danger" title="Task Failed" descriptionAs="div" description={<>
                   {triggerError instanceof Error ? triggerError.message : String(triggerError)}
-                </Alert>
+                </>} />
               )}
 
               {/* Task Type Selection */}
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-3">
+                <label className="block text-sm font-medium text-[color:var(--color-neutral-slate-300)] mb-3">
                   What should the agent do?
                 </label>
                 <div className="grid grid-cols-2 gap-3">
@@ -401,7 +405,7 @@ export function SpawnAgentButton({
               {/* Permissions (Fix only) */}
               {taskType === "fix" && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-3">
+                  <label className="block text-sm font-medium text-[color:var(--color-neutral-slate-300)] mb-3">
                     What permissions does the agent have?
                   </label>
                   <div className="space-y-2">
@@ -416,7 +420,7 @@ export function SpawnAgentButton({
                     ))}
                   </div>
                   {permissions.size === 0 && (
-                    <p className="text-xs text-amber-400 mt-2">
+                    <p className="text-xs text-[color:var(--color-warning-amber-400)] mt-2">
                       Select at least one permission
                     </p>
                   )}
@@ -426,7 +430,7 @@ export function SpawnAgentButton({
               {/* Effort Level (Investigate only) */}
               {taskType === "investigate" && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-3">
+                  <label className="block text-sm font-medium text-[color:var(--color-neutral-slate-300)] mb-3">
                     Investigation depth
                   </label>
                   <div className="space-y-2">
@@ -445,7 +449,7 @@ export function SpawnAgentButton({
 
               {/* Focus Areas */}
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-3">
+                <label className="block text-sm font-medium text-[color:var(--color-neutral-slate-300)] mb-3">
                   Where should the agent focus?
                 </label>
                 <div className="grid grid-cols-2 gap-3">
@@ -460,7 +464,7 @@ export function SpawnAgentButton({
                   ))}
                 </div>
                 {focus.size === 0 && (
-                  <p className="text-xs text-amber-400 mt-2">
+                  <p className="text-xs text-[color:var(--color-warning-amber-400)] mt-2">
                     Select at least one focus area
                   </p>
                 )}
@@ -468,24 +472,24 @@ export function SpawnAgentButton({
 
               {/* Note */}
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-2">
+                <label className="block text-sm font-medium text-[color:var(--color-neutral-slate-300)] mb-2">
                   Additional Notes
                 </label>
-                <textarea
+                <RclTextarea
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="E.g., 'This started failing after updating the database schema...'"
-                  className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-md text-sm text-slate-200 placeholder:text-slate-500 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="w-full px-3 py-2 bg-[color:var(--color-neutral-slate-800)] border border-[color:var(--color-neutral-slate-600)] rounded-md text-sm text-[color:var(--color-neutral-slate-200)] placeholder:text-[color:var(--color-neutral-slate-500)] resize-none focus:outline-none focus:ring-2 focus:ring-[color:var(--color-primary-blue-500)] focus:border-transparent"
                   rows={3}
                 />
               </div>
 
               {/* Advanced Options (Collapsible) */}
-              <div className="border border-slate-700 rounded-lg">
-                <button
+              <div className="border border-[color:var(--color-neutral-slate-700)] rounded-lg">
+                <RclButton
                   type="button"
                   onClick={() => setAdvancedOpen(!advancedOpen)}
-                  className="w-full flex items-center justify-between px-4 py-3 text-sm text-slate-300 hover:bg-slate-800/50 transition-colors"
+                  className="w-full flex items-center justify-between px-4 py-3 text-sm text-[color:var(--color-neutral-slate-300)] hover:bg-[color:var(--color-neutral-slate-800)]/50 transition-colors"
                 >
                   <span>
                     Advanced Options ({selectedContexts.size} contexts selected)
@@ -495,10 +499,10 @@ export function SpawnAgentButton({
                       advancedOpen ? "rotate-180" : ""
                     }`}
                   />
-                </button>
+                </RclButton>
                 {advancedOpen && (
-                  <div className="px-4 pb-4 space-y-2 border-t border-slate-700 pt-3">
-                    <label className="block text-xs text-slate-400 mb-2">
+                  <div className="px-4 pb-4 space-y-2 border-t border-[color:var(--color-neutral-slate-700)] pt-3">
+                    <label className="block text-xs text-[color:var(--color-neutral-slate-400)] mb-2">
                       Context to Include
                     </label>
                     {CONTEXT_OPTIONS.map((option) => (
@@ -506,13 +510,12 @@ export function SpawnAgentButton({
                         key={option.key}
                         className={`flex items-center gap-3 p-2 rounded-md cursor-pointer border transition-colors ${
                           selectedContexts.has(option.key)
-                            ? "bg-slate-800/70 border-blue-500/60"
-                            : "bg-slate-900 border-slate-800 hover:bg-slate-800/50"
+                            ? "bg-[color:var(--color-neutral-slate-800)]/70 border-[color:var(--color-primary-blue-500)]/60"
+                            : "bg-[color:var(--color-neutral-slate-900)] border-[color:var(--color-neutral-slate-800)] hover:bg-[color:var(--color-neutral-slate-800)]/50"
                         }`}
                       >
                         <div className="relative flex items-center justify-center">
-                          <input
-                            type="checkbox"
+                          <RclCheckbox
                             checked={selectedContexts.has(option.key)}
                             onChange={() => toggleContext(option.key)}
                             className="sr-only"
@@ -520,27 +523,27 @@ export function SpawnAgentButton({
                           <div
                             className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
                               selectedContexts.has(option.key)
-                                ? "bg-blue-500 border-blue-500"
-                                : "bg-slate-800 border-slate-600"
+                                ? "bg-[color:var(--color-primary-blue-500)] border-[color:var(--color-primary-blue-500)]"
+                                : "bg-[color:var(--color-neutral-slate-800)] border-[color:var(--color-neutral-slate-600)]"
                             }`}
                           >
                             {selectedContexts.has(option.key) && (
-                              <Check className="h-3 w-3 text-white" />
+                              <Check className="h-3 w-3 text-[color:var(--color-contrast-light)]" />
                             )}
                           </div>
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="text-sm text-slate-200">
+                            <span className="text-sm text-[color:var(--color-neutral-slate-200)]">
                               {option.label}
                             </span>
                             {"recommended" in option && option.recommended && (
-                              <span className="text-[10px] px-1.5 py-0.5 bg-blue-500/20 text-blue-400 rounded">
+                              <span className="text-[10px] px-1.5 py-0.5 bg-[color:var(--color-primary-blue-500)]/20 text-[color:var(--color-primary-blue-400)] rounded">
                                 recommended
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-[color:var(--color-neutral-slate-500)]">
                             {option.description}
                           </p>
                         </div>
@@ -552,7 +555,7 @@ export function SpawnAgentButton({
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-700">
+            <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-[color:var(--color-neutral-slate-700)]">
               <Button variant="ghost" onClick={handleReset}>
                 Cancel
               </Button>

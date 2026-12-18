@@ -67,11 +67,20 @@ export const TERMINAL_THEMES: Record<string, TerminalThemeDefinition> = {
 export const TERMINAL_FONT_SIZE = 14;
 
 /**
+ * Keep the bundled font's measured 18px glyph inside xterm's mobile row.
+ * This is the smallest measured setting that avoids clipping at 390px.
+ */
+export const TERMINAL_LINE_HEIGHT = 1.15;
+
+/** Enforce WCAG AA normal-text contrast for xterm foreground cells. */
+export const TERMINAL_MINIMUM_CONTRAST_RATIO = 4.5;
+
+/**
  * Font family stack for terminal text. Monospace fonts are required for
  * correct terminal rendering. The first available font is used.
  */
 export const TERMINAL_FONT_FAMILY =
-  "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace";
+  "'Web Console JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace";
 
 // ---------------------------------------------------------------------------
 // Terminal Defaults
@@ -111,8 +120,6 @@ export const HEALTH_RETRY_COUNT = 3;
 /** Delay in milliseconds between health check retries. */
 export const HEALTH_RETRY_DELAY_MS = 1000;
 
-/** Duration in milliseconds before auto-dismissing session creation errors. */
-export const ERROR_AUTO_DISMISS_MS = 8000;
 
 // ---------------------------------------------------------------------------
 // Grid Splitter & Resize
@@ -158,14 +165,19 @@ export const TOUCH_SCROLL_MIN_VELOCITY = 0.5;
 // Terminal Header Colors
 // ---------------------------------------------------------------------------
 
-/** Palette of preset colors for terminal pane headers. */
+/**
+ * Palette of preset colors for terminal pane headers. Perceptually-even hues
+ * (≈equal lightness/chroma, evenly spaced hue) so no two swatches are
+ * confusable on a phone — the old equal-lightness pastels had confusable
+ * yellow/coral and magenta/pink pairs.
+ */
 export const HEADER_COLORS = [
-  "#7aa0ff",
-  "#ff7a7a",
-  "#7aff9e",
-  "#ffd97a",
-  "#d97aff",
-  "#ff7ad9",
-  "#7affea",
-  "#ffb07a",
+  "#ff6b6b", // red
+  "#ffa94d", // orange
+  "#ffd43b", // yellow
+  "#69db7c", // green
+  "#38d9c0", // teal
+  "#4dabf7", // blue
+  "#9775fa", // violet
+  "#f783ac", // pink
 ] as const;

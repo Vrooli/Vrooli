@@ -1,0 +1,111 @@
+{
+  "metadata": {
+    "name": "nooch-local-routed-storage",
+    "description": "Open the seeded demo plan and verify a recipe title that only exists in the routed test database.",
+    "requirement": "WS-003",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "purpose": "routed-test-db-proof",
+      "routed_isolation": "true",
+      "seed": "bas/seeds/seed.sh"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "open-isolated-demo",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "nutrition-planner",
+          "scenario_path": "/week",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open the isolated fixture Week"
+        }
+      }
+    },
+    {
+      "id": "wait-week",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/pages.week",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Wait for Week"
+        }
+      }
+    },
+    {
+      "id": "assert-saved-demo-plan",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.week",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Saved plan"
+          },
+          "case_sensitive": true,
+          "timeout_ms": 10000,
+          "failure_message": "Week did not load the persisted demo plan from the routed test database."
+        },
+        "metadata": {
+          "label": "Verify saved demo plan"
+        }
+      }
+    },
+    {
+      "id": "open-pinned-tofu-recipe",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "nutrition-planner",
+          "scenario_path": "/recipes/nooch-starter-nooch-daily-crispy-tofu-bowls/revisions/1",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open the pinned starter recipe"
+        }
+      }
+    },
+    {
+      "id": "read-tofu-recipe",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.recipe",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Crispy tofu bowls (routed test fixture)"
+          },
+          "case_sensitive": false,
+          "timeout_ms": 10000,
+          "failure_message": "The isolated demo recipe did not load through its revision URL."
+        },
+        "metadata": {
+          "label": "Verify the seeded recipe renders"
+        }
+      }
+    }
+  ],
+  "edges": [
+    { "id": "edge-open-isolated-demo-wait-week", "source": "open-isolated-demo", "target": "wait-week", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "edge-wait-week-assert-saved-demo-plan", "source": "wait-week", "target": "assert-saved-demo-plan", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "edge-assert-saved-demo-plan-open-pinned-recipe", "source": "assert-saved-demo-plan", "target": "open-pinned-tofu-recipe", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "edge-open-pinned-recipe-read-recipe", "source": "open-pinned-tofu-recipe", "target": "read-tofu-recipe", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" }
+  ]
+}

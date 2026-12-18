@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package vrooli.git_control_tower.v1.agent_reads;
+
+import "google/protobuf/struct.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/agent_reads;agent_reads_v1";
+
+// AgentReadService provides typed, read-only views over Agent Manager-owned
+// profile and run data. GCT forwards only request-scoped verified owner proof.
+service AgentReadService {
+  rpc ListProfiles(ListProfilesRequest) returns (ListProfilesResponse);
+  rpc ListRuns(ListRunsRequest) returns (ListRunsResponse);
+  rpc GetRun(GetRunRequest) returns (AgentRun);
+  rpc GetRunEvents(GetRunEventsRequest) returns (GetRunEventsResponse);
+  rpc GetRunDiff(GetRunDiffRequest) returns (AgentRunDiff);
+}
+
+message ListProfilesRequest { string repository_id = 1; }
+message ListProfilesResponse { repeated AgentProfile profiles = 1; int32 total = 2; }
+message AgentProfile {
+  string id = 1;
+  string key = 2;
+  string name = 3;
+  string description = 4;
+  string role_ref = 5;
+}
+
+message ListRunsRequest {
+  string scenario_slug = 1;
+  int32 limit = 2;
+  string repository_id = 3;
+}
+message ListRunsResponse { repeated AgentRun runs = 1; int32 total = 2; }
+message GetRunRequest { string run_id = 1; string repository_id = 2; string scenario_slug = 3; }
+message AgentRun {
+  string id = 1;
+  string task_id = 2;
+  string session_id = 3;
+  string status = 4;
+  string phase = 5;
+  int32 progress_percent = 6;
+  string error_msg = 7;
+  string approval_state = 8;
+  string prompt_preview = 9;
+  string sandbox_id = 10;
+  string commit_hash = 11;
+  AgentRunSummary summary = 12;
+  AgentRunActions actions = 13;
+  string created_at = 14;
+  string started_at = 15;
+  string ended_at = 16;
+}
+message AgentRunSummary {
+  repeated string files_modified = 1;
+  repeated string files_created = 2;
+  repeated string files_deleted = 3;
+  int64 tokens_used = 4;
+  int32 turns_used = 5;
+  double cost_estimate = 6;
+}
+message AgentRunActions {
+  bool can_investigate = 1;
+  bool can_apply_investigation = 2;
+  bool can_delete = 3;
+  bool can_stop = 4;
+  bool can_retry = 5;
+  bool can_continue = 6;
+  bool can_approve = 7;
+  bool can_reject = 8;
+  bool can_review = 9;
+  bool can_extract_recommendations = 10;
+  bool can_regenerate_recommendations = 11;
+}
+
+message GetRunEventsRequest {
+  string run_id = 1;
+  optional int64 after_sequence = 2;
+  int32 limit = 3;
+  string repository_id = 4;
+  string scenario_slug = 5;
+}
+message GetRunEventsResponse { repeated AgentRunEvent events = 1; }
+message AgentRunEvent {
+  string id = 1;
+  string run_id = 2;
+  int64 sequence = 3;
+  string event_type = 4;
+  string timestamp = 5;
+  google.protobuf.Struct data = 6;
+}
+
+message GetRunDiffRequest { string run_id = 1; string repository_id = 2; string scenario_slug = 3; }
+message AgentRunDiff {
+  string run_id = 1;
+  string content = 2;
+  repeated AgentRunDiffFile files = 3;
+}
+message AgentRunDiffFile {
+  string path = 1;
+  string change_type = 2;
+  int32 additions = 3;
+  int32 deletions = 4;
+  bool is_binary = 5;
+  string patch = 6;
+}

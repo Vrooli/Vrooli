@@ -1,0 +1,614 @@
+{
+  "schema": "research-desk.topic-model/v1",
+  "topic": "ai-video-production-and-funnels",
+  "updated": "2026-12-04",
+  "dimensions": [
+    {
+      "id": "animated",
+      "name": "Animated films and explainers",
+      "target": "Three complete episodes over two briefs, with critic cold comprehension, domain checks and benchmark-level whole-film quality"
+    },
+    {
+      "id": "production",
+      "name": "Repeatable production",
+      "target": "A fresh owner builds an unseen brief in two approaches with no hidden steps; interrupted batches resume with cleanup receipts and whole-job disk admission; adoption proposals from real operation"
+    },
+    {
+      "id": "game-world",
+      "name": "Game-world films",
+      "target": "Cinematic multi-character Minecraft and Roblox films from real capture, with selective shot replay on distinct briefs"
+    },
+    {
+      "id": "writing",
+      "name": "Writing quality",
+      "target": "Measured writing improvement across genres, validated by a calibrated blind reader panel, Prose Studio matured and reused"
+    },
+    {
+      "id": "footage-podcast",
+      "name": "Footage and podcast films",
+      "target": "Two footage explainers and two podcast programmes with Shorts, one of each publishable, every asset registered at acquisition"
+    },
+    {
+      "id": "generated",
+      "name": "Generated and hybrid films",
+      "target": "Three films over two briefs including a hybrid, with yield, cost and failed takes"
+    },
+    {
+      "id": "packaging",
+      "name": "Packaging, funnels and release",
+      "target": "Exact-version packages for both series; three private destination paths with event joins; a simulator that refuses unapproved, changed or unregistered assets"
+    },
+    {
+      "id": "qualification",
+      "name": "Whole-film qualification",
+      "target": "Calibrated-critic exact-cut qualification at the near-final gate on three lanes, cross-target text proof, reusable synthetic voice qualification, and measured revision cost"
+    }
+  ],
+  "workstreams": [
+    {
+      "id": "AV9",
+      "title": "Whole-film quality and repeatable improvement",
+      "shape": "climb",
+      "state": "open",
+      "size_hours": [120, 200],
+      "dimensions": ["qualification", "production"],
+      "brief": "work/AV9/BRIEF.md",
+      "showcase": "Three complete cuts kept through the calibrated critic loop to the near-final gate, timecoded source revisions, recurring failures fixed at their owners, and a fresh-producer replay.",
+      "measure": {
+        "name": "Blind win rate of whole cuts, watched with sound and then muted, against the brief's comparable strong releases, with no critical defects",
+        "metric": "win_rate",
+        "unit": "share of blind comparisons won",
+        "better": "higher",
+        "target": 0.5
+      },
+      "judge": {
+        "kind": "critic",
+        "rubric": "knowledge/VIDEO-QUALITY-BENCHMARK.md",
+        "deliverable_ids": [
+          "world-voxel-animatic",
+          "the-third-knock",
+          "half-line-and-out-of-range-review",
+          "riemann-and-mars-film-review",
+          "eleven-minutes-late-opening-comparison",
+          "a-chicken-built-a-road"
+        ]
+      },
+      "serves": [
+        {"ref": "step:O7:M2"},
+        {"ref": "step:O7:M5"}
+      ],
+      "limits": {
+        "cost_per_unit": {"cash_usd": 0}
+      }
+    },
+    {
+      "id": "AV10",
+      "title": "Platform typography and motion",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [60, 120],
+      "dimensions": ["qualification", "production"],
+      "brief": "work/AV10/BRIEF.md",
+      "showcase": "Three target profiles from one editable source, expressive and accessible text, target preview and planted-defect checks on two genres.",
+      "measure": {
+        "name": "On-screen text checks passed per platform",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {"kind": "checks"},
+      "serves": [
+        {"ref": "step:O7:M5"}
+      ],
+      "finish": {
+        "checks": [
+          "av10-profile-outputs",
+          "av10-safe-area-masks",
+          "av10-planted-collisions",
+          "av10-caption-sidecars",
+          "av10-spring-motion",
+          "av10-fresh-producer",
+          "av10-in-whole-film"
+        ]
+      }
+    },
+    {
+      "id": "AV11",
+      "title": "Reusable synthetic character voices",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [80, 140],
+      "dimensions": ["qualification", "production"],
+      "brief": "work/AV11/BRIEF.md",
+      "showcase": "Held-out local model comparison, synthetic identity recovered from approved legacy dialogue, cross-episode reuse and demonstrated revocation.",
+      "measure": {
+        "name": "Voice qualification checks passed",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {"kind": "checks"},
+      "serves": [
+        {"ref": "step:O7:M5"}
+      ],
+      "finish": {
+        "checks": [
+          "av11-held-out-comparison",
+          "av11-recipe-replay",
+          "av11-recover-from-dry",
+          "av11-recover-from-dialogue",
+          "av11-cross-episode",
+          "av11-revocation",
+          "av11-catalog-seam",
+          "av11-voiced-film"
+        ]
+      }
+    },
+    {
+      "id": "AV1",
+      "title": "Animated explainer series",
+      "shape": "climb",
+      "state": "open",
+      "size_hours": [100, 180],
+      "dimensions": ["animated"],
+      "brief": "work/AV1/BRIEF.md",
+      "showcase": "Three finished, voiced, captioned explainers over two briefs in long and vertical cuts, each with audible narration and a hash-bound whole-film critique; episode 3 rebuilt from the shared stages.",
+      "measure": {
+        "name": "Blind win rate of whole explainer cuts against comparable strong explainers, with no critical defects",
+        "metric": "win_rate",
+        "unit": "share of blind comparisons won",
+        "better": "higher",
+        "target": 0.5
+      },
+      "judge": {
+        "kind": "critic",
+        "rubric": "knowledge/VIDEO-QUALITY-BENCHMARK.md",
+        "deliverable_ids": [
+          "world-voxel-animatic",
+          "half-line-and-out-of-range-review",
+          "riemann-and-mars-film-review"
+        ]
+      },
+      "serves": [
+        {"ref": "step:O7:M1"},
+        {"ref": "step:O7:M2"}
+      ]
+    },
+    {
+      "id": "AV8",
+      "title": "Real game-world films",
+      "shape": "climb",
+      "state": "open",
+      "size_hours": [140, 200],
+      "dimensions": ["game-world"],
+      "brief": "work/AV8/BRIEF.md",
+      "showcase": "Complete multi-character Minecraft and Roblox films from real capture, kept through the critic loop, with fresh world reset, selective shot replay, retained sources and an adoption proposal from real operations.",
+      "measure": {
+        "name": "Blind win rate of whole game-world cuts against comparable strong releases, with no critical defects",
+        "metric": "win_rate",
+        "unit": "share of blind comparisons won",
+        "better": "higher",
+        "target": 0.5
+      },
+      "judge": {
+        "kind": "critic",
+        "rubric": "knowledge/VIDEO-QUALITY-BENCHMARK.md",
+        "deliverable_ids": [
+          "a-chicken-built-a-road",
+          "the-third-knock",
+          "world-voxel-animatic"
+        ]
+      },
+      "serves": [
+        {"ref": "step:O7:M1"},
+        {"ref": "step:O7:M4"}
+      ]
+    },
+    {
+      "id": "HOST-DISK",
+      "title": "Disk admission for every heavy caller",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [100, 180],
+      "dimensions": ["production"],
+      "brief": "work/HOST-DISK/BRIEF.md",
+      "showcase": "Real owner operations run concurrently on this host with correct filesystem identity, contention, cancellation and crash recovery, overrun refusal, retained receipts and the 120 GB floor after reconciliation.",
+      "measure": {
+        "name": "Disk admission checks passed across heavy callers",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {"kind": "checks"},
+      "serves": [
+        {"ref": "step:O7:M2"},
+        {"ref": "step:O7:M3"},
+        {"ref": "step:O7:M4"},
+        {"ref": "step:O3:M20"}
+      ],
+      "finish": {
+        "checks": [
+          "hd-reserve-before-write",
+          "hd-concurrent-identity",
+          "hd-cancellation",
+          "hd-crash-recovery",
+          "hd-overrun-refusal",
+          "hd-floor-after-reconcile",
+          "hd-receipts"
+        ]
+      }
+    },
+    {
+      "id": "AV4",
+      "title": "Footage and podcast films",
+      "shape": "climb",
+      "state": "open",
+      "size_hours": [80, 160],
+      "dimensions": ["footage-podcast"],
+      "brief": "work/AV4/BRIEF.md",
+      "showcase": "Two complete footage explainers on different briefs and two podcast edits with Shorts, one of each publishable, the second replaying the first workflow with inspectable lineage; an unregistered asset is refused.",
+      "measure": {
+        "name": "Blind win rate of whole footage and podcast cuts against comparable strong releases, with no critical defects",
+        "metric": "win_rate",
+        "unit": "share of blind comparisons won",
+        "better": "higher",
+        "target": 0.5
+      },
+      "judge": {
+        "kind": "critic",
+        "rubric": "knowledge/VIDEO-QUALITY-BENCHMARK.md",
+        "deliverable_ids": [
+          "half-line-and-out-of-range-review",
+          "riemann-and-mars-film-review",
+          "eleven-minutes-late-opening-comparison"
+        ]
+      },
+      "serves": [
+        {"ref": "step:O7:M1"},
+        {"ref": "step:O7:M3"}
+      ]
+    },
+    {
+      "id": "AV5",
+      "title": "Writing generation and measurement",
+      "shape": "climb",
+      "state": "open",
+      "size_hours": [100, 180],
+      "dimensions": ["writing"],
+      "showcase": "Fresh-owner reproduction on unseen multi-genre briefs shows measured improvement over direct-writing baselines, useful span-grounded assessments and evaluator-failure handling; the improved Prose Studio writes the AV1 and AV4 scripts.",
+      "measure": {
+        "name": "Blind reader-panel win rate of scripts, articles, chapters and technical prose against direct-writing baselines",
+        "metric": "win_rate",
+        "unit": "share of blind comparisons won",
+        "better": "higher",
+        "target": 0.5
+      },
+      "judge": {
+        "kind": "critic",
+        "rubric": "knowledge/WRITING-QUALITY.md"
+      },
+      "serves": [
+        {"ref": "step:O7:M2"}
+      ]
+    }
+  ],
+  "later": [
+    {
+      "id": "AV2",
+      "outcome": "Shared production system generalized from AV1 and AV8: overlay and caption design, a sound-mix stage, swappable render and voice backends, and one adoption proposal; a fresh owner builds an unseen brief in two approaches",
+      "size_hours": [120, 200]
+    },
+    {
+      "id": "AV3",
+      "outcome": "Generated and hybrid films: compare free and local model routes and conditioning workflows; three films over two briefs including a hybrid, with failed takes, usable-shot yield and cost",
+      "size_hours": [100, 180]
+    },
+    {
+      "id": "AV6",
+      "outcome": "Packaging, channels, funnels and release: two series packages, channel strategy with cost per finished minute per lane, working private destinations with event paths, and a release simulator that refuses unapproved, changed or unregistered assets",
+      "size_hours": [140, 240]
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "lanes",
+      "name": "Film production lane",
+      "unit": "finished minute",
+      "drivers": [
+        {
+          "id": "minutes",
+          "name": "Finished minutes",
+          "kind": "number",
+          "min": 1,
+          "unit": "min"
+        },
+        {
+          "id": "profile",
+          "name": "Delivery profile",
+          "kind": "choice",
+          "options": [
+            {"id": "youtube-landscape", "name": "YouTube landscape"},
+            {"id": "youtube-shorts", "name": "YouTube Shorts"},
+            {"id": "tiktok", "name": "TikTok organic"}
+          ]
+        }
+      ],
+      "routes": [
+        {
+          "id": "minecraft-capture",
+          "name": "Minecraft Java capture with a Pumpkin server",
+          "tool": "Minecraft Java + Pumpkin",
+          "blocked_by": []
+        },
+        {
+          "id": "horizon-minecraft",
+          "name": "Horizon (Rust Minecraft fork) capture",
+          "tool": "Horizon",
+          "blocked_by": ["Horizon acquisition returned 404."]
+        },
+        {
+          "id": "roblox-capture",
+          "name": "Roblox Studio capture",
+          "tool": "managed local Roblox Studio on X11",
+          "blocked_by": ["The managed local Studio and X11 route is unavailable, so Roblox is built as a voiced animatic for now."]
+        },
+        {
+          "id": "animated-explainer",
+          "name": "Animated explainer",
+          "tool": "HyperFrames, Motion Desk",
+          "blocked_by": []
+        },
+        {
+          "id": "footage-podcast",
+          "name": "Rights-registered footage and podcast edit",
+          "tool": "inputs/rights/register.jsonl, governed downloader",
+          "blocked_by": ["The yt-dlp approval covers only music-tools; no governed downloader target exists for this lane yet."]
+        },
+        {
+          "id": "generated-video",
+          "name": "Generated and hybrid video",
+          "tool": "local video generation models",
+          "blocked_by": ["Not built: AV3 is in Later and no route has been compared."]
+        }
+      ]
+    },
+    {
+      "id": "voices",
+      "name": "Narration and character voices",
+      "unit": "narrated minute",
+      "routes": [
+        {
+          "id": "sopro",
+          "name": "Sopro",
+          "tool": "audio-tools",
+          "blocked_by": []
+        },
+        {
+          "id": "qwen3-tts-customvoice",
+          "name": "Qwen3-TTS CustomVoice",
+          "tool": "audio-tools",
+          "blocked_by": []
+        },
+        {
+          "id": "openvoice",
+          "name": "OpenVoice",
+          "tool": "audio-tools",
+          "blocked_by": []
+        },
+        {
+          "id": "kale",
+          "name": "Kale",
+          "tool": "audio-tools",
+          "blocked_by": []
+        },
+        {
+          "id": "espeak-ng",
+          "name": "eSpeak NG",
+          "tool": "audio-tools",
+          "blocked_by": ["Timing fallback only: never a narrator (operator's 0/10 for sound; mission rule)."]
+        }
+      ]
+    },
+    {
+      "id": "text",
+      "name": "On-screen text and captions",
+      "unit": "text cue",
+      "routes": [
+        {
+          "id": "ass-subtitles",
+          "name": "ASS subtitle path",
+          "tool": "ffmpeg with ASS",
+          "blocked_by": []
+        },
+        {
+          "id": "motion-desk",
+          "name": "Motion Desk editable graphics",
+          "tool": "motion-desk",
+          "blocked_by": []
+        },
+        {
+          "id": "hyperframes",
+          "name": "HyperFrames composition",
+          "tool": "hyperframes",
+          "blocked_by": []
+        }
+      ]
+    },
+    {
+      "id": "critique",
+      "name": "Whole-film critique",
+      "unit": "cut reviewed",
+      "routes": [
+        {
+          "id": "headless-whole-cut",
+          "name": "Headless whole-cut decode, sound on then muted, with local video, speech and audio models",
+          "tool": "ffmpeg + local models",
+          "blocked_by": ["No synchronized whole-video, audio and muted critic surface exists yet (AV9 route audit)."]
+        },
+        {
+          "id": "stills-and-transcript",
+          "name": "Still frames and transcript",
+          "blocked_by": ["Never counts: a film reviewed from stills is not a whole-film review (mission rule)."]
+        }
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "id": "film",
+      "name": "Complete voiced, captioned film at delivery size",
+      "workstream": "AV9",
+      "uses": ["lanes", "voices", "text", "critique"],
+      "income_line": "O7"
+    }
+  ],
+  "references": {
+    "current_tier": 1,
+    "tiers": [
+      {
+        "tier": 1,
+        "workstreams": ["AV1"],
+        "items": [
+          {
+            "id": "3blue1brown",
+            "title": "3Blue1Brown mathematics explainers",
+            "url": "https://www.youtube.com/@3blue1brown",
+            "path": "~/.vrooli/research/topics/ai-video-production-and-funnels/runs/riemann-proof-20261128/operator-feedback.md",
+            "why": "The operator asked for \"a proper 3blue1brown style video\" for the explainer lane. Exact reference films are not yet chosen or frozen."
+          }
+        ]
+      }
+    ]
+  },
+  "checks": [
+    {
+      "id": "av10-profile-outputs",
+      "name": "One editable source renders an exact output for the platform with its own style and placement overrides",
+      "workstream": "AV10",
+      "targets": ["TikTok organic", "YouTube Shorts", "YouTube landscape"]
+    },
+    {
+      "id": "av10-safe-area-masks",
+      "name": "The platform mask is the union of official guidance, public templates and logged-out player captures, each boundary labelled with source and date",
+      "workstream": "AV10",
+      "targets": ["TikTok organic", "YouTube Shorts", "YouTube landscape"]
+    },
+    {
+      "id": "av10-planted-collisions",
+      "name": "Planted text collisions with platform chrome are caught by the check",
+      "workstream": "AV10",
+      "targets": ["TikTok organic", "YouTube Shorts", "YouTube landscape"]
+    },
+    {
+      "id": "av10-caption-sidecars",
+      "name": "Readable caption sidecars ship with the output",
+      "workstream": "AV10",
+      "targets": ["TikTok organic", "YouTube Shorts", "YouTube landscape"]
+    },
+    {
+      "id": "av10-spring-motion",
+      "name": "Spring motion is tested, and text reads at delivery size during entrance, hold and exit",
+      "workstream": "AV10",
+      "targets": ["TikTok organic", "YouTube Shorts", "YouTube landscape"]
+    },
+    {
+      "id": "av10-fresh-producer",
+      "name": "A fresh producer changes fonts, placement and motion without recapture and reproduces the result in another genre",
+      "workstream": "AV10",
+      "targets": ["game-world film", "explainer"]
+    },
+    {
+      "id": "av10-in-whole-film",
+      "name": "The output is part of a complete voiced film that went through the critic loop",
+      "workstream": "AV10",
+      "targets": ["TikTok organic", "YouTube Shorts", "YouTube landscape"]
+    },
+    {
+      "id": "av11-held-out-comparison",
+      "name": "A fresh critic, listening blind in scene, compares the local method on held-out dialogue for emotion, pauses and character distinction",
+      "workstream": "AV11",
+      "targets": ["Sopro", "Qwen3-TTS CustomVoice", "OpenVoice", "Kale"]
+    },
+    {
+      "id": "av11-recipe-replay",
+      "name": "A recipe-replay baseline reproduces the approved project-owned narrator from pinned dry takes",
+      "workstream": "AV11",
+      "targets": ["approved Minecraft narrator"]
+    },
+    {
+      "id": "av11-recover-from-dry",
+      "name": "A legacy synthetic character is recovered from a dry reference with the original recipe withheld",
+      "workstream": "AV11",
+      "targets": ["authorised legacy synthetic character"]
+    },
+    {
+      "id": "av11-recover-from-dialogue",
+      "name": "A legacy synthetic character is recovered from owned isolated dialogue with the original recipe withheld",
+      "workstream": "AV11",
+      "targets": ["authorised legacy synthetic character"]
+    },
+    {
+      "id": "av11-cross-episode",
+      "name": "A new episode uses a stable asset reference that preserves voice identity across sessions",
+      "workstream": "AV11",
+      "targets": ["new episode"]
+    },
+    {
+      "id": "av11-revocation",
+      "name": "Source and revocation enforcement are proven: a revoked voice asset cannot be used",
+      "workstream": "AV11",
+      "targets": ["voice asset reference"]
+    },
+    {
+      "id": "av11-catalog-seam",
+      "name": "The Asset Studio catalog seam works through the actual consumer",
+      "workstream": "AV11",
+      "targets": ["asset-studio"]
+    },
+    {
+      "id": "av11-voiced-film",
+      "name": "The voice is proven in a complete voiced film with ambience, effects and a picture-locked mix, registered as a deliverable",
+      "workstream": "AV11",
+      "targets": ["complete voiced film"]
+    },
+    {
+      "id": "hd-reserve-before-write",
+      "name": "The caller reserves its peak additional bytes through the shared multi-filesystem lease before it writes and holds it through publication and cleanup",
+      "workstream": "HOST-DISK",
+      "targets": ["Scenario Dependency Analyzer installs", "Image Tools acquisition and output", "book PDF producer", "video and HyperFrames render"]
+    },
+    {
+      "id": "hd-concurrent-identity",
+      "name": "Real owner operations run concurrently with correct filesystem identity and contention handling",
+      "workstream": "HOST-DISK",
+      "targets": ["Scenario Dependency Analyzer installs", "Image Tools acquisition and output", "book PDF producer", "video and HyperFrames render"]
+    },
+    {
+      "id": "hd-cancellation",
+      "name": "Cancelling a job releases its lease and cleans up",
+      "workstream": "HOST-DISK",
+      "targets": ["Scenario Dependency Analyzer installs", "Image Tools acquisition and output", "book PDF producer", "video and HyperFrames render"]
+    },
+    {
+      "id": "hd-crash-recovery",
+      "name": "After a crash, recovery stops the owner, verifies cleanup and reconciles actual growth",
+      "workstream": "HOST-DISK",
+      "targets": ["Scenario Dependency Analyzer installs", "Image Tools acquisition and output", "book PDF producer", "video and HyperFrames render"]
+    },
+    {
+      "id": "hd-overrun-refusal",
+      "name": "An overrun or an extension that would cross the floor is refused without changing the active receipt",
+      "workstream": "HOST-DISK",
+      "targets": ["this host"]
+    },
+    {
+      "id": "hd-floor-after-reconcile",
+      "name": "The 120 GB free-space floor holds after reconciliation",
+      "workstream": "HOST-DISK",
+      "targets": ["this host"]
+    },
+    {
+      "id": "hd-receipts",
+      "name": "Every heavy job keeps a lease receipt with its actual growth",
+      "workstream": "HOST-DISK",
+      "targets": ["Scenario Dependency Analyzer installs", "Image Tools acquisition and output", "book PDF producer", "video and HyperFrames render"]
+    }
+  ]
+}

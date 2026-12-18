@@ -1,0 +1,612 @@
+{
+  "version": "2.0.0",
+  "title": "Model Studio Documentation",
+  "description": "Documentation contract for the model transformation management surface",
+  "defaultDocument": "START-HERE.md",
+  "contract": {
+    "kind": "scenario-docs",
+    "template": "react-vite",
+    "schema": "scenario-docs-manifest/v2",
+    "maturityValues": [
+      "missing",
+      "stub",
+      "draft",
+      "active",
+      "not-applicable",
+      "deferred",
+      "retired"
+    ],
+    "stages": [
+      "generated",
+      "oriented",
+      "implemented",
+      "validated",
+      "deployable",
+      "monetizable"
+    ],
+    "extensionRule": "Every durable scenario document is registered here. Concepts hold durable product/system explanations, guides hold procedures, reference holds stable lookup, internal holds developer/agent memory, operations holds runtime procedures, and business holds commercial strategy."
+  },
+  "sections": [
+    {
+      "id": "getting-started",
+      "title": "Getting Started",
+      "icon": "rocket",
+      "description": "First-touch experience and scenario identity",
+      "purpose": "Help users, operators, developers, and agents start correctly.",
+      "extensionPolicy": "Entrypoint-level documents only.",
+      "documents": [
+        {
+          "path": "../README.md",
+          "docType": "readme",
+          "title": "README",
+          "description": "Top-level summary, commands, environment, and boundaries",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "../PRD.md",
+          "docType": "prd",
+          "title": "Product Requirements",
+          "description": "Operational targets, tech direction, and non-goals",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "../DESIGN.md",
+          "docType": "design",
+          "title": "Design",
+          "description": "Technical shape, safety choices, and non-goals",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "START-HERE.md",
+          "docType": "start-here",
+          "title": "Start Here",
+          "description": "Entry point and reading order",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "QUICKSTART.md",
+          "docType": "quickstart",
+          "title": "Quickstart",
+          "description": "Install, start, and exercise the surface",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "manifest.json",
+          "docType": "manifest",
+          "title": "Documentation Manifest",
+          "description": "Scenario-local documentation contract",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "required"
+        }
+      ]
+    },
+    {
+      "id": "concepts",
+      "title": "Concepts",
+      "icon": "book-open",
+      "description": "Durable product and system concepts",
+      "purpose": "Explain the transformation plane and this scenario's boundaries.",
+      "extensionPolicy": "Durable concepts belong here; task procedures belong in guides.",
+      "documents": [
+        {
+          "path": "concepts/ARCHITECTURE.md",
+          "docType": "architecture",
+          "title": "Architecture",
+          "description": "Components, subprocess seam, and data flow",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "concepts/DATA.md",
+          "docType": "data",
+          "title": "Data Ownership",
+          "description": "What the studio does not own",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "concepts/DOMAINS.md",
+          "docType": "domains",
+          "title": "Domains",
+          "description": "Capability inventory and ownership",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "concepts/EXPERIENCE.md",
+          "docType": "experience",
+          "title": "Experience",
+          "description": "Dashboard design and accessibility",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "concepts/FLOWS.md",
+          "docType": "flows",
+          "title": "Flows",
+          "description": "Read, compare, promote, and materialize sequences",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "concepts/INTEGRATIONS.md",
+          "docType": "integrations",
+          "title": "Integrations",
+          "description": "Resource, serving owners, Gateway, and image-tools",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "required"
+        }
+      ]
+    },
+    {
+      "id": "reference",
+      "title": "Reference",
+      "icon": "terminal",
+      "description": "Stable lookup material",
+      "purpose": "Give exact routes, commands, and configuration.",
+      "extensionPolicy": "Only stable reference material.",
+      "documents": [
+        {
+          "path": "reference/api-endpoints.md",
+          "docType": "api-reference",
+          "title": "API Endpoints",
+          "description": "HTTP routes and action vocabulary",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "reference/cli-commands.md",
+          "docType": "cli-reference",
+          "title": "CLI Commands",
+          "description": "model-studio client usage",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "reference/configuration.md",
+          "docType": "configuration",
+          "title": "Configuration",
+          "description": "Environment variables and defaults",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "deployable"
+          ],
+          "completion": "required"
+        }
+      ]
+    },
+    {
+      "id": "guides",
+      "title": "Guides",
+      "icon": "compass",
+      "description": "Task procedures",
+      "purpose": "Help operators choose and repair.",
+      "extensionPolicy": "Procedures belong here.",
+      "documents": [
+        {
+          "path": "guides/choosing-ui.md",
+          "docType": "guide",
+          "title": "Choosing a Surface",
+          "description": "Dashboard, CLI, resource CLI, or owner tool",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "guides/troubleshooting.md",
+          "docType": "troubleshooting",
+          "title": "Troubleshooting",
+          "description": "Common health and action failures",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "validated"
+          ],
+          "completion": "required"
+        }
+      ]
+    },
+    {
+      "id": "operations",
+      "title": "Operations",
+      "icon": "activity",
+      "description": "Runtime operations",
+      "purpose": "Deploy, observe, and recover.",
+      "extensionPolicy": "Runtime procedures and evidence.",
+      "documents": [
+        {
+          "path": "operations/DEPLOYMENT.md",
+          "docType": "deployment",
+          "title": "Deployment",
+          "description": "Install, start, verify, and stop",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "deployable"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "operations/OBSERVABILITY.md",
+          "docType": "observability",
+          "title": "Observability",
+          "description": "Health, logs, and action diagnostics",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "deployable"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "operations/RUNBOOK.md",
+          "docType": "runbook",
+          "title": "Runbook",
+          "description": "Repair procedures",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "deployable"
+          ],
+          "completion": "required"
+        }
+      ]
+    },
+    {
+      "id": "internal",
+      "title": "Internal",
+      "icon": "lock",
+      "visibility": "developers-only",
+      "description": "Developer and agent memory",
+      "purpose": "Record decisions, seams, testing, and debt.",
+      "extensionPolicy": "Internal durable memory.",
+      "documents": [
+        {
+          "path": "internal/DECISIONS.md",
+          "docType": "decisions",
+          "title": "Decisions",
+          "description": "Architectural choices and non-goals",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "internal/ERROR-HANDLING.md",
+          "docType": "error-handling",
+          "title": "Error Handling",
+          "description": "HTTP and command diagnostics",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "internal/PERFORMANCE.md",
+          "docType": "performance",
+          "title": "Performance",
+          "description": "Read and action budgets",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "internal/PROBLEMS.md",
+          "docType": "problems",
+          "title": "Known Problems",
+          "description": "Open debt",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "internal/PROGRESS.md",
+          "docType": "progress",
+          "title": "Progress",
+          "description": "Completed work",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "internal/SEAMS.md",
+          "docType": "seams",
+          "title": "Seams",
+          "description": "Testable boundaries",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "internal/SECURITY.md",
+          "docType": "security",
+          "title": "Security",
+          "description": "Loopback, argv, and threat model",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "validated"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "internal/TESTING.md",
+          "docType": "testing",
+          "title": "Testing",
+          "description": "Go tests and scenario phases",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "validated"
+          ],
+          "completion": "required"
+        }
+      ]
+    },
+    {
+      "id": "business",
+      "title": "Business",
+      "icon": "briefcase",
+      "description": "Commercial strategy",
+      "purpose": "State the internal positioning.",
+      "extensionPolicy": "Only business strategy.",
+      "documents": [
+        {
+          "path": "business/GO-TO-MARKET.md",
+          "docType": "go-to-market",
+          "title": "Go to Market",
+          "description": "Internal capability positioning",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "monetizable"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "business/MONETIZATION.md",
+          "docType": "monetization",
+          "title": "Monetization",
+          "description": "Not monetized",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "monetizable"
+          ],
+          "completion": "required"
+        }
+      ]
+    }
+  ]
+}

@@ -112,7 +112,7 @@ export function SavedSetEntry({
           <button
             type="button"
             onClick={onApply}
-            className="p-1 rounded text-muted-foreground hover:text-green-400 hover:bg-green-500/10 transition-colors"
+            className="p-1 rounded text-muted-foreground hover:text-app-success hover:bg-app-success/10 transition-colors"
             title="Apply this selection"
           >
             <Play className="h-3 w-3" />
@@ -128,7 +128,7 @@ export function SavedSetEntry({
           <button
             type="button"
             onClick={onDelete}
-            className="p-1 rounded text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors"
+            className="p-1 rounded text-muted-foreground hover:text-app-danger hover:bg-app-danger/10 transition-colors"
             title="Delete set"
           >
             <X className="h-3 w-3" />

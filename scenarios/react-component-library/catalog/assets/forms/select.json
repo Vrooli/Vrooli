@@ -1,0 +1,56 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/catalog-asset.schema.json",
+  "kind": "catalog-asset",
+  "schemaVersion": "1.0.0",
+  "api": {
+    "variants": {},
+    "modes": [],
+    "parts": []
+  },
+  "asset": {
+    "id": "forms.select",
+    "name": "Select",
+    "kind": "component",
+    "surface": "raised",
+    "domain": "forms",
+    "description": "A token-styled native single-selection field with browser-owned keyboard, form, and mobile picker behavior.",
+    "targets": [
+      "react-vite"
+    ],
+    "slot": "ui-primitive",
+    "delivery": "adopted",
+    "target": {
+      "priority": "P0",
+      "maturity": "production-ready"
+    }
+  },
+  "dependencies": {
+    "requires": [
+      {
+        "asset": "foundations.style-sheet",
+        "reason": "The token-owned field styles are registered through the shared stylesheet foundation."
+      }
+    ]
+  },
+  "requiredCapabilities": [
+    "accessible-naming",
+    "keyboard-operable",
+    "focus-visible-indicator",
+    "error-association",
+    "tap-target-size",
+    "contrast-floor",
+    "ramp-conformance",
+    "text-scale-resilience",
+    "input-preservation",
+    "focus-order"
+  ],
+  "requiredStates": [
+    "disabled",
+    "empty",
+    "error"
+  ],
+  "api": {
+    "levels": ["convenience"],
+    "variants": { "variant": ["field", "compact"] }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "formats": {
+    "letter": {"profile_id": "kdp-paperback-us", "width_in": 8.5, "height_in": 11.0, "margin_in": 0.7, "body_pt": 11, "leading": 1.48, "heading_pt": 28, "writing_line_in": 0.32},
+    "trade": {"profile_id": "kdp-paperback-us", "width_in": 6.0, "height_in": 9.0, "margin_in": 0.55, "body_pt": 10.5, "leading": 1.45, "heading_pt": 24, "writing_line_in": 0.30},
+    "large_print": {"profile_id": "kdp-paperback-us", "width_in": 8.5, "height_in": 11.0, "margin_in": 0.7, "body_pt": 16, "leading": 1.6, "heading_pt": 32, "writing_line_in": 0.40}
+  }
+}

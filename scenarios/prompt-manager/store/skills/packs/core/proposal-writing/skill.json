@@ -1,0 +1,43 @@
+{
+  "kind": "skill",
+  "schemaVersion": 1,
+  "id": "proposal-writing",
+  "name": "proposal-writing",
+  "description": "Write two client proposal or freelance pitch drafts from a real brief. Test proof against delivery risk and remove generic sales copy.",
+  "modes": [
+    "practice"
+  ],
+  "tags": [
+    "anti-slop",
+    "proposal",
+    "pitch",
+    "freelance",
+    "writing"
+  ],
+  "icon": "pen-line",
+  "status": "active",
+  "entry": "SKILL.md",
+  "requires": {
+    "scenarios": [
+      "prompt-manager"
+    ],
+    "commands": [
+      "prompt-manager skill read"
+    ]
+  },
+  "origin": {
+    "kind": "authored",
+    "sourceUrl": "",
+    "commit": "",
+    "license": "",
+    "checksum": "",
+    "importedBy": "",
+    "importedAt": "",
+    "review": {
+      "verdict": ""
+    }
+  },
+  "revision": 2,
+  "createdAt": "2026-12-12T00:00:00Z",
+  "updatedAt": "2026-12-13T02:41:51Z"
+}

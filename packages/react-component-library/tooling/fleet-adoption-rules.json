@@ -1,0 +1,23 @@
+{
+  "schema": "rcl-fleet-adoption-rules/v1",
+  "scope": "consumer scenario UIs under scenarios/*/ui/src; RCL's own UI is the library authoring surface",
+  "styleExceptionReasons": ["runtime geometry", "runtime color", "runtime content", "third-party contract"],
+  "rules": [
+    { "id": "raw-button", "metric": "rawButtons", "measured": "map-05 §2.1 raw-control row, button count", "work": "ADP-31; corpus list 02 controls", "target": 0 },
+    { "id": "raw-input", "metric": "rawInputs", "measured": "map-05 §2.1 raw-control row, input count", "work": "ADP-31; corpus list 02 controls", "target": 0 },
+    { "id": "raw-select", "metric": "rawSelects", "measured": "map-05 §2.1 raw-control row, select count", "work": "ADP-31; corpus list 02 controls", "target": 0 },
+    { "id": "raw-textarea", "metric": "rawTextareas", "measured": "map-05 §2.1 raw-control row, textarea count", "work": "ADP-31; corpus list 02 controls", "target": 0 },
+    { "id": "raw-dialog", "metric": "rawDialogs", "measured": "map-05 §2.1 raw-control row, dialog count", "work": "ADP-31; corpus list 02 controls", "target": 0 },
+    { "id": "tailwind-palette", "metric": "paletteTokens", "measured": "map-05 §2.1 palette-colour token count", "work": "ADP-28; corpus list 02 semantic colour", "target": 0, "group": "ui" },
+    { "id": "hex-colour", "metric": "hex", "measured": "map-05 §2.1 hex literals outside token files", "work": "ADP-29; corpus list 02 token ownership", "target": 0, "group": "ui" },
+    { "id": "rgb-hsl-colour", "metric": "rgbHsl", "measured": "map-05 §2.1 rgb()/hsl() CSS literals", "work": "ADP-29; corpus list 02 token ownership", "target": 0 },
+    { "id": "dialog-role", "metric": "dialogRoles", "measured": "map-05 §2.1 hand-rolled dialog frames and §4.3 dialog behavior", "work": "ADP-23, ADP-49; corpus list 02 overlays", "target": 0 },
+    { "id": "aria-modal", "metric": "ariaModals", "measured": "map-05 §2.1 hand-rolled dialog frames and §4.3 dialog behavior", "work": "ADP-23, ADP-49; corpus list 02 overlays", "target": 0 },
+    { "id": "create-portal", "metric": "portals", "measured": "map-05 §2.1 hand-rolled dialog frames and §4.3 dialog behavior", "work": "ADP-23, ADP-49; corpus list 02 overlays", "target": 0 },
+    { "id": "click-outside", "metric": "clickOutside", "measured": "map-05 §4.3 click-outside occurrence count", "work": "ADP-49; corpus list 02 outside interaction", "target": 0 },
+    { "id": "viewport-height", "metric": "viewportHeights", "measured": "map-05 §4.4 mobile-pattern row / ADP-25 100vh|dvh|svh count", "work": "ADP-25; corpus list 11 viewport and safe areas", "target": 0 },
+    { "id": "local-rcl-name-collision", "metric": "localNameCollisions", "measured": "map-05 §2.1 Tier A local-name collision count", "work": "ADP-21, ADP-37; corpus list 02 shared components", "target": 0 },
+    { "id": "inline-style", "metric": "inlineStyles", "measured": "map-05 §2.1 JSX style prop count", "work": "ADP-30; corpus list 02 token ownership", "target": 0, "group": "ui", "exceptions": [] },
+    { "id": "current-major-rcl-import", "metric": "unsupportedVersionImports", "measured": "map-05 §2.1 RCL import version-state counts", "work": "ADP-19; corpus list 02 exact-version adoption", "target": 0 }
+  ]
+}

@@ -2,17 +2,17 @@
 
 import { useMemo, useState } from "react";
 import { Pencil, X } from "lucide-react";
-import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import {
-  Dialog,
+  DialogRoot as Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
   DialogBody,
-} from "../ui/dialog";
-import { Input } from "../ui/input";
+} from "@vrooli/react-component-library/Dialog/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import {
   useModelOverrides,
   useSetOverride,
@@ -294,7 +294,7 @@ export function EditPricingDialog({ model, onClose, onPricingUpdated }: EditPric
           )}
           <div className="mt-4 text-xs text-muted-foreground">
             <p>
-              <strong>Manual Override</strong> takes priority over provider and historical pricing.
+              <strong>Manual Override</strong> takes priority over provider pricing.
             </p>
             <p className="mt-1">Click the pencil icon to set an override, or X to clear it.</p>
           </div>

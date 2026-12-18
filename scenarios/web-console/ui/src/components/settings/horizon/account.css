@@ -1,0 +1,140 @@
+@font-face {
+  font-family: HorizonJakarta;
+  src: url("./plus-jakarta-sans-latin.woff2") format("woff2");
+  font-display: swap;
+}
+.account-horizon {
+  --color-background: #0b192c;
+  --color-surface: #182e49;
+  --color-foreground: #f3f7ff;
+  --color-muted-foreground: #bccde2;
+  --color-primary: #dfff54;
+  --color-primary-foreground: #101d2c;
+  --color-border: #304259;
+  --color-secondary: #1a304b;
+  --color-secondary-foreground: #f3f7ff;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font:
+    500 0.9375rem/1.55 HorizonJakarta,
+    system-ui,
+    sans-serif;
+  border-radius: 1.25rem;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.horizon .landscape {
+  height: clamp(7rem, 43cqi, 13rem);
+  background:
+    linear-gradient(#0b192c, transparent 26%, transparent 65%, #0b192c),
+    url("./horizon-phone.webp") center/cover;
+  border-radius: 1.25rem 1.25rem 0 0;
+}
+.horizon.compact .landscape {
+  height: clamp(6rem, 29cqi, 10rem);
+}
+.account-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+  padding: 0 clamp(1rem, 6cqi, 2rem) 1.75rem;
+  max-width: 34rem;
+  margin: auto;
+  width: 100%;
+}
+.account-body h2 {
+  font:
+    400 clamp(1.8rem, 8.5cqi, 2.5rem)/1.12 Georgia,
+    serif;
+  letter-spacing: -0.045em;
+  color: inherit;
+}
+.account-copy {
+  color: var(--color-muted-foreground);
+  margin-bottom: 0.5rem;
+}
+.account-body > button,
+.account-body .account-link,
+.account-body [role="group"] > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-height: 3rem;
+  border-radius: 0.875rem;
+  font:
+    700 0.9rem/1.4 HorizonJakarta,
+    system-ui,
+    sans-serif;
+  padding: 0.75rem;
+  white-space: normal;
+}
+.account-body .account-link {
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  text-decoration: none;
+}
+.account-body .plan-option {
+  background: linear-gradient(115deg, #203852, #132540);
+  padding: 1.125rem;
+  border-radius: 1rem;
+}
+@container (min-width: 44rem) {
+  .horizon {
+    display: grid;
+    grid-template-columns: 42% minmax(0, 1fr);
+  }
+  .horizon .landscape,
+  .horizon.compact .landscape {
+    height: auto;
+    border-radius: 1.25rem 0 0 1.25rem;
+    background:
+      linear-gradient(90deg, transparent 65%, #0b192c),
+      url("./horizon-wide.webp") center/cover;
+  }
+  .account-body {
+    padding: 2.25rem 2rem;
+  }
+}
+.account-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+}
+.account-state {
+  display: inline-block;
+  margin-bottom: 0.625rem;
+  color: #d2e0f1;
+  background: #1a304b;
+  border-radius: 2rem;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.8125rem;
+}
+.app-offers,
+.more-offers[open] {
+  display: grid;
+  gap: 0.75rem;
+}
+.app-offers h3 {
+  font-weight: 700;
+}
+.app-offers .plan-option {
+  border: 1px solid #dfff5480;
+}
+.offer-price {
+  color: #dfff54;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.more-offers {
+  border-top: 1px solid var(--color-border);
+}
+.more-offers summary {
+  cursor: pointer;
+  padding: 0.875rem 0;
+  font-weight: 700;
+}
+.more-offers .plan-option + .plan-option {
+  margin-top: 0.75rem;
+}

@@ -122,8 +122,8 @@ function isInDirection(current: Rect, candidate: Rect, direction: Direction): bo
 
 /**
  * Scores how "close" a candidate is to the current element along a direction.
- * Lower is better.  Cross-axis distance is weighted 2× to strongly prefer
- * aligned elements.
+ * Lower is better. The straight-line gap keeps a nearby diagonal action
+ * reachable when a distant element happens to share the same row or column.
  */
 function scoreCandidate(current: Rect, candidate: Rect, direction: Direction): number {
   let primaryDist: number;
@@ -151,7 +151,7 @@ function scoreCandidate(current: Rect, candidate: Rect, direction: Direction): n
   // Clamp primary to 0 (overlap tolerance can produce negatives).
   if (primaryDist < 0) primaryDist = 0;
 
-  return primaryDist + crossDist * 2;
+  return Math.hypot(primaryDist, crossDist);
 }
 
 // ---------------------------------------------------------------------------
@@ -187,7 +187,7 @@ export class SpatialNavManager {
    * Modal scope stack.  When non-empty, spatial navigation is constrained to
    * the top element (e.g., a dialog).  Supports nesting (dialog opens dialog).
    */
-  private scopeStack: HTMLElement[] = [];
+  private scopeStack: { element: HTMLElement; previous: HTMLElement | null }[] = [];
 
   // Bound listeners
   private readonly onMouseMove: () => void;
@@ -217,6 +217,11 @@ export class SpatialNavManager {
       if (!this.active || this.focusingProgrammatically) return;
       const target = e.target;
       if (target instanceof HTMLElement) {
+        if (this.activeScope && !this.activeScope.contains(target)) {
+          const first = this.findFirstFocusable();
+          if (first) this.focusElement(first);
+          return;
+        }
         this.setFocusRing(target);
       }
     };
@@ -244,7 +249,11 @@ export class SpatialNavManager {
     }
 
     // Focus the previously focused element, or the first focusable one.
-    const target = this.currentFocused ?? this.findFirstFocusable();
+    const native = document.activeElement;
+    const candidate = native instanceof HTMLElement && native.matches(this.focusableSelector)
+      ? native : this.currentFocused;
+    const target = candidate?.isConnected && (!this.activeScope || this.activeScope.contains(candidate))
+      ? candidate : this.findFirstFocusable();
     if (target) {
       this.focusElement(target);
     }
@@ -387,8 +396,9 @@ export class SpatialNavManager {
    * `element` until `popScope()` is called.  Supports nesting.
    * Automatically focuses the first focusable element inside the scope.
    */
-  pushScope(element: HTMLElement): void {
-    this.scopeStack.push(element);
+  pushScope(element: HTMLElement): () => void {
+    const entry = { element, previous: document.activeElement instanceof HTMLElement ? document.activeElement : null };
+    this.scopeStack.push(entry);
 
     // Focus the first focusable element inside the new scope.
     if (this.active) {
@@ -397,20 +407,39 @@ export class SpatialNavManager {
         this.focusElement(candidates[0]);
       }
     }
+    return () => this.removeScope(entry);
   }
 
   /**
    * Pop the current modal scope, restoring the previous one (or root).
    */
   popScope(): void {
-    this.scopeStack.pop();
+    const entry = this.scopeStack[this.scopeStack.length - 1];
+    if (entry) this.removeScope(entry);
+  }
+
+  private removeScope(entry: { element: HTMLElement; previous: HTMLElement | null }): void {
+    const index = this.scopeStack.indexOf(entry);
+    if (index < 0) return;
+    const wasTop = index === this.scopeStack.length - 1;
+    this.scopeStack.splice(index, 1);
+    // A portal child may outlive its parent modal. Keep its return target on
+    // the surviving focus chain instead of a soon-to-be-detached parent.
+    for (const remaining of this.scopeStack.slice(index)) {
+      if (remaining.previous && entry.element.contains(remaining.previous)) {
+        remaining.previous = entry.previous;
+      }
+    }
+    if (wasTop && entry.previous?.isConnected && (!this.activeScope || this.activeScope.contains(entry.previous))) {
+      this.focusElement(entry.previous);
+    }
   }
 
   /**
    * The currently active scope element, or `undefined` if no modal scope.
    */
   get activeScope(): HTMLElement | undefined {
-    return this.scopeStack[this.scopeStack.length - 1];
+    return this.scopeStack[this.scopeStack.length - 1]?.element;
   }
 
   // -----------------------------------------------------------------------
@@ -432,6 +461,7 @@ export class SpatialNavManager {
     }
 
     this.groups = [];
+    this.scopeStack = [];
     this.currentFocused = null;
   }
 
@@ -560,30 +590,36 @@ export class SpatialNavManager {
   }
 
   private defaultIsVisible(el: HTMLElement): boolean {
-    // offsetParent is null for hidden elements (display: none, or not in DOM).
-    // Exceptions: <body>, position:fixed, and elements inside display:contents ancestors.
+    // ARIA-hidden and inert are inherited interaction boundaries. Checking
+    // only the candidate itself lets descendants of a hidden dialog or
+    // collapsed panel enter the D-pad order even though they cannot be used.
+    let ancestor: HTMLElement | null = el;
+    while (ancestor && ancestor !== document.body) {
+      if (ancestor.getAttribute('aria-hidden') === 'true' || ancestor.hasAttribute('inert')) {
+        return false;
+      }
+      if (getComputedStyle(ancestor).display === 'none') return false;
+      ancestor = ancestor.parentElement;
+    }
+
+    // offsetParent is null for hidden elements (or elements not in the
+    // document). Exceptions: <body>, position:fixed, and elements inside
+    // display:contents ancestors.
     if (el.offsetParent === null && el !== document.body) {
       const style = getComputedStyle(el);
-      if (style.position !== 'fixed' && style.display !== 'none') {
-        // Walk ancestors to check if any use display:contents — those have
-        // null offsetParent on descendants but are still visible.
-        let ancestor = el.parentElement;
+      if (style.position !== 'fixed') {
+        let parent = el.parentElement;
         let hasContentsAncestor = false;
-        while (ancestor && ancestor !== document.body) {
-          const ancestorDisplay = getComputedStyle(ancestor).display;
-          if (ancestorDisplay === 'contents') {
+        while (parent && parent !== document.body) {
+          if (getComputedStyle(parent).display === 'contents') {
             hasContentsAncestor = true;
             break;
           }
-          if (ancestorDisplay === 'none') return false;
-          ancestor = ancestor.parentElement;
+          parent = parent.parentElement;
         }
         if (!hasContentsAncestor) return false;
-      } else if (style.display === 'none') {
-        return false;
       }
     }
-    if (el.getAttribute('aria-hidden') === 'true') return false;
     return true;
   }
 
@@ -702,8 +738,7 @@ export class SpatialNavManager {
           if (wrap) nextRow = 0;
           else return null;
         }
-        // Clamp column to row length.
-        if (nextCol >= rows[nextRow].length) nextCol = rows[nextRow].length - 1;
+        nextCol = this.findClosestGridColumn(current, rows[nextRow]);
         break;
       case 'up':
         nextRow--;
@@ -711,11 +746,31 @@ export class SpatialNavManager {
           if (wrap) nextRow = rows.length - 1;
           else return null;
         }
-        if (nextCol >= rows[nextRow].length) nextCol = rows[nextRow].length - 1;
+        nextCol = this.findClosestGridColumn(current, rows[nextRow]);
         break;
     }
 
     return rows[nextRow][nextCol].el;
+  }
+
+  /** Keep vertical grid moves aligned to the focused control's visual column.
+   * Row indices are not stable columns in responsive or masonry layouts.
+   */
+  private findClosestGridColumn(
+    current: HTMLElement,
+    row: { el: HTMLElement; rect: Rect }[],
+  ): number {
+    const currentCenter = centerX(this.getRect(current));
+    let bestIndex = 0;
+    let bestDistance = Infinity;
+    for (let i = 0; i < row.length; i++) {
+      const distance = Math.abs(centerX(row[i].rect) - currentCenter);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = i;
+      }
+    }
+    return bestIndex;
   }
 
   // -----------------------------------------------------------------------

@@ -1,0 +1,479 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": [
+      {
+        "default": "checkbox",
+        "kind": "enum",
+        "label": "Kind",
+        "options": [
+          "checkbox",
+          "radio",
+          "switch"
+        ],
+        "path": "kind",
+        "required": true
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Label",
+        "path": "label"
+      },
+      {
+        "default": "start",
+        "kind": "enum",
+        "label": "Label placement",
+        "options": [
+          "start",
+          "end"
+        ],
+        "path": "labelPlacement"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Description",
+        "path": "description"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Error",
+        "path": "error"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Accessible name when bare",
+        "path": "aria-label"
+      },
+      {
+        "kind": "boolean",
+        "label": "Checked",
+        "path": "defaultChecked"
+      },
+      {
+        "kind": "boolean",
+        "label": "Indeterminate",
+        "path": "indeterminate"
+      },
+      {
+        "kind": "boolean",
+        "label": "Disabled",
+        "path": "disabled"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "empty",
+      "reason": "An empty label leaves an unnamed control that callers never pass; the unlabeled layout is the bare story.",
+      "replacedBy": "bare"
+    },
+    {
+      "id": "host-labelled",
+      "reason": "Wrapped the control in an external label host; the label is the component's own prop, covered by the default story.",
+      "replacedBy": "default"
+    },
+    {
+      "id": "states",
+      "reason": "A multi-control showcase specimen; each state is now its own args-only story (indeterminate, error, disabled, activation)."
+    },
+    {
+      "id": "trailing-label",
+      "reason": "Specimen that placed the label trailing; replaced by the args-only label-placement-end story.",
+      "replacedBy": "label-placement-end"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "defaultChecked": true,
+        "description": "Use this only on a private device.",
+        "kind": "checkbox",
+        "label": "Keep me signed in",
+        "labelPlacement": "start"
+      },
+      "description": "A checked checkbox with its label and description.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Keep me signed in",
+          "role": "checkbox"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "checked"
+        },
+        {
+          "attribute": "data-kind",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "checkbox"
+        },
+        {
+          "kind": "text",
+          "value": "private device"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Checkbox",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "defaultChecked": true,
+        "description": "More breathing room between controls.",
+        "kind": "radio",
+        "label": "Comfortable density",
+        "labelPlacement": "start",
+        "name": "density"
+      },
+      "axis": "kind",
+      "covers": {
+        "kind": [
+          "radio"
+        ]
+      },
+      "description": "The radio kind exposes radio semantics.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Comfortable density",
+          "role": "radio"
+        },
+        {
+          "attribute": "data-kind",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "radio"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "checked"
+        }
+      ],
+      "id": "kind-radio",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Radio",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultChecked": false,
+        "description": "Pause non-critical notifications after 6:00 PM.",
+        "kind": "switch",
+        "label": "Quiet hours",
+        "labelPlacement": "start"
+      },
+      "axis": "kind",
+      "covers": {
+        "kind": [
+          "switch"
+        ]
+      },
+      "description": "The switch kind says on or off by the thumb, and reports aria-checked.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Quiet hours",
+          "role": "switch"
+        },
+        {
+          "attribute": "aria-checked",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-input]",
+          "value": "false"
+        },
+        {
+          "attribute": "data-kind",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "switch"
+        }
+      ],
+      "id": "kind-switch",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Switch",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultChecked": true,
+        "description": "Tint the chrome to match the focused terminal.",
+        "kind": "switch",
+        "label": "Adaptive chrome",
+        "labelPlacement": "end"
+      },
+      "axis": "labelPlacement",
+      "covers": {
+        "labelPlacement": [
+          "end"
+        ]
+      },
+      "description": "The indicator sits on the trailing edge, as settings rows do.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Adaptive chrome",
+          "role": "switch"
+        },
+        {
+          "attribute": "data-label-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "end"
+        }
+      ],
+      "id": "label-placement-end",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Indicator trailing",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultChecked": false,
+        "description": "Use this only on a private device.",
+        "indeterminate": true,
+        "kind": "checkbox",
+        "label": "Keep me signed in",
+        "labelPlacement": "start"
+      },
+      "description": "An indeterminate checkbox reports a mixed state.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Keep me signed in",
+          "role": "checkbox"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "mixed"
+        }
+      ],
+      "id": "indeterminate",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Mixed",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "aria-label": "Adaptive chrome",
+        "defaultChecked": true,
+        "kind": "switch",
+        "labelPlacement": "start"
+      },
+      "description": "With no label the control is only a tap target and takes its name from aria-label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Adaptive chrome",
+          "role": "switch"
+        },
+        {
+          "attribute": "data-bare",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "true"
+        }
+      ],
+      "id": "bare",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Bare control",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "defaultChecked": false,
+        "description": "",
+        "error": "Choose at least one alert channel.",
+        "kind": "checkbox",
+        "label": "Billing alerts",
+        "labelPlacement": "start"
+      },
+      "description": "An error is announced and marks the control invalid.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Choose at least one alert channel."
+        },
+        {
+          "attribute": "data-invalid",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "true"
+        }
+      ],
+      "id": "error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Error",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "defaultChecked": true,
+        "description": "Use this only on a private device.",
+        "disabled": true,
+        "kind": "checkbox",
+        "label": "Keep me signed in",
+        "labelPlacement": "start"
+      },
+      "description": "A disabled control cannot be toggled.",
+      "expect": [
+        {
+          "attribute": "data-disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "true"
+        },
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-input]",
+          "value": ""
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "defaultChecked": true,
+        "description": "A long explanatory description that must wrap cleanly beside the indicator without pushing the row wider than its container. Device id: 7f3a9c1e5b2d4a60918e3c7d5f2b8a14c6e0d9f3a7b1c5e2d8f4a60b9c3e7d15.",
+        "kind": "checkbox",
+        "label": "Keep this session signed in on this deliberately long device description that must wrap",
+        "labelPlacement": "start"
+      },
+      "description": "Long label and description wrap beside the indicator instead of widening the row.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "must wrap"
+        },
+        {
+          "kind": "text",
+          "value": "7f3a9c1e5b2d4a60918e3c7d5f2b8a14c6e0d9f3a7b1c5e2d8f4a60b9c3e7d15"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-selection-row]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long copy",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "defaultChecked": false,
+        "description": "",
+        "kind": "switch",
+        "label": "Quiet hours",
+        "labelPlacement": "start"
+      },
+      "description": "Activating the switch turns it on.",
+      "expect": [
+        {
+          "attribute": "aria-checked",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-input]",
+          "value": "true"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "checked"
+        }
+      ],
+      "id": "activation",
+      "interactions": [
+        {
+          "kind": "settle"
+        },
+        {
+          "kind": "click",
+          "target": {
+            "name": "Quiet hours",
+            "role": "switch"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Activation",
+      "role": "boundary"
+    }
+  ],
+  "title": "SelectionControl"
+}

@@ -1,0 +1,32 @@
+syntax = "proto3";
+package vrooli.nutrition_planner.v1.shared;
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/shared;shared_v1";
+
+message SavedMealReason {
+  string code = 1;
+  string rule = 2;
+  string reference = 3;
+  string message = 4;
+  repeated string viable_method_ids = 5;
+  string method_id = 6;
+}
+
+// One saved meal assessed against explicit profile rules and its pinned revision.
+message SavedMealFinding {
+  string date = 1;
+  string slot_name = 2;
+  string recipe_id = 3;
+  int64 recipe_revision = 4;
+  string recipe_name = 5;
+  bool locked = 6;
+  string status = 7;
+  string previous_status = 8;
+  repeated SavedMealReason reasons = 9;
+}
+
+// Read-only evidence from one saved plan revision. This is never an editable draft.
+message SavedPlanAssessment {
+  int64 plan_revision = 1;
+  bool unavailable = 2;
+  repeated SavedMealFinding findings = 3;
+}

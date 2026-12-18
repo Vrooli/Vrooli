@@ -11,6 +11,7 @@ import (
 
 // newTestPipeline creates a pipeline.Status suitable for testing context builders.
 func newTestPipeline() *pipeline.Status {
+	sign := true
 	return &pipeline.Status{
 		PipelineID:   "pipe-1",
 		ScenarioName: "test-app",
@@ -45,10 +46,10 @@ func newTestPipeline() *pipeline.Status {
 				Logs:      []string{"line1", "line2", "npm ERR! peer dep missing"},
 			},
 		},
-		Config: &pipeline.Config{
+		Config: &pipeline.PipelineConfig{
 			ScenarioName: "test-app",
 			Platforms:    []string{"linux"},
-			Sign:         true,
+			Sign:         &sign,
 		},
 	}
 }
@@ -234,11 +235,12 @@ func TestBuildOutputFormatAttachment(t *testing.T) {
 // --- BuildPipelineConfigAttachment ---
 
 func TestBuildPipelineConfigAttachment(t *testing.T) {
-	cfg := &pipeline.Config{
+	sign := true
+	cfg := &pipeline.PipelineConfig{
 		ScenarioName:  "my-app",
 		Platforms:     []string{"linux", "windows"},
 		SkipPreflight: true,
-		Sign:          true,
+		Sign:          &sign,
 	}
 	att := BuildPipelineConfigAttachment(cfg)
 

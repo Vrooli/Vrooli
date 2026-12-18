@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "profile": {
+    "diet": "omnivore",
+    "appliances": ["Air fryer", "Future cooker"],
+    "priorities": {"cost": 0.2500, "effort": 0.375, "variety": 0.375}
+  },
+  "recipes": [{
+    "id": "prototype-breakfast",
+    "name": "Earlier breakfast",
+    "subtitle": "Family version",
+    "calories": 1.234567890123456789e2,
+    "protein": 0,
+    "cost": 1.0500,
+    "minutes": 12.50,
+    "servings": 1,
+    "items": [
+      {"id": "oats", "name": "Oats", "quantity": 1.12500, "unit": "cup", "stockKey": "pantry-oats"},
+      {"id": "milk", "name": "Milk", "quantity": null, "unit": "cup"}
+    ],
+    "steps": [
+      {"id": "measure", "title": "Measure", "detail": "Measure the oats.", "minutes": 2.5, "inputs": ["oats"], "after": []},
+      {"id": "stir", "title": "Stir", "detail": "Stir in the milk.", "inputs": ["oats", "milk"], "after": ["measure"]}
+    ],
+    "groups": ["Milk", "Future group"],
+    "allergens": [],
+    "appliances": ["Air fryer"],
+    "reviewed": true,
+    "sample": true,
+    "source": "https://example.com/original",
+    "notes": "Copied verbatim from the prototype."
+  }],
+  "plan": ["prototype-breakfast", null, null, null, null, null, null],
+  "completed": [0],
+  "checked": ["pantry-oats"]
+}

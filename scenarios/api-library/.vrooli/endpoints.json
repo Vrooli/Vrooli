@@ -11,6 +11,34 @@
       "category": "system"
     },
     {
+      "id": "integration-directory",
+      "path": "/api/v1/integrations",
+      "method": "GET",
+      "summary": "Find integrations by provider, capability or MCP tool",
+      "description": "Optional q combines keywords with source, trust, tool, offer, card, phone, compatible and warning filters across connectors, MCP and attributed directories. Excludes private configurations and credentials.",
+      "category": "search"
+    },
+    {
+      "id": "integration-sources",
+      "path": "/api/v1/integration-sources",
+      "method": "GET",
+      "summary": "Check external directory snapshots",
+      "description": "Saved file digests, counts, attribution, terms, freshness and comparison with bundled snapshots.",
+      "category": "search"
+    },
+    {
+      "id": "model-rates",
+      "path": "/api/v1/model-rates",
+      "method": "GET",
+      "summary": "Browse saved OpenRouter token prices",
+      "description": "Default rates in USD per million tokens, last successful fetch, freshness and changes. Reads never contact a provider.",
+      "category": "pricing",
+      "query": {
+        "q": {"type": "string", "description": "Case-insensitive model ID substring"},
+        "changes": {"type": "boolean", "description": "Only changed, added or removed models"}
+      }
+    },
+    {
       "id": "search-apis-get",
       "path": "/api/v1/search",
       "method": "GET",

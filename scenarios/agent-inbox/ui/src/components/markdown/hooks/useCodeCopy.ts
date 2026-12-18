@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { useToast } from "../../ui/toast";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
 
 interface UseCodeCopyReturn {
   /** Whether the code was recently copied */
@@ -13,20 +13,22 @@ interface UseCodeCopyReturn {
  */
 export function useCodeCopy(code: string): UseCodeCopyReturn {
   const [copied, setCopied] = useState(false);
-  const { addToast } = useToast();
+  const toast = useToastActions();
 
-  const copyCode = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      addToast("Copied to clipboard", "success");
+  const copyCode = useCallback(() => {
+    void (async () => {
+      try {
+        await navigator.clipboard.writeText(code);
+        setCopied(true);
+        toast.push({ title: "Copied to clipboard", tone: "success" });
 
-      // Reset copied state after 2 seconds
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      addToast("Failed to copy", "error");
-    }
-  }, [code, addToast]);
+        // Reset copied state after 2 seconds
+        setTimeout(() => setCopied(false), 2000);
+      } catch {
+        toast.push({ title: "Failed to copy", tone: "error" });
+      }
+    })();
+  }, [code, toast]);
 
   return { copied, copyCode };
 }

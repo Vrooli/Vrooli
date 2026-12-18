@@ -1,0 +1,5 @@
+{
+  "rule": "declared-states",
+  "broken": { "input": { "measurement": { "missing": 1 } }, "expected": "warn" },
+  "clean": { "input": { "measurement": { "missing": 0 } }, "expected": "pass" }
+}

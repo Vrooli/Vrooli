@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Brain, Loader2, RefreshCcw, ChevronDown, Clock, AlertTriangle, CheckCircle2, XCircle, Square } from 'lucide-react';
-import { useClickOutside } from '../hooks/useClickOutside';
-import { useEscapeKey } from '../hooks/useEscapeKey';
+import { ActionButton } from './ActionButton';
 import type { InvestigationAgentState } from '../../types';
+import { Popover, PopoverContent, PopoverTrigger } from '@vrooli/react-component-library/Popover/1';
 
 interface AgentDropdownProps {
   agents: InvestigationAgentState[];
@@ -22,36 +22,37 @@ const normalizeStatus = (status?: string): string => {
 };
 
 import { formatDurationElapsed } from '../utils/formatters';
+import './AgentDropdown.css';
 
-const statusAccent = (status: string): string => {
+const statusClass = (status: string): string => {
   switch (status) {
     case 'error':
     case 'failed':
-      return 'var(--color-error)';
+      return 'text-error';
     case 'completed':
-      return 'var(--color-success)';
+      return 'text-success';
     case 'initializing':
     case 'analyzing':
-      return 'var(--color-warning)';
+      return 'text-warning';
     case 'investigating':
     case 'running':
     default:
-      return 'var(--color-primary)';
+      return 'text-accent';
   }
 };
 
 const statusIconFor = (status: string) => {
-  const color = statusAccent(status);
+  const toneClass = statusClass(status);
   if (status === 'completed') {
-    return <CheckCircle2 size={14} style={{ color }} />;
+    return <CheckCircle2 size={14} className={toneClass} />;
   }
   if (status === 'error' || status === 'failed') {
-    return <XCircle size={14} style={{ color }} />;
+    return <XCircle size={14} className={toneClass} />;
   }
   if (status === 'initializing' || status === 'investigating' || status === 'analyzing') {
-    return <Loader2 size={14} className="animate-spin" style={{ color }} />;
+    return <Loader2 size={14} className={`animate-spin ${toneClass}`} />;
   }
-  return <AlertTriangle size={14} style={{ color }} />;
+  return <AlertTriangle size={14} className={toneClass} />;
 };
 
 export const AgentDropdown = ({
@@ -62,12 +63,6 @@ export const AgentDropdown = ({
   onRefreshAgents
 }: AgentDropdownProps) => {
   const [agentsOpen, setAgentsOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement | null>(null);
-  const closeAgents = useCallback(() => setAgentsOpen(false), []);
-
-  useClickOutside(dropdownRef, closeAgents, agentsOpen);
-  useEscapeKey(closeAgents, agentsOpen);
-
   useEffect(() => {
     if (agents.length === 0) {
       setAgentsOpen(false);
@@ -95,18 +90,13 @@ export const AgentDropdown = ({
 
   const runningCount = useMemo(() => sortedAgents.filter(agent => !terminalStatuses.has(normalizeStatus(agent.status))).length, [sortedAgents]);
   const totalCount = sortedAgents.length;
-  const buttonTone = totalCount === 0 ? 'idle' : runningCount > 0 ? 'active' : 'success';
-  const buttonAccent = buttonTone === 'active'
-    ? 'var(--color-primary)'
-    : buttonTone === 'success'
-    ? 'var(--color-success)'
-    : 'var(--color-text-secondary)';
-
-  const agentButtonLabel = totalCount === 0
-    ? 'Agents'
-    : runningCount > 0
-    ? `${totalCount} Active`
-    : `${totalCount} Complete`;
+  const hasRunningAgents = runningCount > 0;
+  const hasAgents = totalCount > 0;
+  const buttonTone = hasRunningAgents ? 'active' : hasAgents ? 'success' : 'idle';
+  const agentButtonLabel = hasRunningAgents ? `${runningCount} Active` : hasAgents ? `${totalCount} Complete` : 'Agents';
+  const agentButtonSummary = !hasAgents ? 'none running' : hasRunningAgents ? `${runningCount} active` : `${totalCount} complete`;
+  // Keep the state in the accessible name when the narrow header hides its visible label.
+  const agentButtonName = `Investigation agents: ${agentButtonSummary}`;
 
   const handleStopClick = async (event: React.MouseEvent<HTMLButtonElement>, agentId: string) => {
     event.stopPropagation();
@@ -118,41 +108,39 @@ export const AgentDropdown = ({
   };
 
   return (
-    <div ref={dropdownRef} className="agent-dropdown">
-      <button
-        type="button"
-        onClick={() => setAgentsOpen(prev => !prev)}
-        aria-expanded={agentsOpen}
-        aria-haspopup="true"
-        className={`agent-dropdown-btn ${buttonTone !== 'idle' ? 'active' : ''}`}
-        style={{
-          border: `1px solid ${buttonAccent}`,
-          color: buttonTone === 'idle' ? 'var(--color-text)' : buttonAccent
-        }}
-      >
-        <Brain size={16} />
-        <span>{agentButtonLabel}</span>
-        <ChevronDown size={14} style={{ transform: agentsOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
-      </button>
+    <Popover open={agentsOpen} onOpenChange={setAgentsOpen} placement="bottom-end">
+      <PopoverTrigger asChild>
+        <ActionButton
+          type="button"
+          aria-label={agentButtonName}
+          title={agentButtonName}
+          variant={buttonTone === 'active' ? 'secondary' : 'ghost'}
+          className={buttonTone === 'success' ? 'agent-dropdown-success' : undefined}
+        >
+          <Brain size={15} aria-hidden="true" />
+          <span className="hdr-label">{agentButtonLabel}</span>
+          <ChevronDown size={14} className={`agent-dropdown-chevron ${agentsOpen ? 'is-open' : ''}`} />
+        </ActionButton>
+      </PopoverTrigger>
 
-      {agentsOpen && (
-        <div className="agent-dropdown-panel">
-          <div className="text-dim-xs agent-dropdown-header">
-            <span>ACTIVE AGENTS</span>
-            {onRefreshAgents && (
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onRefreshAgents();
-                }}
-                className="agent-dropdown-refresh"
-                title="Refresh agent status"
-              >
-                <RefreshCcw size={14} />
-              </button>
-            )}
-          </div>
+      <PopoverContent className="agent-dropdown-panel" aria-label="Investigation agents">
+        <div className="text-dim-xs agent-dropdown-header flex-row-between">
+          <span>ACTIVE AGENTS</span>
+          {onRefreshAgents && (
+            <ActionButton
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onRefreshAgents();
+              }}
+              size="icon"
+              aria-label="Refresh agent status"
+              title="Refresh agent status"
+            >
+              <RefreshCcw size={14} />
+            </ActionButton>
+          )}
+        </div>
 
           {totalCount === 0 ? (
             <div className="agent-dropdown-empty">
@@ -162,15 +150,9 @@ export const AgentDropdown = ({
             <div className="flex-col">
               {sortedAgents.map(agent => {
                 const normalized = normalizeStatus(agent.status);
-                const color = statusAccent(normalized);
                 const isStopping = stoppingAgentIds.has(agent.id);
                 const errorMessage = agentErrors[agent.id];
                 const isTerminalStatus = terminalStatuses.has(normalized);
-                const stopButtonColor = isTerminalStatus ? 'var(--color-text-secondary)' : 'var(--color-error)';
-                const stopButtonBackground = isTerminalStatus ? 'var(--overlay-light)' : 'var(--color-error-muted)';
-                const stopButtonBorder = isTerminalStatus
-                  ? '1px solid var(--color-border)'
-                  : '1px solid var(--color-error)';
                 const stopButtonIcon = isStopping
                   ? <Loader2 size={12} className="animate-spin" />
                   : isTerminalStatus
@@ -184,34 +166,39 @@ export const AgentDropdown = ({
 
                 return (
                   <div key={agent.id} className="agent-item">
-                    <div className="flex-row-between">
-                      <div className="agent-item-title">
-                        {agent.label ?? `Investigation ${agent.id}`}
+                    <div className="agent-item__main">
+                      <div className="agent-item__identity">
+                        <div className="agent-item-title text-sm font-semibold text-bright">
+                          {agent.label ?? `Investigation ${agent.id}`}
+                        </div>
+                        <div className={`icon-text icon-text-xs text-xs ${statusClass(normalized)}`}>
+                          {statusIconFor(normalized)}
+                          <span className="agent-dropdown__status">{agent.status ?? 'UNKNOWN'}</span>
+                        </div>
                       </div>
-                      <div className="icon-text icon-text-xs" style={{ fontSize: 'var(--text-xs)', color }}>
-                        {statusIconFor(normalized)}
-                        <span style={{ textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                          {agent.status ?? 'UNKNOWN'}
-                        </span>
+                      <div className="agent-item__actions">
+                        <span className="agent-item__elapsed"><Clock size={12} aria-hidden="true" />{formatDurationElapsed(agent.startTime)}</span>
+                        <ActionButton
+                          type="button"
+                          onClick={(event) => { void handleStopClick(event, agent.id); }}
+                          disabled={isStopping || isTerminalStatus}
+                          variant={isTerminalStatus || isStopping ? 'ghost' : 'danger'}
+                        >
+                          {stopButtonIcon}
+                          {stopButtonLabel}
+                        </ActionButton>
                       </div>
                     </div>
 
-                    <div className="text-dim-xs agent-item-meta">
-                      <div className="icon-text icon-text-xs">
-                        <Clock size={12} />
-                        <span>{formatDurationElapsed(agent.startTime)}</span>
-                      </div>
-                      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    <details className="agent-item__details">
+                      <summary>Details</summary>
+                      <div className="agent-item__metadata">
                         <span>Mode: {agent.operationMode ?? 'report-only'}</span>
                         <span>Auto-fix: {agent.autoFix ? 'enabled' : 'off'}</span>
                         {agent.model && <span>Model: {agent.model}</span>}
+                        {agent.note && <span className="agent-item-note">{agent.note}</span>}
                       </div>
-                      {agent.note && (
-                        <div className="agent-item-note">
-                          "{agent.note}"
-                        </div>
-                      )}
-                    </div>
+                    </details>
 
                     {errorMessage && (
                       <div className="text-xs text-error">
@@ -219,31 +206,12 @@ export const AgentDropdown = ({
                       </div>
                     )}
 
-                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                      <button
-                        type="button"
-                        onClick={(event) => handleStopClick(event, agent.id)}
-                        disabled={isStopping || isTerminalStatus}
-                        className="icon-text icon-text-xs agent-stop-btn"
-                        style={{
-                          border: stopButtonBorder,
-                          background: stopButtonBackground,
-                          color: stopButtonColor,
-                          cursor: isStopping ? 'wait' : 'pointer',
-                          opacity: isStopping ? 0.7 : 1
-                        }}
-                      >
-                        {stopButtonIcon}
-                        {stopButtonLabel}
-                      </button>
-                    </div>
                   </div>
                 );
               })}
             </div>
           )}
-        </div>
-      )}
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 };

@@ -14,15 +14,15 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import {
-  Dialog,
+  DialogRoot as Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogClose,
-} from "./ui/dialog";
-import { Button } from "./ui/button";
-import { Badge } from "./ui/badge";
+  DialogBody,
+} from "@vrooli/react-component-library/Dialog/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { useCommitPreview, useCommitPending, queryKeys } from "../lib/hooks";
 import type { CommitPreviewFile, CommitPreviewSandboxGroup } from "../lib/api";
 import { useQueryClient } from "@tanstack/react-query";
@@ -57,7 +57,7 @@ function SandboxGroupCard({
             <ChevronRight className="h-4 w-4 text-slate-500" />
           )}
           <span className="font-medium text-slate-200">{group.sandboxOwner || "Unknown"}</span>
-          <Badge variant="default" className="text-[10px] bg-slate-700">
+          <Badge tone="neutral" className="text-[10px] bg-slate-700">
             {group.fileCount} files
           </Badge>
         </div>
@@ -106,7 +106,7 @@ function FileItem({ file }: { file: CommitPreviewFile }) {
       <Icon className={`h-3.5 w-3.5 ${color}`} />
       <span className="font-mono text-slate-300 flex-1 truncate">{file.relativePath}</span>
       {file.status === "already_committed" && (
-        <Badge variant="default" className="text-[9px] bg-slate-700 text-slate-400">
+        <Badge tone="neutral" className="text-[9px] bg-slate-700 text-slate-400">
           Already committed
         </Badge>
       )}
@@ -166,11 +166,9 @@ export function CommitPendingDialog({ open, onOpenChange, projectRoot }: CommitP
   const alreadyCommitted = data?.alreadyCommittedFiles ?? 0;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
-        <DialogClose onClose={() => onOpenChange(false)} />
-
-        <DialogHeader>
+    <Dialog open={open} onOpenChange={onOpenChange} closeLabel="Close dialog" fullScreenMobile>
+      <DialogContent className="!w-[min(100%,42rem)] max-w-2xl max-h-[85vh] flex flex-col">
+        <DialogHeader onClose={() => onOpenChange(false)}>
           <DialogTitle className="flex items-center gap-2">
             <GitCommit className="h-5 w-5 text-slate-400" />
             Commit Pending Changes
@@ -179,6 +177,7 @@ export function CommitPendingDialog({ open, onOpenChange, projectRoot }: CommitP
             Review and commit changes applied from sandboxes to the working tree.
           </DialogDescription>
         </DialogHeader>
+        <DialogBody>
 
         <div className="flex-1 overflow-y-auto space-y-4 mt-4">
           {previewQuery.isLoading ? (
@@ -223,11 +222,11 @@ export function CommitPendingDialog({ open, onOpenChange, projectRoot }: CommitP
                 </div>
                 <Button
                   variant="ghost"
-                  size="sm"
+                  size="xs"
                   onClick={handleRefresh}
                   disabled={previewQuery.isFetching}
                   className="h-7 px-2"
-                >
+                 shape="square">
                   <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${previewQuery.isFetching ? "animate-spin" : ""}`} />
                   Refresh
                 </Button>
@@ -278,13 +277,13 @@ export function CommitPendingDialog({ open, onOpenChange, projectRoot }: CommitP
                   {isEditing && (
                     <Button
                       variant="ghost"
-                      size="sm"
+                      size="xs"
                       onClick={() => {
                         setCommitMessage(data.suggestedMessage);
                         setIsEditing(false);
                       }}
                       className="absolute top-2 right-2 h-6 text-xs text-slate-400"
-                    >
+                     shape="square">
                       Reset
                     </Button>
                   )}
@@ -314,14 +313,14 @@ export function CommitPendingDialog({ open, onOpenChange, projectRoot }: CommitP
             )}
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
+            <Button variant="outline" onClick={() => onOpenChange(false)} size="md" shape="square">
               Cancel
             </Button>
             <Button
               onClick={handleCommit}
               disabled={committableFiles === 0 || commitMutation.isPending || !commitMessage.trim()}
               className="bg-emerald-600 hover:bg-emerald-500"
-            >
+             variant="primary" size="md" shape="square">
               {commitMutation.isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -336,6 +335,7 @@ export function CommitPendingDialog({ open, onOpenChange, projectRoot }: CommitP
             </Button>
           </div>
         </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

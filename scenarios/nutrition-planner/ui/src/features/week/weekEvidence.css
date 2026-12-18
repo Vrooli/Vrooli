@@ -1,0 +1,186 @@
+.week-nutrition-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 1fr);
+  align-items: start;
+  gap: clamp(1rem, 3vw, 2.5rem);
+}
+
+.week-nutrition-chronology,
+.week-nutrition-rail {
+  min-width: 0;
+}
+
+.week-nutrition-chronology h2 {
+  margin: 0;
+  font: 500 clamp(1.5rem, 3vw, 2rem)/1.15 var(--font-display);
+}
+
+.week-nutrition-day > ol {
+  list-style: none;
+  padding: 0;
+  margin: .65rem 0 0;
+}
+
+.week-nutrition-day > ol > li {
+  display: grid;
+  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr);
+  gap: .2rem .65rem;
+  padding-block: .65rem;
+  border-block-end: 1px solid var(--color-border);
+}
+
+.week-nutrition-day small {
+  display: block;
+  color: var(--color-muted-foreground);
+  font-size: .8rem;
+}
+
+.week-nutrition-entry { display: grid; min-inline-size: 0; overflow-wrap: anywhere; }
+.week-nutrition-entry .week-nutrition-allocations { margin-block: .2rem; color: var(--color-foreground); }
+.week-nutrition-day > ol > li > strong:first-letter { text-transform: uppercase; }
+.week-nutrition-day > ol > .week-nutrition-support { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.week-nutrition-support .week-nutrition-supplement { margin-block-start: .2rem; }
+.week-nutrition-actions { display: flex; align-items: center; gap: .25rem; }
+.week-nutrition-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 44px;
+  flex-shrink: 0;
+  min-block-size: 2.75rem;
+  padding-inline: .3rem;
+  color: var(--color-primary);
+  font-size: .85rem;
+  font-weight: 650;
+  text-align: end;
+}
+.week-nutrition-action:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.week-nutrition-layout .week-nutrition-rail { position: static; }
+.week-nutrition-glance {
+  padding: .7rem .9rem;
+  border: 1px solid color-mix(in srgb, var(--color-focus) 32%, var(--color-border));
+  border-radius: .75rem;
+  background: color-mix(in srgb, var(--color-focus) 8%, var(--color-surface));
+}
+.week-nutrition-glance h2 {
+  margin: 0;
+  font: 600 .82rem/1.25 var(--font-sans);
+  color: var(--color-foreground);
+}
+.week-nutrition-glance .coverage-grid { grid-template-columns: minmax(0, 1fr); margin-block-start: .3rem; }
+.week-nutrition-glance .coverage-nutrient {
+  display: grid;
+  grid-template-columns: minmax(5rem, .8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: .5rem;
+  padding: .2rem 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.week-nutrition-glance .coverage-nutrient dt { color: var(--color-foreground); font-weight: 650; }
+.week-nutrition-glance .coverage-value { margin: 0; }
+.saved-week-nutrition {
+  margin-block: .75rem 1rem;
+  padding: .85rem 1rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: .85rem;
+  background: var(--color-surface);
+}
+.saved-week-nutrition > header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.saved-week-nutrition > header h2 { margin: 0; font: 500 1.35rem/1.2 var(--font-display); }
+.saved-week-nutrition > header p { margin: .2rem 0 0; color: var(--color-muted-foreground); font-size: .82rem; }
+.saved-week-nutrition > header button { flex: 0 0 auto; min-height: 2.5rem; }
+.saved-week-nutrition-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .5rem; margin-block-start: .7rem; }
+.saved-week-nutrition-days article { min-width: 0; padding: .55rem .6rem; border: 1px solid var(--color-border); border-radius: .65rem; background: var(--color-surface-muted); }
+.saved-week-nutrition-days article[data-needs-attention="true"] { border-color: color-mix(in srgb, var(--color-warning, #b7791f) 45%, var(--color-border)); }
+.saved-week-nutrition-days h3 { margin: 0 0 .35rem; font-size: .82rem; font-weight: 700; }
+.saved-week-nutrition-days dl { display: grid; gap: .25rem; margin: 0; }
+.saved-week-nutrition-days dl div { min-width: 0; }
+.saved-week-nutrition-days dt { color: var(--color-muted-foreground); font-size: .7rem; }
+.saved-week-nutrition-days dd { margin: 0; font-size: .78rem; font-weight: 650; overflow-wrap: anywhere; }
+.saved-week-nutrition-days article > p { margin: .4rem 0 0; color: var(--color-muted-foreground); font-size: .68rem; line-height: 1.25; }
+.week-nutrition-status {
+  margin-block-end: 1rem;
+  padding: .9rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: .75rem;
+  background: var(--color-surface);
+}
+.week-nutrition-rail .week-nutrition-status h2 {
+  margin: 0;
+  font: 500 clamp(1.25rem, 2vw, 1.6rem)/1.2 var(--font-display);
+}
+.week-nutrition-rail .week-nutrition-status p { margin: .4rem 0 0; }
+.week-nutrition-rail .coverage-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.week-nutrition-rail .coverage-nutrient {
+  display: grid;
+  grid-template-columns: minmax(5rem, .8fr) minmax(0, 1.2fr);
+  align-items: start;
+  gap: .5rem;
+  padding: .55rem 0;
+  border: 0;
+  border-block-end: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.week-nutrition-rail .coverage-nutrient dt {
+  color: var(--color-foreground);
+  font-weight: 650;
+}
+
+.week-nutrition-rail .coverage-nutrient summary,
+.week-nutrition-rail .coverage-expand summary,
+.week-other-nutrition summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+
+.week-nutrition-rail .coverage-nutrient a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  border: 0;
+  border-radius: 0;
+  font-weight: inherit;
+}
+
+.week-other-nutrition > details { padding-inline-start: .65rem; }
+
+.week-prep .week-prep-meal-overview > summary {
+  display: list-item;
+  width: auto;
+  padding-block: .25rem;
+  color: var(--color-foreground);
+}
+
+.week-prep-meal-overview > summary span { display: inline-grid; min-width: 0; max-width: calc(100% - 1.5rem); }
+.week-prep-meal-overview > summary strong { overflow-wrap: anywhere; font-size: .9rem; }
+.week-prep-meal-overview > summary strong:first-letter { text-transform: uppercase; }
+.week-prep-meal-overview > summary small { color: var(--color-muted-foreground); font-size: .75rem; }
+.week-prep-meal-expanded { display: grid; gap: .375rem; padding: .7rem .5rem .4rem; }
+
+@media (max-width: 900px) {
+  .week-nutrition-layout { grid-template-columns: minmax(0, 1fr); }
+  .saved-week-nutrition-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 639px) {
+  .saved-week-nutrition { padding: .7rem; }
+  .saved-week-nutrition > header { align-items: flex-start; }
+  .saved-week-nutrition > header p { display: none; }
+  .saved-week-nutrition > header h2 { font-size: 1.15rem; }
+  .saved-week-nutrition-days { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-page-frame:has(.is-phone-evidence) { padding-block-start: .75rem; }
+  .week-page.is-phone-evidence { gap: .65rem; }
+  .is-phone-evidence .week-scope-tabs button { min-height: 44px; }
+  .is-phone-evidence .week-prep-meal:has(> .week-prep-meal-overview) { padding-block: .3rem; }
+  .is-phone-evidence .week-prep > .week-evidence-list > li { padding-block: .65rem; }
+  .is-phone-evidence .week-prep > .week-evidence-list > li:first-child { padding-block-start: 0; }
+  .is-phone-evidence .week-nutrition-status { margin-block-end: .65rem; padding: .65rem .75rem; }
+  .is-phone-evidence .week-nutrition-rail .week-nutrition-status h2 { font-size: 1.2rem; }
+  .is-phone-evidence .week-nutrition-day > ol > li { padding-block: .4rem; }
+}

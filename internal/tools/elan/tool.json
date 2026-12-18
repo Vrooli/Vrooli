@@ -1,0 +1,77 @@
+{
+  "$schema": "../../../.vrooli/schemas/tool.schema.json",
+  "name": "elan",
+  "description": "Elan toolchain manager for Lean theorem proving",
+  "commands": ["elan"],
+  "versionArgs": ["--version"],
+  "version": "4.1.2",
+  "installHint": "Run `vrooli host install elan` to install the checksum-verified host tool.",
+  "bundling": "host-required",
+  "capability": "developer-utility",
+  "capability_role": "primary",
+  "storage": {
+    "entries": {
+      "toolchains": {
+        "rung": "relocatable",
+        "path": "$USER_HOME/.elan",
+        "kind": "dir",
+        "class": "data",
+        "regenerable": true,
+        "relocation": {
+          "key": "ELAN_HOME",
+          "scope": "process-tree"
+        },
+        "rationale": "Elan installs Lean toolchains and records its toolchain selections in the user's Elan home."
+      }
+    }
+  },
+  "acquisition": {
+    "kind": "url",
+    "targets": [
+      {
+        "when": { "os": "linux", "arch": "amd64" },
+        "url": "https://github.com/leanprover/elan/releases/download/v4.1.2/elan-x86_64-unknown-linux-gnu.tar.gz",
+        "sha256": "f81c2e48c1588d4612cd2c8851947898a45ac8d72748a07dff3a5694f1cf589b",
+        "archive": "tar.gz",
+        "bin_path": "elan-init"
+      },
+      {
+        "when": { "os": "linux", "arch": "arm64" },
+        "url": "https://github.com/leanprover/elan/releases/download/v4.1.2/elan-aarch64-unknown-linux-gnu.tar.gz",
+        "sha256": "dd69d970f615ebe74e2a54cd193f8b7471d1d5facef624808f14f290dec8ee62",
+        "archive": "tar.gz",
+        "bin_path": "elan-init"
+      },
+      {
+        "when": { "os": "darwin", "arch": "amd64" },
+        "url": "https://github.com/leanprover/elan/releases/download/v4.1.2/elan-x86_64-apple-darwin.tar.gz",
+        "sha256": "368755cfc86f382b88427d57bd0bdbd1e2a14cf385e2d331bf5ab79f5975d1f9",
+        "archive": "tar.gz",
+        "bin_path": "elan-init"
+      },
+      {
+        "when": { "os": "darwin", "arch": "arm64" },
+        "url": "https://github.com/leanprover/elan/releases/download/v4.1.2/elan-aarch64-apple-darwin.tar.gz",
+        "sha256": "79f4c33e497cd50864de2388fafff43f7ca98bd27f63847fb6a6b59102ae1fd1",
+        "archive": "tar.gz",
+        "bin_path": "elan-init"
+      },
+      {
+        "when": { "os": "windows", "arch": "amd64" },
+        "url": "https://github.com/leanprover/elan/releases/download/v4.1.2/elan-x86_64-pc-windows-msvc.zip",
+        "sha256": "c7f5e108bed9f15799b0009a7df2500422f7db0cbad1dee2f3954563536c262a",
+        "archive": "zip",
+        "bin_path": "elan-init.exe"
+      },
+      {
+        "when": { "os": "windows", "arch": "arm64" },
+        "unsupported": "Elan v4.1.2 publishes no Windows arm64 release."
+      }
+    ]
+  },
+  "platform_status": {
+    "linux": { "status": "unqualified", "evidence": null },
+    "macos": { "status": "unqualified", "evidence": null },
+    "windows": { "status": "unqualified", "evidence": null }
+  }
+}

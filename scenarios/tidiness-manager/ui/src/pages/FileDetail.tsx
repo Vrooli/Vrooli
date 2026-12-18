@@ -2,12 +2,13 @@ import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle, FileText, Info } from "lucide-react";
 import { fetchFileIssues, type Issue } from "../lib/api";
-import { PageHeader } from "../components/layout/PageHeader";
-import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
-import { Badge } from "../components/ui/badge";
-import { Button } from "../components/ui/button";
-import { Spinner } from "../components/ui/spinner";
-import { Alert, AlertDescription } from "../components/ui/alert";
+import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
+import { PageBackLink } from "../components/layout/PageBackLink";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Spinner } from "@vrooli/react-component-library/Spinner/1";
+import { Alert } from "@vrooli/react-component-library/Alert/1";
 import { cn } from "../lib/utils";
 
 export default function FileDetail() {
@@ -15,7 +16,12 @@ export default function FileDetail() {
 
   const { data: issues = [], isLoading, error } = useQuery({
     queryKey: ["file-issues", scenarioName, filePath],
-    queryFn: () => fetchFileIssues(scenarioName!, filePath!),
+    queryFn: () => {
+      if (!scenarioName || !filePath) {
+        throw new Error("Scenario name and file path are required");
+      }
+      return fetchFileIssues(scenarioName, filePath);
+    },
     enabled: !!scenarioName && !!filePath,
   });
 
@@ -30,11 +36,9 @@ export default function FileDetail() {
   if (error) {
     return (
       <div>
-        <PageHeader title="File Detail" backTo={`/scenario/${scenarioName}`} />
-        <Alert variant="destructive" role="alert" aria-live="assertive">
-          <AlertCircle className="h-4 w-4" aria-hidden="true" />
-          <AlertDescription>
-            <p className="font-semibold mb-2">Failed to load file issues</p>
+        <PageHeader title="File Detail" eyebrow={<PageBackLink to={`/scenario/${scenarioName}`} />} />
+        <Alert tone="danger" title="Failed to load file issues" descriptionAs="div" description={
+          <>
             <p className="text-sm">{(error as Error).message}</p>
             <div className="mt-3 pt-3 border-t border-red-500/20">
               <p className="text-xs text-red-200/80 mb-2">Troubleshooting:</p>
@@ -44,8 +48,9 @@ export default function FileDetail() {
                 <li>• Ensure the API is running and healthy</li>
               </ul>
             </div>
-          </AlertDescription>
-        </Alert>
+          </>
+        }
+        />
       </div>
     );
   }
@@ -53,9 +58,9 @@ export default function FileDetail() {
   if (isLoading) {
     return (
       <div>
-        <PageHeader title="Loading..." backTo={`/scenario/${scenarioName}`} />
+        <PageHeader title="Loading..." eyebrow={<PageBackLink to={`/scenario/${scenarioName}`} />} />
         <div className="flex items-center justify-center p-12">
-          <Spinner size="lg" />
+          <Spinner className="!h-12 !w-12" />
         </div>
       </div>
     );
@@ -69,14 +74,14 @@ export default function FileDetail() {
       <PageHeader
         title={filePath || "File"}
         description={
-          <div className="space-y-1">
-            <p>{scenarioName} - {issues.length} issues found</p>
-            <p className="text-xs text-slate-500 font-mono">
+          <span className="block space-y-1">
+            <span className="block">{scenarioName} - {issues.length} issues found</span>
+            <span className="block text-xs text-slate-500 font-mono">
               CLI: tidiness-manager issues {scenarioName} --file="{filePath}"
-            </p>
-          </div>
+            </span>
+          </span>
         }
-        backTo={`/scenario/${scenarioName}`}
+        eyebrow={<PageBackLink to={`/scenario/${scenarioName}`} />}
       />
 
       {/* Summary */}
@@ -84,12 +89,13 @@ export default function FileDetail() {
         <Card data-testid="total-issues-card">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <div className="flex items-center gap-1">
-              <CardTitle className="text-sm font-medium">Total Issues</CardTitle>
-              <Info
-                className="h-3 w-3 text-slate-500 cursor-help"
-                title="All issues found in this file from light scans (lint/type) and AI analysis"
-                aria-hidden="true"
-              />
+              <CardTitle as="h3" className="text-sm font-medium">Total Issues</CardTitle>
+              <span title="All issues found in this file from light scans (lint/type) and AI analysis">
+                <Info
+                  className="h-3 w-3 text-slate-500 cursor-help"
+                  aria-hidden="true"
+                />
+              </span>
             </div>
             <FileText className="h-4 w-4 text-slate-400" aria-hidden="true" />
           </CardHeader>
@@ -104,12 +110,13 @@ export default function FileDetail() {
         <Card data-testid="open-issues-card">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <div className="flex items-center gap-1">
-              <CardTitle className="text-sm font-medium">Open Issues</CardTitle>
-              <Info
-                className="h-3 w-3 text-slate-500 cursor-help"
-                title="Issues that require attention. Mark as resolved when fixed or ignore if not applicable."
-                aria-hidden="true"
-              />
+              <CardTitle as="h3" className="text-sm font-medium">Open Issues</CardTitle>
+              <span title="Issues that require attention. Mark as resolved when fixed or ignore if not applicable.">
+                <Info
+                  className="h-3 w-3 text-slate-500 cursor-help"
+                  aria-hidden="true"
+                />
+              </span>
             </div>
             <AlertCircle className="h-4 w-4 text-yellow-500" aria-hidden="true" />
           </CardHeader>
@@ -124,12 +131,13 @@ export default function FileDetail() {
         <Card data-testid="resolved-issues-card">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <div className="flex items-center gap-1">
-              <CardTitle className="text-sm font-medium">Resolved</CardTitle>
-              <Info
-                className="h-3 w-3 text-slate-500 cursor-help"
-                title="Issues that have been fixed or marked as resolved"
-                aria-hidden="true"
-              />
+              <CardTitle as="h3" className="text-sm font-medium">Resolved</CardTitle>
+              <span title="Issues that have been fixed or marked as resolved">
+                <Info
+                  className="h-3 w-3 text-slate-500 cursor-help"
+                  aria-hidden="true"
+                />
+              </span>
             </div>
             <CheckCircle className="h-4 w-4 text-green-500" aria-hidden="true" />
           </CardHeader>
@@ -146,11 +154,10 @@ export default function FileDetail() {
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
-            <CardTitle>Issues</CardTitle>
-            <Info
-              className="h-4 w-4 text-slate-500 cursor-help"
-              title="Issues detected by linters, type checkers, or AI analysis. Line:Column indicates exact location in source file."
-            />
+            <CardTitle as="h2">Issues</CardTitle>
+            <span title="Issues detected by linters, type checkers, or AI analysis. Line:Column indicates exact location in source file.">
+              <Info className="h-4 w-4 text-slate-500 cursor-help" />
+            </span>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">

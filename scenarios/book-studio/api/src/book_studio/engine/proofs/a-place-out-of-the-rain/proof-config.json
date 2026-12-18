@@ -1,0 +1,64 @@
+{
+  "book_key": "a-place-out-of-the-rain",
+  "title": "A Place Out of the Rain",
+  "version": "0.5.0",
+  "store_version": "0.5.0-generated-proof",
+  "template_id": "picture-book",
+  "book_type": "picture-book",
+  "source": "../../source/a-place-out-of-the-rain-generated.json",
+  "package_root": "/tmp/vrooli-book-proof-packages",
+  "work_dir": "/tmp/opencode/vrooli-book-proof-work/a-place-out-of-the-rain-v050",
+  "covers": [
+    {
+      "name": "v1-gouache-storybook-cover",
+      "spec": "specs/rain-v1-gouache-storybook-cover.json"
+    },
+    {
+      "name": "v2-risograph-zine-cover",
+      "spec": "specs/rain-v2-risograph-zine-cover.json"
+    },
+    {
+      "name": "v3-paper-cut-childrens-cover",
+      "spec": "specs/rain-v3-paper-cut-childrens-cover.json"
+    },
+    {
+      "name": "v4-woodcut-folk-cover",
+      "spec": "specs/rain-v4-woodcut-folk-cover.json"
+    },
+    {
+      "name": "v5-cut-paper-collage-cover",
+      "spec": "specs/rain-v5-cut-paper-collage-cover.json"
+    },
+    {
+      "name": "v6-midcentury-modern-cover",
+      "spec": "specs/rain-v6-midcentury-modern-cover.json"
+    }
+  ],
+  "art_directions": [],
+  "cover_directions": [],
+  "require_unique_art": true,
+  "ocr": true,
+  "cover_legibility": false,
+  "epubcheck": "~/.vrooli/data/vrooli/book-studio/toolchain/epubcheck-5.4.0/epubcheck.jar",
+  "catalog_output": "../../../../../../docs/library/catalog.json",
+  "notes": "Generated picture-book proof v0.5.0: 12 spreads / 32 pages, every spread illustrated, text-page circular spot illustrations derived from each scene with tinted story-panel grounds and clearer book typography, six cover directions including cut-paper collage preferred by the operator, project author Matt Halloran; PDF+EPUB/EPUBCheck and audit retained.",
+  "guidance": {
+    "posture": "adaptive",
+    "skills": [
+      "book-studio-book-design",
+      "book-studio-cover-design",
+      "book-studio-illustration-design"
+    ],
+    "deviations": [
+      {
+        "note": "Every spread is illustrated; text pages use circular spot illustrations derived from each scene with tinted story-panel grounds.",
+        "owner": "book-studio illustration/layout"
+      },
+      {
+        "note": "Included six cover directions including the operator-preferred cut-paper collage cover.",
+        "owner": "book-studio cover composer"
+      }
+    ],
+    "note": "Explicit proof-config guidance recorded for reproducible builds; deviations reflect decisions recorded in the edition notes."
+  }
+}

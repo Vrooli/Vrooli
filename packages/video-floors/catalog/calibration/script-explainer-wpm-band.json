@@ -1,0 +1,21 @@
+{
+  "rule": "script-explainer-wpm-band",
+  "broken": {
+    "expected": "warn",
+    "input": {
+      "script": {
+        "runtime_seconds": 60,
+        "words": 100
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "script": {
+        "runtime_seconds": 60,
+        "words": 140
+      }
+    }
+  }
+}

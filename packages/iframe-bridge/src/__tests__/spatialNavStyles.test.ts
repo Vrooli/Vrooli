@@ -41,4 +41,12 @@ describe('spatialNavStyles', () => {
     expect(DEFAULT_SPATIAL_FOCUS_CSS).toContain('data-spatial-focus');
     expect(DEFAULT_SPATIAL_FOCUS_CSS).toContain('outline');
   });
+
+  it('uses the host focus token with accessible system-color fallback and overridable TV sizing', () => {
+    expect(DEFAULT_SPATIAL_FOCUS_CSS).toContain('var(--color-focus, Highlight)');
+    expect(DEFAULT_SPATIAL_FOCUS_CSS).toContain('var(--spatial-focus-outline, 3px solid');
+    expect(DEFAULT_SPATIAL_FOCUS_CSS).toContain('var(--spatial-focus-outline-offset, 3px)');
+    expect(DEFAULT_SPATIAL_FOCUS_CSS).toContain('var(--spatial-focus-halo, 0 0 0 2px Canvas)');
+    expect(DEFAULT_SPATIAL_FOCUS_CSS).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+  });
 });

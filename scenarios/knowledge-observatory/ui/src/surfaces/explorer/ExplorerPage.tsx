@@ -9,11 +9,10 @@ import { Panel, PanelHeader } from "../../shared/components/Panel";
 import { ResizeHandle } from "../../shared/components/ResizeHandle";
 import { SectionErrorState } from "../../shared/components/SectionErrorState";
 import type { Route } from "../../shared/controllers/routeController";
-import { buildDocMetaViewModel } from "../../shared/controllers/viewerController";
+import { buildDocMetaViewModel, type DocViewMode } from "../../shared/controllers/viewerController";
 import { useScenarioExplorer } from "../../shared/hooks/explorerHooks";
 import { useResizableLayout } from "../../shared/hooks/useResizableLayout";
-import { useIsMobileOrTablet } from "../../shared/hooks/useViewportSize";
-import type { DocViewMode } from "../../shared/hooks/viewerHooks";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { fetchDocContent } from "../../shared/services/documentationApi";
 import { DocTree } from "./components/DocTree";
 import { DocViewer } from "./components/DocViewer";
@@ -28,7 +27,7 @@ export type ExplorerPageProps = {
 type MobileView = "scenarios" | "tree" | "viewer";
 
 export function ExplorerPage({ onNavigate }: ExplorerPageProps) {
-  const isMobileOrTablet = useIsMobileOrTablet();
+  const isMobileOrTablet = useMediaQuery("(max-width: 1023px)");
   const { state: layoutState, handleScenarioResize, handleViewerResize } = useResizableLayout();
 
   // Mobile navigation state
@@ -250,7 +249,7 @@ export function ExplorerPage({ onNavigate }: ExplorerPageProps) {
           <ResizeHandle direction="vertical" onResize={handleScenarioResize} />
 
           {/* Right column: Tree or Viewer */}
-          <div className="ko-explorer-column" style={{ flex: 1 }}>
+          <div className="ko-explorer-column flex-1">
             <Panel className="flex flex-col h-full">
               {viewerPath ? (
                 // Show viewer when a document is selected

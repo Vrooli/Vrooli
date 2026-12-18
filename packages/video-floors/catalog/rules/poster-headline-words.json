@@ -1,0 +1,16 @@
+{
+  "id": "poster-headline-words",
+  "title": "Poster headline stays within nine words",
+  "domain": "poster",
+  "detector": "posterHeadlineWordsCheck",
+  "severity": "error",
+  "threshold": {
+    "maxWords": 9,
+    "minWords": 1
+  },
+  "description": "The largest type on the sheet is 1-9 words; shorter statements belong in the endline.",
+  "fix": "Cut the headline to 1-9 words and move detail into the endline or caption.",
+  "evidenceGrade": "ship",
+  "source": "marketing-creative/lists/07-static-ads-and-posters.md#copy-headline-words",
+  "calibration": "poster-headline-words.json"
+}

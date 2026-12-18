@@ -184,7 +184,7 @@ export function TopicEditorPanel({
 
         {/* Unsaved indicator */}
         {isDirty && (
-          <div className="hidden min-[390px]:flex items-center gap-1.5 px-2.5 py-1 bg-amber-500/20 text-amber-300 rounded-md text-xs font-medium flex-shrink-0">
+          <div className="hidden min-[390px]:flex items-center gap-1.5 px-2.5 py-1 bg-app-warning/20 text-app-warning rounded-md text-xs font-medium flex-shrink-0">
             Unsaved
           </div>
         )}

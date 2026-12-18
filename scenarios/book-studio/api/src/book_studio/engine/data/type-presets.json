@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "presets": [
+    {
+      "reading_level": "picture-book",
+      "body_font_id": "andika",
+      "display_font_id": "archivo",
+      "body_pt": 22,
+      "leading": 1.32,
+      "heading_pt": 28,
+      "line_measure_ch": 26,
+      "text_align": "start"
+    },
+    {
+      "reading_level": "early-reader",
+      "body_font_id": "andika",
+      "display_font_id": "archivo",
+      "body_pt": 18,
+      "leading": 1.5,
+      "heading_pt": 24,
+      "line_measure_ch": 38,
+      "text_align": "start"
+    },
+    {
+      "reading_level": "middle-grade",
+      "body_font_id": "literata",
+      "display_font_id": "archivo",
+      "body_pt": 12,
+      "leading": 1.4,
+      "heading_pt": 20,
+      "line_measure_ch": 52,
+      "text_align": "start"
+    },
+    {
+      "reading_level": "adult-trade",
+      "body_font_id": "literata",
+      "display_font_id": "archivo",
+      "body_pt": 11.5,
+      "leading": 1.45,
+      "heading_pt": 24,
+      "line_measure_ch": 60,
+      "text_align": "start"
+    },
+    {
+      "reading_level": "workbook",
+      "body_font_id": "andika",
+      "display_font_id": "archivo",
+      "body_pt": 14,
+      "leading": 1.4,
+      "heading_pt": 20,
+      "line_measure_ch": 60,
+      "text_align": "start"
+    },
+    {
+      "reading_level": "large-print",
+      "body_font_id": "literata",
+      "display_font_id": "archivo",
+      "body_pt": 18,
+      "leading": 1.5,
+      "heading_pt": 24,
+      "line_measure_ch": 55,
+      "text_align": "start"
+    },
+    {
+      "reading_level": "board-book",
+      "template_id": "board-book",
+      "body_font_id": "andika",
+      "display_font_id": "archivo",
+      "body_pt": 26,
+      "leading": 1.22,
+      "heading_pt": 30,
+      "line_measure_ch": 22,
+      "text_align": "start"
+    },
+    {
+      "reading_level": "book-chapter",
+      "template_id": "chapter-book",
+      "body_font_id": "literata",
+      "display_font_id": "archivo",
+      "body_pt": 12,
+      "leading": 1.35,
+      "heading_pt": 20,
+      "line_measure_ch": 52,
+      "text_align": "justify"
+    },
+    {
+      "reading_level": "book-novel",
+      "template_id": "novel",
+      "body_font_id": "literata",
+      "display_font_id": "archivo",
+      "body_pt": 10.5,
+      "leading": 1.29,
+      "heading_pt": 22,
+      "line_measure_ch": 55,
+      "text_align": "justify"
+    },
+    {
+      "reading_level": "activity-workbook",
+      "template_id": "activity-workbook",
+      "body_font_id": "andika",
+      "display_font_id": "archivo",
+      "body_pt": 14,
+      "leading": 1.35,
+      "heading_pt": 22,
+      "line_measure_ch": 60,
+      "text_align": "start"
+    },
+    {
+      "reading_level": "exercise-workbook",
+      "template_id": "exercise-workbook",
+      "body_font_id": "andika",
+      "display_font_id": "archivo",
+      "body_pt": 14,
+      "leading": 1.4,
+      "heading_pt": 20,
+      "line_measure_ch": 60,
+      "text_align": "start"
+    },
+    {
+      "reading_level": "prompt-journal",
+      "template_id": "prompt-journal",
+      "body_font_id": "literata",
+      "display_font_id": "archivo",
+      "body_pt": 14,
+      "leading": 1.45,
+      "heading_pt": 22,
+      "line_measure_ch": 55,
+      "text_align": "start"
+    },
+    {
+      "reading_level": "illustrated-nonfiction",
+      "template_id": "illustrated-nonfiction",
+      "body_font_id": "literata",
+      "display_font_id": "archivo",
+      "body_pt": 9,
+      "leading": 1.3,
+      "heading_pt": 30,
+      "line_measure_ch": 32,
+      "text_align": "start"
+    },
+    {
+      "reading_level": "comic-graphic-novel",
+      "template_id": "comic-graphic-novel",
+      "body_font_id": "andika",
+      "display_font_id": "archivo",
+      "body_pt": 9.5,
+      "leading": 1.3,
+      "heading_pt": 18,
+      "line_measure_ch": 28,
+      "text_align": "start"
+    },
+    {
+      "reading_level": "manga",
+      "template_id": "manga",
+      "body_font_id": "andika",
+      "display_font_id": "archivo",
+      "body_pt": 9.5,
+      "leading": 1.3,
+      "heading_pt": 18,
+      "line_measure_ch": 28,
+      "text_align": "start"
+    },
+    {
+      "reading_level": "webtoon",
+      "template_id": "webtoon",
+      "body_font_id": "andika",
+      "display_font_id": "archivo",
+      "body_pt": 14,
+      "leading": 1.4,
+      "heading_pt": 22,
+      "line_measure_ch": 36,
+      "text_align": "start"
+    }
+  ]
+}

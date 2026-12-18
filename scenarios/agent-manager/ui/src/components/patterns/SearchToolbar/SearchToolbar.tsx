@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cn } from "../../../lib/utils";
-import { SearchInput } from "./SearchInput";
+import { SearchInput } from "@vrooli/react-component-library/SearchInput/1";
 import { type FilterOption } from "./FilterDropdown";
 import { type SortOption } from "./SortDropdown";
 import { FilterPopoverButton } from "./FilterPopoverButton";
@@ -48,8 +48,13 @@ export function SearchToolbar({
     <div className={cn("flex gap-2 items-center", className)}>
       <SearchInput
         value={searchValue}
-        onChange={onSearchChange}
+        onValueChange={onSearchChange}
         placeholder={searchPlaceholder}
+        label={searchPlaceholder ?? "Search"}
+        labelVisibility="hidden"
+        appearance="toolbar"
+        clearable
+        className="flex-1 min-w-[200px]"
       />
       {(hasFilters || hasSort) && (
         <FilterPopoverButton

@@ -1,0 +1,547 @@
+{
+  "schemaVersion": 6,
+  "flowId": "git-control-tower.proposal-lifecycle.api",
+  "source": {
+    "contractPath": "api/internal/proposals/lifecycleflow/flow/flow.json",
+    "contractSha256": "d7f04ad5353871d3669a6cd4dfe2aaa3f96d482a70223fdae3061efa3371f8c8",
+    "generatorPath": "flow-verifier",
+    "generatorSha256": "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090",
+    "generatorVersion": 7,
+    "modelPath": "api/internal/proposals/lifecycleflow/flow/generated/model.qnt",
+    "modelSha256": "3df9c8927606331f11179ee58347740afe777bf0eae294880fb8178840678a6a",
+    "quintVersion": "0.32.0",
+    "verificationBackend": "apalache"
+  },
+  "commands": {
+    "run": [
+      "quint",
+      "run",
+      "api/internal/proposals/lifecycleflow/flow/generated/model.qnt",
+      "--mbt",
+      "--seed",
+      "2026121003",
+      "--max-samples",
+      "8",
+      "--n-traces",
+      "8",
+      "--max-steps",
+      "5",
+      "--out-itf",
+      "<temp-itf-pattern>"
+    ],
+    "test": [
+      "quint",
+      "test",
+      "api/internal/proposals/lifecycleflow/flow/generated/model.qnt",
+      "--seed",
+      "2026121003"
+    ],
+    "typecheck": [
+      "quint",
+      "typecheck",
+      "api/internal/proposals/lifecycleflow/flow/generated/model.qnt"
+    ],
+    "verify": [
+      "quint",
+      "verify",
+      "api/internal/proposals/lifecycleflow/flow/generated/model.qnt",
+      "--invariants",
+      "TypeOK",
+      "TerminalClosure",
+      "IllegalTransitionsPreserveState",
+      "--max-steps",
+      "5"
+    ]
+  },
+  "states": [
+    "open",
+    "committed",
+    "withdrawn",
+    "superseded"
+  ],
+  "events": [
+    "request_open",
+    "request_committed",
+    "request_withdrawn",
+    "request_superseded"
+  ],
+  "transitions": [
+    {
+      "from": "open",
+      "event": "request_open",
+      "to": "open",
+      "wantError": false
+    },
+    {
+      "from": "open",
+      "event": "request_committed",
+      "to": "committed",
+      "wantError": false
+    },
+    {
+      "from": "open",
+      "event": "request_withdrawn",
+      "to": "withdrawn",
+      "wantError": false
+    },
+    {
+      "from": "open",
+      "event": "request_superseded",
+      "to": "superseded",
+      "wantError": false
+    },
+    {
+      "from": "committed",
+      "event": "request_open",
+      "to": "committed",
+      "wantError": true
+    },
+    {
+      "from": "committed",
+      "event": "request_committed",
+      "to": "committed",
+      "wantError": false
+    },
+    {
+      "from": "committed",
+      "event": "request_withdrawn",
+      "to": "committed",
+      "wantError": true
+    },
+    {
+      "from": "committed",
+      "event": "request_superseded",
+      "to": "committed",
+      "wantError": true
+    },
+    {
+      "from": "withdrawn",
+      "event": "request_open",
+      "to": "withdrawn",
+      "wantError": true
+    },
+    {
+      "from": "withdrawn",
+      "event": "request_committed",
+      "to": "withdrawn",
+      "wantError": true
+    },
+    {
+      "from": "withdrawn",
+      "event": "request_withdrawn",
+      "to": "withdrawn",
+      "wantError": false
+    },
+    {
+      "from": "withdrawn",
+      "event": "request_superseded",
+      "to": "withdrawn",
+      "wantError": true
+    },
+    {
+      "from": "superseded",
+      "event": "request_open",
+      "to": "superseded",
+      "wantError": true
+    },
+    {
+      "from": "superseded",
+      "event": "request_committed",
+      "to": "superseded",
+      "wantError": true
+    },
+    {
+      "from": "superseded",
+      "event": "request_withdrawn",
+      "to": "superseded",
+      "wantError": true
+    },
+    {
+      "from": "superseded",
+      "event": "request_superseded",
+      "to": "superseded",
+      "wantError": false
+    }
+  ],
+  "namedTraces": [
+    {
+      "name": "open_proposal_can_settle_once",
+      "initial": "open",
+      "steps": [
+        {
+          "event": "request_committed",
+          "want": "committed",
+          "wantError": false
+        },
+        {
+          "event": "request_open",
+          "want": "committed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "edit_can_supersede_then_terminal_is_immutable",
+      "initial": "open",
+      "steps": [
+        {
+          "event": "request_superseded",
+          "want": "superseded",
+          "wantError": false
+        },
+        {
+          "event": "request_withdrawn",
+          "want": "superseded",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "withdrawal_is_terminal",
+      "initial": "open",
+      "steps": [
+        {
+          "event": "request_withdrawn",
+          "want": "withdrawn",
+          "wantError": false
+        },
+        {
+          "event": "request_committed",
+          "want": "withdrawn",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "same_state_request_is_idempotent",
+      "initial": "committed",
+      "steps": [
+        {
+          "event": "request_committed",
+          "want": "committed",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "generatedTraces": [
+    {
+      "name": "generated_model_001",
+      "initial": "open",
+      "steps": [
+        {
+          "event": "request_superseded",
+          "want": "superseded",
+          "wantError": false
+        },
+        {
+          "event": "request_open",
+          "want": "superseded",
+          "wantError": true
+        },
+        {
+          "event": "request_withdrawn",
+          "want": "superseded",
+          "wantError": true
+        },
+        {
+          "event": "request_committed",
+          "want": "superseded",
+          "wantError": true
+        },
+        {
+          "event": "request_committed",
+          "want": "superseded",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_002",
+      "initial": "open",
+      "steps": [
+        {
+          "event": "request_withdrawn",
+          "want": "withdrawn",
+          "wantError": false
+        },
+        {
+          "event": "request_committed",
+          "want": "withdrawn",
+          "wantError": true
+        },
+        {
+          "event": "request_withdrawn",
+          "want": "withdrawn",
+          "wantError": false
+        },
+        {
+          "event": "request_committed",
+          "want": "withdrawn",
+          "wantError": true
+        },
+        {
+          "event": "request_withdrawn",
+          "want": "withdrawn",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_003",
+      "initial": "open",
+      "steps": [
+        {
+          "event": "request_open",
+          "want": "open",
+          "wantError": false
+        },
+        {
+          "event": "request_committed",
+          "want": "committed",
+          "wantError": false
+        },
+        {
+          "event": "request_withdrawn",
+          "want": "committed",
+          "wantError": true
+        },
+        {
+          "event": "request_committed",
+          "want": "committed",
+          "wantError": false
+        },
+        {
+          "event": "request_withdrawn",
+          "want": "committed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_004",
+      "initial": "open",
+      "steps": [
+        {
+          "event": "request_open",
+          "want": "open",
+          "wantError": false
+        },
+        {
+          "event": "request_withdrawn",
+          "want": "withdrawn",
+          "wantError": false
+        },
+        {
+          "event": "request_withdrawn",
+          "want": "withdrawn",
+          "wantError": false
+        },
+        {
+          "event": "request_superseded",
+          "want": "withdrawn",
+          "wantError": true
+        },
+        {
+          "event": "request_open",
+          "want": "withdrawn",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_005",
+      "initial": "open",
+      "steps": [
+        {
+          "event": "request_withdrawn",
+          "want": "withdrawn",
+          "wantError": false
+        },
+        {
+          "event": "request_open",
+          "want": "withdrawn",
+          "wantError": true
+        },
+        {
+          "event": "request_committed",
+          "want": "withdrawn",
+          "wantError": true
+        },
+        {
+          "event": "request_open",
+          "want": "withdrawn",
+          "wantError": true
+        },
+        {
+          "event": "request_withdrawn",
+          "want": "withdrawn",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_006",
+      "initial": "open",
+      "steps": [
+        {
+          "event": "request_superseded",
+          "want": "superseded",
+          "wantError": false
+        },
+        {
+          "event": "request_withdrawn",
+          "want": "superseded",
+          "wantError": true
+        },
+        {
+          "event": "request_committed",
+          "want": "superseded",
+          "wantError": true
+        },
+        {
+          "event": "request_superseded",
+          "want": "superseded",
+          "wantError": false
+        },
+        {
+          "event": "request_withdrawn",
+          "want": "superseded",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_007",
+      "initial": "open",
+      "steps": [
+        {
+          "event": "request_withdrawn",
+          "want": "withdrawn",
+          "wantError": false
+        },
+        {
+          "event": "request_open",
+          "want": "withdrawn",
+          "wantError": true
+        },
+        {
+          "event": "request_open",
+          "want": "withdrawn",
+          "wantError": true
+        },
+        {
+          "event": "request_committed",
+          "want": "withdrawn",
+          "wantError": true
+        },
+        {
+          "event": "request_withdrawn",
+          "want": "withdrawn",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_008",
+      "initial": "open",
+      "steps": [
+        {
+          "event": "request_open",
+          "want": "open",
+          "wantError": false
+        },
+        {
+          "event": "request_committed",
+          "want": "committed",
+          "wantError": false
+        },
+        {
+          "event": "request_open",
+          "want": "committed",
+          "wantError": true
+        },
+        {
+          "event": "request_withdrawn",
+          "want": "committed",
+          "wantError": true
+        },
+        {
+          "event": "request_superseded",
+          "want": "committed",
+          "wantError": true
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    "TypeOK",
+    "TerminalClosure",
+    "IllegalTransitionsPreserveState"
+  ],
+  "generatedChecks": [
+    "transitionTable"
+  ],
+  "coverage": {
+    "transitionMatrixComplete": true,
+    "terminalTransitionsChecked": true,
+    "namedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "open",
+        "committed",
+        "withdrawn",
+        "superseded"
+      ],
+      "coveredEvents": [
+        "request_open",
+        "request_committed",
+        "request_withdrawn",
+        "request_superseded"
+      ]
+    },
+    "generatedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "open",
+        "committed",
+        "withdrawn",
+        "superseded"
+      ],
+      "coveredEvents": [
+        "request_open",
+        "request_committed",
+        "request_withdrawn",
+        "request_superseded"
+      ],
+      "coveredPairs": [
+        "open/request_open",
+        "open/request_committed",
+        "open/request_withdrawn",
+        "open/request_superseded",
+        "committed/request_open",
+        "committed/request_committed",
+        "committed/request_withdrawn",
+        "committed/request_superseded",
+        "withdrawn/request_open",
+        "withdrawn/request_committed",
+        "withdrawn/request_withdrawn",
+        "withdrawn/request_superseded",
+        "superseded/request_open",
+        "superseded/request_committed",
+        "superseded/request_withdrawn",
+        "superseded/request_superseded"
+      ],
+      "allPairsCovered": true
+    }
+  },
+  "checks": {
+    "typechecked": true,
+    "tested": true,
+    "verified": true,
+    "generatedFromContract": true,
+    "generatedFromModel": true
+  }
+}

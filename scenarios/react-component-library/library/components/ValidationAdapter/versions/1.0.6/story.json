@@ -1,0 +1,291 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "operator-inputs",
+      "reason": "Rendered nothing: its specimen returned null and gave the component no inputs; the default story now shows real questions from args.",
+      "replacedBy": "default"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "inputs": [
+          {
+            "defaultValue": "/srv/runs",
+            "description": "Where the run writes its output.",
+            "id": "workspace",
+            "kind": "path",
+            "label": "Workspace folder",
+            "required": true
+          },
+          {
+            "id": "token",
+            "kind": "secret",
+            "label": "Access token"
+          },
+          {
+            "defaultValue": "north",
+            "id": "region",
+            "kind": "choice",
+            "label": "Region",
+            "options": [
+              {
+                "label": "North",
+                "value": "north"
+              },
+              {
+                "label": "South",
+                "value": "south"
+              }
+            ]
+          },
+          {
+            "defaultValue": true,
+            "id": "notify",
+            "kind": "boolean",
+            "label": "Send a summary"
+          }
+        ],
+        "values": {}
+      },
+      "description": "Each question gets one labelled control matching its kind: text, secret, choice and yes or no.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Outstanding questions",
+          "role": "region"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-validation-adapter-field]",
+          "value": "4"
+        },
+        {
+          "kind": "role",
+          "name": "Workspace folder *",
+          "role": "textbox"
+        },
+        {
+          "kind": "role",
+          "name": "Region",
+          "role": "combobox"
+        },
+        {
+          "kind": "role",
+          "name": "Send a summary",
+          "role": "checkbox"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Mixed questions",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "inputs": [],
+        "values": {}
+      },
+      "description": "With nothing to ask the section has no controls.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-validation-adapter-field]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No questions",
+      "reason": "With no questions the section is an empty region with no controls to paint.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "inputs": [
+          {
+            "defaultValue": "/srv/runs",
+            "description": "Where the run writes its output.",
+            "id": "workspace",
+            "kind": "path",
+            "label": "Workspace folder",
+            "required": true
+          }
+        ],
+        "values": {}
+      },
+      "description": "A single question is a complete form.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-validation-adapter-field]",
+          "value": "1"
+        },
+        {
+          "kind": "role",
+          "name": "Workspace folder *",
+          "role": "textbox"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One question",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "inputs": [
+          {
+            "defaultValue": "/srv/runs",
+            "description": "Where the run writes its output.",
+            "id": "workspace",
+            "kind": "path",
+            "label": "Workspace folder",
+            "required": true
+          },
+          {
+            "id": "token",
+            "kind": "secret",
+            "label": "Access token"
+          },
+          {
+            "defaultValue": "north",
+            "id": "region",
+            "kind": "choice",
+            "label": "Region",
+            "options": [
+              {
+                "label": "North",
+                "value": "north"
+              },
+              {
+                "label": "South",
+                "value": "south"
+              }
+            ]
+          },
+          {
+            "defaultValue": true,
+            "id": "notify",
+            "kind": "boolean",
+            "label": "Send a summary"
+          },
+          {
+            "id": "field5",
+            "kind": "path",
+            "label": "Question 5"
+          },
+          {
+            "id": "field6",
+            "kind": "path",
+            "label": "Question 6"
+          },
+          {
+            "id": "field7",
+            "kind": "path",
+            "label": "Question 7"
+          },
+          {
+            "id": "field8",
+            "kind": "path",
+            "label": "Question 8"
+          }
+        ],
+        "values": {}
+      },
+      "description": "Up to eight questions stack in one column.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-validation-adapter-field]",
+          "value": "8"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Many questions",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "inputs": [
+          {
+            "defaultValue": "board",
+            "description": "Pick the administrator who will approve the change for record-0123456789abcdef and every attached amendment before it ships.",
+            "id": "long",
+            "kind": "choice",
+            "label": "Delegated administrator for record-0123456789abcdef",
+            "options": [
+              {
+                "label": "The regional operations review board and every delegated administrator beneath it record-0123456789abcdef",
+                "value": "board"
+              },
+              {
+                "label": "Short",
+                "value": "short"
+              }
+            ]
+          }
+        ],
+        "values": {}
+      },
+      "description": "Long text wraps inside each question and the controls stay inside the section.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-validation-adapter-field]",
+          "value": "1"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-validation-adapter]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label, description and options",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ValidationAdapter"
+}

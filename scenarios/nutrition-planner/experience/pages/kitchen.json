@@ -1,0 +1,660 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "kitchen",
+    "title": "Your kitchen",
+    "routes": [
+      "/kitchen"
+    ],
+    "purpose": "Keep optional dated inventory, saved capability selections, separately recorded physical device details, and planning preferences together.",
+    "prd_refs": [
+      "OT-P0-020",
+      "OT-P0-002",
+      "OT-P0-006",
+      "OT-P0-010",
+      "OT-P0-011",
+      "OT-P0-018",
+      "OT-P0-017",
+      "OT-P0-015",
+      "OT-P0-021"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "On hand lists what is in the fridge, freezer, and pantry with honest amounts — exact, estimated, qualitative, out, or not set — and when each was last checked."
+    },
+    {
+      "statement": "Use soon items lead to meals that use them without claiming there is enough."
+    },
+    {
+      "statement": "Equipment category selections stay separate from physical devices; a device records its stable identity, type, count, capacity, and only its enabled functions."
+    },
+    {
+      "statement": "Equipment selections save immediately, and meal-fit counts track the saved appliance scope."
+    },
+    {
+      "statement": "Preferences keep required rules separate from dislikes and soft priorities, and a required-rule change previews its conflicts."
+    },
+    {
+      "statement": "Inventory is optional: Skip inventory or Track only staples keeps planning useful."
+    },
+    {
+      "statement": "Minimal tracking is the default; stock/staples are optional useful offers, skipping is valid and repeated dismissed prompts are suppressed. Planned/purchased/cooked/eaten facts stay separate (ND-012/018)."
+    },
+    {
+      "statement": "Close visual fidelity to the exact selected local originals is required; see docs/reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md and local-visual-assets.json for this page/state mapping. Compare matching actual-build state/appearance/viewport; record justified responsive/accessibility/truthful-data adaptations without weakening behavior or NF-010 timer reachability."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "The On hand tab with inventory grouped by storage and the use-soon, equipment, and preference panels on wide screens.",
+      "setup": {
+        "route": "/kitchen"
+      }
+    },
+    {
+      "id": "loading",
+      "description": "First read of the page's data; stable skeletons reserve the layout so nothing shifts on arrival, and no sample food is shown as saved data.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "fixture": "loading"
+        }
+      }
+    },
+    {
+      "id": "partial",
+      "description": "Some contributing data is unknown or could not be read; what is missing is named rather than shown as zero.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "fixture": "partial"
+        }
+      }
+    },
+    {
+      "id": "stale",
+      "description": "Displayed data is older than its freshness window; its age is shown next to it.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "fixture": "stale"
+        }
+      }
+    },
+    {
+      "id": "saving",
+      "description": "A write is in flight; the affected control shows a busy state and says why it is unavailable, and success appears only after the durable save.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "fixture": "saving"
+        }
+      }
+    },
+    {
+      "id": "request-error",
+      "description": "The request failed; the reason and next action are stated, pending edits are kept, and saved data is never presented as empty.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "fixture": "request-error"
+        }
+      }
+    },
+    {
+      "id": "validation-error",
+      "description": "Input was rejected; the offending field is identified next to it and every other edit is preserved.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "fixture": "validation-error"
+        }
+      }
+    },
+    {
+      "id": "offline",
+      "description": "The client cannot reach the API; cached data, locally pending actions, and server-confirmed saves are distinguished and unsupported actions say why.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "fixture": "offline"
+        }
+      }
+    },
+    {
+      "id": "no-results",
+      "description": "A search or filter matched nothing; the query stays visible and Reset filters is offered.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "fixture": "no-results"
+        }
+      }
+    },
+    {
+      "id": "empty",
+      "description": "No inventory is recorded; Add ingredient, Skip inventory, and Track only staples are offered.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "fixture": "empty"
+        }
+      }
+    },
+    {
+      "id": "use-soon",
+      "description": "Items flagged Use soon lead the page with Find meals.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "fixture": "use-soon"
+        }
+      }
+    },
+    {
+      "id": "equipment-tab",
+      "description": "The Equipment tab: a compact selected-count and meal-fit summary above the complete appliance, cookware, and tool catalog. Every appliance is visible as a direct toggle.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "tab": "equipment"
+        }
+      }
+    },
+    {
+      "id": "equipment-unconfigured",
+      "description": "No appliance limits are configured; the full-kitchen default keeps every appliance available.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "tab": "equipment",
+          "fixture": "equipment-unconfigured"
+        }
+      }
+    },
+    {
+      "id": "equipment-all",
+      "description": "Every appliance is selected, showing the full-kitchen default or an explicit full selection.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "tab": "equipment",
+          "fixture": "equipment-all"
+        }
+      }
+    },
+    {
+      "id": "equipment-details",
+      "description": "Edit a physical device while retaining its stable identity, type, count, capacity, and enabled functions. A range can enable cooktop and oven; a multicooker can enable pressure cooking alone.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "tab": "equipment",
+          "fixture": "equipment-details"
+        }
+      }
+    },
+    {
+      "id": "equipment-removal",
+      "description": "Removing an appliance saves immediately; meal-fit counts update to the saved profile.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "tab": "equipment"
+        }
+      }
+    },
+    {
+      "id": "equipment-save-error",
+      "description": "A failed equipment save keeps the attempted selection visible with retry and discard actions.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "tab": "equipment",
+          "fixture": "equipment-save-error"
+        }
+      }
+    },
+    {
+      "id": "preferences-tab",
+      "description": "The Preferences tab: Food rules, Household and servings, Time and effort, Variety and favourites, Planning routine, Nutrition targets and supplements, Shopping preferences.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "tab": "preferences"
+        }
+      }
+    },
+    {
+      "id": "rule-change-preview",
+      "description": "A required-rule change previews conflicts with future plans before it applies.",
+      "setup": {
+        "route": "/kitchen",
+        "query": {
+          "tab": "preferences",
+          "fixture": "rule-change-preview"
+        }
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "primary-navigation",
+      "role": "navigation",
+      "name": "Primary",
+      "description": "The five destinations with Kitchen marked current."
+    },
+    {
+      "id": "page-title",
+      "role": "heading",
+      "name": "Your kitchen",
+      "description": "Shared Kitchen title; On hand and Preferences add a subtitle, while Equipment opens directly on its selector."
+    },
+    {
+      "id": "kitchen-tabs",
+      "role": "tablist",
+      "name": "Kitchen",
+      "description": "On hand, Equipment, and Preferences as underlined tabs."
+    },
+    {
+      "id": "add-ingredient-action",
+      "role": "button",
+      "name": "Add ingredient",
+      "description": "Adds an inventory item with an exact, estimated, or qualitative amount."
+    },
+    {
+      "id": "inventory-search",
+      "role": "searchbox",
+      "name": "Search your ingredients",
+      "description": "Searches recorded ingredients."
+    },
+    {
+      "id": "storage-filters",
+      "role": "group",
+      "name": "Storage",
+      "description": "All, Fridge, Freezer, Pantry."
+    },
+    {
+      "id": "inventory-table",
+      "role": "table",
+      "name": "On hand",
+      "description": "Ingredient, amount, and status rows grouped by storage; card rows on phones."
+    },
+    {
+      "id": "inventory-row",
+      "role": "row",
+      "description": "One item with its icon, name, amount, status, and actions."
+    },
+    {
+      "id": "amount",
+      "role": "note",
+      "description": "The amount as recorded, such as About half a bag, Some left, 2 cans, or Amount not set."
+    },
+    {
+      "id": "status-pill",
+      "role": "status",
+      "description": "Use soon, Available, Out, or Unknown, with text as well as colour."
+    },
+    {
+      "id": "row-menu",
+      "role": "button",
+      "name": "More actions",
+      "description": "Adjust amount, mark out, flag use soon, move storage, or view evidence."
+    },
+    {
+      "id": "last-checked",
+      "role": "note",
+      "description": "When the amounts were last confirmed by recorded evidence."
+    },
+    {
+      "id": "review-amounts-action",
+      "role": "button",
+      "name": "Review amounts",
+      "description": "Walks through uncertain amounts."
+    },
+    {
+      "id": "skip-inventory-action",
+      "role": "button",
+      "name": "Skip inventory",
+      "description": "Keeps planning useful without tracking stock."
+    },
+    {
+      "id": "use-soon-panel",
+      "role": "region",
+      "name": "Use soon",
+      "description": "Use-soon items and meals that use them."
+    },
+    {
+      "id": "find-meals-link",
+      "role": "link",
+      "name": "Find meals",
+      "description": "Opens Explore with the use-soon ingredients and active rules."
+    },
+    {
+      "id": "equipment-summary",
+      "role": "region",
+      "name": "Your equipment",
+      "description": "Selected equipment with Edit equipment."
+    },
+    {
+      "id": "preferences-summary",
+      "role": "region",
+      "name": "Cooking preferences",
+      "description": "Key preferences with Edit preferences."
+    },
+    {
+      "id": "equipment-categories",
+      "role": "radiogroup",
+      "name": "Equipment category",
+      "description": "Appliances, Cookware, and Tools; visible on every device."
+    },
+    {
+      "id": "equipment-tiles",
+      "role": "group",
+      "name": "Equipment",
+      "description": "Every appliance, cookware, and tool choice in the current category as directly selectable controls."
+    },
+    {
+      "id": "equipment-tile",
+      "role": "button",
+      "description": "One equipment item with icon, label and selected state; adds or removes immediately."
+    },
+    {
+      "id": "appliance-count",
+      "role": "status",
+      "description": "Shows the number of selected appliances or that the full kitchen is assumed.",
+      "name": "Appliance selection"
+    },
+    {
+      "id": "device-details",
+      "role": "dialog",
+      "name": "Equipment details",
+      "description": "Count, functions, capacity, and notes for a device."
+    },
+    {
+      "id": "meal-fit-count",
+      "role": "status",
+      "name": "Meal fit",
+      "description": "Counts of meals that match current equipment, need review, or are excluded."
+    },
+    {
+      "id": "preference-groups",
+      "role": "list",
+      "name": "Preferences",
+      "description": "The preference groups, drilling into sub-screens on phones."
+    },
+    {
+      "id": "rule-change-preview",
+      "role": "dialog",
+      "name": "Rule change preview",
+      "description": "Future plan conflicts caused by a required-rule change."
+    },
+    {
+      "id": "meal-fit-explore-link",
+      "role": "link",
+      "name": "Explore meals that fit",
+      "description": "Opens Explore using the saved equipment and food rules."
+    }
+  ],
+  "claims": [
+    {
+      "id": "add-ingredient-dominant",
+      "type": "single-dominant-action",
+      "statement": "Add ingredient is the one filled primary action on On hand.",
+      "tier": "aspirational",
+      "elements": [
+        "add-ingredient-action",
+        "review-amounts-action"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "amounts-are-honest",
+      "type": "state-distinct",
+      "statement": "Qualitative, estimated, exact, out, and not-set amounts read differently, and no confidence percentage is shown.",
+      "tier": "aspirational",
+      "elements": [
+        "amount",
+        "status-pill"
+      ],
+      "states": [
+        "default",
+        "partial"
+      ]
+    },
+    {
+      "id": "available-is-not-measured",
+      "type": "custom",
+      "statement": "Available never implies a measured quantity or food-safety certification.",
+      "tier": "aspirational",
+      "elements": [
+        "status-pill"
+      ]
+    },
+    {
+      "id": "last-checked-is-evidence",
+      "type": "custom",
+      "statement": "Last checked reflects recorded evidence and is not refreshed by opening the page.",
+      "tier": "aspirational",
+      "elements": [
+        "last-checked"
+      ]
+    },
+    {
+      "id": "use-soon-finds-meals",
+      "type": "affordance-present",
+      "statement": "Use soon leads to Find meals, which keeps uncertain quantities uncertain.",
+      "tier": "aspirational",
+      "elements": [
+        "use-soon-panel",
+        "find-meals-link"
+      ],
+      "states": [
+        "use-soon"
+      ]
+    },
+    {
+      "id": "inventory-is-optional",
+      "type": "element-present",
+      "statement": "An empty inventory offers Skip inventory and Track only staples, and planning stays usable.",
+      "tier": "aspirational",
+      "elements": [
+        "skip-inventory-action"
+      ],
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "id": "categories-on-phone",
+      "type": "element-present",
+      "statement": "Appliances, Cookware, and Tools stay visible and reachable on phones.",
+      "tier": "aspirational",
+      "elements": [
+        "equipment-categories"
+      ],
+      "states": [
+        "equipment-tab"
+      ],
+      "viewports": [
+        "mobile"
+      ]
+    },
+    {
+      "id": "unconfigured-equipment-default",
+      "type": "element-present",
+      "statement": "With no saved appliance limits, the full-kitchen default is shown and applies to meal eligibility.",
+      "tier": "aspirational",
+      "elements": [
+        "appliance-count"
+      ],
+      "states": [
+        "equipment-unconfigured"
+      ]
+    },
+    {
+      "id": "rule-change-previewed",
+      "type": "element-present",
+      "statement": "A required-rule change previews conflicts with future plans; history is untouched.",
+      "tier": "aspirational",
+      "elements": [
+        "rule-change-preview"
+      ],
+      "states": [
+        "rule-change-preview"
+      ]
+    },
+    {
+      "id": "phone-card-rows",
+      "type": "element-present",
+      "statement": "On phones inventory rows become cards with the name above the amount, never a sideways-scrolling table.",
+      "tier": "aspirational",
+      "elements": [
+        "inventory-row"
+      ],
+      "states": [
+        "default"
+      ],
+      "viewports": [
+        "mobile"
+      ]
+    },
+    {
+      "id": "kitchen-keyboard-reachable",
+      "type": "keyboard-reachable",
+      "statement": "Tabs, storage filters, rows and menus, equipment tiles, and categories are keyboard reachable.",
+      "tier": "aspirational",
+      "elements": [
+        "kitchen-tabs",
+        "storage-filters",
+        "row-menu",
+        "equipment-tile",
+        "equipment-categories"
+      ]
+    },
+    {
+      "id": "kitchen-no-horizontal-overflow",
+      "type": "no-document-horizontal-overflow",
+      "statement": "The page never scrolls sideways; the table reflows to card rows.",
+      "tier": "aspirational",
+      "elements": [
+        "inventory-table",
+        "equipment-tiles"
+      ]
+    },
+    {
+      "id": "appearance-parity",
+      "type": "dark-parity",
+      "statement": "Light and Evening change palette and artwork only; the recipe, servings, dates, occurrences, layout, and actions are identical.",
+      "tier": "aspirational",
+      "elements": [
+        "inventory-table",
+        "equipment-tiles"
+      ]
+    },
+    {
+      "id": "equipment-fit-count-leads-to-explore",
+      "type": "affordance-present",
+      "statement": "The saved equipment fit count links directly to Explore.",
+      "tier": "aspirational",
+      "elements": [
+        "meal-fit-count",
+        "meal-fit-explore-link"
+      ],
+      "states": [
+        "equipment-tab"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "primary-navigation": {
+        "testid": "kitchen-primary-navigation"
+      },
+      "page-title": {
+        "testid": "kitchen-page-title"
+      },
+      "kitchen-tabs": {
+        "testid": "kitchen-kitchen-tabs"
+      },
+      "add-ingredient-action": {
+        "testid": "kitchen-add-ingredient-action"
+      },
+      "inventory-search": {
+        "testid": "kitchen-inventory-search"
+      },
+      "storage-filters": {
+        "testid": "kitchen-storage-filters"
+      },
+      "inventory-table": {
+        "testid": "kitchen-inventory-table"
+      },
+      "inventory-row": {
+        "testid": "kitchen-inventory-row"
+      },
+      "amount": {
+        "testid": "kitchen-amount"
+      },
+      "status-pill": {
+        "testid": "kitchen-status-pill"
+      },
+      "row-menu": {
+        "testid": "kitchen-row-menu"
+      },
+      "last-checked": {
+        "testid": "kitchen-last-checked"
+      },
+      "review-amounts-action": {
+        "testid": "kitchen-review-amounts-action"
+      },
+      "skip-inventory-action": {
+        "testid": "kitchen-skip-inventory-action"
+      },
+      "use-soon-panel": {
+        "testid": "kitchen-use-soon-panel"
+      },
+      "find-meals-link": {
+        "testid": "kitchen-find-meals-link"
+      },
+      "equipment-summary": {
+        "testid": "kitchen-equipment-summary"
+      },
+      "preferences-summary": {
+        "testid": "kitchen-preferences-summary"
+      },
+      "equipment-categories": {
+        "testid": "kitchen-equipment-categories"
+      },
+      "equipment-tiles": {
+        "testid": "kitchen-equipment-tiles"
+      },
+      "equipment-tile": {
+        "testid": "kitchen-equipment-tile"
+      },
+      "device-details": {
+        "testid": "kitchen-device-details"
+      },
+      "preference-groups": {
+        "testid": "kitchen-preference-groups"
+      },
+      "rule-change-preview": {
+        "testid": "kitchen-rule-change-preview"
+      },
+      "meal-fit-count": {
+        "testid": "kitchen-equipment-meal-fit-count"
+      },
+      "appliance-count": {
+        "testid": "kitchen-appliance-count"
+      },
+      "meal-fit-explore-link": {
+        "testid": "kitchen-equipment-fit-link"
+      }
+    }
+  }
+}

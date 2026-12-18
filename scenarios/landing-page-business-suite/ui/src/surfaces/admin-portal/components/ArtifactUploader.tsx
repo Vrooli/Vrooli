@@ -1,13 +1,15 @@
 import { useState, useCallback, useRef } from 'react';
 import { Upload, RefreshCw, CheckCircle2, X } from 'lucide-react';
+import { Progress } from '@vrooli/react-component-library/Progress/1';
 import { Button } from '../../../shared/ui/button';
-import { Callout } from './Callout';
+import { AdminCallout } from './AdminCallout';
 import { inputBaseClassName } from './formFieldClasses';
 import {
   presignDownloadArtifactUploadAdmin,
   commitDownloadArtifactAdmin,
 } from '../../../shared/api';
 import type { DownloadApp } from '../../../shared/api';
+import '../presentation/admin-progress.css';
 
 type PlatformKey = 'windows' | 'mac' | 'linux';
 
@@ -41,7 +43,7 @@ function formatBytes(bytes: number): string {
   const k = 1024;
   const sizes = ['B', 'KB', 'MB', 'GB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+  return `${String(parseFloat((bytes / Math.pow(k, i)).toFixed(1)))} ${sizes[i] ?? 'B'}`;
 }
 
 interface ArtifactUploaderProps {
@@ -167,7 +169,7 @@ export function ArtifactUploader({
 
       // Step 2: Upload to S3
       const headers = new Headers();
-      Object.entries(presign.required_headers ?? {}).forEach(([key, value]) => {
+      Object.entries(presign.required_headers).forEach(([key, value]) => {
         if (key.toLowerCase() === 'host') return;
         headers.set(key, value);
       });
@@ -182,7 +184,7 @@ export function ArtifactUploader({
       });
 
       if (!uploadResp.ok) {
-        throw new Error(`Upload failed (${uploadResp.status})`);
+        throw new Error(`Upload failed (${String(uploadResp.status)})`);
       }
       setProgress(70);
 
@@ -199,14 +201,17 @@ export function ArtifactUploader({
       });
       setProgress(100);
 
-      setSuccess(`Uploaded ${file.name}${setAsCurrent ? ' and set as latest version' : ''}`);
+      const successMessage = `Uploaded ${file.name}${setAsCurrent ? ' and set as latest version' : ''}`;
+
+      // Reset the form before publishing feedback. handleClearFile deliberately
+      // clears stale messages for a new selection, so calling it afterwards
+      // would otherwise erase the confirmation of this successful upload.
+      handleClearFile();
+      setSuccess(successMessage);
 
       if (onUploadComplete) {
         onUploadComplete(artifact.id);
       }
-
-      // Reset form for next upload
-      handleClearFile();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed');
     } finally {
@@ -225,10 +230,10 @@ export function ArtifactUploader({
         className={`
           relative cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition-all
           ${isDragOver
-            ? 'border-blue-400 bg-blue-500/10'
+            ? 'border-app-primary bg-app-primary/10'
             : file
-              ? 'border-emerald-500/50 bg-emerald-500/5'
-              : 'border-white/20 bg-white/5 hover:border-white/30 hover:bg-white/10'
+              ? 'border-app-success/50 bg-app-success/5'
+              : 'border-app-foreground/20 bg-app-foreground/5 hover:border-app-foreground/30 hover:bg-app-foreground/10'
           }
         `}
       >
@@ -242,21 +247,21 @@ export function ArtifactUploader({
 
         {file ? (
           <div className="space-y-2">
-            <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-400" />
-            <p className="text-lg font-medium text-white">{file.name}</p>
+            <CheckCircle2 className="mx-auto h-10 w-10 text-app-success" />
+            <p className="text-lg font-medium text-app-foreground">{file.name}</p>
             {detected && (
-              <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-slate-300">
+              <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-app-muted-foreground">
                 {detected.platform && (
-                  <span className="rounded-full bg-blue-500/20 px-2 py-0.5 text-blue-300">
+                  <span className="rounded-full bg-app-primary/20 px-2 py-0.5 text-app-primary">
                     {detected.platform.toUpperCase()}
                   </span>
                 )}
                 {detected.version && (
-                  <span className="rounded-full bg-purple-500/20 px-2 py-0.5 text-purple-300">
+                  <span className="rounded-full bg-app-accent/20 px-2 py-0.5 text-app-accent">
                     v{detected.version}
                   </span>
                 )}
-                <span className="rounded-full bg-slate-500/20 px-2 py-0.5 text-slate-300">
+                <span className="rounded-full bg-app-surface/20 px-2 py-0.5 text-app-muted-foreground">
                   {formatBytes(detected.size)}
                 </span>
               </div>
@@ -267,7 +272,7 @@ export function ArtifactUploader({
                 e.stopPropagation();
                 handleClearFile();
               }}
-              className="mt-2 text-xs text-slate-400 hover:text-white"
+              className="mt-2 text-xs text-app-muted-foreground hover:text-app-foreground"
             >
               <X className="mr-1 inline h-3 w-3" />
               Remove
@@ -275,14 +280,14 @@ export function ArtifactUploader({
           </div>
         ) : (
           <div className="space-y-2">
-            <Upload className="mx-auto h-10 w-10 text-slate-400" />
-            <p className="text-lg font-medium text-white">
+            <Upload className="mx-auto h-10 w-10 text-app-muted-foreground" />
+            <p className="text-lg font-medium text-app-foreground">
               Drag & drop your installer
             </p>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-app-muted-foreground">
               or click to browse
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-app-muted-foreground">
               Supports .exe, .msi, .dmg, .pkg, .deb, .rpm, .AppImage
             </p>
           </div>
@@ -293,10 +298,10 @@ export function ArtifactUploader({
       {file && (
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
-            <label className="text-xs uppercase tracking-[0.3em] text-slate-500">App</label>
+            <label className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">App</label>
             <select
               value={appKey}
-              onChange={(e) => setAppKey(e.target.value)}
+              onChange={(e) => { setAppKey(e.target.value); }}
               className={inputBaseClassName}
               disabled={uploading}
             >
@@ -309,10 +314,10 @@ export function ArtifactUploader({
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs uppercase tracking-[0.3em] text-slate-500">Platform</label>
+            <label className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Platform</label>
             <select
               value={platform}
-              onChange={(e) => setPlatform(e.target.value as PlatformKey | '')}
+              onChange={(e) => { setPlatform(e.target.value as PlatformKey | ''); }}
               className={inputBaseClassName}
               disabled={uploading}
             >
@@ -322,36 +327,36 @@ export function ArtifactUploader({
               <option value="linux">Linux</option>
             </select>
             {detected?.platform && platform !== detected.platform && (
-              <p className="text-xs text-amber-400">
+              <p className="text-xs text-app-warning">
                 Detected: {detected.platform.toUpperCase()} (changed)
               </p>
             )}
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs uppercase tracking-[0.3em] text-slate-500">Version</label>
+            <label className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Version</label>
             <input
               type="text"
               value={version}
-              onChange={(e) => setVersion(e.target.value)}
+              onChange={(e) => { setVersion(e.target.value); }}
               placeholder="e.g. 2.1.0"
               className={inputBaseClassName}
               disabled={uploading}
             />
             {detected?.version && version !== detected.version && (
-              <p className="text-xs text-amber-400">
+              <p className="text-xs text-app-warning">
                 Detected: v{detected.version} (changed)
               </p>
             )}
           </div>
 
           <div className="flex items-end space-y-2">
-            <label className="flex items-center gap-2 text-sm text-slate-300">
+            <label className="flex items-center gap-2 text-sm text-app-muted-foreground">
               <input
                 type="checkbox"
                 checked={setAsCurrent}
-                onChange={(e) => setSetAsCurrent(e.target.checked)}
-                className="rounded border-white/20 bg-transparent text-emerald-400 focus:ring-emerald-400"
+                onChange={(e) => { setSetAsCurrent(e.target.checked); }}
+                className="rounded border-app-foreground/20 bg-transparent text-app-success focus:ring-app-success"
                 disabled={uploading}
               />
               Set as latest version for {platform || 'platform'}
@@ -363,13 +368,8 @@ export function ArtifactUploader({
       {/* Progress bar */}
       {uploading && (
         <div className="space-y-2">
-          <div className="h-2 overflow-hidden rounded-full bg-white/10">
-            <div
-              className="h-full bg-blue-500 transition-all duration-300"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-          <p className="text-center text-sm text-slate-400">
+          <Progress className="admin-progress" label="Artifact upload" value={progress} showValue={false} size="md" />
+          <p className="text-center text-sm text-app-muted-foreground">
             {progress < 20 && 'Preparing upload...'}
             {progress >= 20 && progress < 70 && 'Uploading to storage...'}
             {progress >= 70 && progress < 100 && 'Committing artifact...'}
@@ -379,13 +379,13 @@ export function ArtifactUploader({
       )}
 
       {/* Error/success messages */}
-      {error && <Callout type="error" message={error} />}
-      {success && <Callout type="success" message={success} />}
+      {error && <AdminCallout type="error" message={error} />}
+      {success && <AdminCallout type="success" message={success} />}
 
       {/* Action buttons */}
       <div className="flex flex-wrap items-center gap-3">
         <Button
-          onClick={handleUpload}
+          onClick={() => { void handleUpload(); }}
           disabled={!file || !platform || !version || !appKey || uploading}
           className="gap-2"
         >

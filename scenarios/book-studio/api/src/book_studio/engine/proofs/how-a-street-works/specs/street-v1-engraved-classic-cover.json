@@ -1,0 +1,25 @@
+{
+  "style_id": "engraved-classic-cover",
+  "title": "How a Street Works",
+  "subtitle": "An illustrated field guide to the ordinary road",
+  "kicker": "An illustrated field guide to the ordinary road",
+  "promise": "What is under the pavement, where rain goes, why street trees need soil, and how one corner serves a whole neighbourhood.",
+  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/street-guide/engraved-classic-cover.png",
+  "art_sha256": "8b1eb3a854852f85dd4e4d83adfd3893459baaeca208cf80836c5b16b46c74ab",
+  "reading_level": "illustrated-nonfiction",
+  "trim_width_in": 8.5,
+  "trim_height_in": 11.0,
+  "paper": "premium_color",
+  "paper_color": "#ffffff",
+  "back_copy": {
+    "lead": "An illustrated field guide to the ordinary street and the quiet systems that make it work.",
+    "bullets": [
+      "Four original isometric plates and two live-type schematic diagrams",
+      "Reading spreads on edges, water, trees, time and street audits",
+      "Clean practical notes for looking closely at any block"
+    ]
+  },
+  "title_wash": false,
+  "art_origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style engraved-classic-cover; upscaled 4x with Real-ESRGAN and print-prepped to 2550x3300 at 300 dpi.",
+  "interior_pdf": ""
+}

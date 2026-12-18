@@ -20,8 +20,7 @@ func TestToggleStar(t *testing.T) {
 	// Star the chat
 	req := httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/star", bytes.NewBuffer([]byte(`{"value": true}`)))
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d", w.Code)
@@ -29,8 +28,7 @@ func TestToggleStar(t *testing.T) {
 
 	// Verify starred filter works
 	req = httptest.NewRequest("GET", "/api/v1/chats?starred=true", nil)
-	w = httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w = dispatchTestRequest(t, ts, req)
 
 	var starredChats []domain.Chat
 	if err := json.Unmarshal(w.Body.Bytes(), &starredChats); err != nil {
@@ -61,13 +59,11 @@ func TestStarredChatsAppearFirst(t *testing.T) {
 	// Star chat1
 	req := httptest.NewRequest("POST", "/api/v1/chats/"+chat1.ID+"/star", bytes.NewBuffer([]byte(`{"value": true}`)))
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	// Get all chats - starred should be first
 	req = httptest.NewRequest("GET", "/api/v1/chats", nil)
-	w = httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w = dispatchTestRequest(t, ts, req)
 
 	var chats []domain.Chat
 	if err := json.Unmarshal(w.Body.Bytes(), &chats); err != nil {
@@ -92,8 +88,7 @@ func TestHealth(t *testing.T) {
 	defer ts.cleanup(t)
 
 	req := httptest.NewRequest("GET", "/health", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d", w.Code)

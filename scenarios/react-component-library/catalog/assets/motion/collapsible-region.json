@@ -1,0 +1,46 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/catalog-asset.schema.json",
+  "kind": "catalog-asset",
+  "schemaVersion": "1.0.0",
+  "api": {
+    "variants": {},
+    "modes": [],
+    "parts": []
+  },
+  "asset": {
+    "id": "motion.collapsible-region",
+    "name": "CollapsibleRegion",
+    "kind": "component",
+    "surface": "raised",
+    "domain": "motion",
+    "description": "Controlled content region that delegates interruptible entry, exit, and reduced-motion handling to shared Presence. Closed content stays mounted but hidden and inert; expansion does not animate layout.",
+    "targets": [
+      "react-vite"
+    ],
+    "slot": "ui-primitive",
+    "delivery": "adopted",
+    "target": {
+      "priority": "P0",
+      "maturity": "production-ready"
+    }
+  },
+  "dependencies": {
+    "requires": [
+      {
+        "asset": "foundations.class-merge",
+        "reason": "Consumer class names are composed by the shared RCL class-name boundary."
+      },
+      {
+        "asset": "motion.presence",
+        "reason": "Shared Presence owns interruption, reduced motion, hidden-state semantics, and tokenized motion without adding local state or layout animation."
+      }
+    ]
+  },
+  "requiredCapabilities": [
+    "transition-class-conformance",
+    "reduced-motion",
+    "no-layout-animation",
+    "motion-duration-conformance",
+    "keyboard-operable"
+  ]
+}

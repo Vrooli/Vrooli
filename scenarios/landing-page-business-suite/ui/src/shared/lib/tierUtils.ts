@@ -44,23 +44,23 @@ export function getTierLabel(tierID: string): string {
  * @returns Tailwind CSS class for the tier's color
  *
  * @example
- * getTierColor('pro') // 'text-purple-400'
- * getTierColor('free') // 'text-slate-400'
+ * getTierColor('pro') // 'text-app-accent'
+ * getTierColor('free') // 'text-app-muted-foreground'
  */
 export function getTierColor(tierID: string): string {
   switch (tierID) {
     case 'free':
-      return 'text-slate-400';
+      return 'text-app-muted-foreground';
     case 'solo':
-      return 'text-blue-400';
+      return 'text-app-primary';
     case 'pro':
-      return 'text-purple-400';
+      return 'text-app-accent';
     case 'studio':
-      return 'text-amber-400';
+      return 'text-app-warning';
     case 'business':
-      return 'text-emerald-400';
+      return 'text-app-success';
     default:
-      return 'text-slate-400';
+      return 'text-app-muted-foreground';
   }
 }
 

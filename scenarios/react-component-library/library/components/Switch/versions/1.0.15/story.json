@@ -1,0 +1,228 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "enabled",
+      "reason": "Rendered a checked switch through a specimen; checked now renders it through args.",
+      "replacedBy": "checked"
+    },
+    {
+      "id": "trailing-label",
+      "reason": "Placement is now the label-placement-end axis story with a data attribute assertion.",
+      "replacedBy": "label-placement-end"
+    },
+    {
+      "id": "loading",
+      "reason": "Switch has no loading prop; the story passed an arg the component never reads, so it was a fake state."
+    },
+    {
+      "id": "switching",
+      "reason": "A press ends in the same drawing as the checked story; the activation itself is exercised by SelectionControl's own activation story.",
+      "replacedBy": "checked"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "defaultChecked": false,
+        "description": "Pause non-critical notifications after 6:00 PM.",
+        "disabled": false,
+        "label": "Quiet hours",
+        "labelPlacement": "start"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Quiet hours",
+          "role": "switch"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "unchecked"
+        },
+        {
+          "attribute": "data-label-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "start"
+        },
+        {
+          "kind": "text",
+          "value": "Pause non-critical notifications after 6:00 PM."
+        }
+      ],
+      "id": "default",
+      "name": "Quiet hours",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "defaultChecked": true,
+        "description": "Pause non-critical notifications after 6:00 PM.",
+        "disabled": false,
+        "label": "Quiet hours",
+        "labelPlacement": "start"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Quiet hours",
+          "role": "switch"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "checked"
+        }
+      ],
+      "id": "checked",
+      "name": "On",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "defaultChecked": false,
+        "description": "Pause non-critical notifications after 6:00 PM.",
+        "disabled": false,
+        "label": "Quiet hours",
+        "labelPlacement": "end"
+      },
+      "axis": "labelPlacement",
+      "covers": {
+        "labelPlacement": [
+          "end"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-label-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "end"
+        }
+      ],
+      "id": "label-placement-end",
+      "name": "Switch on the trailing edge",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "aria-label": "Adaptive chrome",
+        "defaultChecked": false,
+        "disabled": false
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Adaptive chrome",
+          "role": "switch"
+        },
+        {
+          "attribute": "data-bare",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "true"
+        }
+      ],
+      "id": "bare",
+      "name": "Bare switch",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "defaultChecked": false,
+        "description": "Pause non-critical notifications after 6:00 PM.",
+        "disabled": false,
+        "error": "The setting could not be saved. Try again.",
+        "label": "Quiet hours",
+        "labelPlacement": "start"
+      },
+      "expect": [
+        {
+          "attribute": "data-invalid",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "value": "The setting could not be saved. Try again."
+        }
+      ],
+      "id": "error",
+      "name": "Setting could not be saved",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "defaultChecked": false,
+        "description": "Pause non-critical notifications after 6:00 PM.",
+        "disabled": true,
+        "label": "Quiet hours",
+        "labelPlacement": "start"
+      },
+      "expect": [
+        {
+          "attribute": "data-disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "true"
+        },
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-input]",
+          "value": ""
+        }
+      ],
+      "id": "disabled",
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "defaultChecked": false,
+        "description": "Applies immediately to all devices signed in with this account, including phones, tablets and any shared kiosk that is currently logged in, until you switch it off again.",
+        "disabled": false,
+        "label": "Pause every non-critical notification for the whole workspace between the quiet hours configured in workspace-settings-notifications-quiet-hours-schedule-2026-11",
+        "labelPlacement": "start"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Pause every non-critical notification for the whole workspace between the quiet hours configured in workspace-settings-notifications-quiet-hours-schedule-2026-11",
+          "role": "switch"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-selection-row]"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long label and description",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Switch"
+}

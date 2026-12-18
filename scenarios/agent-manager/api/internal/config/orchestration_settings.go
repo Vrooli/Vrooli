@@ -6,8 +6,7 @@ package config
 
 import (
 	"fmt"
-
-	"agent-manager/internal/domain"
+	"time"
 )
 
 // =============================================================================
@@ -18,16 +17,115 @@ import (
 // are executed, isolated, monitored, and terminated.
 type OrchestrationSettings struct {
 	RunExecution       RunExecutionSettings       `json:"runExecution"`
+	UsagePace          UsagePaceSettings          `json:"usagePace"`
 	SafetyIsolation    SafetyIsolationSettings    `json:"safetyIsolation"`
+	OperationApprovals OperationApprovalSettings  `json:"operationApprovals"`
 	HealthDetection    HealthDetectionSettings    `json:"healthDetection"`
 	ProcessTermination ProcessTerminationSettings `json:"processTermination"`
 }
 
+// UsagePaceSettings keeps the operator-selected pace separate from the
+// configured baseline concurrency. RunExecution.MaxConcurrentRuns is the
+// effective admission ceiling while a pace target is active.
+type UsagePaceSettings struct {
+	SelectedTier          string `json:"selectedTier,omitempty"`
+	TargetRunOutAt        string `json:"targetRunOutAt,omitempty"`
+	BaseMaxConcurrentRuns int    `json:"baseMaxConcurrentRuns"`
+}
+
+// OperationApprovalSettings controls additional grants for agent operations.
+// Verified identity, scope, ownership and human-only decisions remain separate.
+type OperationApprovalSettings struct {
+	RunCreation          bool                 `json:"runCreation"`
+	RunManagement        bool                 `json:"runManagement"`
+	RunDeletion          bool                 `json:"runDeletion"`
+	Investigation        bool                 `json:"investigation"`
+	EffortDelivery       bool                 `json:"effortDelivery"`
+	EffortMetadata       bool                 `json:"effortMetadata"`
+	TemporaryBypassUntil map[string]time.Time `json:"temporaryBypassUntil,omitempty"`
+}
+
+// RequiresApproval returns the configured state for an explicitly supported
+// operation. Unknown operations remain governed by their existing policy.
+func (s OperationApprovalSettings) RequiresApproval(operation string) (bool, bool) {
+	return s.RequiresApprovalAt(operation, time.Now())
+}
+
+// SupportsOperation reports whether the additional approval policy has an
+// explicit setting for operation.
+func (s OperationApprovalSettings) SupportsOperation(operation string) bool {
+	_, known := s.baseRequiresApproval(operation)
+	return known
+}
+
+// RequiresApprovalAt applies a bounded operator override only while its
+// persisted expiry is in the future. Identity, capability and target checks
+// remain independent of this additional approval requirement.
+func (s OperationApprovalSettings) RequiresApprovalAt(operation string, now time.Time) (bool, bool) {
+	if until, ok := s.TemporaryBypassUntil[operation]; ok && now.Before(until) {
+		if _, known := s.baseRequiresApproval(operation); known {
+			return false, true
+		}
+	}
+	return s.baseRequiresApproval(operation)
+}
+
+func (s OperationApprovalSettings) baseRequiresApproval(operation string) (bool, bool) {
+	switch operation {
+	case "run.create":
+		return s.RunCreation, true
+	case "agent.manage":
+		return s.RunManagement, true
+	case "run.delete":
+		return s.RunDeletion, true
+	case "agent.investigate":
+		return s.Investigation, true
+	case "effort.delivery":
+		return s.EffortDelivery, true
+	case "effort.reconcile":
+		return s.EffortMetadata, true
+	default:
+		return true, false
+	}
+}
+
+// MaxTemporaryOperationApprovalBypass bounds the time an operator can
+// suspend an additional verified-agent approval requirement.
+const MaxTemporaryOperationApprovalBypass = 24 * time.Hour
+
+// SetTemporaryBypass records or clears one supported operation's expiry.
+// A zero duration clears the override; positive durations are capped at 24h.
+func (s *OperationApprovalSettings) SetTemporaryBypass(operation string, now time.Time, duration time.Duration) error {
+	if s == nil {
+		return NewInvalid("operation", "operation approval settings are unavailable", nil)
+	}
+	if _, known := s.baseRequiresApproval(operation); !known {
+		return NewInvalid("operation", fmt.Sprintf("unsupported operation %q", operation), nil)
+	}
+	if duration < 0 || duration > MaxTemporaryOperationApprovalBypass {
+		return NewInvalid("duration", fmt.Sprintf("must be between 0 and %s", MaxTemporaryOperationApprovalBypass), nil)
+	}
+	if duration == 0 {
+		delete(s.TemporaryBypassUntil, operation)
+		if len(s.TemporaryBypassUntil) == 0 {
+			s.TemporaryBypassUntil = nil
+		}
+		return nil
+	}
+	if s.TemporaryBypassUntil == nil {
+		s.TemporaryBypassUntil = make(map[string]time.Time)
+	}
+	s.TemporaryBypassUntil[operation] = now.Add(duration).UTC()
+	return nil
+}
+
 // RunExecutionSettings control how agent runs execute.
 type RunExecutionSettings struct {
-	// RunTimeoutMinutes is the maximum execution time for a single run.
-	// Higher = more time for complex tasks, but longer resource usage.
-	// Range: 1–9999. Default: 30.
+	// RunTimeoutMinutes is the global wall-clock ceiling, in minutes, for one
+	// agent work turn. A profile or inline request may ask for less, but run
+	// creation refuses requests above this value rather than truncating them.
+	// Range: 1–9999. Default: 720 (12h), allowing long goal-mode campaigns;
+	// shorter profiles continue to use their own resolved timeout.
 	RunTimeoutMinutes int `json:"runTimeoutMinutes"`
 
 	// MaxConcurrentRuns limits total simultaneous runs.
@@ -35,11 +133,25 @@ type RunExecutionSettings struct {
 	// Range: 1–9999. Default: 10.
 	MaxConcurrentRuns int `json:"maxConcurrentRuns"`
 
-	// MaxTurns limits conversation turns per run.
-	// Higher = more agent autonomy, but potential for runaway loops.
-	// Range: 1–9999. Default: 100.
+	// MaxTurns is the global conversation-turn ceiling for one run. A profile or
+	// inline request may ask for less; larger requests are refused explicitly.
+	// Range: 1–9999. Default: 1000.
 	MaxTurns int `json:"maxTurns"`
+
+	// MaxChildDepth is the deepest nesting Agent Manager admits for child runs
+	// (created with a parent run): a root run is depth 0, its child 1. A child
+	// that would be deeper is refused with POLICY_CHILD_DEPTH_EXCEEDED before
+	// any admission effect. 0 disables Agent Manager child runs entirely.
+	// Range: 0–10. Default: 3.
+	MaxChildDepth int `json:"maxChildDepth"`
 }
+
+// DefaultMaxChildDepth admits a scheduler, its segment owners, their workers
+// and one more level (LONG_EFFORT_DESIGN three tiers plus headroom).
+const DefaultMaxChildDepth = 3
+
+// maxChildDepthCeiling bounds runExecution.maxChildDepth.
+const maxChildDepthCeiling = 10
 
 // SafetyIsolationSettings control accident prevention and isolation.
 type SafetyIsolationSettings struct {
@@ -47,8 +159,8 @@ type SafetyIsolationSettings struct {
 	// true = safer but slower due to sandbox overhead. Default: true.
 	RequireSandbox bool `json:"requireSandbox"`
 
-	// RequireApproval makes all runs need review before applying changes.
-	// false = auto-apply (use with caution). Default: true.
+	// RequireApproval is a retained legacy setting; run sandbox review instead
+	// uses its resolved manualReview and autoApply configuration.
 	RequireApproval bool `json:"requireApproval"`
 
 	// NetworkAccess controls network access for sandboxed runs.
@@ -59,19 +171,22 @@ type SafetyIsolationSettings struct {
 
 // HealthDetectionSettings control how the system monitors run health.
 type HealthDetectionSettings struct {
-	// HeartbeatIntervalSeconds is how often runs send heartbeat signals.
-	// Lower = faster detection of stale runs, but more overhead.
-	// Range: 1–9999. Default: 15.
+	// HeartbeatIntervalSeconds is the executor-owned liveness pulse cadence, in
+	// seconds. It runs on a timer independent of agent output or work progress.
+	// Range: 1–9999. Default: 60.
 	HeartbeatIntervalSeconds int `json:"heartbeatIntervalSeconds"`
 
-	// StaleThresholdSeconds is how long without a heartbeat before a run is stale.
+	// StaleThresholdSeconds is the executor-liveness warning threshold, in
+	// seconds without a heartbeat. It does not limit agent work duration.
 	// Must be greater than HeartbeatIntervalSeconds.
-	// Range: 10–9999. Default: 300.
+	// Range: 10–9999. Default: 1000.
 	StaleThresholdSeconds int `json:"staleThresholdSeconds"`
 
-	// MaxRecoveryAgeSeconds is the maximum age of a stale run eligible for recovery.
-	// Must be greater than StaleThresholdSeconds.
-	// Range: 30–9999. Default: 600.
+	// MaxRecoveryAgeSeconds is the executor-liveness failure threshold, in
+	// seconds without a heartbeat. Beyond it, a live child process is reaped
+	// instead of recovered. It is measured from executor behavior and is not an
+	// agent work timeout. Must be greater than StaleThresholdSeconds.
+	// Range: 30–9999. Default: 1100.
 	MaxRecoveryAgeSeconds int `json:"maxRecoveryAgeSeconds"`
 
 	// ReconcilerIntervalSeconds is how often the reconciler checks for stale runs.
@@ -110,19 +225,21 @@ type ProcessTerminationSettings struct {
 func DefaultOrchestrationSettings() OrchestrationSettings {
 	return OrchestrationSettings{
 		RunExecution: RunExecutionSettings{
-			RunTimeoutMinutes: 60,
+			RunTimeoutMinutes: 720,
 			MaxConcurrentRuns: 10,
-			MaxTurns:          100,
+			MaxTurns:          1000,
+			MaxChildDepth:     DefaultMaxChildDepth,
 		},
+		UsagePace: UsagePaceSettings{BaseMaxConcurrentRuns: 10},
 		SafetyIsolation: SafetyIsolationSettings{
 			RequireSandbox:  true,
 			RequireApproval: true,
 			NetworkAccess:   "localhost",
 		},
 		HealthDetection: HealthDetectionSettings{
-			HeartbeatIntervalSeconds:  15,
-			StaleThresholdSeconds:     300,
-			MaxRecoveryAgeSeconds:     600,
+			HeartbeatIntervalSeconds:  60,
+			StaleThresholdSeconds:     1000,
+			MaxRecoveryAgeSeconds:     1100,
 			ReconcilerIntervalSeconds: 30,
 		},
 		ProcessTermination: ProcessTerminationSettings{
@@ -151,6 +268,35 @@ func (s *OrchestrationSettings) Validate() error {
 	if err := s.RunExecution.validate(); err != nil {
 		return wrapConfigSection("runExecution", err)
 	}
+	for operation, until := range s.OperationApprovals.TemporaryBypassUntil {
+		if _, known := s.OperationApprovals.baseRequiresApproval(operation); !known {
+			return wrapConfigSection("operationApprovals", NewInvalid("temporaryBypassUntil", fmt.Sprintf("unsupported operation %q", operation), nil))
+		}
+		if until.IsZero() {
+			return wrapConfigSection("operationApprovals", NewInvalid("temporaryBypassUntil", fmt.Sprintf("expiry for %q must be a non-zero instant", operation), nil))
+		}
+		if time.Until(until) > MaxTemporaryOperationApprovalBypass {
+			return wrapConfigSection("operationApprovals", NewInvalid("temporaryBypassUntil", fmt.Sprintf("expiry for %q exceeds the 24-hour maximum", operation), nil))
+		}
+	}
+	if s.UsagePace.BaseMaxConcurrentRuns < 1 || s.UsagePace.BaseMaxConcurrentRuns > 9999 {
+		return wrapConfigSection("usagePace", NewInvalid("baseMaxConcurrentRuns", fmt.Sprintf("must be between 1 and 9999, got %d", s.UsagePace.BaseMaxConcurrentRuns), nil))
+	}
+	switch s.UsagePace.SelectedTier {
+	case "", "at_reset", "use_by_thursday", "use_by_wednesday", "extra_allowance":
+	default:
+		return wrapConfigSection("usagePace", NewInvalid("selectedTier", fmt.Sprintf("unsupported tier %q", s.UsagePace.SelectedTier), nil))
+	}
+	if s.UsagePace.SelectedTier == "" {
+		if s.UsagePace.TargetRunOutAt != "" {
+			return wrapConfigSection("usagePace", NewInvalid("targetRunOutAt", "must be empty when no pace tier is selected", nil))
+		}
+	} else {
+		target, err := time.Parse(time.RFC3339, s.UsagePace.TargetRunOutAt)
+		if err != nil || target.IsZero() {
+			return wrapConfigSection("usagePace", NewInvalid("targetRunOutAt", "must be a non-zero RFC3339 instant when a pace tier is selected", err))
+		}
+	}
 	if err := s.SafetyIsolation.validate(); err != nil {
 		return wrapConfigSection("safetyIsolation", err)
 	}
@@ -163,7 +309,7 @@ func (s *OrchestrationSettings) Validate() error {
 
 	// Cross-field: heartbeat must fire before stale detection kicks in.
 	if s.HealthDetection.HeartbeatIntervalSeconds >= s.HealthDetection.StaleThresholdSeconds {
-		return wrapConfigSection("healthDetection", domain.NewConfigInvalidError(
+		return wrapConfigSection("healthDetection", NewInvalid(
 			"heartbeatIntervalSeconds",
 			fmt.Sprintf("must be less than staleThresholdSeconds (%d), got %d",
 				s.HealthDetection.StaleThresholdSeconds, s.HealthDetection.HeartbeatIntervalSeconds),
@@ -173,7 +319,7 @@ func (s *OrchestrationSettings) Validate() error {
 
 	// Cross-field: stale threshold must be less than recovery age.
 	if s.HealthDetection.StaleThresholdSeconds >= s.HealthDetection.MaxRecoveryAgeSeconds {
-		return wrapConfigSection("healthDetection", domain.NewConfigInvalidError(
+		return wrapConfigSection("healthDetection", NewInvalid(
 			"staleThresholdSeconds",
 			fmt.Sprintf("must be less than maxRecoveryAgeSeconds (%d), got %d",
 				s.HealthDetection.MaxRecoveryAgeSeconds, s.HealthDetection.StaleThresholdSeconds),
@@ -184,7 +330,7 @@ func (s *OrchestrationSettings) Validate() error {
 	// Cross-field: total termination time must fit within stale detection window.
 	totalTermination := s.ProcessTermination.GracePeriodSeconds * s.ProcessTermination.TerminationMaxRetries
 	if totalTermination >= s.HealthDetection.StaleThresholdSeconds {
-		return wrapConfigSection("processTermination", domain.NewConfigInvalidError(
+		return wrapConfigSection("processTermination", NewInvalid(
 			"gracePeriodSeconds",
 			fmt.Sprintf("gracePeriodSeconds (%d) * terminationMaxRetries (%d) = %d must be less than staleThresholdSeconds (%d)",
 				s.ProcessTermination.GracePeriodSeconds, s.ProcessTermination.TerminationMaxRetries,
@@ -198,49 +344,52 @@ func (s *OrchestrationSettings) Validate() error {
 
 func (r *RunExecutionSettings) validate() error {
 	if r.RunTimeoutMinutes < 1 || r.RunTimeoutMinutes > 9999 {
-		return domain.NewConfigInvalidError("runTimeoutMinutes", fmt.Sprintf("must be between 1 and 9999, got %d", r.RunTimeoutMinutes), nil)
+		return NewInvalid("runTimeoutMinutes", fmt.Sprintf("must be between 1 and 9999, got %d", r.RunTimeoutMinutes), nil)
 	}
 	if r.MaxConcurrentRuns < 1 || r.MaxConcurrentRuns > 9999 {
-		return domain.NewConfigInvalidError("maxConcurrentRuns", fmt.Sprintf("must be between 1 and 9999, got %d", r.MaxConcurrentRuns), nil)
+		return NewInvalid("maxConcurrentRuns", fmt.Sprintf("must be between 1 and 9999, got %d", r.MaxConcurrentRuns), nil)
 	}
 	if r.MaxTurns < 1 || r.MaxTurns > 9999 {
-		return domain.NewConfigInvalidError("maxTurns", fmt.Sprintf("must be between 1 and 9999, got %d", r.MaxTurns), nil)
+		return NewInvalid("maxTurns", fmt.Sprintf("must be between 1 and 9999, got %d", r.MaxTurns), nil)
+	}
+	if r.MaxChildDepth < 0 || r.MaxChildDepth > maxChildDepthCeiling {
+		return NewInvalid("maxChildDepth", fmt.Sprintf("must be between 0 and %d, got %d", maxChildDepthCeiling, r.MaxChildDepth), nil)
 	}
 	return nil
 }
 
 func (s *SafetyIsolationSettings) validate() error {
 	if !validNetworkAccess[s.NetworkAccess] {
-		return domain.NewConfigInvalidError("networkAccess", fmt.Sprintf("must be one of none, localhost, full; got %q", s.NetworkAccess), nil)
+		return NewInvalid("networkAccess", fmt.Sprintf("must be one of none, localhost, full; got %q", s.NetworkAccess), nil)
 	}
 	return nil
 }
 
 func (h *HealthDetectionSettings) validate() error {
 	if h.HeartbeatIntervalSeconds < 1 || h.HeartbeatIntervalSeconds > 9999 {
-		return domain.NewConfigInvalidError("heartbeatIntervalSeconds", fmt.Sprintf("must be between 1 and 9999, got %d", h.HeartbeatIntervalSeconds), nil)
+		return NewInvalid("heartbeatIntervalSeconds", fmt.Sprintf("must be between 1 and 9999, got %d", h.HeartbeatIntervalSeconds), nil)
 	}
 	if h.StaleThresholdSeconds < 10 || h.StaleThresholdSeconds > 9999 {
-		return domain.NewConfigInvalidError("staleThresholdSeconds", fmt.Sprintf("must be between 10 and 9999, got %d", h.StaleThresholdSeconds), nil)
+		return NewInvalid("staleThresholdSeconds", fmt.Sprintf("must be between 10 and 9999, got %d", h.StaleThresholdSeconds), nil)
 	}
 	if h.MaxRecoveryAgeSeconds < 30 || h.MaxRecoveryAgeSeconds > 9999 {
-		return domain.NewConfigInvalidError("maxRecoveryAgeSeconds", fmt.Sprintf("must be between 30 and 9999, got %d", h.MaxRecoveryAgeSeconds), nil)
+		return NewInvalid("maxRecoveryAgeSeconds", fmt.Sprintf("must be between 30 and 9999, got %d", h.MaxRecoveryAgeSeconds), nil)
 	}
 	if h.ReconcilerIntervalSeconds < 5 || h.ReconcilerIntervalSeconds > 9999 {
-		return domain.NewConfigInvalidError("reconcilerIntervalSeconds", fmt.Sprintf("must be between 5 and 9999, got %d", h.ReconcilerIntervalSeconds), nil)
+		return NewInvalid("reconcilerIntervalSeconds", fmt.Sprintf("must be between 5 and 9999, got %d", h.ReconcilerIntervalSeconds), nil)
 	}
 	return nil
 }
 
 func (p *ProcessTerminationSettings) validate() error {
 	if p.GracePeriodSeconds < 1 || p.GracePeriodSeconds > 9999 {
-		return domain.NewConfigInvalidError("gracePeriodSeconds", fmt.Sprintf("must be between 1 and 9999, got %d", p.GracePeriodSeconds), nil)
+		return NewInvalid("gracePeriodSeconds", fmt.Sprintf("must be between 1 and 9999, got %d", p.GracePeriodSeconds), nil)
 	}
 	if p.OrphanGracePeriodSeconds < 30 || p.OrphanGracePeriodSeconds > 9999 {
-		return domain.NewConfigInvalidError("orphanGracePeriodSeconds", fmt.Sprintf("must be between 30 and 9999, got %d", p.OrphanGracePeriodSeconds), nil)
+		return NewInvalid("orphanGracePeriodSeconds", fmt.Sprintf("must be between 30 and 9999, got %d", p.OrphanGracePeriodSeconds), nil)
 	}
 	if p.TerminationMaxRetries < 1 || p.TerminationMaxRetries > 99 {
-		return domain.NewConfigInvalidError("terminationMaxRetries", fmt.Sprintf("must be between 1 and 99, got %d", p.TerminationMaxRetries), nil)
+		return NewInvalid("terminationMaxRetries", fmt.Sprintf("must be between 1 and 99, got %d", p.TerminationMaxRetries), nil)
 	}
 	return nil
 }

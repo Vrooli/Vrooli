@@ -1,0 +1,634 @@
+{
+  "schema_version": 1,
+  "source": "design-intelligence:list-04",
+  "shortlists": [
+    {
+      "id": "L04.14",
+      "title": "Practitioner picks for free UI sans faces",
+      "families": [
+        "Satoshi",
+        "Metropolis",
+        "Source Sans",
+        "Figtree",
+        "Geist",
+        "Cabinet Grotesk",
+        "General Sans",
+        "Manrope"
+      ],
+      "license_status": "reference-only; verify through the font registry before bundling"
+    }
+  ],
+  "tables": [
+    {
+      "id": "L04.T1",
+      "section": "Fonts per look",
+      "title": "Fonts that don't look AI-made, by look",
+      "columns": [
+        "Look",
+        "Faces (as listed)",
+        "Character",
+        "Free in this list"
+      ],
+      "rows": [
+        [
+          "Vintage feel",
+          "Editorial New, ABC Arizona, ABC Marist, Concrette, GT Super, Blazeface",
+          "high-contrast or old-style serifs with retro character; Blazeface is a heavy, chunky display serif",
+          "—"
+        ],
+        [
+          "Modern serif",
+          "Tiempos Fine, Reckless, Signifier, Canela, Luperca (shown in caps), Domaine Display",
+          "refined contemporary editorial / luxury serifs",
+          "—"
+        ],
+        [
+          "Soft serif",
+          "EB Garamond, Exposure, GT Alpina, Mioya, Tiempos Text, Lyon Text",
+          "rounded, warm text-weight serifs for gentle brands",
+          "EB Garamond"
+        ],
+        [
+          "Something fun",
+          "Gautreaux (script), Hobeaux, Obviously, Absans, GT Maru, 5by7 (pixel)",
+          "quirky display faces for playful brands",
+          "—"
+        ],
+        [
+          "Clean Swiss",
+          "ABC Diatype, TWK Lausanne, Switzer, Saans, Areal, Strichpunkt Sans",
+          "neutral grotesques for precise, gridded layouts",
+          "Switzer is free on Fontshare (not stated in the video)"
+        ],
+        [
+          "Something friendly",
+          "Studio Feixen Sans, PP Mori, Aeonik, Degular, GT Walsheim, Circular",
+          "rounder geometric / humanist sans for approachable products",
+          "—"
+        ],
+        [
+          "A bit of personality",
+          "Apfel Grotezk, Aktiv Grotesk, ABC Favorit, Familjen Grotesk, ABC Monument Grotesk, ABC Oracle",
+          "grotesques with distinctive letterforms, so the brand feels chosen",
+          "Familjen Grotesk is on Google Fonts (not stated in the video)"
+        ],
+        [
+          "Techy feel",
+          "ABC Diatype Mono, Söhne Mono, GT America Mono, IBM Plex Mono, Commit Mono, Departure Mono (pixel mono)",
+          "monospace for developer / technical tone",
+          "IBM Plex Mono, Commit Mono, Departure Mono"
+        ]
+      ]
+    },
+    {
+      "id": "L04.T2",
+      "section": "Fonts per look",
+      "title": "Free UI faces by product job, with their licences",
+      "columns": [
+        "Face",
+        "Licence (as stated)",
+        "Use for",
+        "Note from the demo"
+      ],
+      "rows": [
+        [
+          "Inter",
+          "SIL OFL",
+          "the safe default",
+          "full weights and tabular figures, but six different dashboards in it look identical (\"seen it before\")"
+        ],
+        [
+          "Geist (+ Geist Mono)",
+          "SIL OFL",
+          "tighter, technical products",
+          "Geist for UI text, Geist Mono for IDs such as `acc_7f3k2`; heading tracking tightened from 0 to −0.03em"
+        ],
+        [
+          "IBM Plex Sans",
+          "SIL OFL",
+          "dense enterprise tables",
+          "more character; letters stay distinct at small sizes (a 13-row table stays legible)"
+        ],
+        [
+          "Manrope",
+          "SIL OFL",
+          "rounder, friendlier consumer products (budgeting, fitness)",
+          "softer numerals; the demo also raised radius from 8 to 16px to match"
+        ],
+        [
+          "Satoshi",
+          "Fontshare free licence: free for commercial use, files may not be redistributed",
+          "geometric, premium marketing pages",
+          "shown on a hero (\"Revenue, in one room.\"); the no-redistribution term matters if fonts ship inside a library package"
+        ]
+      ]
+    },
+    {
+      "id": "L04.T3",
+      "section": "Fonts per look",
+      "title": "Type by what the brand sells (hero and landing pages)",
+      "columns": [
+        "The brand sells",
+        "Type treatment"
+      ],
+      "rows": [
+        [
+          "Calm, luxury, wellness, craft",
+          "high-contrast serif, light weight, with one swash or a small sparkle glyph"
+        ],
+        [
+          "Technology, hardware, wearables",
+          "wide, extended, heavy sans in two colours"
+        ],
+        [
+          "Tools, software, agencies",
+          "heavy grotesk in sentence case, the last word in the accent colour"
+        ],
+        [
+          "Food, drink, pop products, festivals",
+          "one ultra-condensed giant word across the frame, split into two colours by a shape"
+        ],
+        [
+          "Fashion, dance, culture",
+          "tall condensed italic serif split across the frame, the subject between its words"
+        ],
+        [
+          "Sensual products (audio, fragrance, beauty)",
+          "a script word in the accent over a refined serif"
+        ]
+      ]
+    },
+    {
+      "id": "L04.T4",
+      "section": "Fonts per look",
+      "title": "Type per poster aesthetic (from the before/after poster videos)",
+      "columns": [
+        "Look",
+        "Headline",
+        "Supporting type"
+      ],
+      "rows": [
+        [
+          "Neo Swiss",
+          "very heavy condensed grotesque, two lines filling the width, building overlapping the lower letters",
+          "tiny monospace metadata (coordinates, scale ruler, series label \"07\"); vertical kanji (未来) used as a shape with a tiny mono caption"
+        ],
+        [
+          "Space Age",
+          "ultra-bold wide grotesque, all caps, broken over two lines (SPACE / WALK) to fill the width; caption calls it \"wide rounded type\"",
+          "small right-aligned all-caps typewriter/mono fact block; date line top right"
+        ],
+        [
+          "Botanical plate",
+          "high-contrast Didone serif for the common name",
+          "Latin binomial in italic serif (\"Digitalis purpurea L.\"), family line in tiny caps, \"No. 1\" in red serif, italic tagline, \"fig. 1 / fig. 2\" captions"
+        ],
+        [
+          "Japanese Swiss",
+          "bold Swiss-style grotesk title top-left",
+          "date and lat/long in small uppercase mono under it; large Japanese word as a graphic"
+        ],
+        [
+          "Sports micrographics",
+          "one giant number or word (\"4\", \"42°\", \"750\") in heavy condensed sans, partly overlapped by the athlete",
+          "sharp micro-type and ornaments against a soft or blurred photo"
+        ],
+        [
+          "Sports app (Strava-style)",
+          "heavy condensed italic, uppercase, two-line headline per frame",
+          "—"
+        ]
+      ]
+    },
+    {
+      "id": "L04.T5",
+      "section": "Fonts per look",
+      "title": "Free (open-licence) stand-ins per historic or internet style",
+      "columns": [
+        "Style",
+        "Historic / commercial",
+        "Free stand-in"
+      ],
+      "rows": [
+        [
+          "Art Nouveau",
+          "hand lettering (Arnold Böcklin, Eckmann)",
+          "no convincing free equivalent; vectorised hand lettering, Cormorant for small text"
+        ],
+        [
+          "Arts and Crafts",
+          "Goudy / Caxton-style serifs",
+          "EB Garamond, IM Fell"
+        ],
+        [
+          "Art Deco",
+          "Cassandre's Bifur, Peignot, Broadway, Futura",
+          "Poiret One, Limelight, Josefin Sans, Monoton (display)"
+        ],
+        [
+          "Constructivism",
+          "—",
+          "Russo One, Oswald, Bebas Neue, Rubik Mono One"
+        ],
+        [
+          "Bauhaus",
+          "Bayer universal, Kabel",
+          "Josefin Sans, Jost (Futura-like), Poppins†, Comfortaa (rounded)"
+        ],
+        [
+          "Swiss / International",
+          "Akzidenz-Grotesk, Helvetica, Univers",
+          "Archivo, Hanken Grotesk, Inter†, Instrument Sans†"
+        ],
+        [
+          "Psychedelia",
+          "warped hand lettering",
+          "Monoton, hand-warped SVG text-on-path"
+        ],
+        [
+          "Googie / mid-century kitsch",
+          "neon scripts, diner signage",
+          "Pacifico, Lobster, Righteous"
+        ],
+        [
+          "Memphis",
+          "—",
+          "Bungee, Rubik, Righteous"
+        ],
+        [
+          "Y2K",
+          "rounded / chunky or techno",
+          "Audiowide, Orbitron, Syncopate, Michroma"
+        ],
+        [
+          "Frutiger Aero",
+          "Frutiger",
+          "Open Sans†, Noto Sans, Nunito"
+        ],
+        [
+          "Brutalism (web)",
+          "system or monospace",
+          "Space Mono†, IBM Plex Mono, Courier Prime"
+        ],
+        [
+          "Neo-brutalism",
+          "chunky display + neutral body",
+          "Archivo Black, Space Grotesk†, Lexend Mega, Bricolage Grotesque†"
+        ],
+        [
+          "Claymorphism",
+          "rounded",
+          "Nunito, Baloo 2, Fredoka"
+        ],
+        [
+          "Dark academia",
+          "old-style serifs, small caps, italic",
+          "Cormorant Garamond†, EB Garamond, Playfair Display†, IM Fell English"
+        ],
+        [
+          "Cottagecore",
+          "soft serifs, hand script",
+          "Fraunces† (soft), Lora†, Caveat, Homemade Apple"
+        ],
+        [
+          "Botanical",
+          "classical serif + small-caps captions",
+          "Cormorant†, Libre Caslon"
+        ],
+        [
+          "Retro-futurism",
+          "—",
+          "Audiowide, Bungee, Righteous, Monoton"
+        ],
+        [
+          "Japanese Swiss",
+          "objective sans + Japanese gothic",
+          "Noto Sans JP, Zen Kaku Gothic New, Dela Gothic One + Inter†"
+        ]
+      ]
+    },
+    {
+      "id": "L04.T6",
+      "section": "Fonts per look",
+      "title": "A curated open-licence kit with one job per face",
+      "columns": [
+        "Face",
+        "Job"
+      ],
+      "rows": [
+        [
+          "Archivo",
+          "grotesk with a width axis: compressed black headlines (wdth 62), bold labels (wdth 100), wide black words (wdth 125)"
+        ],
+        [
+          "Anton",
+          "one-weight ultra-condensed poster grotesk for a single giant word"
+        ],
+        [
+          "Mona Sans",
+          "grotesk with a width axis, to Black, with tabular figures"
+        ],
+        [
+          "Jost",
+          "Futura-manner geometric: model numbers (Light), tracked caps (Medium)"
+        ],
+        [
+          "Unbounded",
+          "rounded wide display sans, to Black (chrome type)"
+        ],
+        [
+          "Exo 2",
+          "techno sans with a true italic (bevel chrome type)"
+        ],
+        [
+          "Michroma",
+          "square extended sans (Microgramma voice), tracked wide, one line of panel lettering"
+        ],
+        [
+          "Newsreader",
+          "high-contrast transitional serif with an optical-size axis"
+        ],
+        [
+          "Bodoni Moda",
+          "Didone with optical-size axis (1790s–1840s hairline serifs)"
+        ],
+        [
+          "Libre Caslon Text",
+          "18th-century Caslon titles and values"
+        ],
+        [
+          "EB Garamond",
+          "old-style roman for 1560s–1700s material"
+        ],
+        [
+          "Cormorant Garamond",
+          "light sharp Garamond: letterspaced small caps, old-style numerals, binomials in italic"
+        ],
+        [
+          "IM Fell English / SC",
+          "inked, uneven 1670s Fell types for engraved-plate pieces"
+        ],
+        [
+          "Old Standard TT",
+          "Victorian modern of 19th-century books and price lists"
+        ],
+        [
+          "Roboto Serif",
+          "serif with width and optical-size axes (condensed serif headline)"
+        ],
+        [
+          "Fraunces",
+          "soft old-style with SOFT and WONK axes (1970s Cooper/Windsor softness) for a festival or venue name"
+        ],
+        [
+          "Geist",
+          "light grotesk set large and tight (wght 330–380) plus small-caps labels"
+        ],
+        [
+          "Bricolage Grotesque",
+          "grotesk with character, width and optical-size axes"
+        ],
+        [
+          "JetBrains Mono · Space Mono · Martian Mono",
+          "mono small type (slashed zero) · pixel-friendly bold · squared mono with width axis for tracked-caps rows"
+        ],
+        [
+          "Noto Sans JP · Shippori Mincho",
+          "Japanese gothic to Black for the big word · mincho for small vertical lines and seals"
+        ]
+      ]
+    },
+    {
+      "id": "L04.T7",
+      "section": "Overused \"AI\" fonts and type tells to avoid",
+      "title": "Treat these faces as \"no decision made\" when they are the primary family",
+      "columns": [
+        "Face",
+        "Flagged by",
+        "Note"
+      ],
+      "rows": [
+        [
+          "Inter",
+          "videos (both creators), web (all lists)",
+          "the default sans; hard-banned in charles-create-graphics' audit; designmotionhq calls it \"the safe default\" that makes six dashboards look identical"
+        ],
+        [
+          "Instrument Serif",
+          "videos (three times), web",
+          "\"the typeface everywhere\"; often with one italic word in a contrasting colour; hard-banned in charles-create-graphics' audit"
+        ],
+        [
+          "Fraunces, Playfair Display",
+          "videos (\"AI serifs\"), web",
+          "with Instrument Serif, the LLM-favourite display serifs"
+        ],
+        [
+          "Roboto, Arial",
+          "videos, web",
+          "Butterick also singles out Arial and Times New Roman as non-choices"
+        ],
+        [
+          "Geist, Space Grotesk, Bricolage Grotesque, Instrument Sans",
+          "video part 2, web (Space Grotesk, Instrument Sans)",
+          "overused sans in generated sites"
+        ],
+        [
+          "JetBrains Mono, Space Mono",
+          "video part 2, web (Space Mono)",
+          "overused mono"
+        ],
+        [
+          "Open Sans, Montserrat, Poppins, Lato, system-ui as the only face",
+          "web; designmotionhq (system-ui)",
+          "generic defaults; the unstyled `system-ui` stack every generated app ships makes three different apps look identical \"before a word is read\""
+        ],
+        [
+          "DM Sans / DM Serif, Plus Jakarta Sans, Outfit, Syne, Cormorant, Lora, Crimson, Newsreader, IBM Plex (Sans/Serif/Mono)",
+          "web (impeccable reflex list)",
+          "the \"second-favourite font\" set a model moves to when Inter is banned"
+        ],
+        [
+          "Papyrus, Comic Sans, Trajan",
+          "web",
+          "novelty or overused"
+        ]
+      ]
+    },
+    {
+      "id": "L04.T8",
+      "section": "Type scale and sizes",
+      "title": "Pick the ratio by context, and step down more gently than you step up",
+      "columns": [
+        "Ratio",
+        "Ladder from 16px",
+        "Source and use"
+      ],
+      "rows": [
+        [
+          "1.2 (minor third)",
+          "11 / 13 / 16 / 19 / 23 / 28 / 33 / 40 / 48 / 57",
+          "charles type.md / Refero: general default"
+        ],
+        [
+          "1.25 (major third)",
+          "16 / 20 / 25 / 31 / 39",
+          "designmotionhq: one ratio for a product scale"
+        ],
+        [
+          "~1.5 up, ~1.2 down",
+          "11 / 13 / 16 / 24 / 36",
+          "charles type.md: asymmetric"
+        ],
+        [
+          "about 1.33–1.5 (hand-rounded)",
+          "14 / 18 / 32 / 48 (caption, body, heading, display)",
+          "designmotionhq \"The difference is a system\": four sizes, one family"
+        ],
+        [
+          "1.618 (golden)",
+          "16 / 26 / 42 / 68",
+          "designmotionhq golden-ratio video; Refero keeps 1.618 for hero display only"
+        ]
+      ]
+    },
+    {
+      "id": "L04.T9",
+      "section": "Type scale and sizes",
+      "title": "Starting type table for apps and landing pages",
+      "columns": [
+        "Use",
+        "Size (px)",
+        "Line height",
+        "Weight"
+      ],
+      "rows": [
+        [
+          "Small labels, meta, counts",
+          "12",
+          "16",
+          "400"
+        ],
+        [
+          "Secondary text, captions",
+          "13–14",
+          "20",
+          "400"
+        ],
+        [
+          "Body, nav items",
+          "14–15",
+          "20–22",
+          "400–500"
+        ],
+        [
+          "Logo wordmark",
+          "16–18",
+          "1",
+          "500–600"
+        ],
+        [
+          "Hero subhead",
+          "18–20",
+          "28–30",
+          "400, secondary colour, max 36rem wide"
+        ],
+        [
+          "Card figures",
+          "28–32",
+          "1",
+          "500, tabular"
+        ],
+        [
+          "Page title",
+          "28–36",
+          "1.15",
+          "400–500"
+        ],
+        [
+          "Hero headline",
+          "56–72 desktop, 36–44 mobile",
+          "1.05–1.1",
+          "400–500, or the display face's heavy weight"
+        ]
+      ]
+    },
+    {
+      "id": "L04.T10",
+      "section": "Measure, leading and vertical rhythm",
+      "title": "Unitless line height that falls as size rises",
+      "columns": [
+        "Text",
+        "Line height"
+      ],
+      "rows": [
+        [
+          "Display (48px+)",
+          "0.9–1.15; `h1 { line-height: 1.1 }`"
+        ],
+        [
+          "Headings",
+          "1.0–1.2"
+        ],
+        [
+          "Subheads",
+          "1.25–1.3"
+        ],
+        [
+          "Single-line UI text",
+          "1.2–1.4"
+        ],
+        [
+          "Buttons",
+          "1"
+        ],
+        [
+          "Body",
+          "1.5 (1.4 in tight interface text, 1.6–1.7 in long reading or wide columns of 80+ characters)"
+        ]
+      ]
+    },
+    {
+      "id": "L04.T11",
+      "section": "Tracking and kerning",
+      "title": "Tracking runs opposite to size, in em",
+      "columns": [
+        "Text",
+        "Charles skills (type.md, tokens.md)",
+        "Web (Refero, Butterick)"
+      ],
+      "rows": [
+        [
+          "Capitals at any size (eyebrows, labels, badges)",
+          "+0.06 to +0.08em (tokens.md: +0.08em)",
+          "+0.06 to +0.10em; Butterick 5–12%"
+        ],
+        [
+          "Small text 11–13px",
+          "0",
+          "+0.01 to +0.02em"
+        ],
+        [
+          "UI labels and buttons",
+          "0",
+          "+0.01 to +0.03em"
+        ],
+        [
+          "Body 14–18px / below 28px",
+          "0",
+          "0"
+        ],
+        [
+          "28–47px headings",
+          "−0.01em",
+          "0 to −0.02em (32px+)"
+        ],
+        [
+          "48px and up",
+          "−0.022em",
+          "−0.02 to −0.03em"
+        ]
+      ]
+    }
+  ]
+}

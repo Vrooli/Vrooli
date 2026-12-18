@@ -1,0 +1,316 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "notApplicable": {
+    "empty": "Neither children nor label is drawn text: label only names the icon for assistive technology, and an icon with no children or registry glyph has no art, so an empty icon is not a state with anything to show.",
+    "overflow": "The icon is a fixed square that scales its art to the size rung; its label is an accessible name and never visible text, so no content can overflow."
+  },
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "label": "Messages",
+        "morph": "auto",
+        "size": "lg"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Glyph",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "MorphingIcon accepts any icon component as children and names it for assistive technology.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Messages",
+          "role": "img"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-morphing-icon-current] svg path",
+          "value": "3"
+        },
+        {
+          "attribute": "data-rcl-technique",
+          "kind": "attribute",
+          "selector": "[data-rcl-morphing-icon]",
+          "value": "idle"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-morphing-icon-frame]",
+          "value": "0"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Any icon, no registry entry",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "label": "Messages",
+        "morph": "auto",
+        "size": "sm"
+      },
+      "axis": "size",
+      "composition": {
+        "specimen": {
+          "export": "Glyph",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "size": [
+          "sm"
+        ]
+      },
+      "description": "The small size rung.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Messages",
+          "role": "img"
+        },
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-morphing-icon]",
+          "value": "sm"
+        }
+      ],
+      "id": "size-sm",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Small",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Messages",
+        "morph": "auto",
+        "size": "md"
+      },
+      "axis": "size",
+      "composition": {
+        "specimen": {
+          "export": "Glyph",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "size": [
+          "md"
+        ]
+      },
+      "description": "The medium size rung.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Messages",
+          "role": "img"
+        },
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-morphing-icon]",
+          "value": "md"
+        }
+      ],
+      "id": "size-md",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Medium",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "icon": "close",
+        "label": "Close",
+        "size": "lg"
+      },
+      "description": "The 2.x registry entry point still works unchanged.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Close",
+          "role": "img"
+        },
+        {
+          "attribute": "d",
+          "kind": "attribute",
+          "selector": "[data-rcl-morphing-icon] svg path",
+          "value": "M6 6l12 12M18 6L6 18"
+        }
+      ],
+      "id": "registry-close",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Registry glyph",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "icon": "search",
+        "label": "Search",
+        "size": "lg"
+      },
+      "description": "2.x dropped both arc commands and shipped this glyph as a bare diagonal line.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Search",
+          "role": "img"
+        },
+        {
+          "attribute": "d",
+          "kind": "attribute",
+          "selector": "[data-rcl-morphing-icon] svg path",
+          "value": "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16 16l4 4"
+        }
+      ],
+      "id": "registry-search",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Search glyph keeps its circle",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "label": "Swap icon",
+        "morph": "auto",
+        "size": "lg"
+      },
+      "axis": "morph",
+      "composition": {
+        "specimen": {
+          "export": "CompatibleSwap",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "morph": [
+          "auto"
+        ]
+      },
+      "description": "Measured compatibility 0.862: both marks have somewhere to go, so the swap morphs.",
+      "expect": [
+        {
+          "attribute": "data-rcl-transition-mode",
+          "kind": "attribute",
+          "selector": "[data-rcl-morphing-icon]",
+          "value": "auto"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-morphing-icon-current] rect",
+          "value": "1"
+        }
+      ],
+      "id": "morph-auto-compatible",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Compatible pair morphs",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Swap icon",
+        "morph": "auto",
+        "size": "lg"
+      },
+      "composition": {
+        "specimen": {
+          "export": "IncompatibleSwap",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Measured 0.453: nine strokes against three, so path interpolation is declined.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-morphing-icon-current] svg",
+          "value": "1"
+        }
+      ],
+      "id": "incompatible-swap",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Incompatible pair crossfades",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "label": "Swap icon",
+        "morph": "none",
+        "size": "lg"
+      },
+      "axis": "morph",
+      "composition": {
+        "specimen": {
+          "export": "CompatibleSwap",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "morph": [
+          "none"
+        ]
+      },
+      "description": "An instant swap, for a caller that owns its own motion.",
+      "expect": [
+        {
+          "attribute": "data-rcl-technique",
+          "kind": "attribute",
+          "selector": "[data-rcl-morphing-icon]",
+          "value": "idle"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-morphing-icon-frame]",
+          "value": "0"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-morphing-icon-current] rect",
+          "value": "1"
+        }
+      ],
+      "id": "morph-none",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Transition disabled",
+      "role": "axis"
+    }
+  ],
+  "title": "MorphingIcon"
+}

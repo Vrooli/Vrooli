@@ -1,0 +1,460 @@
+{
+  "schema": "vrooli.outreach.discovery-receipt/v1",
+  "campaign": "o14-market-scan-buyers",
+  "date": "2026-12-15",
+  "tool": "web-search research answer L0 + direct public-page retrieval",
+  "queries": [
+    {
+      "query": "Philadelphia web design agency small business",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 4 accepted candidates"
+    },
+    {
+      "query": "South Jersey marketing agency small business",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 4 accepted candidates"
+    },
+    {
+      "query": "Cherry Hill NJ web design agency",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 3 accepted candidates"
+    },
+    {
+      "query": "Mount Laurel NJ marketing consultant",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 3 accepted candidates"
+    },
+    {
+      "query": "Camden County NJ branding agency",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 4 accepted candidates"
+    },
+    {
+      "query": "Voorhees NJ marketing agency",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 4 accepted candidates"
+    }
+  ],
+  "accepted": [
+    {
+      "url": "https://www.the215guys.com/",
+      "source_url": "https://www.the215guys.com/",
+      "domain": "the215guys.com",
+      "title": "Your Philadelphia Web Design Company",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://johnwalsh.design/",
+      "source_url": "https://johnwalsh.design/",
+      "domain": "johnwalsh.design",
+      "title": "John Walsh | Philadelphia Web Design",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://dynamicwaveconsulting.com/full-stack-website-crm-development-company-philadelphia/",
+      "source_url": "https://dynamicwaveconsulting.com/full-stack-website-crm-development-company-philadelphia/",
+      "domain": "dynamicwaveconsulting.com",
+      "title": "#1 Best Rated Philadelphia Website Development & eCommerce Websites",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://mediaproper.com/philadelphia-web-design/",
+      "source_url": "https://mediaproper.com/philadelphia-web-design/",
+      "domain": "mediaproper.com",
+      "title": "Philadelphia Web Design & SEO - Media Proper",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://mountwell.marketing/",
+      "source_url": "https://mountwell.marketing/",
+      "domain": "mountwell.marketing",
+      "title": "Web Design & Marketing Agency in South Jersey | Mountwell Marketing",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://sparkable.com/services/small-business/",
+      "source_url": "https://sparkable.com/services/small-business/",
+      "domain": "sparkable.com",
+      "title": "Small Business Marketing Agency in NJ | Sparkable",
+      "score": 70,
+      "components": {
+        "channel_fit": 30,
+        "geography": 0,
+        "public_route": 10,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": false,
+      "has_form": false,
+      "status": 200
+    },
+    {
+      "url": "https://novastudiosnj.com/about/",
+      "source_url": "https://novastudiosnj.com/about/",
+      "domain": "novastudiosnj.com",
+      "title": "About Nova Studios NJ | South Jersey Marketing Agency",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": false,
+      "status": 200
+    },
+    {
+      "url": "https://digitalagencynetwork.com/agencies/new-jersey/",
+      "source_url": "https://digitalagencynetwork.com/agencies/new-jersey/",
+      "domain": "digitalagencynetwork.com",
+      "title": "Best Digital Marketing Agencies in New Jersey | Digital Agency Network",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": false,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://cherryhillwebdesign.com/",
+      "source_url": "https://cherryhillwebdesign.com/",
+      "domain": "cherryhillwebdesign.com",
+      "title": "New Jersey Web Design Company | Cherry Hill NJ | Cherry Hill Web Design",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://digitalcreek.us/",
+      "source_url": "https://digitalcreek.us/",
+      "domain": "digitalcreek.us",
+      "title": "Philadelphia Web Design and Brand Designer | Cherry Hill NJ",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": false,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://strativera.com/locations/cherry-hill-nj/web-design/",
+      "source_url": "https://strativera.com/locations/cherry-hill-nj/web-design/",
+      "domain": "strativera.com",
+      "title": "New Jersey Website Design Company | Strativera",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": false,
+      "status": 200
+    },
+    {
+      "url": "https://www.gallagherbd.com/marketing-consulting-in-mt-laurel-nj/",
+      "source_url": "https://www.gallagherbd.com/marketing-consulting-in-mt-laurel-nj/",
+      "domain": "gallagherbd.com",
+      "title": "Marketing Consulting Services in Mt. Laurel, NJ - Gallagher Business Development",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://greymatterdirect.com/",
+      "source_url": "https://greymatterdirect.com/",
+      "domain": "greymatterdirect.com",
+      "title": "Digital Marketing Agency | Mt. Laurel NJ & Philadelphia | Grey Matter Direct",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://ausinc.com/",
+      "source_url": "https://ausinc.com/",
+      "domain": "ausinc.com",
+      "title": "AUS Inc",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://iidsigns.com/areas-we-serve/local-sign-graphics-shop-serving-camden-county",
+      "source_url": "https://iidsigns.com/areas-we-serve/local-sign-graphics-shop-serving-camden-county",
+      "domain": "iidsigns.com",
+      "title": "Custom Signs & Banners in CAMDEN COUNTY NJ | IID Signs - IID Signs in South New Jersey",
+      "score": 90,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 10,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": false,
+      "has_form": false,
+      "status": 200
+    },
+    {
+      "url": "https://camdends.com/",
+      "source_url": "https://camdends.com/",
+      "domain": "camdends.com",
+      "title": "Home - Camden Design Studio",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": false,
+      "status": 200
+    },
+    {
+      "url": "https://thriveagency.com/camden-social-media-agency/",
+      "source_url": "https://thriveagency.com/camden-social-media-agency/",
+      "domain": "thriveagency.com",
+      "title": "Camden Social Media Agency | Best Social Media Management",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": false,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://www.southjerseydigitalmarketing.com/areas-we-serve/camden-county",
+      "source_url": "https://www.southjerseydigitalmarketing.com/areas-we-serve/camden-county",
+      "domain": "southjerseydigitalmarketing.com",
+      "title": "Digital Marketing in Camden County, NJ | SJDM",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": false,
+      "status": 200
+    },
+    {
+      "url": "https://www.createbyinfluence.com/service-areas/voorhees-nj",
+      "source_url": "https://www.createbyinfluence.com/service-areas/voorhees-nj",
+      "domain": "createbyinfluence.com",
+      "title": "Voorhees, NJ Marketing Agency | Local SEO & Lead Gen | Create By Influence | CBI Hub",
+      "score": 90,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 10,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": false,
+      "has_form": false,
+      "status": 200
+    },
+    {
+      "url": "https://lumidigitalcreative.com/voorhees-nj/",
+      "source_url": "https://lumidigitalcreative.com/voorhees-nj/",
+      "domain": "lumidigitalcreative.com",
+      "title": "Voorhees, NJ Web Design & Marketing | Lumi Digital",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": false,
+      "status": 200
+    },
+    {
+      "url": "https://engagemedia.com/contact/",
+      "source_url": "https://engagemedia.com/contact/",
+      "domain": "engagemedia.com",
+      "title": "Contact Us - Engage Media",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://quantumadvertising.ai/social-media-management/",
+      "source_url": "https://quantumadvertising.ai/social-media-management/",
+      "domain": "quantumadvertising.ai",
+      "title": "Social Media Management | Quantum Advertising",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": true,
+      "status": 200
+    }
+  ],
+  "rejected": [
+    {
+      "url": "https://spaciousphilly.com/services/business-web-design/",
+      "reason": "page_unreachable_or_untitled",
+      "status": 0,
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://www.onehaven.com/",
+      "reason": "page_unreachable_or_untitled",
+      "status": 0,
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://creativewebgroup.net/",
+      "reason": "page_unreachable_or_untitled",
+      "status": 0,
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://spencer-taylor.com/cherry-hill-web-design/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://eliteconsultingpartners.com/elitemarketingconcepts/",
+      "reason": "page_unreachable_or_untitled",
+      "status": 200,
+      "error": ""
+    },
+    {
+      "url": "https://www.yelp.com/search?find_desc=Advertising&find_loc=Mount+Laurel%2C+NJ",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://www.facebook.com/BrandEnchanting/",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://engagemedia.com/",
+      "reason": "duplicate_domain"
+    }
+  ],
+  "applied": false,
+  "added_lead_ids": [],
+  "external_effects": "none",
+  "note": "Discovery only. No contact, send, provider draft or post. Candidates remain prepared and unqualified until manual/public gates and operator approval."
+}

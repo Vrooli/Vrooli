@@ -1,0 +1,1143 @@
+{
+  "schema_version": 1,
+  "title": "Say It Clearly at Work",
+  "subtitle": "A practical speaking workbook for everyday workplace English",
+  "reader_promise": "Practise short spoken exchanges for common workplace tasks: opening conversations, checking instructions, giving updates, asking for help, managing schedule changes, speaking with customers, reporting problems, and handing work over.",
+  "language": "English",
+  "trim": {
+    "width_in": 8.5,
+    "height_in": 11.0,
+    "margin_in": 0.7
+  },
+  "provenance": {
+    "content_origin": "Original AI-assisted composition and scenes written for this book from the retained owner brief. No publisher exercises or proprietary exam text reproduced. Full exact model deployment and token-level conversation transcript were not exposed; see AUTHORING-BRIEF.md and PROSE-TRANSFER-TRIAL.md for the precise evidence boundary.",
+    "generated_with_ai": true,
+    "generation_runs": [
+      {
+        "date": "2026-11-10",
+        "model": "OpenAI GPT-6 agent runtime (exact deployment sub-version not exposed)",
+        "prompt_sha256": "b0a1279ca3d1d5c24c58a1f8cf05b4beda51386afcfb7fbacdc697029b843712",
+        "output_sha256": "3eba38a868dca414f50192a444008d9cb1ddd74cca97fdfbfcd1df0b83b7a825"
+      }
+    ],
+    "external_assets": []
+  },
+  "claims": [
+    {
+      "id": "C1",
+      "text": "CEFR A2 spoken interaction includes structured, short exchanges and simple, routine direct information exchanges on familiar work and everyday matters. The book uses these descriptors only as a narrow design reference.",
+      "sources": [
+        {
+          "title": "Council of Europe, CEFR Companion Volume (2020), spoken interaction descriptors",
+          "url": "https://rm.coe.int/common-european-framework-of-reference-for-languages-learning-teaching/16809ea0d4",
+          "accessed": "2026-11-10"
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "text": "CEFR B1 includes conversation on familiar matters such as work and describes getting by with some hesitation; this book is an approximate practice target and does not certify CEFR proficiency.",
+      "sources": [
+        {
+          "title": "Council of Europe, CEFR Companion Volume (2020), spoken interaction descriptors for familiar matters and work",
+          "url": "https://rm.coe.int/common-european-framework-of-reference-for-languages-learning-teaching/16809ea0d4",
+          "accessed": "2026-11-10"
+        },
+        {
+          "title": "Council of Europe, CEFR Companion Volume and language versions (official publication page)",
+          "url": "https://www.coe.int/en/web/common-european-framework-reference-languages/cefr-companion-volume-and-its-language-versions",
+          "accessed": "2026-11-10"
+        }
+      ]
+    }
+  ],
+  "chapters": [
+    {
+      "title": "A note for the reader",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "A practical speaking workbook for everyday workplace English\nFor adult English learners around A2–B1\n\nA private working edition · 10 November 2026\n\n---"
+        },
+        {
+          "type": "paragraph",
+          "text": "A note for the reader\nThis book helps you practise short, useful conversations for ordinary work tasks: greeting a coworker, checking an instruction, giving an update, asking for help, handling a schedule change, speaking to a customer, and raising a problem. The situations are general. Your workplace may use different words, rules, or levels of formality. Follow your employer's procedures, especially for safety, money, private information, and customer promises.\n\nYou do not need to speak perfectly. The goal is to help the other person understand what you need, what you know, and what you will do next. A calm question can prevent a larger mistake.\n\nThe book uses “A2–B1” as a practical level range, not a certification. The Council of Europe's CEFR describes A2 interaction in terms of simple, routine exchanges on familiar topics and B1 interaction in terms of handling familiar matters, including work, with enough language to express oneself, sometimes with hesitation. These lessons practise a narrow set of such tasks; this book does not assess or certify a CEFR level. See the source note in Claim and source register.\n\n### How to use each lesson\n\n1. Read the goal and the short conversation.\n2. Notice the useful phrases. Say them aloud slowly, then at a natural pace.\n3. Study the worked example. See how a speaker moves from a problem to a clear next step.\n4. Complete the exercises before checking the answer key.\n5. Practise the speaking task. If you study alone, record yourself or speak both roles.\n6. Choose one phrase to use at work this week, if it fits your situation.\n\nWhen a phrase does not fit your workplace, change it. The examples are practice models, not scripts you must repeat word for word.\n\n### Contents\n\n1. Start a work conversation\n2. Check an instruction\n3. Give a clear update\n4. Ask for help and offer help\n5. Manage time and schedule changes\n6. Speak with a customer\n7. Raise a problem calmly\n8. Finish a task and hand it over\n9. Put the skills together\n10. Your personal phrase plan\n11. Answer key and sample responses\n12. Claim and source register\n13. Rights and asset register\n\n---",
+          "claim_refs": [
+            "C1",
+            "C2"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Start a work conversation",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Your task\nGreet a coworker, open a short work conversation, and ask one clear question."
+        },
+        {
+          "type": "conversation",
+          "title": "The morning shift",
+          "scene": "Original workplace practice dialogue.",
+          "turns": [
+            {
+              "speaker": "Mina",
+              "text": "Good morning, Luis. How was the train?"
+            },
+            {
+              "speaker": "Luis",
+              "text": "Good morning. It was busy, but I got here on time. How are you?"
+            },
+            {
+              "speaker": "Mina",
+              "text": "I'm fine, thanks. Are you ready to check the delivery list?"
+            },
+            {
+              "speaker": "Luis",
+              "text": "Yes. I have the list here. Is this the new version?"
+            },
+            {
+              "speaker": "Mina",
+              "text": "Yes, I printed it this morning."
+            },
+            {
+              "speaker": "Luis",
+              "text": "Great. Let's check the first three items together."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Useful language\n- “Good morning. How are you?” — a friendly opening.\n- “Are you ready to…?” — check whether someone can start an activity.\n- “Is this the new version?” — check which item or document you have.\n- “Let's … together.” — suggest a shared next step.\n- “I have … here.” — say what you brought or can see.\n\nA short opening is enough. You can move to the work question after a greeting: “Hi, Jo. Do you have a minute? I have a question about the rota.”"
+        },
+        {
+          "type": "paragraph",
+          "text": "Worked example\nSituation: You see a coworker at the start of a shift. You need to know which room to prepare.\n\nStep 1 — greet: “Hi, Ben. Good morning.”\n\nStep 2 — name the task: “I'm preparing the meeting rooms.”\n\nStep 3 — ask one question: “Which room should I prepare first?”\n\nStep 4 — confirm the answer: “Room 4 first. Thanks.”\n\nThis works because the listener gets a greeting, the context, one question, and a brief confirmation."
+        },
+        {
+          "type": "exercise",
+          "title": "L1-1A · Choose the best reply",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L1-1A",
+              "prompt": "Circle a, b, or c.\n\n1. “Good morning, Sam. How are you?”\n  - a. “I'm fine, thanks. And you?”\n  - b. “At the station.”\n  - c. “Blue, please.”\n2. “Do you have a minute?”\n  - a. “Yes, what's up?”\n  - b. “It is Tuesday.”\n  - c. “I am minute.”\n3. “Is this the new schedule?”\n  - a. “Yes, it is. I got it today.”\n  - b. “I schedule new.”\n  - c. “At three o'clock yesterday.”",
+              "lines": 12
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L1-1B · Put the conversation in order",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L1-1B",
+              "prompt": "Write the letters in the best order.\n\nA. “Thanks. I'll start with that room.”\n\nB. “Hi, Pat. Do you have a moment?”\n\nC. “Sure. What do you need?”\n\nD. “Which room should I set up first?”\n\nE. “Room 2, please.”",
+              "lines": 11
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L1-1C · Make it yours",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L1-1C",
+              "prompt": "Write or say a four-line exchange. Include a greeting, your work task, one question, and a confirmation. Use a real or imagined task.",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L1-SPEAK · Speaking task",
+          "instructions": "Speak or role-play this task. An original sample response is in the answer key.",
+          "questions": [
+            {
+              "id": "L1-SPEAK",
+              "prompt": "Practise with a partner. Person A is starting work and needs to know which task comes first. Person B gives one instruction. Swap roles. Keep the conversation to four or five turns.\n\n---",
+              "lines": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Check an instruction",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Your task\nAsk someone to repeat, explain, or show one part of an instruction. Then say what you will do."
+        },
+        {
+          "type": "conversation",
+          "title": "The stockroom",
+          "scene": "Original workplace practice dialogue.",
+          "turns": [
+            {
+              "speaker": "Nora",
+              "text": "Please put the small boxes on the top shelf and leave the blue labels on the desk."
+            },
+            {
+              "speaker": "Eli",
+              "text": "Sorry, could you repeat the second part?"
+            },
+            {
+              "speaker": "Nora",
+              "text": "Leave the blue labels on the desk."
+            },
+            {
+              "speaker": "Eli",
+              "text": "The blue labels on the desk. Got it. And the small boxes go on the top shelf?"
+            },
+            {
+              "speaker": "Nora",
+              "text": "That's right."
+            },
+            {
+              "speaker": "Eli",
+              "text": "Okay. I'll do that now."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Useful language\n- “Could you repeat that, please?” — ask for the whole message again.\n- “Could you say that more slowly?” — ask for a slower pace.\n- “What does ___ mean?” — ask about a word or phrase.\n- “Do you mean ___ or ___?” — check between two possibilities.\n- “So, I should ___ first. Is that right?” — repeat the important part to confirm.\n- “Got it. I'll ___ now.” — confirm and say your next action.\n\nIt is useful to ask before you act when a detail matters. You can ask one small question at a time."
+        },
+        {
+          "type": "paragraph",
+          "text": "Worked example\nInstruction: “Take the forms to reception, but keep the yellow one with you.”\n\nYou are unsure: Do all the forms go to reception?\n\nAsk: “Just to check: should I take every form except the yellow one to reception?”\n\nConfirm: “Okay. I'll keep the yellow form and take the others to reception.”\n\nThe first sentence names the uncertainty. The second says the understood action. If the answer is different, you can correct your plan before doing the task."
+        },
+        {
+          "type": "exercise",
+          "title": "L2-2A · Match the situation to a phrase",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L2-2A",
+              "prompt": "Write the phrase letter next to each situation.\n\nPhrases: A Could you repeat that, please? · B What does “dispatch” mean here? · C Do you mean the front desk or the side entrance? · D So I should email it before lunch. Is that right?\n\n1. You heard the words but need to check which of two doors.\n2. You do not know the meaning of one word.\n3. You missed the last instruction.\n4. You want to confirm the action and time.",
+              "lines": 8
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L2-2B · Repair the unclear reply",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L2-2B",
+              "prompt": "Write one polite question for each situation.\n\n1. Your supervisor says, “Move the file over there.” You cannot see which file or place.\n2. A coworker says, “Bring the usual supplies.” You are new and do not know what “usual” means.\n3. You hear “fourteen” or “forty” as the quantity.",
+              "lines": 5
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L2-2C · Confirm the steps",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L2-2C",
+              "prompt": "Read the instruction. Write one sentence that checks it.\n\n“Put the signed forms in the green folder. Send the unsigned forms to Dana.”",
+              "lines": 3
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L2-SPEAK · Speaking task",
+          "instructions": "Speak or role-play this task. An original sample response is in the answer key.",
+          "questions": [
+            {
+              "id": "L2-SPEAK",
+              "prompt": "Ask your partner to give you a two-step instruction for a simple task, such as preparing a table or sorting papers. Ask one clarification question. Repeat the final steps back in your own words.\n\n---",
+              "lines": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Give a clear update",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Your task\nSay what is finished, what is happening, and what comes next."
+        },
+        {
+          "type": "conversation",
+          "title": "A delivery update",
+          "scene": "Original workplace practice dialogue.",
+          "turns": [
+            {
+              "speaker": "Kai",
+              "text": "How is the supply order going?"
+            },
+            {
+              "speaker": "Rosa",
+              "text": "The cups and napkins arrived this morning. The coffee is still on the way."
+            },
+            {
+              "speaker": "Kai",
+              "text": "Do you know when it will arrive?"
+            },
+            {
+              "speaker": "Rosa",
+              "text": "The driver said around two. I'll check again if it isn't here by then."
+            },
+            {
+              "speaker": "Kai",
+              "text": "Thanks. Please let me know when it arrives."
+            },
+            {
+              "speaker": "Rosa",
+              "text": "Of course. I'll send you a message."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Useful language\n- “I finished ___.” — report a completed task.\n- “I'm working on ___.” — report a task in progress.\n- “___ is still on the way.” — report something expected but not here.\n- “I expect to finish by ___.” — give a target time when you have a reasonable basis.\n- “The next step is ___.” — make the plan clear.\n- “I'll let you know when ___.” — promise a specific update.\n\nDo not guess a time just to sound certain. If you do not know, say so and offer a check: “I'm not sure yet. I'll call the supplier and update you by 11.”"
+        },
+        {
+          "type": "paragraph",
+          "text": "Worked example\nQuestion: “Is the report ready?”\n\nFacts: The first draft is finished. You are checking two numbers. You can send it at 3 p.m.\n\nClear update: “The first draft is finished. I'm checking two numbers now. I expect to send it by 3 p.m.”\n\nWhy it helps: It separates finished work from work in progress and gives a next step. The time is useful only because the speaker has a reason to expect it."
+        },
+        {
+          "type": "exercise",
+          "title": "L3-3A · Label the update",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L3-3A",
+              "prompt": "Mark each sentence F (finished), P (in progress), N (not yet available), or X (next step).\n\n1. “I printed the forms.”\n2. “I'm checking the dates.”\n3. “The manager's approval hasn't arrived yet.”\n4. “I'll call again after lunch.”",
+              "lines": 6
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L3-3B · Build an update",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L3-3B",
+              "prompt": "Use all three notes to write a short answer to “How is the room setup going?”\n\n- chairs: finished\n- projector: checking the cable\n- next: test the slides in ten minutes",
+              "lines": 5
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L3-3C · Make the promise more careful",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L3-3C",
+              "prompt": "Rewrite each sentence so it does not promise something the speaker cannot know.\n\n1. “The package will definitely arrive at 1.” (The carrier only estimated early afternoon.)\n2. “I can finish every order today.” (You have not checked the number of orders.)",
+              "lines": 4
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L3-SPEAK · Speaking task",
+          "instructions": "Speak or role-play this task. An original sample response is in the answer key.",
+          "questions": [
+            {
+              "id": "L3-SPEAK",
+              "prompt": "Give a 30-second update about a real or imagined task. Include one finished item, one item in progress, and a next step. Your listener asks one follow-up question.\n\n---",
+              "lines": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Ask for help and offer help",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Your task\nAsk for specific help, explain what you have tried, or offer practical help without taking over."
+        },
+        {
+          "type": "conversation",
+          "title": "The printer",
+          "scene": "Original workplace practice dialogue.",
+          "turns": [
+            {
+              "speaker": "Ana",
+              "text": "Do you have a moment? The printer keeps showing an error."
+            },
+            {
+              "speaker": "Marcus",
+              "text": "I can take a look. What have you tried?"
+            },
+            {
+              "speaker": "Ana",
+              "text": "I checked the paper tray, but the message is still there."
+            },
+            {
+              "speaker": "Marcus",
+              "text": "Could you show me the screen?"
+            },
+            {
+              "speaker": "Ana",
+              "text": "Sure. Here it is."
+            },
+            {
+              "speaker": "Marcus",
+              "text": "I know this message. Let's check the side panel. If it still doesn't work, we can contact support."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Useful language\nAsk:\n\n- “Could you help me with ___?”\n- “Could you show me how to ___?”\n- “I tried ___, but ___.”\n- “Do you have a moment to look at this?”\n\nOffer:\n\n- “Would you like me to help?”\n- “I can ___ if that would help.”\n- “I can show you where it is.”\n\nSet a limit or redirect:\n\n- “I can help for ten minutes, then I need to finish ___.”\n- “I haven't used that system before. Let's ask someone who knows it.”\n\nA useful request names the problem and the help you need. If the task involves a system, safety rule, or responsibility you do not know, ask the right person rather than guessing."
+        },
+        {
+          "type": "paragraph",
+          "text": "Worked example\nSituation: You cannot find a record in a shared system.\n\nWeak request: “I don't understand this.”\n\nMore useful request: “Could you show me where to find yesterday's order record? I searched by the customer's name, but nothing appeared.”\n\nThis gives the coworker a location, a specific request, and the step you already tried."
+        },
+        {
+          "type": "exercise",
+          "title": "L4-4A · Choose a specific request",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L4-4A",
+              "prompt": "Choose the clearest request.\n\n1. You need someone to show you a new machine's start-up steps.\n  - a. “Help.”\n  - b. “Could you show me the start-up steps for this machine?”\n  - c. “This is difficult.”\n2. You tried to reset your password, but the link expired.\n  - a. “I tried the reset link, but it expired. Could you send me a new one?”\n  - b. “Password problem.”\n  - c. “I know everything.”",
+              "lines": 10
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L4-4B · Add what you tried",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L4-4B",
+              "prompt": "Complete each request with a detail.\n\n1. “Could you help me find the invoice? I already …”\n2. “Could you show me how to book the room? I tried …”",
+              "lines": 4
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L4-4C · Offer help with a limit",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L4-4C",
+              "prompt": "Write a helpful reply to this situation: Your coworker needs help carrying boxes. You can help for five minutes, then you must join a meeting.",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L4-SPEAK · Speaking task",
+          "instructions": "Speak or role-play this task. An original sample response is in the answer key.",
+          "questions": [
+            {
+              "id": "L4-SPEAK",
+              "prompt": "Role-play a help request. Person A has a simple problem and says what they have tried. Person B asks one question and offers a next step. Swap roles.\n\n---",
+              "lines": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Manage time and schedule changes",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Your task\nAsk about a time, explain a delay early, and agree on a realistic next step."
+        },
+        {
+          "type": "conversation",
+          "title": "A changed appointment",
+          "scene": "Original workplace practice dialogue.",
+          "turns": [
+            {
+              "speaker": "Noah",
+              "text": "I have a client call at 10. Is the room available?"
+            },
+            {
+              "speaker": "Tess",
+              "text": "The training team is using it until 10:15."
+            },
+            {
+              "speaker": "Noah",
+              "text": "Thanks for telling me. Could we move the call to Room 3?"
+            },
+            {
+              "speaker": "Tess",
+              "text": "Yes, Room 3 is free. Do you need the screen there?"
+            },
+            {
+              "speaker": "Noah",
+              "text": "Yes, please. I'll update the calendar now."
+            },
+            {
+              "speaker": "Tess",
+              "text": "I'll tell the client about the room change."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Useful language\n- “What time should I be there?”\n- “Is ___ still available at ___?”\n- “I'm running about ten minutes late because ___.”\n- “Could we move it to ___?”\n- “Would ___ work for you?”\n- “Let's confirm: ___ at ___.”\n\nWhen plans change, state the change and the effect. Offer one realistic option if you can. Repeat the agreed time or place so both people have the same plan."
+        },
+        {
+          "type": "paragraph",
+          "text": "Worked example\nSituation: A bus delay means you will arrive 15 minutes late to a staff meeting.\n\nMessage: “Hi, Mei. The bus is delayed, so I'll arrive about 15 minutes late. Could you start without me? I'll join as soon as I arrive.”\n\nIf you do not know your arrival time, do not invent one. Say: “The bus is delayed. I don't know my arrival time yet. I'll send an update when I have one.”"
+        },
+        {
+          "type": "exercise",
+          "title": "L5-5A · Complete the time phrases",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L5-5A",
+              "prompt": "Use: by, at, or for.\n\n1. “The meeting starts ___ 9:30.”\n2. “I can send the draft ___ noon.”\n3. “The room is booked ___ two hours.”\n4. “Could we meet ___ 2 p.m.?”",
+              "lines": 6
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L5-5B · Write a schedule message",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L5-5B",
+              "prompt": "Your shift starts at 8:00. The train is delayed. You expect to arrive at 8:20. Write a two-sentence message to your supervisor. Be polite and clear.",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L5-5C · Confirm the new plan",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L5-5C",
+              "prompt": "Your team agrees to move a check-in from Tuesday at 11:00 to Wednesday at 10:30 in the small meeting room. Write one confirmation sentence.",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L5-5D · Reply to a shift-cover request",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L5-5D",
+              "prompt": "A coworker asks you to cover their Thursday shift from 4:00 to 8:00 p.m. You have class and cannot work then. You can work Sunday from 9:00 a.m. to 12:00 p.m. Write two or three sentences. Politely say you cannot cover Thursday, offer Sunday, and ask the manager to confirm any schedule change.",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L5-5E · Speak: ask to change your shift",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L5-5E",
+              "prompt": "Practise with a partner or speak both roles. You are scheduled for Friday evening, but you have a personal commitment. You do not need to explain the commitment. Ask your supervisor to exchange shifts and offer Saturday morning. The supervisor says Saturday morning is unavailable. Ask about Sunday afternoon. The supervisor agrees. Confirm which shift changes and the next step. Use six to eight short turns.\n\nUseful moves: “Could I swap my Friday evening shift for Saturday morning?” · “I'm sorry, Saturday morning is not available.” · “I understand. Would Sunday afternoon work instead?” · “Let's confirm: I will work Sunday afternoon instead of Friday evening. Should I update the schedule?”\n\nFollow your workplace's schedule process. The dialogue is language practice; it does not mean that a swap is approved until the responsible person confirms it.",
+              "lines": 5
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L5-SPEAK · Speaking task",
+          "instructions": "Speak or role-play this task. An original sample response is in the answer key.",
+          "questions": [
+            {
+              "id": "L5-SPEAK",
+              "prompt": "Person A has a room booking conflict. Person B suggests another time or room. Agree on a plan and repeat the final details.\n\n---",
+              "lines": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Speak with a customer",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Your task\nListen for the customer's need, ask a simple follow-up, and explain what you can do."
+        },
+        {
+          "type": "conversation",
+          "title": "The wrong size",
+          "scene": "Original workplace practice dialogue.",
+          "turns": [
+            {
+              "speaker": "Customer",
+              "text": "I ordered a medium shirt, but this one is small."
+            },
+            {
+              "speaker": "Leah",
+              "text": "I'm sorry about that. Could I see the order number, please?"
+            },
+            {
+              "speaker": "Customer",
+              "text": "Yes, it's 58314."
+            },
+            {
+              "speaker": "Leah",
+              "text": "Thank you. I'll check the order. Would you prefer an exchange or a refund, if both are available?"
+            },
+            {
+              "speaker": "Customer",
+              "text": "An exchange, please."
+            },
+            {
+              "speaker": "Leah",
+              "text": "I'll check the stock and explain the next step. It may take a few minutes."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Useful language\n- “How can I help you?”\n- “Could you tell me a little more about ___?”\n- “Let me check that for you.”\n- “I understand. You received ___, but you ordered ___.”\n- “I'll explain the options we have.”\n- “I need to check our policy before I promise that.”\n\nDo not promise a refund, replacement, delivery time, or exception unless you are allowed to do so and have checked the facts. A calm summary helps both people confirm the issue."
+        },
+        {
+          "type": "paragraph",
+          "text": "Worked example\nCustomer: “My appointment is missing from the calendar.”\n\nResponse: “I understand. You expected an appointment today, but you cannot see it on the calendar. Could I check your name and appointment time? I'll look at the schedule and tell you what I find.”\n\nThis response acknowledges the problem, checks the details, and says what the employee will do. It does not blame the customer or promise a result before checking."
+        },
+        {
+          "type": "exercise",
+          "title": "L6-6A · Put the service steps in order",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L6-6A",
+              "prompt": "Write the letters in order.\n\nA. Explain what you found and what can happen next.\n\nB. Ask a short question to understand the issue.\n\nC. Greet the customer and invite them to explain.\n\nD. Check the relevant information or policy.",
+              "lines": 9
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L6-6B · Choose a careful response",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L6-6B",
+              "prompt": "A customer says their delivery has not arrived. You do not have access to the tracking system yet.\n\n- a. “It will arrive today. I promise.”\n- b. “I can check the tracking information. I don't have it open yet, so I can't confirm the delivery time.”\n- c. “That is not my problem.”",
+              "lines": 5
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L6-6C · Reflect the issue",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L6-6C",
+              "prompt": "Write one sentence to show you understood: A customer ordered two blue folders but received two green folders.",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L6-SPEAK · Speaking task",
+          "instructions": "Speak or role-play this task. An original sample response is in the answer key.",
+          "questions": [
+            {
+              "id": "L6-SPEAK",
+              "prompt": "Role-play a customer conversation about a missing item. The worker asks for one detail, summarizes the problem, and offers a next step without making an unsupported promise.\n\n---",
+              "lines": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Raise a problem calmly",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Your task\nDescribe what happened, explain the effect, and ask for a practical next step."
+        },
+        {
+          "type": "conversation",
+          "title": "A missing key",
+          "scene": "Original workplace practice dialogue.",
+          "turns": [
+            {
+              "speaker": "Ravi",
+              "text": "I need to report a problem with the supply cabinet."
+            },
+            {
+              "speaker": "Ella",
+              "text": "Okay. What happened?"
+            },
+            {
+              "speaker": "Ravi",
+              "text": "The cabinet key wasn't in the usual place this morning. I couldn't get the cleaning supplies."
+            },
+            {
+              "speaker": "Ella",
+              "text": "Did you check with the evening team?"
+            },
+            {
+              "speaker": "Ravi",
+              "text": "Yes. They haven't seen it. Could we use the spare key today and record where it goes?"
+            },
+            {
+              "speaker": "Ella",
+              "text": "Good idea. I'll get the spare and update the team lead."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Useful language\n- “I want to let you know about a problem with ___.”\n- “What happened was ___.”\n- “The effect is ___.”\n- “I tried ___.”\n- “Could we ___?”\n- “Who should I tell about this?”\n\nFocus on observable details: what, when, where, and effect. Avoid guessing about a person's motive. If someone may be in danger or your workplace procedure says to report immediately, follow that procedure first."
+        },
+        {
+          "type": "paragraph",
+          "text": "Worked example\nSituation: The meeting room screen is not working. A presentation starts in 20 minutes.\n\nMessage: “The screen in Room 5 is not turning on. I checked the power cable, but it still doesn't work. The presentation starts in 20 minutes. Could someone from support check it, or should we move the meeting?”\n\nThis tells the listener the location, what happened, what you tried, why it matters now, and two possible next steps."
+        },
+        {
+          "type": "exercise",
+          "title": "L7-7A · Separate fact from guess",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L7-7A",
+              "prompt": "Write F for a fact that can be checked or G for a guess.\n\n1. “The box was open when I found it.”\n2. “Marta opened the box because she does not care.”\n3. “The delivery arrived at 2:15.”\n4. “The driver was trying to cause a problem.”",
+              "lines": 6
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L7-7B · Build a problem report",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L7-7B",
+              "prompt": "Use the notes to write three short sentences: what happened, the effect, and a request.\n\n- shared printer: paper jam\n- two pages are needed for a 1 p.m. meeting\n- you tried the instructions on the panel; jam remains",
+              "lines": 5
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L7-7C · Ask for the right person",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L7-7C",
+              "prompt": "You do not know who handles a broken access card. Write a polite question to your supervisor.",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L7-SPEAK · Speaking task",
+          "instructions": "Speak or role-play this task. An original sample response is in the answer key.",
+          "questions": [
+            {
+              "id": "L7-SPEAK",
+              "prompt": "Choose a low-risk workplace problem from an imagined situation. Report observable facts and ask for a next step. Do not name a person as the cause unless you know it is relevant and verified.\n\n---",
+              "lines": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Finish a task and hand it over",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Your task\nSay what you finished, where the related information is, and what still needs attention."
+        },
+        {
+          "type": "conversation",
+          "title": "End of shift",
+          "scene": "Original workplace practice dialogue.",
+          "turns": [
+            {
+              "speaker": "Dina",
+              "text": "I'm finishing my shift. The front desk forms are complete, and I put them in the green folder."
+            },
+            {
+              "speaker": "Owen",
+              "text": "Thanks. Is anything still waiting?"
+            },
+            {
+              "speaker": "Dina",
+              "text": "The courier hasn't collected the return box yet. The label is on top."
+            },
+            {
+              "speaker": "Owen",
+              "text": "Okay. I'll call the courier desk if they don't come by 5."
+            },
+            {
+              "speaker": "Dina",
+              "text": "Good. The contact number is on the note beside the folder."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Useful language\n- “I finished ___.”\n- “I put ___ in/on ___.”\n- “___ is still waiting.”\n- “The next person needs to ___.”\n- “The contact/details are ___.”\n- “Do you need anything else before I go?”\n\nA handover should make the next action easy to find. Include only details the next person needs, and share private or sensitive information only through your workplace's approved method."
+        },
+        {
+          "type": "paragraph",
+          "text": "Worked example\nEnd of shift notes: Orders 12 and 13 packed. Order 14 is waiting for a signature. Forms are in the locked tray. Tell Jo.\n\nHandover: “Orders 12 and 13 are packed. Order 14 is waiting for a signature. I put the forms in the locked tray. Jo needs to check the signature.”\n\nThe final sentence assigns the next action. If Jo is not the right person, ask who should take it."
+        },
+        {
+          "type": "exercise",
+          "title": "L8-8A · Complete the handover",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L8-8A",
+              "prompt": "Use the notes to write three sentences.\n\n- checklist: complete\n- supply request: not sent\n- request is in the red folder; next shift should email it",
+              "lines": 5
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L8-8B · Find the missing detail",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L8-8B",
+              "prompt": "A coworker says: “The work is done.” Write two questions that would make this handover more useful.",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L8-8C · Choose the safe channel",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L8-8C",
+              "prompt": "A customer form contains private information. Which is the better handover?\n\n- a. Leave the form open on the public desk.\n- b. Follow the workplace's approved secure process and tell the next responsible person where it is stored.",
+              "lines": 4
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L8-SPEAK · Speaking task",
+          "instructions": "Speak or role-play this task. An original sample response is in the answer key.",
+          "questions": [
+            {
+              "id": "L8-SPEAK",
+              "prompt": "Give a 30-second end-of-task handover. Include finished work, one waiting item, and the next action. Your partner asks one question.\n\n---",
+              "lines": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Put the skills together",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Your task\nHandle a short exchange from first question to confirmed next step."
+        },
+        {
+          "type": "paragraph",
+          "text": "Scene: The late supply order\nYou work at a small community centre. The paper order has not arrived. A workshop starts soon. You are not sure whether the supplier has a new delivery time.\n\nTeam lead: Are the paper supplies here?\n\nYou: Not yet. I checked the delivery area, but the order isn't there.\n\nTeam lead: Do you know when it will arrive?\n\nYou: Not yet. Could I call the supplier and update you by 11:30?\n\nTeam lead: Yes. If it will be late, ask whether we can collect it.\n\nYou: Okay. I'll call now, ask about the delivery time and collection, then message you by 11:30.\n\nThis exchange uses an update, a limit on what is known, a request, and a clear plan."
+        },
+        {
+          "type": "paragraph",
+          "text": "Worked example: Put four moves together\nA useful work exchange often has four moves:\n\n1. Context: “The label printer is not working.”\n2. Detail or check: “I restarted it, but the error is still there.”\n3. Request: “Could you help me check the connection?”\n4. Confirm next step: “I'll move the urgent labels to the second printer while you check.”\n\nYou can change the order. In an urgent situation, say the most important information first and follow your workplace procedure."
+        },
+        {
+          "type": "exercise",
+          "title": "L9-9A · Choose the next line",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L9-9A",
+              "prompt": "1. “I don't have the new rota.”\n  - a. “Could you send me the current version?”\n  - b. “I am rota.”\n  - c. “Yesterday is Tuesday.”\n2. “The visitor is waiting, but I don't know which office to call.”\n  - a. “I'll guess.”\n  - b. “Who should I contact to check?”\n  - c. “Nothing can happen.”",
+              "lines": 8
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L9-9B · Complete the mini-dialogue",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L9-9B",
+              "prompt": "Write one suitable line for each blank.\n\nCoworker: “Can you finish the display before lunch?”\n\nYou: “______________________________” (You can finish most of it; one item is missing.)\n\nCoworker: “What is missing?”\n\nYou: “______________________________” (Name the item and what you will do.)",
+              "lines": 9
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L9-9C · Full scene",
+          "instructions": "Complete the task. Check the answer key after you finish.",
+          "questions": [
+            {
+              "id": "L9-9C",
+              "prompt": "Write or role-play a conversation. Your computer will not open a shared document. You need it for a 2 p.m. meeting. You already restarted once. Include:\n\n- a clear description of the problem;\n- what you tried;\n- one question or request for help;\n- a next step if it is not fixed.",
+              "lines": 6
+            }
+          ]
+        },
+        {
+          "type": "exercise",
+          "title": "L9-SPEAK · Speaking task",
+          "instructions": "Speak or role-play this task. An original sample response is in the answer key.",
+          "questions": [
+            {
+              "id": "L9-SPEAK",
+              "prompt": "Choose one scene: a changed shift, an unclear instruction, a customer question, or a delayed task. Have a two-minute conversation. Afterward, check: Did you ask a clear question? Did you confirm the next step? Did you guess any fact you did not know?\n\n---",
+              "lines": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Your personal phrase plan",
+      "sections": [
+        {
+          "type": "paragraph",
+          "text": "Keep the phrases that fit you\nChoose one phrase from each group and write it on a card or in a note you can access at work.\n\nTo check: “Could you repeat the last part, please?”\n\nTo confirm: “So I should ___ first. Is that right?”\n\nTo update: “I finished ___. I'm working on ___. Next, I'll ___.”\n\nTo ask for help: “Could you show me how to ___?”\n\nTo explain a delay: “I'm running about ___ late because ___. I'll update you by ___.”\n\nTo report a problem: “I noticed ___. I tried ___. Could we ___?”"
+        },
+        {
+          "type": "paragraph",
+          "text": "My three useful phrases\n1. I will use: ______________________________________________\n2. I will use: ______________________________________________\n3. I will use: ______________________________________________"
+        },
+        {
+          "type": "paragraph",
+          "text": "A small practice plan\nPick one everyday work moment. Before it happens, say your phrase aloud once. After the conversation, note what worked and one phrase you want to change. You can write in any language first, then make a short English version.\n\nMy situation: ___________________________________________\n\nMy first sentence: ______________________________________\n\nThe question I may ask: __________________________________\n\nA next-step sentence: ____________________________________\n\n---"
+        },
+        {
+          "type": "guided_card",
+          "instances": [
+            {
+              "title": "My work conversation plan",
+              "prompt": "Choose one ordinary work situation and prepare a useful first sentence, question, and next-step line.",
+              "response_label": "Situation, phrase, question, next step",
+              "lines": 4,
+              "checklist": [
+                "I know what I need to say.",
+                "My question is clear.",
+                "I can confirm the next step."
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "answer_key": [
+    {
+      "question_id": "L1-1A",
+      "answer": "1-a, 2-a, 3-a."
+    },
+    {
+      "question_id": "L1-1B",
+      "answer": "B, C, D, E, A."
+    },
+    {
+      "question_id": "L1-1C",
+      "answer": "“Hi, Alex. Good morning.” / “I'm setting up the front room.” / “Which table should I move first?” / “The one near the door. Thanks; I'll start there.”"
+    },
+    {
+      "question_id": "L1-SPEAK",
+      "answer": "“Good morning, Lee. I'm ready to start the front desk. Which task should I do first?” / “Please check the appointment list.” / “Okay, I'll check the list first.”"
+    },
+    {
+      "question_id": "L2-2A",
+      "answer": "1-C, 2-B, 3-A, 4-D."
+    },
+    {
+      "question_id": "L2-2B",
+      "answer": "1. “Which file should I move, and where should I put it?”\n2. “I'm new to this task. Which supplies do you mean by ‘the usual supplies’?”\n3. “Did you say fourteen or forty?”"
+    },
+    {
+      "question_id": "L2-2C",
+      "answer": "“Just to check: the signed forms go in the green folder, and I send the unsigned forms to Dana. Is that right?”"
+    },
+    {
+      "question_id": "L2-SPEAK",
+      "answer": "“Could you repeat the second step, please?” / “Put the blue folders by the door.” / “So, I put the papers in the tray, then place the blue folders by the door. Is that right?” / “Yes.” / “Got it. I'll do that now.”"
+    },
+    {
+      "question_id": "L3-3A",
+      "answer": "1-F, 2-P, 3-N, 4-X."
+    },
+    {
+      "question_id": "L3-3B",
+      "answer": "“The chairs are ready. I'm checking the projector cable now. Next, I'll test the slides in ten minutes.”"
+    },
+    {
+      "question_id": "L3-3C",
+      "answer": "1. “The carrier estimates early afternoon. I'll check the tracking information and update you if the time changes.”\n2. “I need to check the number of orders. I'll tell you what I can finish today after I review them.”"
+    },
+    {
+      "question_id": "L3-SPEAK",
+      "answer": "“I finished the supply list. I'm checking the quantities now. Next, I'll send it to Priya before 2.” / “Are all the items in stock?” / “I'm not sure yet. I'll confirm that when I check the quantities.”"
+    },
+    {
+      "question_id": "L4-4A",
+      "answer": "1-b, 2-a."
+    },
+    {
+      "question_id": "L4-4B",
+      "answer": "1. “…I checked the shared drive and the email folder.”\n2. “…the room calendar, but I could not find the booking button.”"
+    },
+    {
+      "question_id": "L4-4C",
+      "answer": "“I can help carry boxes for five minutes. Then I have to join a meeting. Which boxes should we move first?”"
+    },
+    {
+      "question_id": "L4-SPEAK",
+      "answer": "“Could you help me find the spare labels? I checked the supply drawer, but they aren't there.” / “I can show you the storage shelf. Let's check there.” / “Thanks. If they aren't there, who should we ask?”"
+    },
+    {
+      "question_id": "L5-5A",
+      "answer": "1-at, 2-by, 3-for, 4-at."
+    },
+    {
+      "question_id": "L5-5B",
+      "answer": "“Good morning. The train is delayed, so I expect to arrive at about 8:20. I'll send another update if the time changes.”"
+    },
+    {
+      "question_id": "L5-5C",
+      "answer": "“Let's confirm: Wednesday at 10:30 in the small meeting room.”"
+    },
+    {
+      "question_id": "L5-5D",
+      "answer": "“Thanks for asking. I can't cover Thursday from 4:00 to 8:00 because I have class, but I can work Sunday from 9:00 to 12:00. Could the manager confirm any schedule change?”"
+    },
+    {
+      "question_id": "L5-5E",
+      "answer": "“Hi, Sam. Could I swap my Friday evening shift for Saturday morning? I have a personal commitment.” / “I'm sorry, Saturday morning is not available.” / “I understand. Would Sunday afternoon work instead?” / “Yes, Sunday afternoon is available.” / “Thank you. Let's confirm: I will work Sunday afternoon instead of Friday evening.” / “That's right. Please update the schedule.” / “Okay, I will update it and check that the change is recorded.”"
+    },
+    {
+      "question_id": "L5-SPEAK",
+      "answer": "“Room 1 is booked at 2. Could we use Room 3?” / “Room 3 is free at 2:30.” / “That works. So, 2:30 in Room 3?” / “Yes, I'll update the calendar.”"
+    },
+    {
+      "question_id": "L6-6A",
+      "answer": "C, B, D, A."
+    },
+    {
+      "question_id": "L6-6B",
+      "answer": "b."
+    },
+    {
+      "question_id": "L6-6C",
+      "answer": "“I understand: you ordered two blue folders, but you received two green folders.”"
+    },
+    {
+      "question_id": "L6-SPEAK",
+      "answer": "“Hello. How can I help?” / “My order is missing one notebook.” / “I understand. You received the other items, but one notebook is missing. Could I check your order number?” / “It's 4821.” / “Thanks. I'll check the order and explain what options we have.”"
+    },
+    {
+      "question_id": "L7-7A",
+      "answer": "1-F, 2-G, 3-F, 4-G."
+    },
+    {
+      "question_id": "L7-7B",
+      "answer": "“The shared printer has a paper jam. I need two pages for the 1 p.m. meeting, and I tried the instructions on the panel. Could someone help clear the jam or tell me where I can print the pages?”"
+    },
+    {
+      "question_id": "L7-7C",
+      "answer": "“Could you tell me who handles a broken access card?”"
+    },
+    {
+      "question_id": "L7-SPEAK",
+      "answer": "“I want to report a problem with the break-room tap. It is still running after I turned the handle. I haven't tried to repair it. Who should I tell?” / “Please contact facilities.” / “Okay, I'll contact facilities now.”"
+    },
+    {
+      "question_id": "L8-8A",
+      "answer": "“The checklist is complete. The supply request has not been sent; it is in the red folder. The next shift should email it.”"
+    },
+    {
+      "question_id": "L8-8B",
+      "answer": "“Which task is done?” “Where did you put the finished work?” Other questions may fit the missing context, such as whether anything still needs attention."
+    },
+    {
+      "question_id": "L8-8C",
+      "answer": "b."
+    },
+    {
+      "question_id": "L8-SPEAK",
+      "answer": "“The desk checklist is complete. The printer paper request is still waiting; I left the form in the blue tray. The next shift should send it to facilities.” / “Did you tell anyone?” / “I sent a message to Jo.”"
+    },
+    {
+      "question_id": "L9-9A",
+      "answer": "1-a, 2-b."
+    },
+    {
+      "question_id": "L9-9B",
+      "answer": "“I can finish most of it before lunch, but one item is missing.” / “The price cards are missing. I'll check the storage room and update you before lunch.”"
+    },
+    {
+      "question_id": "L9-9C",
+      "answer": "“The shared document will not open on my computer. I restarted once, but the problem is still there. Could you check whether the file is available or show me another way to open it? If it is not fixed soon, I'll bring the printed notes to the 2 p.m. meeting.”"
+    },
+    {
+      "question_id": "L9-SPEAK",
+      "answer": "“Hi, Sam. The team check-in moved to 3, but I have a customer call then. Could we move my update to 3:30?” / “Yes, that works.” / “Thanks. I'll update the calendar. So my update is at 3:30.”\n\n---\n\n# Quick reference: clear work messages\n\nA short message can follow this pattern:\n\nWhat happened? “The delivery has not arrived.”\n\nWhat do you know or not know? “I checked the delivery area. I don't have an updated time yet.”\n\nWhat do you need? “Could I call the supplier?”\n\nWhat happens next? “I'll update you by 11:30.”\n\nUse the parts that matter. A greeting may be useful, but a long explanation is not always necessary. Keep your message respectful and specific. Confirm important times, places, quantities, and next steps.\n\n## About this edition\n\nThis is an original private working edition created for adult learners practising general workplace communication. It is not a course certificate, employer policy guide, legal guide, customer-service standard, or substitute for workplace training. The language level is an editorial target and has not been validated by a qualified language editor. Workplace procedures and vocabulary vary. Please adapt examples to your job and local English variety.\n\n## Claim and source register\n\nThe lessons primarily present original sample language and practice choices rather than factual claims. These claims are the only externally sourced statements in the reader text:\n\n| ID | Claim in the book | Source and use |\n|---|---|---|\n| C1 | CEFR A2 spoken interaction includes simple, routine exchanges on familiar topics and activities. | Council of Europe, *CEFR Companion Volume* (2020), descriptors. Used to describe one inspiration for the task range, not to certify the book. https://rm.coe.int/common-european-framework-of-reference-for-languages-learning-teaching/16809ea0d4 (accessed 2026-11-10). |\n| C2 | CEFR B1 describes handling familiar matters, including work, and being able to express oneself with some hesitation. | Council of Europe, *CEFR Companion Volume* (2020), spoken interaction descriptors for familiar matters and work. Used to frame the book's approximate target only. https://rm.coe.int/common-european-framework-of-reference-for-languages-learning-teaching/16809ea0d4 (accessed 2026-11-10). The Council of Europe publication page identifies the 2020 Companion Volume: https://www.coe.int/en/web/common-european-framework-reference-languages/cefr-companion-volume-and-its-language-versions (accessed 2026-11-10). |\n\nThe official CEFR web page lists the 2020 Companion Volume and explains the framework's descriptor approach: https://www.coe.int/en/web/common-european-framework-reference-languages/cefr-companion-volume-and-its-language-versions (accessed 2026-11-10). These descriptors do not prove that a particular learner, lesson, or book meets a CEFR level. Qualified language-editor review is required before any level-alignment claim is made beyond this approximate design target.\n\n## Rights and asset register\n\n| Item | Origin | Rights / permission | Use |\n|---|---|---|---|\n| Text, scenes, dialogues, exercises, answer key | Written originally for this working book by the assigned authoring agent, without copying publisher exercises or proprietary exam content. | Original AI-assisted composition; no third-party text reproduced. Legal rights status has not been independently reviewed. | Full manuscript. |\n| Cover concepts | Two original vector front/back alternatives are present in cover-study/ (A and B). | Authored for this private working edition; no third-party imagery or fonts embedded. | Concept panels only at 600×900 design units. They are not a print wrap and have no trim, bleed, spine, or final print geometry. |\n| Fonts, logos, photographs, screenshots | None included. | None. | None. |\n| External references | Council of Europe CEFR documents (links above). | Referenced bibliographically; no descriptor tables or extended passages reproduced. | Limited basis for claims C1–C2. |\n\n## Back-cover copy\n\nWork brings small conversations: a question about an instruction, an update when a task is delayed, a request for help, or a change to a schedule. This workbook gives you short examples and practical ways to practise those moments.\n\nRead a dialogue, notice a useful phrase, then try it in an exercise or speaking task. Practise checking details, explaining what you know, offering a next step, and confirming what happens next. Adapt the examples to your job and follow your workplace's procedures.\n\nThis private working edition is designed around everyday workplace English practice. The A2–B1 wording describes an approximate editorial target only; the book has not been assessed or certified at a CEFR level.\n\n## Cover brief\n\nTitle: Say It Clearly at Work\nSubtitle: A practical speaking workbook for everyday workplace English\nAudience: Adult English learners around A2–B1 who want to handle short spoken exchanges and common job tasks.\nPromise: Practise what to say when you need to check an instruction, give an update, ask for help, manage a change, speak with a customer, report a problem, or hand work over.\nVisual direction: Clean, warm, modern illustration of two adult coworkers talking beside a simple task board in a bright shared workplace. Show equal respect and active listening. Avoid national flags, uniform stereotypes, childish classroom imagery, legible fake text, company marks, and visual claims about guaranteed fluency.\nTypography: Large high-contrast title; subtitle readable at thumbnail size; clear author/series area reserved but no pen name supplied.\nPalette: Deep navy, warm yellow, teal, and generous white space.\nOutput status: Two original vector front/back concept alternatives exist in cover-study/ (A and B), each on 600×900 design-unit panels. They are not selected or print-ready: trim, bleed, spine, final wrap geometry, thumbnail review, and page-count-specific production remain open. The A2–B1 wording is an approximate practice target, not a certification claim. Any later artwork added must be original or explicitly licensed and logged in the asset register.\n\n## Editorial review required\n\nBefore this book is treated as finished for learners or marketed as A2–B1 aligned, a qualified English-language educator/editor should review level, grammar, naturalness, register, regional variation, exercise validity, and answer-key completeness. A separate reader should perform the reader task in the handoff checklist. This edition does not claim expert or certified review."
+    }
+  ],
+  "back_matter": [
+    {
+      "title": "Quick reference: clear work messages",
+      "text": "A short message can follow this pattern:\n\nWhat happened? “The delivery has not arrived.”\n\nWhat do you know or not know? “I checked the delivery area. I don't have an updated time yet.”\n\nWhat do you need? “Could I call the supplier?”\n\nWhat happens next? “I'll update you by 11:30.”\n\nUse the parts that matter. A greeting may be useful, but a long explanation is not always necessary. Keep your message respectful and specific. Confirm important times, places, quantities, and next steps."
+    },
+    {
+      "title": "About this edition",
+      "text": "This is an original private working edition created for adult learners practising general workplace communication. It is not a course certificate, employer policy guide, legal guide, customer-service standard, or substitute for workplace training. The language level is an editorial target and has not been validated by a qualified language editor. Workplace procedures and vocabulary vary. Please adapt examples to your job and local English variety."
+    },
+    {
+      "title": "Claim and source register",
+      "text": "The lessons primarily present original sample language and practice choices rather than factual claims. These claims are the only externally sourced statements in the reader text:\n\n| ID | Claim in the book | Source and use |\n|---|---|---|\n| C1 | CEFR A2 spoken interaction includes simple, routine exchanges on familiar topics and activities. | Council of Europe, *CEFR Companion Volume* (2020), descriptors. Used to describe one inspiration for the task range, not to certify the book. https://rm.coe.int/common-european-framework-of-reference-for-languages-learning-teaching/16809ea0d4 (accessed 2026-11-10). |\n| C2 | CEFR B1 describes handling familiar matters, including work, and being able to express oneself with some hesitation. | Council of Europe, *CEFR Companion Volume* (2020), spoken interaction descriptors for familiar matters and work. Used to frame the book's approximate target only. https://rm.coe.int/common-european-framework-of-reference-for-languages-learning-teaching/16809ea0d4 (accessed 2026-11-10). The Council of Europe publication page identifies the 2020 Companion Volume: https://www.coe.int/en/web/common-european-framework-reference-languages/cefr-companion-volume-and-its-language-versions (accessed 2026-11-10). |\n\nThe official CEFR web page lists the 2020 Companion Volume and explains the framework's descriptor approach: https://www.coe.int/en/web/common-european-framework-reference-languages/cefr-companion-volume-and-its-language-versions (accessed 2026-11-10). These descriptors do not prove that a particular learner, lesson, or book meets a CEFR level. Qualified language-editor review is required before any level-alignment claim is made beyond this approximate design target."
+    },
+    {
+      "title": "Rights and asset register",
+      "text": "| Item | Origin | Rights / permission | Use |\n|---|---|---|---|\n| Text, scenes, dialogues, exercises, answer key | Written originally for this working book by the assigned authoring agent, without copying publisher exercises or proprietary exam content. | Original AI-assisted composition; no third-party text reproduced. Legal rights status has not been independently reviewed. | Full manuscript. |\n| Cover concepts | Two original vector front/back alternatives are present in cover-study/ (A and B). | Authored for this private working edition; no third-party imagery or fonts embedded. | Concept panels only at 600×900 design units. They are not a print wrap and have no trim, bleed, spine, or final print geometry. |\n| Fonts, logos, photographs, screenshots | None included. | None. | None. |\n| External references | Council of Europe CEFR documents (links above). | Referenced bibliographically; no descriptor tables or extended passages reproduced. | Limited basis for claims C1–C2. |"
+    },
+    {
+      "title": "Back-cover copy",
+      "text": "Work brings small conversations: a question about an instruction, an update when a task is delayed, a request for help, or a change to a schedule. This workbook gives you short examples and practical ways to practise those moments.\n\nRead a dialogue, notice a useful phrase, then try it in an exercise or speaking task. Practise checking details, explaining what you know, offering a next step, and confirming what happens next. Adapt the examples to your job and follow your workplace's procedures.\n\nThis private working edition is designed around everyday workplace English practice. The A2–B1 wording describes an approximate editorial target only; the book has not been assessed or certified at a CEFR level."
+    },
+    {
+      "title": "Cover brief",
+      "text": "Title: Say It Clearly at Work \nSubtitle: A practical speaking workbook for everyday workplace English \nAudience: Adult English learners around A2–B1 who want to handle short spoken exchanges and common job tasks. \nPromise: Practise what to say when you need to check an instruction, give an update, ask for help, manage a change, speak with a customer, report a problem, or hand work over. \nVisual direction: Clean, warm, modern illustration of two adult coworkers talking beside a simple task board in a bright shared workplace. Show equal respect and active listening. Avoid national flags, uniform stereotypes, childish classroom imagery, legible fake text, company marks, and visual claims about guaranteed fluency. \nTypography: Large high-contrast title; subtitle readable at thumbnail size; clear author/series area reserved but no pen name supplied. \nPalette: Deep navy, warm yellow, teal, and generous white space. \nOutput status: Two original vector front/back concept alternatives exist in cover-study/ (A and B), each on 600×900 design-unit panels. They are not selected or print-ready: trim, bleed, spine, final wrap geometry, thumbnail review, and page-count-specific production remain open. The A2–B1 wording is an approximate practice target, not a certification claim. Any later artwork added must be original or explicitly licensed and logged in the asset register."
+    },
+    {
+      "title": "Editorial review required",
+      "text": "Before this book is treated as finished for learners or marketed as A2–B1 aligned, a qualified English-language educator/editor should review level, grammar, naturalness, register, regional variation, exercise validity, and answer-key completeness. A separate reader should perform the reader task in the handoff checklist. This edition does not claim expert or certified review."
+    }
+  ]
+}

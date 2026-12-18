@@ -1,0 +1,182 @@
+syntax = "proto3";
+
+package vrooli.personal_planner.v1.work;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work;work_v1";
+
+// Work is the first product-owned domain for Personal Planner. It owns the
+// units of effort that Today can recommend; scheduling and capacity remain
+// separate domains and are not implied by this contract.
+service WorkService {
+  rpc GetWorkPrerequisites(GetWorkPrerequisitesRequest) returns (WorkPrerequisitesView);
+  rpc SetWorkPrerequisites(SetWorkPrerequisitesRequest) returns (WorkPrerequisitesView);
+  rpc GetWorkSessionPolicy(GetWorkSessionPolicyRequest) returns (WorkSessionPolicyView);
+  rpc SetWorkSessionPolicy(SetWorkSessionPolicyRequest) returns (WorkSessionPolicyView);
+  rpc ListWorkItems(ListWorkItemsRequest) returns (ListWorkItemsResponse);
+  rpc CreateWorkItem(CreateWorkItemRequest) returns (CreateWorkItemResponse);
+  rpc GetWorkItem(GetWorkItemRequest) returns (GetWorkItemResponse);
+  rpc GetTodayPlan(GetTodayPlanRequest) returns (GetTodayPlanResponse);
+}
+
+message WorkItem {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  int32 remaining_minutes = 4;
+  string source_label = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+  WorkItemStatus status = 8;
+  // Present in an active work list when the item has a start restriction.
+  WorkReadiness readiness = 9;
+}
+
+message WorkReadiness {
+  // The work status or an unresolved prerequisite prevents a start.
+  bool blocked = 1;
+  // Known prerequisites prevent a start before this RFC 3339 instant.
+  string ready_after = 2;
+}
+
+enum WorkItemStatus {
+  WORK_ITEM_STATUS_UNSPECIFIED = 0;
+  WORK_ITEM_STATUS_OPEN = 1;
+  WORK_ITEM_STATUS_IN_PROGRESS = 2;
+  WORK_ITEM_STATUS_BLOCKED = 3;
+  WORK_ITEM_STATUS_COMPLETE = 4;
+  WORK_ITEM_STATUS_CANCELLED = 5;
+  WORK_ITEM_STATUS_ARCHIVED = 6;
+  WORK_ITEM_STATUS_SOURCE_MANAGED = 7;
+  WORK_ITEM_STATUS_SOURCE_RELEASED = 8;
+}
+
+enum WorkItemListScope {
+  // Preserves the mixed work list for existing clients.
+  WORK_ITEM_LIST_SCOPE_UNSPECIFIED = 0;
+  WORK_ITEM_LIST_SCOPE_ACTIVE = 1;
+  WORK_ITEM_LIST_SCOPE_COMPLETED = 2;
+}
+
+message ListWorkItemsRequest {
+  WorkItemListScope scope = 1;
+  // Zero uses the default of 100. The server caps the limit at 1000.
+  int32 limit = 2;
+}
+
+message ListWorkItemsResponse {
+  repeated WorkItem work_items = 1;
+}
+
+message CreateWorkItemRequest {
+  string title = 1;
+  string description = 2;
+  int32 remaining_minutes = 3;
+  string source_label = 4;
+  // Reuse this key with the same input to recover the original result of a
+  // create in the current workspace. An empty key creates a new item.
+  string idempotency_key = 5;
+}
+
+message CreateWorkItemResponse {
+  WorkItem work_item = 1;
+}
+
+message GetWorkItemRequest {
+  string id = 1;
+}
+
+message GetWorkItemResponse {
+  WorkItem work_item = 1;
+}
+
+message GetTodayPlanRequest {}
+
+message TodayPlanEntry {
+  string work_item_id = 1;
+  string title = 2;
+  string source_label = 3;
+  int32 start_minutes = 4;
+  int32 duration_minutes = 5;
+}
+
+message GetTodayPlanResponse {
+  repeated TodayPlanEntry entries = 1;
+  int32 planned_minutes = 2;
+  int32 available_minutes = 3;
+  int32 breathing_room_minutes = 4;
+}
+
+// A passive wait uses no exclusive work capacity. An empty expected release
+// is unresolved. A range uses the latest boundary for conservative planning.
+message PassivePrerequisite {
+  string label = 1;
+  string release_earliest = 2;
+  string release_latest = 3;
+}
+
+message WorkPrerequisite {
+  oneof prerequisite {
+    string work_item_id = 1;
+    PassivePrerequisite passive_wait = 2;
+  }
+  int32 lag_minutes = 3;
+}
+
+message ResolvedWorkPrerequisite {
+  WorkPrerequisite dependency = 1;
+  string state = 2;
+  string released_at = 3;
+}
+
+message GetWorkPrerequisitesRequest {
+  string work_item_id = 1;
+}
+
+message SetWorkPrerequisitesRequest {
+  string work_item_id = 1;
+  int64 expected_revision = 2;
+  string idempotency_key = 3;
+  // Replaces the entire ordered set. Empty clears the prerequisites.
+  repeated WorkPrerequisite prerequisites = 4;
+}
+
+message WorkPrerequisitesView {
+  string work_item_id = 1;
+  int64 revision = 2;
+  repeated ResolvedWorkPrerequisite prerequisites = 3;
+}
+
+message SessionPolicy {
+  bool allow_split = 1;
+  // Active work minutes. Setup is reserved in addition to active work.
+  int32 minimum_minutes = 2;
+  int32 preferred_minutes = 3;
+  // Zero leaves maximum continuous effort unspecified.
+  int32 maximum_minutes = 4;
+  int32 setup_minutes = 5;
+  bool allow_short_final = 6;
+}
+
+message GetWorkSessionPolicyRequest {
+  string work_item_id = 1;
+}
+
+message SetWorkSessionPolicyRequest {
+  string work_item_id = 1;
+  // Required. Use zero when the item has never had a saved policy.
+  optional int64 expected_revision = 2;
+  oneof change {
+    SessionPolicy policy = 3;
+    // Send true to restore the behavior of work with no saved policy.
+    bool clear = 4;
+  }
+}
+
+message WorkSessionPolicyView {
+  string work_item_id = 1;
+  int64 revision = 2;
+  // Absent for legacy work and when the saved policy has been cleared.
+  SessionPolicy policy = 3;
+}

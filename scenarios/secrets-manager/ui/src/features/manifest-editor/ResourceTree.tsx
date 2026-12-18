@@ -18,7 +18,6 @@ export function ResourceTree({
   groups,
   expandedResources,
   selectedSecretId,
-  excludedResources,
   excludedSecrets,
   overriddenSecrets,
   onToggleResource,
@@ -28,14 +27,14 @@ export function ResourceTree({
 }: ResourceTreeProps) {
   if (groups.length === 0) {
     return (
-      <div className="px-4 py-8 text-center text-sm text-white/50">
+      <div className="px-4 py-8 text-center text-sm text-app-foreground/50">
         No resources match the current filter.
       </div>
     );
   }
 
   return (
-    <div className="divide-y divide-white/5">
+    <div className="divide-y divide-app-foreground/5">
       {groups.map((group) => (
         <ResourceTreeItem
           key={group.resourceName}

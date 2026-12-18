@@ -1,0 +1,436 @@
+{
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "debounceMs": 0,
+        "description": "Search the team directory.",
+        "disabled": false,
+        "initialOpen": false,
+        "initialOptions": [],
+        "label": "Assignee",
+        "offline": false,
+        "placeholder": "Search people",
+        "required": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Assignee",
+          "role": "combobox"
+        },
+        {
+          "attribute": "aria-expanded",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.async-options-field'][role='combobox']",
+          "value": "false"
+        },
+        {
+          "kind": "text",
+          "value": "Search the team directory."
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Closed field",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "debounceMs": 0,
+        "description": "Search the team directory.",
+        "disabled": false,
+        "initialOpen": true,
+        "initialOptions": [],
+        "label": "Assignee",
+        "offline": false,
+        "placeholder": "Search people",
+        "required": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No matches yet"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.async-options-field'][role='option']",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "waitFor",
+          "text": "No matches yet"
+        }
+      ],
+      "name": "No matches",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "debounceMs": 0,
+        "description": "Search the team directory.",
+        "disabled": false,
+        "initialOpen": true,
+        "initialOptions": [
+          {
+            "description": "Analytical engines",
+            "label": "Ada Lovelace",
+            "value": "ada"
+          }
+        ],
+        "label": "Assignee",
+        "offline": false,
+        "placeholder": "Search people",
+        "required": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.async-options-field'][role='option']",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "Ada Lovelace"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "waitFor",
+          "text": "Ada Lovelace"
+        }
+      ],
+      "name": "One match",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "debounceMs": 0,
+        "description": "Search the team directory.",
+        "disabled": false,
+        "initialOpen": true,
+        "initialOptions": [
+          {
+            "description": "Analytical engines",
+            "group": "Engineering",
+            "label": "Ada Lovelace",
+            "value": "ada"
+          },
+          {
+            "description": "Compilers",
+            "group": "Engineering",
+            "label": "Grace Hopper",
+            "value": "grace"
+          },
+          {
+            "disabled": true,
+            "group": "Engineering",
+            "label": "Linus Torvalds",
+            "value": "linus"
+          },
+          {
+            "description": "Flight software",
+            "group": "Design",
+            "label": "Margaret Hamilton",
+            "value": "margaret"
+          },
+          {
+            "group": "Design",
+            "label": "Dieter Rams",
+            "value": "dieter"
+          },
+          {
+            "description": "Identity systems",
+            "group": "Design",
+            "label": "Paula Scher",
+            "value": "paula"
+          }
+        ],
+        "label": "Assignee",
+        "offline": false,
+        "placeholder": "Search people",
+        "required": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.async-options-field'][role='option']",
+          "value": "6"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.async-options-field'][role='option'][disabled]",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "Engineering"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "waitFor",
+          "text": "Paula Scher"
+        }
+      ],
+      "name": "Grouped matches",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "debounceMs": 0,
+        "description": "Search the team directory.",
+        "disabled": false,
+        "initialOpen": true,
+        "initialOptions": [
+          {
+            "description": "Responsible for regional escalations, vendor reviews and every quarterly compliance audit across all offices",
+            "label": "Alexandria Ocasio-Cortez-Hernandez-Montgomery-Featherstonehaugh the Third of Lower Marsh",
+            "value": "long"
+          }
+        ],
+        "label": "Primary contact for escalations raised outside of the regular support rota and business hours",
+        "offline": false,
+        "placeholder": "Search people",
+        "required": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Responsible for regional escalations"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-async-options]"
+        }
+      ],
+      "geometry": {
+        "width": "320px"
+      },
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "waitFor",
+          "text": "Responsible for regional escalations"
+        }
+      ],
+      "name": "Long label and match",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "debounceMs": 0,
+        "description": "Search the team directory.",
+        "disabled": false,
+        "initialOpen": true,
+        "initialOptions": [],
+        "label": "Assignee",
+        "offline": false,
+        "placeholder": "Search people",
+        "required": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "PendingField",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Finding matches"
+        },
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.async-options-field'][role='combobox']",
+          "value": "true"
+        }
+      ],
+      "id": "loading",
+      "interactions": [
+        {
+          "kind": "waitFor",
+          "text": "Finding matches"
+        }
+      ],
+      "name": "Request in flight",
+      "role": "boundary",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "debounceMs": 0,
+        "description": "Search the team directory.",
+        "disabled": false,
+        "initialOpen": true,
+        "initialOptions": [],
+        "label": "Assignee",
+        "maxAttempts": 1,
+        "offline": false,
+        "placeholder": "Search people",
+        "required": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "FailingField",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "We couldn’t load these options."
+        },
+        {
+          "kind": "role",
+          "name": "Try again",
+          "role": "button"
+        }
+      ],
+      "id": "error",
+      "interactions": [
+        {
+          "kind": "waitFor",
+          "text": "We couldn’t load these options."
+        }
+      ],
+      "name": "Request failed",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "debounceMs": 0,
+        "description": "Search the team directory.",
+        "disabled": false,
+        "initialOpen": true,
+        "initialOptions": [],
+        "label": "Assignee",
+        "offline": true,
+        "placeholder": "Search people",
+        "required": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "You’re offline. Reconnect to search again."
+        }
+      ],
+      "id": "offline",
+      "interactions": [
+        {
+          "kind": "waitFor",
+          "text": "You’re offline"
+        }
+      ],
+      "name": "Offline",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "debounceMs": 0,
+        "description": "Search the team directory.",
+        "disabled": true,
+        "initialOpen": false,
+        "initialOptions": [],
+        "label": "Assignee",
+        "offline": false,
+        "placeholder": "Search people",
+        "required": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.async-options-field'][role='combobox']",
+          "value": ""
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    }
+  ],
+  "title": "AsyncOptionsField"
+}

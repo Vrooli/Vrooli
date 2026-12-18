@@ -1,0 +1,717 @@
+{
+ "schema": "book-interiors/template/v1",
+ "type": "illustrated-nonfiction",
+ "title": "Illustrated nonfiction (children reference, DK, Usborne, Eyewitness class)",
+ "audience": "ages 6 to 14 and general readers",
+ "built": "2026-12-11",
+ "list": "11-book-type-templates",
+ "book_studio_reading_level": "none (nearest: middle-grade)",
+ "source_key": "NN/slug = list NN in lists/, item slug (or table slug) inside it",
+ "params": {
+  "trim, grid and margins": {
+   "trim_mm": {
+    "value": "195 x 233",
+    "range": [
+     "195 x 233",
+     "8 x 10 in",
+     "8.5 x 11 in"
+    ],
+    "source": [
+     "08/big-ideas-three-column-grid"
+    ],
+    "note": "DK Big Ideas measured; Usborne scale about 250 x 300 mm is an estimate not in the lists; pick a KDP large trim (10/1-quick-reference-tables)"
+   },
+   "trim_in_for_kdp": {
+    "value": "8.5 x 11",
+    "range": [
+     "7 x 10",
+     "8 x 10",
+     "8.5 x 11"
+    ],
+    "source": [
+     "10/1-quick-reference-tables"
+    ],
+    "estimate": true
+   },
+   "columns": {
+    "value": {
+     "count": 3,
+     "width_mm": 55,
+     "gutter_mm": 4,
+     "margin_mm": 12
+    },
+    "source": [
+     "08/big-ideas-three-column-grid"
+    ]
+   },
+   "modular_grid": {
+    "value": "3 x 3 topic grid with a hero zone plus equal modules; everything snaps to 1, 2 or 3 columns",
+    "source": [
+     "08/dk-modular-3x3-topic-grid",
+     "08/hero-zone-plus-equal-modules",
+     "08/modular-grid-for-illustrated-nonfiction"
+    ]
+   },
+   "bleed_in": {
+    "value": 0.125,
+    "source": [
+     "10/bleed-amount"
+    ]
+   },
+   "store_ratios_not_pt": {
+    "value": true,
+    "source": [
+     "08/sizes-read-from-video-are-estimates"
+    ],
+    "note": "until a measurement pass: title about 7.6 % of page height, body about 1.3 %"
+   }
+  },
+  "pagination and spread budget": {
+   "spread_is_the_unit": {
+    "value": "one idea per spread",
+    "source": [
+     "08/one-spread-one-idea",
+     "08/page-as-teaching-unit-comic"
+    ]
+   },
+   "topic_size_pages": {
+    "value": {
+     "small": 1,
+     "usual": 2,
+     "large": 4,
+     "big_ideas_range": [
+      1,
+      5
+     ]
+    },
+    "source": [
+     "08/spread-budget-by-topic-weight"
+    ],
+    "note": "length follows content; box vocabulary and grid never change"
+   },
+   "left_page_opens_topic": {
+    "value": true,
+    "source": [
+     "08/left-page-opens-the-topic"
+    ]
+   },
+   "landmark_spread_rate": {
+    "value": {
+     "children_reference_one_per_spreads": [
+      5,
+      8
+     ],
+     "adult_reference_one_per_articles": 10
+    },
+    "source": [
+     "08/hero-image-budget",
+     "08/dense-sparse-hero-alternation",
+     "08/landmark-spread-opener"
+    ]
+   },
+   "dense_sparse_hero_alternation": {
+    "value": true,
+    "source": [
+     "08/dense-sparse-hero-alternation"
+    ]
+   },
+   "activity_spreads": {
+    "value": "alternate fact spreads with activity spreads that change paper tone and heading style",
+    "source": [
+     "08/dense-sparse-hero-alternation"
+    ]
+   },
+   "end_of_spread_payoff": {
+    "value": true,
+    "source": [
+     "08/end-of-the-spread-payoff"
+    ]
+   },
+   "page_turn_is_the_reveal": {
+    "value": true,
+    "source": [
+     "08/page-turn-is-the-reveal"
+    ]
+   }
+  },
+  "art and text placement": {
+   "hero_art_share_pct_of_spread": {
+    "value": [
+     40,
+     100
+    ],
+    "source": [
+     "08/hero-anchored-to-edge-text-fills-remainder",
+     "08/picture-first-text-second"
+    ]
+   },
+   "text_plate": {
+    "value": "one plate flush to an art edge; text fills the remainder",
+    "source": [
+     "08/hero-anchored-to-edge-text-fills-remainder",
+     "08/corner-text-block-follows-the-empty-space"
+    ]
+   },
+   "text_block_max_pct_of_page": {
+    "value": 40,
+    "source": [
+     "08/no-pure-text-block-over-40-percent"
+    ]
+   },
+   "text_never_on_raw_paint": {
+    "value": true,
+    "source": [
+     "08/text-never-over-raw-paint"
+    ]
+   },
+   "picture_sizes_vary_on_one_grid": {
+    "value": true,
+    "source": [
+     "08/picture-sizes-vary-on-one-grid"
+    ]
+   },
+   "text_wraps_silhouette": {
+    "value": "allowed on cutout heroes",
+    "source": [
+     "08/text-wraps-the-picture-silhouette",
+     "08/hero-cutout-across-gutter"
+    ]
+   },
+   "picture_share_by_age": {
+    "value": "rises as age falls: young about 80 % picture with a paragraph strip; older fewer, denser spreads",
+    "source": [
+     "08/picture-share-rises-as-age-falls",
+     "08/ratio-is-set-by-age-not-by-topic"
+    ]
+   },
+   "words_per_spread_by_age": {
+    "value": {
+     "look_inside_style_3_5": [
+      80,
+      150
+     ],
+     "snippets": [
+      10,
+      14
+     ],
+     "balloon_comic_nonfiction": [
+      80,
+      220
+     ]
+    },
+    "source": [
+     "08/picture-share-rises-as-age-falls",
+     "08/age-bands-as-printed"
+    ],
+    "note": "picture share and words per spread are the two age parameters"
+   },
+   "leader_lines": {
+    "value": {
+     "weight_pt": 0.3,
+     "max_length_pct_of_spread": 25,
+     "label_distance_mm": 6,
+     "callouts_per_species_spread": [
+      8,
+      12
+     ],
+     "labels_per_cutaway": [
+      5,
+      15
+     ]
+    },
+    "source": [
+     "08/leader-lines-are-hairlines-and-short"
+    ]
+   },
+   "label_size_pt": {
+    "value": [
+     5,
+     6.5
+    ],
+    "source": [
+     "08/leader-lines-are-hairlines-and-short"
+    ],
+    "note": "below the KDP 7 pt floor; use 7 pt on KDP files (10/min-7pt)"
+   },
+   "callouts": {
+    "value": "attached to the drawing, never stacked; numbered dots on the drawing",
+    "source": [
+     "08/callouts-attached-not-stacked",
+     "08/numbered-caption-dots-on-the-drawing",
+     "08/balloon-walkthrough-numbering"
+    ]
+   },
+   "fact_field": {
+    "value": "fixed place per entry",
+    "source": [
+     "08/fact-field-in-the-same-place",
+     "08/reference-entry-standard-template"
+    ]
+   },
+   "diagram": {
+    "value": "built into the art; drawn as object; one per article states the thesis",
+    "source": [
+     "08/diagram-built-into-the-art",
+     "08/drawn-as-object-so-the-reader-sees-the-idea",
+     "08/one-diagram-per-article-states-the-thesis"
+    ]
+   },
+   "process": {
+    "value": "cards with numerals, not arrows",
+    "source": [
+     "08/process-is-cards-with-numerals-not-arrows"
+    ]
+   },
+   "maps": {
+    "value": "flat map for locating, illustrated map for discovering; locator inset and scale bar in the same corner",
+    "source": [
+     "08/flat-map-for-locating-illustrated-map-for-discovering",
+     "08/locator-inset-and-scale-bar-same-corner",
+     "08/busy-map-limit"
+    ]
+   },
+   "timeline_form": {
+    "value": "by number of events: 8-16 straight line, 5 vertical path, one on a footer bar",
+    "source": [
+     "08/timeline-forms-by-job"
+    ]
+   },
+   "flaps": {
+    "value": "flap budget by age tier (about 80 on a Look Inside cover, over 90 on See Inside How Things Work)",
+    "source": [
+     "08/flap-budget-and-die-cut",
+     "08/age-bands-as-printed"
+    ]
+   },
+   "atlas_country_spread": {
+    "value": "6 slots: title tag, 50-70 word intro, big map, 6-9 photographs as circles, legend panel, badge",
+    "source": [
+     "08/atlas-country-spread-slots"
+    ]
+   }
+  },
+  "type chassis": {
+   "body": {
+    "value": {
+     "size_pt": 8.5,
+     "leading_pt": 11.5,
+     "chars_per_line": [
+      30,
+      33
+     ],
+     "align": "left",
+     "indent_em": 1.5
+    },
+    "source": [
+     "08/big-ideas-three-column-grid"
+    ],
+    "note": "Serifa Light on a 195 x 233 mm page; KDP floor 7 pt (10/min-7pt)"
+   },
+   "title_scale": {
+    "value": "about 7:1 jump to body (title about 50 pt)",
+    "source": [
+     "08/scale-jump-title-to-body",
+     "08/big-ideas-three-column-grid"
+    ]
+   },
+   "headline_face": {
+    "value": "one heavy condensed face for every headline",
+    "source": [
+     "08/big-ideas-three-column-grid"
+    ]
+   },
+   "heading": {
+    "value": "claim title plus topic label; a question as title allowed",
+    "source": [
+     "08/claim-title-plus-topic-label",
+     "08/question-as-spread-title"
+    ]
+   },
+   "plain_heading_energy_in_the_picture": {
+    "value": true,
+    "source": [
+     "08/plain-heading-energy-in-the-picture"
+    ]
+   },
+   "definition_in_place": {
+    "value": true,
+    "source": [
+     "08/definition-in-place-vocabulary"
+    ]
+   },
+   "caption_and_label": {
+    "value": "tiny and equal; hierarchy by place not size",
+    "source": [
+     "08/leader-lines-are-hairlines-and-short"
+    ]
+   }
+  },
+  "colour roles": {
+   "accent_cycle": {
+    "value": {
+     "length": 5,
+     "neighbour_repeat": "never",
+     "fixed_neutrals": [
+      "black",
+      "white",
+      "#e0e0e0 sidebar"
+     ]
+    },
+    "source": [
+     "08/accent-colour-rotation-per-article"
+    ]
+   },
+   "box_colour_roles": {
+    "value": "fixed per role; sibling terms share a coloured panel",
+    "source": [
+     "08/colour-roles-for-boxes",
+     "08/coloured-panel-for-sibling-terms"
+    ]
+   },
+   "hazard": {
+    "value": "one colour",
+    "source": [
+     "08/hazard-in-one-colour"
+    ]
+   },
+   "chapter_colour_coding": {
+    "value": "contents, opener and footer share the chapter colour",
+    "source": [
+     "08/chapter-colour-coding-contents-to-opener-to-footer"
+    ]
+   },
+   "ground_follows_art": {
+    "value": true,
+    "source": [
+     "08/ground-colour-follows-the-art"
+    ]
+   },
+   "every_page_a_colour_field": {
+    "value": "with the system constant",
+    "source": [
+     "08/every-page-a-colour-field-with-constant-system"
+    ]
+   },
+   "inverted_ink_page": {
+    "value": "as a break",
+    "source": [
+     "08/inverted-ink-page-as-a-break"
+    ]
+   },
+   "dark_page_contrast_rule": {
+    "value": true,
+    "source": [
+     "08/dark-page-contrast-rule"
+    ]
+   }
+  },
+  "furniture": {
+   "running_head_folio_see_also": {
+    "value": true,
+    "source": [
+     "08/running-head-folio-and-see-also"
+    ]
+   },
+   "thumb_tab_index": {
+    "value": true,
+    "source": [
+     "08/thumb-tab-and-rotated-title-index"
+    ]
+   },
+   "article_opener": {
+    "value": "landmark spread or standard opener recipe",
+    "source": [
+     "08/article-opener-page-recipe",
+     "08/landmark-spread-opener"
+    ]
+   },
+   "chapter_intro_icon_strip": {
+    "value": true,
+    "source": [
+     "08/chapter-intro-with-icon-strip"
+    ]
+   },
+   "contents": {
+    "value": "as a poster of claims",
+    "source": [
+     "08/contents-as-poster-of-claims"
+    ]
+   },
+   "cover": {
+    "value": "preview of contents; title as lettering art",
+    "source": [
+     "08/cover-as-preview-of-contents",
+     "08/cover-title-as-lettering-art"
+    ]
+   },
+   "back_matter": {
+    "value": "sequence and catalogue page; index with visible letter heads; answers mirror exercises",
+    "source": [
+     "08/back-matter-sequence-and-catalogue-page",
+     "08/index-letter-heads-must-be-visible",
+     "08/answers-mirror-the-exercise-headings"
+    ]
+   },
+   "front_matter": {
+    "value": "with the working tools",
+    "source": [
+     "08/front-matter-with-the-working-tools"
+    ]
+   },
+   "cast": {
+    "value": "recurring feature gives a character to follow; fixed jobs",
+    "source": [
+     "08/cast-with-fixed-jobs",
+     "08/recurring-feature-gives-a-character-to-follow",
+     "08/mascot-at-the-point-of-use"
+    ]
+   },
+   "progress_and_reward": {
+    "value": "star-rated task in the sentence; sticker badge; certificate on the back",
+    "source": [
+     "08/star-rated-task-in-the-sentence",
+     "08/sticker-badge-progress",
+     "08/certificate-on-the-back"
+    ]
+   }
+  }
+ },
+ "page_types": [
+  {
+   "id": "landmark",
+   "role": "full-spread opener",
+   "share": "1 per 5-8 spreads (children) or 10 articles (adult)",
+   "text": "Claim in huge type plus a full-bleed ground and one silhouette.",
+   "source": [
+    "08/landmark-spread-opener",
+    "08/hero-image-budget"
+   ]
+  },
+  {
+   "id": "hero",
+   "role": "hero picture + text plate",
+   "share": "most spreads",
+   "text": "Picture 40-100 % of the spread.",
+   "source": [
+    "08/hero-anchored-to-edge-text-fills-remainder"
+   ]
+  },
+  {
+   "id": "modular",
+   "role": "topic grid",
+   "share": "common",
+   "text": "3 x 3 hero zone plus modules.",
+   "source": [
+    "08/dk-modular-3x3-topic-grid"
+   ]
+  },
+  {
+   "id": "map",
+   "role": "map spread",
+   "share": "by topic",
+   "text": "Everything orbits the map.",
+   "source": [
+    "08/map-fills-spread-everything-orbits"
+   ]
+  },
+  {
+   "id": "timeline",
+   "role": "timeline band",
+   "share": "by topic",
+   "text": "Form by event count.",
+   "source": [
+    "08/timeline-forms-by-job"
+   ]
+  },
+  {
+   "id": "activity",
+   "role": "activity spread",
+   "share": "alternate with fact spreads",
+   "text": "Paper tone and heading style change.",
+   "source": [
+    "08/dense-sparse-hero-alternation"
+   ]
+  },
+  {
+   "id": "reference-entry",
+   "role": "standard entry",
+   "share": "in reference books",
+   "text": "Fixed field set, detailed drawing.",
+   "source": [
+    "08/reference-entry-standard-template"
+   ]
+  }
+ ],
+ "sequence_rules": [
+  {
+   "id": "rhythm",
+   "rule": "Alternate dense, sparse and hero spreads.",
+   "source": [
+    "08/dense-sparse-hero-alternation"
+   ]
+  },
+  {
+   "id": "sibling",
+   "rule": "Neighbouring spreads never repeat the same accent; the facing article tint never matches.",
+   "source": [
+    "08/accent-colour-rotation-per-article"
+   ]
+  },
+  {
+   "id": "uniform-shape",
+   "rule": "Spreads keep one shape so the reader learns the system in one spread.",
+   "source": [
+    "08/uniform-shape-reader-learns-the-system-in-one-spread"
+   ]
+  }
+ ],
+ "weak_form_replaced": [
+  {
+   "weak": "Half-width figure and caption below; no spread structure",
+   "instead": "picture-first spreads on one grid with a fixed box vocabulary",
+   "source": [
+    "08/picture-first-text-second",
+    "08/template-set-from-frames-not-prose"
+   ]
+  },
+  {
+   "weak": "Stacked callouts and long arrows",
+   "instead": "numbered dots and hairline leaders",
+   "source": [
+    "08/callouts-attached-not-stacked",
+    "08/leader-lines-are-hairlines-and-short"
+   ]
+  },
+  {
+   "weak": "Text block over 40 % of the page on raw art",
+   "instead": "plate flush to an art edge",
+   "source": [
+    "08/no-pure-text-block-over-40-percent",
+    "08/text-never-over-raw-paint"
+   ]
+  }
+ ],
+ "randomise": {
+  "note": "A generator may vary only the parameters below, within the stated range or choices, and must keep every invariant. Same seed, same book.",
+  "parameters": [
+   {
+    "name": "hero share",
+    "path": "art and text placement.hero_art_share_pct_of_spread",
+    "kind": "range",
+    "range": [
+     40,
+     100
+    ],
+    "source": [
+     "08/hero-anchored-to-edge-text-fills-remainder"
+    ]
+   },
+   {
+    "name": "landmark interval",
+    "path": "pagination and spread budget.landmark_spread_rate",
+    "kind": "int",
+    "range": [
+     5,
+     10
+    ],
+    "source": [
+     "08/hero-image-budget"
+    ],
+    "constraint": "spreads between landmarks"
+   },
+   {
+    "name": "accent hues",
+    "path": "colour roles.accent_cycle",
+    "kind": "choice",
+    "choices": [
+     "author a five-hue cycle per book"
+    ],
+    "source": [
+     "08/accent-colour-rotation-per-article"
+    ]
+   },
+   {
+    "name": "callouts per spread",
+    "path": "art and text placement.leader_lines.callouts_per_species_spread",
+    "kind": "range",
+    "range": [
+     8,
+     12
+    ],
+    "source": [
+     "08/leader-lines-are-hairlines-and-short"
+    ]
+   },
+   {
+    "name": "words per spread",
+    "path": "art and text placement.words_per_spread_by_age",
+    "kind": "range",
+    "range": [
+     80,
+     220
+    ],
+    "source": [
+     "08/picture-share-rises-as-age-falls"
+    ],
+    "constraint": "age band decides"
+   },
+   {
+    "name": "timeline form",
+    "path": "art and text placement.timeline_form",
+    "kind": "choice",
+    "choices": [
+     "straight line",
+     "vertical path",
+     "footer bar",
+     "year-by-year band"
+    ],
+    "source": [
+     "08/timeline-forms-by-job"
+    ]
+   },
+   {
+    "name": "topic size",
+    "path": "pagination and spread budget.topic_size_pages",
+    "kind": "choice",
+    "choices": [
+     1,
+     2,
+     4
+    ],
+    "source": [
+     "08/spread-budget-by-topic-weight"
+    ]
+   }
+  ],
+  "invariants": [
+   {
+    "id": "text-40",
+    "rule": "no text block over 40 % of the page",
+    "source": [
+     "08/no-pure-text-block-over-40-percent"
+    ]
+   },
+   {
+    "id": "leader-hairline",
+    "rule": "leader lines are hairlines no longer than a quarter of the spread",
+    "source": [
+     "08/leader-lines-are-hairlines-and-short"
+    ]
+   },
+   {
+    "id": "no-box-restyle",
+    "rule": "box colour roles never change within a book",
+    "source": [
+     "08/colour-roles-for-boxes"
+    ]
+   }
+  ]
+ },
+ "counts": {
+  "params": 57,
+  "page_types": 7,
+  "sequence_rules": 3,
+  "randomised": 7,
+  "invariants": 3
+ }
+}

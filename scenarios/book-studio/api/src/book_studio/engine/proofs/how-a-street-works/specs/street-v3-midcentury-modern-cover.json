@@ -1,0 +1,25 @@
+{
+  "style_id": "midcentury-modern-cover",
+  "title": "How a Street Works",
+  "subtitle": "An illustrated field guide to the ordinary road",
+  "kicker": "The street is a small machine",
+  "promise": "A clear field guide to kerbs, crossings, tree pits and rain gardens, and the quiet work an ordinary street does every day.",
+  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/street-guide/midcentury-modern-cover.png",
+  "art_sha256": "ffb063acb7a1be2fe0621ef2b1c9f21095cc11c093d9fef14c79bba800aa99d8",
+  "reading_level": "illustrated-nonfiction",
+  "trim_width_in": 8.5,
+  "trim_height_in": 11.0,
+  "paper": "premium_color",
+  "paper_color": "#ffffff",
+  "back_copy": {
+    "lead": "An illustrated field guide to the ordinary street and the quiet systems that make it work.",
+    "bullets": [
+      "Four original isometric plates and two live-type schematic diagrams",
+      "Reading spreads on edges, water, trees, time and street audits",
+      "Clean practical notes for looking closely at any block"
+    ]
+  },
+  "title_wash": false,
+  "art_origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style midcentury-modern-cover; upscaled 4x with Real-ESRGAN and print-prepped to 2550x3300 at 300 dpi.",
+  "interior_pdf": ""
+}

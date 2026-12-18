@@ -1,0 +1,19 @@
+{
+  "id": "poster-no-split-headline",
+  "title": "Headline is not split into a band above the picture",
+  "domain": "poster",
+  "detector": "posterNoSplitHeadlineCheck",
+  "severity": "error",
+  "threshold": {
+    "forbiddenRelations": [
+      "separate-band",
+      "band-above-picture",
+      "split-from-picture"
+    ]
+  },
+  "description": "The headline must share the picture world (overprint, overlap, type-as-subject, caption or shared ground); a separate band above the picture is the template look.",
+  "fix": "Overlap the headline with the picture, put it inside the subject, or make the type itself the picture.",
+  "evidenceGrade": "judgment",
+  "source": "marketing-creative/lists/07-static-ads-and-posters.md#tp-do-not-split-headline-from-picture",
+  "calibration": "poster-no-split-headline.json"
+}

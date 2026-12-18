@@ -1,0 +1,25 @@
+{
+  "style_id": "gouache-storybook-cover",
+  "title": "A Place Out of the Rain",
+  "subtitle": "A first board book",
+  "author": "",
+  "kicker": "A story for reading together",
+  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v2-gouache-storybook-cover.png",
+  "art_sha256": "b1ae8b9555e6f2eff73af2579f1ecd85dc8af7304846c048406d78259b3b8633",
+  "reading_level": "picture-book",
+  "trim_width_in": 7.0,
+  "trim_height_in": 7.0,
+  "paper": "premium_color",
+  "paper_color": "#ffffff",
+  "back_copy": {
+    "lead": "A gentle read-aloud board book about noticing a small visitor and making room for it.",
+    "bullets": [
+      "Sturdy 7 x 7 pages for little hands",
+      "Twelve original illustrated scenes in a cut-paper collage hand",
+      "A simple read-aloud story with a quiet promise"
+    ]
+  },
+  "title_wash": false,
+  "art_origin": "Retained open-posture cover illustration generated locally with image-tools book_art_cover (flux-2-klein-4b on local GPU) for the Bea cast; composed for the 7x7 board-book trim with licensed live type.",
+  "interior_pdf": ""
+}

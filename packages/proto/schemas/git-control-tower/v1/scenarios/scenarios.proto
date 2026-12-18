@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package vrooli.git_control_tower.v1.scenarios;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/scenarios;scenarios_v1";
+
+// ScenarioService serves typed local scenario metadata used by GCT UI surfaces.
+service ScenarioService {
+  rpc ListScenarios(ListScenariosRequest) returns (ListScenariosResponse);
+  rpc GetScenarioEnvelope(GetScenarioEnvelopeRequest) returns (ScenarioEnvelope);
+  rpc GetScenarioIsolation(GetScenarioIsolationRequest) returns (ScenarioIsolation);
+}
+
+message ListScenariosRequest {}
+message ListScenariosResponse { repeated ScenarioInfo scenarios = 1; }
+message ScenarioInfo {
+  string name = 1;
+  string display_name = 2;
+  string description = 3;
+  string status = 4;
+  optional string health_status = 5;
+  repeated string tags = 6;
+  string runtime = 7;
+}
+
+message GetScenarioEnvelopeRequest { string slug = 1; }
+message ScenarioEnvelope {
+  string name = 1;
+  string display_name = 2;
+  string description = 3;
+  string path = 4;
+  repeated string tags = 5;
+  ScenarioEnvelopeDependencies dependencies = 6;
+  ScenarioEnvelopeLifecycle lifecycle = 7;
+}
+message ScenarioEnvelopeDependencies {
+  map<string, string> scenarios = 1;
+  map<string, string> resources = 2;
+}
+message ScenarioEnvelopeLifecycle {
+  optional string test_command = 1;
+  optional string build_command = 2;
+}
+
+message GetScenarioIsolationRequest { string slug = 1; }
+message ScenarioIsolation {
+  string status = 1;
+  repeated string reasons = 2;
+  repeated ScenarioIsolationViolation violations = 3;
+}
+message ScenarioIsolationViolation {
+  string rule_id = 1;
+  string severity = 2;
+  optional string file = 3;
+  optional uint32 line = 4;
+  optional string excerpt = 5;
+}

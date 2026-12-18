@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { Sparkles, ChevronDown, ChevronUp } from "lucide-react";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { Suggestions } from "./Suggestions";
 import type {
   TemplateWithSource,
@@ -44,7 +46,24 @@ export function SuggestionsPanel({
   setShowTemplateEditor,
   recordModeUsage,
 }: SuggestionsPanelProps) {
+  const [pendingAction, setPendingAction] = useState<{ id: string; kind: "delete" | "reset" } | null>(null);
   return (
+    <>
+    <AlertDialog
+      open={pendingAction !== null}
+      title={pendingAction?.kind === "delete" ? "Delete template?" : "Reset template?"}
+      description={pendingAction?.kind === "delete"
+        ? "Are you sure you want to delete this template?"
+        : "Reset this template to its default state?"}
+      destructive={pendingAction?.kind === "delete"}
+      confirmLabel={pendingAction?.kind === "delete" ? "Delete" : "Reset"}
+      onCancel={() => setPendingAction(null)}
+      onConfirm={() => {
+        if (pendingAction?.kind === "delete") handleDeleteTemplateFromSuggestions(pendingAction.id);
+        if (pendingAction?.kind === "reset") handleResetTemplateFromSuggestions(pendingAction.id);
+        setPendingAction(null);
+      }}
+    />
     <div className="mb-2 rounded-xl border border-white/10 bg-slate-900/50 overflow-hidden">
       <button
         type="button"
@@ -76,8 +95,8 @@ export function SuggestionsPanel({
             onNavigateBack={navigateBack}
             onResetPath={resetModePath}
             onEditTemplate={handleOpenTemplateEditor}
-            onDeleteTemplate={handleDeleteTemplateFromSuggestions}
-            onResetTemplate={handleResetTemplateFromSuggestions}
+            onDeleteTemplate={(id) => setPendingAction({ id, kind: "delete" })}
+            onResetTemplate={(id) => setPendingAction({ id, kind: "reset" })}
             onCreateTemplate={(modes) => {
               setDefaultEditorModes(modes);
               setEditingTemplate(undefined);
@@ -88,5 +107,6 @@ export function SuggestionsPanel({
         </div>
       )}
     </div>
+    </>
   );
 }

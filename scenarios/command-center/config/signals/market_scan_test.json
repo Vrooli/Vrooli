@@ -1,0 +1,24 @@
+{
+  "coverage": "NOW",
+  "description": "Sandbox service orders through verification, capture, reconciliation and verified result issuance. Refunds are unmeasured.",
+  "format": "integer",
+  "id": "market_scan_test",
+  "kind": "funnel",
+  "label": "Company Market Scan · Test orders",
+  "shape": "series",
+  "source": {
+    "binding": "scenario:landing-page-business-suite",
+    "contractVersion": "business-digest.v1",
+    "expectedUnit": "count",
+    "featureId": "commerce_funnel/test/company-market-scan",
+    "integrationId": "landing-page-business-suite",
+    "origin": "production",
+    "read": "/landing_page_business_suite.v1.BusinessDigestService/GetBusinessDigest?windowDays=30",
+    "select": "commerce_funnel/test/company-market-scan",
+    "selector": "commerce_funnel/test/company-market-scan",
+    "sourceTimePolicy": "producer_required",
+    "team": "monetization",
+    "ttlSeconds": 300
+  },
+  "unit": "count"
+}

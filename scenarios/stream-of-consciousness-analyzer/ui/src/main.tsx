@@ -1,3 +1,4 @@
+import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -50,7 +51,7 @@ ReactDOM.createRoot(rootEl).render(
   <React.StrictMode>
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
-        <App />
+        <><BaseStyles /><App /></>
       </QueryClientProvider>
     </ErrorBoundary>
   </React.StrictMode>

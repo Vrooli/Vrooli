@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package vrooli.react_component_library.v1.adoptionintake;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/adoptionintake;adoptionintake_v1";
+
+import "react-component-library/v1/adoptions/adoptions.proto";
+
+// AdoptionIntakeService owns scenario selection, adoption recommendations,
+// provenance discovery, and its explicit confirmation workflow.
+service AdoptionIntakeService {
+  rpc ListScenarios(adoptions.ListScenariosRequest) returns (adoptions.ListScenariosResponse);
+  rpc SuggestAdoptions(adoptions.SuggestAdoptionsRequest) returns (adoptions.SuggestAdoptionsResponse);
+  rpc ReconcileAdoptions(adoptions.ReconcileAdoptionsRequest) returns (adoptions.ReconcileAdoptionsResponse);
+  rpc DiscoverAdoptions(adoptions.DiscoverAdoptionsRequest) returns (adoptions.DiscoverAdoptionsResponse);
+  rpc ConfirmDiscovery(adoptions.ConfirmDiscoveryRequest) returns (adoptions.ConfirmDiscoveryResponse);
+}

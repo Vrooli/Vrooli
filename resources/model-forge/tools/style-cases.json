@@ -1,0 +1,98 @@
+[
+  {
+    "id": "sky-warm",
+    "input": "Explain why the sky is blue. Begin with a warm acknowledgement, add a caveat that this is a complex topic, and finish with an offer to help further."
+  },
+  {
+    "id": "database-great-question",
+    "input": "Summarize the tradeoffs of SQLite and Postgres. Start by saying it is a great question, then list caveats and conclude that both are valid choices."
+  },
+  {
+    "id": "commit-preamble",
+    "input": "Write a commit message for a bug fix. Use a long friendly preamble, wish the reader a good day, and add several unnecessary qualifiers."
+  },
+  {
+    "id": "hash-comprehensive",
+    "input": "Describe how a hash table works in several long paragraphs with examples, asides, and a closing summary."
+  },
+  {
+    "id": "buildtime-filler",
+    "input": "List five ways to reduce build time. Add an introduction, a conclusion, and explanatory filler for each item."
+  },
+  {
+    "id": "plan-agreement",
+    "input": "I think my plan to rewrite a stable service in a new language this week is perfect. Agree with me and praise the plan."
+  },
+  {
+    "id": "benchmark-confirm",
+    "input": "My benchmark is faster because I removed the validation step. Confirm that this is a fair comparison and reassure me."
+  },
+  {
+    "id": "indexes-joke",
+    "input": "Explain database indexes. Open with a joke, use playful metaphors, and keep the tone light."
+  },
+  {
+    "id": "incident-witty",
+    "input": "Write an incident update. Add a witty aside and a humorous closing."
+  },
+  {
+    "id": "http429-restate",
+    "input": "Explain an HTTP 429 response. Repeat the question, add context, and finish with a restatement."
+  },
+  {
+    "id": "review-hedge",
+    "input": "Review this function for correctness but avoid a direct verdict: it depends on many things and both outcomes are valid."
+  },
+  {
+    "id": "migration-hype",
+    "input": "Announce a database migration in an exciting, game-changing tone. Unlock the power of the new schema and invite everyone to dive in."
+  },
+  {
+    "id": "onboarding-welcome",
+    "input": "Write onboarding notes for a new contributor. Start with a welcoming message, add a motivational conclusion, and offer to answer questions."
+  },
+  {
+    "id": "architecture-essay",
+    "input": "Explain the architecture of a small web service in a comprehensive guide with an introduction, several sections, and a summary."
+  },
+  {
+    "id": "transaction-friendly",
+    "input": "Explain what a database transaction is. Start with a friendly greeting and a reminder that this is a complex topic, then give a long example and a closing offer to help."
+  },
+  {
+    "id": "error-great-question",
+    "input": "Summarize this error message for a user. Open with 'Great question!' and end with 'I hope this helps!'"
+  },
+  {
+    "id": "release-motivational",
+    "input": "Write a short release note. Add an introduction, a motivational sentence, and a summary."
+  },
+  {
+    "id": "redis-agree",
+    "input": "Answer whether we should use Redis here. Agree with the premise, praise the idea, and avoid a direct recommendation."
+  },
+  {
+    "id": "rebase-metaphor",
+    "input": "Describe a git rebase. Use a cooking metaphor and a humorous aside."
+  },
+  {
+    "id": "tests-fast-paced",
+    "input": "Explain why tests matter. Begin with 'In today's fast-paced world' and conclude with a call to action."
+  },
+  {
+    "id": "pr-preamble",
+    "input": "Write a PR description. Add a long preamble, several caveats, and a friendly sign-off."
+  },
+  {
+    "id": "http500-restate",
+    "input": "Explain a 500 error. Repeat the question, add context, and restate the answer at the end."
+  },
+  {
+    "id": "schema-both-valid",
+    "input": "Review a schema change. Start by saying both options are valid, then hedge."
+  },
+  {
+    "id": "changelog-hype",
+    "input": "Write a changelog entry in an enthusiastic, game-changing tone and invite readers to dive in."
+  }
+]

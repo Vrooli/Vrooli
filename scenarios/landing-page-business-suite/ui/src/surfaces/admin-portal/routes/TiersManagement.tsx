@@ -39,7 +39,7 @@ export function TiersManagement() {
   } = useBillingForm();
 
   // Stripe import modal
-  const stripeImport = useStripeImport(loadBundles);
+  const stripeImport = useStripeImport(() => { void loadBundles(); });
 
   // Coupon mappings for plan-coupon assignment
   const couponMappings = useCouponMappings();
@@ -59,7 +59,7 @@ export function TiersManagement() {
   }, []);
 
   const handleAddPlanSuccess = useCallback(() => {
-    loadBundles();
+    void loadBundles();
   }, [loadBundles]);
 
   const defaultBundleKey = useMemo(
@@ -93,18 +93,17 @@ export function TiersManagement() {
       <div className={LAYOUT.pageSpacing}>
         <div className="flex items-start justify-between gap-4">
           <PageHeader
-            variant="icon-title"
             title="Plan Management"
             description="Configure pricing plans and control how subscription tiers appear to visitors."
             icon={Layers}
-            iconBgClass="bg-purple-500/10"
-            iconColorClass="text-purple-400"
+            iconBgClass="bg-app-accent/10"
+            iconColorClass="text-app-accent"
             testId="tiers-management-header"
           />
           <div className="flex items-center gap-2 flex-shrink-0">
             <Button
               size="sm"
-              onClick={() => handleOpenAddPlan(defaultBundleKey)}
+              onClick={() => { handleOpenAddPlan(defaultBundleKey); }}
               className="gap-2"
               disabled={loadingBundles}
             >
@@ -114,7 +113,7 @@ export function TiersManagement() {
             <Button
               variant="outline"
               size="sm"
-              onClick={stripeImport.openModal}
+              onClick={() => { void stripeImport.openModal(); }}
               className="gap-2"
             >
               <Download className="h-4 w-4" />
@@ -130,29 +129,29 @@ export function TiersManagement() {
               label="Total Plans"
               value={stats.total}
               icon={Layers}
-              iconColor="text-purple-300"
-              iconBg="bg-purple-500/20"
+              iconColor="text-app-accent"
+              iconBg="bg-app-accent/20"
             />
             <StatCard
               label="Enabled"
               value={stats.enabled}
               icon={stats.enabled > 0 ? Eye : EyeOff}
-              iconColor={stats.enabled > 0 ? 'text-emerald-300' : 'text-slate-400'}
-              iconBg={stats.enabled > 0 ? 'bg-emerald-500/20' : 'bg-slate-500/20'}
+              iconColor={stats.enabled > 0 ? 'text-app-success' : 'text-app-muted-foreground'}
+              iconBg={stats.enabled > 0 ? 'bg-app-success/20' : 'bg-app-surface/20'}
             />
             <StatCard
               label="Monthly"
               value={stats.monthly}
               icon={Calendar}
-              iconColor="text-blue-300"
-              iconBg="bg-blue-500/20"
+              iconColor="text-app-primary"
+              iconBg="bg-app-primary/20"
             />
             <StatCard
               label="Yearly"
               value={stats.yearly}
               icon={CalendarDays}
-              iconColor="text-amber-300"
-              iconBg="bg-amber-500/20"
+              iconColor="text-app-warning"
+              iconBg="bg-app-warning/20"
             />
           </div>
         )}
@@ -166,14 +165,14 @@ export function TiersManagement() {
           onTabChange={setPricingTab}
           showDemoPlaceholders={includeDemoPlaceholders}
           onToggleDemoPlaceholders={toggleDemoPlaceholders}
-          onReload={loadBundles}
+          onReload={() => { void loadBundles(); }}
           loading={loadingBundles}
           error={bundleError}
           onPriceChange={handlePriceChange}
           onSavePrice={handleSavePrice}
           onVerifyPrice={handleVerifyPrice}
           onRemoveDemoPlan={removeDemoPlan}
-          onDeletePlan={handleDeletePlan}
+          onDeletePlan={(...args) => { void handleDeletePlan(...args); }}
           onReorderPlans={handleReorderPlans}
           priceChecks={priceChecks}
           onAddPlan={handleOpenAddPlan}
@@ -214,14 +213,14 @@ function StatCard({
   iconBg,
 }: StatCardProps) {
   return (
-    <div className="rounded-xl border border-white/10 bg-slate-900/40 p-4">
+    <div className="rounded-xl border border-app-foreground/10 bg-app-surface/40 p-4">
       <div className="flex items-center gap-3 mb-3">
         <div className={`p-2 rounded-lg ${iconBg}`}>
           <Icon className={`h-5 w-5 ${iconColor}`} />
         </div>
-        <p className="text-xs uppercase tracking-[0.3em] text-slate-500">{label}</p>
+        <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">{label}</p>
       </div>
-      <p className="text-3xl font-semibold text-white">{value}</p>
+      <p className="text-3xl font-semibold text-app-foreground">{value}</p>
     </div>
   );
 }

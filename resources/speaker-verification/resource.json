@@ -1,0 +1,963 @@
+{
+  "$schema": "../../.vrooli/schemas/resource.schema.json",
+  "name": "speaker-verification",
+  "storage": {
+    "entries": {
+      "profiles": {
+        "rung": "pinned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "profiles",
+        "regenerable": false,
+        "sensitive": true,
+        "rationale": "Enrolled speaker profiles are stored in the managed service data directory and require re-enrollment to recreate.",
+        "budget": {
+          "max_bytes": "5GiB",
+          "rationale": "Durable data storage ceiling is derived from the expected working set and raises an alarm before host capacity is threatened."
+        }
+      },
+      "model_cache": {
+        "rung": "pinned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "model-cache-native",
+        "regenerable": false,
+        "rationale": "SpeechBrain saves the serving model trees here. The current startup path fetches upstream models without an exact reacquisition contract."
+      },
+      "model_hub_cache": {
+        "rung": "pinned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "model-cache",
+        "regenerable": false,
+        "rationale": "Contains the active Hugging Face blob cache under hf and legacy SpeechBrain saved models in sibling directories. Native model paths can link to these blobs."
+      }
+    }
+  },
+  "display_name": "Speaker Verification",
+  "description": "Managed SpeechBrain ECAPA-TDNN speaker-embedding service composed from a checksum-pinned Python runtime, locked wheels, and the reviewed server sources.",
+  "cli": {
+    "enabled": true,
+    "command": "resource-speaker-verification",
+    "adapter": {
+      "kind": "go_module",
+      "module_dir": "cli"
+    },
+    "artifacts": {
+      "manifest": {
+        "location": "sibling"
+      },
+      "build_metadata": {
+        "location": "sibling"
+      }
+    },
+    "distribution": {
+      "kind": "prebuilt_artifact",
+      "artifact_name": "resource-speaker-verification_${os}_${arch}"
+    },
+    "invoke": {
+      "kind": "installed_command",
+      "command": "resource-speaker-verification"
+    },
+    "freshness": {
+      "inputs": [
+        "cli/**",
+        "cli/internal/**",
+        "server/**",
+        "tests/**",
+        "requirements.lock",
+        "requirements-gpu.lock",
+        "docs/**",
+        "README.md",
+        "resource.json"
+      ]
+    },
+    "source_build": {
+      "kind": "go_module"
+    }
+  },
+  "driver": "managed-service",
+  "managed_service": {
+    "artifact_role": "managed-service",
+    "provenance_class": "upstream-digest",
+    "provider_policy": {
+      "target_defaults": {
+        "control-plane": "managed-private",
+        "desktop-bundle": "managed-private"
+      },
+      "allowed_modes": [
+        "managed-private",
+        "managed-shared",
+        "attach-only",
+        "remote-vrooli",
+        "managed-discovered"
+      ],
+      "shared_reuse_requires_consent": true,
+      "external_management": "forbidden",
+      "external_access_capabilities": [
+        "read-only",
+        "read-write"
+      ]
+    },
+    "artifact": {
+      "path": "server/speaker-verification",
+      "version": "2026.12.06-silero-vad-020",
+      "layout": "dir",
+      "entry_path": "runtime/bin/python",
+      "sha256_by_platform": {
+        "linux-amd64": "425d1c502e156a42be47dc9ee0651186fd18028620a0c3a1b769544588065567"
+      },
+      "bundle_artifact": "speaker-verification_${os}_${arch}"
+    },
+    "acquisition": {
+      "kind": "composed",
+      "license": "Apache-2.0; CPython PSF-2.0; SpeechBrain, PyTorch, and model dependencies retain their upstream licenses",
+      "provenance": {
+        "kind": "none"
+      },
+      "targets": [
+        {
+          "when": {
+            "os": "linux",
+            "arch": "amd64"
+          },
+          "layout": "dir",
+          "artifact_sha256": "425d1c502e156a42be47dc9ee0651186fd18028620a0c3a1b769544588065567",
+          "compose": [
+            {
+              "role": "runtime",
+              "kind": "url",
+              "dest": "runtime",
+              "bin_path": "python",
+              "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260814/cpython-3.12.14%2B20260814-x86_64-unknown-linux-gnu-install_only.tar.gz",
+              "sha256": "3297691ae34f75fed81ac424e040145fccb0bafe8e581cd5cadbddfa1c0766c0",
+              "archive": "tar.gz",
+              "download_bytes": 109169709,
+              "max_expanded_bytes": 349862406,
+              "max_entries": 4533
+            },
+            {
+              "role": "python-wheels",
+              "kind": "python-wheels",
+              "dest": "wheels",
+              "lockfile": "requirements-gpu.lock",
+              "module_only": true,
+              "wheels": [
+                {
+                  "url": "https://files.pythonhosted.org/packages/3e/30/e900b21425a860e195f32e37657aa1f7c7f2b1bfb26f03ca209b90933c06/annotated_doc-0.0.5-py3-none-any.whl",
+                  "sha256": "117bac03a25ede5df5440e855b32d556049ca169ead221505badf432fed4b101",
+                  "download_bytes": 5302,
+                  "max_expanded_bytes": 9515,
+                  "max_entries": 8
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl",
+                  "sha256": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0",
+                  "download_bytes": 13427,
+                  "max_expanded_bytes": 36347,
+                  "max_entries": 7
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/da/35/f2287558c17e29fafc8ef3daf819bb9834061cfa43bff8014f7df7f63bdc/anyio-4.14.2-py3-none-any.whl",
+                  "sha256": "9f505dda5ac9f0c8309b5e8bd445a8c2bf7246f3ce950121e45ea15bc41d1494",
+                  "download_bytes": 125813,
+                  "max_expanded_bytes": 512408,
+                  "max_entries": 52
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/0b/a7/71ac2cff56fec219ed242bb11b8efb69fcc4bec75db06fb7bfe35de520e6/certifi-2026.7.22-py3-none-any.whl",
+                  "sha256": "62f22742b58a1a33014a2b6b706588a8d7e2a88ae7bd1a6ebe8c992928483775",
+                  "download_bytes": 136983,
+                  "max_expanded_bytes": 248921,
+                  "max_entries": 12
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/b1/db/dceb9dd5b231e1da801793f8acc9f3c52a7e1afe40bb1aae37e02b0faad5/cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+                  "sha256": "c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf",
+                  "download_bytes": 221822,
+                  "max_expanded_bytes": 735169,
+                  "max_entries": 34
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/6f/89/bb5108dc6c3651dca963f2b0a3ba19bbcb370c94e1b6d3e0e844a58e6dca/charset_normalizer-3.5.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+                  "sha256": "b9af956078716df40d985fb0dfeb2c2120c5ca92ba4ff4b388acfd01cdc14d08",
+                  "download_bytes": 248801,
+                  "max_expanded_bytes": 724328,
+                  "max_entries": 25
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/58/50/6c0d534c5f134586a8e1ba4e330569e32f057e33372ae556463212fb4cd3/click-8.5.0-py3-none-any.whl",
+                  "sha256": "255bc9599cf7748b4b1a446ccc735421bd08a2ae529a8b88597d3de5664ee360",
+                  "download_bytes": 125251,
+                  "max_expanded_bytes": 447719,
+                  "max_entries": 22
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/ba/5a/18ad964b0086c6e62e2e7500f7edc89e3faa45033c71c1893d34eed2b2de/dnspython-2.8.0-py3-none-any.whl",
+                  "sha256": "01d9bbc4a2d76bf0db7c1f729812ded6d912bd318d3b1cf81d30c0f845dbf3af",
+                  "download_bytes": 331094,
+                  "max_expanded_bytes": 1094463,
+                  "max_entries": 154
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/de/15/545e2b6cf2e3be84bc1ed85613edd75b8aea69807a71c26f4ca6a9258e82/email_validator-2.3.0-py3-none-any.whl",
+                  "sha256": "80f13f623413e6b197ae73bb10bf4eb0908faf509ad8362c5edeb0be7fd450b4",
+                  "download_bytes": 35604,
+                  "max_expanded_bytes": 101060,
+                  "max_entries": 16
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/e6/33/de41e554e5a187d583906e10d53bfae5fd6c07e98cbf4fe5262bd37e739a/fastapi-0.111.0-py3-none-any.whl",
+                  "sha256": "97ecbf994be0bcbdadedf88c3150252bed7b2087075ac99735403b1b76cc8fc0",
+                  "download_bytes": 91993,
+                  "max_expanded_bytes": 664864,
+                  "max_entries": 47
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/d5/53/56ae5ae17bb0a5d89d1d31e5320eb1865553ebbfbde91cdc4c221245f2a8/fastapi_cli-0.0.32-py3-none-any.whl",
+                  "sha256": "8dcc286fa32f01bbd3f65dd09cfd5a2540ed5f2230b77db7fd30978d6165f3c4",
+                  "download_bytes": 14670,
+                  "max_expanded_bytes": 40723,
+                  "max_entries": 15
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/01/a4/9b63d595d748e3aff8812b65eacc1a2c4bd90b7c2012e08e72373b4835eb/filelock-3.32.4-py3-none-any.whl",
+                  "sha256": "22e58ca3b1ae3b98993b762d7338367ae64fe50252bf78d59da3bfebcdf1cedd",
+                  "download_bytes": 99864,
+                  "max_expanded_bytes": 354405,
+                  "max_entries": 26
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/e8/2d/d2a548598be01649e2d46231d151a6c56d10b964d94043a335ae56ea2d92/flatbuffers-25.12.19-py2.py3-none-any.whl",
+                  "sha256": "7634f50c427838bb021c2d66a3d1168e9d199b0607e6329399f04846d42e20b4",
+                  "download_bytes": 26661,
+                  "max_expanded_bytes": 87988,
+                  "max_entries": 14
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/fd/3c/6a2bf344106328fd04963664a60b9bb6496fc25df8e962fcdc1367285fb9/fsspec-2026.7.0-py3-none-any.whl",
+                  "sha256": "b57ddbafedfaef7018c1ecab32aa200a9d7ca26b77965f64e48b70061249d279",
+                  "download_bytes": 206583,
+                  "max_expanded_bytes": 752431,
+                  "max_entries": 61
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl",
+                  "sha256": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
+                  "download_bytes": 37515,
+                  "max_expanded_bytes": 103935,
+                  "max_entries": 17
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/7e/f5/f66802a942d491edb555dd61e3a9961140fd64c90bce1eafd741609d334d/httpcore-1.0.9-py3-none-any.whl",
+                  "sha256": "2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55",
+                  "download_bytes": 78784,
+                  "max_expanded_bytes": 288016,
+                  "max_entries": 36
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/e3/a6/febbb8b8db0f58b38e44ad6cb946e6a255ae49b55f2e8543408fb7501ccd/httptools-0.8.0-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+                  "sha256": "b15fc622b0f869d19207c4089a501d9bcc63ca5e071ffdd2f03f922df882dcb2",
+                  "download_bytes": 523851,
+                  "max_expanded_bytes": 1798928,
+                  "max_entries": 29
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/2a/39/e50c7c3a983047577ee07d2a9e53faf5a69493943ec3f6a384bdc792deb2/httpx-0.28.1-py3-none-any.whl",
+                  "sha256": "d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad",
+                  "download_bytes": 73517,
+                  "max_expanded_bytes": 295303,
+                  "max_entries": 29
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/64/09/a535946bf2dc88e61341f39dc507530411bb3ea4eac493e5ec833e8f35bd/huggingface_hub-0.25.2-py3-none-any.whl",
+                  "sha256": "1897caf88ce7f97fe0110603d8f66ac264e3ba6accdf30cd66cc0fed5282ad25",
+                  "download_bytes": 436575,
+                  "max_expanded_bytes": 1727815,
+                  "max_entries": 117
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/7d/a5/98e20cc4365e293dfc1382e2f8dbf44b1cb14d75658ab5147cb0d6d8718e/hyperpyyaml-1.2.3-py3-none-any.whl",
+                  "sha256": "0088c8ce97dc7c7d3460112b6ccc92dca46fade4d0320bc39f58b1fdda60f7f1",
+                  "download_bytes": 16456,
+                  "max_expanded_bytes": 45726,
+                  "max_entries": 7
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/57/b0/0e52c878c53f245edd3a11020f20979b3f490f245af532c7cae3027754b5/idna-3.19-py3-none-any.whl",
+                  "sha256": "815e7be7a7806d54abb586dc943addc79e8b2ee16915059658cbeff4b1b43bf4",
+                  "download_bytes": 68550,
+                  "max_expanded_bytes": 337228,
+                  "max_entries": 16
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl",
+                  "sha256": "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67",
+                  "download_bytes": 134899,
+                  "max_expanded_bytes": 496892,
+                  "max_entries": 31
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/7b/91/984aca2ec129e2757d1e4e3c81c3fcda9d0f85b74670a094cc443d9ee949/joblib-1.5.3-py3-none-any.whl",
+                  "sha256": "5fc3c5039fc5ca8c0276333a188bbd59d6b7ab37fe6632daa76bc7f9ec18e713",
+                  "download_bytes": 309071,
+                  "max_expanded_bytes": 933059,
+                  "max_entries": 143
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/b3/81/4da04ced5a082363ecfa159c010d200ecbd959ae410c10c0264a38cac0f5/markdown_it_py-4.2.0-py3-none-any.whl",
+                  "sha256": "9f7ebbcd14fe59494226453aed97c1070d83f8d24b6fc3a3bcf9a38092641c4a",
+                  "download_bytes": 91687,
+                  "max_expanded_bytes": 244684,
+                  "max_entries": 74
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/3c/2e/8d0c2ab90a8c1d9a24f0399058ab8519a3279d1bd4289511d74e909f060e/markupsafe-3.0.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+                  "sha256": "d6dd0be5b5b189d31db7cda48b91d7e0a9795f31430b7f271219ab30f1d3ac9d",
+                  "download_bytes": 22947,
+                  "max_expanded_bytes": 67188,
+                  "max_entries": 14
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/b3/38/89ba8ad64ae25be8de66a6d463314cf1eb366222074cfda9ee839c56a4b4/mdurl-0.1.2-py3-none-any.whl",
+                  "sha256": "84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8",
+                  "download_bytes": 9979,
+                  "max_expanded_bytes": 23308,
+                  "max_entries": 11
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl",
+                  "sha256": "a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c",
+                  "download_bytes": 536198,
+                  "max_expanded_bytes": 1950197,
+                  "max_entries": 92
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/9e/c9/b2622292ea83fbb4ec318f5b9ab867d0a28ab43c5717bb85b0a5f6b3b0a4/networkx-3.6.1-py3-none-any.whl",
+                  "sha256": "d47fbf302e7d9cbbb9e2555a0d267983d2aa476bac30e90dfbe5669bd57f3762",
+                  "download_bytes": 2068504,
+                  "max_expanded_bytes": 7038619,
+                  "max_entries": 601
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/0f/50/de23fde84e45f5c4fda2488c759b69990fd4512387a8632860f3ac9cd225/numpy-1.26.4-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+                  "sha256": "675d61ffbfa78604709862923189bad94014bef562cc35cf61d3a07bba02a7ed",
+                  "download_bytes": 17950613,
+                  "max_expanded_bytes": 63766121,
+                  "max_entries": 875
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/af/eb/ff4b8c503fa1f1796679dce648854d58751982426e4e4b37d6fce49d259c/nvidia_cublas_cu12-12.6.4.1-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+                  "sha256": "08ed2686e9875d01b58e3cb379c6896df8e76c75e0d4a7f7dace3d7b6d9ef8eb",
+                  "download_bytes": 393138322,
+                  "max_expanded_bytes": 600763634,
+                  "max_entries": 18
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/49/60/7b6497946d74bcf1de852a21824d63baad12cd417db4195fc1bfe59db953/nvidia_cuda_cupti_cu12-12.6.80-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+                  "sha256": "6768bad6cab4f19e8292125e5f1ac8aa7d1718704012a0e3272a6f61c4bce132",
+                  "download_bytes": 8917980,
+                  "max_expanded_bytes": 34855781,
+                  "max_entries": 51
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/75/2e/46030320b5a80661e88039f59060d1790298b4718944a65a7f2aeda3d9e9/nvidia_cuda_nvrtc_cu12-12.6.77-py3-none-manylinux2014_x86_64.whl",
+                  "sha256": "35b0cc6ee3a9636d5409133e79273ce1f3fd087abb0532d2d2e8fff1fe9efc53",
+                  "download_bytes": 23650380,
+                  "max_expanded_bytes": 64147654,
+                  "max_entries": 12
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/e1/23/e717c5ac26d26cf39a27fbc076240fad2e3b817e5889d671b67f4f9f49c5/nvidia_cuda_runtime_cu12-12.6.77-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+                  "sha256": "ba3b56a4f896141e25e19ab287cd71e52a6a0f4b29d0d31609f60e3b4d5219b7",
+                  "download_bytes": 897690,
+                  "max_expanded_bytes": 4666930,
+                  "max_entries": 101
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/ba/51/e123d997aa098c61d029f76663dedbfb9bc8dcf8c60cbd6adbe42f76d049/nvidia_cudnn_cu12-9.10.2.21-py3-none-manylinux_2_27_x86_64.whl",
+                  "sha256": "949452be657fa16687d0930933f032835951ef0892b37d2d53824d1a84dc97a8",
+                  "download_bytes": 706758467,
+                  "max_expanded_bytes": 1053624755,
+                  "max_entries": 27
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/8f/16/73727675941ab8e6ffd86ca3a4b7b47065edcca7a997920b831f8147c99d/nvidia_cufft_cu12-11.3.0.4-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+                  "sha256": "ccba62eb9cef5559abd5e0d54ceed2d9934030f51163df018532142a8ec533e5",
+                  "download_bytes": 200221632,
+                  "max_expanded_bytes": 281139021,
+                  "max_entries": 15
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/b2/66/cc9876340ac68ae71b15c743ddb13f8b30d5244af344ec8322b449e35426/nvidia_cufile_cu12-1.11.1.6-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+                  "sha256": "cc23469d1c7e52ce6c1d55253273d32c565dd22068647f3aa59b3c6b005bf159",
+                  "download_bytes": 1142103,
+                  "max_expanded_bytes": 3179200,
+                  "max_entries": 12
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/73/1b/44a01c4e70933637c93e6e1a8063d1e998b50213a6b65ac5a9169c47e98e/nvidia_curand_cu12-10.3.7.77-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+                  "sha256": "a42cd1344297f70b9e39a1e4f467a4e1c10f1da54ff7a85c12197f6c652c8bdf",
+                  "download_bytes": 56279010,
+                  "max_expanded_bytes": 98640598,
+                  "max_entries": 27
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/f0/6e/c2cf12c9ff8b872e92b4a5740701e51ff17689c4d726fca91875b07f655d/nvidia_cusolver_cu12-11.7.1.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+                  "sha256": "e9e49843a7707e42022babb9bcfa33c29857a93b88020c4e4434656a655b698c",
+                  "download_bytes": 158229790,
+                  "max_expanded_bytes": 243636553,
+                  "max_entries": 17
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/06/1e/b8b7c2f4099a37b96af5c9bb158632ea9e5d9d27d7391d7eb8fc45236674/nvidia_cusparse_cu12-12.5.4.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+                  "sha256": "7556d9eca156e18184b94947ade0fba5bb47d69cec46bf8660fd2c71a4b48b73",
+                  "download_bytes": 216561367,
+                  "max_expanded_bytes": 293978233,
+                  "max_entries": 12
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/56/79/12978b96bd44274fe38b5dde5cfb660b1d114f70a65ef962bcbbed99b549/nvidia_cusparselt_cu12-0.7.1-py3-none-manylinux2014_x86_64.whl",
+                  "sha256": "f1bb701d6b930d5a7cea44c19ceb973311500847f81b634d802b7b539dc55623",
+                  "download_bytes": 287193691,
+                  "max_expanded_bytes": 452024081,
+                  "max_entries": 7
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/5c/5b/4e4fff7bad39adf89f735f2bc87248c81db71205b62bcc0d5ca5b606b3c3/nvidia_nccl_cu12-2.27.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+                  "sha256": "adf27ccf4238253e0b826bce3ff5fa532d65fc42322c8bfdfaf28024c0fbe039",
+                  "download_bytes": 322364134,
+                  "max_expanded_bytes": 429661446,
+                  "max_entries": 7
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/9d/d7/c5383e47c7e9bf1c99d5bd2a8c935af2b6d705ad831a7ec5c97db4d82f4f/nvidia_nvjitlink_cu12-12.6.85-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl",
+                  "sha256": "eedc36df9e88b682efe4309aa16b5b4e78c2407eac59e8c10a6a47535164369a",
+                  "download_bytes": 19744971,
+                  "max_expanded_bytes": 50497993,
+                  "max_entries": 11
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/56/9a/fff8376f8e3d084cd1530e1ef7b879bb7d6d265620c95c1b322725c694f4/nvidia_nvtx_cu12-12.6.77-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+                  "sha256": "b90bed3df379fa79afbd21be8e04a0314336b8ae16768b58f2d34cb1d04cd7d2",
+                  "download_bytes": 89276,
+                  "max_expanded_bytes": 369610,
+                  "max_entries": 31
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/96/eb/e6968f5e41aac3125f2ff5708855f09cb0b70d85ed3115b625b0b58305ba/onnxruntime-1.29.0-cp312-cp312-manylinux_2_28_x86_64.whl",
+                  "sha256": "2b80d8c7ec2cc7438e4da3760b88c24568cba72c9ace96d668800a6c79419acb",
+                  "download_bytes": 23136745,
+                  "max_expanded_bytes": 62793918,
+                  "max_entries": 353
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/8c/57/80b986ebfecd9c6a177ddf1c2319717f0cd8feffb2b78946595a18a2fc88/orjson-3.12.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+                  "sha256": "1192a7021b6d071aaf909864f6e924d6a2675ca360485b972b8401749311750b",
+                  "download_bytes": 131245,
+                  "max_expanded_bytes": 340746,
+                  "max_entries": 11
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/63/34/ba1c580383c9eada3711951fef0795c80b829a078d72188184bcab9dd527/packaging-26.3-py3-none-any.whl",
+                  "sha256": "d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c",
+                  "download_bytes": 129956,
+                  "max_expanded_bytes": 499179,
+                  "max_entries": 29
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/c7/f8/bd5804695ba400e423c33fd4d9f58c28d86633d5ba1945c36ff3967d98cb/protobuf-7.36.0-cp310-abi3-manylinux2014_x86_64.whl",
+                  "sha256": "70f5ec8eb0da81a44360c0dc0beac99a0d78071d21956a7076bae8bd2051841b",
+                  "download_bytes": 340439,
+                  "max_expanded_bytes": 1376839,
+                  "max_entries": 62
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/0c/c3/44f3fbbfa403ea2a7c779186dc20772604442dde72947e7d01069cbe98e3/pycparser-3.0-py3-none-any.whl",
+                  "sha256": "b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992",
+                  "download_bytes": 48172,
+                  "max_expanded_bytes": 203745,
+                  "max_entries": 13
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/fd/7b/122376b1fd3c62c1ed9dc80c931ace4844b3c55407b6fb2d199377c9736f/pydantic-2.13.4-py3-none-any.whl",
+                  "sha256": "45a282cde31d808236fd7ea9d919b128653c8b38b393d1c4ab335c62924d9aba",
+                  "download_bytes": 472262,
+                  "max_expanded_bytes": 1892691,
+                  "max_entries": 111
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/5f/97/2aab507d3d00ca626e8e57c1eac6a79e4e5fbcc63eb99733ff55d1717f65/pydantic_core-2.46.4-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+                  "sha256": "926c9541b14b12b1681dca8a0b75feb510b06c6341b70a8e500c2fdcff837cce",
+                  "download_bytes": 2094516,
+                  "max_expanded_bytes": 5093260,
+                  "max_entries": 10
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/71/46/17f022dd3e953bf20a04a028a21ec746d942f8d2af30fa0f124fa0e6a684/pygments-2.21.0-py3-none-any.whl",
+                  "sha256": "2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9",
+                  "download_bytes": 1250147,
+                  "max_expanded_bytes": 4621166,
+                  "max_entries": 349
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/0d/17/c5c6b53ddc18f297992099b3d9ec16c855c0ccc83263a21fe4d1c625ec6c/python_dotenv-1.2.3-py3-none-any.whl",
+                  "sha256": "904552145e8bfed22162c09dab1c2b9b54fefa7b23ba780f4f26ca0316b0f0d9",
+                  "download_bytes": 22780,
+                  "max_expanded_bytes": 64410,
+                  "max_entries": 15
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/3d/47/444768600d9e0ebc82f8e347775d24aef8f6348cf00e9fa0e81910814e6d/python_multipart-0.0.9-py3-none-any.whl",
+                  "sha256": "97ca7b8ea7b05f977dc3849c3ba99d51689822fab725c3703af7c866a0c2b215",
+                  "download_bytes": 22299,
+                  "max_expanded_bytes": 84146,
+                  "max_entries": 8
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/8b/9d/b3589d3877982d4f2329302ef98a8026e7f4443c765c46cfecc8858c6b4b/pyyaml-6.0.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+                  "sha256": "ba1cc08a7ccde2d2ec775841541641e4548226580ab850948cbfda66a1befcdc",
+                  "download_bytes": 807870,
+                  "max_expanded_bytes": 2903648,
+                  "max_entries": 28
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/f9/9b/335f9764261e915ed497fcdeb11df5dfd6f7bf257d4a6a2a686d80da4d54/requests-2.32.3-py3-none-any.whl",
+                  "sha256": "70761cfe03c773ceb22aa2f671b4757976145175cdfca038c02654d061d6dcc6",
+                  "download_bytes": 64928,
+                  "max_expanded_bytes": 205090,
+                  "max_entries": 23
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/82/3b/64d4899d73f91ba49a8c18a8ff3f0ea8f1c1d75481760df8c68ef5235bf5/rich-15.0.0-py3-none-any.whl",
+                  "sha256": "33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb",
+                  "download_bytes": 310654,
+                  "max_expanded_bytes": 1245816,
+                  "max_entries": 105
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/e2/ce/639d0d0ce3d25c5edbd1afecd308bb35dc04883a45ac9f0855c8aee4e919/rich_toolkit-0.20.3-py3-none-any.whl",
+                  "sha256": "419aa87516d5f3849cca553c6dcf707c02a36d508fcf996946606725d34a3002",
+                  "download_bytes": 36195,
+                  "max_expanded_bytes": 110219,
+                  "max_entries": 28
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/af/fe/b6045c782f1fd1ae317d2a6ca1884857ce5c20f59befe6ab25a8603c43a7/ruamel_yaml-0.18.17-py3-none-any.whl",
+                  "sha256": "9c8ba9eb3e793efdf924b60d521820869d5bf0cb9c6f1b82d82de8295e290b9d",
+                  "download_bytes": 121594,
+                  "max_expanded_bytes": 572402,
+                  "max_entries": 39
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/61/62/150c841f24cda9e30f588ef396ed83f64cfdc13b92d2f925bb96df337ba9/ruamel_yaml_clib-0.2.15-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+                  "sha256": "11e5499db1ccbc7f4b41f0565e4f799d863ea720e01d3e99fa0b7b5fcd7802c9",
+                  "download_bytes": 788211,
+                  "max_expanded_bytes": 2756609,
+                  "max_entries": 8
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/01/8e/1e35281b8ab6d5d72ebe9911edcdffa3f36b04ed9d51dec6dd140396e220/scipy-1.17.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+                  "sha256": "02ae3b274fde71c5e92ac4d54bc06c42d80e399fec704383dcd99b301df37458",
+                  "download_bytes": 35235890,
+                  "max_expanded_bytes": 114264779,
+                  "max_entries": 1541
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/b6/2d/37e3da037318a70066ded0d51bc2a7f35491ae6338dd993d5eb1503fc3b5/sentencepiece-0.2.2-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+                  "sha256": "c8a168b040bc61681293f79a949b5d911c8e25086f4260285b8d97ab5f1195da",
+                  "download_bytes": 1397736,
+                  "max_expanded_bytes": 2955307,
+                  "max_entries": 19
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/95/9c/c510029fc6ef33a6275cd2c5d3cecd6613dfd6aa401d57c54f1c18852ccf/setuptools-84.0.0-py3-none-any.whl",
+                  "sha256": "51a52592b3b99e102b609654876bd65f19f999935166d1352678931132b0c670",
+                  "download_bytes": 818216,
+                  "max_expanded_bytes": 2773629,
+                  "max_entries": 343
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/e0/f9/0595336914c5619e5f28a1fb793285925a8cd4b432c9da0a987836c7f822/shellingham-1.5.4-py2.py3-none-any.whl",
+                  "sha256": "7ecfff8f2fd72616f7481040475a65b2bf8af90a56c89140852d1120324e8686",
+                  "download_bytes": 9755,
+                  "max_expanded_bytes": 18479,
+                  "max_entries": 13
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/98/f7/5ae11d13fbb733cd3bfd7ff1c3a3902e6f55437df4b72307c1f168146268/silero_vad-5.1.2-py3-none-any.whl",
+                  "sha256": "93b41953d7774b165407fda6b533c119c5803864e367d5034dc626c82cfdf661",
+                  "download_bytes": 5026737,
+                  "max_expanded_bytes": 5907934,
+                  "max_entries": 11
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/ad/bd/0602167a213d9184fc688b1086dc6d374b7ae8c33eccf169f9b50ce6568c/soundfile-0.12.1-py2.py3-none-manylinux_2_17_x86_64.whl",
+                  "sha256": "2dc3685bed7187c072a46ab4ffddd38cef7de9ae5eb05c03df2ad569cf4dacbc",
+                  "download_bytes": 1257765,
+                  "max_expanded_bytes": 3638978,
+                  "max_entries": 10
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/26/74/b63579a8f2bd0934a53ae13c10cc20539473cb29dbb911eefce88b59b43d/speechbrain-1.0.2-py3-none-any.whl",
+                  "sha256": "fe5328554c28bc8fe8bfef355144ee9de5cf569b9706cee2267e19c99b092578",
+                  "download_bytes": 824842,
+                  "max_expanded_bytes": 3370929,
+                  "max_entries": 226
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/fd/18/31fa32ed6c68ba66220204ef0be798c349d0a20c1901f9d4a794e08c76d8/starlette-0.37.2-py3-none-any.whl",
+                  "sha256": "6fe59f29268538e5d0d182f2791a479a0c64638e6935d1c6989e63fb2699c6ee",
+                  "download_bytes": 71908,
+                  "max_expanded_bytes": 257400,
+                  "max_entries": 40
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/a2/09/77d55d46fd61b4a135c444fc97158ef34a095e5681d0a6c10b75bf356191/sympy-1.14.0-py3-none-any.whl",
+                  "sha256": "e091cc3e99d2141a0ba2847328f5479b05d94a6635cb96148ccb3f34671bd8f5",
+                  "download_bytes": 6299353,
+                  "max_expanded_bytes": 26841861,
+                  "max_entries": 1570
+                },
+                {
+                  "url": "https://download-r2.pytorch.org/whl/cu126/torch-2.8.0%2Bcu126-cp312-cp312-manylinux_2_28_x86_64.whl",
+                  "sha256": "ce6e6a1f4803ad62d1fe51cec3fe5ca14bcd8bc7cace7b09d5590f8147fa16ad",
+                  "download_bytes": 821773356,
+                  "max_expanded_bytes": 1622672271,
+                  "max_entries": 12098
+                },
+                {
+                  "url": "https://download-r2.pytorch.org/whl/cu126/torchaudio-2.8.0%2Bcu126-cp312-cp312-manylinux_2_28_x86_64.whl",
+                  "sha256": "29d91c915d877dfe4714082d188b7677e059dfd57d43a2d4ad33641a7ef53feb",
+                  "download_bytes": 3523965,
+                  "max_expanded_bytes": 13393587,
+                  "max_entries": 184
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/f9/1c/01bfd571a64e7f270e6bab5e33777debe0edc56759233ce84f27dec92d14/tqdm-4.70.0-py3-none-any.whl",
+                  "sha256": "7f585706bfddbdebf89daac705b2dfcc16890130727d3197ca62c732b4310953",
+                  "download_bytes": 80184,
+                  "max_expanded_bytes": 233460,
+                  "max_entries": 39
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/d0/66/b1eb52839f563623d185f0927eb3530ee4d5ffe9d377cdaf5346b306689e/triton-3.4.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+                  "sha256": "31c1d84a5c0ec2c0f8e8a072d7fd150cab84a9c239eaddc6706c081bfae4eb04",
+                  "download_bytes": 155560068,
+                  "max_expanded_bytes": 564928816,
+                  "max_entries": 410
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/43/89/9518bc0c3929bee36b3a4a8e3daddd6e03f92f9961c66d4983b837160543/typer-0.27.1-py3-none-any.whl",
+                  "sha256": "53150287edd11baeb4e4722c8e394fcdf8181c0ae89485cba8d25c778d5edd56",
+                  "download_bytes": 122874,
+                  "max_expanded_bytes": 487153,
+                  "max_entries": 40
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+                  "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+                  "download_bytes": 45571,
+                  "max_expanded_bytes": 182767,
+                  "max_entries": 5
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/67/81/4add07e5172b7ac40d8ed5ff580409a7801a4fe26d529bdd915401dabfbe/typing_inspection-0.4.4-py3-none-any.whl",
+                  "sha256": "65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147",
+                  "download_bytes": 14750,
+                  "max_expanded_bytes": 54538,
+                  "max_entries": 9
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/bc/c4/9a34ade542426f56a0bc042f774073d1c247ae7575363c27587788cb2b2f/ujson-5.13.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
+                  "sha256": "ea7204e9fa7538bfbb1396e1ee8c2bbcd3818b3633ef5bb14d4fdea52994d14d",
+                  "download_bytes": 57935,
+                  "max_expanded_bytes": 128671,
+                  "max_entries": 10
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/7f/3e/5db95bcf282c52709639744ca2a8b149baccf648e39c8cc87553df9eae0c/urllib3-2.7.0-py3-none-any.whl",
+                  "sha256": "9fb4c81ebbb1ce9531cce37674bbc6f1360472bc18ca9a553ede278ef7276897",
+                  "download_bytes": 131087,
+                  "max_expanded_bytes": 432384,
+                  "max_entries": 42
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/b2/f9/e6f30ba6094733e4f9794fd098ca0543a19b07ac1fa3075d595bf0f1fb60/uvicorn-0.30.1-py3-none-any.whl",
+                  "sha256": "cd17daa7f3b9d7a24de3617820e634d0933b69eed8e33a516071174427238c81",
+                  "download_bytes": 62393,
+                  "max_expanded_bytes": 200377,
+                  "max_entries": 45
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/5f/6f/e62b4dfc7ad6518e7eff2516f680d02a0f6eb62c0c212e152ca708a0085e/uvloop-0.22.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+                  "sha256": "7b5b1ac819a3f946d3b2ee07f09149578ae76066d70b44df3fa990add49a82e4",
+                  "download_bytes": 4426307,
+                  "max_expanded_bytes": 16386652,
+                  "max_entries": 68
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/22/24/ed72f68cbc1333ca9b9f2200aa048bb6658ae41709bc1caad4310f4bdffd/watchfiles-1.2.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+                  "sha256": "e53a384f76b631c3ae5334ce6a52f0baa3a911eb94a4eac7f160079868b716d5",
+                  "download_bytes": 456398,
+                  "max_expanded_bytes": 1189882,
+                  "max_entries": 16
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/fb/05/9f82d090c8d2d861604147ef6dfb938a90b039f9358d5193f1df62558593/websockets-17.1-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+                  "sha256": "0c863507ada5805517ca6dff1c524dcd42942efe6304dacf06700878398d21a6",
+                  "download_bytes": 224557,
+                  "max_expanded_bytes": 829123,
+                  "max_entries": 70
+                }
+              ]
+            },
+            {
+              "role": "application",
+              "kind": "local",
+              "dest": "source/server.py",
+              "source": "server/server.py",
+              "max_expanded_bytes": 42000,
+              "max_entries": 1
+            },
+            {
+              "role": "application-support",
+              "kind": "local",
+              "dest": "source/vad.py",
+              "source": "server/vad.py",
+              "max_expanded_bytes": 14000,
+              "max_entries": 1
+            }
+          ]
+        },
+        {
+          "when": {
+            "os": "linux",
+            "arch": "arm64"
+          },
+          "unsupported": "Speaker Verification native arm64 PyTorch and SpeechBrain wheels are not qualified for this release."
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "unsupported": "Speaker Verification requires the qualified Linux Python and PyTorch runtime; macOS has no supported native target."
+        },
+        {
+          "when": {
+            "os": "windows"
+          },
+          "unsupported": "Speaker Verification requires the qualified Linux Python and PyTorch runtime; Windows has no supported native target."
+        }
+      ]
+    },
+    "arguments": [
+      "-m",
+      "uvicorn",
+      "server:app",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "${RESOURCE_PORT_UPSTREAM}"
+    ],
+    "environment": {
+      "PYTHONPATH": "${RESOURCE_ARTIFACT_DIR}/source:${RESOURCE_ARTIFACT_DIR}/wheels",
+      "PYTHONNOUSERSITE": "1",
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "SPEAKER_VERIFICATION_PROFILE_DIR": "${RESOURCE_DATA_DIR}/profiles",
+      "SPEAKER_VERIFICATION_MODEL_CACHE": "${RESOURCE_DATA_DIR}/model-cache-native",
+      "SPEAKER_VERIFICATION_TEMP_DIR": "${RESOURCE_DATA_DIR}/tmp",
+      "HF_HOME": "${RESOURCE_DATA_DIR}/model-cache/hf",
+      "SPEAKER_VERIFICATION_MODEL": "speechbrain/spkrec-ecapa-voxceleb",
+      "SPEAKER_VERIFICATION_MODEL_REVISION": "0f99f2d0ebe89ac095bcc5903c4dd8f72b367286",
+      "SPEAKER_EXTRACTION_MODEL": "speechbrain/sepformer-wsj02mix",
+      "SPEAKER_EXTRACTION_MODEL_REVISION": "3a2826343a10e2d2e8a75f79aeab5ff3a2473531"
+    },
+    "attach_health_path": "/ready",
+    "shutdown": {
+      "signal": "terminate"
+    }
+  },
+  "deployment": {
+    "profiles": {
+      "desktop": {
+        "linux": {
+          "support": "conditional",
+          "mode": "bundled-service",
+          "architectures": ["amd64"],
+          "requires": [],
+          "limitations": ["The native Python and wheel trees are checksum-pinned for Linux amd64."],
+          "evidence": ["manifest-validation", "artifact-checksum"]
+        },
+        "macos": {
+          "support": "unsupported",
+          "mode": "bundled-service",
+          "reason": "Speaker Verification requires the qualified Linux Python and PyTorch runtime.",
+          "limitations": ["No native macOS artifact was built or hashed."],
+          "evidence": ["manifest-validation"]
+        },
+        "windows": {
+          "support": "unsupported",
+          "mode": "bundled-service",
+          "reason": "Speaker Verification requires the qualified Linux Python and PyTorch runtime.",
+          "limitations": ["No native Windows artifact was built or hashed."],
+          "evidence": ["manifest-validation"]
+        }
+      }
+    }
+  },
+  "acceleration": {
+    "backends": [
+      "cuda",
+      "cpu"
+    ],
+    "require": "preferred",
+    "cuda": {
+      "env": {
+        "SPEAKER_VERIFICATION_DEVICE": "cuda"
+      }
+    },
+    "cpu": {},
+    "claim": {
+      "resource_kind": "vram",
+      "default_preferred_bytes": 751619277,
+      "floor_bytes": 0,
+      "default_priority": "service",
+      "confidence": "estimated",
+      "yield_when_idle": true,
+      "idle_grace_seconds": 900,
+      "profile": {
+        "steps": [
+          {
+            "label": "gpu",
+            "default_amount_bytes": 751619277
+          },
+          {
+            "label": "cpu",
+            "default_amount_bytes": 0
+          }
+        ],
+        "apply": {
+          "verb": "capacity",
+          "argv": [
+            "degrade",
+            "--to",
+            "{label}"
+          ]
+        },
+        "upshift": true
+      }
+    }
+  },
+  "category": "ai",
+  "requirements": {
+    "ram_mb": 2048,
+    "disk_mb": 4096,
+    "cpu_cores": 2,
+    "network": "required",
+    "bucket": "large",
+    "source": "estimated",
+    "confidence": "low",
+    "class": "ai",
+    "weight": 3
+  },
+  "platforms": {
+    "linux": "supported",
+    "macos": "unsupported",
+    "windows": "unsupported"
+  },
+  "ports": [
+    {
+      "name": "http",
+      "container": 8000,
+      "host": 11452
+    },
+    {
+      "name": "upstream",
+      "container": 8000,
+      "host": 21452
+    }
+  ],
+  "companions": [
+    {
+      "name": "activity-edge",
+      "command": "resource-speaker-verification",
+      "args": ["activity-edge"],
+      "port": 11452,
+      "required": true
+    }
+  ],
+  "orchestration": {
+    "startup_order": 565,
+    "startup_timeout_seconds": 300,
+    "startup_time_estimate": "first run 2-5 min model download and warmup; then 20-60s",
+    "dependencies": [],
+    "recovery_attempts": 2,
+    "priority": "medium"
+  },
+  "environment_exports": {
+    "static": {
+      "SPEAKER_VERIFICATION_HOST": "localhost"
+    },
+    "from_ports": {
+      "SPEAKER_VERIFICATION_PORT": "http"
+    },
+    "derived": {
+      "SPEAKER_VERIFICATION_URL": {
+        "template": "http://${SPEAKER_VERIFICATION_HOST}:${SPEAKER_VERIFICATION_PORT}"
+      },
+      "SPEAKER_VERIFICATION_BASE_URL": {
+        "template": "${SPEAKER_VERIFICATION_URL}"
+      }
+    }
+  },
+  "health_checks": [
+    {
+      "type": "http",
+      "target": "http://127.0.0.1:11452/ready",
+      "kind": "readiness",
+      "interval_seconds": 10,
+      "timeout_seconds": 10
+    },
+    {
+      "type": "http",
+      "target": "http://127.0.0.1:11452/ready",
+      "kind": "liveness",
+      "interval_seconds": 30,
+      "timeout_seconds": 10
+    }
+  ],
+  "capabilities": {
+    "supports_logs": true
+  },
+  "template_version": "2",
+  "privilege": "user",
+  "bundling": "vendorable",
+  "hostTools": [
+    {
+      "name": "ffmpeg",
+      "required": false,
+      "reason": "Decode container audio and provide the optional spectral-denoise fallback when torchaudio cannot read the input directly.",
+      "when": [
+        "setup",
+        "develop"
+      ],
+      "notes": "WAV/PCM inputs do not require ffmpeg; container formats and optional denoise do."
+    }
+  ],
+  "hostSafeguards": [
+    {
+      "name": "nvidia_driver",
+      "required": false,
+      "when": [
+        "setup",
+        "develop"
+      ],
+      "platforms": [
+        "linux"
+      ],
+      "reason": "This resource declares an accelerator backend. The safeguard proves the host driver is ready, that the compute device nodes survive a boot with no client attached, and that this user can open them; without all three the resource starts and silently falls back to the CPU.",
+      "notes": "No-op on hosts without NVIDIA display hardware. Optional because a CPU fallback is a supported, reported state rather than a start-time failure; a resource that must have an accelerator declares acceleration.require = required instead."
+    }
+  ]
+}

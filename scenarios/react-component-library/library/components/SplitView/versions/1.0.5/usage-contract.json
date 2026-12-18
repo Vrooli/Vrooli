@@ -1,0 +1,11 @@
+{
+  "children": {
+    "allowedChildComponents": [
+      "any-content-composition"
+    ],
+    "maximumCount": 2,
+    "typicalCount": 2
+  },
+  "componentId": "react-component-library:SplitView",
+  "version": "1.0.5"
+}

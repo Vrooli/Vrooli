@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" role="img" aria-label="An abstract seasonal itinerary: four open calendar leaves connected by one continuous path">
+  <title>Four open calendar leaves on a continuous path</title>
+  <desc>Original geometric spot art for the lower-right art slot. Contains no words or title text.</desc>
+  <g fill="none" stroke="#173D3A" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M337 711 C359 691 374 682 392 677 C427 667 455 682 468 704 C481 727 467 751 442 753 C416 755 396 736 399 713 C402 690 424 671 445 651 C471 626 473 601 454 585 C435 569 407 578 397 600 C388 619 399 641 417 645 C436 649 454 631 454 609" stroke-width="5"/>
+    <path d="M353 690 L359 658 L389 664 L383 696 Z" stroke-width="3"/>
+    <path d="M430 682 L453 662 L474 684 L451 704 Z" stroke-width="3"/>
+    <path d="M409 603 L431 580 L453 601 L431 624 Z" stroke-width="3"/>
+    <path d="M371 719 C379 709 388 704 398 702" stroke="#B84B31" stroke-width="3"/>
+    <path d="M358 679 L367 668 M364 682 L375 671 M436 688 L454 674 M415 608 L431 592 M424 614 L440 598" stroke="#B84B31" stroke-width="2"/>
+    <circle cx="337" cy="711" r="4" fill="#B84B31" stroke="none"/>
+    <circle cx="454" cy="609" r="4" fill="#B84B31" stroke="none"/>
+  </g>
+  <g fill="#9DAB9E">
+    <circle cx="500" cy="724" r="3"/><circle cx="488" cy="744" r="2"/><circle cx="480" cy="554" r="2"/>
+  </g>
+</svg>

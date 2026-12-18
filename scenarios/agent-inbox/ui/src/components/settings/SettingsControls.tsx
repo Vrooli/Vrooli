@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Input } from "../ui/input";
-import { Switch } from "../ui/switch";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Switch } from "@vrooli/react-component-library/Switch/1";
 
 interface SettingsSectionProps {
   title: string;
@@ -25,7 +25,6 @@ interface SettingsSwitchRowProps {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   disabled?: boolean;
-  tone?: "indigo" | "yellow";
   testId?: string;
 }
 
@@ -35,7 +34,6 @@ export function SettingsSwitchRow({
   checked,
   onCheckedChange,
   disabled = false,
-  tone = "indigo",
   testId,
 }: SettingsSwitchRowProps) {
   return (
@@ -48,7 +46,6 @@ export function SettingsSwitchRow({
         checked={checked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}
-        tone={tone}
         data-testid={testId}
         aria-label={title}
       />

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "roles": {
+    "code.local": { "model": "sensenova-loop-9b-q4_k_m" }
+  },
+  "models": {
+    "sensenova-loop-9b-q4_k_m": {
+      "resident_bytes": 12884901888,
+      "role": "code.local",
+      "model_id": "sensenova-loop-9b-q4_k_m",
+      "artifact_sha256": "5528b06c41a92d0a2413e827ab08531be56b10f881606c6659361b5da507eeed",
+      "bytes": 5818631072,
+      "context_tokens": 4096,
+      "slots": 1,
+      "license": "Apache-2.0",
+      "rights_source": "https://huggingface.co/sensenova/SenseNova-Loop-9B-GGUF/tree/b489b15c1e359e6ad429566ab02067bc4b1b12b5",
+      "license_affects_ranking": false
+    }
+  }
+}

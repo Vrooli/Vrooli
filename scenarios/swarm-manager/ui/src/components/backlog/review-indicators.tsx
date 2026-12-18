@@ -4,6 +4,7 @@
 
 import { CheckCircle2, Circle } from "lucide-react";
 import type { ReviewStatus } from "../../types";
+import { ProgressFill } from "../ui/progress-fill";
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function getReviewStatus(item: { review_status?: ReviewStatus }): ReviewStatus {
@@ -35,7 +36,7 @@ export function ReviewProgressBar({ reviewed, total }: { reviewed: number; total
         <span>{pct}%</span>
       </div>
       <div className="h-1 w-full rounded-full bg-slate-700">
-        <div className="h-1 rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+        <ProgressFill value={pct} className="h-1 rounded-full" fillClassName="text-emerald-500" />
       </div>
     </div>
   );

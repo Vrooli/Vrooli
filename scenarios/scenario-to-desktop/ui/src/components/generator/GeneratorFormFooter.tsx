@@ -3,7 +3,7 @@
  * Contains validation errors display and submit button.
  */
 
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ValidationErrors, type ValidationError } from ".";
 
 export interface GeneratorFormFooterProps {
@@ -26,16 +26,13 @@ export function GeneratorFormFooter({
   return (
     <>
       {/* Validation errors - shown above submit button */}
-      <ValidationErrors
-        errors={validationErrors}
-        onDismiss={onDismissErrors}
-      />
+      <ValidationErrors errors={validationErrors} onDismiss={onDismissErrors} />
 
       <Button
         type="submit"
         className="w-full"
         disabled={isPending || validationErrors.length > 0}
-      >
+       shape="square">
         {isPending
           ? "Generating..."
           : isUpdateMode
@@ -44,7 +41,7 @@ export function GeneratorFormFooter({
       </Button>
 
       {isError && errorMessage && (
-        <div className="rounded-lg bg-red-900/20 p-3 text-sm text-red-300">
+        <div className="rounded-lg bg-[color:var(--color-danger-red-900)]/20 p-3 text-sm text-[color:var(--color-danger-red-300)]">
           <strong>Error:</strong> {errorMessage}
         </div>
       )}

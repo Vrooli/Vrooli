@@ -1,3 +1,7 @@
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { DataTable, type DataTableColumn } from "@vrooli/react-component-library/DataTable/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 import { useRef, useEffect, useState } from "react";
 import {
   Terminal,
@@ -15,6 +19,26 @@ interface LogViewerProps {
   total: number;
   sources: string[];
 }
+
+const columns: DataTableColumn<LogEntry>[] = [
+  {
+    id: "timestamp",
+    header: "Timestamp",
+    accessor: log => <span className="whitespace-nowrap text-[color:var(--color-neutral-slate-500)]">{formatLogTimestamp(log.timestamp)}</span>,
+    className: "font-mono",
+    mobileHidden: true,
+  },
+  {
+    id: "level",
+    header: "Level",
+    accessor: log => {
+      const levelInfo = getLogLevelInfo(log.level);
+      return <span className={cn("inline-block rounded px-1.5 py-0.5 text-[10px] font-medium uppercase", levelInfo.color, levelInfo.bg)}>{log.level}</span>;
+    },
+  },
+  { id: "source", header: "Source", accessor: log => <span className="whitespace-nowrap text-[color:var(--color-accent-purple-400)]">{log.source}</span> },
+  { id: "message", header: "Message", accessor: log => <LogMessage message={log.message} />, className: "break-all" },
+];
 
 export function LogViewer({ logs, total, sources }: LogViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -52,10 +76,10 @@ export function LogViewer({ logs, total, sources }: LogViewerProps) {
 
   if (logs.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-12 text-slate-400">
+      <div className="flex flex-col items-center justify-center py-12 text-[color:var(--color-neutral-slate-400)]">
         <Terminal className="h-12 w-12 mb-4 opacity-50" />
         <p className="text-sm">No logs available</p>
-        <p className="text-xs text-slate-500 mt-1">
+        <p className="text-xs text-[color:var(--color-neutral-slate-500)] mt-1">
           Logs will appear once the deployment is running
         </p>
       </div>
@@ -65,13 +89,13 @@ export function LogViewer({ logs, total, sources }: LogViewerProps) {
   return (
     <div className="space-y-3">
       {/* Log stats header */}
-      <div className="flex items-center justify-between px-3 py-2 rounded-lg border border-white/10 bg-slate-900/50">
-        <div className="flex items-center gap-4 text-xs text-slate-400">
+      <div className="flex items-center justify-between px-3 py-2 rounded-lg border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/50">
+        <div className="flex items-center gap-4 text-xs text-[color:var(--color-neutral-slate-400)]">
           <span className="flex items-center gap-1">
             <FileText className="h-3 w-3" />
             {total} lines
           </span>
-          <span className="text-slate-600">|</span>
+          <span className="text-[color:var(--color-neutral-slate-600)]">|</span>
           <span>
             Sources: {sources.length > 0 ? sources.join(", ") : "none"}
           </span>
@@ -79,12 +103,12 @@ export function LogViewer({ logs, total, sources }: LogViewerProps) {
 
         <div className="flex items-center gap-2">
           {/* Copy button */}
-          <button
+          <RclButton
             onClick={handleCopyLogs}
             className={cn(
               "flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors",
-              "border border-white/10 hover:bg-white/5",
-              copied && "text-emerald-400 border-emerald-500/30"
+              "border border-[color:var(--color-contrast-light)]/10 hover:bg-[color:var(--color-contrast-light)]/5",
+              copied && "text-[color:var(--color-success-emerald-400)] border-[color:var(--color-success-emerald-500)]/30"
             )}
           >
             {copied ? (
@@ -98,17 +122,17 @@ export function LogViewer({ logs, total, sources }: LogViewerProps) {
                 Copy
               </>
             )}
-          </button>
+          </RclButton>
 
           {/* Scroll to bottom button (only show when not at bottom) */}
           {!autoScroll && (
-            <button
+            <RclButton
               onClick={scrollToBottom}
-              className="flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors border border-blue-500/30 bg-blue-500/10 text-blue-400 hover:bg-blue-500/20"
+              className="flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors border border-[color:var(--color-primary-blue-500)]/30 bg-[color:var(--color-primary-blue-500)]/10 text-[color:var(--color-primary-blue-400)] hover:bg-[color:var(--color-primary-blue-500)]/20"
             >
               <ArrowDown className="h-3 w-3" />
               Latest
-            </button>
+            </RclButton>
           )}
         </div>
       </div>
@@ -117,62 +141,27 @@ export function LogViewer({ logs, total, sources }: LogViewerProps) {
       <div
         ref={containerRef}
         onScroll={handleScroll}
-        className="h-[500px] overflow-y-auto rounded-lg border border-white/10 bg-slate-950 font-mono text-xs"
+        className="h-[500px] overflow-y-auto rounded-lg border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-950)] font-mono text-xs"
       >
-        <table className="w-full">
-          <tbody>
-            {logs.map((log, idx) => {
-              const levelInfo = getLogLevelInfo(log.level);
-              return (
-                <tr
-                  key={idx}
-                  className={cn(
-                    "border-b border-white/5 hover:bg-white/5",
-                    log.level === "ERROR" && "bg-red-500/5"
-                  )}
-                >
-                  {/* Timestamp */}
-                  <td className="py-1 px-2 text-slate-500 whitespace-nowrap align-top w-[180px]">
-                    {formatLogTimestamp(log.timestamp)}
-                  </td>
-
-                  {/* Level badge */}
-                  <td className="py-1 px-2 align-top w-[60px]">
-                    <span
-                      className={cn(
-                        "inline-block px-1.5 py-0.5 rounded text-[10px] font-medium uppercase",
-                        levelInfo.color,
-                        levelInfo.bg
-                      )}
-                    >
-                      {log.level}
-                    </span>
-                  </td>
-
-                  {/* Source */}
-                  <td className="py-1 px-2 text-purple-400 whitespace-nowrap align-top w-[100px]">
-                    {log.source}
-                  </td>
-
-                  {/* Message */}
-                  <td className="py-1 px-2 text-slate-300 break-all">
-                    <LogMessage message={log.message} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <DataTable
+          rows={logs}
+          columns={columns}
+          getRowKey={(_, index) => String(index)}
+          caption="Deployment logs"
+          hideQueryControls
+          hideDensityControl
+          defaultDensity="compact"
+          className="font-mono text-xs"
+        />
       </div>
 
       {/* Auto-scroll indicator */}
-      <div className="flex items-center justify-end gap-2 text-xs text-slate-500">
+      <div className="flex items-center justify-end gap-2 text-xs text-[color:var(--color-neutral-slate-500)]">
         <label className="flex items-center gap-2 cursor-pointer">
-          <input
-            type="checkbox"
+          <RclCheckbox
             checked={autoScroll}
             onChange={(e) => setAutoScroll(e.target.checked)}
-            className="rounded border-white/10 bg-slate-800 text-blue-500"
+            className="rounded border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-800)] text-[color:var(--color-primary-blue-500)]"
           />
           Auto-scroll to latest
         </label>
@@ -204,7 +193,7 @@ function LogMessage({ message }: { message: string }) {
     return text.split(/(\d+(?:\.\d+)?(?:ms|s|m|h|MB|GB|KB|B)?)/g).map((part, i) => {
       if (/^\d+(?:\.\d+)?(?:ms|s|m|h|MB|GB|KB|B)?$/.test(part)) {
         return (
-          <span key={i} className="text-amber-400">
+          <span key={i} className="text-[color:var(--color-warning-amber-400)]">
             {part}
           </span>
         );
@@ -218,7 +207,7 @@ function LogMessage({ message }: { message: string }) {
     return text.split(/((?:\/[\w\-\.]+)+|https?:\/\/[^\s]+)/g).map((part, i) => {
       if (part.startsWith("/") || part.startsWith("http")) {
         return (
-          <span key={i} className="text-cyan-400">
+          <span key={i} className="text-[color:var(--color-info-cyan-400)]">
             {part}
           </span>
         );
@@ -232,7 +221,7 @@ function LogMessage({ message }: { message: string }) {
       {parts.map((part, i) => {
         if (/^(?:GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)$/.test(part)) {
           return (
-            <span key={i} className="text-emerald-400 font-medium">
+            <span key={i} className="text-[color:var(--color-success-emerald-400)] font-medium">
               {part}
             </span>
           );

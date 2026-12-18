@@ -1,0 +1,67 @@
+import { FileCode2, LayoutDashboard, Settings } from "lucide-react";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { AppShell as LibraryAppShell } from "@vrooli/react-component-library/AppShell/2";
+
+import { selectors } from "../consts/selectors";
+import { strings } from "../consts/strings";
+import { getCurrentLocale, getLocaleConfig, setLocale, SUPPORTED_LOCALES, useTranslation } from "../i18n";
+import { useTheme, type ThemeChoice } from "../theme/ThemeProvider";
+import { NAV_ITEMS } from "./navItems";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+
+const THEME_CHOICES: readonly ThemeChoice[] = ["light", "dark", "system"];
+const NAV_ICONS = {
+  dashboard: <LayoutDashboard aria-hidden className="h-5 w-5" />,
+  facts: <FileCode2 aria-hidden className="h-5 w-5" />,
+  settings: <Settings aria-hidden className="h-5 w-5" />,
+} as const;
+
+/** Library-owned shell adapter for the Code Facts navigated console. */
+export function AppShell() {
+  const { t } = useTranslation();
+  const currentLocale = getCurrentLocale();
+  const { choice, setTheme } = useTheme();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+
+  return (
+    <LibraryAppShell
+      density="sidebar"
+      mobileNav="tabs"
+      mainMode="scroll"
+      brand={<span data-testid={selectors.app.title}>{t(strings.app.title)}</span>}
+      brandHref="/"
+      items={NAV_ITEMS.map((item) => ({
+        id: item.key,
+        href: item.path,
+        label: t(item.labelKey),
+        icon: NAV_ICONS[item.key],
+        current: item.end ? pathname === item.path : pathname === item.path || pathname.startsWith(`${item.path}/`),
+        testId: selectors.layout.sidebarLink({ key: item.key }),
+      }))}
+      utility={(
+        <div className="flex max-w-full flex-wrap items-center gap-2">
+          <div role="group" aria-label={t(strings.locale.switcherLabel)} data-testid={selectors.locale.switcher} className="flex items-center gap-0.5 rounded-control border border-app-border bg-app-surface-muted p-0.5 text-xs">
+            {SUPPORTED_LOCALES.map((locale) => (
+              <RclButton key={locale} type="button" data-testid={selectors.locale.toggle({ code: locale })} onClick={() => void setLocale(locale)} aria-pressed={currentLocale === locale} className={currentLocale === locale ? "min-h-11 min-w-11 rounded-control bg-app-primary px-2 py-1 font-medium text-app-primary-foreground" : "min-h-11 min-w-11 rounded-control px-2 py-1 text-app-muted-foreground hover:text-app-foreground"}>
+                {getLocaleConfig(locale).nativeLabel}
+              </RclButton>
+            ))}
+          </div>
+          <label data-testid={selectors.theme.switcher} className="flex items-center gap-2 text-xs text-app-muted-foreground">
+            <span className="sr-only">{t(strings.theme.switcherLabel)}</span>
+            <RclSelect options={[...THEME_CHOICES.map((theme) => ({ value: String(theme), label: String(t(strings.theme.choice[theme])) }))]} value={choice} onValueChange={(selectedValue) => setTheme(selectedValue as ThemeChoice)} data-testid={selectors.theme.select} aria-label={t(strings.theme.switcherLabel)} className="min-h-11 rounded-control border border-app-border bg-app-surface px-2 py-1 text-app-foreground"></RclSelect>
+          </label>
+        </div>
+      )}
+      onNavigate={(item) => navigate(item.href)}
+      navigationLabel={t(strings.layout.sidebarLabel)}
+      mobileNavigationLabel={t(strings.layout.bottomNavLabel)}
+      sidebarStorageKey="code-facts.sidebar-width"
+      testId={selectors.layout.shell}
+    >
+      <Outlet />
+    </LibraryAppShell>
+  );
+}

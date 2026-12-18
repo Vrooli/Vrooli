@@ -1,0 +1,322 @@
+{
+  "$schema": "../../.vrooli/schemas/resource.schema.json",
+  "name": "model-forge",
+  "display_name": "Model Forge",
+  "description": "Managed transformation control plane for local models: reviewed recipes, rights-pinned datasets, deterministic plans, durable jobs, multi-arm experiments, held-out gates, text-adapter compatibility and serving recipes, owner-specific serving plans, model cards, and a read-only operator studio. It owns no inference runtime; training engines execute through pinned tools, including a Wav2Vec2 CTC reference route.",
+  "storage": {
+    "entries": {
+      "ledger": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "state",
+        "subpath": "ledger",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "256MiB",
+          "rationale": "Small immutable plans, job events, and result receipts are durable evidence."
+        },
+        "rationale": "The job ledger is the authoritative record of what transformation was planned and what actually ran."
+      },
+      "artifacts": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "artifacts",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "50GiB",
+          "rationale": "Compact derived models, adapters, and exports. Raise deliberately for larger bases; the qualification bundle has its own ceiling."
+        },
+        "rationale": "Transformation outputs are durable artifacts with lineage receipts. Acquisition and deletion remain owned by storage and capacity policy."
+      },
+      "catalog": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "state",
+        "subpath": "catalog",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "64MiB",
+          "rationale": "Promotion receipts, serving projections, and the current-variant index are small durable evidence."
+        },
+        "rationale": "The variant catalog is the authoritative record of what was promoted for each role and what it replaced."
+      },
+      "datasets": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "datasets",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "2GiB",
+          "rationale": "Pinned manifests and split rows are small durable training evidence."
+        },
+        "rationale": "Rights-pinned dataset manifests and deterministic split files produced by datasetbuild."
+      },
+      "adapters": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "adapters",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "256MiB",
+          "rationale": "Text adapter records and compatibility metadata are small durable evidence."
+        },
+        "rationale": "Promoted text-adapter catalog records that bind an exact base digest and target compatibility."
+      },
+      "experiments": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "state",
+        "subpath": "experiments",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "64MiB",
+          "rationale": "Experiment manifests and comparison receipts are small durable evidence."
+        },
+        "rationale": "Multi-arm experiment manifests, rankings, and bootstrap comparison receipts."
+      },
+      "leases": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "state",
+        "subpath": "leases",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "64MiB",
+          "rationale": "Active capacity and disk lease records are small and must survive restarts until settled."
+        },
+        "rationale": "Capacity/disk lease files written by admission so an interrupted job can settle and release claims safely."
+      },
+      "workers": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "state",
+        "subpath": "workers",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "64MiB",
+          "rationale": "Worker registry records are small durable placement evidence."
+        },
+        "rationale": "Shared-root worker registrations and lease heartbeats."
+      },
+      "assignments": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "state",
+        "subpath": "assignments",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "64MiB",
+          "rationale": "Job-to-worker assignment records are small durable placement evidence."
+        },
+        "rationale": "Active and released job assignments used by worker dispatch and claim."
+      },
+      "work": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "state",
+        "subpath": "work",
+        "regenerable": true,
+        "budget": {
+          "max_age": "14d",
+          "max_bytes": "12GiB",
+          "rationale": "Plan inputs, dataset source rows, suites, logs, and smoke outputs are reconstructable; fourteen days is enough to inspect a run."
+        },
+        "rationale": "Transient operator inputs and diagnostics. Durable evidence lands in ledger, artifacts, datasets, and qualification."
+      },
+      "models": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "cache",
+        "subpath": "models",
+        "regenerable": true,
+        "budget": {
+          "max_age": "90d",
+          "max_bytes": "8GiB",
+          "rationale": "Base-model input cache for qualification and evaluation. Reacquisition is a pinned Hugging Face download; it is not a serving store."
+        },
+        "rationale": "Local base-model input cache. Model Forge never treats this as the serving owner store."
+      },
+      "toolchain": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "cache",
+        "subpath": "toolchain",
+        "regenerable": true,
+        "budget": {
+          "max_age": "90d",
+          "max_bytes": "8GiB",
+          "rationale": "The pinned venv and converter source are rebuilt from toolchain.lock and a pinned llama.cpp revision."
+        },
+        "rationale": "Pinned Python engine environment and HF-to-GGUF converter used by the reference engines."
+      },
+      "qualification": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "qualification",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "16GiB",
+          "rationale": "Measured qualification evidence: ledger, catalog, datasets, receipts, adapters, and the promoted artifact. Large rejected/unpromoted weights are pruned after their receipts are preserved."
+        },
+        "rationale": "Self-contained measured-run evidence bundle. It is durable evidence, not a serving store; prune weights only with an explicit receipt."
+      },
+      "transfer": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "transfer",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "16GiB",
+          "rationale": "Content-addressed worker uploads and result manifests. They are verified on collection and deleted after the artifact is retained in the owning root."
+        },
+        "rationale": "Remote worker artifact exchange. The coordinator stores only uploaded blobs and result manifests; plan inputs are served from the existing ledger and artifact pins."
+      }
+    },
+    "rationale": "Model Forge owns transformation state and derived artifacts. It never owns the serving model store; base models live in the regenerable models cache, and all plan outputs belong under artifacts or the qualification evidence bundle."
+  },
+  "cli": {
+    "enabled": true,
+    "command": "resource-model-forge",
+    "adapter": {
+      "kind": "go_module",
+      "module_dir": "cli"
+    },
+    "artifacts": {
+      "manifest": {
+        "location": "sibling"
+      },
+      "build_metadata": {
+        "location": "sibling"
+      }
+    },
+    "distribution": {
+      "kind": "prebuilt_artifact",
+      "artifact_name": "resource-model-forge_${os}_${arch}"
+    },
+    "invoke": {
+      "kind": "installed_command",
+      "command": "resource-model-forge"
+    },
+    "freshness": {
+      "inputs": [
+        "cli/**",
+        "docs/**",
+        "README.md",
+        "resource.json",
+        "../../packages/modelvariant/**"
+      ]
+    },
+    "source_build": {
+      "kind": "go_module"
+    }
+  },
+  "driver": "native-cli",
+  "binary": "resource-model-forge",
+  "category": "ai",
+  "requirements": {
+    "ram_mb": 512,
+    "disk_mb": 512,
+    "cpu_cores": 1,
+    "network": "optional",
+    "bucket": "small",
+    "source": "estimated",
+    "confidence": "high",
+    "class": "ai",
+    "weight": 1
+  },
+  "platforms": {
+    "linux": "supported",
+    "macos": "build-verified",
+    "windows": "build-verified"
+  },
+  "orchestration": {
+    "startup_order": 565,
+    "startup_timeout_seconds": 15,
+    "startup_time_estimate": "1-2s",
+    "dependencies": [],
+    "recovery_attempts": 1,
+    "priority": "low"
+  },
+  "health_checks": [
+    {
+      "type": "command",
+      "kind": "readiness",
+      "command": [
+        "resource-model-forge",
+        "health"
+      ],
+      "timeout_seconds": 15
+    }
+  ],
+  "capabilities": {
+    "supports_logs": false,
+    "supports_ensure": false,
+    "supports_content_ops": false
+  },
+  "deployment": {
+    "profiles": {
+      "desktop": {
+        "linux": {
+          "support": "conditional",
+          "mode": "native-host-tool",
+          "architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "requires": [],
+          "limitations": [
+            "The control plane is portable; transformation engines are pinned external tools and remain platform-specific.",
+            "Adapter and abliteration execution requires a reviewed PyTorch/PEFT or heretic adapter on the target host.",
+            "No trainer or engine binary is bundled by this resource."
+          ],
+          "evidence": [
+            "manifest-validation",
+            "resource-cli-unit-tests"
+          ]
+        },
+        "macos": {
+          "support": "conditional",
+          "mode": "native-host-tool",
+          "architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "requires": [],
+          "limitations": [
+            "The control plane is portable; no macOS training engine is qualified yet.",
+            "Metal training remains experimental until an owner records measured evidence."
+          ],
+          "evidence": [
+            "manifest-validation",
+            "resource-cli-unit-tests"
+          ]
+        },
+        "windows": {
+          "support": "conditional",
+          "mode": "native-host-tool",
+          "architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "requires": [],
+          "limitations": [
+            "The control plane is portable; no native Windows training engine is qualified yet.",
+            "Use WSL2 for a qualified PyTorch/PEFT toolchain until a native adapter is proven."
+          ],
+          "evidence": [
+            "manifest-validation",
+            "resource-cli-unit-tests"
+          ]
+        }
+      }
+    }
+  },
+  "privilege": "user",
+  "bundling": "vendorable",
+  "template_version": "2"
+}

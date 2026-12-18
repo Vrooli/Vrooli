@@ -1,10 +1,11 @@
 import { useState, useCallback, useMemo } from 'react'
 import { copyToClipboard } from '@/lib/clipboard'
 import { Search, Filter, FileOutput } from 'lucide-react'
+import { OverlayActionBar, type OverlayActionList } from '@vrooli/react-component-library/OverlayActionBar/1'
 import { cn } from '@/lib/utils'
 import { EventsDisplay } from '@/components/shared/EventsDisplay'
-import { Dialog } from '@/components/shared/Dialog'
-import { toast } from '@/hooks/use-toast'
+import { Dialog } from '@vrooli/react-component-library/Dialog/1'
+import { useNotifications } from '@/lib/notifications'
 import type { RunEvent } from '@/services/heartbeatService'
 
 interface RunEventsTabProps {
@@ -63,6 +64,7 @@ function runEventsToXml(events: RunEvent[]): string {
       runId: event.runId,
       sequence: event.sequence,
       eventType: event.eventType,
+      raw: event.raw,
       timestamp: event.timestamp,
       data: event.data,
     }, 1))
@@ -72,6 +74,7 @@ function runEventsToXml(events: RunEvent[]): string {
 }
 
 export function RunEventsTab({ runId, live, className }: RunEventsTabProps) {
+  const toast = useNotifications()
   const [filterTypes, setFilterTypes] = useState<RunEvent['eventType'][]>([])
   const [searchQuery, setSearchQuery] = useState('')
   const [filteredEvents, setFilteredEvents] = useState<RunEvent[]>([])
@@ -107,7 +110,7 @@ export function RunEventsTab({ runId, live, className }: RunEventsTabProps) {
       console.error('Failed to copy exported events:', err)
       toast({ title: 'Failed to copy export', variant: 'destructive' })
     }
-  }, [exportFormat, exportText])
+  }, [exportFormat, exportText, toast])
 
   const handleDownloadExport = useCallback(() => {
     const mimeType = exportFormat === 'xml' ? 'application/xml' : 'application/json'
@@ -122,6 +125,15 @@ export function RunEventsTab({ runId, live, className }: RunEventsTabProps) {
     URL.revokeObjectURL(url)
     setIsExportDialogOpen(false)
   }, [exportFilename, exportFormat, exportText])
+
+  const filterActions = [
+    { id: 'filter-done', label: 'Done', onSelect: () => setIsFilterDialogOpen(false), primary: true },
+    { id: 'filter-clear', label: 'Clear filters', onSelect: () => setFilterTypes([]) },
+  ] satisfies OverlayActionList
+  const exportActions = [
+    { id: 'export-download', label: 'Download', onSelect: handleDownloadExport, primary: true },
+    { id: 'export-copy', label: 'Copy', onSelect: () => void handleCopyExport() },
+  ] satisfies OverlayActionList
 
   return (
     <div className={cn('flex flex-col gap-3', className)}>
@@ -183,14 +195,14 @@ export function RunEventsTab({ runId, live, className }: RunEventsTabProps) {
         onFilteredEventsChange={setFilteredEvents}
       />
 
-      <Dialog
-        isOpen={isFilterDialogOpen}
+      <Dialog testId="prompt-manager-dialog" closeLabel="Close dialog"
+        open={isFilterDialogOpen}
         onClose={() => setIsFilterDialogOpen(false)}
         title="Filter Events"
-        maxWidth="max-w-md"
+        panelClassName="max-w-md"
       >
         <div className="space-y-4">
-          <p className="text-sm text-slate-300">Choose event types to include.</p>
+          <p className="text-sm text-app-muted-foreground">Choose event types to include.</p>
           <div className="flex gap-1.5 flex-wrap">
             {EVENT_TYPES.map((type) => (
               <button
@@ -208,30 +220,17 @@ export function RunEventsTab({ runId, live, className }: RunEventsTabProps) {
               </button>
             ))}
           </div>
-          <div className="flex items-center justify-between pt-2">
-            <button
-              type="button"
-              onClick={() => setFilterTypes([])}
-              className="px-3 py-1.5 text-xs rounded border border-border text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-            >
-              Clear filters
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsFilterDialogOpen(false)}
-              className="px-3 py-1.5 text-xs rounded bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
-            >
-              Done
-            </button>
+          <div className="pt-2">
+            <OverlayActionBar actions={filterActions} className="prompt-overlay-actions--secondary-left" />
           </div>
         </div>
       </Dialog>
 
-      <Dialog
-        isOpen={isExportDialogOpen}
+      <Dialog testId="prompt-manager-dialog" closeLabel="Close dialog"
+        open={isExportDialogOpen}
         onClose={() => setIsExportDialogOpen(false)}
         title="Export Events"
-        maxWidth="max-w-md"
+        panelClassName="max-w-md"
       >
         <div className="space-y-4">
           <div>
@@ -258,21 +257,8 @@ export function RunEventsTab({ runId, live, className }: RunEventsTabProps) {
             </p>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => void handleCopyExport()}
-              className="px-3 py-1.5 text-xs rounded border border-border text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-            >
-              Copy
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadExport}
-              className="px-3 py-1.5 text-xs rounded bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
-            >
-              Download
-            </button>
+          <div className="pt-2">
+            <OverlayActionBar actions={exportActions} className="prompt-overlay-actions--secondary-left" />
           </div>
         </div>
       </Dialog>

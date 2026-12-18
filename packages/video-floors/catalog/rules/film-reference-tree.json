@@ -1,0 +1,25 @@
+{
+  "id": "film-reference-tree",
+  "title": "Film folder has every required top-level folder",
+  "domain": "film",
+  "detector": "requiredAssetClassesCheck",
+  "severity": "error",
+  "threshold": {
+    "requiredTopLevel": [
+      "00_brief",
+      "10_source",
+      "20_audio",
+      "30_text",
+      "40_timeline",
+      "50_picture",
+      "60_deliver",
+      "70_qc",
+      "src"
+    ]
+  },
+  "description": "A film project copies the reference tree so source, derived audio, text, timeline, picture, delivery and QC are separate.",
+  "fix": "Create the missing top-level folders from the film template.",
+  "evidenceGrade": "ship",
+  "source": "video-production-craft/lists/08-project-folder-and-naming.md#reference-folder-layout-synthesis",
+  "calibration": "film-reference-tree.json"
+}

@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package vrooli.git_control_tower.v1.audit;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/audit;audit_v1";
+
+import "google/protobuf/struct.proto";
+
+// AuditService exposes the GCT-owned, read-only audit query.
+service AuditService {
+  rpc ListEntries(ListAuditEntriesRequest) returns (ListAuditEntriesResponse);
+}
+
+message ListAuditEntriesRequest {
+  string operation = 1;
+  string branch = 2;
+  int32 limit = 3;
+  int32 offset = 4;
+}
+message ListAuditEntriesResponse {
+  repeated AuditEntry entries = 1;
+  int32 total = 2;
+  string timestamp = 3;
+}
+message AuditEntry {
+  int64 id = 1;
+  string operation = 2;
+  string repo_dir = 3;
+  string branch = 4;
+  repeated string paths = 5;
+  string commit_hash = 6;
+  string commit_message = 7;
+  bool success = 8;
+  string error = 9;
+  string timestamp = 10;
+  google.protobuf.Struct metadata = 11;
+}

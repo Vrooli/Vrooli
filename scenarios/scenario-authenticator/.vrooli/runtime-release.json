@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "state_contract": "authenticator-sqlite-signing-hotstate-v1",
+  "paths": [
+    "api/scenario-authenticator-api",
+    "ui/dist",
+    "ui/server.js",
+    "ui/package.json",
+    "ui/node_modules"
+  ],
+  "interpreters": ["node"]
+}

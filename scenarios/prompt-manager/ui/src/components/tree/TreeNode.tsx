@@ -9,24 +9,28 @@
  */
 // AI_CHECK: SIDEBAR_TREE_RESELECT_RENDER=2 | LAST: 2026-02-18
 
-import { memo, type ReactNode } from 'react'
+import { memo, type CSSProperties, type ReactNode } from 'react'
 import { ChevronRight, ChevronDown, FolderOpen, Check, Minus, Star, Activity } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { TreeNode as TreeNodeType } from '@/types/editor'
 import type { Skill } from '@/types'
 import type { DetailMode } from '@/types/filterSort'
 import { selectors } from '@/constants/selectors'
+import { isThirdPartySkill } from '@/lib/skillOrigin'
 
 const FOLDER_DOT_COLORS: Record<string, string> = {
-  core: 'bg-blue-400',
-  local: 'bg-green-400',
-  drafts: 'bg-amber-400',
+  core: 'bg-app-primary',
+  local: 'bg-app-success',
+  drafts: 'bg-app-warning',
+  vendor: 'bg-app-accent',
 }
 
+const treeDepthStyle = (depth: number): CSSProperties => ({ '--tree-indent': `${depth * 12 + 8}px` } as CSSProperties)
+
 function getHealthTextColor(score: number): string {
-  if (score < 0.3) return 'text-red-400'
-  if (score < 0.6) return 'text-yellow-400'
-  return 'text-emerald-400'
+  if (score < 0.3) return 'text-app-danger'
+  if (score < 0.6) return 'text-app-warning'
+  return 'text-app-success'
 }
 
 type SelectionState = 'none' | 'partial' | 'all'
@@ -53,6 +57,7 @@ interface TreeNodeProps {
   // Context menu props
   onCategoryContextMenu?: (node: TreeNodeType, x: number, y: number) => void
   onSkillContextMenu?: (skillId: string, skillName: string, x: number, y: number) => void
+  renderChildren?: boolean
 }
 
 /**
@@ -108,9 +113,10 @@ function TreeNodeComponentImpl({
   healthScoreMap,
   onCategoryContextMenu,
   onSkillContextMenu,
+  renderChildren = true,
 }: TreeNodeProps) {
   const isExpanded = expandedNodes.has(node.id)
-  const paddingLeft = `${node.depth * 12 + 8}px`
+  const depthStyle = treeDepthStyle(node.depth)
   const selectionState = selectionStateByNodeId?.get(node.id) ?? 'none'
 
   const handleCheckboxClick = (e: React.MouseEvent) => {
@@ -134,8 +140,9 @@ function TreeNodeComponentImpl({
           type="button"
           onClick={() => onToggleNode(node.id)}
           onContextMenu={handleContextMenu}
-          className="w-full flex items-center gap-2 py-1.5 px-2 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors text-xs"
-          style={{ paddingLeft }}
+          className="w-full flex items-center gap-2 py-1.5 px-2 pl-[var(--tree-indent)] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors text-xs"
+          style={depthStyle}
+          data-depth={node.depth}
         >
           {showCheckbox && (
             <SelectionCheckbox
@@ -152,14 +159,15 @@ function TreeNodeComponentImpl({
           <span className="truncate flex-1 text-left">{node.label}</span>
           {dirtyCount > 0 && !showCheckbox && (
             <span
-              className="w-2 h-2 bg-amber-500 rounded-full flex-shrink-0"
+              className="w-2 h-2 bg-app-warning rounded-full flex-shrink-0"
               title={`${dirtyCount} unsaved`}
             />
           )}
         </button>
-        {isExpanded && (
+        {renderChildren && isExpanded && (
           <div>
             {node.children.map((child) => (
+              // eslint-disable-next-line @typescript-eslint/no-use-before-define -- recursive memo component; only read at render time, after module evaluation
               <TreeNodeComponent
                 key={child.id}
                 node={child}
@@ -179,6 +187,7 @@ function TreeNodeComponentImpl({
                 healthScoreMap={healthScoreMap}
                 onCategoryContextMenu={onCategoryContextMenu}
                 onSkillContextMenu={onSkillContextMenu}
+                renderChildren={renderChildren}
               />
             ))}
           </div>
@@ -215,7 +224,7 @@ function TreeNodeComponentImpl({
       onClick={handleRowClick}
       onContextMenu={handleSkillContextMenu}
       className={cn(
-        'w-full flex items-start gap-2 py-1.5 px-2 text-left transition-colors text-xs relative',
+        'w-full flex items-start gap-2 py-1.5 px-2 pl-[var(--tree-indent)] text-left transition-colors text-xs relative',
         showCheckbox
           ? selectionState === 'all'
             ? 'bg-primary/10 text-foreground'
@@ -224,7 +233,8 @@ function TreeNodeComponentImpl({
             ? 'bg-primary/30 text-foreground'
             : 'text-muted-foreground hover:bg-muted hover:text-foreground'
       )}
-      style={{ paddingLeft }}
+      style={depthStyle}
+      data-depth={node.depth}
       data-testid={selectors.sidebar.skillRow}
       data-skill-id={node.itemId ?? undefined}
     >
@@ -244,7 +254,7 @@ function TreeNodeComponentImpl({
           <span className="truncate flex-1">{displayLabel}</span>
           {isDirty && (
             <span
-              className="w-2 h-2 bg-amber-500 rounded-full flex-shrink-0"
+              className="w-2 h-2 bg-app-warning rounded-full flex-shrink-0"
               title="Unsaved changes"
             />
           )}
@@ -264,15 +274,24 @@ function TreeNodeComponentImpl({
               <span className={cn('w-1.5 h-1.5 rounded-full', FOLDER_DOT_COLORS[skill.folder] ?? 'bg-muted')} />
               {skill.folder}
             </span>
+            {isThirdPartySkill(skill) && (
+              <span
+                className="text-app-accent"
+                title={`Third-party skill from ${skill.origin?.sourceUrl}`}
+                data-testid="tree-third-party-badge"
+              >
+                third-party
+              </span>
+            )}
             {skill.draft && (
-              <span className="text-amber-400">draft</span>
+              <span className="text-app-warning">draft</span>
             )}
             {skill.usageCount > 0 && (
               <span>{skill.usageCount} use{skill.usageCount !== 1 ? 's' : ''}</span>
             )}
             {skill.effectivenessRating != null && (
               <span className="flex items-center gap-0.5">
-                <Star className="h-2 w-2 fill-amber-400 text-amber-400" />
+                <Star className="h-2 w-2 fill-app-warning text-app-warning" />
                 {skill.effectivenessRating.toFixed(1)}
               </span>
             )}
@@ -294,6 +313,7 @@ function areEqual(prev: TreeNodeProps, next: TreeNodeProps): boolean {
   if (prev.onCheckboxChange !== next.onCheckboxChange) return false
   if (prev.onCategoryContextMenu !== next.onCategoryContextMenu) return false
   if (prev.onSkillContextMenu !== next.onSkillContextMenu) return false
+  if (prev.renderChildren !== next.renderChildren) return false
 
   const wasExpanded = prev.expandedNodes.has(prev.node.id)
   const isExpanded = next.expandedNodes.has(next.node.id)

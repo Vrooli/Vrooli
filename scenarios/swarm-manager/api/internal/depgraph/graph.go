@@ -21,11 +21,12 @@ func New() *Graph {
 	}
 }
 
-// AddNode registers a node with its dependencies. If the node already exists,
-// its dependency list is replaced. Dependencies referencing unknown nodes are
-// still recorded (they may be added later).
+// AddNode registers a node with its dependencies. The graph owns a copy of the
+// dependency list so later caller mutations cannot change graph behavior. If
+// the node already exists, its dependency list is replaced. Dependencies
+// referencing unknown nodes are still recorded (they may be added later).
 func (g *Graph) AddNode(key string, deps []string) {
-	g.nodes[key] = deps
+	g.nodes[key] = append([]string(nil), deps...)
 }
 
 // DetectCycle performs a DFS-based cycle detection. If a cycle is found, it
@@ -94,14 +95,17 @@ func (g *Graph) DetectCycle() ([]string, bool) {
 // TopologicalSort returns nodes in dependency-first order using Kahn's
 // algorithm. Returns an error if the graph contains a cycle.
 func (g *Graph) TopologicalSort() ([]string, error) {
-	// For each node, count how many of its dependencies are in the graph.
-	// Nodes with zero unresolved deps are ready to process first.
+	// Count dependencies and build reverse edges together. Reverse edges let us
+	// visit only a completed node's direct dependents instead of rescanning the
+	// full graph for every node.
 	depCount := make(map[string]int, len(g.nodes))
+	dependents := make(map[string][]string, len(g.nodes))
 	for key, deps := range g.nodes {
 		count := 0
 		for _, dep := range deps {
 			if _, exists := g.nodes[dep]; exists {
 				count++
+				dependents[dep] = append(dependents[dep], key)
 			}
 		}
 		depCount[key] = count
@@ -123,16 +127,12 @@ func (g *Graph) TopologicalSort() ([]string, error) {
 		queue = queue[1:]
 		result = append(result, node)
 
-		// For each node that depends on this one, decrement its dep count.
-		for other, deps := range g.nodes {
-			for _, dep := range deps {
-				if dep == node {
-					depCount[other]--
-					if depCount[other] == 0 {
-						queue = append(queue, other)
-						sort.Strings(queue) // maintain deterministic order
-					}
-				}
+		// Release only the nodes that directly depend on this completed node.
+		for _, other := range dependents[node] {
+			depCount[other]--
+			if depCount[other] == 0 {
+				queue = append(queue, other)
+				sort.Strings(queue) // maintain deterministic order
 			}
 		}
 	}

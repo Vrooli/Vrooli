@@ -26,6 +26,18 @@ body {
     min-height: 100vh;
 }
 
+.app-feedback {
+    margin: 1rem auto;
+    max-width: 1400px;
+    padding: 0.75rem 1rem;
+    border-left: 4px solid var(--forest-green);
+    background: var(--cozy-cream);
+}
+
+.app-feedback[data-kind="error"] {
+    border-left-color: var(--autumn-red);
+}
+
 .app-container {
     width: 100%;
     min-height: 100vh;
@@ -90,6 +102,18 @@ h1 {
 .nav-btn:hover {
     background: rgba(255, 255, 255, 0.3);
     transform: translateY(-2px);
+}
+
+.nav-btn:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible {
+    outline: 3px solid var(--autumn-yellow);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px rgba(74, 60, 42, 0.25);
 }
 
 .nav-btn.active {
@@ -258,6 +282,17 @@ h1 {
 
 .region-card:hover {
     transform: scale(1.05);
+}
+
+.photo-image-fallback {
+    align-items: center;
+    background: #ddd;
+    color: #767676;
+    display: flex;
+    font-size: 0.95rem;
+    height: 200px;
+    justify-content: center;
+    width: 100%;
 }
 
 .region-image {

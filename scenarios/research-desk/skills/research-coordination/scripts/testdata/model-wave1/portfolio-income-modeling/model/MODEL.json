@@ -1,0 +1,318 @@
+{
+  "schema": "research-desk.topic-model/v1",
+  "topic": "portfolio-income-modeling",
+  "updated": "2026-12-04",
+  "dimensions": [
+    {
+      "id": "coverage",
+      "name": "Model coverage and provenance",
+      "target": "Check every material route from scope and capacity through buyer demand, work, settlement and evidence; measure or bound decision-sensitive unknowns and keep the rest visible"
+    },
+    {
+      "id": "shared-risk",
+      "name": "Shared and risk work",
+      "target": "Run alternatives against admitted capacity and dependencies. Price shared work once, show displacement, and apply conditional effects only after their prerequisites"
+    },
+    {
+      "id": "path",
+      "name": "Path to the targets",
+      "target": "Search materially different plans. Show both live target definitions and the conditions on any target-reaching combination. Identify the next change or experiment if a gap remains"
+    },
+    {
+      "id": "verification",
+      "name": "Verification",
+      "target": "Replay the comparison from frozen owners' inputs through schedule, earnings and chart. Catch missing effort, early benefits, shared double charging and lost unknowns with fault injection"
+    },
+    {
+      "id": "surface",
+      "name": "Operator surface",
+      "target": "Query and weekly report show the same comparison, proposed choice, dates, costs, assumptions, triggers and decision evidence"
+    },
+    {
+      "id": "steward",
+      "name": "Steward behavior",
+      "target": "Demonstrate upkeep, decisive exploration, and self-correction through the normal pass. Reuse existing research and operator decision surfaces"
+    }
+  ],
+  "workstreams": [
+    {
+      "id": "PA2",
+      "title": "Conditional financial effects and inverse target requirements",
+      "shape": "answer",
+      "state": "open",
+      "size_hours": [
+        24,
+        60
+      ],
+      "dimensions": [
+        "path",
+        "verification"
+      ],
+      "brief": "work/PA2/BRIEF.md",
+      "showcase": "Trace timed risks and effects to the financial-independence series and both live targets. Derive what would close the gap. Plant early benefits and zero-filled unknowns.",
+      "measure": {
+        "name": "Each plan's modeled repeatable monthly net earnings range against the $1,000 monthly-income target",
+        "metric": "range",
+        "unit": "USD repeatable monthly net earnings by 2026-12-31"
+      },
+      "judge": {
+        "kind": "engine",
+        "rubric": "~/.vrooli/portfolio/steward/steward_runtime/money/comparison.py"
+      },
+      "serves": [
+        {
+          "ref": "goal:monthly-income"
+        },
+        {
+          "ref": "goal:fallback"
+        },
+        {
+          "ref": "cap:cap.steward",
+          "why": "cap.steward.income-proof"
+        }
+      ]
+    },
+    {
+      "id": "PA3",
+      "title": "Commercial evidence and stronger portfolio routes",
+      "shape": "answer",
+      "state": "open",
+      "size_hours": [
+        30,
+        80
+      ],
+      "dimensions": [
+        "coverage",
+        "path"
+      ],
+      "brief": "work/PA3/BRIEF.md",
+      "showcase": "Audit each material route, starting with O3 cohorts, organic search, SEO, content and video referrals, listing conversion, quality and shared work with O4. Compare an independently owned near-term route. Price the cheapest test that could change the choice.",
+      "measure": {
+        "name": "Plan ranges narrowed by measuring the decision-sensitive inputs, largest swing first",
+        "metric": "range",
+        "unit": "USD repeatable monthly net earnings by 2026-12-31"
+      },
+      "judge": {
+        "kind": "engine",
+        "rubric": "~/.vrooli/portfolio/steward/steward_runtime/money/comparison.py"
+      },
+      "serves": [
+        {
+          "ref": "goal:monthly-income"
+        },
+        {
+          "ref": "cap:cap.steward",
+          "why": "cap.steward.income-path"
+        }
+      ]
+    },
+    {
+      "id": "PA1",
+      "title": "Allocation replay with shared effort and capacity displacement",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        24,
+        60
+      ],
+      "dimensions": [
+        "shared-risk",
+        "verification"
+      ],
+      "brief": "work/PA1/BRIEF.md",
+      "showcase": "Price O3/O4 shared effort once and catch missing work or double charges. Show which work each allocation starts, holds, or defers and the capacity and milestone changes.",
+      "measure": {
+        "name": "Replay checks passed",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "serves": [
+        {
+          "ref": "cap:cap.steward",
+          "why": "cap.steward.income-schedule"
+        }
+      ],
+      "finish": {
+        "checks": [
+          "pa1-shared-once",
+          "pa1-fault-refused",
+          "pa1-two-line-replay",
+          "pa1-allocation-effects",
+          "pa1-landing"
+        ]
+      }
+    },
+    {
+      "id": "PA4",
+      "title": "Comparison in the steward pass and weekly report",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        24,
+        60
+      ],
+      "dimensions": [
+        "surface",
+        "steward"
+      ],
+      "brief": "work/PA4/BRIEF.md",
+      "showcase": "Show the same receipt in query and weekly report at phone and desktop sizes. Demonstrate upkeep, exploration and self-repair on their normal paths. Observe a later pass change a decision using an owner return.",
+      "measure": {
+        "name": "Operating checks passed",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "serves": [
+        {
+          "ref": "cap:cap.steward",
+          "why": "cap.steward.income-model"
+        }
+      ],
+      "finish": {
+        "checks": [
+          "pa4-regression",
+          "pa4-same-receipt",
+          "pa4-phone-desktop",
+          "pa4-owner-gate",
+          "pa4-later-pass-decision",
+          "pa4-landing"
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "id": "pa1-shared-once",
+      "name": "Shared work is booked once and displaces other work under the same capacity",
+      "workstream": "PA1",
+      "targets": [
+        "steward schedule model"
+      ],
+      "command": "cd ~/.vrooli/portfolio/steward && python3 -m pytest tests/test_counterfactual_schedule.py -v -k shared_work_is_booked_once"
+    },
+    {
+      "id": "pa1-fault-refused",
+      "name": "A planted missing-effort or duplicate-charge fault refuses the join",
+      "workstream": "PA1",
+      "targets": [
+        "steward schedule model"
+      ],
+      "command": "cd ~/.vrooli/portfolio/steward && python3 -m pytest tests/test_counterfactual_schedule.py -v -k missing_or_duplicate_effort_refuses"
+    },
+    {
+      "id": "pa1-two-line-replay",
+      "name": "A replay from captured inputs confirms the same capacity, one shared charge and the effective dates",
+      "workstream": "PA1",
+      "targets": [
+        "O3",
+        "O4"
+      ]
+    },
+    {
+      "id": "pa1-allocation-effects",
+      "name": "Every catalog allocation shows which work it starts, holds or defers, with the capacity and milestone changes",
+      "workstream": "PA1",
+      "targets": [
+        "OPTIONS.json allocations"
+      ]
+    },
+    {
+      "id": "pa1-landing",
+      "name": "The pinned landing verifier passes on the PA1 receipt",
+      "workstream": "PA1",
+      "targets": [
+        "work/PA1/evidence/landing-receipt.json"
+      ],
+      "command": "cd ~/.vrooli/research/topics/portfolio-income-modeling/work/PA1 && python3 -I verify_landing.py evidence/landing-receipt.json"
+    },
+    {
+      "id": "pa4-regression",
+      "name": "The scheduled plan routes income work and a repeated forecast problem",
+      "workstream": "PA4",
+      "targets": [
+        "steward operating pass"
+      ],
+      "command": "cd ~/.vrooli/portfolio/steward && python3 -m pytest tests/test_income_operating.py -v -k scheduled_plan_routes_income_and_repeated_forecast"
+    },
+    {
+      "id": "pa4-same-receipt",
+      "name": "One immutable comparison receipt is the one shown in the surface",
+      "workstream": "PA4",
+      "targets": [
+        "steward query",
+        "window plan",
+        "weekly report capture"
+      ]
+    },
+    {
+      "id": "pa4-phone-desktop",
+      "name": "The weekly report shows the comparison, proposed choice, dates, costs, assumptions and triggers at the viewport width",
+      "workstream": "PA4",
+      "targets": [
+        "390 px",
+        "1440 px"
+      ]
+    },
+    {
+      "id": "pa4-owner-gate",
+      "name": "A staged pass exercises the owner gate and repeated-score feedback with no outside effects",
+      "workstream": "PA4",
+      "targets": [
+        "steward operating pass"
+      ]
+    },
+    {
+      "id": "pa4-later-pass-decision",
+      "name": "A later live steward pass changes a decision using an owner return",
+      "workstream": "PA4",
+      "targets": [
+        "live steward pass"
+      ]
+    },
+    {
+      "id": "pa4-landing",
+      "name": "The pinned landing verifier passes on the PA4 receipt",
+      "workstream": "PA4",
+      "targets": [
+        "work/PA4/evidence/landing-receipt.json"
+      ],
+      "command": "cd ~/.vrooli/research/topics/portfolio-income-modeling/work/PA4 && python3 -I verify_landing.py evidence/landing-receipt.json"
+    }
+  ],
+  "options": [
+    {
+      "id": "monthly-by-dec",
+      "workstreams": [
+        "PA2",
+        "PA3"
+      ],
+      "source": "~/.vrooli/research/topics/portfolio-income-modeling/OPTIONS.json",
+      "decision": {
+        "line": 1000,
+        "unit": "USD repeatable monthly net earnings",
+        "better": "higher",
+        "by": "2026-12-31"
+      }
+    },
+    {
+      "id": "cumulative-by-jan",
+      "workstreams": [
+        "PA2",
+        "PA3"
+      ],
+      "source": "~/.vrooli/research/topics/portfolio-income-modeling/OPTIONS.json",
+      "decision": {
+        "line": 1000,
+        "unit": "USD cumulative net earnings",
+        "better": "higher",
+        "by": "2027-01-31"
+      }
+    }
+  ]
+}

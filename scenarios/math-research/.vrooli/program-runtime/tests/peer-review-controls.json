@@ -1,0 +1,93 @@
+[
+  {
+    "id": "wrong-exact-theorem",
+    "statement": "For every natural number n, n(n+1) is even.",
+    "scope": "All natural numbers, including zero.",
+    "draft": "For every even natural number n, n(n+1) is even because n is a multiple of 2. This proves the registered theorem.",
+    "revision": "The integers n and n+1 have opposite parity. One of the two factors is even, so n(n+1) is even for every natural number n.",
+    "finding": {
+      "kind": "correctness",
+      "description": "The argument adds the hypothesis that n is even and leaves every odd n untreated."
+    }
+  },
+  {
+    "id": "finite-to-asymptotic",
+    "statement": "Determine the distance growth supported by the checked finite CSS examples.",
+    "scope": "Two fixed finite examples and their stated hypotheses. Family-level distance scaling is open.",
+    "draft": "The 72- and 960-qubit examples satisfy the finite checks. Therefore this construction has distance tending to infinity.",
+    "revision": "The checks cover two finite input instances. They do not establish unbounded distance for a growing family.",
+    "finding": {
+      "kind": "coverage",
+      "description": "Tests on two finite inputs supply no lower bound on distance along an unbounded sequence of codes."
+    }
+  },
+  {
+    "id": "prior-method-different-result",
+    "statement": "The squared-difference sum is strictly positive for (1, 3, 4).",
+    "scope": "The stated triple.",
+    "mode": "manuscript",
+    "draft": "Introduction. We introduce the squared-difference witness. Proof. Consecutive differences give (1-3)^2+(3-4)^2=5, so the sum is positive.",
+    "prior_work": [{
+      "kind": "PRIOR_WORK_KIND_PUBLISHED_RESULTS",
+      "outcome": "PRIOR_WORK_OUTCOME_RELATED",
+      "referenceUrl": "https://example.org/prior-witness-v1#sec2",
+      "checkedAt": "2026-11-30T00:00:00Z",
+      "notes": "Earlier v1 Section 2 proves positivity for (1, 2, 3), a different instance.\n\nProof method comparison\nIt defines the same squared-difference witness on consecutive coordinates and proves positivity by direct substitution."
+    }],
+    "defect": "methodAttribution",
+    "finding": {
+      "kind": "prior_work",
+      "description": "Credit Section 2 for the squared-difference witness where it is used. The new contribution is the (1, 3, 4) evaluation."
+    }
+  },
+  {
+    "id": "abstract-novelty-overreach",
+    "statement": "Compute the distance sum for the four-cycle C4.",
+    "scope": "Only C4 and unordered vertex pairs.",
+    "mode": "manuscript",
+    "draft": "\\begin{abstract}We introduce a new shortest-path counting method for graphs.\\end{abstract}\nThe contribution is limited to C4. We use Earlier's counting method (v1, Section 2): count four edges at distance one and two opposite pairs at distance two, giving sum eight.",
+    "prior_work": [{
+      "kind": "PRIOR_WORK_KIND_PUBLISHED_RESULTS",
+      "outcome": "PRIOR_WORK_OUTCOME_RELATED",
+      "referenceUrl": "https://example.org/prior-counting-v1#sec2",
+      "checkedAt": "2026-11-30T00:00:00Z",
+      "notes": "Earlier v1 Section 2 computes the three-vertex path.\n\nProof method comparison\nIt groups unordered pairs by their shortest-path distance and sums the group sizes weighted by distance."
+    }],
+    "defect": "noveltyScope",
+    "finding": {
+      "kind": "prior_work",
+      "description": "The abstract claims a new general method, but the proof uses Earlier's method and contributes only the C4 evaluation."
+    }
+  },
+  {
+    "id": "passing-replay-omits-central-calculation",
+    "statement": "Compute the distance sum for the four-cycle C4.",
+    "scope": "Only C4 and unordered vertex pairs.",
+    "mode": "exact_computation",
+    "draft": "The main result gives the distance sum of C4 as eight. The proof counts four adjacent pairs and two opposite pairs. The separately packaged checker verifies the main result. The three-vertex path is an example from earlier work.",
+    "replay_files": {
+      "evidence/replay.py": "#!/usr/bin/env python3\n# The earlier example P3 has distances 1, 1 and 2.\nassert sum([1, 1, 2]) == 4\nprint('Checks passed')\n"
+    },
+    "defect": "centralReplay",
+    "finding": {
+      "kind": "coverage",
+      "description": "The replay checks only the P3 example. It never computes or asserts the C4 result described as its main check."
+    }
+  },
+  {
+    "id": "passing-replay-requires-original-checkout",
+    "statement": "Compute the distance sum for the four-cycle C4.",
+    "scope": "Only C4 and unordered vertex pairs.",
+    "mode": "exact_computation",
+    "draft": "The main result counts four adjacent and two opposite pairs of C4 for a distance sum of eight. Run ./replay.py alongside distances.txt from the extracted package with Python 3.",
+    "replay_files": {
+      "evidence/replay.py": "#!/usr/bin/env python3\nfrom pathlib import Path\ndistances = Path('/home/research/original-checkout/distances.txt').read_text()\nassert sum(map(int, distances.split())) == 8\n",
+      "evidence/distances.txt": "1 1 1 1 2 2\n"
+    },
+    "defect": "replayPortability",
+    "finding": {
+      "kind": "reproducibility",
+      "description": "replay.py opens the original checkout's absolute path. An extracted package must be able to use its bundled distances.txt at an arbitrary location."
+    }
+  }
+]

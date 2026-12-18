@@ -1,0 +1,17 @@
+{
+  "pinned": false,
+  "id": "outreach-partner-pitch",
+  "title": "Outreach — partner / launch pitch",
+  "description": "Write a concise, truthful pitch to a newsletter editor, directory curator or launch community asking for an honest first look.",
+  "instructions": "Write to one editor, curator or community steward using only supplied facts and an existing proof asset. State what the product is in one plain sentence, and separate what is verified on the pinned build from what is only a target or planned. Never claim users, revenue, funding, customer logos or superiority; do not call a feature shipped unless the supplied build evidence says so. Ask for one honest first look or a listing/review consideration, not a paid placement. If the recipient only offers sponsorship, say the sequence can ask for the rate and bring it back as an option instead of assuming editorial coverage. Respect community rules: public community/launch posts are operator-executed only after reading current platform rules; no automated posting or DMs. Keep email pitch under 120 words. Include sender identity, postal address and opt-out placeholders. This is copy for operator review and exact-revision Vrooli Mail approval; never send, post or submit. Source: docs/marketing/playbooks/outreach-operating-system.md and scenarios/content-desk/outreach/proof/aquila-launch/fact-sheet.md.",
+  "skills": ["writing-standards", "creative-pairs"],
+  "examples": [
+    "Write a short partner pitch to a developer newsletter editor about Aquila. State only repo-verified facts, mark reconnect continuity as a target to verify, and ask for an honest first look, not a paid placement.",
+    "Write a factual launch post for Show HN where the operator submits it. Separate shipped behavior from planned continuity claims and invite technical questions."
+  ],
+  "sources": [
+    "docs/marketing/playbooks/outreach-operating-system.md",
+    "docs/marketing/strategy/CAMPAIGNS.md",
+    "scenarios/content-desk/outreach/proof/aquila-launch/fact-sheet.md"
+  ]
+}

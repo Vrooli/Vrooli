@@ -31,7 +31,7 @@ export interface FormFieldProps {
  *     type="text"
  *     value={form.site_name}
  *     onChange={handleInput('site_name')}
- *     className="mt-1 w-full rounded-lg border border-white/10 bg-slate-900/70 px-3 py-2 text-sm text-white"
+ *     className="mt-1 w-full rounded-lg border border-app-foreground/10 bg-app-surface/70 px-3 py-2 text-sm text-app-foreground"
  *   />
  * </FormField>
  *
@@ -57,18 +57,18 @@ export function FormField({
     <div className={className} data-testid={testId}>
       <label
         htmlFor={htmlFor}
-        className="block text-xs font-semibold uppercase tracking-wide text-slate-400"
+        className="block text-xs font-semibold uppercase tracking-wide text-app-muted-foreground"
       >
         {label}
       </label>
       {children}
       {charCount && (
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-app-muted-foreground">
           {charCount.current}/{charCount.max} characters (recommended)
         </p>
       )}
-      {helpText && !charCount && <p className="mt-1 text-xs text-slate-500">{helpText}</p>}
-      {error && <p className="mt-1 text-xs text-rose-400">{error}</p>}
+      {helpText && !charCount && <p className="mt-1 text-xs text-app-muted-foreground">{helpText}</p>}
+      {error && <p className="mt-1 text-xs text-app-danger">{error}</p>}
     </div>
   );
 }

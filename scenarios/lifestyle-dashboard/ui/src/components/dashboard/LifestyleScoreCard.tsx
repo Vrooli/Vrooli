@@ -63,7 +63,7 @@ function DomainScoreRow({ domain }: { domain: DomainScore }) {
 export function LifestyleScoreCard({ score, isLoading }: LifestyleScoreCardProps) {
   if (isLoading) {
     return (
-      <Card padding="lg" data-testid={DATA_SELECTORS.LIFESTYLE_SCORE}>
+      <Card padding="spacious" data-testid={DATA_SELECTORS.LIFESTYLE_SCORE}>
         <div className="animate-pulse">
           <div className="h-4 bg-slate-700 rounded w-24 mb-4" />
           <div className="h-16 bg-slate-700 rounded w-20 mb-2" />
@@ -75,7 +75,7 @@ export function LifestyleScoreCard({ score, isLoading }: LifestyleScoreCardProps
 
   if (!score) {
     return (
-      <Card padding="lg" data-testid={DATA_SELECTORS.LIFESTYLE_SCORE}>
+      <Card padding="spacious" data-testid={DATA_SELECTORS.LIFESTYLE_SCORE}>
         <div className="text-center py-4">
           <Activity className="w-8 h-8 mx-auto text-slate-600 mb-2" />
           <p className="text-slate-400 text-sm">Score unavailable</p>
@@ -88,7 +88,7 @@ export function LifestyleScoreCard({ score, isLoading }: LifestyleScoreCardProps
   const hasActiveDomains = (score.domain_scores?.length ?? 0) > 0;
 
   return (
-    <Card padding="lg" data-testid={DATA_SELECTORS.LIFESTYLE_SCORE}>
+    <Card padding="spacious" data-testid={DATA_SELECTORS.LIFESTYLE_SCORE}>
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-medium text-slate-300">Lifestyle Score</h3>

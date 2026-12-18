@@ -1,16 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api, GraphCollection, GraphSummary, PluginCollection, StatsSnapshot } from '../api/client'
-import LoadingSpinner from '../components/LoadingSpinner'
-import { Badge } from '../components/ui/badge.tsx'
-import { Button } from '../components/ui/button.tsx'
+import { Spinner } from "@vrooli/react-component-library/Spinner/1"
+import { Badge } from '@vrooli/react-component-library/Badge/1'
+import { Button } from '@vrooli/react-component-library/Button/2'
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from '../components/ui/card.tsx'
+} from '@vrooli/react-component-library/Card/1'
 import {
   Activity,
   Users2,
@@ -22,8 +22,10 @@ import {
   Upload,
   ArrowRight,
 } from 'lucide-react'
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 function Dashboard() {
+  const navigate = useNavigate()
   const { data: stats, isLoading: statsLoading } = useQuery<StatsSnapshot>({
     queryKey: ['stats'],
     queryFn: () => api.getStats(),
@@ -40,7 +42,10 @@ function Dashboard() {
   })
 
   if (statsLoading || graphsLoading) {
-    return <LoadingSpinner message="Loading dashboard..." />
+    return <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+      <Spinner label="Loading dashboard..." style={{ width: 40, height: 40 }} />
+      <p aria-hidden="true" className="max-w-sm text-sm font-medium text-muted-foreground">Loading dashboard...</p>
+    </div>
   }
 
   const statsCards = [
@@ -104,11 +109,9 @@ function Dashboard() {
               Validate, visualize, and operationalize graph data across formats with guided AI workflows and precision tooling.
             </p>
           </div>
-          <Button className="gap-2" asChild>
-            <Link to="/graphs">
-              Browse graph library
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+          <Button className="gap-2" onClick={() => navigate("/graphs")} variant="primary" size="md" shape="square">
+            Browse graph library
+            <ArrowRight className="h-4 w-4" />
           </Button>
         </div>
       </div>
@@ -136,11 +139,9 @@ function Dashboard() {
               <CardTitle>Recent graphs</CardTitle>
               <CardDescription>Continue iterating on your latest work.</CardDescription>
             </div>
-            <Button variant="ghost" className="gap-2" asChild>
-              <Link to="/graphs">
-                View all
-                <ArrowRight className="h-4 w-4" />
-              </Link>
+            <Button variant="ghost" className="gap-2" onClick={() => navigate("/graphs")} size="md" shape="square">
+              View all
+              <ArrowRight className="h-4 w-4" />
             </Button>
           </CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-2">
@@ -149,7 +150,7 @@ function Dashboard() {
                 <p className="text-sm font-medium text-muted-foreground">
                   No graphs yet — your creative canvas is ready.
                 </p>
-                <Button className="gap-2" variant="default">
+                <Button className="gap-2" variant="primary" size="md" shape="square">
                   Start a new graph
                 </Button>
               </div>
@@ -165,7 +166,7 @@ function Dashboard() {
                       <h3 className="text-lg font-semibold text-foreground">{graph.name}</h3>
                       <p className="text-xs uppercase tracking-wide text-primary/80">{graph.type}</p>
                     </div>
-                    <Badge variant="outline" className="bg-primary/5 capitalize">
+                    <Badge tone="neutral" className="bg-primary/5 capitalize">
                       Updated {new Date(graph.updated_at).toLocaleDateString()}
                     </Badge>
                   </div>
@@ -204,7 +205,7 @@ function Dashboard() {
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             {actions.map(({ title, description, icon: Icon }) => (
-              <button
+              <RclButton
                 key={title}
                 type="button"
                 className="group flex w-full items-start gap-3 rounded-lg border border-transparent bg-muted/40 px-4 py-3 text-left transition hover:border-primary/40 hover:bg-primary/5"
@@ -216,7 +217,7 @@ function Dashboard() {
                   <p className="text-sm font-semibold text-foreground">{title}</p>
                   <p className="text-xs text-muted-foreground">{description}</p>
                 </div>
-              </button>
+              </RclButton>
             ))}
           </CardContent>
         </Card>

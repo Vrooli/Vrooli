@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Record an explicitly selected X11 viewport or undocked game window.
+set -euo pipefail
+
+usage() {
+    printf '%s\n' \
+        'Usage: record [--portrait] [--recoverable] [--encoder x264|nvenc] [--viewport WIDTHxHEIGHT+X+Y] X11_WINDOW_ID SECONDS OUTPUT.mp4' \
+        '       record --check [--portrait] [--viewport WIDTHxHEIGHT+X+Y] X11_WINDOW_ID'
+}
+
+fail() {
+    printf 'record: %s\n' "$*" >&2
+    exit 2
+}
+
+portrait=false
+check=false
+movflags=+faststart
+fragment_options=()
+encoder=(-c:v libx264 -preset veryfast -crf 18)
+viewport=()
+while [[ ${1:-} == --* ]]; do
+    case "$1" in
+        --help) usage; exit ;;
+        --portrait) portrait=true ;;
+        --check) check=true ;;
+        --recoverable)
+            movflags=+empty_moov+default_base_moof
+            fragment_options=(-frag_duration 1000000 -flush_packets 1)
+            ;;
+        --encoder)
+            case "${2:-}" in
+                x264) encoder=(-c:v libx264 -preset veryfast -crf 18) ;;
+                nvenc) encoder=(-c:v h264_nvenc -preset p4 -tune ll -rc constqp -qp 17) ;;
+                *) fail 'Expected --encoder x264 or nvenc.' ;;
+            esac
+            shift
+            ;;
+        --viewport)
+            [[ ${2:-} =~ ^([1-9][0-9]{0,5})x([1-9][0-9]{0,5})\+(0|[1-9][0-9]{0,5})\+(0|[1-9][0-9]{0,5})$ ]] ||
+                fail 'Expected --viewport WIDTHxHEIGHT+X+Y in window-relative pixels.'
+            viewport=("${BASH_REMATCH[@]:1}")
+            shift
+            ;;
+        *) usage >&2; fail "Unknown option $1." ;;
+    esac
+    shift
+done
+
+if $check; then
+    [[ $# == 1 ]] || { usage >&2; exit 2; }
+else
+    [[ $# == 3 && "$2" =~ ^[1-9][0-9]*$ && "$3" == *.mp4 ]] || { usage >&2; exit 2; }
+fi
+[[ "$1" =~ ^(0x[0-9a-fA-F]{1,8}|[0-9]{1,10})$ ]] || fail 'Expected an X11 window ID.'
+: "${DISPLAY:?Select an accessible X11 display first}"
+
+window=$(LC_ALL=C xwininfo -id "$1") || fail 'Could not read the selected X11 window.'
+[[ "$window" == *'Map State: IsViewable'* && "$window" == *'Class: InputOutput'* ]] ||
+    fail 'The selected X11 window must be viewable and have drawable content.'
+[[ "$window" =~ Width:[[:blank:]]+([0-9]+) ]] || fail 'Could not read window width.'
+window_width=${BASH_REMATCH[1]}
+[[ "$window" =~ Height:[[:blank:]]+([0-9]+) ]] || fail 'Could not read window height.'
+window_height=${BASH_REMATCH[1]}
+
+if (( ${#viewport[@]} > 0 )); then
+    read -r width height x y <<< "${viewport[*]}"
+else
+    width=$window_width height=$window_height x=0 y=0
+fi
+(( x + width <= window_width && y + height <= window_height )) ||
+    fail "Viewport falls outside the ${window_width}x${window_height} window."
+
+# 18x32 is the smallest exact 9:16 frame with both dimensions even for yuv420p.
+if $portrait; then
+    units=$(( width / 18 < height / 32 ? width / 18 : height / 32 ))
+    x=$(( x + (width - 18 * units) / 2 ))
+    y=$(( y + (height - 32 * units) / 2 ))
+    width=$(( 18 * units ))
+    height=$(( 32 * units ))
+else
+    width=$(( width / 2 * 2 ))
+    height=$(( height / 2 * 2 ))
+fi
+(( width > 0 && height > 0 )) || fail 'Viewport is too small for the requested frame.'
+
+printf 'Window %s (%sx%s), capture %sx%s+%s+%s at 30 fps\n' \
+    "$1" "$window_width" "$window_height" "$width" "$height" "$x" "$y" >&2
+$check && exit 0
+
+exec ffmpeg -hide_banner -loglevel warning -stats -nostdin -n \
+    -f x11grab -window_id "$1" -grab_x "$x" -grab_y "$y" -video_size "${width}x${height}" \
+    -draw_mouse 0 -framerate 30 -i "$DISPLAY" -t "$2" \
+    "${encoder[@]}" -pix_fmt yuv420p \
+    -movflags "$movflags" "${fragment_options[@]}" "$3"

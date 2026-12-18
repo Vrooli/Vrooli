@@ -1,0 +1,862 @@
+{
+ "schema": "book-interiors/template/v1",
+ "type": "comic-graphic-novel",
+ "title": "Comic and graphic novel (western print)",
+ "audience": "teen and adult; children comics via the same frame with fewer panels",
+ "built": "2026-12-11",
+ "list": "11-book-type-templates",
+ "book_studio_reading_level": "none (no comic level today)",
+ "source_key": "NN/slug = list NN in lists/, item slug (or table slug) inside it",
+ "params": {
+  "trim, bleed, safe area": {
+   "page_ratio": {
+    "value": 0.66,
+    "range": [
+     0.65,
+     0.67
+    ],
+    "source": [
+     "03/page-ratio-table"
+    ],
+    "note": "US/6x9; tankobon and A4 0.69-0.71; Sunday 0.73"
+   },
+   "trim_in": {
+    "value": "6 x 9",
+    "range": [
+     "6 x 9",
+     "7 x 10",
+     "8.5 x 11"
+    ],
+    "source": [
+     "03/page-ratio-table",
+     "10/a4-comic-on-kdp"
+    ],
+    "note": "6 x 9 is ratio 0.667, inside the 0.65-0.67 US band; all three are on the KDP table (10/1-quick-reference-tables)"
+   },
+   "bleed_in": {
+    "value": 0.125,
+    "unit": "in on top, bottom, outside",
+    "source": [
+     "10/bleed-amount"
+    ]
+   },
+   "bleed_rule": {
+    "value": "all or nothing per page; a bleeding panel bleeds to the trim on its outside edges; never toward the fold",
+    "source": [
+     "03/bleed-all-or-nothing",
+     "03/fold-safe-art"
+    ]
+   },
+   "bleed_edge_budget": {
+    "value": {
+     "edges_per_page": [
+      1,
+      2
+     ],
+     "panels_max": 3
+    },
+    "source": [
+     "03/bleed-edge-budget"
+    ]
+   },
+   "live_area_for_text": {
+    "value": "inside the 0.5 in safety margin",
+    "source": [
+     "03/text-inside-live-area",
+     "10/interior-safety-margin"
+    ]
+   },
+   "fold_safe_art": {
+    "value": "no key art or text across the bind edge outside a designed double spread",
+    "source": [
+     "03/fold-safe-art",
+     "03/double-spread-uses"
+    ]
+   }
+  },
+  "pagination": {
+   "art_share_of_page_pct": {
+    "value": [
+     85,
+     97
+    ],
+    "source": [
+     "03/art-share-of-page"
+    ]
+   },
+   "printed_pages": {
+    "value": "multiples of 4 (pod) or 8 (offset)",
+    "source": [
+     "10/page-count-min-and-even"
+    ],
+    "note": "Book Studio layout.py already uses 4/8"
+   },
+   "speed_rule": {
+    "value": "wordless runs of 8 to 15 pages allowed in an action book",
+    "source": [
+     "03/wordless-runs"
+    ]
+   },
+   "text_on_black": {
+    "value": {
+     "frequency": "once per 20-30 pages",
+     "type": "white, no balloon in the loudest beats; balloons stay white elsewhere"
+    },
+    "source": [
+     "03/black-ground-mode-page",
+     "03/text-without-balloon-on-black"
+    ]
+   }
+  },
+  "grid and panels": {
+   "default_layout": {
+    "value": "three tiers of 1 to 4 panels",
+    "source": [
+     "03/three-tier-default",
+     "03/panels-per-page-table"
+    ],
+    "note": "modal layout in the corpus"
+   },
+   "panels_per_page": {
+    "value": {
+     "default": [
+      5,
+      7
+     ],
+     "range": [
+      4,
+      9
+     ],
+     "peak_pages": [
+      1,
+      3
+     ]
+    },
+    "source": [
+     "03/panels-per-page-table",
+     "03/overcrowding-check"
+    ],
+    "note": "hard cap 9 outside a teaching comic"
+   },
+   "gutter_pct_of_page_width": {
+    "value": {
+     "default": 2,
+     "range": [
+      1.5,
+      2.5
+     ],
+     "heavy_ink": [
+      2.5,
+      3.5
+     ]
+    },
+    "source": [
+     "03/gutter-and-frame-table"
+    ],
+    "note": "Persepolis 2.5-3.5"
+   },
+   "horizontal_gutter": {
+    "value": "thicker than vertical",
+    "source": [
+     "03/horizontal-gutter-thicker"
+    ]
+   },
+   "frame_pt": {
+    "value": {
+     "default": 0.5,
+     "range": [
+      0.3,
+      1
+     ]
+    },
+    "unit": "pt",
+    "source": [
+     "03/gutter-and-frame-table"
+    ]
+   },
+   "anchor_panel": {
+    "value": {
+     "per_page": 1,
+     "share_of_page_pct": [
+      40,
+      65
+     ]
+    },
+    "source": [
+     "03/one-anchor-panel-per-page"
+    ]
+   },
+   "size_equals_importance": {
+    "value": true,
+    "source": [
+     "03/size-equals-importance",
+     "03/panel-width-sets-speed"
+    ]
+   },
+   "splash_budget": {
+    "value": {
+     "default": "one per 12 to 15 pages",
+     "action": "one per 8 to 10"
+    },
+    "source": [
+     "03/splash-budget"
+    ]
+   },
+   "slanted_gutters": {
+    "value": {
+     "angle_deg": [
+      8,
+      20
+     ],
+     "max_per_page": 2
+    },
+    "source": [
+     "03/slanted-gutters-for-action"
+    ]
+   },
+   "break_budget": {
+    "value": {
+     "breaks_per_20_pages": 3,
+     "every_break_tied_to_a_beat_tag": true,
+     "figure_overlap_scott_pilgrim": "2-4 per 60 pages"
+    },
+    "source": [
+     "03/break-budget"
+    ]
+   },
+   "borderless_montage_tier": {
+    "value": "allowed, one per scene",
+    "source": [
+     "03/borderless-montage-tier"
+    ]
+   },
+   "double_spread": {
+    "value": "only for designed set pieces",
+    "source": [
+     "03/double-spread-uses"
+    ]
+   }
+  },
+  "text placement": {
+   "balloons_first": {
+    "value": "reserve the text zone before the art; balloons before panel sizes",
+    "source": [
+     "03/balloons-before-panel-sizes",
+     "04/reserve-the-text-zone-first",
+     "03/reserve-the-text-zone-first"
+    ]
+   },
+   "never_over_face": {
+    "value": true,
+    "source": [
+     "03/never-over-the-face",
+     "04/balloon-bbox-vs-face-check"
+    ]
+   },
+   "balloon_share_of_panel_pct": {
+    "value": "a number the template carries per tradition; start at Blame 15 % max, Gen 25-45 %",
+    "source": [
+     "03/balloon-share-of-panel",
+     "05/manga-balloon-count-and-area"
+    ],
+    "estimate": true
+   },
+   "reading_order": {
+    "value": "Z path per tier, left to right; staircase of balloons top-left to bottom-right",
+    "source": [
+     "03/z-path-per-tier",
+     "04/balloon-order-reads-top-left-to-bottom-right",
+     "04/balloon-staircase"
+    ]
+   },
+   "balloon_in_top_third": {
+    "value": true,
+    "source": [
+     "04/balloon-in-the-top-third"
+    ]
+   },
+   "no_wall_between_speakers": {
+    "value": true,
+    "source": [
+     "04/no-wall-between-speakers"
+    ]
+   },
+   "balloon_bridges_gutter": {
+    "value": "allowed to carry order across a gutter",
+    "source": [
+     "03/balloons-bridge-the-gutter"
+    ]
+   },
+   "caption": {
+    "value": "strip hung from the panel edge, or narration in open art, one of four caption types",
+    "source": [
+     "03/caption-strip-hung-from-the-panel",
+     "04/four-caption-types",
+     "03/narration-in-the-open-art"
+    ]
+   },
+   "caption_before_dialogue": {
+    "value": true,
+    "source": [
+     "03/caption-before-dialogue"
+    ]
+   },
+   "text_on_black_ground": {
+    "value": "once per 20 to 30 pages",
+    "source": [
+     "03/black-ground-mode-page",
+     "03/text-without-balloon-on-black"
+    ],
+    "estimate": true
+   }
+  },
+  "lettering": {
+   "balloon_fill_and_outline": {
+    "value": {
+     "fill": "white (88.6 % of 1,866 balloons)",
+     "no_stroke_pct": 98.9
+    },
+    "source": [
+     "04/pc-balloon-fill-and-outline"
+    ],
+    "note": "Pepper&Carrot; webcomic, print black outline is the traditional alternative"
+   },
+   "body_size_pct_of_page_width": {
+    "value": 1.83,
+    "source": [
+     "04/pc-body-size-45"
+    ],
+    "note": "45.33 px on 2480; 10.9 pt on A4"
+   },
+   "print_body_pt": {
+    "value": [
+     7,
+     8
+    ],
+    "source": [
+     "04/print-balloon-type-7-to-8-pt"
+    ],
+    "note": "on a 5.5-7 in trim, or 0.8-1.3 % of page height"
+   },
+   "size_tiers_x_body": {
+    "value": {
+     "whisper": "<0.85",
+     "body": [
+      0.85,
+      1.15
+     ],
+     "emphasis": [
+      1.15,
+      1.5
+     ],
+     "shout": [
+      1.5,
+      2
+     ],
+     "peak": ">=2"
+    },
+    "source": [
+     "04/pc-size-tiers"
+    ],
+    "note": "79 % of text is body tier"
+   },
+   "face": {
+    "value": "one hand-lettering face for dialogue, one size",
+    "source": [
+     "04/one-face-one-size-for-dialogue",
+     "04/hand-lettering-is-the-most-important-type-decision",
+     "04/lettering-face-class"
+    ]
+   },
+   "case": {
+    "value": "all caps for dialogue in US tradition; mixed case for lowercase-narration styles",
+    "source": [
+     "04/mixed-case-or-caps-per-tradition",
+     "04/lowercase-narration-by-character-style"
+    ]
+   },
+   "emphasis": {
+    "value": "bold italic in caps; one stress word per balloon",
+    "source": [
+     "04/emphasis-is-bold-italic-in-caps"
+    ]
+   },
+   "balloon_padding_em": {
+    "value": 1.0,
+    "source": [
+     "04/pc-balloon-padding"
+    ],
+    "note": "above and below; centred text 97 %"
+   },
+   "balloon_size_by_lines": {
+    "value": {
+     "1-4 lines": "width 12.7-21.2 % of page"
+    },
+    "source": [
+     "04/pc-balloon-size-by-line-count"
+    ]
+   },
+   "tail": {
+    "value": {
+     "aims_at": "mouth",
+     "ends_at_pct_of_way": [
+      50,
+      60
+     ],
+     "width": "about one letter"
+    },
+    "source": [
+     "04/tail-aims-at-the-mouth",
+     "04/tail-width-equals-one-letter"
+    ]
+   },
+   "text_per_page": {
+    "value": {
+     "median_words": 32,
+     "median_balloons": 6,
+     "pages_without_speech_pct": 16
+    },
+    "source": [
+     "04/pc-text-per-page"
+    ],
+    "note": "webcomic benchmark"
+   },
+   "words_per_page_print": {
+    "value": [
+     20,
+     60
+    ],
+    "source": [
+     "03/words-per-page-table"
+    ],
+    "note": "with silence; per beat"
+   },
+   "words_per_balloon": {
+    "value": "short; cut words before the balloon grows",
+    "source": [
+     "04/print-words-per-balloon",
+     "04/words-cut-before-balloon-grows"
+    ]
+   },
+   "sfx": {
+    "value": {
+     "tiers": 2,
+     "per_page_max": 4,
+     "calm_book_max": 2
+    },
+    "source": [
+     "04/sfx-two-tier-quiet-and-loud",
+     "04/pc-sfx-measured"
+    ],
+    "note": "SFX are art, on a separate layer"
+   },
+   "layer": {
+    "value": "lettering on a separate vector layer, after inks and before colour",
+    "source": [
+     "04/lettering-is-a-separate-layer",
+     "04/lettering-after-inks-before-colour"
+    ]
+   },
+   "typography_rules": {
+    "value": "crossbar I; three-period ellipsis; double hyphen; ?! order; numbers spelled out",
+    "source": [
+     "04/crossbar-i-rule",
+     "04/ellipsis-three-periods",
+     "04/double-dash-not-em-dash",
+     "04/question-exclamation-order",
+     "04/numbers-spelled-out"
+    ]
+   },
+   "voice_registry": {
+    "value": "voice tag to balloon class table, one per book",
+    "source": [
+     "04/voice-registry",
+     "04/balloon-library-as-data"
+    ]
+   }
+  },
+  "colour roles": {
+   "ground_per_beat": {
+    "value": "ground colour set per beat; colour per scene",
+    "source": [
+     "03/ground-set-per-beat",
+     "03/colour-per-scene"
+    ]
+   },
+   "colour_character_constant": {
+    "value": true,
+    "source": [
+     "03/colour-character-constant"
+    ]
+   },
+   "ink_only_value_ratio": {
+    "value": "mood is the black-to-white ratio per panel; neighbours contrast; at most one full-black panel with white lettering plus one gradient panel on a page (Alita)",
+    "source": [
+     "03/ink-only-value-ratio"
+    ]
+   },
+   "screentone": {
+    "value": "print-safe frequency; shadows are dots",
+    "source": [
+     "03/screentone-print-safe",
+     "05/tone-shadows-are-dots"
+    ]
+   }
+  },
+  "furniture": {
+   "folio": {
+    "value": "per the folio table; outside bottom, small",
+    "source": [
+     "03/folio-and-running-head-table"
+    ]
+   },
+   "chapter_opener": {
+    "value": "per the chapter-opener table: splash, title in the art, or bleed opener page type",
+    "source": [
+     "03/chapter-opener-table",
+     "03/bleed-opener-page-type",
+     "03/title-as-scene"
+    ]
+   },
+   "front_matter": {
+    "value": "in the book voice; title sequence as spreads",
+    "source": [
+     "03/title-sequence-as-spreads",
+     "03/front-matter-in-the-books-voice"
+    ]
+   },
+   "back_matter": {
+    "value": "prose back matter, bonus story in a different system",
+    "source": [
+     "03/prose-back-matter",
+     "03/bonus-story-different-system"
+    ]
+   },
+   "margin_jokes": {
+    "value": "optional doodles in the margins",
+    "source": [
+     "03/margin-jokes-and-doodles"
+    ]
+   },
+   "text_pages_interleaved": {
+    "value": "essay pages as designed object",
+    "source": [
+     "03/essay-pages-in-a-comic"
+    ]
+   }
+  }
+ },
+ "page_types": [
+  {
+   "id": "three-tier",
+   "role": "default page",
+   "share": "most pages",
+   "text": "Three tiers of 1-4 panels, one anchor panel.",
+   "source": [
+    "03/three-tier-default",
+    "03/one-anchor-panel-per-page"
+   ]
+  },
+  {
+   "id": "splash",
+   "role": "one full-page or full-bleed image",
+   "share": "one per 12-15 pages (action 8-10)",
+   "text": "Single panel page; text in the art.",
+   "source": [
+    "03/splash-budget"
+   ]
+  },
+  {
+   "id": "spread",
+   "role": "double-page spread",
+   "share": "rare, designed",
+   "text": "Used for set pieces; fold-safe.",
+   "source": [
+    "03/double-spread-uses"
+   ]
+  },
+  {
+   "id": "wordless-run",
+   "role": "silent sequence",
+   "share": "8-15 pages at a time",
+   "text": "No balloons, panel size and rhythm carry the beat.",
+   "source": [
+    "03/wordless-runs"
+   ]
+  },
+  {
+   "id": "black-ground",
+   "role": "text on black",
+   "share": "once per 20-30 pages",
+   "text": "Text without balloon on a black ground.",
+   "source": [
+    "03/black-ground-mode-page"
+   ],
+   "estimate": true
+  },
+  {
+   "id": "opener",
+   "role": "chapter opener",
+   "share": "one per chapter",
+   "text": "Splash, title in the art, or one to four colour pages.",
+   "source": [
+    "03/chapter-opener-table"
+   ]
+  },
+  {
+   "id": "essay",
+   "role": "text page",
+   "share": "rare",
+   "text": "Prose in the book voice.",
+   "source": [
+    "03/essay-pages-in-a-comic"
+   ]
+  }
+ ],
+ "sequence_rules": [
+  {
+   "id": "splash-spacing",
+   "rule": "Splash pages spaced at the budget; no two within the budget interval.",
+   "source": [
+    "03/splash-budget"
+   ]
+  },
+  {
+   "id": "turn",
+   "rule": "Setup on the left page, payoff after the turn; shrinking panels before a flip.",
+   "source": [
+    "03/hook-then-payoff-across-the-turn",
+    "03/shrink-then-flip"
+   ]
+  },
+  {
+   "id": "mirror",
+   "rule": "A page and its facing page are designed together unless the book uses independent pages.",
+   "source": [
+    "03/spread-pairs-designed-together",
+    "03/independent-pages-mode"
+   ]
+  },
+  {
+   "id": "shots",
+   "rule": "Mix shot sizes on every page; establishing first per scene.",
+   "source": [
+    "03/mix-shots-on-every-page",
+    "03/establishing-first-per-scene"
+   ]
+  },
+  {
+   "id": "talk-silence",
+   "rule": "Alternate talk and silence.",
+   "source": [
+    "03/alternate-talk-and-silence"
+   ]
+  },
+  {
+   "id": "intensity",
+   "rule": "Text-bearing pages form an intensity curve.",
+   "source": [
+    "04/text-bearing-pages-as-intensity-curve"
+   ]
+  }
+ ],
+ "weak_form_replaced": [
+  {
+   "weak": "Flowing prose with an inline or half-width figure and a caption below",
+   "instead": "panel pages with an anchor panel and balloons inside the art",
+   "source": [
+    "03/fake-page-failure-checklist"
+   ]
+  },
+  {
+   "weak": "One image per page at 13-30 % of the area",
+   "instead": "art 85-97 % of the page",
+   "source": [
+    "03/art-share-of-page"
+   ]
+  },
+  {
+   "weak": "Text set in the body face as paragraphs under the picture",
+   "instead": "lettering layer with balloons, captions and SFX",
+   "source": [
+    "04/lettering-is-a-separate-layer"
+   ]
+  },
+  {
+   "weak": "Every page the same footprint",
+   "instead": "splash, bleed, wordless run, black-ground page budgeted by frequency",
+   "source": [
+    "03/splash-budget"
+   ]
+  }
+ ],
+ "randomise": {
+  "note": "A generator may vary only the parameters below, within the stated range or choices, and must keep every invariant. Same seed, same book.",
+  "parameters": [
+   {
+    "name": "layout lattice",
+    "path": "grid and panels.default_layout",
+    "kind": "choice",
+    "choices": [
+     "three-tier",
+     "lattice-nine-cell",
+     "unequal-columns",
+     "borderless-vignette-on-white"
+    ],
+    "source": [
+     "03/three-tier-default",
+     "03/lattice-nine-cell",
+     "03/unequal-columns-carry-variety",
+     "03/borderless-vignette-on-white"
+    ],
+    "constraint": "one family per book plus event pages"
+   },
+   {
+    "name": "panels per page",
+    "path": "grid and panels.panels_per_page.default",
+    "kind": "range",
+    "range": [
+     5,
+     7
+    ],
+    "source": [
+     "03/panels-per-page-table"
+    ]
+   },
+   {
+    "name": "gutter",
+    "path": "grid and panels.gutter_pct_of_page_width.default",
+    "kind": "range",
+    "range": [
+     1.5,
+     2.5
+    ],
+    "source": [
+     "03/gutter-and-frame-table"
+    ]
+   },
+   {
+    "name": "frame weight",
+    "path": "grid and panels.frame_pt.default",
+    "kind": "range",
+    "range": [
+     0.3,
+     1
+    ],
+    "source": [
+     "03/gutter-and-frame-table"
+    ]
+   },
+   {
+    "name": "splash interval",
+    "path": "grid and panels.splash_budget",
+    "kind": "int",
+    "range": [
+     8,
+     15
+    ],
+    "source": [
+     "03/splash-budget"
+    ],
+    "constraint": "pages between splashes"
+   },
+   {
+    "name": "slant angle",
+    "path": "grid and panels.slanted_gutters.angle_deg",
+    "kind": "range",
+    "range": [
+     8,
+     20
+    ],
+    "source": [
+     "03/slanted-gutters-for-action"
+    ]
+   },
+   {
+    "name": "lettering size",
+    "path": "lettering.body_size_pct_of_page_width",
+    "kind": "range",
+    "range": [
+     1.6,
+     2.0
+    ],
+    "source": [
+     "04/pc-body-size-45",
+     "04/size-ladder-across-sources"
+    ],
+    "constraint": "print size never below 7 pt (10/min-7pt)"
+   },
+   {
+    "name": "balloon fill",
+    "path": "lettering.balloon_fill_and_outline",
+    "kind": "choice",
+    "choices": [
+     "white no stroke",
+     "white thin black outline",
+     "tinted per speaker"
+    ],
+    "source": [
+     "04/pc-balloon-fill-and-outline",
+     "04/balloon-consistency-kit"
+    ]
+   },
+   {
+    "name": "shapes",
+    "path": "grid and panels.panel_shape_vocabulary",
+    "kind": "choice",
+    "choices": [
+     "four-sided only",
+     "four-sided + diagonals"
+    ],
+    "source": [
+     "03/four-sided-default",
+     "03/panel-shape-follows-subject"
+    ]
+   }
+  ],
+  "invariants": [
+   {
+    "id": "no-face",
+    "rule": "balloon bounding boxes never overlap a face bounding box",
+    "source": [
+     "04/balloon-bbox-vs-face-check"
+    ]
+   },
+   {
+    "id": "anchor",
+    "rule": "one anchor panel per page",
+    "source": [
+     "03/one-anchor-panel-per-page"
+    ]
+   },
+   {
+    "id": "panel-cap",
+    "rule": "no page above 9 panels",
+    "source": [
+     "03/overcrowding-check"
+    ]
+   },
+   {
+    "id": "bleed-fold",
+    "rule": "no bleed toward the fold",
+    "source": [
+     "03/fold-safe-art"
+    ]
+   },
+   {
+    "id": "lettering-layer",
+    "rule": "lettering stays a separate layer",
+    "source": [
+     "04/lettering-is-a-separate-layer"
+    ]
+   }
+  ]
+ },
+ "counts": {
+  "params": 60,
+  "page_types": 7,
+  "sequence_rules": 6,
+  "randomised": 9,
+  "invariants": 5
+ }
+}

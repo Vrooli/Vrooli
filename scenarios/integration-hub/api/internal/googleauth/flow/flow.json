@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "integration_hub.google_oauth_attempt.lifecycle",
+  "domain": "integration_hub",
+  "description": "A Google OAuth attempt is claimed once by its owner before expiry; cleanup makes expired rows unclaimable and may be retried.",
+  "model": {"module": "GoogleOAuthAttemptLifecycle", "seed": "20261205", "maxSteps": 8, "traceCount": 16, "verify": {"invariants": ["TypeOK", "SingleClaim", "OwnerAndTimeGates", "CleanupRetrySafety", "IllegalTransitionsPreserveState"]}},
+  "states": [
+    {"id": "pending", "quint": "Pending", "initial": true},
+    {"id": "claimed", "quint": "Claimed"},
+    {"id": "expired", "quint": "Expired", "terminal": true}
+  ],
+  "events": [
+    {"id": "claim_owner_before_expiry", "quint": "ClaimOwnerBeforeExpiry"},
+    {"id": "claim_wrong_owner", "quint": "ClaimWrongOwner"},
+    {"id": "claim_after_expiry", "quint": "ClaimAfterExpiry"},
+    {"id": "cleanup_before_expiry", "quint": "CleanupBeforeExpiry"},
+    {"id": "cleanup_at_expiry", "quint": "CleanupAtExpiry"},
+    {"id": "cleanup_after_grace", "quint": "CleanupAfterGrace"}
+  ],
+  "transitionDefaults": {"invalid": {"to": "self", "wantError": true}, "terminal": {"to": "self", "wantError": true}},
+  "transitions": [
+    {"from": "pending", "event": "claim_owner_before_expiry", "to": "claimed"},
+    {"from": "pending", "event": "cleanup_at_expiry", "to": "expired", "wantError": false},
+    {"from": "pending", "event": "cleanup_after_grace", "to": "expired", "wantError": false},
+    {"from": "claimed", "event": "cleanup_after_grace", "to": "expired", "wantError": false},
+    {"from": "expired", "event": "cleanup_before_expiry", "to": "expired", "wantError": false},
+    {"from": "expired", "event": "cleanup_at_expiry", "to": "expired", "wantError": false},
+    {"from": "expired", "event": "cleanup_after_grace", "to": "expired", "wantError": false}
+  ],
+  "invariants": [
+    {"id": "type_ok", "quint": "TypeOK", "description": "Persisted attempt states and lifecycle events remain declared."},
+    {"id": "single_claim", "quint": "SingleClaim", "description": "Only a pending attempt can transition to claimed, and only once."},
+    {"id": "owner_and_time_gates", "quint": "OwnerAndTimeGates", "description": "Wrong-owner and post-expiry claims are rejected without changing state."},
+    {"id": "cleanup_retry_safety", "quint": "CleanupRetrySafety", "description": "Retrying cleanup of an expired marker does not make it claimable or change its lifecycle state."},
+    {"id": "illegal_transitions_preserve_state", "quint": "IllegalTransitionsPreserveState", "description": "Rejected operations preserve the persisted lifecycle state."}
+  ],
+  "traces": [
+    {"name": "owner_claims_once", "initial": "pending", "steps": [
+      {"event": "claim_owner_before_expiry", "want": "claimed", "wantError": false},
+      {"event": "claim_owner_before_expiry", "want": "claimed", "wantError": true}
+    ]},
+    {"name": "owner_and_time_gates", "initial": "pending", "steps": [
+      {"event": "claim_wrong_owner", "want": "pending", "wantError": true},
+      {"event": "claim_after_expiry", "want": "pending", "wantError": true},
+      {"event": "claim_owner_before_expiry", "want": "claimed", "wantError": false}
+    ]},
+    {"name": "retryable_cleanup", "initial": "pending", "steps": [
+      {"event": "cleanup_before_expiry", "want": "pending", "wantError": true},
+      {"event": "cleanup_at_expiry", "want": "expired", "wantError": false},
+      {"event": "cleanup_after_grace", "want": "expired", "wantError": false}
+    ]},
+    {"name": "claimed_grace", "initial": "pending", "steps": [
+      {"event": "claim_owner_before_expiry", "want": "claimed", "wantError": false},
+      {"event": "cleanup_at_expiry", "want": "claimed", "wantError": true},
+      {"event": "cleanup_after_grace", "want": "expired", "wantError": false}
+    ]}
+  ],
+  "runtime": {"go": {"package": "flow", "statusType": "Status", "eventType": "Event", "constantPrefix": "Attempt"}, "sideEffects": ["Verifier-vault deletion is performed after an expired marker is persisted.", "ForgetExpired deletes the row only after vault cleanup succeeds; both are outside this persisted-state topology."]},
+  "replay": {"transition": {"function": "TransitionAttempt", "stateType": "State", "statusField": "Status"}}
+}

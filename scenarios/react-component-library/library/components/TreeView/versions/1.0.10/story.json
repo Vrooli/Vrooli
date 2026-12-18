@@ -1,0 +1,400 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "defaultSelectedId": "app",
+        "items": [
+          {
+            "children": [
+              {
+                "id": "app",
+                "label": "App.tsx"
+              },
+              {
+                "id": "main",
+                "label": "main.tsx"
+              },
+              {
+                "children": [
+                  {
+                    "id": "util",
+                    "label": "util.ts"
+                  }
+                ],
+                "id": "lib",
+                "label": "lib"
+              }
+            ],
+            "defaultExpanded": true,
+            "id": "src",
+            "label": "src"
+          },
+          {
+            "id": "readme",
+            "label": "README.md"
+          },
+          {
+            "disabled": true,
+            "id": "locked",
+            "label": "secrets.env"
+          }
+        ],
+        "label": "Project files"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Project files",
+          "role": "tree"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.tree-view'] [role='treeitem']",
+          "value": "6"
+        },
+        {
+          "attribute": "aria-level",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.tree-view'] [role='treeitem'][aria-selected='true']",
+          "value": "2"
+        },
+        {
+          "kind": "text",
+          "value": "App.tsx"
+        }
+      ],
+      "id": "default",
+      "name": "Nested tree with a selection",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "label": "Plain nodes",
+        "nodes": [
+          "Inbox",
+          "Drafts",
+          "Sent"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.tree-view'] [role='treeitem']",
+          "value": "3"
+        },
+        {
+          "kind": "text",
+          "value": "Drafts"
+        }
+      ],
+      "id": "simple-nodes",
+      "name": "Plain string nodes",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "defaultExpandedIds": [
+          "lib"
+        ],
+        "items": [
+          {
+            "children": [
+              {
+                "id": "app",
+                "label": "App.tsx"
+              },
+              {
+                "id": "main",
+                "label": "main.tsx"
+              },
+              {
+                "children": [
+                  {
+                    "id": "util",
+                    "label": "util.ts"
+                  }
+                ],
+                "id": "lib",
+                "label": "lib"
+              }
+            ],
+            "defaultExpanded": true,
+            "id": "src",
+            "label": "src"
+          },
+          {
+            "id": "readme",
+            "label": "README.md"
+          },
+          {
+            "disabled": true,
+            "id": "locked",
+            "label": "secrets.env"
+          }
+        ],
+        "label": "Project files"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.tree-view'] [role='treeitem']",
+          "value": "7"
+        },
+        {
+          "kind": "text",
+          "value": "util.ts"
+        }
+      ],
+      "id": "expanded-ids",
+      "name": "Expanded by id",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "children": [
+              {
+                "id": "app",
+                "label": "App.tsx"
+              },
+              {
+                "id": "main",
+                "label": "main.tsx"
+              },
+              {
+                "children": [
+                  {
+                    "id": "util",
+                    "label": "util.ts"
+                  }
+                ],
+                "id": "lib",
+                "label": "lib"
+              }
+            ],
+            "defaultExpanded": true,
+            "id": "src",
+            "label": "src"
+          },
+          {
+            "id": "readme",
+            "label": "README.md"
+          },
+          {
+            "disabled": true,
+            "id": "locked",
+            "label": "secrets.env"
+          }
+        ],
+        "label": "Project files"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.tree-view'] [role='treeitem']",
+          "value": "3"
+        },
+        {
+          "attribute": "aria-expanded",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.tree-view'] [role='treeitem'][aria-expanded]",
+          "value": "false"
+        }
+      ],
+      "id": "collapsed",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Collapse src",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Collapsed after toggling",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "children": [
+              {
+                "id": "app",
+                "label": "App.tsx"
+              },
+              {
+                "id": "main",
+                "label": "main.tsx"
+              },
+              {
+                "children": [
+                  {
+                    "id": "util",
+                    "label": "util.ts"
+                  }
+                ],
+                "id": "lib",
+                "label": "lib"
+              }
+            ],
+            "defaultExpanded": true,
+            "id": "src",
+            "label": "src"
+          },
+          {
+            "id": "readme",
+            "label": "README.md"
+          },
+          {
+            "disabled": true,
+            "id": "locked",
+            "label": "secrets.env"
+          }
+        ],
+        "label": "Project files"
+      },
+      "expect": [
+        {
+          "attribute": "aria-disabled",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.tree-view'] [role='treeitem'][aria-disabled='true']",
+          "value": "true"
+        }
+      ],
+      "id": "disabled",
+      "name": "Disabled node",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "nodes": []
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "Nothing to display."
+        }
+      ],
+      "id": "empty",
+      "name": "Nothing to display",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "nodes": [
+          "README.md"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.tree-view'] [role='treeitem']",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "name": "One node",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "nodes": [
+          "file-1.ts",
+          "file-2.ts",
+          "file-3.ts",
+          "file-4.ts",
+          "file-5.ts",
+          "file-6.ts",
+          "file-7.ts",
+          "file-8.ts",
+          "file-9.ts",
+          "file-10.ts",
+          "file-11.ts",
+          "file-12.ts",
+          "file-13.ts",
+          "file-14.ts",
+          "file-15.ts",
+          "file-16.ts",
+          "file-17.ts",
+          "file-18.ts",
+          "file-19.ts",
+          "file-20.ts"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.tree-view'] [role='treeitem']",
+          "value": "20"
+        },
+        {
+          "kind": "text",
+          "value": "file-20.ts"
+        }
+      ],
+      "id": "many",
+      "name": "Many nodes",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "children": [
+              {
+                "id": "c",
+                "label": "A deliberately long tree node label that names every workspace, scenario and deployment target it contains and must wrap without clipping"
+              }
+            ],
+            "defaultExpanded": true,
+            "id": "long",
+            "label": "A deliberately long tree node label that names every workspace, scenario and deployment target it contains and must wrap without clipping"
+          }
+        ],
+        "label": "A deliberately long tree node label that names every workspace, scenario and deployment target it contains and must wrap without clipping"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "A deliberately long tree node label"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.tree-view']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long label wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "TreeView"
+}

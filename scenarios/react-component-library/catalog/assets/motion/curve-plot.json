@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/catalog-asset.schema.json",
+  "kind": "catalog-asset",
+  "schemaVersion": "1.0.0",
+  "api": { "variants": {}, "modes": [], "parts": [] },
+  "asset": {
+    "id": "motion.curve-plot",
+    "name": "CurvePlot",
+    "kind": "primitive",
+    "domain": "motion",
+    "description": "Plots a cubic-bezier easing curve and its animated progress point.",
+    "targets": ["react-vite"],
+    "slot": "ui-primitive",
+    "delivery": "adopted",
+    "target": { "priority": "P1", "maturity": "production-ready" }
+  },
+  "dependencies": {
+    "requires": [
+      { "asset": "foundations.tokens", "reason": "The curve and endpoints use semantic design roles for their stroke and contrast." }
+    ]
+  },
+  "requiredCapabilities": ["reduced-motion"],
+  "satisfies": ["motion-curve-visualization"],
+  "rationale": "A named easing curve is easier to compare when its normalized progress path and moving point are visible together."
+}

@@ -1,0 +1,75 @@
+package browseraccess
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestChromeOpen(t *testing.T) {
+	for _, tc := range []struct{ name, url, expected string }{
+		{"success", "https://example.org", ""},
+		{"offline", "https://example.org", "chrome_offline"},
+		{"redirect", "https://example.org", "HTTP 307"},
+		{"bad session", "https://example.org", "did not confirm"},
+		{"failed action", "https://example.org", "not confirmed"},
+		{"invalid", "file:///test", "absolute HTTP"},
+		{"userinfo", "https://user:secret@example.org", "absolute HTTP"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bas := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if tc.name != "success" && tc.name != "failed action" {
+					t.Error("unexpected BAS request")
+				}
+				var task map[string]string
+				if r.URL.Path != "/browser/sessions/s1/task" || r.Method != "POST" || r.Header.Get("X-Agent-Identity-Token") != "identity" || r.Header.Get("X-Vrooli-Browser-Grant-Receipt") != "grant" || json.NewDecoder(r.Body).Decode(&task) != nil || len(task) != 2 || task["operation"] != "navigate" || task["url"] != tc.url {
+					t.Error("invalid task")
+				}
+				if tc.name == "failed action" {
+					io.WriteString(w, `{"session_id":"s1","outcome":{"success":false}}`)
+					return
+				}
+				io.WriteString(w, `{"session_id":"s1","outcome":{"success":true},"extra":"grant"}`)
+			}))
+			defer bas.Close()
+			console := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				data, _ := io.ReadAll(r.Body)
+				if r.URL.Path != "/api/v1/browser/hosts/agent" || r.Method != "POST" || r.Header.Get("X-Agent-Identity-Token") != "identity" || r.Header.Get("X-Vrooli-Browser-Grant-Receipt") != "" || string(data) != "{}" {
+					t.Error("unexpected console request")
+				}
+				switch tc.name {
+				case "offline":
+					w.WriteHeader(409)
+					io.WriteString(w, `{"error":"chrome_offline","detail":"identity"}`)
+				case "redirect":
+					http.Redirect(w, r, bas.URL, 307)
+				case "bad session":
+					io.WriteString(w, `{"session_id":"..","mode":"user_attached"}`)
+				default:
+					io.WriteString(w, `{"session_id":"s1","mode":"user_attached","reused":true,"extra":"identity"}`)
+				}
+			}))
+			defer console.Close()
+			env := map[string]string{"VROOLI_AGENT_IDENTITY_TOKEN": "identity", "VROOLI_BROWSER_GRANT_RECEIPT": "grant", "BAS_BROWSER_API_URL": bas.URL}
+			var out strings.Builder
+			h := Handler(Config{Stdout: &out, Client: console.Client(), LookupEnv: func(k string) (string, bool) { v, ok := env[k]; return v, ok }, ResolveConsole: func(context.Context) (string, error) {
+				if tc.expected == "absolute HTTP" {
+					t.Fatal("discovery before URL validation")
+				}
+				return console.URL, nil
+			}})
+			err := h(context.Background(), []string{"open", "--backend", "chrome", "--start-url", tc.url})
+			if tc.expected != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.expected) || strings.Contains(err.Error(), "identity") || out.Len() != 0 {
+					t.Fatalf("unexpected result %v %s", err, out.String())
+				}
+			} else if err != nil || strings.TrimSpace(out.String()) != `{"session_id":"s1","mode":"user_attached","reused":true}` {
+				t.Fatalf("unexpected result %v %s", err, out.String())
+			}
+		})
+	}
+}

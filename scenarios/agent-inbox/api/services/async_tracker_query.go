@@ -26,6 +26,9 @@ func (s *AsyncTrackerService) CancelOperation(ctx context.Context, toolCallID st
 	}
 
 	cancel := op.AsyncBehavior.Cancellation
+	if s.toolExecutor == nil {
+		return fmt.Errorf("cannot cancel operation %s: tool executor is not configured", toolCallID)
+	}
 
 	// Build arguments for cancel tool
 	args := map[string]interface{}{

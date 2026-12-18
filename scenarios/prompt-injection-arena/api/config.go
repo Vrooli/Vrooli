@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+
+	"github.com/vrooli/api-core/database"
 )
 
 // Config holds validated environment configuration
@@ -19,7 +21,6 @@ type Config struct {
 	QdrantURL string
 
 	// Ollama configuration
-	OllamaURL string
 
 	// Server configuration
 	APIPort string
@@ -37,15 +38,6 @@ func getEnv(key, defaultValue string) string {
 		return value
 	}
 	return defaultValue
-}
-
-// getEnvRequired retrieves a required environment variable or returns an error
-func getEnvRequired(key string) (string, error) {
-	value := os.Getenv(key)
-	if value == "" {
-		return "", fmt.Errorf("required environment variable %s is not set", key)
-	}
-	return value, nil
 }
 
 // getEnvBool retrieves a boolean environment variable with validation
@@ -72,30 +64,6 @@ func getEnvBool(key string, defaultValue bool) bool {
 	return boolValue
 }
 
-// getEnvInt retrieves an integer environment variable with validation
-func getEnvInt(key string, defaultValue int) int {
-	value := os.Getenv(key)
-	if value == "" {
-		return defaultValue
-	}
-
-	intValue, err := strconv.Atoi(value)
-	if err != nil {
-		// Log warning about invalid value and return default
-		if logger != nil {
-			logger.Warn("Invalid integer environment variable", map[string]interface{}{
-				"key":          key,
-				"value":        value,
-				"default_used": defaultValue,
-				"error":        err.Error(),
-			})
-		}
-		return defaultValue
-	}
-
-	return intValue
-}
-
 // LoadConfig loads and validates all environment configuration
 func LoadConfig() (*Config, error) {
 	config := &Config{
@@ -108,7 +76,6 @@ func LoadConfig() (*Config, error) {
 
 		// Service defaults
 		QdrantURL: getEnv("QDRANT_URL", "http://localhost:6333"),
-		OllamaURL: getEnv("OLLAMA_URL", "http://localhost:11434"),
 
 		// Server defaults
 		APIPort: getEnv("API_PORT", "16018"),
@@ -133,7 +100,6 @@ func LoadConfig() (*Config, error) {
 			"postgres_port":     config.PostgresPort,
 			"postgres_db":       config.PostgresDB,
 			"qdrant_url":        config.QdrantURL,
-			"ollama_url":        config.OllamaURL,
 			"api_port":          config.APIPort,
 			"lifecycle_managed": config.LifecycleManaged,
 			"use_mock_testing":  config.UseMockTesting,
@@ -146,12 +112,20 @@ func LoadConfig() (*Config, error) {
 
 // GetDatabaseConnectionString returns the PostgreSQL connection string
 func (c *Config) GetDatabaseConnectionString() string {
-	return fmt.Sprintf(
-		"host=%s port=%s user=%s password=%s dbname=%s sslmode=disable",
-		c.PostgresHost,
-		c.PostgresPort,
-		c.PostgresUser,
-		c.PostgresPassword,
-		c.PostgresDB,
-	)
+	dsn, _ := database.ResolvePostgresDSN(func(key string) string {
+		switch key {
+		case "POSTGRES_HOST":
+			return c.PostgresHost
+		case "POSTGRES_PORT":
+			return c.PostgresPort
+		case "POSTGRES_USER":
+			return c.PostgresUser
+		case "POSTGRES_PASSWORD":
+			return c.PostgresPassword
+		case "POSTGRES_DB":
+			return c.PostgresDB
+		}
+		return ""
+	})
+	return dsn
 }

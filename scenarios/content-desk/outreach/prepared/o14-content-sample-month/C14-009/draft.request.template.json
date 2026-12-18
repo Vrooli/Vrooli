@@ -1,0 +1,12 @@
+{
+  "id": "outreach-o14-content-sample-month-c14-009-v1",
+  "accountId": "__BOUND_ACCOUNT_ID__",
+  "content": {
+    "sender": "__APPROVED_SENDING_ADDRESS__",
+    "to": [
+      "info@anjalipoweryoga.com"
+    ],
+    "subject": "A sample month of local content for Anjali Power Yoga",
+    "textBody": "Hi __VERIFY_PUBLIC_CONTACT_NAME__ — I wrote a sample month of content for a local studio: 12 short social posts, 4 customer emails and 5 seasonal ideas, edited so it sounds like a real neighbourhood business. I can send it over, and tailor one post to Anjali Power Yoga if you want to see the style. No charge, no catch. Would that be useful to look at?\n\n__APPROVED_FOOTER_SENDER_IDENTITY_AND_OPT_OUT__"
+  }
+}

@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
-import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
-import { Input } from "../ui/input";
-import { Select } from "../ui/select";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Drawer } from "../ui/drawer";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import type { ArchiveRequirementRecord } from "../../types";
 
 export type RequirementFormMode = "create" | "edit";
@@ -75,15 +75,14 @@ export function RequirementFormDialog({
   const displayError = error ?? submitError;
 
   return (
-    <Dialog isOpen={isOpen} onClose={onClose} maxWidth="max-w-xl" isLoading={isSubmitting}>
-      <h2 className="text-xl font-semibold text-slate-100">
-        {isEditMode ? "Edit Requirement" : "Create Requirement"}
-      </h2>
-      <p className="mt-1 text-sm text-slate-400">
-        {isEditMode ? "Update requirement details." : "Add a new requirement to this module."}
-      </p>
+    <Drawer
+      isOpen={isOpen}
+      onClose={onClose}
+      title={isEditMode ? "Edit Requirement" : "Create Requirement"}
+      description={isEditMode ? "Update requirement details." : "Add a new requirement to this module."}
+    >
 
-      <div className="mt-6 space-y-4">
+      <div className="space-y-4 p-4">
         <div>
           <label htmlFor="req-form-id" className="text-sm font-medium text-slate-300">ID</label>
           <Input
@@ -115,7 +114,7 @@ export function RequirementFormDialog({
             value={description}
             onChange={(e) => { setDescription(e.target.value); setError(null); }}
             placeholder="Describe the requirement..."
-            className="mt-2 w-full rounded-lg border border-white/10 bg-slate-800/50 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+            className="mt-2 w-full rounded-lg border border-white/10 bg-app-surface-muted/50 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
             rows={3}
             disabled={isSubmitting}
           />
@@ -127,14 +126,11 @@ export function RequirementFormDialog({
             <div className="mt-2">
               <Select
                 id="req-form-status"
+                options={STATUS_OPTIONS.map((value) => ({ value, label: value.replace(/_/g, " ") }))}
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
                 disabled={isSubmitting}
-              >
-                {STATUS_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>{opt.replace(/_/g, " ")}</option>
-                ))}
-              </Select>
+              />
             </div>
           </div>
 
@@ -170,7 +166,7 @@ export function RequirementFormDialog({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Additional notes..."
-            className="mt-2 w-full rounded-lg border border-white/10 bg-slate-800/50 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+            className="mt-2 w-full rounded-lg border border-white/10 bg-app-surface-muted/50 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
             rows={2}
             disabled={isSubmitting}
           />
@@ -184,11 +180,11 @@ export function RequirementFormDialog({
       </div>
 
       <div className="mt-6 flex justify-end gap-3">
-        <Button variant="outline" onClick={onClose} disabled={isSubmitting}>Cancel</Button>
+        <Button variant="ghost" data-swarm-outline="true" onClick={onClose} disabled={isSubmitting}>Cancel</Button>
         <Button onClick={handleSubmit} disabled={isSubmitting}>
           {isSubmitting ? "Saving..." : isEditMode ? "Save Changes" : "Create Requirement"}
         </Button>
       </div>
-    </Dialog>
+    </Drawer>
   );
 }

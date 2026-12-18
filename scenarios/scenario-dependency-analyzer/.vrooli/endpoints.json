@@ -198,6 +198,53 @@
         }
       },
       {
+        "path": "/api/v1/resources/inventory/search",
+        "method": "POST",
+        "description": "Search declaration-backed resource anatomy. Runtime checks run only when includeRuntimeStatus is true, use health-only status calls for at most three ranked resources, and preserve unavailable status as UNKNOWN.",
+        "request_schema": {
+          "type": "object",
+          "required": ["query"],
+          "properties": {
+            "query": { "type": "string" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 25 },
+            "includeRuntimeStatus": { "type": "boolean", "default": false }
+          }
+        },
+        "response_schema": {
+          "type": "object",
+          "properties": {
+            "query": { "type": "string" },
+            "results": { "type": "array" },
+            "scan": { "type": "object" },
+            "degradations": { "type": "array" }
+          }
+        }
+      },
+      {
+        "path": "/api/v1/dependencies/rationale/search",
+        "method": "POST",
+        "description": "Search declaration-backed reasons for cross-scenario dependency edges. The snippet identifies the best-matching authored field; matched evidence fields and terms remain separate, and manifest scan failures are explicit.",
+        "request_schema": {
+          "type": "object",
+          "required": ["query"],
+          "properties": {
+            "query": { "type": "string" },
+            "scenario": { "type": "string", "description": "Optional exact scenario slug scope" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 25 }
+          }
+        },
+        "response_schema": {
+          "type": "object",
+          "properties": {
+            "query": { "type": "string" },
+            "scenario": { "type": "string" },
+            "results": { "type": "array" },
+            "scan": { "type": "object" },
+            "degradations": { "type": "array" }
+          }
+        }
+      },
+      {
         "path": "/api/v1/dependencies/:name/impact",
         "method": "GET",
         "description": "Analyze the impact of removing a dependency",
@@ -247,7 +294,23 @@
           "type": "object",
           "properties": {
             "scenario": { "type": "string" },
-            "type": { "type": "string", "enum": ["resource", "deployment", "cost", "all"] }
+            "type": { "type": "string", "enum": ["dependency_reduction", "resource_swap", "all"] },
+            "apply": { "type": "boolean" }
+          }
+        }
+      },
+      {
+        "path": "/api/v1/optimize-scenarios",
+        "method": "POST",
+        "description": "Preview or apply removal recommendations for exact selected scenario dependencies; requires one target and a nonempty selection",
+        "request_body": {
+          "type": "object",
+          "required": ["scenario", "only_scenarios"],
+          "properties": {
+            "scenario": { "type": "string" },
+            "only_scenarios": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+            "type": { "type": "string" },
+            "apply": { "type": "boolean" }
           }
         }
       }

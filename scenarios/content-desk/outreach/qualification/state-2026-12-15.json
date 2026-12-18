@@ -1,0 +1,1215 @@
+{
+  "schema": "vrooli.outreach.qualification-summary/v1",
+  "generated_at": "2026-12-15T18:03:36Z",
+  "campaigns": {
+    "aquila-launch-partners": {
+      "required_gates": [
+        "public_business_page",
+        "reachability",
+        "channel_fit",
+        "manual_review"
+      ],
+      "counts": {
+        "qualified": 19,
+        "held": 0,
+        "failed": 1
+      },
+      "leads": [
+        {
+          "lead_id": "AQ-001",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-002",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-003",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-004",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-005",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-006",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-007",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-008",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-009",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-010",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-011",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-012",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-013",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-014",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-015",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-016",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-017",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-018",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-019",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "channel_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "AQ-020",
+          "status": "failed",
+          "qualified": false,
+          "passed": [
+            "public_business_page",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [
+            "reachability"
+          ],
+          "failed": [
+            "channel_fit"
+          ]
+        }
+      ]
+    },
+    "o14-content-sample-month": {
+      "required_gates": [
+        "public_business_page",
+        "reachability",
+        "geography",
+        "studio_fit",
+        "manual_review"
+      ],
+      "counts": {
+        "qualified": 8,
+        "held": 0,
+        "failed": 0
+      },
+      "leads": [
+        {
+          "lead_id": "C14-003",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "studio_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "C14-005",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "studio_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "C14-006",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "studio_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "C14-007",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "studio_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "C14-008",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "studio_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "C14-009",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "studio_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "C14-010",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "studio_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "C14-012",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "studio_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        }
+      ]
+    },
+    "o14-market-scan-buyers": {
+      "required_gates": [
+        "public_business_page",
+        "reachability",
+        "geography",
+        "agency_fit",
+        "manual_review"
+      ],
+      "counts": {
+        "qualified": 27,
+        "held": 0,
+        "failed": 0
+      },
+      "leads": [
+        {
+          "lead_id": "O14-001",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-002",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-003",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-004",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-005",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-006",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-007",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-008",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-009",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-010",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-011",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-012",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-013",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-014",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-015",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-016",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-017",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-018",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-019",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-020",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-021",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-022",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-024",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-025",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-026",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-027",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O14-028",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "geography",
+            "agency_fit",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        }
+      ]
+    },
+    "o2-medical-records-review": {
+      "required_gates": [
+        "public_business_page",
+        "reachability",
+        "practice_type",
+        "manual_review"
+      ],
+      "counts": {
+        "qualified": 6,
+        "held": 0,
+        "failed": 0
+      },
+      "leads": [
+        {
+          "lead_id": "O2-001",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "practice_type",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O2-002",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "practice_type",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O2-003",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "practice_type",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O2-004",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "practice_type",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O2-005",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "practice_type",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        },
+        {
+          "lead_id": "O2-006",
+          "status": "qualified",
+          "qualified": true,
+          "passed": [
+            "public_business_page",
+            "reachability",
+            "practice_type",
+            "manual_review"
+          ],
+          "missing": [],
+          "unknown": [],
+          "failed": []
+        }
+      ]
+    },
+    "scryr-fence-south-jersey": {
+      "required_gates": [
+        "fence_first",
+        "registration",
+        "service_area",
+        "reachability",
+        "real_business",
+        "exclusions"
+      ],
+      "counts": {
+        "qualified": 0,
+        "held": 14,
+        "failed": 0
+      },
+      "leads": [
+        {
+          "lead_id": "SJ-BUR-002",
+          "status": "held",
+          "qualified": false,
+          "passed": [
+            "fence_first",
+            "service_area",
+            "reachability",
+            "real_business"
+          ],
+          "missing": [],
+          "unknown": [
+            "registration",
+            "exclusions"
+          ],
+          "failed": []
+        },
+        {
+          "lead_id": "SJ-BUR-003",
+          "status": "held",
+          "qualified": false,
+          "passed": [
+            "fence_first",
+            "service_area",
+            "reachability",
+            "real_business"
+          ],
+          "missing": [],
+          "unknown": [
+            "registration",
+            "exclusions"
+          ],
+          "failed": []
+        },
+        {
+          "lead_id": "SJ-CAM-001",
+          "status": "held",
+          "qualified": false,
+          "passed": [
+            "fence_first",
+            "service_area",
+            "reachability",
+            "real_business"
+          ],
+          "missing": [],
+          "unknown": [
+            "registration",
+            "exclusions"
+          ],
+          "failed": []
+        },
+        {
+          "lead_id": "SJ-CAM-002",
+          "status": "held",
+          "qualified": false,
+          "passed": [
+            "fence_first",
+            "service_area",
+            "reachability",
+            "real_business"
+          ],
+          "missing": [],
+          "unknown": [
+            "registration",
+            "exclusions"
+          ],
+          "failed": []
+        },
+        {
+          "lead_id": "SJ-CAM-003",
+          "status": "held",
+          "qualified": false,
+          "passed": [
+            "fence_first",
+            "service_area",
+            "reachability",
+            "real_business"
+          ],
+          "missing": [],
+          "unknown": [
+            "registration",
+            "exclusions"
+          ],
+          "failed": []
+        },
+        {
+          "lead_id": "SJ-CAM-004",
+          "status": "held",
+          "qualified": false,
+          "passed": [
+            "fence_first",
+            "service_area",
+            "reachability",
+            "real_business"
+          ],
+          "missing": [],
+          "unknown": [
+            "registration",
+            "exclusions"
+          ],
+          "failed": []
+        },
+        {
+          "lead_id": "SJ-CAM-005",
+          "status": "held",
+          "qualified": false,
+          "passed": [
+            "fence_first",
+            "service_area",
+            "reachability",
+            "real_business"
+          ],
+          "missing": [],
+          "unknown": [
+            "registration",
+            "exclusions"
+          ],
+          "failed": []
+        },
+        {
+          "lead_id": "SJ-CAM-006",
+          "status": "held",
+          "qualified": false,
+          "passed": [
+            "fence_first",
+            "service_area",
+            "reachability",
+            "real_business"
+          ],
+          "missing": [],
+          "unknown": [
+            "registration",
+            "exclusions"
+          ],
+          "failed": []
+        },
+        {
+          "lead_id": "SJ-GLO-001",
+          "status": "held",
+          "qualified": false,
+          "passed": [
+            "fence_first",
+            "service_area",
+            "reachability",
+            "real_business"
+          ],
+          "missing": [],
+          "unknown": [
+            "registration",
+            "exclusions"
+          ],
+          "failed": []
+        },
+        {
+          "lead_id": "SJ-GLO-002",
+          "status": "held",
+          "qualified": false,
+          "passed": [
+            "fence_first",
+            "service_area",
+            "reachability",
+            "real_business"
+          ],
+          "missing": [],
+          "unknown": [
+            "registration",
+            "exclusions"
+          ],
+          "failed": []
+        },
+        {
+          "lead_id": "SJ-GLO-003",
+          "status": "held",
+          "qualified": false,
+          "passed": [
+            "fence_first",
+            "service_area",
+            "reachability",
+            "real_business"
+          ],
+          "missing": [],
+          "unknown": [
+            "registration",
+            "exclusions"
+          ],
+          "failed": []
+        },
+        {
+          "lead_id": "SJ-GLO-004",
+          "status": "held",
+          "qualified": false,
+          "passed": [
+            "fence_first",
+            "service_area",
+            "reachability",
+            "real_business"
+          ],
+          "missing": [],
+          "unknown": [
+            "registration",
+            "exclusions"
+          ],
+          "failed": []
+        },
+        {
+          "lead_id": "SJ-GLO-005",
+          "status": "held",
+          "qualified": false,
+          "passed": [
+            "fence_first",
+            "service_area",
+            "real_business"
+          ],
+          "missing": [],
+          "unknown": [
+            "registration",
+            "reachability",
+            "exclusions"
+          ],
+          "failed": []
+        },
+        {
+          "lead_id": "SJ-GLO-006",
+          "status": "held",
+          "qualified": false,
+          "passed": [
+            "fence_first",
+            "service_area",
+            "reachability",
+            "real_business"
+          ],
+          "missing": [],
+          "unknown": [
+            "registration",
+            "exclusions"
+          ],
+          "failed": []
+        }
+      ]
+    }
+  },
+  "external_effects": "none"
+}

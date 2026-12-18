@@ -1,0 +1,23 @@
+{
+  "label": "turbo",
+  "url": "https://turbo-gateway.com/ar-io/resolver/ardrive",
+  "method": "GET",
+  "started_at_utc": "2026-10-28T15:02:22.594758+00:00",
+  "timeout_seconds": 20,
+  "redirects": 0,
+  "retries": 0,
+  "authorization": "none",
+  "http_status": 200,
+  "response_headers": {
+    "server": "nginx",
+    "date": "Wed, 28 Oct 2026 15:02:23 GMT",
+    "content-type": "application/json; charset=utf-8",
+    "content-length": "176",
+    "etag": "W/\"b0-dCA0lTOKbG6WdT829VjIgvESaIY\"",
+    "cache-control": "public, max-age=30"
+  },
+  "response_bytes": 176,
+  "response_sha256": "2c536debb97f5809267d3f4f3afb45dfd1d7e24b8335be0d693efee5e1d33f7a",
+  "body_path": "turbo.response.body",
+  "finished_at_utc": "2026-10-28T15:02:23.068738+00:00"
+}

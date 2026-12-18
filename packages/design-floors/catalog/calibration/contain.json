@@ -1,0 +1,19 @@
+{
+  "rule": "contain",
+  "broken": {
+    "input": {
+      "measurement": {
+        "overflowPixels": 2
+      }
+    },
+    "expected": "fail"
+  },
+  "clean": {
+    "input": {
+      "measurement": {
+        "overflowPixels": 0
+      }
+    },
+    "expected": "pass"
+  }
+}

@@ -12,7 +12,7 @@ import {
   HardDrive,
 } from "lucide-react";
 import { BottomSheet, BottomSheetAction } from "../ui/bottom-sheet";
-import { Badge } from "../ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { SELECTORS } from "../../consts/selectors";
 import type { HealthResponse, SandboxStats } from "../../lib/api";
 import { formatBytes } from "../../lib/api";
@@ -131,14 +131,14 @@ export function MobileHeader({
           <span className="flex items-center gap-1.5">
             <Server className="h-3.5 w-3.5" />
             Driver: {" "}
-            <Badge variant={driverAvailable ? "success" : "error"} className="text-[10px] px-1.5 py-0">
+            <Badge tone={driverAvailable ? "success" : "danger"} className="text-[10px] px-1.5 py-0">
               {driverAvailable ? "OK" : "N/A"}
             </Badge>
           </span>
           <span className="flex items-center gap-1.5">
             <Database className="h-3.5 w-3.5" />
             DB: {" "}
-            <Badge variant={dbConnected ? "success" : "error"} className="text-[10px] px-1.5 py-0">
+            <Badge tone={dbConnected ? "success" : "danger"} className="text-[10px] px-1.5 py-0">
               {dbConnected ? "OK" : "N/A"}
             </Badge>
           </span>

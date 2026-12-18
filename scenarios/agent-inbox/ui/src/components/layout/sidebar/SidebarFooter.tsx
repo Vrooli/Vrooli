@@ -1,6 +1,6 @@
 import { Settings, Keyboard } from "lucide-react";
-import { Tooltip } from "../../ui/tooltip";
-import { Badge } from "../../ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import type { Label } from "./types";
 
 interface SidebarFooterProps {
@@ -50,7 +50,7 @@ export function SidebarFooter({
       {/* Footer */}
       <div className="p-3 border-t border-white/10 shrink-0">
         <div className="hidden lg:flex items-center justify-center gap-1">
-          <Tooltip content="Manage labels">
+          <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
             <button
               onClick={onManageLabels}
               className="p-2 rounded-lg text-slate-500 hover:text-white hover:bg-white/10 transition-colors"
@@ -60,8 +60,8 @@ export function SidebarFooter({
                 {labels.length}
               </Badge>
             </button>
-          </Tooltip>
-          <Tooltip content="Keyboard shortcuts (?)">
+          </TooltipTrigger><TooltipContent>Manage labels</TooltipContent></Tooltip>
+          <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
             <button
               onClick={onShowKeyboardShortcuts}
               className="p-2 rounded-lg text-slate-500 hover:text-white hover:bg-white/10 transition-colors"
@@ -70,8 +70,8 @@ export function SidebarFooter({
             >
               <Keyboard className="h-4 w-4" />
             </button>
-          </Tooltip>
-          <Tooltip content="Settings">
+          </TooltipTrigger><TooltipContent>Keyboard shortcuts (?)</TooltipContent></Tooltip>
+          <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
             <button
               onClick={onOpenSettings}
               className="p-2 rounded-lg text-slate-500 hover:text-white hover:bg-white/10 transition-colors"
@@ -80,7 +80,7 @@ export function SidebarFooter({
             >
               <Settings className="h-4 w-4" />
             </button>
-          </Tooltip>
+          </TooltipTrigger><TooltipContent>Settings</TooltipContent></Tooltip>
         </div>
         <p className="text-[11px] text-slate-500 text-center lg:hidden">
           Use the top-right menu for labels, shortcuts, and settings.

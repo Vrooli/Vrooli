@@ -13,6 +13,8 @@ This document tracks known issues, limitations, and areas for improvement in the
 - Authentication middleware is implemented but API key validation logic needs completion
 - No user authentication flow for tenant users
 
+**Verification update (2026-11-24)**: API key validation now also checks the schema's `api_keys` table using a lowercase hexadecimal SHA-256 digest, rejects inactive/expired keys and inactive tenants, and updates `last_used_at` after successful validation. Legacy `tenants.api_key` validation remains supported. Owner tests cover the managed-key success and unknown-key paths. This does not add managed-key issuance/rotation or tenant-user authentication, and no live database tenant flow was exercised; keep the broader finding open.
+
 **Workaround**: Basic chatbot functionality works without authentication
 **Next Steps**:
 1. Implement API key generation and validation
@@ -98,6 +100,8 @@ This document tracks known issues, limitations, and areas for improvement in the
 - Tenant API keys generated but not hashed
 - No key rotation mechanism
 - No rate limiting per API key
+
+Managed keys in `api_keys` are now accepted as SHA-256 digests, but the existing tenant creation path still uses the legacy plaintext `tenants.api_key` column. Issuance, rotation, and migration of existing tenant keys remain unresolved.
 
 **Recommendations**:
 1. Hash API keys before storage

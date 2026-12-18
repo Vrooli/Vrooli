@@ -1,0 +1,13 @@
+{
+  "id": "educational-video",
+  "title": "Educational video",
+  "description": "Educational video narration, explainer, lesson or documentary script for a specific audience and duration.",
+  "instructions": "Teach one clear question to the specified audience. Begin with a concrete reason to care, then build the explanation in steps the viewer can follow. Define unfamiliar terms, use a worked example when the evidence supports one, and distinguish illustrative examples from real events. Make the conclusion answer the opening question. Use supplied sources for factual claims and preserve their scope, dates, uncertainty and disagreements; correct an unsupported premise instead of treating it as established. Never invent a discovery, proof, quotation, result or source. Write natural spoken narration that makes sense aloud. Follow the requested duration and leave room for the viewer to absorb important ideas. Keep production directions and source notes separate from spoken words when requested; identify footage or demonstrations still needed rather than claiming they exist.",
+  "skills": ["prose-studio", "writing-standards"],
+  "examples": [
+    "Write a 15-minute video explaining the current status of the Riemann hypothesis to high school students, using the supplied sources.",
+    "Explain why leaves change color in a 30-second script for a 10-year-old; put source credits in a separate production note."
+  ],
+  "sources": ["https://www.nngroup.com/articles/writing-domain-experts/"],
+  "wordsPerMinute": 140
+}

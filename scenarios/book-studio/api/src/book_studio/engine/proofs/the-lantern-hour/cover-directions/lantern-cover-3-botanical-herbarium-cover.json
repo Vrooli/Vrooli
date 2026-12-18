@@ -1,0 +1,141 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "The Lantern Hour",
+  "subject": "a small brass lantern beside a sprig of dried leaves and an open blank notebook on a pale wooden table",
+  "style_id": "botanical-herbarium-cover",
+  "style_name": "Botanical Herbarium Cover",
+  "summary": "Antique botanical plate / pressed specimens with fine engraved linework and restrained washes.",
+  "medium": "raster",
+  "aesthetic_refs": [
+    "poster-looks-tested-recipes#botanical",
+    "mood-print-looks#mood-print-looks-botanical-general",
+    "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+  ],
+  "form": {
+    "palette": {
+      "option": "dark-herbarium",
+      "prompt": "deep forest green and antique gold on aged cream",
+      "source": "random"
+    },
+    "composition": {
+      "option": "specimen-arc",
+      "prompt": "a delicate arc of three related specimens around the quiet calm open area",
+      "source": "random"
+    },
+    "surface": {
+      "option": "letterpress",
+      "prompt": "gentle letterpress ink bite and organic print texture",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "composition": "random",
+    "surface": "random"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a small brass lantern beside a sprig of dried leaves and an open blank notebook on a pale wooden table. Antique botanical plate and pressed-herbarium composition, fine engraved contour linework with restrained transparent watercolor washes, warm cream paper grain, specimen-like precision and quiet asymmetry. deep forest green and antique gold on aged cream a delicate arc of three related specimens around the quiet calm open area gentle letterpress ink bite and organic print texture Leave a clean low-detail calm open area and one clear focal specimen; no typography or symbols resembling letters. Reserve a calm, uncluttered calm area (25-35% of the artwork) with strong local contrast; keep the focal specimen away from the trim and calm open area; design for legibility at 100 px tall. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "modern clipart, plastic 3d render, neon colour, photographic stock, busy all-over pattern, dense small detail behind title area, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_cover",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-cover",
+      "--prompt",
+      "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a small brass lantern beside a sprig of dried leaves and an open blank notebook on a pale wooden table. Antique botanical plate and pressed-herbarium composition, fine engraved contour linework with restrained transparent watercolor washes, warm cream paper grain, specimen-like precision and quiet asymmetry. deep forest green and antique gold on aged cream a delicate arc of three related specimens around the quiet calm open area gentle letterpress ink bite and organic print texture Leave a clean low-detail calm open area and one clear focal specimen; no typography or symbols resembling letters. Reserve a calm, uncluttered calm area (25-35% of the artwork) with strong local contrast; keep the focal specimen away from the trim and calm open area; design for legibility at 100 px tall. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+      "--negative",
+      "modern clipart, plastic 3d render, neon colour, photographic stock, busy all-over pattern, dense small detail behind title area, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+      "--width",
+      "992",
+      "--height",
+      "1536",
+      "--seed",
+      "1817969041",
+      "--width-in",
+      "5.5",
+      "--height-in",
+      "8.5",
+      "--wait",
+      "--out",
+      "out/botanical-herbarium-cover-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-cover --prompt \"Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a small brass lantern beside a sprig of dried leaves and an open blank notebook on a pale wooden table. Antique botanical plate and pressed-herbarium composition, fine engraved contour linework with restrained transparent watercolor washes, warm cream paper grain, specimen-like precision and quiet asymmetry. deep forest green and antique gold on aged cream a delicate arc of three related specimens around the quiet calm open area gentle letterpress ink bite and organic print texture Leave a clean low-detail calm open area and one clear focal specimen; no typography or symbols resembling letters. Reserve a calm, uncluttered calm area (25-35% of the artwork) with strong local contrast; keep the focal specimen away from the trim and calm open area; design for legibility at 100 px tall. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.\" --negative \"modern clipart, plastic 3d render, neon colour, photographic stock, busy all-over pattern, dense small detail behind title area, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography\" --width 992 --height 1536 --seed 1817969041 --width-in 5.5 --height-in 8.5 --wait --out out/botanical-herbarium-cover-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 992,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 5.5,
+      "height": 8.5
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "8fd02b0ebd91ce7bfcfb8e3cf691cf0a9384d7dd184277c84de57d387624cd43",
+    "negative_sha256": "65bf069b60b6b2be61807521313b1404b3496c9fe3c65e07152bd47e91c9963e",
+    "seed": 1817969041,
+    "aesthetic_refs": [
+      "poster-looks-tested-recipes#botanical",
+      "mood-print-looks#mood-print-looks-botanical-general",
+      "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "title-contrast-on-art",
+    "no-lettering-in-art",
+    "single-focal-point"
+  ],
+  "evidence": [
+    "design-intelligence L12 poster-looks-tested-recipes#botanical",
+    "book-interiors 01/cover-title-is-art",
+    "design-intelligence L14 cover calm-zone/thumbnail"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately.",
+  "book_type": "prompt-journal",
+  "job_name": "jcover3"
+}

@@ -1,0 +1,50 @@
+{
+  "family_id": "bk1-margin-ledger-v1",
+  "book_id": "BK1",
+  "composition": "margin-ledger",
+  "palette": {
+    "paper": "#E9EEE8",
+    "ink": "#242C2A",
+    "accent": "#B84B31",
+    "rule": "#99A79B"
+  },
+  "type_pairing": {
+    "display": "Arial, sans-serif",
+    "text": "Arial, sans-serif"
+  },
+  "grid": {
+    "viewBox": "0 0 600 900",
+    "safeInset": 54,
+    "titleBand": [
+      50,
+      116,
+      182,
+      390
+    ],
+    "artSlot": [
+      255,
+      440,
+      325,
+      430
+    ],
+    "artScale": 1.0,
+    "displaySize": 42,
+    "titleAlign": "left",
+    "subtitleBand": [
+      50,
+      530,
+      182,
+      150
+    ],
+    "labelBand": [
+      50,
+      700,
+      182,
+      30
+    ]
+  },
+  "art_asset": "assets/covers/nb7/BK1/bk1-margin-ledger-v1.svg",
+  "source_family": "families/BK1/margin-ledger/family.json",
+  "art_sha256": "9a489814de16cea7cdc0c89bec1f31f6cb52b0d099fb46aa726f3e6cad860a2c",
+  "rights": "Original vector geometry authored for this family; no external assets."
+}

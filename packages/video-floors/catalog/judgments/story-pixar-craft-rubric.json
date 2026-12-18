@@ -1,0 +1,11 @@
+{
+  "id": "story-pixar-craft-rubric",
+  "title": "Story craft rubric",
+  "domain": "judgment",
+  "prompt": "For each beat, ask what changed, whether the viewer could predict it from the setup, and whether the ending pays off the opening promise.",
+  "evidenceGrade": "judgment",
+  "source": "video-story-and-formats/lists/04-story-structure.md#story-pixar-craft-rubric",
+  "relatedRules": [
+    "script-declared-joins"
+  ]
+}

@@ -1,7 +1,9 @@
+// DOC: docs/concepts/ARCHITECTURE.md#ui-dashboard
+// DOC: docs/internal/COHERENCE-NOTES.md
 import { HashRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Layout } from "./components/Layout";
-import { ErrorBoundary } from "./components/ErrorBoundary";
+import { ErrorBoundary } from "./components/AppErrorBoundary";
 import { StreamPage } from "./pages/StreamPage";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { EventLogPage } from "./pages/EventLogPage";

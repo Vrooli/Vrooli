@@ -1,0 +1,252 @@
+{
+  "schema_version": 1,
+  "owner": "packages/asset-generation/routes.json",
+  "note": "One declarative answer to 'how should this asset be generated, and why?' Defaults are justified here; skills and CLIs read this rather than restating it.",
+  "routes": [
+    {
+      "id": "image-tools-ai",
+      "name": "Image Tools (local AI image generation)",
+      "produces": ["raster image", "cover art", "interior illustration"],
+      "owner": "scenarios/image-tools",
+      "default_priority": 10,
+      "agent_min_tier": "any",
+      "default_when": "Use for painterly, photographic, gouache, collage, textured or character illustrations when image-tools is running and a text_to_image model is installed. The default AI path for lower-powered agents.",
+      "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+      "requires": {
+        "scenario": "image-tools",
+        "verify_command": "image-tools models select text_to_image --json",
+        "ops": ["text_to_image"],
+        "models": "selected_or_installed_best_fit"
+      },
+      "model_policy": {
+        "operation": "text_to_image",
+        "selection": "installed_best_fit",
+        "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+        "reference_defaults": [
+          {"when": "16GB NVIDIA GPU + installed quality tier", "expected": "flux-2-klein-4b", "why": "Apache-2.0, installed, recommended verdict, 4-step generation"},
+          {"when": "no GPU / CPU fallback", "expected": "sd-1.5", "why": "CPU-capable seeded default"}
+        ],
+        "verify_command": "image-tools models select text_to_image --json"
+      },
+      "fallback_route": "programmatic-vector",
+      "fallback_when": "image-tools unavailable, no model installed, or the style is geometric/typographic/diagrammatic and code can render it deterministically",
+      "provenance": ["prompt", "negative_prompt", "model", "seed", "width_px", "height_px", "recipe_id", "output_sha256"],
+      "quality_gates": ["thumbnail/phone legibility for covers", "no lettering in generated art", "300 dpi placed-size print_prep", "quiet-zone contrast on final art"],
+      "invocation": {
+        "cover_command": "image-tools ai book-art-cover --prompt {prompt} --negative {negative} --width {width_px} --height {height_px} --seed {seed} --width-in {width_in} --height-in {height_in} --wait --out {out}",
+        "illustration_command": "image-tools ai book-art-illustration --prompt {prompt} --negative {negative} --width {width_px} --height {height_px} --seed {seed} --width-in {width_in} --height-in {height_in} --wait --out {out}",
+        "max_reference_edge_px": 1536
+      }
+    },
+    {
+      "id": "programmatic-vector",
+      "name": "Programmatic vector / code-rendered art",
+      "produces": ["SVG", "vector-like raster via Chrome screenshot", "geometric cover art", "ornaments", "maps", "diagrams"],
+      "owner": "scenarios/graphics-studio · scenarios/book-studio · capable coding agent",
+      "default_priority": 20,
+      "agent_min_tier": "capable",
+      "default_when": "Use for typographic/geometric covers, ornaments/printer flourishes, maps, charts, schematics, patterns and styles whose forms are better constructed deterministically. Also the fallback when image-tools has no model.",
+      "why": "Deterministic, sharp at any size, cheap, editable from source; requires a capable coding agent or graphics-studio's procedural surfaces; Chrome/SVG or graphics-studio supplies the raster/PDF.",
+      "requires": {
+        "tools": ["node/python", "google-chrome or graphics-studio"],
+        "verify_command": "which google-chrome",
+        "ops": ["image-tools ops rasterize", "image-tools ops print_prep", "graphics-studio surfaces list"]
+      },
+      "model_policy": null,
+      "fallback_route": "image-tools-ai",
+      "fallback_when": "The design needs organic painterly/photographic detail or the task needs an expressive character illustration",
+      "provenance": ["source_file", "generator_version", "output_sha256", "render_size_px"],
+      "quality_gates": ["vector bounds inside trim/bleed", "live type remains separate", "no lettering baked into art unless it is the designed display object"],
+      "invocation": {
+        "render_command": "google-chrome --headless --no-sandbox --screenshot=<out.png> --window-size=<w>,<h> file://<source.html-or-svg>",
+        "postprocess": "image-tools ops print_prep <in.png> --out <print.png>"
+      }
+    },
+    {
+      "id": "live-type-composition",
+      "name": "Live type composition (cover wrap / book page)",
+      "produces": ["cover front/back/spine with live type", "book interior pages with live type"],
+      "owner": "scenarios/book-studio",
+      "default_priority": 1,
+      "agent_min_tier": "any",
+      "default_when": "Always for any visible title, author, subtitle, body text or caption. Art generation never renders lettering.",
+      "why": "Editable, spell-checked metadata, licensed embedded fonts, measure/contrast/geometry checks, reproducible print PDF/EPUB.",
+      "requires": {
+        "tools": ["book-studio cover composer", "book-studio template_book", "packages/design-fonts"],
+        "verify_command": "node packages/book-interiors/bin/rules.mjs templates list"
+      },
+      "model_policy": null,
+      "fallback_route": null,
+      "fallback_when": null,
+      "provenance": ["title_author_metadata", "font_ids_and_sha256", "layout_recipe", "interior_page_count", "output_sha256"],
+      "quality_gates": ["title live and selectable", "embedded requested fonts", "thumbnail legibility", "spine threshold", "barcode clear space"],
+      "invocation": {
+        "cover_command": "cd scenarios/book-studio && PYTHONPATH=api/src/book_studio/engine python3 -m cover_composer <spec.json> --output <wrap.pdf>",
+        "cover_spec_helper": "node packages/asset-generation/bin/generation.mjs compose --role cover ... --json"
+      }
+    },
+    {
+      "id": "interactive-web-book",
+      "name": "Interactive / web-first book",
+      "produces": ["self-contained interactive HTML lesson or reader", "staged pages with in-page feedback", "accessible inline SVG figures and interactive figures", "print-styled HTML"],
+      "owner": "scenarios/book-studio · calling agent",
+      "default_priority": 15,
+      "agent_min_tier": "capable",
+      "default_when": "Use when an educational or instructional book benefits from reader choices, writing practice, revealable worked keys or an interactive figure, or when a web-native edition should exist alongside print. Start web-first from structured lesson JSON and derive the print PDF from the same document.",
+      "why": "The reader gets immediate bounded feedback, writing practice and a directly linked answer key on a phone with no server, account or remote dependency; the same source and print CSS produce a clean printable edition. Structured JSON plus a shared style keeps the work reproducible by lower-powered agents instead of one-off HTML.",
+      "requires": {
+        "tools": ["python3", "playwright/chromium", "book-studio interactive_book"],
+        "verify_command": "python3 -c \"from playwright.sync_api import sync_playwright; print('playwright ready')\"",
+        "ops": ["interactive_book render", "interactive_book audit"]
+      },
+      "model_policy": null,
+      "fallback_route": "live-type-composition",
+      "fallback_when": "No browser runtime is available for browser checks/print PDF; render the HTML from the same lesson/style data and keep PDF generation explicitly pending",
+      "provenance": ["lesson_schema", "lesson_sha256", "style_id", "template_id", "viewports", "browser_checks", "html_sha256", "pdf_sha256", "epub_sha256"],
+      "quality_gates": ["self-contained offline HTML with no remote assets", "no eval/new Function or inline handlers (Web Console HTML preview compatible)", "direct exercise-to-answer links and return links", "choice feedback in a live status region", "writing space in print lines", "no horizontal overflow at 320/390/430/1024 px", "print PDF trim size and page count verified"],
+      "invocation": {
+        "generate_command": "cd scenarios/book-studio && PYTHONPATH=api/src python3 -m book_studio.interactive_builder <config.json>",
+        "engine_entry": "python3 -m book_studio.engine.interactive_book --config <config.json>"
+      }
+    },
+    {
+      "id": "browser-print-pdf",
+      "name": "Browser print companion (HTML + print CSS to PDF)",
+      "produces": ["clean print PDF derived from the interactive HTML", "page-rendered proof sheet"],
+      "owner": "scenarios/book-studio",
+      "default_priority": 3,
+      "agent_min_tier": "any",
+      "default_when": "Always for an interactive/web-first book that needs a print or paperback companion. Chromium prints the same document using its print CSS so online answer keys, phone controls and writing space diverge correctly.",
+      "why": "One source and one style produce both reading modes; print CSS hides controls, reveals paper answer keys and rules writing lines, and the resulting PDF can be checked for trim and pagination without a second authoring pass.",
+      "requires": {
+        "tools": ["playwright/chromium", "pypdf", "pdftoppm"],
+        "verify_command": "python3 -c \"import pypdf; from playwright.sync_api import sync_playwright; print('print ready')\""
+      },
+      "model_policy": null,
+      "fallback_route": null,
+      "fallback_when": null,
+      "provenance": ["html_sha256", "print_css_sha256", "trim_in", "page_count", "pdf_sha256", "render_command"],
+      "quality_gates": ["trim box matches style print size", "no controls in print", "answer keys and ruled writing lines visible", "page count matches staged pages or verified chapter flow", "content does not overlap footer"],
+      "invocation": {
+        "render_command": "playwright chromium page.pdf(prefer_css_page_size=True, print_background=True, tagged=True)"
+      }
+    },
+    {
+      "id": "deterministic-ops",
+      "name": "Image Tools deterministic proof/prep ops",
+      "produces": ["print-ready PNG/PDF prep", "upscale", "OCR", "quality/duplicate checks", "vector/raster conversion"],
+      "owner": "scenarios/image-tools",
+      "default_priority": 2,
+      "agent_min_tier": "any",
+      "default_when": "After any generated/vector art and before placing into a book: upscale, print_prep, OCR/no-lettering check, QA/duplicate checks, rasterize/vectorize when needed.",
+      "why": "Closed-form CPU ops with zero downloads; print size/DPI/proof evidence is retained.",
+      "requires": {
+        "scenario": "image-tools",
+        "verify_command": "image-tools ops list",
+        "ops": ["upscale", "print_prep", "rasterize", "vectorize", "ocr", "quality"]
+      },
+      "model_policy": null,
+      "fallback_route": null,
+      "fallback_when": null,
+      "provenance": ["resolved_params", "output_sha256", "stage_receipt"],
+      "quality_gates": ["placed size dimensions match at target dpi", "colour/1bit ink mode as requested", "non-empty/within ink coverage"],
+      "invocation": {
+        "print_prep": "image-tools ops print_prep <input> --width-in <w> --height-in <h> --dpi 300 --ink-mode colour --out <print.png>"
+      }
+    },
+    {
+      "id": "existing-asset",
+      "name": "Existing retained asset",
+      "produces": ["operator/library supplied art"],
+      "owner": "caller / book-studio store",
+      "default_priority": 5,
+      "agent_min_tier": "any",
+      "default_when": "Use when a rights-recorded asset already exists and matches the brief (operator-approved cover art, retained illustration, licensed photo).",
+      "why": "Preserves exact approved direction and avoids needless regeneration; hash-bound provenance is retained.",
+      "requires": {"tools": ["image-tools ops print_prep/quality"], "verify_command": "sha256sum <asset>"},
+      "model_policy": null,
+      "fallback_route": "image-tools-ai",
+      "fallback_when": "No matching rights-recorded asset exists or it fails resolution/legibility checks",
+      "provenance": ["asset_path", "sha256", "rights", "origin", "approval_record"],
+      "quality_gates": ["placed-size DPI", "rights recorded", "text-zone contrast/legibility"],
+      "invocation": {}
+    },
+    {
+      "id": "prose-studio",
+      "name": "Prose Studio (structured book drafting)",
+      "produces": ["chapters", "front/back matter", "manuscript source"],
+      "owner": "scenarios/prose-studio",
+      "default_priority": 10,
+      "agent_min_tier": "any",
+      "default_when": "Default for book prose drafting/revision because it owns durable documents, typed book briefs, section plans, evidence boundaries and export lineage.",
+      "why": "Records prompt/output hashes and generation provenance; enforces the brief/evidence boundary and gives a stable manuscript-source/v1 export to Book Studio; local routes avoid cloud cost and private-data risk.",
+      "requires": {
+        "scenario": "prose-studio",
+        "profiles": ["book-manuscript-local", "book-manuscript-local-quality", "book-chapter-local-quality"],
+        "verify_command": "prose-studio profiles list"
+      },
+      "model_policy": {
+        "operation": "book prose draft",
+        "selection": "profile_role",
+        "rationale": "Use the pinned profile roles: book-manuscript-local uses write.default local_only; book-chapter-local-quality uses chat.quality local_only for a single chapter. Pass book_type/template_id so the shared book-interiors template is carried into Book Studio lineage. Quality remains unverified until editorial review; CPU-only must be requested explicitly.",
+        "verify_command": "prose-studio profiles list && prose-studio models roles"
+      },
+      "fallback_route": "direct-agent-draft",
+      "fallback_when": "Prose Studio unavailable and the request is not a durable book document; export must mark the source as caller-authored, not Prose Studio",
+      "provenance": ["document_id", "brief", "book_type", "template_id", "profile_key@version", "candidate_id", "prompt_sha256", "output_sha256", "model", "provider"],
+      "quality_gates": ["evidence boundary respected", "word/eligibility gates", "editorial/reader review", "no unsupported concrete claims"],
+      "invocation": {
+        "draft": "prose-studio prose generate --profile book-chapter-local-quality --prompt <query> --wait --json",
+        "export": "prose-studio prose document export <document-id> --json"
+      }
+    },
+    {
+      "id": "direct-agent-draft",
+      "name": "Direct capable-agent draft",
+      "produces": ["note", "outline", "short copy", "temporary prose"],
+      "owner": "calling agent",
+      "default_priority": 90,
+      "agent_min_tier": "capable",
+      "default_when": "Use only for short copy, planning notes or when Prose Studio is unavailable; not for a durable book manuscript.",
+      "why": "Fast and flexible for a capable agent, but lacks Prose Studio's durable records, section gates and manuscript export unless the caller supplies equivalent provenance.",
+      "requires": {"tools": ["none"], "verify_command": "true"},
+      "model_policy": null,
+      "fallback_route": "prose-studio",
+      "fallback_when": "The result must become a durable book manuscript or needs section/evidence gates",
+      "provenance": ["agent/model note", "source notes"],
+      "quality_gates": ["editorial review", "evidence check"],
+      "invocation": {}
+    }
+  ],
+  "defaults": {
+    "book-cover": {
+      "prefer": ["image-tools-ai", "programmatic-vector"],
+      "always": ["live-type-composition", "deterministic-ops"],
+      "variants": 3,
+      "distinct_styles": true,
+      "why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately."
+    },
+    "book-interior-illustration": {
+      "prefer": ["image-tools-ai", "programmatic-vector"],
+      "always": ["deterministic-ops"],
+      "variants": 2,
+      "distinct_styles": false,
+      "why": "One consistent drawing hand per book; generate candidates per figure/placement with a stable seed and choose by count-before-keep and quiet-zone checks."
+    },
+    "book-prose": {
+      "prefer": ["prose-studio"],
+      "always": [],
+      "variants": 1,
+      "distinct_styles": false,
+      "why": "Structured prose belongs in Prose Studio with a durable brief and export lineage; use direct agent drafts only for short non-book text."
+    },
+    "book-interactive": {
+      "prefer": ["interactive-web-book", "programmatic-vector"],
+      "always": ["live-type-composition", "browser-print-pdf"],
+      "variants": 2,
+      "distinct_styles": true,
+      "deliverables": ["html", "pdf", "epub"],
+      "why": "Start web-first from structured lesson JSON and an interactive style, then derive the clean print PDF and companion EPUB from the same source. Default to two deliberately different variants (for example call-first versus rule-first, or two design directions) so the operator can compare and choose rather than judging a single sample."
+    }
+  }
+}

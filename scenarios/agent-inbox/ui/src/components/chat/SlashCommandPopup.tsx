@@ -112,8 +112,8 @@ export function SlashCommandPopup({
     return (
       <div
         ref={containerRef}
-        className="absolute z-50 w-72 bg-slate-900 border border-white/10 rounded-lg shadow-xl overflow-hidden"
-        style={{ bottom: position.bottom, left: position.left }}
+        className="agent-inbox-slash-command-popup absolute z-50 w-72 bg-slate-900 border border-white/10 rounded-lg shadow-xl overflow-hidden"
+        style={{ bottom: `${position.bottom}px`, left: `${position.left}px` }}
         data-testid="slash-command-popup"
       >
         <div className="px-3 py-4 text-sm text-slate-400 text-center">
@@ -149,8 +149,8 @@ export function SlashCommandPopup({
   return (
     <div
       ref={containerRef}
-      className="absolute z-50 w-72 max-h-64 bg-slate-900 border border-white/10 rounded-lg shadow-xl overflow-y-auto"
-      style={{ bottom: position.bottom, left: position.left }}
+      className="agent-inbox-slash-command-popup absolute z-50 w-72 max-h-64 bg-slate-900 border border-white/10 rounded-lg shadow-xl overflow-y-auto"
+      style={{ bottom: `${position.bottom}px`, left: `${position.left}px` }}
       data-testid="slash-command-popup"
     >
       {groupedCommands.map((group) => (

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/research/niche-book/prose-adapter-input/v1",
+  "title": "Explicit NB9 custody input for Prose Studio source adaptation",
+  "type": "object",
+  "required": ["schema_version", "external_assets"],
+  "properties": {
+    "schema_version": {"const": "prose-studio-to-nb9/v1"},
+    "external_assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "origin", "license_or_permission", "use"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+          "origin": {"type": "string", "minLength": 1},
+          "license_or_permission": {"type": "string", "minLength": 1},
+          "use": {"type": "string", "minLength": 1},
+          "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

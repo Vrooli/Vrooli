@@ -1,6 +1,6 @@
 import { Code, AlertCircle, FileCode, Copy, AlertTriangle } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
-import { Badge } from "./ui/badge";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@vrooli/react-component-library/Card/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import type { LanguageMetrics as LanguageMetricsType } from "../lib/api";
 
 interface LanguageMetricsProps {
@@ -25,7 +25,7 @@ export function LanguageMetrics({ metrics }: LanguageMetricsProps) {
         {languages.map((langMetrics) => (
           <Card key={langMetrics.language}>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium flex items-center justify-between">
+              <CardTitle as="h4" className="text-sm font-medium flex items-center justify-between">
                 <span className="capitalize">{langMetrics.language}</span>
                 <FileCode className="h-4 w-4 text-slate-400" />
               </CardTitle>

@@ -1,0 +1,31 @@
+{
+  "style_id": "literary-landscape-cover",
+  "title": "The Keeper of Small Rooms",
+  "subtitle": "A novel of repair and remembrance",
+  "kicker": "A novel",
+  "promise": "A quiet literary story about inheritance, repair, and the small objects that keep a street’s memory.",
+  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/small-rooms/literary-landscape-cover.png",
+  "art_sha256": "91f88eb37ea82d9c083de369dc3a129d8df23f81bc6d179466deec87307fd101",
+  "reading_level": "book-novel",
+  "trim_width_in": 5.5,
+  "trim_height_in": 8.5,
+  "paper": "premium_color",
+  "paper_color": "#ffffff",
+  "back_copy": {
+    "lead": "A quiet story about inheritance, repair, and the small objects that keep a street’s memory.",
+    "bullets": [
+      "A complete short novel in three chapters",
+      "Two original ink-wash plates",
+      "Clothbound literary edition"
+    ]
+  },
+  "title_wash": false,
+  "art_origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style literary-landscape-cover; print-prepped to 1650x2550 at 300 dpi.",
+  "interior_pdf": "",
+  "title_zone": {
+    "x": 0.33,
+    "y": 0.07,
+    "width": 0.61,
+    "height": 0.36
+  }
+}

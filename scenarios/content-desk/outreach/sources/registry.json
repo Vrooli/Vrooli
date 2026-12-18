@@ -1,0 +1,109 @@
+{
+  "schema": "vrooli.outreach.source-register/v1",
+  "updated": "2026-12-15",
+  "review_status": "operator_and_terms_review_required_before_live_use",
+  "scope_note": "Durable source-family register for outreach discovery and review mining. A public page is not automatically a reusable dataset. Source families carry allowed fields, reuse conditions and exclusions; unknown or unclear reuse fails closed. Re-check terms and freshness before any send or publication.",
+  "families": {
+    "public_business_website": {
+      "status": "allowed_with_conditions",
+      "use": ["discovery", "first_party_verification", "reachability"],
+      "allowed_fields": ["business name", "public business URL", "services/service area", "public business email/contact form/phone displayed by the business", "public page facts with date"],
+      "conditions": [
+        "Use only the business's own public page; record URL and retrieval date.",
+        "Do not guess emails, probe mailboxes, bypass login walls or scrape personal profiles.",
+        "Re-verify facts within 14 days before any send.",
+        "Respect robots/terms and stop if reuse is unclear."
+      ],
+      "exclusions": ["purchased lists", "data brokers", "personal contact data", "login-walled content"],
+      "examples": ["company website", "company service-area page", "company contact page"]
+    },
+    "public_developer_channel_page": {
+      "status": "allowed_with_conditions",
+      "use": ["discovery", "channel_fit", "public_route"],
+      "allowed_fields": ["channel name", "public URL", "submission/contact route label", "public page description", "source date"],
+      "conditions": [
+        "Use public channel pages and submission/contact routes only.",
+        "Operator reads current platform/community rules before any post; no automated posting or DM.",
+        "Do not extract personal editor profiles or private community member lists."
+      ],
+      "exclusions": ["automated account creation", "automated posting", "scraped personal profiles", "login-walled directories"],
+      "examples": ["developer newsletter page", "developer-tool launch directory", "public technical community rules page"]
+    },
+    "public_directory_or_aggregator": {
+      "status": "discovery_only",
+      "use": ["discovery_signal"],
+      "allowed_fields": ["candidate URL", "public category signal"],
+      "conditions": [
+        "Use only to discover candidate names/URLs; verify every fact on the business/channel first-party page.",
+        "Confirm terms permit listing/linking before copying rows or publishing a directory.",
+        "Excluded automatically for O14 direct agency discovery to reduce aggregator noise."
+      ],
+      "exclusions": ["bulk row copying without terms review", "rating/review scraping", "paid ranking claims"],
+      "examples": ["public directories", "aggregator listings"]
+    },
+    "government_registry": {
+      "status": "allowed_with_conditions",
+      "use": ["identity", "registration_or_license_status"],
+      "allowed_fields": ["legal business name", "registration/license status and identifier", "official record date"],
+      "conditions": [
+        "Explicit reuse terms and current row-level freshness required before row access.",
+        "Match identity with independent business keys; do not infer service category from registry alone.",
+        "For SCRYR, registration/exclusion status uses only an authorized identity-matched official route; unknown fails closed."
+      ],
+      "exclusions": ["bulk downloads without explicit reuse terms", "stale rows", "unverified name-only matches"],
+      "examples": ["state contractor registration lookup", "official license registry"]
+    },
+    "community_platform": {
+      "status": "allowed_with_conditions",
+      "use": ["public_post_after_operator_rules_check", "review_mining_signal"],
+      "allowed_fields": ["public post/thread URL", "public title/date", "short paraphrase or coded theme", "aggregate counts"],
+      "conditions": [
+        "Read current community/platform rules; operator executes any public post.",
+        "For review mining, store short paraphrases/themes, not full comment copies or usernames.",
+        "No automated posting, fake engagement, vote coordination or persona accounts."
+      ],
+      "exclusions": ["fake engagement", "automated posting", "personal profiles", "login-walled content"],
+      "examples": ["Hacker News public threads", "public technical forums"]
+    },
+    "web_search_snippets": {
+      "status": "discovery_only",
+      "use": ["candidate_discovery"],
+      "allowed_fields": ["result URL", "title", "snippet"],
+      "conditions": [
+        "Treat snippets as discovery leads, not final proof.",
+        "Open and verify the first-party public page before scoring, qualification or any message.",
+        "Record query, tool, level and date in discovery receipts/source_log."
+      ],
+      "exclusions": ["using snippets as evidence of claims", "scraping search results at scale"],
+      "examples": ["web-search L0 results", "cited answer URLs for follow-up"]
+    },
+    "public_issue_tracker_and_docs": {
+      "status": "allowed_with_conditions",
+      "use": ["review_mining_signal", "product_verification"],
+      "allowed_fields": ["public issue/doc URL", "title", "date", "status if public", "short paraphrase"],
+      "conditions": [
+        "Note that old issues may be fixed; do not present them as current bug status.",
+        "Do not copy full issue bodies or personal usernames into repo datasets.",
+        "Use official docs as facts about documented behavior, not proof of user demand."
+      ],
+      "exclusions": ["private issue trackers", "personal data", "full comment copies"],
+      "examples": ["public GitHub issues", "official project documentation", "vendor billing docs"]
+    },
+    "blocked_sources": {
+      "status": "blocked",
+      "use": [],
+      "allowed_fields": [],
+      "conditions": ["Fail closed: do not acquire, store or contact from these sources."],
+      "exclusions": [
+        "purchased contact lists and data brokers",
+        "guessed or pattern-generated email addresses and mailbox probing",
+        "login-walled pages, private groups and paywalled contact lists",
+        "automated LinkedIn or personal-profile scraping",
+        "marketplace-originated jobs/profiles used off-platform",
+        "personal or homeowner data not published by the business for business contact",
+        "fake reviews, fake accounts, fake engagement or vote coordination"
+      ],
+      "examples": ["blocked"]
+    }
+  }
+}

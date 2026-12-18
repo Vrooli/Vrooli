@@ -1,0 +1,5 @@
+{
+  "rule": "arbitrary-pixel-spacing",
+  "broken": { "input": { "measurement": { "violations": 1 }, "sourceText": "<div className=\"mt-[17px]\" />" }, "expected": "warn" },
+  "clean": { "input": { "measurement": { "violations": 0 }, "sourceText": "<div className=\"mt-space-md\" />" }, "expected": "pass" }
+}

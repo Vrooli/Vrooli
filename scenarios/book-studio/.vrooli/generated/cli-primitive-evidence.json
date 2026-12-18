@@ -1,0 +1,274 @@
+{
+  "schema": "cli-primitive-evidence/v1",
+  "do_not_edit": "GENERATED FILE — do not edit by hand. Regenerate it from the scenario's CLI evidence test (UPDATE_CLI_EVIDENCE=1), which rebuilds this artifact from cli/manifest.json and the cli-core primitive handlers.",
+  "source_manifest": "cli/manifest.json",
+  "scenario": "book-studio",
+  "generator": "v1.0.0",
+  "manifest_hash": "d8fafec0614e3a2478da98417fa951ad69dd1f22e233d56f002f50d0d490587a",
+  "commands": [
+    {
+      "path": "books add-listing",
+      "group": "books",
+      "command": "add-listing"
+    },
+    {
+      "path": "books add-source",
+      "group": "books",
+      "command": "add-source"
+    },
+    {
+      "path": "books config",
+      "group": "books",
+      "command": "config"
+    },
+    {
+      "path": "books list",
+      "group": "books",
+      "command": "list"
+    },
+    {
+      "path": "books record-event",
+      "group": "books",
+      "command": "record-event"
+    },
+    {
+      "path": "books remove-listing",
+      "group": "books",
+      "command": "remove-listing"
+    },
+    {
+      "path": "books remove-source",
+      "group": "books",
+      "command": "remove-source"
+    },
+    {
+      "path": "books set",
+      "group": "books",
+      "command": "set"
+    },
+    {
+      "path": "books show",
+      "group": "books",
+      "command": "show"
+    },
+    {
+      "path": "concepts complete",
+      "group": "concepts",
+      "command": "complete"
+    },
+    {
+      "path": "concepts list",
+      "group": "concepts",
+      "command": "list"
+    },
+    {
+      "path": "concepts prefer-cover",
+      "group": "concepts",
+      "command": "prefer-cover"
+    },
+    {
+      "path": "concepts reopen",
+      "group": "concepts",
+      "command": "reopen"
+    },
+    {
+      "path": "concepts show",
+      "group": "concepts",
+      "command": "show"
+    },
+    {
+      "path": "editions add-note",
+      "group": "editions",
+      "command": "add-note"
+    },
+    {
+      "path": "editions anchors",
+      "group": "editions",
+      "command": "anchors"
+    },
+    {
+      "path": "editions build",
+      "group": "editions",
+      "command": "build"
+    },
+    {
+      "path": "editions changes",
+      "group": "editions",
+      "command": "changes"
+    },
+    {
+      "path": "editions download",
+      "group": "editions",
+      "command": "download"
+    },
+    {
+      "path": "editions intake-pdf",
+      "group": "editions",
+      "command": "intake-pdf"
+    },
+    {
+      "path": "editions list",
+      "group": "editions",
+      "command": "list"
+    },
+    {
+      "path": "editions notes",
+      "group": "editions",
+      "command": "notes"
+    },
+    {
+      "path": "editions promote",
+      "group": "editions",
+      "command": "promote"
+    },
+    {
+      "path": "editions verify-packet",
+      "group": "editions",
+      "command": "verify-packet"
+    },
+    {
+      "path": "notes attach",
+      "group": "notes",
+      "command": "attach",
+      "declared_exception": "upload",
+      "observed_primitive": "upload"
+    },
+    {
+      "path": "notes count",
+      "group": "notes",
+      "command": "count",
+      "binding": "vrooli.book_studio.v1.notes.NotesService.CountNotes",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "notes create",
+      "group": "notes",
+      "command": "create",
+      "binding": "vrooli.book_studio.v1.notes.NotesService.CreateNote",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "notes get",
+      "group": "notes",
+      "command": "get",
+      "binding": "vrooli.book_studio.v1.notes.NotesService.GetNote",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "notes list",
+      "group": "notes",
+      "command": "list",
+      "binding": "vrooli.book_studio.v1.notes.NotesService.ListNotes",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "preflight run",
+      "group": "preflight",
+      "command": "run"
+    },
+    {
+      "path": "proofs list",
+      "group": "proofs",
+      "command": "list"
+    },
+    {
+      "path": "proofs show",
+      "group": "proofs",
+      "command": "show"
+    },
+    {
+      "path": "quality add",
+      "group": "quality",
+      "command": "add"
+    },
+    {
+      "path": "quality causes",
+      "group": "quality",
+      "command": "causes"
+    },
+    {
+      "path": "quality check",
+      "group": "quality",
+      "command": "check"
+    },
+    {
+      "path": "quality compare",
+      "group": "quality",
+      "command": "compare"
+    },
+    {
+      "path": "quality config",
+      "group": "quality",
+      "command": "config"
+    },
+    {
+      "path": "quality findings",
+      "group": "quality",
+      "command": "findings"
+    },
+    {
+      "path": "quality flag-update",
+      "group": "quality",
+      "command": "flag-update"
+    },
+    {
+      "path": "quality flags",
+      "group": "quality",
+      "command": "flags"
+    },
+    {
+      "path": "quality import-verdicts",
+      "group": "quality",
+      "command": "import-verdicts"
+    },
+    {
+      "path": "quality prompt",
+      "group": "quality",
+      "command": "prompt"
+    },
+    {
+      "path": "quality propagate",
+      "group": "quality",
+      "command": "propagate"
+    },
+    {
+      "path": "quality show",
+      "group": "quality",
+      "command": "show"
+    },
+    {
+      "path": "quality snapshot",
+      "group": "quality",
+      "command": "snapshot"
+    },
+    {
+      "path": "quality snapshots",
+      "group": "quality",
+      "command": "snapshots"
+    },
+    {
+      "path": "quality sync",
+      "group": "quality",
+      "command": "sync"
+    },
+    {
+      "path": "quality trust",
+      "group": "quality",
+      "command": "trust"
+    },
+    {
+      "path": "quality update",
+      "group": "quality",
+      "command": "update"
+    },
+    {
+      "path": "quality verify",
+      "group": "quality",
+      "command": "verify"
+    }
+  ]
+}

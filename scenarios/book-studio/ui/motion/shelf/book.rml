@@ -1,0 +1,532 @@
+<Rive version="1" kind="fragment">
+  <!--
+    Book: one row of the Shelf's `books` list. Bound to the Book view model.
+    Coordinates are the host's CSS pixels: (x, y) is the top-left of the front
+    cover, (w, h) its size, so the book's bottom edge (y + h) stands on a board.
+
+    Oblique depth: the back of the book is offset by (-0.42 * depth, -0.34 * depth),
+    so the camera sits a little above and to the left. We see the spine (left
+    face) and the top of the page block. Shelf boards use the same projection.
+
+    Draw order: the first sibling draws on top.
+  -->
+  <Artboard isComponent="true" clip="false" defaultStateMachineId="2:900" viewModelId="4:100" viewModelInstanceId="4:150" styleId="2:2" x="0" y="900" width="160" height="240" name="Book" id="2:1">
+    <LayoutComponentStyle layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="Book Style" id="2:2"/>
+
+    <!-- Pos: eased to the host's target rectangle. -->
+    <Node name="Pos" id="2:10">
+      <DataBindContext sourcePathIds="4:100-4:101" propertyKey="13" converterId="5:1"/>
+      <DataBindContext sourcePathIds="4:100-4:102" propertyKey="14" converterId="5:1"/>
+
+      <!-- Pivot: bottom centre of the front cover. -->
+      <Node name="Pivot" id="2:11">
+        <DataBindContext sourcePathIds="4:100-4:103" propertyKey="13" converterId="5:3"/>
+        <DataBindContext sourcePathIds="4:100-4:104" propertyKey="14"/>
+
+        <!-- Appear: keyed once when the row is created (fade in, settle down). -->
+        <Node name="Appear" id="2:19">
+        <Node name="Hover" id="2:12">
+          <DataBindContext sourcePathIds="4:100-4:109" propertyKey="14" converterId="5:20"/>
+          <DataBindContext sourcePathIds="4:100-4:109" propertyKey="16" converterId="5:24"/>
+          <DataBindContext sourcePathIds="4:100-4:109" propertyKey="17" converterId="5:24"/>
+          <Node name="Select" id="2:13">
+            <DataBindContext sourcePathIds="4:100-4:110" propertyKey="14" converterId="5:26"/>
+
+            <!-- LiftSpace scales the keyed flight offsets with the book's height (150 = reference). -->
+            <Node name="LiftSpace" id="2:14">
+              <DataBindContext sourcePathIds="4:100-4:104" propertyKey="16" converterId="5:31"/>
+              <DataBindContext sourcePathIds="4:100-4:104" propertyKey="17" converterId="5:31"/>
+              <Node name="Lift" id="2:15">
+                <Node name="Unscale" id="2:16">
+                  <DataBindContext sourcePathIds="4:100-4:104" propertyKey="16" converterId="5:32"/>
+                  <DataBindContext sourcePathIds="4:100-4:104" propertyKey="17" converterId="5:32"/>
+
+                  <!-- Tilt: leans into the direction of travel, from lead-minus-lag of x. -->
+                  <Node name="Tilt" id="2:17">
+                    <DataBindContext sourcePathIds="4:100-4:104" propertyKey="14" converterId="5:4"/>
+                    <DataBindContext sourcePathIds="4:100-4:101" propertyKey="15" converterId="5:10"/>
+
+                    <!-- Body: (0,0) is the top-left of the front cover. -->
+                    <Node name="Body" id="2:18">
+                      <DataBindContext sourcePathIds="4:100-4:103" propertyKey="13" converterId="5:4"/>
+                      <DataBindContext sourcePathIds="4:100-4:104" propertyKey="14" converterId="5:4"/>
+
+                      <!-- Proof: a thin paper belly band low on the cover with a registration
+                           mark; the cover art itself is untouched. Band height max(12, 0.09 h),
+                           bottom edge 0.06 h above the cover's bottom; mark 0.6 of the band. -->
+                      <Node name="Proof" opacity="0" id="2:20">
+                        <DataBindContext sourcePathIds="4:100-4:111" propertyKey="18" converterId="5:29"/>
+                        <Node name="Belly" id="2:26">
+                          <DataBindContext sourcePathIds="4:100-4:104" propertyKey="14" converterId="5:41"/>
+                          <Node name="Mark" id="2:21">
+                            <DataBindContext sourcePathIds="4:100-4:103" propertyKey="13" converterId="5:3"/>
+                            <DataBindContext sourcePathIds="4:100-4:104" propertyKey="14" converterId="5:43"/>
+                            <Shape name="Cross" id="2:22">
+                              <Rectangle originX="0.5" originY="0.5" width="13" height="0.75" name="H">
+                                <DataBindContext sourcePathIds="4:100-4:104" propertyKey="20" converterId="5:45"/>
+                              </Rectangle>
+                              <Rectangle originX="0.5" originY="0.5" width="0.75" height="13" name="V">
+                                <DataBindContext sourcePathIds="4:100-4:104" propertyKey="21" converterId="5:45"/>
+                              </Rectangle>
+                              <Fill name="F"><SolidColor colorValue="FF141414" name="C"><DataBindContext sourcePathIds="4:1-4:19" propertyKey="37"/></SolidColor></Fill>
+                            </Shape>
+                            <Shape name="Ring" id="2:24">
+                              <Ellipse width="8" height="8" name="P">
+                                <DataBindContext sourcePathIds="4:100-4:104" propertyKey="20" converterId="5:46"/>
+                                <DataBindContext sourcePathIds="4:100-4:104" propertyKey="21" converterId="5:46"/>
+                              </Ellipse>
+                              <Stroke thickness="0.75" name="S"><SolidColor colorValue="FF141414" name="C"><DataBindContext sourcePathIds="4:1-4:19" propertyKey="37"/></SolidColor></Stroke>
+                            </Shape>
+                          </Node>
+                          <Shape name="Edges" id="2:27">
+                            <Rectangle originX="0" originY="0.5" width="100" height="0.75" name="Top">
+                              <DataBindContext sourcePathIds="4:100-4:103" propertyKey="20"/>
+                            </Rectangle>
+                            <Rectangle originX="0" originY="0.5" width="100" height="0.75" name="Bottom">
+                              <DataBindContext sourcePathIds="4:100-4:104" propertyKey="14" converterId="5:42"/>
+                              <DataBindContext sourcePathIds="4:100-4:103" propertyKey="20"/>
+                            </Rectangle>
+                            <Fill name="F"><SolidColor colorValue="FF141414" name="C"><DataBindContext sourcePathIds="4:1-4:19" propertyKey="37"/></SolidColor></Fill>
+                          </Shape>
+                          <Shape name="Band" opacity="0.94" id="2:28">
+                            <Rectangle originX="0" originY="0" width="100" height="13.5" name="R">
+                              <DataBindContext sourcePathIds="4:100-4:103" propertyKey="20"/>
+                              <DataBindContext sourcePathIds="4:100-4:104" propertyKey="21" converterId="5:42"/>
+                            </Rectangle>
+                            <Fill name="Paper"><SolidColor colorValue="FFF4F1EA" name="C">
+                              <DataBindContext sourcePathIds="4:100-4:108" propertyKey="37"/>
+                            </SolidColor></Fill>
+                          </Shape>
+                        </Node>
+                      </Node>
+
+                      <!-- Cover finish: hinge groove near the spine and a hairline edge. -->
+                      <Shape name="Hinge" id="2:30">
+                        <Rectangle originX="0" originY="0" x="3.5" width="0.8" height="150" name="Groove">
+                          <DataBindContext sourcePathIds="4:100-4:104" propertyKey="21"/>
+                        </Rectangle>
+                        <Fill name="F"><SolidColor colorValue="26000000" name="C"/></Fill>
+                      </Shape>
+                      <Shape name="HingeLight" id="2:31">
+                        <Rectangle originX="0" originY="0" x="4.3" width="0.8" height="150" name="Ridge">
+                          <DataBindContext sourcePathIds="4:100-4:104" propertyKey="21"/>
+                        </Rectangle>
+                        <Fill name="F"><SolidColor colorValue="1FFFFFFF" name="C"/></Fill>
+                      </Shape>
+                      <Shape name="Edge" id="2:32">
+                        <Rectangle originX="0" originY="0" width="100" height="150" name="R">
+                          <DataBindContext sourcePathIds="4:100-4:103" propertyKey="20"/>
+                          <DataBindContext sourcePathIds="4:100-4:104" propertyKey="21"/>
+                        </Rectangle>
+                        <Stroke thickness="0.6" name="S"><SolidColor colorValue="33000000" name="C"/></Stroke>
+                      </Shape>
+
+                      <!-- Front cover: the runtime image, fitted to (w, h). -->
+                      <LayoutComponent clip="true" width="100" height="150" styleId="2:41" name="Face" id="2:40">
+                        <LayoutComponentStyle positionTypeValue="absolute" positionLeft="0" positionLeftUnitsValue="points" positionTop="0" positionTopUnitsValue="points" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="Face Style" id="2:41"/>
+                        <DataBindContext sourcePathIds="4:100-4:103" propertyKey="7"/>
+                        <DataBindContext sourcePathIds="4:100-4:104" propertyKey="8"/>
+                        <Image fit="cover" name="Cover" id="2:42">
+                          <LayoutParticipant layoutWidthScaleType="fill" layoutHeightScaleType="fill" name="Cover Layout"/>
+                          <DataBindContext sourcePathIds="4:100-4:113" propertyKey="206"/>
+                        </Image>
+                        <Fill name="Board"><SolidColor colorValue="FF6E6A62" name="C">
+                          <DataBindContext sourcePathIds="4:100-4:107" propertyKey="37"/>
+                        </SolidColor></Fill>
+                      </LayoutComponent>
+
+                      <!-- Page lines on the top face, parallel to the cover. -->
+                      <Shape name="PageLine1" id="2:50">
+                        <DataBindContext sourcePathIds="4:100-4:105" propertyKey="13" converterId="5:36"/>
+                        <DataBindContext sourcePathIds="4:100-4:105" propertyKey="14" converterId="5:37"/>
+                        <Rectangle originX="0" originY="0.5" width="100" height="0.5" name="R">
+                          <DataBindContext sourcePathIds="4:100-4:103" propertyKey="20"/>
+                        </Rectangle>
+                        <Fill name="F"><SolidColor colorValue="24000000" name="C">
+                          <DataBindContext sourcePathIds="4:1-4:14" propertyKey="37"/>
+                        </SolidColor></Fill>
+                      </Shape>
+                      <Shape name="PageLine2" id="2:51">
+                        <DataBindContext sourcePathIds="4:100-4:105" propertyKey="13" converterId="5:38"/>
+                        <DataBindContext sourcePathIds="4:100-4:105" propertyKey="14" converterId="5:39"/>
+                        <Rectangle originX="0" originY="0.5" width="100" height="0.5" name="R">
+                          <DataBindContext sourcePathIds="4:100-4:103" propertyKey="20"/>
+                        </Rectangle>
+                        <Fill name="F"><SolidColor colorValue="24000000" name="C">
+                          <DataBindContext sourcePathIds="4:1-4:14" propertyKey="37"/>
+                        </SolidColor></Fill>
+                      </Shape>
+                      <!-- The front board's top edge, a hairline in the spine colour. -->
+                      <Shape name="BoardTop" id="2:52">
+                        <Rectangle originX="0" originY="1" width="100" height="1" name="R">
+                          <DataBindContext sourcePathIds="4:100-4:103" propertyKey="20"/>
+                        </Rectangle>
+                        <Fill name="F"><SolidColor colorValue="FF6E6A62" name="C">
+                          <DataBindContext sourcePathIds="4:100-4:107" propertyKey="37"/>
+                        </SolidColor></Fill>
+                      </Shape>
+
+                      <!-- Top face: the page block seen from above. -->
+                      <Shape name="TopFace" id="2:60">
+                        <PointsPath isClosed="true" isClockwise="false" name="P">
+                          <StraightVertex x="0" y="0"/>
+                          <StraightVertex x="100" y="0">
+                            <DataBindContext sourcePathIds="4:100-4:103" propertyKey="24"/>
+                          </StraightVertex>
+                          <StraightVertex x="95.8" y="-3.4">
+                            <DataBindContext sourcePathIds="4:100-4:103" propertyKey="24" converterId="5:8"/>
+                            <DataBindContext sourcePathIds="4:100-4:105" propertyKey="25" converterId="5:6"/>
+                          </StraightVertex>
+                          <StraightVertex x="-4.2" y="-3.4">
+                            <DataBindContext sourcePathIds="4:100-4:105" propertyKey="24" converterId="5:5"/>
+                            <DataBindContext sourcePathIds="4:100-4:105" propertyKey="25" converterId="5:6"/>
+                          </StraightVertex>
+                        </PointsPath>
+                        <Fill name="Paper"><SolidColor colorValue="FFF4F1EA" name="C">
+                          <DataBindContext sourcePathIds="4:100-4:108" propertyKey="37"/>
+                        </SolidColor></Fill>
+                        <Stroke thickness="0.5" name="Hair"><SolidColor colorValue="1F000000" name="C"/></Stroke>
+                      </Shape>
+
+                      <!-- Spine face, in shade. -->
+                      <Shape name="SpineFace" id="2:70">
+                        <PointsPath isClosed="true" isClockwise="false" name="P">
+                          <StraightVertex x="0" y="0"/>
+                          <StraightVertex x="-4.2" y="-3.4">
+                            <DataBindContext sourcePathIds="4:100-4:105" propertyKey="24" converterId="5:5"/>
+                            <DataBindContext sourcePathIds="4:100-4:105" propertyKey="25" converterId="5:6"/>
+                          </StraightVertex>
+                          <StraightVertex x="-4.2" y="146.6">
+                            <DataBindContext sourcePathIds="4:100-4:105" propertyKey="24" converterId="5:5"/>
+                            <DataBindContext sourcePathIds="4:100-4:104" propertyKey="25" converterId="5:7"/>
+                          </StraightVertex>
+                          <StraightVertex x="0" y="150">
+                            <DataBindContext sourcePathIds="4:100-4:104" propertyKey="25"/>
+                          </StraightVertex>
+                        </PointsPath>
+                        <Fill name="Cloth"><SolidColor colorValue="FF6E6A62" name="C">
+                          <DataBindContext sourcePathIds="4:100-4:107" propertyKey="37"/>
+                        </SolidColor></Fill>
+                        <Fill name="Shade"><SolidColor colorValue="2E000000" name="C">
+                          <DataBindContext sourcePathIds="4:1-4:15" propertyKey="37"/>
+                        </SolidColor></Fill>
+                      </Shape>
+                    </Node>
+                  </Node>
+
+                  <!-- Ghost plates: hairline outlines trailing the book in flight. -->
+                  <Node name="Trail1" id="2:80">
+                    <DataBindContext sourcePathIds="4:100-4:101" propertyKey="13" converterId="5:12"/>
+                    <DataBindContext sourcePathIds="4:100-4:102" propertyKey="14" converterId="5:14"/>
+                    <Shape name="Ghost1" opacity="0" id="2:81">
+                      <DataBindContext sourcePathIds="4:100-4:104" propertyKey="14" converterId="5:4"/>
+                      <Rectangle originX="0.5" originY="0.5" width="100" height="150" name="R">
+                        <DataBindContext sourcePathIds="4:100-4:103" propertyKey="20"/>
+                        <DataBindContext sourcePathIds="4:100-4:104" propertyKey="21"/>
+                      </Rectangle>
+                      <Stroke thickness="0.75" name="S"><SolidColor colorValue="FF141414" name="C">
+                        <DataBindContext sourcePathIds="4:1-4:17" propertyKey="37"/>
+                      </SolidColor></Stroke>
+                    </Shape>
+                  </Node>
+                  <Node name="Trail2" id="2:82">
+                    <DataBindContext sourcePathIds="4:100-4:101" propertyKey="13" converterId="5:16"/>
+                    <DataBindContext sourcePathIds="4:100-4:102" propertyKey="14" converterId="5:18"/>
+                    <Shape name="Ghost2" opacity="0" id="2:83">
+                      <DataBindContext sourcePathIds="4:100-4:104" propertyKey="14" converterId="5:4"/>
+                      <Rectangle originX="0.5" originY="0.5" width="100" height="150" name="R">
+                        <DataBindContext sourcePathIds="4:100-4:103" propertyKey="20"/>
+                        <DataBindContext sourcePathIds="4:100-4:104" propertyKey="21"/>
+                      </Rectangle>
+                      <Stroke thickness="0.5" name="S"><SolidColor colorValue="FF141414" name="C">
+                        <DataBindContext sourcePathIds="4:1-4:17" propertyKey="37"/>
+                      </SolidColor></Stroke>
+                    </Shape>
+                    <!-- Motes, in a 150-unit-tall book space. -->
+                    <Node name="MoteSpace" id="2:84">
+                      <DataBindContext sourcePathIds="4:100-4:104" propertyKey="16" converterId="5:31"/>
+                      <DataBindContext sourcePathIds="4:100-4:104" propertyKey="17" converterId="5:31"/>
+                      <Shape x="-44" y="-12" opacity="0" name="Mote1" id="2:85">
+                        <Ellipse width="2.6" height="2.6" name="P"/>
+                        <Fill name="F"><SolidColor colorValue="FF141414" name="C"><DataBindContext sourcePathIds="4:1-4:17" propertyKey="37"/></SolidColor></Fill>
+                      </Shape>
+                      <Shape x="46" y="-30" opacity="0" name="Mote2" id="2:86">
+                        <Ellipse width="2" height="2" name="P"/>
+                        <Fill name="F"><SolidColor colorValue="FF141414" name="C"><DataBindContext sourcePathIds="4:1-4:17" propertyKey="37"/></SolidColor></Fill>
+                      </Shape>
+                      <Shape x="-38" y="-118" opacity="0" name="Mote3" id="2:87">
+                        <Ellipse width="2" height="2" name="P"/>
+                        <Fill name="F"><SolidColor colorValue="FF141414" name="C"><DataBindContext sourcePathIds="4:1-4:17" propertyKey="37"/></SolidColor></Fill>
+                      </Shape>
+                      <Shape x="30" y="-142" opacity="0" name="Mote4" id="2:88">
+                        <Ellipse width="1.6" height="1.6" name="P"/>
+                        <Fill name="F"><SolidColor colorValue="FF141414" name="C"><DataBindContext sourcePathIds="4:1-4:17" propertyKey="37"/></SolidColor></Fill>
+                      </Shape>
+                    </Node>
+                  </Node>
+                </Node>
+              </Node>
+            </Node>
+          </Node>
+        </Node>
+
+        <!-- Selected: an ink rule on the board's front edge, under the book. -->
+        <Shape y="3" opacity="0" name="SelectRule" id="2:90">
+          <DataBindContext sourcePathIds="4:100-4:110" propertyKey="18" converterId="5:29"/>
+          <Rectangle originX="0.5" originY="0" width="50" height="2" name="R">
+            <DataBindContext sourcePathIds="4:100-4:103" propertyKey="20" converterId="5:44"/>
+          </Rectangle>
+          <Fill name="F"><SolidColor colorValue="FF141414" name="C">
+            <DataBindContext sourcePathIds="4:1-4:16" propertyKey="37"/>
+          </SolidColor></Fill>
+        </Shape>
+
+        <!-- Contact shadow on the board's top face, around the book's footprint. -->
+        <Node name="ShadowFly" id="2:91">
+          <Node name="ShadowHover" id="2:92">
+            <DataBindContext sourcePathIds="4:100-4:109" propertyKey="16" converterId="5:24"/>
+            <Shape name="Base" id="2:95">
+              <Rectangle originX="0.5" originY="0.5" y="1.2" width="100" height="2.4" name="R">
+                <DataBindContext sourcePathIds="4:100-4:103" propertyKey="20"/>
+              </Rectangle>
+              <Fill fillRule="clockwise" name="Occlusion">
+                <SolidColor colorValue="59000000" name="C">
+                  <DataBindContext sourcePathIds="4:1-4:13" propertyKey="37"/>
+                </SolidColor>
+                <Feather strength="1.2" name="Feather"/>
+              </Fill>
+            </Shape>
+            <Shape name="Contact" id="2:93">
+              <DataBindContext sourcePathIds="4:100-4:105" propertyKey="13" converterId="5:34"/>
+              <DataBindContext sourcePathIds="4:100-4:105" propertyKey="14" converterId="5:33"/>
+              <Rectangle originX="0.5" originY="0.5" width="100" height="6" cornerRadiusTL="3" cornerRadiusTR="3" cornerRadiusBL="3" cornerRadiusBR="3" name="R">
+                <DataBindContext sourcePathIds="4:100-4:103" propertyKey="20"/>
+                <DataBindContext sourcePathIds="4:100-4:105" propertyKey="21" converterId="5:35"/>
+              </Rectangle>
+              <Fill fillRule="clockwise" name="Soft">
+                <SolidColor colorValue="59000000" name="C">
+                  <DataBindContext sourcePathIds="4:1-4:13" propertyKey="37"/>
+                </SolidColor>
+                <Feather strength="5" name="Feather" id="2:94"/>
+              </Fill>
+            </Shape>
+          </Node>
+        </Node>
+        </Node>
+      </Node>
+    </Node>
+
+    <StateMachine name="Book" id="2:900">
+      <!-- A change to x or y fires `fly`; the flight layer plays the lift. -->
+      <StateMachineListener targetId="2:1" name="Moved X" id="2:901">
+        <ListenerInputTypeViewModel viewModelPathIds="4:100-4:101" listenerTypeValue="viewModel"/>
+        <ListenerViewModelChange>
+          <BindablePropertyTrigger propertyValue="1">
+            <DataBindContext sourcePathIds="4:100-4:114" propertyKey="686" direction="true"/>
+          </BindablePropertyTrigger>
+        </ListenerViewModelChange>
+      </StateMachineListener>
+      <StateMachineListener targetId="2:1" name="Moved Y" id="2:902">
+        <ListenerInputTypeViewModel viewModelPathIds="4:100-4:102" listenerTypeValue="viewModel"/>
+        <ListenerViewModelChange>
+          <BindablePropertyTrigger propertyValue="1">
+            <DataBindContext sourcePathIds="4:100-4:114" propertyKey="686" direction="true"/>
+          </BindablePropertyTrigger>
+        </ListenerViewModelChange>
+      </StateMachineListener>
+
+      <StateMachineLayer name="Flight" id="2:910">
+        <AnyState x="560" y="-120"/>
+        <ExitState x="720" y="-120"/>
+        <EntryState x="0" y="0"><StateTransition stateToId="2:911"/></EntryState>
+        <AnimationState animationId="2:950" x="160" y="0" id="2:911">
+          <StateTransition stateToId="2:912">
+            <TransitionViewModelCondition>
+              <TransitionPropertyViewModelComparator>
+                <BindablePropertyTrigger><DataBindContext sourcePathIds="4:100-4:114" propertyKey="686"/></BindablePropertyTrigger>
+              </TransitionPropertyViewModelComparator>
+              <TransitionValueTriggerComparator/>
+            </TransitionViewModelCondition>
+            <TransitionViewModelCondition opValue="greaterThan">
+              <TransitionPropertyViewModelComparator>
+                <BindablePropertyNumber><DataBindContext sourcePathIds="4:1-4:18" propertyKey="636"/></BindablePropertyNumber>
+              </TransitionPropertyViewModelComparator>
+              <TransitionValueNumberComparator value="0.5"/>
+            </TransitionViewModelCondition>
+          </StateTransition>
+        </AnimationState>
+        <AnimationState animationId="2:951" reset="true" x="400" y="-100" id="2:912">
+          <StateTransition stateToId="2:911" enableExitTime="true" exitTimeIsPercetange="true" exitTime="100"/>
+          <StateTransition stateToId="2:913" duration="160">
+            <TransitionViewModelCondition>
+              <TransitionPropertyViewModelComparator>
+                <BindablePropertyTrigger><DataBindContext sourcePathIds="4:100-4:114" propertyKey="686"/></BindablePropertyTrigger>
+              </TransitionPropertyViewModelComparator>
+              <TransitionValueTriggerComparator/>
+            </TransitionViewModelCondition>
+          </StateTransition>
+        </AnimationState>
+        <AnimationState animationId="2:951" reset="true" x="400" y="120" id="2:913">
+          <StateTransition stateToId="2:911" enableExitTime="true" exitTimeIsPercetange="true" exitTime="100"/>
+          <StateTransition stateToId="2:912" duration="160">
+            <TransitionViewModelCondition>
+              <TransitionPropertyViewModelComparator>
+                <BindablePropertyTrigger><DataBindContext sourcePathIds="4:100-4:114" propertyKey="686"/></BindablePropertyTrigger>
+              </TransitionPropertyViewModelComparator>
+              <TransitionValueTriggerComparator/>
+            </TransitionViewModelCondition>
+          </StateTransition>
+        </AnimationState>
+      </StateMachineLayer>
+
+      <StateMachineLayer name="Appear" id="2:920">
+        <AnyState x="400" y="-120"/>
+        <ExitState x="560" y="-120"/>
+        <EntryState x="0" y="0"><StateTransition stateToId="2:921"/></EntryState>
+        <AnimationState animationId="2:952" x="160" y="0" id="2:921"/>
+      </StateMachineLayer>
+    </StateMachine>
+
+    <LinearAnimation duration="1" name="Rest" id="2:950">
+      <KeyedObject objectId="2:15">
+        <KeyedProperty property="y"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+        <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
+        <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="2:91">
+        <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
+        <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
+        <KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0"/></KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="2:94">
+        <KeyedProperty property="strength"><KeyFrameDouble value="5" frame="0"/></KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="2:81"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="2:83"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="2:85"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="2:86"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="2:87"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="2:88"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+
+    <!-- Appear: 0.4 s, once per row. -->
+    <LinearAnimation duration="24" name="Appear" id="2:952">
+      <KeyedObject objectId="2:19">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.2" y1="0" x2="0.4" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="1" frame="18"/>
+        </KeyedProperty>
+        <KeyedProperty property="y">
+          <KeyFrameDouble value="10" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.1" y1="0" x2="0.3" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0" frame="24"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+
+    <!-- Fly: 0.8 s. Lift off, peak at 0.33 s, settle a hair below rest, back to rest. -->
+    <LinearAnimation duration="48" name="Fly" id="2:951">
+      <KeyedObject objectId="2:15">
+        <KeyedProperty property="y">
+          <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.3" y1="0" x2="0.25" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="-38" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="1.6" frame="40" interpolationType="cubic"><CubicEaseInterpolator x1="0.3" y1="0" x2="0.3" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0" frame="48"/>
+        </KeyedProperty>
+        <KeyedProperty property="scaleX">
+          <KeyFrameDouble value="1" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.3" y1="0" x2="0.25" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="1.2" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.4" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="1" frame="40"/>
+        </KeyedProperty>
+        <KeyedProperty property="scaleY">
+          <KeyFrameDouble value="1" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.3" y1="0" x2="0.25" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="1.2" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.4" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0.99" frame="41" interpolationType="cubic"><CubicEaseInterpolator x1="0.3" y1="0" x2="0.3" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="1" frame="48"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="2:91">
+        <KeyedProperty property="scaleX">
+          <KeyFrameDouble value="1" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.3" y1="0" x2="0.25" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="1.45" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="1" frame="41"/>
+        </KeyedProperty>
+        <KeyedProperty property="scaleY">
+          <KeyFrameDouble value="1" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.3" y1="0" x2="0.25" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="1.8" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="1" frame="41"/>
+        </KeyedProperty>
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble value="1" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.3" y1="0" x2="0.25" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0.14" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="1" frame="41"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="2:94">
+        <KeyedProperty property="strength">
+          <KeyFrameDouble value="5" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.3" y1="0" x2="0.25" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="14" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="5" frame="41"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="2:81">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.2" y1="0" x2="0.4" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0.42" frame="9" interpolationType="cubic"><CubicEaseInterpolator x1="0.4" y1="0" x2="0.6" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0" frame="30"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="2:83">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble value="0" frame="3" interpolationType="cubic"><CubicEaseInterpolator x1="0.2" y1="0" x2="0.4" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0.22" frame="12" interpolationType="cubic"><CubicEaseInterpolator x1="0.4" y1="0" x2="0.6" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0" frame="33"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="2:85">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble value="0" frame="4" interpolationType="cubic"><CubicEaseInterpolator x1="0.2" y1="0" x2="0.4" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0.8" frame="12" interpolationType="cubic"><CubicEaseInterpolator x1="0.4" y1="0" x2="0.6" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0" frame="34"/>
+        </KeyedProperty>
+        <KeyedProperty property="y">
+          <KeyFrameDouble value="-12" frame="4" interpolationType="cubic"><CubicEaseInterpolator x1="0.2" y1="0" x2="0.4" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="-24" frame="34"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="2:86">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble value="0" frame="7" interpolationType="cubic"><CubicEaseInterpolator x1="0.2" y1="0" x2="0.4" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0.7" frame="15" interpolationType="cubic"><CubicEaseInterpolator x1="0.4" y1="0" x2="0.6" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0" frame="36"/>
+        </KeyedProperty>
+        <KeyedProperty property="y">
+          <KeyFrameDouble value="-30" frame="7" interpolationType="cubic"><CubicEaseInterpolator x1="0.2" y1="0" x2="0.4" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="-40" frame="36"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="2:87">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble value="0" frame="5" interpolationType="cubic"><CubicEaseInterpolator x1="0.2" y1="0" x2="0.4" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0.6" frame="13" interpolationType="cubic"><CubicEaseInterpolator x1="0.4" y1="0" x2="0.6" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0" frame="32"/>
+        </KeyedProperty>
+        <KeyedProperty property="y">
+          <KeyFrameDouble value="-118" frame="5" interpolationType="cubic"><CubicEaseInterpolator x1="0.2" y1="0" x2="0.4" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="-128" frame="32"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="2:88">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble value="0" frame="9" interpolationType="cubic"><CubicEaseInterpolator x1="0.2" y1="0" x2="0.4" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0.55" frame="17" interpolationType="cubic"><CubicEaseInterpolator x1="0.4" y1="0" x2="0.6" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0" frame="38"/>
+        </KeyedProperty>
+        <KeyedProperty property="y">
+          <KeyFrameDouble value="-142" frame="9" interpolationType="cubic"><CubicEaseInterpolator x1="0.2" y1="0" x2="0.4" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="-150" frame="38"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+  <ComponentAsset artboardId="2:1" name="Book"/>
+</Rive>

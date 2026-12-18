@@ -332,3 +332,17 @@ func TestAddNodeReplace(t *testing.T) {
 		t.Errorf("expected edges %v after replace, got %v", expected, edges)
 	}
 }
+
+func TestTopologicalSort_RepeatedDependencyReleasesOnceComplete(t *testing.T) {
+	g := New()
+	g.AddNode("child", []string{"root", "root"})
+	g.AddNode("root", nil)
+
+	got, err := g.TopologicalSort()
+	if err != nil {
+		t.Fatalf("TopologicalSort() error = %v", err)
+	}
+	if !reflect.DeepEqual(got, []string{"root", "child"}) {
+		t.Fatalf("TopologicalSort() = %v, want [root child]", got)
+	}
+}

@@ -1,9 +1,3 @@
-import { type Config } from "tailwindcss";
+import { scenarioTailwindConfig } from "../../../packages/react-component-library/tooling/scenario-tailwind-preset.mjs";
 
-export default {
-  content: ["./index.html", "./src/**/*.{ts,tsx}"],
-  theme: {
-    extend: {}
-  },
-  plugins: []
-} satisfies Config;
+export default scenarioTailwindConfig();

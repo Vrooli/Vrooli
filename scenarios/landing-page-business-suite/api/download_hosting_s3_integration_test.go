@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,24 +17,37 @@ import (
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+
+	"landing-page-business-suite-api/internal/delivery"
 )
 
 // These tests require MinIO running. Use: go test -tags=integration ./...
+
+func integrationS3Provider(accessKey, secretKey string) *S3DownloadStorageProvider {
+	return &S3DownloadStorageProvider{ResolveCredential: func(_ context.Context, field string) (string, error) {
+		switch field {
+		case "delivery-s3-access-key-id":
+			return accessKey, nil
+		case "delivery-s3-secret-access-key":
+			return secretKey, nil
+		default:
+			return "", nil
+		}
+	}}
+}
 
 func TestS3Integration_NewStorage_Success(t *testing.T) {
 	endpoint, accessKey, secretKey := setupMinIOContainer(t)
 
 	ctx := context.Background()
-	provider := &S3DownloadStorageProvider{}
+	provider := integrationS3Provider(accessKey, secretKey)
 
 	settings := DownloadStorageSettings{
-		Provider:        "s3",
-		Bucket:          "test-bucket",
-		Region:          "us-east-1",
-		Endpoint:        endpoint,
-		ForcePathStyle:  true,
-		AccessKeyID:     accessKey,
-		SecretAccessKey: secretKey,
+		Provider:       "s3",
+		Bucket:         "test-bucket",
+		Region:         "us-east-1",
+		Endpoint:       endpoint,
+		ForcePathStyle: true,
 	}
 
 	storage, err := provider.New(ctx, settings)
@@ -49,16 +63,14 @@ func TestS3Integration_NewStorage_InvalidCredentials(t *testing.T) {
 	endpoint, _, _ := setupMinIOContainer(t)
 
 	ctx := context.Background()
-	provider := &S3DownloadStorageProvider{}
+	provider := integrationS3Provider("invalid", "invalid")
 
 	settings := DownloadStorageSettings{
-		Provider:        "s3",
-		Bucket:          "test-bucket",
-		Region:          "us-east-1",
-		Endpoint:        endpoint,
-		ForcePathStyle:  true,
-		AccessKeyID:     "invalid",
-		SecretAccessKey: "invalid",
+		Provider:       "s3",
+		Bucket:         "test-bucket",
+		Region:         "us-east-1",
+		Endpoint:       endpoint,
+		ForcePathStyle: true,
 	}
 
 	storage, err := provider.New(ctx, settings)
@@ -78,15 +90,13 @@ func TestS3Integration_TestConnection_ValidBucket(t *testing.T) {
 	ctx := context.Background()
 	createTestBucket(t, ctx, endpoint, accessKey, secretKey, "connection-test-bucket")
 
-	provider := &S3DownloadStorageProvider{}
+	provider := integrationS3Provider(accessKey, secretKey)
 	settings := DownloadStorageSettings{
-		Provider:        "s3",
-		Bucket:          "connection-test-bucket",
-		Region:          "us-east-1",
-		Endpoint:        endpoint,
-		ForcePathStyle:  true,
-		AccessKeyID:     accessKey,
-		SecretAccessKey: secretKey,
+		Provider:       "s3",
+		Bucket:         "connection-test-bucket",
+		Region:         "us-east-1",
+		Endpoint:       endpoint,
+		ForcePathStyle: true,
 	}
 
 	storage, err := provider.New(ctx, settings)
@@ -104,16 +114,14 @@ func TestS3Integration_TestConnection_InvalidBucket(t *testing.T) {
 	endpoint, accessKey, secretKey := setupMinIOContainer(t)
 
 	ctx := context.Background()
-	provider := &S3DownloadStorageProvider{}
+	provider := integrationS3Provider(accessKey, secretKey)
 
 	settings := DownloadStorageSettings{
-		Provider:        "s3",
-		Bucket:          "nonexistent-bucket-12345",
-		Region:          "us-east-1",
-		Endpoint:        endpoint,
-		ForcePathStyle:  true,
-		AccessKeyID:     accessKey,
-		SecretAccessKey: secretKey,
+		Provider:       "s3",
+		Bucket:         "nonexistent-bucket-12345",
+		Region:         "us-east-1",
+		Endpoint:       endpoint,
+		ForcePathStyle: true,
 	}
 
 	storage, err := provider.New(ctx, settings)
@@ -135,15 +143,13 @@ func TestS3Integration_PresignGet_Success(t *testing.T) {
 	createTestBucket(t, ctx, endpoint, accessKey, secretKey, bucket)
 	uploadTestObject(t, ctx, endpoint, accessKey, secretKey, bucket, "test-file.txt", []byte("test content"))
 
-	provider := &S3DownloadStorageProvider{}
+	provider := integrationS3Provider(accessKey, secretKey)
 	settings := DownloadStorageSettings{
-		Provider:        "s3",
-		Bucket:          bucket,
-		Region:          "us-east-1",
-		Endpoint:        endpoint,
-		ForcePathStyle:  true,
-		AccessKeyID:     accessKey,
-		SecretAccessKey: secretKey,
+		Provider:       "s3",
+		Bucket:         bucket,
+		Region:         "us-east-1",
+		Endpoint:       endpoint,
+		ForcePathStyle: true,
 	}
 
 	storage, err := provider.New(ctx, settings)
@@ -183,15 +189,13 @@ func TestS3Integration_PresignPut_Success(t *testing.T) {
 	bucket := "presign-put-bucket"
 	createTestBucket(t, ctx, endpoint, accessKey, secretKey, bucket)
 
-	provider := &S3DownloadStorageProvider{}
+	provider := integrationS3Provider(accessKey, secretKey)
 	settings := DownloadStorageSettings{
-		Provider:        "s3",
-		Bucket:          bucket,
-		Region:          "us-east-1",
-		Endpoint:        endpoint,
-		ForcePathStyle:  true,
-		AccessKeyID:     accessKey,
-		SecretAccessKey: secretKey,
+		Provider:       "s3",
+		Bucket:         bucket,
+		Region:         "us-east-1",
+		Endpoint:       endpoint,
+		ForcePathStyle: true,
 	}
 
 	storage, err := provider.New(ctx, settings)
@@ -238,15 +242,13 @@ func TestS3Integration_HeadObject_Exists(t *testing.T) {
 	createTestBucket(t, ctx, endpoint, accessKey, secretKey, bucket)
 	uploadTestObject(t, ctx, endpoint, accessKey, secretKey, bucket, "existing.txt", []byte("existing content"))
 
-	provider := &S3DownloadStorageProvider{}
+	provider := integrationS3Provider(accessKey, secretKey)
 	settings := DownloadStorageSettings{
-		Provider:        "s3",
-		Bucket:          bucket,
-		Region:          "us-east-1",
-		Endpoint:        endpoint,
-		ForcePathStyle:  true,
-		AccessKeyID:     accessKey,
-		SecretAccessKey: secretKey,
+		Provider:       "s3",
+		Bucket:         bucket,
+		Region:         "us-east-1",
+		Endpoint:       endpoint,
+		ForcePathStyle: true,
 	}
 
 	storage, err := provider.New(ctx, settings)
@@ -277,15 +279,13 @@ func TestS3Integration_HeadObject_NotFound(t *testing.T) {
 	bucket := "head-notfound-bucket"
 	createTestBucket(t, ctx, endpoint, accessKey, secretKey, bucket)
 
-	provider := &S3DownloadStorageProvider{}
+	provider := integrationS3Provider(accessKey, secretKey)
 	settings := DownloadStorageSettings{
-		Provider:        "s3",
-		Bucket:          bucket,
-		Region:          "us-east-1",
-		Endpoint:        endpoint,
-		ForcePathStyle:  true,
-		AccessKeyID:     accessKey,
-		SecretAccessKey: secretKey,
+		Provider:       "s3",
+		Bucket:         bucket,
+		Region:         "us-east-1",
+		Endpoint:       endpoint,
+		ForcePathStyle: true,
 	}
 
 	storage, err := provider.New(ctx, settings)
@@ -306,15 +306,13 @@ func TestS3Integration_EndToEnd_UploadDownload(t *testing.T) {
 	bucket := "end-to-end-bucket"
 	createTestBucket(t, ctx, endpoint, accessKey, secretKey, bucket)
 
-	provider := &S3DownloadStorageProvider{}
+	provider := integrationS3Provider(accessKey, secretKey)
 	settings := DownloadStorageSettings{
-		Provider:        "s3",
-		Bucket:          bucket,
-		Region:          "us-east-1",
-		Endpoint:        endpoint,
-		ForcePathStyle:  true,
-		AccessKeyID:     accessKey,
-		SecretAccessKey: secretKey,
+		Provider:       "s3",
+		Bucket:         bucket,
+		Region:         "us-east-1",
+		Endpoint:       endpoint,
+		ForcePathStyle: true,
 	}
 
 	storage, err := provider.New(ctx, settings)
@@ -385,6 +383,36 @@ func TestS3Integration_EndToEnd_UploadDownload(t *testing.T) {
 
 // Helper functions for integration tests
 
+func TestS3Integration_VerifyOperations_WriteReadDeleteCanary(t *testing.T) {
+	endpoint, accessKey, secretKey := setupMinIOContainer(t)
+
+	ctx := context.Background()
+	bucket := "verify-operations-bucket"
+	createTestBucket(t, ctx, endpoint, accessKey, secretKey, bucket)
+
+	provider := integrationS3Provider(accessKey, secretKey)
+	settings := DownloadStorageSettings{
+		Provider:       "s3",
+		Bucket:         bucket,
+		Region:         "us-east-1",
+		Endpoint:       endpoint,
+		ForcePathStyle: true,
+		DefaultPrefix:  "artifacts",
+	}
+
+	storage, err := provider.New(ctx, settings)
+	if err != nil {
+		t.Fatalf("failed to create storage: %v", err)
+	}
+	verifier, ok := storage.(delivery.OperationVerifier)
+	if !ok {
+		t.Fatal("S3 storage does not implement OperationVerifier")
+	}
+	if err := verifier.VerifyOperations(ctx, bucket, "artifacts"); err != nil {
+		t.Fatalf("VerifyOperations failed against isolated bucket: %v", err)
+	}
+}
+
 func createTestBucket(t *testing.T, ctx context.Context, endpoint, accessKey, secretKey, bucket string) {
 	t.Helper()
 
@@ -404,12 +432,18 @@ func createTestBucket(t *testing.T, ctx context.Context, endpoint, accessKey, se
 		o.UsePathStyle = true
 	})
 
-	_, err = client.CreateBucket(ctx, &s3.CreateBucketInput{
-		Bucket: aws.String(bucket),
-	})
-	// Ignore "bucket already exists" errors
-	if err != nil && !isBucketAlreadyExistsError(err) {
-		t.Fatalf("failed to create bucket: %v", err)
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		_, err = client.CreateBucket(ctx, &s3.CreateBucketInput{Bucket: aws.String(bucket)})
+		// Ignore "bucket already exists" errors. MinIO's readiness endpoint can
+		// become healthy a moment before its S3 subsystem accepts requests.
+		if err == nil || isBucketAlreadyExistsError(err) {
+			return
+		}
+		if !strings.Contains(fmt.Sprint(err), "XMinioServerNotInitialized") || time.Now().After(deadline) {
+			t.Fatalf("failed to create bucket: %v", err)
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 }
 

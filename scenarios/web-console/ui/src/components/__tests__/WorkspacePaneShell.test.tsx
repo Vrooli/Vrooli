@@ -1,0 +1,81 @@
+import { renderWithProviders as render } from "../../test-utils";
+import { act, screen } from "@testing-library/react";
+import { forwardRef } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../TerminalPane", () => ({
+  default: forwardRef<HTMLDivElement, { sessionId: string; viewMode: string }>(
+    ({ sessionId, viewMode }, ref) => (
+      <div ref={ref} data-testid="mock-terminal" data-session-id={sessionId} data-view-mode={viewMode}>
+        <div data-testid="pane-status-toast">status</div>
+        {viewMode === "terminal" && <div data-testid="device-caption-full">following</div>}
+      </div>
+    ),
+  ),
+}));
+vi.mock("../MessagesPane", () => ({ default: () => <div data-testid="mock-messages" /> }));
+vi.mock("../AppErrorBoundary", () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+
+import WorkspacePaneShell from "../WorkspacePaneShell";
+import { useMessagesViewStore } from "../../stores/useMessagesViewStore";
+
+function setMode(mode: "terminal" | "messages") {
+  useMessagesViewStore.setState({ viewModes: { s1: mode }, positions: {} });
+}
+
+const paneMeta = {
+  sessionId: "s1", name: "Terminal", headerColor: "#123456", themeId: "slate-ocean", fontSize: 14,
+  groupId: null, supportsMessagesView: true, manuallyUnread: false,
+};
+
+function shell() {
+  return <WorkspacePaneShell
+    paneMeta={paneMeta} isActive isVisible
+    isTtsSpeaking={false} activeSpeakingEventId={null} loadingEventId={null}
+    summarizeLevel="moderate" summarizingEventId={null} getSummarizeError={() => null}
+    onClearSummarizeError={vi.fn()} onToggleSummarized={vi.fn()} onChangeLevel={vi.fn()}
+    selectedVersionForEvent={vi.fn()}
+    onHandoff={vi.fn()} onToggleView={vi.fn()} onTerminalExit={vi.fn()}
+    onTerminalRef={vi.fn()} onTtsSpeakingChange={vi.fn()} onSpeakingEventChange={vi.fn()}
+    playbackFocusRequest={null}
+    onConversationEventReceived={vi.fn()} onNeedsUnlock={vi.fn()} onPlayFromHere={vi.fn()}
+    onPlayEvent={vi.fn()}
+  />;
+}
+
+describe("WorkspacePaneShell stacking and view gates", () => {
+  beforeEach(() => { setMode("terminal"); });
+
+  it("does not paint terminal chrome over the messages view", async () => {
+    setMode("messages");
+    render(shell());
+    expect(screen.getByTestId("mock-terminal")).toHaveAttribute("data-view-mode", "messages");
+    expect(screen.queryByTestId("device-caption-full")).toBeNull();
+    expect(await screen.findByTestId("mock-messages")).toBeInTheDocument();
+  });
+
+  it("keeps the terminal view mounted while the messages overlay is selected", () => {
+    setMode("messages");
+    const { getByTestId } = render(shell());
+    expect(getByTestId("tab-pane-s1").className).toContain("flex-col");
+    expect(getByTestId("mock-terminal")).toHaveAttribute("data-view-mode", "messages");
+  });
+
+  it("restores the follower frame when the view returns to terminal", async () => {
+    setMode("messages");
+    render(shell());
+    expect(await screen.findByTestId("mock-messages")).toBeInTheDocument();
+
+    act(() => { setMode("terminal"); });
+    expect(screen.queryByTestId("mock-messages")).toBeNull();
+    expect(screen.getByTestId("mock-terminal")).toHaveAttribute("data-view-mode", "terminal");
+    expect(screen.getByTestId("device-caption-full")).toBeInTheDocument();
+  });
+
+  it("keeps the pane status toast inside the pane", () => {
+    render(shell());
+    const pane = screen.getByTestId("mock-terminal");
+    expect(pane).toContainElement(screen.getByTestId("pane-status-toast"));
+  });
+
+});

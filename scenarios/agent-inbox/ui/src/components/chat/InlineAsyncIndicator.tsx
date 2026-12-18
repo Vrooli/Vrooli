@@ -17,8 +17,9 @@ import {
   BookOpen,
 } from "lucide-react";
 import * as LucideIcons from "lucide-react";
-import { Button } from "../ui/button";
-import { Tooltip } from "../ui/tooltip";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Progress } from "@vrooli/react-component-library/Progress/1";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
 import type { AsyncStatusUpdate } from "../../hooks/useAsyncStatus";
 import { parseToolInput, type SkillAttachment } from "../../lib/tool-utils";
 
@@ -95,7 +96,7 @@ function getResultSummary(result: unknown): string | null {
   }
 
   // If it has a message or summary field, use that
-  if (typeof result === "object" && result !== null) {
+  if (typeof result === "object") {
     const obj = result as Record<string, unknown>;
     if (typeof obj.message === "string") {
       return obj.message.length > 50 ? obj.message.slice(0, 47) + "..." : obj.message;
@@ -124,7 +125,7 @@ function SkillChip({ skill }: { skill: SkillAttachment }) {
   );
 
   return (
-    <Tooltip content={skill.label}>
+    <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
       <span
         className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium
           bg-indigo-500/20 text-indigo-300 border border-indigo-500/30"
@@ -132,7 +133,7 @@ function SkillChip({ skill }: { skill: SkillAttachment }) {
         <IconComponent className="h-2.5 w-2.5" />
         <span className="max-w-[60px] truncate">{skill.label}</span>
       </span>
-    </Tooltip>
+    </TooltipTrigger><TooltipContent>{skill.label}</TooltipContent></Tooltip>
   );
 }
 
@@ -185,10 +186,14 @@ export function InlineAsyncIndicator({
         {/* Progress for running operations */}
         {!operation.is_terminal && progressValue !== undefined && progressValue >= 0 && (
           <div className="flex items-center gap-1.5 ml-auto">
-            <div className="w-16 h-1.5 bg-slate-700 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-yellow-400 transition-all duration-500"
-                style={{ width: `${progressValue}%` }}
+            <div className="w-16 h-1.5 overflow-hidden">
+              <Progress
+                value={progressValue}
+                max={100}
+                size="sm"
+                tone="warning"
+                showValue={false}
+                className="agent-inbox-progress"
               />
             </div>
             <span className="text-xs text-slate-400">{progressValue}%</span>
@@ -200,20 +205,20 @@ export function InlineAsyncIndicator({
           <div className="flex items-center gap-1 ml-auto">
             <Button
               variant="ghost"
-              size="sm"
+              size="xs"
               onClick={onOpenDetails}
               className="h-6 px-2 text-xs text-slate-400 hover:text-slate-200"
-            >
+             shape="square">
               <ExternalLink className="h-3 w-3 mr-1" />
               Details
             </Button>
             {operation.result != null && (
               <Button
                 variant="ghost"
-                size="sm"
+                size="xs"
                 onClick={onInsertReference}
                 className="h-6 px-2 text-xs text-indigo-400 hover:text-indigo-300"
-              >
+               shape="square">
                 <MessageSquarePlus className="h-3 w-3 mr-1" />
                 Ask About
               </Button>
@@ -225,10 +230,10 @@ export function InlineAsyncIndicator({
         {!operation.is_terminal && (
           <Button
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={onOpenDetails}
             className="h-6 px-2 text-xs text-slate-400 hover:text-slate-200 ml-auto"
-          >
+           shape="square">
             <ExternalLink className="h-3 w-3 mr-1" />
             Details
           </Button>

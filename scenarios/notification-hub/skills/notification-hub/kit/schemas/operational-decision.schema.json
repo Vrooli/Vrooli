@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Operational decision",
+  "description": "A bounded choice to resume work, with the observations that made the choice necessary and the effect of each answer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["question", "evidence", "recommended", "recommendationReason", "options", "ifNoAnswer", "packetSha256"],
+  "properties": {
+    "question": { "type": "string", "minLength": 1, "maxLength": 600, "description": "Exact question from the decision cover." },
+    "evidence": { "$ref": "#/$defs/evidence" },
+    "recommended": { "type": "string", "pattern": "^[a-z0-9-]{1,32}$", "description": "Recommended answer key from the decision cover." },
+    "recommendationReason": { "type": "string", "minLength": 1, "maxLength": 300, "description": "Sender's reason for recommending the choice." },
+    "options": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 8,
+      "description": "Cover options in the same order with effects read from the execution brief.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "label", "effect"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z0-9-]{1,32}$", "description": "Exact answer key." },
+          "label": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Exact operator-facing answer label." },
+          "effect": { "type": "string", "minLength": 1, "maxLength": 700, "description": "What the worker does once the choice is recorded." }
+        }
+      }
+    },
+    "ifNoAnswer": { "type": "string", "minLength": 1, "maxLength": 500, "description": "Consequence of silence, including the recorded default and earliest time when applicable." },
+    "packetSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$", "description": "Digest of the exact execution brief from which the answer effects were read." },
+    "sampleNotice": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Local preview notice for illustrative data." }
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "description": "Observed evidence supplied by the Research Desk decision author.",
+      "additionalProperties": false,
+      "required": ["situation", "facts"],
+      "properties": {
+        "situation": { "type": "string", "minLength": 1, "maxLength": 480, "description": "What stopped work and why the decision is needed now." },
+        "facts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "description": "Observed facts that bear directly on the choice.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "value"],
+            "properties": {
+              "label": { "type": "string", "minLength": 1, "maxLength": 60, "description": "Plain-language name of the observation." },
+              "value": { "type": "string", "minLength": 1, "maxLength": 280, "description": "Observed value, result, or evidence excerpt." }
+            }
+          }
+        },
+        "limit": { "type": "string", "minLength": 1, "maxLength": 320, "description": "What the evidence cannot establish or which work is outside the decision." }
+      }
+    }
+  }
+}

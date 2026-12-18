@@ -1,0 +1,33 @@
+{
+  "review": {
+    "title": "Shared chores post",
+    "version": "v1",
+    "date": "2026-11-30",
+    "attachment": "shared-chores-post.md",
+    "sha256": "40e58a42846068dc627c3c2c5336339d3c1fd694efec0b719b41681da74ba8c4",
+    "expires": "2026-12-03T17:00:00Z",
+    "prompt": "Would this post get a useful discussion started?",
+    "context": "Sample decision about a fictional draft. Judge whether someone in the community could answer from their own experience.",
+    "post": {
+      "channel": "Reddit",
+      "layout": "forum",
+      "destination": "r/HouseholdSystems",
+      "author": "u/paper-week",
+      "title": "What made your shared chore list stick?",
+      "format": "markdown",
+      "body": "We tried a shared app for the weekly chores. It worked for a week, then we stopped looking at it. A sheet on the fridge lasted longer because we saw it every morning.\n\n**What made your system stick?** I'd love to hear what you changed after the first week, especially in a house with different schedules."
+    }
+  },
+  "options": [
+    {
+      "key": "approve",
+      "label": "Ready for the community",
+      "effect": "Record that this version is ready for the next step."
+    },
+    {
+      "key": "revise",
+      "label": "Needs another pass",
+      "effect": "Return the draft to its author with your feedback."
+    }
+  ]
+}

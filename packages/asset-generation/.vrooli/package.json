@@ -1,0 +1,42 @@
+{
+  "$schema": "schemas/package.schema.json",
+  "version": "1.0.0",
+  "package": {
+    "name": "asset-generation",
+    "display_name": "Vrooli Asset Generation",
+    "description": "Data-driven routes, role-specific visual styles, seeded form prompts, and justified defaults for images, covers, illustrations and prose.",
+    "kind": "schema_or_contract",
+    "language": "javascript",
+    "module_identifiers": ["@vrooli/asset-generation"],
+    "adoption": {
+      "scenario_adoptable": false,
+      "allowed_consumers": [],
+      "adoption_modes": []
+    },
+    "lifecycle": {
+      "generate": [
+        {
+          "name": "generate",
+          "run": ["node", "bin/generation.mjs", "generate"],
+          "inputs": ["bin/generation.mjs", "routes.json", "styles/**", "schema/**"],
+          "outputs": ["catalog/INDEX.md", "catalog/routes.json", "catalog/styles.json"]
+        }
+      ],
+      "test": [
+        {
+          "name": "test",
+          "run": ["node", "--test", "bin/rules.test.mjs"]
+        },
+        {
+          "name": "generated-check",
+          "run": ["node", "bin/generation.mjs", "generate", "--check"]
+        }
+      ]
+    },
+    "refresh": {
+      "strategy": "none",
+      "restart_running_consumers": false
+    },
+    "docs": ["packages/asset-generation/README.md"]
+  }
+}

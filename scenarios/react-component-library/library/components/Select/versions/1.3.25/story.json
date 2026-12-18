@@ -1,0 +1,408 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "long-selected-value",
+      "reason": "Rendered the long value through a hand-built specimen; the overflow story now sets the long selected option directly from args.",
+      "replacedBy": "overflow"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "aria-label": "Release status",
+        "defaultValue": "ready",
+        "options": [
+          {
+            "label": "Ready",
+            "value": "ready"
+          },
+          {
+            "label": "Needs review",
+            "value": "review"
+          },
+          {
+            "disabled": true,
+            "label": "Blocked",
+            "value": "blocked"
+          },
+          {
+            "label": "Published",
+            "value": "published"
+          }
+        ]
+      },
+      "description": "The field shows its selected option and carries a disabled choice.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Release status",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Ready"
+        },
+        {
+          "attribute": "aria-expanded",
+          "kind": "attribute",
+          "selector": "[data-rcl-select-trigger]",
+          "value": "false"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Selected option",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "aria-label": "Release status",
+        "defaultValue": "ready",
+        "options": [
+          {
+            "label": "Ready",
+            "value": "ready"
+          },
+          {
+            "label": "Needs review",
+            "value": "review"
+          },
+          {
+            "disabled": true,
+            "label": "Blocked",
+            "value": "blocked"
+          },
+          {
+            "label": "Published",
+            "value": "published"
+          }
+        ]
+      },
+      "description": "Opening the field lists every option and marks the selected one.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "listbox"
+        },
+        {
+          "kind": "count",
+          "selector": "[role='option']",
+          "value": "4"
+        },
+        {
+          "attribute": "aria-selected",
+          "kind": "attribute",
+          "selector": "[role='option'][aria-selected='true']",
+          "value": "true"
+        }
+      ],
+      "id": "open-options",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Release status",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Open list",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "aria-label": "Notification level",
+        "options": [
+          {
+            "label": "Ready",
+            "value": "ready"
+          },
+          {
+            "label": "Needs review",
+            "value": "review"
+          },
+          {
+            "disabled": true,
+            "label": "Blocked",
+            "value": "blocked"
+          },
+          {
+            "label": "Published",
+            "value": "published"
+          }
+        ],
+        "placeholder": "Choose a level"
+      },
+      "description": "With nothing chosen the placeholder stands in for the value.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Notification level",
+          "role": "button"
+        },
+        {
+          "attribute": "data-placeholder",
+          "kind": "attribute",
+          "selector": "[data-rcl-select-value]",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "value": "Choose a level"
+        }
+      ],
+      "id": "placeholder",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Placeholder",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "aria-label": "Available projects",
+        "options": [],
+        "placeholder": "No projects available"
+      },
+      "description": "An empty option set still exposes the named field.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Available projects",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "No projects available"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No options",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "aria-label": "Workspace",
+        "defaultValue": "design",
+        "options": [
+          {
+            "label": "Design workspace",
+            "value": "design"
+          }
+        ]
+      },
+      "description": "A single option remains a real choice.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Design workspace"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One option",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "aria-label": "Release channel",
+        "defaultValue": "stable",
+        "options": [
+          {
+            "label": "Alpha",
+            "value": "alpha"
+          },
+          {
+            "label": "Beta",
+            "value": "beta"
+          },
+          {
+            "label": "Preview",
+            "value": "preview"
+          },
+          {
+            "label": "Canary",
+            "value": "canary"
+          },
+          {
+            "label": "Stable",
+            "value": "stable"
+          },
+          {
+            "label": "Long-term support",
+            "value": "long-term"
+          },
+          {
+            "label": "Archived",
+            "value": "archived"
+          },
+          {
+            "label": "Maintenance",
+            "value": "maintenance"
+          },
+          {
+            "label": "Retired",
+            "value": "retired"
+          },
+          {
+            "label": "Internal testing",
+            "value": "internal"
+          }
+        ]
+      },
+      "description": "A long list scrolls inside the open surface.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Release channel",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Stable"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Many options",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "aria-label": "Release status",
+        "defaultValue": "ready",
+        "disabled": true,
+        "options": [
+          {
+            "label": "Ready",
+            "value": "ready"
+          },
+          {
+            "label": "Needs review",
+            "value": "review"
+          },
+          {
+            "disabled": true,
+            "label": "Blocked",
+            "value": "blocked"
+          },
+          {
+            "label": "Published",
+            "value": "published"
+          }
+        ]
+      },
+      "description": "A disabled field cannot be opened and is announced as disabled.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Release status",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-select-trigger]",
+          "value": "true"
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "aria-label": "Workspace access",
+        "defaultValue": "admin",
+        "options": [
+          {
+            "label": "Limited access",
+            "value": "limited"
+          },
+          {
+            "label": "Awaiting workspace administrator approval for https://example.test/workspaces/0123456789abcdef0123456789abcdef0123456789abcdef",
+            "value": "admin"
+          }
+        ]
+      },
+      "description": "A long selected label is cut with an ellipsis inside the field instead of widening it.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace access",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-select-trigger]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long selected option",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Select"
+}

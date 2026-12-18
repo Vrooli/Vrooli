@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { History, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useVersionHistory, useRevertVersion } from '@/hooks/useVersionHistory'
-import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { AlertDialog as ConfirmDialog } from '@vrooli/react-component-library/AlertDialog/2'
 import { LoadingSpinner } from '@/components/ui/loading-spinner'
 
 interface VersionHistoryTabProps {
@@ -157,15 +157,15 @@ export function VersionHistoryTab({ skillId, className }: VersionHistoryTabProps
       </div>
 
       {/* Revert confirmation dialog */}
-      <ConfirmDialog
-        isOpen={revertTarget !== null}
-        onClose={() => setRevertTarget(null)}
+      <ConfirmDialog testId="confirm-dialog" busyLabel="Processing..." closeLabel="Confirmation dialog"
+        open={revertTarget !== null}
+        onCancel={() => setRevertTarget(null)}
         onConfirm={handleRevert}
         title="Revert to previous version?"
-        message={`This will restore the skill content to version ${revertTarget}. The current content will be saved as a new version before reverting.`}
+        description={`This will restore the skill content to version ${revertTarget}. The current content will be saved as a new version before reverting.`}
         confirmLabel="Revert"
-        variant="warning"
-        isLoading={revertMutation.isPending}
+        destructive={false}
+        busy={revertMutation.isPending}
       />
     </div>
   )

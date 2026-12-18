@@ -1,0 +1,10 @@
+{
+  "principals": [
+    {
+      "name": "seo-optimizer-notification-hub",
+      "resource": "notification-hub",
+      "audience": "scenario-authenticator:notification-hub",
+      "scopes": ["notification-hub:send"]
+    }
+  ]
+}

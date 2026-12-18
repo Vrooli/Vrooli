@@ -1,0 +1,47 @@
+{
+  "rule": "text-safe-zone",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "text": {
+        "profile": "shorts",
+        "layers": [
+          {
+            "id": "c1",
+            "role": "caption",
+            "start": 0,
+            "end": 1,
+            "bbox": {
+              "x": 900,
+              "y": 100,
+              "width": 200,
+              "height": 100
+            }
+          }
+        ]
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "text": {
+        "profile": "shorts",
+        "layers": [
+          {
+            "id": "c1",
+            "role": "caption",
+            "start": 0,
+            "end": 1,
+            "bbox": {
+              "x": 500,
+              "y": 1200,
+              "width": 300,
+              "height": 100
+            }
+          }
+        ]
+      }
+    }
+  }
+}

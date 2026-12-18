@@ -1,0 +1,4 @@
+.findings-panel__list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.findings-panel__message { font-size: .85rem; }
+.finding-item { display: flex; gap: 8px; align-items: baseline; padding-left: 8px; }
+.finding-item > :last-child { min-width: 0; overflow-wrap: anywhere; }

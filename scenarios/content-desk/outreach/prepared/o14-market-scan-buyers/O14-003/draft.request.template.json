@@ -1,0 +1,12 @@
+{
+  "id": "outreach-o14-market-scan-buyers-o14-003-v1",
+  "accountId": "__BOUND_ACCOUNT_ID__",
+  "content": {
+    "sender": "__APPROVED_SENDING_ADDRESS__",
+    "to": [
+      "info@castellamedia.com"
+    ],
+    "subject": "A sample public-source comparison for a client decision",
+    "textBody": "Hi __VERIFY_PUBLIC_CONTACT_NAME__ — I work on short public-source market comparisons for small agencies. I picked Casta Media because you make vendor and positioning calls for clients. I can send a one-page sample comparing two options in your client category, with every claim linked to a public source. Would that be useful to inspect?\n\n__APPROVED_FOOTER_SENDER_IDENTITY_AND_OPT_OUT__"
+  }
+}

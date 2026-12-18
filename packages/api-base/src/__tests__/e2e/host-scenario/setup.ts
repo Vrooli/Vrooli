@@ -5,6 +5,7 @@
  * This reduces duplication and makes tests easier to maintain.
  */
 
+import { once } from 'node:events'
 import type { Server } from 'node:http'
 import * as http from 'node:http'
 import { chromium, type Browser, type Page } from 'playwright'
@@ -18,6 +19,7 @@ import {
 } from '../../../server/index.js'
 import { WebSocketServer } from 'ws'
 import { isAssetRequest } from '../../../shared/utils.js'
+import type { ServerTemplateOptions } from '../../../shared/types.js'
 
 function hasPathTraversal(value: string | undefined | null): boolean {
   if (!value) {
@@ -35,33 +37,61 @@ function hasPathTraversal(value: string | undefined | null): boolean {
   return normalized.split('/').some((segment) => segment === '..')
 }
 
-/**
- * Find available port for testing
- */
-export async function findAvailablePort(startPort: number): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = http.createServer()
+// Let the kernel reserve a port on the server that will serve requests.
+async function listen(server: Server): Promise<number> {
+  const listening = once(server, 'listening')
+  server.listen(0, '127.0.0.1')
+  await listening
+  const address = server.address()
+  if (!address || typeof address === 'string') {
+    throw new Error('Expected a listening TCP server')
+  }
+  return address.port
+}
 
-    server.listen(startPort, '127.0.0.1', () => {
-      const address = server.address()
-      if (address && typeof address === 'object') {
-        const port = address.port
-        server.close(() => {
-          resolve(port)
-        })
-      } else {
-        reject(new Error('Failed to get server address'))
-      }
-    })
+interface ScenarioFixture {
+  uiServer: Server
+  apiServer: Server
+  wsServer: WebSocketServer
+  uiPort: number
+  apiPort: number
+}
 
-    server.on('error', (err: any) => {
-      if (err.code === 'EADDRINUSE') {
-        resolve(findAvailablePort(startPort + 1))
-      } else {
-        reject(err)
-      }
-    })
-  })
+async function bindScenarioServers(
+  apiServer: Server,
+  wsServer: WebSocketServer,
+): Promise<ScenarioFixture> {
+  const uiServer = http.createServer()
+  try {
+    const apiPort = await listen(apiServer)
+    const uiPort = await listen(uiServer)
+    return { uiServer, apiServer, wsServer, uiPort, apiPort }
+  } catch (error) {
+    await closeScenarioFixture({ uiServer, apiServer, wsServer })
+    throw error
+  }
+}
+
+async function mountScenarioApp(fixture: ScenarioFixture, options: ServerTemplateOptions): Promise<void> {
+  try {
+    fixture.uiServer.on('request', createScenarioServer(options))
+  } catch (error) {
+    await closeScenarioFixture(fixture)
+    throw error
+  }
+}
+
+export async function closeScenarioFixture(
+  { uiServer, apiServer, wsServer }: Pick<ScenarioFixture, 'uiServer' | 'apiServer' | 'wsServer'>,
+): Promise<void> {
+  for (const client of wsServer.clients) {
+    client.terminate()
+  }
+  await Promise.all([
+    new Promise<void>((resolve) => wsServer.close(() => resolve())),
+    new Promise<void>((resolve) => uiServer.close(() => resolve())),
+    new Promise<void>((resolve) => apiServer.close(() => resolve())),
+  ])
 }
 
 /**
@@ -70,12 +100,8 @@ export async function findAvailablePort(startPort: number): Promise<number> {
 export interface TestContext {
   browser: Browser
   page: Page
-  childUiServer: Server
-  childApiServer: Server
-  hostUiServer: Server
-  hostApiServer: Server
-  childWsServer?: WebSocketServer
-  hostWsServer?: WebSocketServer
+  child: ScenarioFixture
+  host: ScenarioFixture
   childUiPort: number
   childApiPort: number
   hostUiPort: number
@@ -90,11 +116,7 @@ interface HostScenarioOptions {
 /**
  * Setup child scenario (the embedded app)
  */
-export async function setupChildScenario(
-  childId: string,
-  childUiPort: number,
-  childApiPort: number
-): Promise<{ uiServer: Server; apiServer: Server; wsServer: WebSocketServer }> {
+export async function setupChildScenario(childId: string): Promise<ScenarioFixture> {
   // Child API server
   const apiServer = http.createServer((req, res) => {
     if (req.url === '/api/v1/health') {
@@ -154,12 +176,11 @@ export async function setupChildScenario(
     }
   })
 
-  await new Promise<void>((resolve) => {
-    apiServer.listen(childApiPort, '127.0.0.1', resolve)
-  })
+  const fixture = await bindScenarioServers(apiServer, childWsServer)
+  const { uiServer, uiPort: childUiPort, apiPort: childApiPort } = fixture
 
   // Child UI server
-  const childApp = createScenarioServer({
+  await mountScenarioApp(fixture, {
     uiPort: childUiPort,
     apiPort: childApiPort,
     distDir: './dist',
@@ -221,12 +242,6 @@ export async function setupChildScenario(
     },
   })
 
-  const uiServer = await new Promise<Server>((resolve) => {
-    const server = childApp.listen(childUiPort, '127.0.0.1', () => {
-      resolve(server)
-    })
-  })
-
   uiServer.on('upgrade', (req, socket, head) => {
     if (req.url?.startsWith('/api')) {
       proxyWebSocketUpgrade(req as any, socket, head, {
@@ -239,7 +254,7 @@ export async function setupChildScenario(
     }
   })
 
-  return { uiServer, apiServer, wsServer: childWsServer }
+  return fixture
 }
 
 /**
@@ -249,10 +264,8 @@ export async function setupHostScenario(
   childId: string,
   childUiPort: number,
   childApiPort: number,
-  hostUiPort: number,
-  hostApiPort: number,
   hostOptions?: HostScenarioOptions
-): Promise<{ uiServer: Server; apiServer: Server; wsServer: WebSocketServer }> {
+): Promise<ScenarioFixture> {
   let hostProxyController: ScenarioProxyHostController | null = null
   const hostWsServer = new WebSocketServer({ noServer: true })
   hostWsServer.on('connection', (ws) => {
@@ -315,12 +328,11 @@ export async function setupHostScenario(
     }
   })
 
-  await new Promise<void>((resolve) => {
-    apiServer.listen(hostApiPort, '127.0.0.1', resolve)
-  })
+  const fixture = await bindScenarioServers(apiServer, hostWsServer)
+  const { uiServer, uiPort: hostUiPort, apiPort: hostApiPort } = fixture
 
   // Host UI server
-  const hostApp = createScenarioServer({
+  await mountScenarioApp(fixture, {
     uiPort: hostUiPort,
     apiPort: hostApiPort,
     distDir: './dist',
@@ -538,6 +550,10 @@ export async function setupHostScenario(
         hostScenario: 'host-scenario',
         patchFetch: true,
         childBaseTagAttribute: 'data-host-proxy',
+        // The suite includes a child-timeout test. Caching proxied HTML would
+        // return the last document with 200 after the child stops, hiding the
+        // failure path the test exists to prove.
+        cacheProxyHtml: false,
         hostEndpoints: hostOptions?.hostEndpoints,
         fetchAppMetadata: async (appId) => {
           const result = await makeRequest(hostApiPort, `/api/v1/apps/${appId}`)
@@ -555,12 +571,6 @@ export async function setupHostScenario(
     },
   })
 
-  const uiServer = await new Promise<Server>((resolve) => {
-    const server = hostApp.listen(hostUiPort, '127.0.0.1', () => {
-      resolve(server)
-    })
-  })
-
   uiServer.on('upgrade', async (req, socket, head) => {
     if (hostProxyController && (await hostProxyController.handleUpgrade(req, socket, head))) {
       return
@@ -576,88 +586,51 @@ export async function setupHostScenario(
     socket.destroy()
   })
 
-  return { uiServer, apiServer, wsServer: hostWsServer }
+  return fixture
 }
 
 /**
- * Setup complete test environment with browser and servers
- *
- * @param portOffset - Offset to add to base ports (for parallel test execution)
+ * Setup complete test environment with browser and servers.
  */
-export async function setupTestEnvironment(portOffset = 0, options?: HostScenarioOptions): Promise<TestContext> {
-  // Launch browser
-  const browser = await chromium.launch({
-    headless: true, // Set to false for debugging
-  })
-  const page = await browser.newPage()
-
-  // Allocate ports with offset to avoid conflicts when running tests in parallel
-  const childUiPort = await findAvailablePort(45000 + portOffset)
-  const childApiPort = await findAvailablePort(45100 + portOffset)
-  const hostUiPort = await findAvailablePort(45200 + portOffset)
-  const hostApiPort = await findAvailablePort(45300 + portOffset)
-
+export async function setupTestEnvironment(options?: HostScenarioOptions): Promise<TestContext> {
+  const browser = await chromium.launch({ headless: true })
   const childId = 'test-child'
+  let child: ScenarioFixture | undefined
+  let host: ScenarioFixture | undefined
 
-  // Setup child scenario
-  const child = await setupChildScenario(childId, childUiPort, childApiPort)
-
-  // Setup host scenario
-  const host = await setupHostScenario(
-    childId,
-    childUiPort,
-    childApiPort,
-    hostUiPort,
-    hostApiPort,
-    options
-  )
-
-  return {
-    browser,
-    page,
-    childUiServer: child.uiServer,
-    childApiServer: child.apiServer,
-    childWsServer: child.wsServer,
-    hostUiServer: host.uiServer,
-    hostApiServer: host.apiServer,
-    hostWsServer: host.wsServer,
-    childUiPort,
-    childApiPort,
-    hostUiPort,
-    hostApiPort,
-    childId,
+  try {
+    const page = await browser.newPage()
+    child = await setupChildScenario(childId)
+    host = await setupHostScenario(childId, child.uiPort, child.apiPort, options)
+    return {
+      browser,
+      page,
+      child,
+      host,
+      childUiPort: child.uiPort,
+      childApiPort: child.apiPort,
+      hostUiPort: host.uiPort,
+      hostApiPort: host.apiPort,
+      childId,
+    }
+  } catch (error) {
+    await browser.close()
+    await Promise.all([
+      host && closeScenarioFixture(host),
+      child && closeScenarioFixture(child),
+    ])
+    throw error
   }
 }
 
-/**
- * Cleanup test environment
- */
-export async function cleanupTestEnvironment(ctx: TestContext): Promise<void> {
+export async function cleanupTestEnvironment(ctx?: TestContext): Promise<void> {
+  if (!ctx) return
+
   await ctx.browser.close()
-
-  if (ctx.hostWsServer) {
-    await new Promise<void>((resolve) => {
-      ctx.hostWsServer!.close(() => resolve())
-    })
-  }
-
-  if (ctx.childWsServer) {
-    await new Promise<void>((resolve) => {
-      ctx.childWsServer!.close(() => resolve())
-    })
-  }
-
-  await new Promise<void>((resolve) => {
-    ctx.hostApiServer.close(() => {
-      ctx.childApiServer.close(() => {
-        ctx.hostUiServer.close(() => {
-          ctx.childUiServer.close(() => {
-            resolve()
-          })
-        })
-      })
-    })
-  })
+  await Promise.all([
+    closeScenarioFixture(ctx.host),
+    closeScenarioFixture(ctx.child),
+  ])
 }
 
 /**

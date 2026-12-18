@@ -1,0 +1,37 @@
+{
+  "createdAt": "2026-05-02T03:51:50Z",
+  "defaultScope": "work-scope",
+  "description": "Localize a React scenario, add a locale or diagnose untranslated shared controls using the existing catalogs and string registry",
+  "entry": "SKILL.md",
+  "icon": "languages",
+  "id": "ui-i18n-adoption",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "steer",
+    "react",
+    "ux"
+  ],
+  "name": "UI i18n Adoption",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "prompt-manager skill",
+      "prompt-manager skill read",
+      "vrooli"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "vrooli"
+    ]
+  },
+  "revision": 3,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "skill"
+  ],
+  "updatedAt": "2026-12-14T00:00:00Z"
+}

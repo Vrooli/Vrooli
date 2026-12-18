@@ -6,6 +6,51 @@
   color-scheme: dark;
 }
 
+#root {
+  --color-background: #0b0f19;
+  --color-foreground: #f8fafc;
+  --color-surface: #111827;
+  --color-surface-muted: rgb(255 255 255 / 10%);
+  --color-primary: #4f46e5;
+  --color-primary-foreground: #ffffff;
+  --color-muted-foreground: #94a3b8;
+  --color-border: rgb(255 255 255 / 20%);
+  --color-danger: #dc2626;
+  --color-danger-foreground: #ffffff;
+  --radius-control: 0.5rem;
+}
+
+.agent-inbox-progress[data-rcl-progress] {
+  width: 100%;
+  min-width: 0;
+}
+
+.agent-status-popover--llm[data-rcl-popover-content] { inline-size: min(calc(100vw - 1rem), 16rem); }
+.agent-status-popover--agent[data-rcl-popover-content] { inline-size: min(calc(100vw - 1rem), 18rem); }
+.mode-selector-popover[data-rcl-popover-content] { inline-size: min(calc(100vw - 1rem), 16rem); }
+.agent-status-ring[data-rcl-progress] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
+  gap: 0;
+}
+.agent-status-ring [data-rcl-progress-circle] { inline-size: 100%; block-size: 100%; }
+.agent-status-ring [data-rcl-progress-circle-track],
+.agent-status-ring [data-rcl-progress-circle-fill] { stroke-width: 2.5; }
+.agent-inbox-label-preset-color[data-label-preset-color="#6366f1"] { background-color: #6366f1; }
+.agent-inbox-label-preset-color[data-label-preset-color="#8b5cf6"] { background-color: #8b5cf6; }
+.agent-inbox-label-preset-color[data-label-preset-color="#ec4899"] { background-color: #ec4899; }
+.agent-inbox-label-preset-color[data-label-preset-color="#ef4444"] { background-color: #ef4444; }
+.agent-inbox-label-preset-color[data-label-preset-color="#f97316"] { background-color: #f97316; }
+.agent-inbox-label-preset-color[data-label-preset-color="#eab308"] { background-color: #eab308; }
+.agent-inbox-label-preset-color[data-label-preset-color="#22c55e"] { background-color: #22c55e; }
+.agent-inbox-label-preset-color[data-label-preset-color="#06b6d4"] { background-color: #06b6d4; }
+.agent-inbox-label-preset-color[data-label-preset-color="#3b82f6"] { background-color: #3b82f6; }
+.agent-inbox-label-preset-color[data-label-preset-color="#64748b"] { background-color: #64748b; }
+
 body {
   font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   margin: 0;
@@ -66,6 +111,11 @@ body {
 /* Tailwind CSS animation utilities */
 @layer utilities {
   .animate-in {
+    --tw-enter-opacity: 1;
+    --tw-enter-translate-x: 0;
+    --tw-enter-translate-y: 0;
+    --tw-enter-scale: 1;
+    --tw-enter-rotate: 0;
     animation-name: enter;
     animation-duration: 150ms;
     animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
@@ -82,10 +132,10 @@ body {
 
   @keyframes enter {
     from {
-      opacity: var(--tw-enter-opacity, 1);
-      transform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0)
-        scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1))
-        rotate(var(--tw-enter-rotate, 0));
+      opacity: var(--tw-enter-opacity);
+      transform: translate3d(var(--tw-enter-translate-x), var(--tw-enter-translate-y), 0)
+        scale3d(var(--tw-enter-scale), var(--tw-enter-scale), var(--tw-enter-scale))
+        rotate(var(--tw-enter-rotate));
     }
   }
 }
@@ -136,7 +186,21 @@ kbd {
   color-scheme: light;
 }
 
-.light-theme body {
+.light-theme #root {
+  --color-background: #0b0f19;
+  --color-foreground: #f8fafc;
+  --color-surface: #111827;
+  --color-surface-muted: rgb(255 255 255 / 10%);
+  --color-primary: #4f46e5;
+  --color-primary-foreground: #ffffff;
+  --color-muted-foreground: #94a3b8;
+  --color-border: rgb(255 255 255 / 20%);
+  --color-danger: #dc2626;
+  --color-danger-foreground: #ffffff;
+  --radius-control: 0.5rem;
+}
+
+body {
   background-color: #f8fafc;
   color: #0f172a;
 }

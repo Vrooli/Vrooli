@@ -30,12 +30,12 @@ describe("EmptyState component contract", () => {
   });
 
   it("uses semantic token colors", () => {
-    const iconClass = "text-[var(--text-muted)]";
-    const titleClass = "text-[var(--text-primary)]";
-    const descClass = "text-[var(--text-muted)]";
-    expect(iconClass).toContain("--text-muted");
-    expect(titleClass).toContain("--text-primary");
-    expect(descClass).toContain("--text-muted");
+    const iconClass = "text-[var(--color-muted-foreground)]";
+    const titleClass = "text-[var(--color-foreground)]";
+    const descClass = "text-[var(--color-muted-foreground)]";
+    expect(iconClass).toContain("--color-muted-foreground");
+    expect(titleClass).toContain("--color-foreground");
+    expect(descClass).toContain("--color-muted-foreground");
   });
 
   it("action link uses accent color", () => {

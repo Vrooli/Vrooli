@@ -1,0 +1,15 @@
+{
+  "id": "arbitrary-pixel-spacing",
+  "kind": "source",
+  "source": "L08 CSS spacing rows",
+  "detector": "source-text",
+  "severity": "warning",
+  "pastFailure": "A one-off pixel spacing value bypassed the shared spacing ramp and drifted from neighboring layouts.",
+  "remediation": "Replace the arbitrary pixel spacing utility with a published spacing token.",
+  "threshold": {
+    "operation": "forbid-pattern",
+    "pattern": "(?:^|[\\s\"'`])(?:-?(?:p|px|py|pt|pr|pb|pl|m|mx|my|mt|mr|mb|ml|gap|gap-x|gap-y)-\\[[0-9]+(?:\\.[0-9]+)?px\\])(?:$|[\\s\"'`])",
+    "extensions": [".ts", ".tsx"]
+  },
+  "calibration": "source-arbitrary-pixel-spacing.json"
+}

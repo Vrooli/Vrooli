@@ -1,0 +1,15 @@
+{
+  "id": "text-contrast",
+  "title": "Text contrast meets the legibility floor",
+  "domain": "text",
+  "detector": "textContrastCheck",
+  "severity": "error",
+  "threshold": {
+    "minRatio": 4.5
+  },
+  "description": "Text foreground/background sample contrast is at least 4.5:1, unless a stroke or scrim changes the measured treatment.",
+  "fix": "Flip the text colour, add a graded scrim or choose a stronger pair.",
+  "evidenceGrade": "ship",
+  "source": "video-production-craft/lists/03-safe-zones-and-legibility.md#text-contrast-with-scene",
+  "calibration": "text-contrast.json"
+}

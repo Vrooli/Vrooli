@@ -1,0 +1,52 @@
+{
+  "id": "popover-viewport",
+  "order": 22,
+  "detector": "pageRuleCheck",
+  "severity": "info",
+  "threshold": {
+    "maxViolations": 0,
+    "tolerancePx": 0,
+    "selector": "[data-rcl-popover-content], [data-overlay='popover']"
+  },
+  "fixTemplate": "Keep the full popover inside the viewport.",
+  "pastFailure": "A popover extended past the viewport and its controls could not be reached.",
+  "source": "L02.91",
+  "calibration": "popover-viewport.json",
+  "reportProfiles": [
+    "page-detector/v1"
+  ],
+  "copy": {
+    "labelKey": "workbench.component.fitLabelPopoverViewport",
+    "label": "Popovers fit the viewport",
+    "detailKey": "workbench.component.fitDetailPopoverViewportFail",
+    "detail": "The popover must stay within every viewport edge.",
+    "report": {
+      "probes": [
+        "{\"violations\":1,\"sample\":\"popover crosses viewport edge\"}"
+      ]
+    },
+    "details": [
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailPopoverViewportFail",
+        "fallback": "A popover crosses a viewport edge."
+      },
+      {
+        "verdict": "pass",
+        "key": "workbench.component.fitDetailPopoverViewportPass",
+        "fallback": "Every measured popover fits the viewport."
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailNoStage",
+        "fallback": "Nothing was rendered to measure.",
+        "reason": "no-stage"
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailUnreported",
+        "fallback": "The preview harness did not report this check."
+      }
+    ]
+  }
+}

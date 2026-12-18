@@ -3,7 +3,7 @@
   "syncIntervalSeconds": 60,
   "skillOverrides": [
     {
-      "promptId": "screaming-architecture-audit",
+      "promptId": "architecture-lenses",
       "icon": "Building2",
       "targetToolId": "run-agent"
     }

@@ -1,0 +1,36 @@
+syntax = "proto3";
+package vrooli.graphics_studio.v1.surfaces;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/graphics-studio/v1/surfaces;surfaces_v1";
+
+service SurfacesService {
+  rpc ListSurfaces(ListSurfacesRequest) returns (ListSurfacesResponse);
+}
+
+message ListSurfacesRequest {}
+// Coordinates are normalized from the top-left origin; a text box must fit in
+// one declared zone in full.
+message SafeZone {
+  string id = 1;
+  double x = 2;
+  double y = 3;
+  double width = 4;
+  double height = 5;
+}
+message Surface {
+  string id = 1;
+  string name = 2;
+  string kind = 3;
+  int32 width = 4;
+  int32 height = 5;
+  repeated string placements = 6;
+  string authority = 7;
+  string confirmed_on = 8;
+  repeated SafeZone safe_zones = 9;
+  repeated string formats = 10;
+  bool alpha_allowed = 11;
+  int32 dpi = 12;
+}
+message ListSurfacesResponse {
+  repeated Surface surfaces = 1;
+}

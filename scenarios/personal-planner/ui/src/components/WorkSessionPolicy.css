@@ -1,0 +1,38 @@
+.work-session-policy {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  padding: .6rem .75rem;
+  border: 1px solid var(--color-border);
+  border-radius: .55rem;
+  background: var(--color-surface-raised);
+}
+
+.work-session-policy summary {
+  cursor: pointer;
+  padding-block: .25rem;
+  color: var(--color-primary);
+  font-weight: 650;
+}
+
+.work-session-policy-form {
+  display: grid;
+  gap: .65rem;
+  padding-block-start: .5rem;
+  overflow-wrap: anywhere;
+}
+
+.work-session-policy-form p { margin: 0; color: var(--color-muted-foreground); }
+.work-session-policy-form [role="alert"] { color: var(--color-danger); }
+
+.work-session-policy-minutes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem .75rem;
+}
+
+.work-session-policy-minutes > * { flex: 1 1 12rem; min-inline-size: 0; }
+.work-session-policy-choice,
+.work-session-policy-actions { display: flex; align-items: center; gap: .5rem; }
+.work-session-policy-choice label { padding-block: .5rem; cursor: pointer; }
+.work-session-policy-actions { flex-wrap: wrap; }
+.work-session-policy-actions > button { min-block-size: 2.75rem; max-inline-size: 100%; }

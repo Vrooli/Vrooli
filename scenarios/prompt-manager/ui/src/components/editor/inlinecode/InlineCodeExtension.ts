@@ -38,7 +38,7 @@ function getOrCreateFloatingButton(): HTMLButtonElement {
 // Show success feedback
 function showCopySuccess(button: HTMLButtonElement): void {
   button.innerHTML = `
-    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-green-400">
+    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-app-success">
       <polyline points="20 6 9 17 4 12"/>
     </svg>
   `

@@ -1,0 +1,67 @@
+.deferred-queue { display: grid; gap: 1rem; min-inline-size: 0; }
+
+.deferred-queue__empty { display: grid; gap: .4rem; color: var(--color-text-secondary); font-size: .82rem; line-height: 1.5; }
+.deferred-queue__empty p { margin: 0; }
+.deferred-queue__empty code,
+.deferred-job__command {
+  padding: .05rem .3rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  color: var(--color-foreground);
+  font-size: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.deferred-queue__jobs,
+.deferred-queue__finished-list { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+
+.deferred-job,
+.finished-job {
+  display: grid;
+  gap: .45rem;
+  min-inline-size: 0;
+  padding-block-end: .75rem;
+  border-block-end: var(--border-hairline) solid var(--color-border);
+}
+.deferred-job:last-child,
+.finished-job:last-child { padding-block-end: 0; border-block-end: 0; }
+
+.deferred-job__head { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; min-inline-size: 0; }
+/* Owner and series names wrap rather than truncate: on a phone there is no
+   hover to reveal a clipped name. */
+.deferred-job__owner {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  color: var(--color-text-heading);
+  font-size: .88rem;
+  font-weight: 650;
+  overflow-wrap: break-word;
+}
+.deferred-job__series {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  color: var(--color-text-muted);
+  font-size: .75rem;
+  overflow-wrap: break-word;
+}
+
+.deferred-job__status { display: flex; align-items: baseline; gap: .45rem; margin: 0; color: var(--color-foreground); font-size: .82rem; line-height: 1.45; overflow-wrap: break-word; }
+.deferred-job__status strong { font-weight: 600; }
+.deferred-job__reason { color: var(--color-text-secondary); }
+.deferred-job__command { justify-self: start; max-inline-size: 100%; white-space: normal; }
+
+.deferred-queue__finished { display: grid; gap: .6rem; }
+.deferred-queue__subheading { margin: 0; color: var(--color-text-heading); font-size: .82rem; font-weight: 650; }
+
+.finished-job__meta { margin: 0; color: var(--color-text-secondary); font-size: .75rem; overflow-wrap: break-word; }
+.finished-job__times {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .25rem .5rem;
+  font-size: .72rem;
+}
+.finished-job__label { color: var(--color-text-secondary); }
+.finished-job__value { color: var(--color-foreground); text-align: end; white-space: nowrap; }
+.finished-job__times .finished-job__progress { inline-size: 100%; min-inline-size: 0; }
+.finished-job__times .finished-job__progress--estimate { --rcl-progress-fill: var(--color-text-muted); }

@@ -1,0 +1,19 @@
+{
+  "rule": "render",
+  "broken": {
+    "input": {
+      "measurement": {
+        "paintedNodes": 0
+      }
+    },
+    "expected": "fail"
+  },
+  "clean": {
+    "input": {
+      "measurement": {
+        "paintedNodes": 1
+      }
+    },
+    "expected": "pass"
+  }
+}

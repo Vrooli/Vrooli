@@ -26,6 +26,7 @@ interface MockBrowserWindow {
     isVisible: Mock;
     destroy: Mock;
     webContents: {
+        mainFrame: object;
         send: Mock;
         on: Mock;
     };
@@ -39,6 +40,7 @@ function createMockBrowserWindow(): MockBrowserWindow {
         isVisible: vi.fn().mockReturnValue(true),
         destroy: vi.fn(),
         webContents: {
+            mainFrame: {},
             send: vi.fn(),
             on: vi.fn(),
         },
@@ -181,6 +183,27 @@ describe("SplashWindowManager", () => {
             );
         });
 
+        it("observes first paint from the compiled splash preload exactly once", async () => {
+            const { deps, mocks } = createMockDeps();
+            const onPhase = vi.fn();
+            const manager = new SplashWindowManager(deps, { onPhase });
+            await manager.create();
+            expect(mocks.windowFactory.createWindow).toHaveBeenCalledWith(expect.objectContaining({
+                webPreferences: expect.objectContaining({ preload: "/app/dist/splash-preload.js" }),
+            }));
+            const source = mocks.windowFactory.window.webContents;
+            const receive = mocks.ipcMain.listeners.get(SPLASH_IPC_CHANNELS.FIRST_PAINT)![0]!;
+            const event = { sender: source, senderFrame: source.mainFrame };
+            const observedAt = "2026-12-17T12:34:56.123Z";
+            receive({ ...event, sender: {} }, observedAt);
+            receive({ ...event, senderFrame: {} }, observedAt);
+            receive(event, "bad timestamp");
+            expect(onPhase.mock.calls.some(([phase]) => phase === "first_paint")).toBe(false);
+            receive(event, observedAt);
+            receive(event, "2026-12-17T12:34:57.000Z");
+            expect(onPhase.mock.calls.filter(([phase]) => phase === "first_paint")).toEqual([["first_paint", observedAt]]);
+        });
+
         it("sets up IPC listeners", async () => {
             const { deps, mocks } = createMockDeps();
             const manager = new SplashWindowManager(deps);
@@ -192,7 +215,7 @@ describe("SplashWindowManager", () => {
                 expect.any(Function)
             );
             expect(mocks.ipcMain.on).toHaveBeenCalledWith(
-                SPLASH_IPC_CHANNELS.READY,
+                SPLASH_IPC_CHANNELS.FIRST_PAINT,
                 expect.any(Function)
             );
         });
@@ -331,7 +354,7 @@ describe("SplashWindowManager", () => {
                 SPLASH_IPC_CHANNELS.ESCAPE_PRESSED
             );
             expect(mocks.ipcMain.removeAllListeners).toHaveBeenCalledWith(
-                SPLASH_IPC_CHANNELS.READY
+                SPLASH_IPC_CHANNELS.FIRST_PAINT
             );
         });
     });

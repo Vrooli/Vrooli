@@ -1,0 +1,458 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "applyLabel": "Apply filters",
+        "applyMode": "submit",
+        "density": "comfortable",
+        "options": [
+          {
+            "count": 12,
+            "id": "open",
+            "label": "Open"
+          },
+          {
+            "count": 4,
+            "id": "mine",
+            "label": "Assigned to me"
+          },
+          {
+            "count": 2,
+            "id": "stale",
+            "label": "Stale"
+          }
+        ],
+        "presentation": "panel",
+        "queryLabel": "Filter work items",
+        "resetLabel": "Reset"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Filter work items",
+          "role": "search"
+        },
+        {
+          "kind": "role",
+          "name": "Apply filters",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Reset",
+          "role": "button"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-filter-bar] [role='group'] button",
+          "value": "3"
+        },
+        {
+          "attribute": "data-density",
+          "kind": "attribute",
+          "selector": "[data-rcl-filter-bar]",
+          "value": "comfortable"
+        }
+      ],
+      "id": "default",
+      "name": "Default",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "applyLabel": "Apply filters",
+        "applyMode": "submit",
+        "density": "compact",
+        "options": [
+          {
+            "count": 12,
+            "id": "open",
+            "label": "Open"
+          },
+          {
+            "count": 4,
+            "id": "mine",
+            "label": "Assigned to me"
+          },
+          {
+            "count": 2,
+            "id": "stale",
+            "label": "Stale"
+          }
+        ],
+        "presentation": "panel",
+        "queryLabel": "Filter work items",
+        "resetLabel": "Reset"
+      },
+      "axis": "density",
+      "covers": {
+        "density": [
+          "compact"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-density",
+          "kind": "attribute",
+          "selector": "[data-rcl-filter-bar]",
+          "value": "compact"
+        }
+      ],
+      "id": "density-compact",
+      "name": "Compact density",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "applyLabel": "Apply filters",
+        "applyMode": "submit",
+        "density": "comfortable",
+        "options": [
+          {
+            "count": 12,
+            "id": "open",
+            "label": "Open"
+          },
+          {
+            "count": 4,
+            "id": "mine",
+            "label": "Assigned to me"
+          },
+          {
+            "count": 2,
+            "id": "stale",
+            "label": "Stale"
+          }
+        ],
+        "presentation": "inline",
+        "queryLabel": "Filter work items",
+        "resetLabel": "Reset"
+      },
+      "axis": "presentation",
+      "covers": {
+        "presentation": [
+          "inline"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-presentation",
+          "kind": "attribute",
+          "selector": "[data-rcl-filter-bar]",
+          "value": "inline"
+        }
+      ],
+      "id": "presentation-inline",
+      "name": "Inline presentation",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "applyLabel": "Apply filters",
+        "applyMode": "immediate",
+        "density": "comfortable",
+        "options": [
+          {
+            "count": 12,
+            "id": "open",
+            "label": "Open"
+          },
+          {
+            "count": 4,
+            "id": "mine",
+            "label": "Assigned to me"
+          },
+          {
+            "count": 2,
+            "id": "stale",
+            "label": "Stale"
+          }
+        ],
+        "presentation": "panel",
+        "queryLabel": "Filter work items",
+        "resetLabel": "Reset"
+      },
+      "axis": "applyMode",
+      "covers": {
+        "applyMode": [
+          "immediate"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-presentation",
+          "kind": "attribute",
+          "selector": "[data-rcl-filter-bar]",
+          "value": "panel"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-filter-bar] button[type='submit']",
+          "value": "0"
+        }
+      ],
+      "id": "apply-mode-immediate",
+      "name": "Immediate apply",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "applyLabel": "Apply filters",
+        "applyMode": "immediate",
+        "density": "comfortable",
+        "options": [],
+        "presentation": "inline",
+        "queryLabel": "Search conversations",
+        "queryPlaceholder": "Search conversations",
+        "resetLabel": "Reset"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Search conversations",
+          "role": "search"
+        },
+        {
+          "attribute": "data-presentation",
+          "kind": "attribute",
+          "selector": "[data-rcl-filter-bar]",
+          "value": "inline"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-filter-bar] button[type='submit']",
+          "value": "0"
+        }
+      ],
+      "id": "inline-search",
+      "name": "Inline immediate search",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "applyLabel": "Apply filters",
+        "applyMode": "submit",
+        "defaultActiveFilterIds": [
+          "open",
+          "mine"
+        ],
+        "defaultQuery": "incident",
+        "density": "comfortable",
+        "options": [
+          {
+            "count": 12,
+            "id": "open",
+            "label": "Open"
+          },
+          {
+            "count": 4,
+            "id": "mine",
+            "label": "Assigned to me"
+          },
+          {
+            "count": 2,
+            "id": "stale",
+            "label": "Stale"
+          }
+        ],
+        "presentation": "panel",
+        "queryLabel": "Filter work items",
+        "resetLabel": "Reset"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Selected filter options: 2"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-filter-bar] [role='group'] button[aria-pressed='true']",
+          "value": "2"
+        }
+      ],
+      "id": "active-filters",
+      "name": "Active filters",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "applyLabel": "Apply filters",
+        "applyMode": "submit",
+        "density": "comfortable",
+        "options": [],
+        "presentation": "panel",
+        "queryLabel": "Filter work items",
+        "resetLabel": "Reset"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-filter-bar] [role='group'] button",
+          "value": "0"
+        },
+        {
+          "kind": "role",
+          "name": "Apply filters",
+          "role": "button"
+        }
+      ],
+      "id": "empty",
+      "name": "No filter options",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "applyLabel": "Apply filters",
+        "applyMode": "submit",
+        "density": "comfortable",
+        "options": [
+          {
+            "count": 12,
+            "id": "open",
+            "label": "Open"
+          }
+        ],
+        "presentation": "panel",
+        "queryLabel": "Filter work items",
+        "resetLabel": "Reset"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-filter-bar] [role='group'] button",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "name": "One filter option",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "applyLabel": "Apply filters",
+        "applyMode": "submit",
+        "density": "comfortable",
+        "options": [
+          {
+            "count": 12,
+            "id": "open",
+            "label": "Open"
+          },
+          {
+            "count": 4,
+            "id": "mine",
+            "label": "Assigned to me"
+          },
+          {
+            "count": 2,
+            "id": "stale",
+            "label": "Stale"
+          },
+          {
+            "count": 1,
+            "id": "tag-1",
+            "label": "Tag 1"
+          },
+          {
+            "count": 2,
+            "id": "tag-2",
+            "label": "Tag 2"
+          },
+          {
+            "count": 3,
+            "id": "tag-3",
+            "label": "Tag 3"
+          },
+          {
+            "count": 4,
+            "id": "tag-4",
+            "label": "Tag 4"
+          },
+          {
+            "count": 5,
+            "id": "tag-5",
+            "label": "Tag 5"
+          },
+          {
+            "count": 6,
+            "id": "tag-6",
+            "label": "Tag 6"
+          },
+          {
+            "count": 7,
+            "id": "tag-7",
+            "label": "Tag 7"
+          },
+          {
+            "count": 8,
+            "id": "tag-8",
+            "label": "Tag 8"
+          }
+        ],
+        "presentation": "panel",
+        "queryLabel": "Filter work items",
+        "resetLabel": "Reset"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-filter-bar] [role='group'] button",
+          "value": "11"
+        }
+      ],
+      "id": "many",
+      "name": "Many filter options",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "applyLabel": "Quarterly migration review for the shared design system across every workspace and connected deployment target",
+        "applyMode": "submit",
+        "density": "comfortable",
+        "options": [
+          {
+            "count": 1234,
+            "id": "long",
+            "label": "Quarterly migration review for the shared design system across every workspace and connected deployment target"
+          }
+        ],
+        "presentation": "panel",
+        "queryLabel": "Quarterly migration review for the shared design system across every workspace and connected deployment target",
+        "resetLabel": "Reset"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Quarterly migration review"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-filter-bar]"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long copy wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "FilterBar"
+}

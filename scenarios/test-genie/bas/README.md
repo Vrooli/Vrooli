@@ -95,11 +95,9 @@ The registry builder prefers requirement refs declared in `requirements/**/*.jso
 
 If a scenario does not need custom seed setup, do not keep an empty `bas/seeds/` directory around. Omit the directory entirely until `seed.go` or `seed.sh` exists.
 
-## Playbooks isolation quickstart
+## Workflow ownership
 
-- Playbooks automatically start the scenario against temporary Postgres, Redis, and/or SQLite resources for this phase, depending on the target scenario manifest. Seeds run once and write `coverage/runtime/seed-state.json`.
-- Retain for debugging: `TEST_GENIE_PLAYBOOKS_RETAIN=1 test-genie execute my-scenario --preset comprehensive`
-  - Observations will include ready-to-run `psql`/`redis-cli` commands and the retained SQLite database path when those resources are provisioned.
-- Normal runs drop the temp resources and restart the scenario on its usual resources after Playbooks finishes.
-
-See [Directory Structure](../docs/phases/playbooks/directory-structure.md) for complete documentation on playbooks layout, fixtures, and naming conventions.
+Workflow Health owns workflow execution, seed setup, and restart recovery. Test
+Genie consumes the delegated workflow phase and its artifacts; it does not
+provision isolated databases or run seed scripts. See [Directory Structure](../docs/phases/playbooks/directory-structure.md)
+for playbook layout, fixtures, and naming conventions.

@@ -1,0 +1,243 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "settings",
+    "title": "Settings",
+    "routes": [
+      "/settings"
+    ],
+    "purpose": "Change local presentation or inspect access, connected capacity and host health.",
+    "prd_refs": [
+      "OT-P0-009",
+      "OT-P0-013",
+      "OT-P1-008"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Distinguish local preferences from permission to control a device."
+    },
+    {
+      "statement": "Let operators inspect active sessions and confirm a targeted stop."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Theme, language, contrast, motion and compact rows.",
+      "setup": {
+        "route": "/settings"
+      }
+    },
+    {
+      "id": "display",
+      "description": "Streaming quality, snapshot timing and cursor preferences.",
+      "setup": {
+        "route": "/settings",
+        "query": {
+          "section": "display"
+        }
+      }
+    },
+    {
+      "id": "controllers",
+      "description": "Trackpad speed, wheel direction and gamepad sensitivity.",
+      "setup": {
+        "route": "/settings",
+        "query": {
+          "section": "controllers"
+        }
+      }
+    },
+    {
+      "id": "account",
+      "description": "Local analysis, shared subscription status and online model permissions.",
+      "setup": {
+        "route": "/settings",
+        "query": {
+          "section": "account"
+        }
+      }
+    },
+    {
+      "id": "access",
+      "description": "Privacy, agent approval guidance, active sessions and activity.",
+      "setup": {
+        "route": "/settings",
+        "query": {
+          "section": "access"
+        }
+      }
+    },
+    {
+      "id": "connections",
+      "description": "Host inventory and choices to open or reconnect.",
+      "setup": {
+        "route": "/settings",
+        "query": {
+          "section": "connections"
+        }
+      }
+    },
+    {
+      "id": "compute",
+      "description": "Current host capacity and connection choices.",
+      "setup": {
+        "route": "/settings",
+        "query": {
+          "section": "compute"
+        }
+      }
+    },
+    {
+      "id": "storage",
+      "description": "Review local settings and remove retained cover images.",
+      "setup": {
+        "route": "/settings",
+        "query": {
+          "section": "storage"
+        }
+      }
+    },
+    {
+      "id": "health",
+      "description": "Host identity and strategy diagnostics.",
+      "setup": {
+        "route": "/settings",
+        "query": {
+          "section": "health"
+        }
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "settings",
+      "name": "Settings",
+      "description": "The Settings destination opens the active preferences section.",
+      "role": "generic"
+    },
+    {
+      "id": "theme",
+      "name": "Theme",
+      "description": "The theme selector offers light, dark and system.",
+      "role": "combobox"
+    },
+    {
+      "id": "sessions",
+      "name": "Active sessions",
+      "description": "The access section contains session and activity information or a recovery state.",
+      "role": "generic"
+    },
+    {
+      "id": "activity",
+      "name": "Activity",
+      "description": "The activity control stays available in the application header.",
+      "role": "button"
+    },
+    {
+      "id": "stop",
+      "name": "Stop control",
+      "description": "For an active session the operator can review its actor and target before stopping it.",
+      "role": "button"
+    },
+    {
+      "id": "account",
+      "name": "Account and online models",
+      "description": "Local controls remain available while account and permission status are checked.",
+      "role": "generic"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "settings": {
+        "testid": "page-settings"
+      },
+      "theme": {
+        "testid": "theme-select"
+      },
+      "sessions": {
+        "testid": "device-session-history"
+      },
+      "activity": {
+        "testid": "open-activity"
+      },
+      "stop": {
+        "testid": "stop-session"
+      },
+      "account": {
+        "testid": "studio-account"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "settings-visible",
+      "type": "element-present",
+      "statement": "The Settings destination opens the active preferences section.",
+      "elements": [
+        "settings"
+      ],
+      "states": [
+        "default"
+      ],
+      "tier": "machine",
+      "rationale": "Settings are available independently from device control."
+    },
+    {
+      "id": "theme-visible",
+      "type": "element-present",
+      "statement": "The theme selector offers light, dark and system.",
+      "elements": [
+        "theme"
+      ],
+      "states": [
+        "default"
+      ],
+      "tier": "machine",
+      "rationale": "Local appearance can be selected with a keyboard."
+    },
+    {
+      "id": "sessions-visible",
+      "type": "element-present",
+      "statement": "The access section contains session and activity information or a recovery state.",
+      "elements": [
+        "sessions"
+      ],
+      "states": [
+        "access"
+      ],
+      "tier": "machine",
+      "rationale": "The operator has a direct link to active session review."
+    },
+    {
+      "id": "access-control",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Verify the access section discloses profile metadata without credentials. Check the actor and target before stopping an isolated session. A failed stop must keep the session and a retry path visible.",
+      "rationale": "A successful response is needed before claiming a session has stopped."
+    },
+    {
+      "id": "account-visible",
+      "type": "element-present",
+      "statement": "The account section presents its current status.",
+      "elements": [
+        "account"
+      ],
+      "states": [
+        "account"
+      ],
+      "tier": "machine",
+      "rationale": "Local analysis is available without a subscription."
+    },
+    {
+      "id": "consent-review",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Use an isolated fixture to verify that visiting the page starts no sign-in or model request and that each online source requires separate confirmation. Check the permission after reload, revoke it, and confirm that shared sign-out requires a second decision.",
+      "rationale": "Account permissions and approval to spend are independent decisions."
+    }
+  ]
+}

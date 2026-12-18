@@ -1,0 +1,11 @@
+{
+  "gate": "manifest-uniqueness",
+  "assetId": "calibration.manifest-uniqueness",
+  "kind": "component",
+  "runner": "static",
+  "requiredFailureCode": "catalog.manifest_identity_duplicate",
+  "source": "clean.tsx",
+  "catalogAsset": "asset.json",
+  "mutation": "duplicate-catalog-id",
+  "description": "Two manifests declare the same catalogId."
+}

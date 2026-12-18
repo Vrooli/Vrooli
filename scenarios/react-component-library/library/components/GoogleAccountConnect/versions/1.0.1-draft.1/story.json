@@ -1,0 +1,571 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": [
+      {
+        "default": false,
+        "kind": "boolean",
+        "path": "busy"
+      },
+      {
+        "kind": "text",
+        "path": "callbackUri",
+        "required": true
+      },
+      {
+        "kind": "array",
+        "path": "candidates"
+      },
+      {
+        "default": false,
+        "kind": "boolean",
+        "path": "candidatesLoading"
+      },
+      {
+        "kind": "text",
+        "path": "error"
+      },
+      {
+        "kind": "enum",
+        "options": [
+          "client",
+          "access",
+          "account"
+        ],
+        "path": "initialStep"
+      },
+      {
+        "kind": "text",
+        "path": "notice"
+      },
+      {
+        "kind": "object",
+        "path": "oauthReturn"
+      },
+      {
+        "kind": "text",
+        "path": "pendingAction"
+      },
+      {
+        "kind": "object",
+        "path": "profile"
+      },
+      {
+        "default": "default",
+        "kind": "text",
+        "path": "profileId"
+      },
+      {
+        "default": false,
+        "kind": "boolean",
+        "path": "profileLoading"
+      },
+      {
+        "kind": "object",
+        "path": "strings"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "busy": false,
+        "callbackUri": "https://web-console.itsagitime.com/api/v1/integrations/google/oauth/callback",
+        "candidates": [],
+        "candidatesLoading": false,
+        "initialStep": "client",
+        "profile": null,
+        "profileId": "default",
+        "profileLoading": false,
+        "strings": {}
+      },
+      "composition": {
+        "specimen": {
+          "export": "Connect",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The first step explains where to get the Google OAuth web client and shows the exact callback URL to register.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Connect Gmail",
+          "role": "heading"
+        },
+        {
+          "kind": "text",
+          "value": "Set up your Google OAuth app"
+        },
+        {
+          "kind": "text",
+          "value": "https://web-console.itsagitime.com/api/v1/integrations/google/oauth/callback"
+        },
+        {
+          "kind": "role",
+          "name": "Open Google Cloud credentials",
+          "role": "link"
+        },
+        {
+          "kind": "role",
+          "name": "Save Google app",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-google-connect]"
+        }
+      ],
+      "id": "anatomy",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Google app setup",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "busy": false,
+        "callbackUri": "https://web-console.itsagitime.com/api/v1/integrations/google/oauth/callback",
+        "candidates": [],
+        "candidatesLoading": false,
+        "initialStep": "client",
+        "profile": null,
+        "profileId": "default",
+        "profileLoading": true,
+        "strings": {}
+      },
+      "composition": {
+        "specimen": {
+          "export": "Connect",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "While the saved profile loads, the first step says it is checking instead of presenting an empty form as final.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Checking saved Google app setup…"
+        },
+        {
+          "kind": "role",
+          "name": "Connect Gmail",
+          "role": "heading"
+        }
+      ],
+      "id": "busy-loading",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Checking saved client",
+      "role": "boundary",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "busy": false,
+        "callbackUri": "",
+        "candidates": [],
+        "candidatesLoading": false,
+        "initialStep": "client",
+        "profile": null,
+        "profileId": "default",
+        "profileLoading": false,
+        "strings": {}
+      },
+      "composition": {
+        "specimen": {
+          "export": "Connect",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "If the browser cannot derive a callback URL, the step still renders a truthful empty value and keeps the action available.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Set up your Google OAuth app",
+          "role": "heading"
+        },
+        {
+          "kind": "role",
+          "name": "Save Google app",
+          "role": "button"
+        }
+      ],
+      "id": "callbackuri-empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Missing callback URL",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "busy": false,
+        "callbackUri": "https://web-console.itsagitime.com/api/v1/integrations/google/oauth/callback?workspace=very-long-workspace-identifier-without-breaks-0123456789abcdefghijklmnopqrstuvwxyz",
+        "candidates": [],
+        "candidatesLoading": false,
+        "initialStep": "client",
+        "profile": null,
+        "profileId": "default",
+        "profileLoading": false,
+        "strings": {}
+      },
+      "composition": {
+        "specimen": {
+          "export": "Connect",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A long callback URL wraps inside the credential card instead of forcing horizontal overflow.",
+      "expect": [
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-google-connect]"
+        }
+      ],
+      "id": "callbackuri-overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long callback URL",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "busy": false,
+        "callbackUri": "https://web-console.itsagitime.com/api/v1/integrations/google/oauth/callback",
+        "candidates": [
+          {
+            "email": "owner@example.test",
+            "id": "candidate-1",
+            "scopes": [
+              "openid",
+              "https://www.googleapis.com/auth/gmail.readonly"
+            ],
+            "status": "pending_selection"
+          }
+        ],
+        "candidatesLoading": false,
+        "initialStep": "account",
+        "profile": {
+          "clientId": "client.apps.googleusercontent.com",
+          "id": "default",
+          "kind": "web",
+          "redirectUri": "https://web-console.itsagitime.com/api/v1/integrations/google/oauth/callback",
+          "secretConfigured": true
+        },
+        "profileId": "default",
+        "profileLoading": false,
+        "strings": {}
+      },
+      "composition": {
+        "specimen": {
+          "export": "Connect",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A verified account is offered for explicit selection, with the optional Vrooli Mail binding checked by default.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "owner@example.test"
+        },
+        {
+          "kind": "role",
+          "name": "Connect this account",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Also bind this account to Vrooli Mail",
+          "role": "checkbox"
+        }
+      ],
+      "id": "candidates-one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One verified account",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "busy": false,
+        "callbackUri": "https://web-console.itsagitime.com/api/v1/integrations/google/oauth/callback",
+        "candidates": [
+          {
+            "email": "owner@example.test",
+            "id": "candidate-1",
+            "scopes": [
+              "openid",
+              "https://www.googleapis.com/auth/gmail.readonly"
+            ],
+            "status": "pending_selection"
+          },
+          {
+            "email": "second@example.test",
+            "id": "candidate-2",
+            "scopes": [
+              "openid",
+              "https://www.googleapis.com/auth/gmail.readonly",
+              "https://www.googleapis.com/auth/gmail.send"
+            ],
+            "status": "pending_selection"
+          },
+          {
+            "email": "preparing@example.test",
+            "id": "candidate-3",
+            "scopes": [
+              "openid",
+              "https://www.googleapis.com/auth/gmail.readonly"
+            ],
+            "status": "provisioning"
+          }
+        ],
+        "candidatesLoading": false,
+        "initialStep": "account",
+        "profile": {
+          "clientId": "client.apps.googleusercontent.com",
+          "id": "default",
+          "kind": "web",
+          "redirectUri": "https://web-console.itsagitime.com/api/v1/integrations/google/oauth/callback",
+          "secretConfigured": true
+        },
+        "profileId": "default",
+        "profileLoading": false,
+        "strings": {}
+      },
+      "composition": {
+        "specimen": {
+          "export": "Connect",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Several candidates fit without compressing the account names or the connect action.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "owner@example.test"
+        },
+        {
+          "kind": "text",
+          "value": "second@example.test"
+        },
+        {
+          "kind": "text",
+          "value": "preparing@example.test"
+        },
+        {
+          "kind": "text",
+          "value": "Google is still preparing this account."
+        }
+      ],
+      "id": "candidates-many",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Several accounts and states",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "busy": false,
+        "callbackUri": "https://web-console.itsagitime.com/api/v1/integrations/google/oauth/callback",
+        "candidates": [],
+        "candidatesLoading": false,
+        "error": "Google setup could not be completed. Please try again.",
+        "initialStep": "client",
+        "profile": null,
+        "profileId": "default",
+        "profileLoading": false,
+        "strings": {}
+      },
+      "composition": {
+        "specimen": {
+          "export": "Connect",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A failed setup request is announced as an alert without losing the form or the current step.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Google setup could not be completed. Please try again."
+        },
+        {
+          "kind": "role",
+          "name": "Save Google app",
+          "role": "button"
+        }
+      ],
+      "id": "error-error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Request failed",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "busy": false,
+        "callbackUri": "https://web-console.itsagitime.com/api/v1/integrations/google/oauth/callback",
+        "candidates": [],
+        "candidatesLoading": false,
+        "initialStep": "access",
+        "profile": {
+          "clientId": "client.apps.googleusercontent.com",
+          "id": "default",
+          "kind": "web",
+          "redirectUri": "https://web-console.itsagitime.com/api/v1/integrations/google/oauth/callback",
+          "secretConfigured": true
+        },
+        "profileId": "default",
+        "profileLoading": false,
+        "strings": {}
+      },
+      "axis": "initialStep",
+      "composition": {
+        "specimen": {
+          "export": "Connect",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "initialStep": [
+          "access"
+        ]
+      },
+      "description": "A saved client advances to the Gmail permission choice, with read-only included and optional permissions unchecked by default.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Choose Gmail access",
+          "role": "heading"
+        },
+        {
+          "kind": "role",
+          "name": "Send email as you",
+          "role": "checkbox"
+        },
+        {
+          "kind": "role",
+          "name": "Organize mail",
+          "role": "checkbox"
+        },
+        {
+          "kind": "role",
+          "name": "Continue to Google",
+          "role": "button"
+        }
+      ],
+      "id": "initialstep-access",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Access selection",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "busy": false,
+        "callbackUri": "https://web-console.itsagitime.com/api/v1/integrations/google/oauth/callback",
+        "candidates": [
+          {
+            "email": "owner@example.test",
+            "id": "candidate-1",
+            "scopes": [
+              "openid",
+              "https://www.googleapis.com/auth/gmail.readonly"
+            ],
+            "status": "pending_selection"
+          }
+        ],
+        "candidatesLoading": false,
+        "initialStep": "account",
+        "profile": {
+          "clientId": "client.apps.googleusercontent.com",
+          "id": "default",
+          "kind": "web",
+          "redirectUri": "https://web-console.itsagitime.com/api/v1/integrations/google/oauth/callback",
+          "secretConfigured": true
+        },
+        "profileId": "default",
+        "profileLoading": false,
+        "strings": {}
+      },
+      "axis": "initialStep",
+      "composition": {
+        "specimen": {
+          "export": "Connect",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "initialStep": [
+          "account"
+        ]
+      },
+      "description": "Returning from Google lands on the verified account choice.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Choose the Google account",
+          "role": "heading"
+        },
+        {
+          "kind": "text",
+          "value": "owner@example.test"
+        }
+      ],
+      "id": "initialstep-account",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Account selection",
+      "role": "axis"
+    }
+  ],
+  "title": "Google account connect"
+}

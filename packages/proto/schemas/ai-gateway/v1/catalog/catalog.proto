@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package vrooli.ai_gateway.v1.catalog;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/catalog;catalog_v1";
+
+import "common/v1/ai_gateway_capabilities.proto";
+
+// CatalogService publishes the gateway's native capability inventory for
+// discovery. The returned catalog is descriptive only: it must not be used as
+// consumer authority or as a dispatch source.
+service CatalogService {
+  // GetCapabilityCatalog returns profiles, request kinds, roles/candidates,
+  // and provider families declared by this AI Gateway.
+  rpc GetCapabilityCatalog(GetCapabilityCatalogRequest) returns (common.v1.AIGatewayCapabilityCatalog);
+}
+
+message GetCapabilityCatalogRequest {}

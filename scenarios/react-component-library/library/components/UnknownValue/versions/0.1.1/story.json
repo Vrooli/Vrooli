@@ -1,0 +1,116 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "label": "Unknown",
+        "reason": "The file has no timestamp."
+      },
+      "description": "The fallback says why the value is missing.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Unknown"
+        },
+        {
+          "kind": "text",
+          "value": "The file has no timestamp."
+        },
+        {
+          "attribute": "title",
+          "kind": "attribute",
+          "selector": "[data-rcl-unknown-value]",
+          "value": "The file has no timestamp."
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Unknown with a reason",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "label": "Unknown"
+      },
+      "description": "With no reason only the label shows.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Unknown"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-unknown-value-reason]",
+          "value": "0"
+        }
+      ],
+      "id": "no-reason",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Unknown without a reason",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "label": "",
+        "reason": "The file has no timestamp."
+      },
+      "description": "A blank label still renders the wrapper and its reason.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "The file has no timestamp."
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Blank label",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "label": "Unknown because the value could not be derived from any of the attached records record-0123456789abcdef",
+        "reason": "The record at record-0123456789abcdef has no timestamp and no revision history to fall back on."
+      },
+      "description": "A long label and reason wrap inside the available width.",
+      "expect": [
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-unknown-value]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label and reason",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "UnknownValue"
+}

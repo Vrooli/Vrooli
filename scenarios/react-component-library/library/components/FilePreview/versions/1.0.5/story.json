@@ -1,0 +1,234 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "mimeType": "application/pdf",
+        "name": "release-notes.pdf",
+        "sizeBytes": 248000,
+        "status": "success"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "release-notes.pdf"
+        },
+        {
+          "kind": "text",
+          "value": "application/pdf"
+        },
+        {
+          "kind": "text",
+          "value": "242.2 KB"
+        },
+        {
+          "kind": "text",
+          "value": "Ready to view"
+        },
+        {
+          "kind": "text",
+          "value": "PDF"
+        },
+        {
+          "kind": "role",
+          "role": "status"
+        }
+      ],
+      "id": "default",
+      "name": "File ready to view",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "mimeType": "application/pdf",
+        "name": "release-notes.pdf",
+        "sizeBytes": 248000,
+        "status": "loading"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "loading"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='media.file-preview']",
+          "value": "loading"
+        },
+        {
+          "kind": "text",
+          "value": "Preparing preview"
+        }
+      ],
+      "id": "status-loading",
+      "name": "Loading status",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "mimeType": "application/pdf",
+        "name": "release-notes.pdf",
+        "sizeBytes": 248000,
+        "status": "error"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "error"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='media.file-preview']",
+          "value": "error"
+        },
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Preview unavailable"
+        }
+      ],
+      "id": "status-error",
+      "name": "Error status",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "mimeType": "image/png",
+        "name": "hero.png",
+        "sizeBytes": 248000,
+        "status": "success",
+        "thumbnailAlt": "Product hero shot",
+        "thumbnailUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Product hero shot",
+          "role": "img"
+        }
+      ],
+      "id": "thumbnail",
+      "name": "With a thumbnail",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "name": "download",
+        "status": "success"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Unknown type"
+        },
+        {
+          "kind": "text",
+          "value": "Size unavailable"
+        },
+        {
+          "kind": "text",
+          "value": "FILE"
+        }
+      ],
+      "id": "unknown-file",
+      "name": "Unknown type and size",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "mimeType": "application/pdf",
+        "name": "release-notes.pdf",
+        "sizeBytes": 248000,
+        "status": "success"
+      },
+      "composition": {
+        "specimen": {
+          "export": "WithHandlers",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Open",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Download",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Remove",
+          "role": "button"
+        }
+      ],
+      "id": "with-actions",
+      "name": "Open, download and remove",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "mimeType": "application/pdf",
+        "name": "release-notes.pdf",
+        "sizeBytes": 248000,
+        "status": "success",
+        "statusMessage": ""
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "release-notes.pdf"
+        }
+      ],
+      "id": "empty",
+      "name": "Empty status message",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "mimeType": "application/pdf",
+        "name": "quarterly-release-evidence-with-a-deliberately-long-filename-for-wrapping-across-every-workspace.pdf",
+        "sizeBytes": 248000,
+        "status": "success",
+        "statusMessage": "quarterly release evidence with a deliberately long filename for wrapping across every workspace.pdf"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "quarterly-release-evidence"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='media.file-preview']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long file name wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "FilePreview"
+}

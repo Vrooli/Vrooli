@@ -1,0 +1,77 @@
+{
+  "id": "quantize-gguf",
+  "display_name": "GGUF quantize",
+  "kind": "quantize",
+  "engine": "llama-quantize",
+  "description": "Quantize an existing GGUF base with the managed llama.cpp quantizer.",
+  "when_to_use": [
+    "shrink a GGUF base for local serving",
+    "compare Q4/Q5 quality and footprint on the same held-out suite"
+  ],
+  "not_for": [
+    "training new task behavior",
+    "converting a non-GGUF checkpoint (export it first)"
+  ],
+  "inputs": {
+    "base_formats": [
+      "gguf"
+    ],
+    "requires_dataset": false,
+    "requires_adapter": false,
+    "requires_teacher": false,
+    "requires_gpu": false
+  },
+  "parameters": {
+    "quantization": "Q4_K_M"
+  },
+  "outputs": {
+    "kind": "gguf",
+    "format": "gguf",
+    "serving": [
+      "ollama",
+      "llama-cpp-server"
+    ]
+  },
+  "requirements": {
+    "tools": [
+      "llama-quantize"
+    ],
+    "min_ram_gb": 8,
+    "min_disk_gb": 8,
+    "platforms": [
+      "linux/amd64"
+    ],
+    "notes": [
+      "CPU-capable; GPU is not required."
+    ]
+  },
+  "evaluation": {
+    "required": true,
+    "suite_kinds": [
+      "heldout"
+    ],
+    "primary_metric": "pass_rate",
+    "min_delta": 0.0,
+    "tolerance": 0.05,
+    "require_fidelity": true,
+    "guardrail_cases": {
+      "pass_rate": 3,
+      "refusal_rate": 1
+    }
+  },
+  "rights": {
+    "redistribution": "allowed-with-obligations",
+    "obligations": [
+      "retain the base model license and notices"
+    ],
+    "notes": [
+      "Quantization does not change the base license."
+    ]
+  },
+  "provenance": {
+    "source_kind": "operator",
+    "source": "model-forge initial catalog",
+    "confidence": "high",
+    "observed_at": "2026-12-04"
+  }
+}

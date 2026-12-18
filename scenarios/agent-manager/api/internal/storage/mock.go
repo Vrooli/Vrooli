@@ -45,7 +45,7 @@ func (m *MockService) SetFile(id string, meta *AttachmentMeta) {
 }
 
 // Upload implements Service.
-func (m *MockService) Upload(_ context.Context, _ multipart.File, header *multipart.FileHeader) (*AttachmentMeta, error) {
+func (m *MockService) Upload(ctx context.Context, _ multipart.File, header *multipart.FileHeader) (*AttachmentMeta, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.UploadCalls++
@@ -53,11 +53,12 @@ func (m *MockService) Upload(_ context.Context, _ multipart.File, header *multip
 		return nil, m.UploadErr
 	}
 	meta := &AttachmentMeta{
-		ID:          fmt.Sprintf("mock-%d", m.UploadCalls),
-		FileName:    header.Filename,
-		ContentType: header.Header.Get("Content-Type"),
-		FileSize:    header.Size,
-		StoragePath: fmt.Sprintf("mock/%s", header.Filename),
+		ID:           fmt.Sprintf("mock-%d", m.UploadCalls),
+		OwnerSubject: ownerSubjectFromContext(ctx),
+		FileName:     header.Filename,
+		ContentType:  header.Header.Get("Content-Type"),
+		FileSize:     header.Size,
+		StoragePath:  fmt.Sprintf("mock/%s", header.Filename),
 	}
 	m.files[meta.ID] = meta
 	return meta, nil
@@ -70,7 +71,7 @@ func (m *MockService) Get(_ context.Context, id string) (*AttachmentMeta, error)
 	m.GetCalls++
 	f, ok := m.files[id]
 	if !ok {
-		return nil, fmt.Errorf("attachment %q not found", id)
+		return nil, fmt.Errorf("%w: %q", ErrAttachmentNotFound, id)
 	}
 	return f, nil
 }

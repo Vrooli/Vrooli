@@ -10,8 +10,8 @@ import {
   ArrowDown,
   Info
 } from "lucide-react";
-import { Badge } from "./ui/badge";
-import { Button } from "./ui/button";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { BottomSheet } from "./ui/bottom-sheet";
 import { RepoSelector, type RepoActions } from "./RepoSelector";
 import type {
@@ -56,6 +56,10 @@ type PendingAction =
   | { type: "switch"; request: SwitchBranchRequest }
   | { type: "create"; request: CreateBranchRequest }
   | { type: "publish"; request: PublishBranchRequest };
+
+function isNodeTarget(target: EventTarget | null): target is Node {
+  return target instanceof Node;
+}
 
 export function BranchSelector({
   status,
@@ -107,7 +111,7 @@ export function BranchSelector({
 
     const handleClickOutside = (event: MouseEvent) => {
       if (!dropdownRef.current) return;
-      if (!dropdownRef.current.contains(event.target as Node)) {
+      if (!isNodeTarget(event.target) || !dropdownRef.current.contains(event.target)) {
         setOpen(false);
       }
     };
@@ -240,78 +244,96 @@ export function BranchSelector({
         ...pendingAction.request,
         allow_dirty: warning.requires_confirmation || undefined,
         track_remote: warning.requires_tracking || pendingAction.request.track_remote
-      } as SwitchBranchRequest;
+      };
       setPendingAction(null);
-      await handleActionWithRequest("switch", request);
+      await handleActionWithRequest({ type: "switch", request });
       return;
     }
     if (pendingAction.type === "create") {
       const request = {
         ...pendingAction.request,
         allow_dirty: warning.requires_confirmation || undefined
-      } as CreateBranchRequest;
+      };
       setPendingAction(null);
-      await handleActionWithRequest("create", request);
+      await handleActionWithRequest({ type: "create", request });
       return;
     }
     if (pendingAction.type === "publish") {
       const request = {
         ...pendingAction.request,
         fetch: warning.requires_fetch || pendingAction.request.fetch
-      } as PublishBranchRequest;
+      };
       setPendingAction(null);
-      await handleActionWithRequest("publish", request);
+      await handleActionWithRequest({ type: "publish", request });
     }
   };
 
-  const handleActionWithRequest = async (
-    type: "switch" | "create" | "publish",
-    request: SwitchBranchRequest | CreateBranchRequest | PublishBranchRequest
-  ) => {
+  const handleActionWithRequest = async (action: PendingAction) => {
     resetWarning();
     try {
-      let result;
-      if (type === "switch") {
-        result = await actions.switchBranch(request as SwitchBranchRequest);
-      } else if (type === "create") {
-        result = await actions.createBranch(request as CreateBranchRequest);
-      } else {
-        result = await actions.publishBranch(request as PublishBranchRequest);
+      if (action.type === "switch") {
+        const result = await actions.switchBranch(action.request);
+        if (result.success) {
+          setOpen(false);
+          return;
+        }
+        if (result.warning) {
+          setWarning(result.warning);
+          setPendingAction(action);
+          return;
+        }
+        if (result.error) {
+          setWarning({ message: result.error });
+        }
+        return;
       }
 
-      if (result.success) {
-        if (type === "create") {
+      if (action.type === "create") {
+        const result = await actions.createBranch(action.request);
+        if (result.success) {
           setCreateName("");
           setCreateFrom("");
           setShowCreate(false);
+          setOpen(false);
+          return;
         }
+        if (result.warning) {
+          setWarning(result.warning);
+          setPendingAction(action);
+          return;
+        }
+        if (result.validation_errors?.length) {
+          setWarning({ message: result.validation_errors.join("; ") });
+          return;
+        }
+        if (result.error) {
+          setWarning({ message: result.error });
+        }
+        return;
+      }
+
+      const result = await actions.publishBranch(action.request);
+      if (result.success) {
         setOpen(false);
         return;
       }
       if (result.warning) {
         setWarning(result.warning);
-        setPendingAction({ type, request } as PendingAction);
+        setPendingAction(action);
         return;
-      }
-      if (type === "create") {
-        const createResult = result as BranchCreateResponse;
-        if (createResult.validation_errors?.length) {
-          setWarning({ message: createResult.validation_errors.join("; ") });
-          return;
-        }
       }
       if (result.error) {
         setWarning({ message: result.error });
       }
     } catch (error) {
-      setWarning({ message: error instanceof Error ? error.message : `${type} failed` });
+      setWarning({ message: error instanceof Error ? error.message : `${action.type} failed` });
     }
   };
 
   const branchContent = (
     <div className="space-y-3" data-testid="branch-selector-panel">
       {repoActions && (
-        <div className="flex items-start justify-between gap-3 rounded-md border border-slate-800 bg-slate-900/40 p-3">
+        <div className="flex items-start justify-between gap-3 rounded-md border border-slate-800 bg-app-surface/40 p-3">
           <div className="min-w-0">
             <div className="text-[11px] uppercase tracking-wide text-slate-500">Repository</div>
             <div className="mt-1 flex items-center gap-2">
@@ -338,7 +360,7 @@ export function BranchSelector({
 
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <GitBranch className="h-4 w-4 text-slate-400" />
+          <GitBranch className="h-4 w-4 text-app-muted-foreground" />
           <span className="text-sm font-mono text-slate-200">
             {currentBranch || "Detached"}
           </span>
@@ -357,11 +379,11 @@ export function BranchSelector({
         </div>
         {showPublish && (
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => handlePublish(false)}
             disabled={actions.isPublishing}
-            className="gap-1"
+            className="gap-1 !bg-transparent"
             data-testid="branch-publish-button"
           >
             <Upload className="h-3.5 w-3.5" />
@@ -374,7 +396,7 @@ export function BranchSelector({
           <div className="text-[11px] text-slate-500 font-mono">→ {currentUpstream}</div>
           {onOpenUpstreamInfo && (
             <button
-              className="flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-200"
+              className="flex items-center gap-1 text-[11px] text-app-muted-foreground hover:text-slate-200"
               onClick={() => {
                 setOpen(false);
                 onOpenUpstreamInfo();
@@ -392,7 +414,7 @@ export function BranchSelector({
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Search branches..."
-        className="w-full px-3 py-2 text-xs bg-slate-900/60 border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+        className="w-full px-3 py-2 text-xs bg-app-surface/60 border border-app-border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
         data-testid="branch-search"
       />
 
@@ -409,27 +431,27 @@ export function BranchSelector({
       </div>
 
       {showCreate && (
-        <div className="space-y-2 rounded-md border border-slate-800 bg-slate-900/40 p-3">
+        <div className="space-y-2 rounded-md border border-slate-800 bg-app-surface/40 p-3">
           <input
             value={createName}
             onChange={(e) => setCreateName(e.target.value)}
             placeholder="Branch name"
-            className="w-full px-3 py-2 text-xs bg-slate-900/60 border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-2 text-xs bg-app-surface/60 border border-app-border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             data-testid="branch-create-name"
           />
           <input
             value={createFrom}
             onChange={(e) => setCreateFrom(e.target.value)}
             placeholder="Base (optional)"
-            className="w-full px-3 py-2 text-xs bg-slate-900/60 border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-2 text-xs bg-app-surface/60 border border-app-border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             data-testid="branch-create-from"
           />
-          <label className="flex items-center gap-2 text-xs text-slate-400">
+          <label className="flex items-center gap-2 text-xs text-app-muted-foreground">
             <input
               type="checkbox"
               checked={checkoutAfterCreate}
               onChange={(e) => setCheckoutAfterCreate(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800"
+              className="h-3.5 w-3.5 rounded border-slate-600 bg-app-surface-muted"
               data-testid="branch-create-checkout"
             />
             Checkout after create
@@ -459,8 +481,8 @@ export function BranchSelector({
               key={branch.name}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-left text-xs transition-colors ${
                 branch.is_current
-                  ? "bg-slate-800 text-slate-100"
-                  : "hover:bg-slate-800/60 text-slate-300"
+                  ? "bg-app-surface-muted text-slate-100"
+                  : "hover:bg-app-surface-muted/60 text-slate-300"
               }`}
               onClick={() => !branch.is_current && handleSwitch(branch.name)}
               disabled={actions.isSwitching || branch.is_current}
@@ -484,7 +506,7 @@ export function BranchSelector({
           {remotes.map((branch) => (
             <button
               key={branch.name}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-md text-left text-xs text-slate-300 hover:bg-slate-800/60"
+              className="w-full flex items-center justify-between px-3 py-2 rounded-md text-left text-xs text-slate-300 hover:bg-app-surface-muted/60"
               onClick={() => handleSwitch(branch.name)}
               disabled={actions.isSwitching}
               data-testid={`branch-remote-${branch.name}`}
@@ -519,9 +541,9 @@ export function BranchSelector({
                 pendingAction && (
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     onClick={handleConfirmWarning}
-                    className="border-amber-600/70 text-amber-100 hover:bg-amber-900/40"
+                    className="border-amber-600/70 text-amber-100 hover:bg-amber-900/40 !bg-transparent"
                     data-testid="branch-warning-confirm"
                   >
                     {warning.requires_tracking
@@ -558,20 +580,20 @@ export function BranchSelector({
     return (
       <>
         <button
-          className="flex items-center gap-1 min-w-0"
+          className="flex min-w-0 items-center gap-1 rounded-lg px-3 py-3 transition-colors hover:bg-app-surface-muted active:bg-slate-700 touch-target"
           onClick={() => setOpen(true)}
           data-testid="branch-selector-trigger"
         >
-          <GitBranch className="h-4 w-4 text-slate-400 flex-shrink-0" />
+          <GitBranch className="h-4 w-4 text-app-muted-foreground flex-shrink-0" />
           <span className="font-mono text-sm text-slate-200 truncate">
             {currentBranch || "Detached"}
           </span>
           {commitOid && (
-            <span className="font-mono text-xs text-slate-500">
+            <span className="font-mono text-xs text-slate-500 flex-shrink-0 whitespace-nowrap">
               · {commitOid.substring(0, 7)}
             </span>
           )}
-          <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
+          <ChevronDown className="h-3.5 w-3.5 text-slate-500 flex-shrink-0" />
         </button>
         <BottomSheet
           isOpen={open}
@@ -587,24 +609,24 @@ export function BranchSelector({
   return (
     <div className="relative" ref={dropdownRef} data-testid="branch-selector">
       <button
-        className="flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-slate-800 transition-colors"
+        className="flex min-w-0 items-center gap-1.5 px-2 py-1 rounded-md hover:bg-app-surface-muted transition-colors"
         onClick={() => setOpen((prev) => !prev)}
         data-testid="branch-selector-trigger"
       >
-        <GitBranch className="h-4 w-4 text-slate-400" />
-        <span className="font-mono text-sm text-slate-200">
+        <GitBranch className="h-4 w-4 text-app-muted-foreground" />
+        <span className="font-mono text-sm text-slate-200 truncate">
           {currentBranch || "Detached"}
         </span>
         {commitOid && (
-          <span className="font-mono text-xs text-slate-500">
+          <span className="font-mono text-xs text-slate-500 flex-shrink-0 whitespace-nowrap">
             · {commitOid.substring(0, 7)}
           </span>
         )}
-        <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
+        <ChevronDown className="h-3.5 w-3.5 text-slate-500 flex-shrink-0" />
       </button>
 
       {open && (
-        <div className="absolute left-0 mt-2 w-[560px] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-8rem)] overflow-y-auto rounded-lg border border-slate-800 bg-slate-950/95 p-4 shadow-xl z-50">
+        <div className="absolute left-0 mt-2 w-[560px] max-w-[calc(100%-2rem)] max-h-[calc(100%-8rem)] overflow-y-auto rounded-lg border border-slate-800 bg-app-background/95 p-4 shadow-xl z-50">
           {content}
         </div>
       )}

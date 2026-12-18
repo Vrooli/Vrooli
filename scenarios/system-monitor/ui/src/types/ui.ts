@@ -1,13 +1,25 @@
 // UI-specific types for React components
 import type { InvestigationScript, ScriptExecution, DiskInfo, StorageIOInfo, GPUMetrics } from './api';
 
-export type AlertSeverity = 'low' | 'medium' | 'high' | 'critical';
+export type AlertSeverity = 'low' | 'medium' | 'warning' | 'high' | 'critical';
 
 export type CardType = 'cpu' | 'memory' | 'network' | 'disk' | 'gpu';
 
 export type PanelType = 'process' | 'infrastructure';
 
+export interface PressureContributor {
+  name: string;
+  owner: string;
+  pid: number;
+  faults?: number;
+  swapKiB?: number;
+}
+
 export interface Alert {
+  pressure?: { observedAt: string; contributors: PressureContributor[] };
+  acknowledged?: boolean;
+  operatorAck?: boolean;
+  sourceAlertId?: string;
   id: string;
   timestamp: string;
   severity: AlertSeverity;
@@ -22,15 +34,6 @@ export interface TerminalLine {
   timestamp: string;
   message: string;
   type: 'info' | 'success' | 'warning' | 'error';
-}
-
-export interface DashboardState {
-  lastUpdate: string;
-  expandedCards: Set<CardType>;
-  expandedPanels: Set<PanelType>;
-  terminalVisible: boolean;
-  unreadErrorCount: number;
-  alerts: Alert[];
 }
 
 export interface ModalState {
@@ -56,8 +59,29 @@ export interface ModalState {
 
 export interface ChartDataPoint {
   timestamp: string;
+  /** Collection identity; timestamps are display coordinates, not row keys. */
+  cycleId?: string;
   value: number;
+  /** An intervening collection cycle did not measure this series. */
+  gapBefore?: boolean;
+  /** Series that missed an interval when other lines remain continuous. */
+  gapBeforeKeys?: string[];
   label?: string;
+}
+
+/** A process timeline row may be explicitly unavailable for one signal. */
+export interface ProcessCountPoint {
+  timestamp: string;
+  cycleId?: string;
+  value: number | null;
+  gapBefore?: boolean;
+}
+
+export interface NetworkInterfaceHistory {
+  receiveBytes: ChartDataPoint[];
+  transmitBytes: ChartDataPoint[];
+  receivePackets: ChartDataPoint[];
+  transmitPackets: ChartDataPoint[];
 }
 
 export interface DiskCardDetails {
@@ -72,11 +96,41 @@ export interface GPUCardDetails {
 }
 
 export interface MetricHistory {
+  /** Timeline cycles omitted from plots because their timestamp was absent. */
+  missingTimestampCount?: number;
+  invalidTimestampCount?: number;
+  windowStart?: string;
+  windowEnd?: string;
   windowSeconds: number;
   sampleIntervalSeconds: number;
-  cpu: ChartDataPoint[];
+	cpu: ChartDataPoint[];
+	cpuContextSwitches?: ChartDataPoint[];
+	cpuInterrupts?: ChartDataPoint[];
+	cpuNormalizedLoad1?: ChartDataPoint[];
+	cpuNormalizedLoad5?: ChartDataPoint[];
+	cpuRunQueue?: ChartDataPoint[];
+	cpuStallSome?: ChartDataPoint[];
+	cpuStallFull?: ChartDataPoint[];
+	cpuCoreImbalance?: ChartDataPoint[];
+	cpuModeIowait?: ChartDataPoint[];
+	cpuModeSteal?: ChartDataPoint[];
+  processTotalCount?: ProcessCountPoint[];
+  processZombieCount?: ProcessCountPoint[];
+  processHighThreadCount?: ProcessCountPoint[];
+  processLeakCandidateCount?: ProcessCountPoint[];
   memory: ChartDataPoint[];
+  /** Swap utilisation %, projected separately from memory. */
+  swap: ChartDataPoint[];
+  swapTraffic?: ChartDataPoint[];
+  majorFaults?: ChartDataPoint[];
+  fragmentation?: ChartDataPoint[];
+  kernelSlab?: ChartDataPoint[];
+  kernelReclaimable?: ChartDataPoint[];
+  kernelUnreclaimable?: ChartDataPoint[];
   network: ChartDataPoint[];
+  networkBandwidthIn?: ChartDataPoint[];
+  networkBandwidthOut?: ChartDataPoint[];
+  networkInterfaces?: Record<string, NetworkInterfaceHistory>;
   gpu?: ChartDataPoint[];
   diskUsage?: ChartDataPoint[];
   diskRead?: ChartDataPoint[];
@@ -101,4 +155,3 @@ export interface InvestigationAgentState {
   completedAt?: string;
   error?: string;
 }
-

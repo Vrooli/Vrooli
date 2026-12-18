@@ -1,0 +1,238 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Quarterly adoption report",
+        "defaultOpen": true,
+        "isDirty": true,
+        "saveState": "idle"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Flow",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "saveState": [
+          "idle"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Keep your work before leaving?",
+          "role": "alertdialog"
+        },
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Keep editing",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Discard changes",
+          "role": "button"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Prompt over unsaved edits",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Quarterly adoption report",
+        "defaultOpen": true,
+        "isDirty": true,
+        "saveState": "saving"
+      },
+      "axis": "saveState",
+      "composition": {
+        "specimen": {
+          "export": "Flow",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "saveState": [
+          "saving"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Working…"
+        }
+      ],
+      "id": "save-state-saving",
+      "name": "Save in flight",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Quarterly adoption report",
+        "defaultOpen": true,
+        "isDirty": true,
+        "saveState": "saved"
+      },
+      "axis": "saveState",
+      "composition": {
+        "specimen": {
+          "export": "Flow",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "saveState": [
+          "saved"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alertdialog"
+        }
+      ],
+      "id": "save-state-saved",
+      "name": "Save completed",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Quarterly adoption report",
+        "defaultOpen": true,
+        "errorMessage": "We could not reach the server. Your edits are still here.",
+        "isDirty": true,
+        "saveState": "error"
+      },
+      "axis": "saveState",
+      "composition": {
+        "specimen": {
+          "export": "Flow",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "saveState": [
+          "error"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "We could not reach the server. Your edits are still here."
+        }
+      ],
+      "id": "save-state-error",
+      "name": "Save failed",
+      "role": "axis",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "children": "Quarterly adoption report",
+        "defaultOpen": true,
+        "isDirty": true,
+        "saveState": "idle"
+      },
+      "composition": {
+        "specimen": {
+          "export": "WithPrivateDraft",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save a private draft",
+          "role": "button"
+        }
+      ],
+      "id": "with-private-draft",
+      "name": "Private draft as a third way out",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "",
+        "defaultOpen": true,
+        "isDirty": true,
+        "saveState": "idle"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Flow",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Keep your work before leaving?",
+          "role": "alertdialog"
+        }
+      ],
+      "id": "empty",
+      "name": "Nothing under guard",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Quarterly adoption report",
+        "defaultOpen": true,
+        "description": "Keep every pending change to the quarterly adoption report, the release evidence bundle and the collaborator list before leaving this workspace? Keep every pending change to the quarterly adoption report, the release evidence bundle and the collaborator list before leaving this workspace?",
+        "isDirty": true,
+        "saveState": "idle",
+        "title": "Keep every pending change to the quarterly adoption report, the release evidence bundle and the collaborator list before leaving this workspace?"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Flow",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Keep every pending change to the quarterly adoption report, the release evidence bundle and the collaborator list before leaving this workspace?"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[role='alertdialog']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long title stays inside the prompt",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "UnsavedChangesFlow"
+}

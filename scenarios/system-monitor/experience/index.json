@@ -1,0 +1,103 @@
+{
+  "$schema": "../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-index",
+  "contract": {
+    "kind": "scenario-experience",
+    "schema": "scenario-experience-spec/v1"
+  },
+  "schemaVersion": "1.0.0",
+  "scenario": "system-monitor",
+  "description": "Vega machine health, incident review and capacity planning. Route ownership and retained links are documented in docs/internal/VEGA-ROUTES.md.",
+  "pages": [
+    {
+      "id": "dashboard",
+      "path": "pages/dashboard.json",
+      "title": "System overview",
+      "status": "active"
+    },
+    {
+      "id": "cpu",
+      "path": "pages/cpu.json",
+      "title": "CPU Metrics",
+      "status": "active"
+    },
+    {
+      "id": "memory",
+      "path": "pages/memory.json",
+      "title": "Memory Metrics",
+      "status": "active"
+    },
+    {
+      "id": "network",
+      "path": "pages/network.json",
+      "title": "Network Metrics",
+      "status": "active"
+    },
+    {
+      "id": "disk",
+      "path": "pages/disk.json",
+      "title": "Disk Metrics",
+      "status": "active"
+    },
+    {
+      "id": "gpu",
+      "path": "pages/gpu.json",
+      "title": "GPU Metrics",
+      "status": "active"
+    },
+    {
+      "id": "logs",
+      "path": "pages/logs.json",
+      "title": "Logs",
+      "status": "active"
+    },
+    {
+      "id": "forensics",
+      "path": "pages/forensics.json",
+      "title": "Forensics",
+      "status": "active"
+    },
+    {
+      "id": "capacity",
+      "path": "pages/capacity.json",
+      "title": "Plan",
+      "status": "active"
+    },
+    {
+      "id": "scripts",
+      "path": "pages/scripts.json",
+      "title": "Scripts",
+      "status": "active"
+    },
+    {
+      "id": "workloads",
+      "path": "pages/workloads.json",
+      "status": "active",
+      "title": "Workloads"
+    },
+    {
+      "id": "history",
+      "path": "pages/history.json",
+      "status": "active",
+      "title": "History"
+    },
+    {
+      "id": "incidents",
+      "path": "pages/incidents.json",
+      "status": "active",
+      "title": "Incidents"
+    },
+    {
+      "id": "fleet",
+      "path": "pages/fleet.json",
+      "status": "active",
+      "title": "Your fleet"
+    },
+    {
+      "id": "reports",
+      "path": "pages/reports.json",
+      "status": "active",
+      "title": "Reports"
+    }
+  ]
+}

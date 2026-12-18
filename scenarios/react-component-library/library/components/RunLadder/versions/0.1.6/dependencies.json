@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 2,
+  "libraryId": "react-component-library:RunLadder",
+  "version": "0.1.6",
+  "resolvedAt": "2026-11-27T08:41:55Z",
+  "dependencies": [
+    {
+      "libraryId": "react-component-library:ClassMerge",
+      "major": 1,
+      "observed": "1.0.6",
+      "rank": 1
+    },
+    {
+      "libraryId": "react-component-library:ProgressLadder",
+      "major": 1,
+      "observed": "1.0.11",
+      "rank": 4
+    },
+    {
+      "libraryId": "react-component-library:StatusBadge",
+      "major": 1,
+      "observed": "1.2.8",
+      "rank": 4
+    },
+    {
+      "libraryId": "react-component-library:StyleSheet",
+      "major": 1,
+      "observed": "1.0.2",
+      "rank": 1
+    },
+    {
+      "libraryId": "react-component-library:useLocale",
+      "major": 1,
+      "observed": "1.1.2",
+      "rank": 2
+    }
+  ]
+}

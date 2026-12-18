@@ -1,0 +1,283 @@
+{
+  "run_id": "20261203T205611Z",
+  "spec": {
+    "name": "human-voice.primary",
+    "version": 1,
+    "purpose": "Compare the human-voice role against the general prose role on short-form, reader-facing English writing. Run after Prose access is granted; the script records provider and model so a comparison against a Prose-less fallback is visible rather than assumed.",
+    "profile": "write.human",
+    "control_role": "write.default",
+    "locales": [
+      "en"
+    ],
+    "prompts": [
+      {
+        "id": "email-call",
+        "kind": "email",
+        "prompt": "Write a short email to Sam asking whether Thursday morning works for a 20-minute call about the launch checklist. Keep it under 80 words."
+      },
+      {
+        "id": "shipping-post",
+        "kind": "social_post",
+        "prompt": "Write a LinkedIn post about shipping a small reliability fix that removed a failure path. It should sound like a builder wrote it, not like a marketing team. Under 120 words."
+      },
+      {
+        "id": "product-blurb",
+        "kind": "marketing",
+        "prompt": "Write a product blurb for a tool that turns a rough draft into a polished short note while keeping the writer's facts and voice. Three short paragraphs, no superlatives."
+      },
+      {
+        "id": "humanize-rewrite",
+        "kind": "rewrite",
+        "prompt": "Rewrite this so it reads like a person wrote it, keeping every fact: 'We are pleased to inform you that the deployment has been completed successfully and that all systems are operating within expected parameters.'"
+      },
+      {
+        "id": "technical-explainer",
+        "kind": "explainer",
+        "prompt": "Explain to a busy engineer why a server-owned test run is more durable than a client that polls. Use plain language and one concrete example. Under 130 words."
+      }
+    ],
+    "scoring": {
+      "status": "pending_access",
+      "plan": "Score each pair on naturalness, specificity, and whether a reader would keep reading. Prefer Prose only where it wins more pairs; keep write.default for technical explanation and long-form composition if it wins there.",
+      "why_not_automated_here": "A judge model is useful evidence but not the decision. Record the outputs and provenance first; do not feed a quality verdict back into selection."
+    }
+  },
+  "rows": [
+    {
+      "id": "email-call",
+      "kind": "email",
+      "prompt": "Write a short email to Sam asking whether Thursday morning works for a 20-minute call about the launch checklist. Keep it under 80 words.",
+      "write_human": {
+        "value_json": "\"Hi Sam, do you have 20 minutes to connect this Thursday morning to review the launch checklist? Please let me know what time works best for your schedule, and I will send over a calendar invite. Thanks!\"",
+        "provider": "openrouter",
+        "model": "google/gemini-3.7-flash",
+        "validated": true,
+        "usage": {
+          "input_tokens": "112",
+          "output_tokens": "454",
+          "cost_micros": "1787",
+          "input_tokens_provenance": "USAGE_PROVENANCE_UNKNOWN",
+          "output_tokens_provenance": "USAGE_PROVENANCE_UNKNOWN",
+          "cost_provenance": "USAGE_PROVENANCE_UNKNOWN"
+        },
+        "applied": {
+          "temperature_sent": 1,
+          "temperature_support": "SAMPLING_SUPPORT_IGNORED",
+          "max_output_tokens_effective": 700,
+          "max_output_tokens_source": "OUTPUT_CAP_SOURCE_REQUEST"
+        },
+        "provider_calls_made": 2
+      },
+      "write_default": {
+        "value_json": "\"Hi Sam, Are you free for a quick 20-minute call this Thursday morning to review the launch checklist? Let me know what time window works best for you and I will send over a calendar invite. Thanks!\"",
+        "provider": "openrouter",
+        "model": "google/gemini-3.7-flash",
+        "validated": true,
+        "usage": {
+          "input_tokens": "112",
+          "output_tokens": "508",
+          "cost_micros": "1989",
+          "input_tokens_provenance": "USAGE_PROVENANCE_PROVIDER_REPORTED",
+          "output_tokens_provenance": "USAGE_PROVENANCE_PROVIDER_REPORTED",
+          "cost_provenance": "USAGE_PROVENANCE_PROVIDER_REPORTED"
+        },
+        "applied": {
+          "temperature_sent": 0.9,
+          "temperature_support": "SAMPLING_SUPPORT_IGNORED",
+          "max_output_tokens_effective": 700,
+          "max_output_tokens_source": "OUTPUT_CAP_SOURCE_REQUEST"
+        },
+        "provider_calls_made": 1
+      }
+    },
+    {
+      "id": "shipping-post",
+      "kind": "social_post",
+      "prompt": "Write a LinkedIn post about shipping a small reliability fix that removed a failure path. It should sound like a builder wrote it, not like a marketing team. Under 120 words.",
+      "write_human": {
+        "value_json": "\"\\\"Shipped a small reliability fix today. We had a transient failure path in our background worker where burst retries could occasionally drop state. Instead of adding more retry logic or defensive alerts, we refactored the handoff to make the job handler fully idempotent using an atomic conditional write. It was only 35 lines changed, but it\"",
+        "provider": "openrouter",
+        "model": "google/gemini-3.7-flash",
+        "validated": true,
+        "usage": {
+          "input_tokens": "118",
+          "output_tokens": "686",
+          "cost_micros": "2661",
+          "input_tokens_provenance": "USAGE_PROVENANCE_UNKNOWN",
+          "output_tokens_provenance": "USAGE_PROVENANCE_UNKNOWN",
+          "cost_provenance": "USAGE_PROVENANCE_UNKNOWN"
+        },
+        "applied": {
+          "temperature_sent": 1,
+          "temperature_support": "SAMPLING_SUPPORT_IGNORED",
+          "max_output_tokens_effective": 700,
+          "max_output_tokens_source": "OUTPUT_CAP_SOURCE_REQUEST"
+        },
+        "provider_calls_made": 2
+      },
+      "write_default": {
+        "value_json": "\"\\\"Shipped a small reliability fix this morning. We had\"",
+        "provider": "openrouter",
+        "model": "google/gemini-3.7-flash",
+        "validated": true,
+        "usage": {
+          "input_tokens": "118",
+          "output_tokens": "685",
+          "cost_micros": "2657",
+          "input_tokens_provenance": "USAGE_PROVENANCE_PROVIDER_REPORTED",
+          "output_tokens_provenance": "USAGE_PROVENANCE_PROVIDER_REPORTED",
+          "cost_provenance": "USAGE_PROVENANCE_PROVIDER_REPORTED"
+        },
+        "applied": {
+          "temperature_sent": 0.9,
+          "temperature_support": "SAMPLING_SUPPORT_IGNORED",
+          "max_output_tokens_effective": 700,
+          "max_output_tokens_source": "OUTPUT_CAP_SOURCE_REQUEST"
+        },
+        "provider_calls_made": 1
+      }
+    },
+    {
+      "id": "product-blurb",
+      "kind": "marketing",
+      "prompt": "Write a product blurb for a tool that turns a rough draft into a polished short note while keeping the writer's facts and voice. Three short paragraphs, no superlatives.",
+      "write_human": {
+        "value_json": "\"\\\"Turn fragmented thoughts into clear, structured short notes. The editor analyzes your initial\"",
+        "provider": "openrouter",
+        "model": "google/gemini-3.7-flash",
+        "validated": true,
+        "usage": {
+          "input_tokens": "116",
+          "output_tokens": "685",
+          "cost_micros": "2656",
+          "input_tokens_provenance": "USAGE_PROVENANCE_UNKNOWN",
+          "output_tokens_provenance": "USAGE_PROVENANCE_UNKNOWN",
+          "cost_provenance": "USAGE_PROVENANCE_UNKNOWN"
+        },
+        "applied": {
+          "temperature_sent": 1,
+          "temperature_support": "SAMPLING_SUPPORT_IGNORED",
+          "max_output_tokens_effective": 700,
+          "max_output_tokens_source": "OUTPUT_CAP_SOURCE_REQUEST"
+        },
+        "provider_calls_made": 2
+      },
+      "write_default": {
+        "value_json": "\"Transform unorganized thoughts and raw drafts into concise, clear notes. Simply paste your quick bullet points or stream-of-consciousness writing into the editor to get started.\\n\\nThe engine organizes the structure and sharpens the phrasing without altering your original meaning. Every key fact stays intact, and the generated text reflects your natural tone rather than generic templates.\\n\\nReview the revised note, make any final adjustments, and share it directly with your team. Save time on editing while ensuring your communication remains accurate and personal.\"",
+        "provider": "openrouter",
+        "model": "google/gemini-3.7-flash",
+        "validated": true,
+        "usage": {
+          "input_tokens": "116",
+          "output_tokens": "447",
+          "cost_micros": "1763",
+          "input_tokens_provenance": "USAGE_PROVENANCE_PROVIDER_REPORTED",
+          "output_tokens_provenance": "USAGE_PROVENANCE_PROVIDER_REPORTED",
+          "cost_provenance": "USAGE_PROVENANCE_PROVIDER_REPORTED"
+        },
+        "applied": {
+          "temperature_sent": 0.9,
+          "temperature_support": "SAMPLING_SUPPORT_IGNORED",
+          "max_output_tokens_effective": 700,
+          "max_output_tokens_source": "OUTPUT_CAP_SOURCE_REQUEST"
+        },
+        "provider_calls_made": 1
+      }
+    },
+    {
+      "id": "humanize-rewrite",
+      "kind": "rewrite",
+      "prompt": "Rewrite this so it reads like a person wrote it, keeping every fact: 'We are pleased to inform you that the deployment has been completed successfully and that all systems are operating within expected parameters.'",
+      "write_human": {
+        "value_json": "\"Happy to report that the deployment wrapped up successfully and all systems are running just as expected.\"",
+        "provider": "openrouter",
+        "model": "google/gemini-3.7-flash",
+        "validated": true,
+        "usage": {
+          "input_tokens": "119",
+          "output_tokens": "421",
+          "cost_micros": "1668",
+          "input_tokens_provenance": "USAGE_PROVENANCE_UNKNOWN",
+          "output_tokens_provenance": "USAGE_PROVENANCE_UNKNOWN",
+          "cost_provenance": "USAGE_PROVENANCE_UNKNOWN"
+        },
+        "applied": {
+          "temperature_sent": 1,
+          "temperature_support": "SAMPLING_SUPPORT_IGNORED",
+          "max_output_tokens_effective": 700,
+          "max_output_tokens_source": "OUTPUT_CAP_SOURCE_REQUEST"
+        },
+        "provider_calls_made": 2
+      },
+      "write_default": {
+        "value_json": "\"We're happy to let you know that the deployment went smoothly and all systems are running as expected.\"",
+        "provider": "openrouter",
+        "model": "google/gemini-3.7-flash",
+        "validated": true,
+        "usage": {
+          "input_tokens": "119",
+          "output_tokens": "322",
+          "cost_micros": "1297",
+          "input_tokens_provenance": "USAGE_PROVENANCE_PROVIDER_REPORTED",
+          "output_tokens_provenance": "USAGE_PROVENANCE_PROVIDER_REPORTED",
+          "cost_provenance": "USAGE_PROVENANCE_PROVIDER_REPORTED"
+        },
+        "applied": {
+          "temperature_sent": 0.9,
+          "temperature_support": "SAMPLING_SUPPORT_IGNORED",
+          "max_output_tokens_effective": 700,
+          "max_output_tokens_source": "OUTPUT_CAP_SOURCE_REQUEST"
+        },
+        "provider_calls_made": 1
+      }
+    },
+    {
+      "id": "technical-explainer",
+      "kind": "explainer",
+      "prompt": "Explain to a busy engineer why a server-owned test run is more durable than a client that polls. Use plain language and one concrete example. Under 130 words.",
+      "write_human": {
+        "value_json": "\"\\\"A client that polls ties test execution to the client's uptime and network. If\"",
+        "provider": "openrouter",
+        "model": "google/gemini-3.7-flash",
+        "validated": true,
+        "usage": {
+          "input_tokens": "106",
+          "output_tokens": "686",
+          "cost_micros": "2652",
+          "input_tokens_provenance": "USAGE_PROVENANCE_UNKNOWN",
+          "output_tokens_provenance": "USAGE_PROVENANCE_UNKNOWN",
+          "cost_provenance": "USAGE_PROVENANCE_UNKNOWN"
+        },
+        "applied": {
+          "temperature_sent": 1,
+          "temperature_support": "SAMPLING_SUPPORT_IGNORED",
+          "max_output_tokens_effective": 700,
+          "max_output_tokens_source": "OUTPUT_CAP_SOURCE_REQUEST"
+        },
+        "provider_calls_made": 2
+      },
+      "write_default": {
+        "value_json": "\"\\\"A server-owned test run decouples test execution from the client's lifecycle. When a client drives the process by polling, any local interruption—such as a dropped network connection, a closed laptop lid, or a killed CI runner—aborts or orphans the run. With server-owned execution, the server controls scheduling, timeouts, retries, and artifact persistence independently; the client is simply a view into that state. For example, if you trigger a 45-minute integration suite from your laptop and immediately close it to commute home, a polling client crashes and leaves orphaned jobs, while a server-owned run finishes executing, stores the logs, and notifies you upon completion. Your tests survive client disconnects and\"",
+        "provider": "openrouter",
+        "model": "google/gemini-3.7-flash",
+        "validated": true,
+        "usage": {
+          "input_tokens": "116",
+          "output_tokens": "685",
+          "cost_micros": "2656",
+          "input_tokens_provenance": "USAGE_PROVENANCE_PROVIDER_REPORTED",
+          "output_tokens_provenance": "USAGE_PROVENANCE_PROVIDER_REPORTED",
+          "cost_provenance": "USAGE_PROVENANCE_PROVIDER_REPORTED"
+        },
+        "applied": {
+          "temperature_sent": 0.9,
+          "temperature_support": "SAMPLING_SUPPORT_IGNORED",
+          "max_output_tokens_effective": 700,
+          "max_output_tokens_source": "OUTPUT_CAP_SOURCE_REQUEST"
+        },
+        "provider_calls_made": 1
+      }
+    }
+  ],
+  "caveat": "Recorded comparison only. Check each row provider: write.human served by prose is the Prose condition; openrouter, orcarouter, or ollama means the fallback was measured instead."
+}

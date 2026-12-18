@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Device Control · Vrooli</title>
+<style>
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+:root {color-scheme:light;--ink:#192c29;--accent:#116254;--muted:#52645f;--paper:#f6f6f2;--line:#d7dfd8;--soft:#e7f1eb;--critical:#9e3224}
+body {font:13px/1.45 system-ui,sans-serif;width:364px;margin:0;color:var(--ink);background:var(--paper)}
+header,summary,label {display:flex;align-items:center;gap:9px}
+header {font-size:16px;font-weight:670;letter-spacing:-.5px;padding:13px 18px;background:white;border-bottom:1px solid var(--line)}
+header svg {color:var(--accent)}
+button,summary,select,input {font:inherit;cursor:pointer}
+button,input:not([type=checkbox]),select {padding:10px 12px;border:1px solid #c3d0c8;border-radius:10px;color:inherit;background:white;width:100%;min-height:40px}
+button {font-weight:620;transition:background .14s,border-color .14s}
+button:hover:not(:disabled),summary:hover {background:#edf4ef;border-color:#8aa69b}
+button:disabled {opacity:.55;cursor:not-allowed}
+:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+#settings {margin-left:auto;padding:6px;border:0;background:transparent;width:auto;min-height:32px;display:flex;color:var(--muted)}
+#settings[aria-expanded=true],#settings:hover {color:var(--accent);background:var(--soft)}
+main {padding:18px 20px 17px;background:white}
+body:has(#settings[aria-expanded=true]) #art,
+body:has(#settings[aria-expanded=true]) #recorder,
+body:has(#recorder[data-state=recording]) #art,
+body:has(#recorder[data-state=stopped]) #art {display:none}
+body:has(#recorder[data-state=recording]) #settings {display:none}
+#art {display:block;margin:0 0 15px;width:100%;height:96px;background:#e8efe9;border-radius:15px}
+#flow {stroke-dasharray:4 6;animation:pass 1.6s linear infinite}
+#pointer {animation:move 3s ease-in-out infinite}
+[data-state=live] #receiver {stroke:var(--accent)}
+[data-state=live] #flow {stroke-dasharray:none}
+[data-state=busy] #flow {animation-duration:.5s}
+@keyframes pass {to {stroke-dashoffset:-30}}
+@keyframes move {50% {transform:translate(-6px,-4px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+h1,h2,p {margin:0}
+h1 {font-size:21px;letter-spacing:-.7px;font-weight:650;line-height:1.2;overflow-wrap:anywhere}
+h2 {font-size:16px;letter-spacing:-.35px;font-weight:650}
+#request,#waiting,#status,#scope,#debug-notice {color:var(--muted);margin-top:6px;overflow-wrap:anywhere}
+#status:empty,#agent-status:empty {display:none}
+#status {color:var(--accent);font-weight:550}
+#scope,#debug-notice,#return-notice {font-size:12px}
+#return-notice {color:var(--muted);margin-top:6px}
+#share,#take-over,#open-console,#register,#send-steps,#save-steps,#start-steps,#stop-steps,#revoke {font-size:14px;min-height:43px;margin-top:13px}
+#share,#take-over,#open-console,#register,#send-steps,#send-steps[hidden]+#save-steps {background:var(--accent);color:white;border-color:transparent}
+#share:hover,#take-over:hover,#open-console:hover,#register:hover,#send-steps:hover,#send-steps[hidden]+#save-steps:hover {background:#0a493e}
+#revoke,#stop-steps {background:#faeee9;color:var(--critical);border-color:#efc9bc}
+#revoke:hover,#stop-steps:hover {background:#f8e3da}
+#destinations {margin-top:10px}
+#options,#recorder {padding:14px 20px 17px;border-top:1px solid var(--line)}
+#options {background:white}
+#recorder[data-state=recording] {background:#fff4ed}
+#recorder[data-state=recording] h2 {color:var(--critical)}
+#record-info {margin-top:4px}
+#discard-steps {margin-top:7px;border:0;background:none;font-weight:550;color:var(--muted)}
+#discard-steps:hover {color:var(--critical);background:#faeee9}
+label,summary {margin:9px 0}
+input {accent-color:var(--accent)}
+input[type=checkbox] {margin:0;width:16px;height:16px;flex:none}
+input:not([type=checkbox]) {cursor:text}
+small,.muted {font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+summary {min-height:32px;cursor:pointer;font-weight:600}
+summary::after {content:'+';margin-left:auto}
+details[open]>summary::after {content:'−'}
+#inventory {max-height:120px;overflow:auto}
+#version {display:block;margin-top:12px}
+</style>
+</head>
+<body>
+<header>
+<svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="15" rx="3"/><path d="M7 21h7M11 18v3"/><path fill="white" d="M13 10l8 4-4 1-1 4z"/></svg>Device Control
+<button id="settings" aria-expanded="false" aria-controls="options" aria-label="Sharing settings" title="Sharing settings">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>
+</button>
+</header>
+<main id="main">
+<svg id="art" viewBox="0 0 248 92" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path id="flow" d="M90 47h67" stroke="#116254"/>
+<g stroke="#74958b" fill="#fff"><rect x="6" y="15" width="86" height="62" rx="8"/><path d="M6 31h86"/><path d="M16 23h1m6 0h1m6 0h1" stroke-width="3"/></g>
+<g stroke="#116254"><circle cx="49" cy="54" r="15"/><ellipse cx="49" cy="54" rx="7" ry="15"/><path d="M34 54h30"/></g>
+<g id="receiver" stroke="#74958b" fill="#fff"><rect x="156" y="15" width="86" height="62" rx="8"/><path d="M175 16v60M163 25h5m-5 7h5m-5 7h5"/></g>
+<path d="M186 31h31m-31 9h43m-43 9h23" stroke="#a7beb5" stroke-width="3"/>
+<path id="pointer" d="M210 47l7 25 4-9 10-2z" fill="#116254" stroke="#fff"/>
+</svg>
+<h1 id="title">Share this tab</h1>
+<div id="pair" hidden>
+<section id="guide"><p id="waiting">Choose My Chrome in Device Control or open a Web Console conversation.</p></section>
+<p id="request" hidden></p>
+<select hidden id="destinations" aria-label="Web Console conversation"></select>
+<div id="approval" hidden><button id="share" disabled>Share this tab</button></div>
+<button hidden id="open-console">Open Web Console</button>
+<button hidden id="register">Remember this browser</button>
+</div>
+<button hidden id="take-over">Take over tab</button>
+<button hidden id="revoke">Stop sharing</button>
+<p id="scope" hidden></p>
+<p id="debug-notice" hidden>Chrome may show a debugger notice. Stop sharing before entering secrets.</p>
+<p id="return-notice" hidden></p>
+<button hidden id="forget-tab">Forget last tab</button>
+<p id="status" role="status" aria-live="polite"></p>
+</main>
+<section id="recorder" aria-labelledby="record-title">
+<h2 id="record-title">Record steps</h2>
+<p id="record-info" class="muted" aria-live="polite">Keep clicks, scrolls and text placeholders on this device. No field values, URLs or screenshots.</p>
+<button id="start-steps">Record this page</button>
+<button id="stop-steps" hidden>Stop recording</button>
+<button id="send-steps" hidden>Send to Library</button>
+<button id="save-steps" hidden>Save a copy as JSON</button>
+<button id="discard-steps" hidden>Discard</button>
+</section>
+<section id="options" hidden>
+<div hidden id="agent-options">
+<label><input type="checkbox" id="agent-tabs" aria-describedby="agent-info"> Allow agents to open their own tabs</label>
+<div id="agent-status" role="status" aria-live="polite"></div>
+<p class="muted" id="agent-info">Agents from <span id="agent-source"></span> can use signed-in sites until you turn this off. Existing tabs stay private.</p>
+</div>
+
+<label><input type="checkbox" checked id="show-pointer"> Show agent actions in Web Console</label>
+<label id="close-option" hidden><input type="checkbox" id="close-agent-tabs"> Close unused agent tabs when a run ends</label>
+<label><input type="checkbox" checked id="background"> Keep sharing when switching tabs</label>
+<label><input type="checkbox" id="follow"> Keep sharing across sites</label>
+<div class="muted" id="follow-info">Requires Chrome access to all sites. Only this tab is shared.</div>
+<button hidden id="site-settings">Open Chrome site settings</button>
+<section hidden id="registration">
+<p id="host" class="muted"></p>
+<button hidden id="remember">Remember this browser</button>
+<button hidden id="forget">Forget this browser</button>
+</section>
+<details id="manual"><summary>Pair with a code</summary>
+<label for="origin">Bridge address</label><input id="origin" type="url" placeholder="https://" autocomplete="url">
+<label for="pairing-code">One-time code</label><input id="pairing-code" type="password" autocomplete="one-time-code">
+</details>
+<details><summary>Extension permissions</summary>
+<button id="inspect">Review installed extensions</button>
+<div id="inventory" class="muted"></div>
+</details>
+<small id="version"></small>
+</section>
+<script src="popup.js"></script>
+</body>
+</html>

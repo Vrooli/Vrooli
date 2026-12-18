@@ -1,0 +1,2946 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "description": "120 records · only the visible window is mounted",
+        "estimateItemHeight": 72,
+        "followEnd": false,
+        "height": 360,
+        "items": [
+          {
+            "detail": "Signal 1 is ready for review.",
+            "id": "event-0",
+            "meta": "1 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 2 is ready for review.",
+            "id": "event-1",
+            "meta": "2 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 3 is ready for review.",
+            "id": "event-2",
+            "meta": "3 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 4 is ready for review.",
+            "id": "event-3",
+            "meta": "4 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 5 is ready for review.",
+            "id": "event-4",
+            "meta": "5 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 6 is ready for review.",
+            "id": "event-5",
+            "meta": "6 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 7 is ready for review.",
+            "id": "event-6",
+            "meta": "7 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 8 is ready for review.",
+            "id": "event-7",
+            "meta": "8 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 9 is ready for review.",
+            "id": "event-8",
+            "meta": "9 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 10 is ready for review.",
+            "id": "event-9",
+            "meta": "10 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 11 is ready for review.",
+            "id": "event-10",
+            "meta": "11 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 12 is ready for review.",
+            "id": "event-11",
+            "meta": "12 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 13 is ready for review.",
+            "id": "event-12",
+            "meta": "13 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 14 is ready for review.",
+            "id": "event-13",
+            "meta": "14 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 15 is ready for review.",
+            "id": "event-14",
+            "meta": "15 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 16 is ready for review.",
+            "id": "event-15",
+            "meta": "16 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 17 is ready for review.",
+            "id": "event-16",
+            "meta": "17 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 18 is ready for review.",
+            "id": "event-17",
+            "meta": "18 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 19 is ready for review.",
+            "id": "event-18",
+            "meta": "19 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 20 is ready for review.",
+            "id": "event-19",
+            "meta": "20 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 21 is ready for review.",
+            "id": "event-20",
+            "meta": "21 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 22 is ready for review.",
+            "id": "event-21",
+            "meta": "22 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 23 is ready for review.",
+            "id": "event-22",
+            "meta": "23 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 24 is ready for review.",
+            "id": "event-23",
+            "meta": "24 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 25 is ready for review.",
+            "id": "event-24",
+            "meta": "25 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 26 is ready for review.",
+            "id": "event-25",
+            "meta": "26 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 27 is ready for review.",
+            "id": "event-26",
+            "meta": "27 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 28 is ready for review.",
+            "id": "event-27",
+            "meta": "28 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 29 is ready for review.",
+            "id": "event-28",
+            "meta": "29 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 30 is ready for review.",
+            "id": "event-29",
+            "meta": "30 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 31 is ready for review.",
+            "id": "event-30",
+            "meta": "31 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 32 is ready for review.",
+            "id": "event-31",
+            "meta": "32 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 33 is ready for review.",
+            "id": "event-32",
+            "meta": "33 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 34 is ready for review.",
+            "id": "event-33",
+            "meta": "34 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 35 is ready for review.",
+            "id": "event-34",
+            "meta": "35 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 36 is ready for review.",
+            "id": "event-35",
+            "meta": "36 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 37 is ready for review.",
+            "id": "event-36",
+            "meta": "37 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 38 is ready for review.",
+            "id": "event-37",
+            "meta": "38 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 39 is ready for review.",
+            "id": "event-38",
+            "meta": "39 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 40 is ready for review.",
+            "id": "event-39",
+            "meta": "40 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 41 is ready for review.",
+            "id": "event-40",
+            "meta": "41 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 42 is ready for review.",
+            "id": "event-41",
+            "meta": "42 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 43 is ready for review.",
+            "id": "event-42",
+            "meta": "43 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 44 is ready for review.",
+            "id": "event-43",
+            "meta": "44 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 45 is ready for review.",
+            "id": "event-44",
+            "meta": "45 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 46 is ready for review.",
+            "id": "event-45",
+            "meta": "46 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 47 is ready for review.",
+            "id": "event-46",
+            "meta": "47 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 48 is ready for review.",
+            "id": "event-47",
+            "meta": "48 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 49 is ready for review.",
+            "id": "event-48",
+            "meta": "49 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 50 is ready for review.",
+            "id": "event-49",
+            "meta": "50 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 51 is ready for review.",
+            "id": "event-50",
+            "meta": "51 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 52 is ready for review.",
+            "id": "event-51",
+            "meta": "52 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 53 is ready for review.",
+            "id": "event-52",
+            "meta": "53 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 54 is ready for review.",
+            "id": "event-53",
+            "meta": "54 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 55 is ready for review.",
+            "id": "event-54",
+            "meta": "55 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 56 is ready for review.",
+            "id": "event-55",
+            "meta": "56 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 57 is ready for review.",
+            "id": "event-56",
+            "meta": "57 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 58 is ready for review.",
+            "id": "event-57",
+            "meta": "58 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 59 is ready for review.",
+            "id": "event-58",
+            "meta": "59 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 60 is ready for review.",
+            "id": "event-59",
+            "meta": "60 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 61 is ready for review.",
+            "id": "event-60",
+            "meta": "61 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 62 is ready for review.",
+            "id": "event-61",
+            "meta": "62 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 63 is ready for review.",
+            "id": "event-62",
+            "meta": "63 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 64 is ready for review.",
+            "id": "event-63",
+            "meta": "64 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 65 is ready for review.",
+            "id": "event-64",
+            "meta": "65 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 66 is ready for review.",
+            "id": "event-65",
+            "meta": "66 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 67 is ready for review.",
+            "id": "event-66",
+            "meta": "67 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 68 is ready for review.",
+            "id": "event-67",
+            "meta": "68 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 69 is ready for review.",
+            "id": "event-68",
+            "meta": "69 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 70 is ready for review.",
+            "id": "event-69",
+            "meta": "70 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 71 is ready for review.",
+            "id": "event-70",
+            "meta": "71 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 72 is ready for review.",
+            "id": "event-71",
+            "meta": "72 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 73 is ready for review.",
+            "id": "event-72",
+            "meta": "73 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 74 is ready for review.",
+            "id": "event-73",
+            "meta": "74 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 75 is ready for review.",
+            "id": "event-74",
+            "meta": "75 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 76 is ready for review.",
+            "id": "event-75",
+            "meta": "76 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 77 is ready for review.",
+            "id": "event-76",
+            "meta": "77 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 78 is ready for review.",
+            "id": "event-77",
+            "meta": "78 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 79 is ready for review.",
+            "id": "event-78",
+            "meta": "79 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 80 is ready for review.",
+            "id": "event-79",
+            "meta": "80 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 81 is ready for review.",
+            "id": "event-80",
+            "meta": "81 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 82 is ready for review.",
+            "id": "event-81",
+            "meta": "82 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 83 is ready for review.",
+            "id": "event-82",
+            "meta": "83 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 84 is ready for review.",
+            "id": "event-83",
+            "meta": "84 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 85 is ready for review.",
+            "id": "event-84",
+            "meta": "85 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 86 is ready for review.",
+            "id": "event-85",
+            "meta": "86 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 87 is ready for review.",
+            "id": "event-86",
+            "meta": "87 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 88 is ready for review.",
+            "id": "event-87",
+            "meta": "88 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 89 is ready for review.",
+            "id": "event-88",
+            "meta": "89 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 90 is ready for review.",
+            "id": "event-89",
+            "meta": "90 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 91 is ready for review.",
+            "id": "event-90",
+            "meta": "91 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 92 is ready for review.",
+            "id": "event-91",
+            "meta": "92 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 93 is ready for review.",
+            "id": "event-92",
+            "meta": "93 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 94 is ready for review.",
+            "id": "event-93",
+            "meta": "94 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 95 is ready for review.",
+            "id": "event-94",
+            "meta": "95 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 96 is ready for review.",
+            "id": "event-95",
+            "meta": "96 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 97 is ready for review.",
+            "id": "event-96",
+            "meta": "97 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 98 is ready for review.",
+            "id": "event-97",
+            "meta": "98 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 99 is ready for review.",
+            "id": "event-98",
+            "meta": "99 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 100 is ready for review.",
+            "id": "event-99",
+            "meta": "100 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 101 is ready for review.",
+            "id": "event-100",
+            "meta": "101 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 102 is ready for review.",
+            "id": "event-101",
+            "meta": "102 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 103 is ready for review.",
+            "id": "event-102",
+            "meta": "103 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 104 is ready for review.",
+            "id": "event-103",
+            "meta": "104 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 105 is ready for review.",
+            "id": "event-104",
+            "meta": "105 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 106 is ready for review.",
+            "id": "event-105",
+            "meta": "106 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 107 is ready for review.",
+            "id": "event-106",
+            "meta": "107 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 108 is ready for review.",
+            "id": "event-107",
+            "meta": "108 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 109 is ready for review.",
+            "id": "event-108",
+            "meta": "109 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 110 is ready for review.",
+            "id": "event-109",
+            "meta": "110 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 111 is ready for review.",
+            "id": "event-110",
+            "meta": "111 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 112 is ready for review.",
+            "id": "event-111",
+            "meta": "112 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 113 is ready for review.",
+            "id": "event-112",
+            "meta": "113 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 114 is ready for review.",
+            "id": "event-113",
+            "meta": "114 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 115 is ready for review.",
+            "id": "event-114",
+            "meta": "115 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 116 is ready for review.",
+            "id": "event-115",
+            "meta": "116 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 117 is ready for review.",
+            "id": "event-116",
+            "meta": "117 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 118 is ready for review.",
+            "id": "event-117",
+            "meta": "118 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 119 is ready for review.",
+            "id": "event-118",
+            "meta": "119 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 120 is ready for review.",
+            "id": "event-119",
+            "meta": "120 min ago",
+            "title": "Agent checkpoint"
+          }
+        ],
+        "label": "Activity history",
+        "stickyIndices": [
+          0
+        ],
+        "title": "Recent activity"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Rows",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Recent activity"
+        },
+        {
+          "kind": "text",
+          "value": "120 records"
+        },
+        {
+          "kind": "role",
+          "name": "Activity history",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "Showing 1–"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-virtual-list-viewport]"
+        }
+      ],
+      "id": "default",
+      "name": "Windowed activity list",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "description": "120 records · only the visible window is mounted",
+        "estimateItemHeight": 72,
+        "followEnd": false,
+        "height": 360,
+        "initialScrollTop": 420,
+        "items": [
+          {
+            "detail": "Signal 1 is ready for review.",
+            "id": "event-0",
+            "meta": "1 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 2 is ready for review.",
+            "id": "event-1",
+            "meta": "2 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 3 is ready for review.",
+            "id": "event-2",
+            "meta": "3 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 4 is ready for review.",
+            "id": "event-3",
+            "meta": "4 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 5 is ready for review.",
+            "id": "event-4",
+            "meta": "5 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 6 is ready for review.",
+            "id": "event-5",
+            "meta": "6 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 7 is ready for review.",
+            "id": "event-6",
+            "meta": "7 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 8 is ready for review.",
+            "id": "event-7",
+            "meta": "8 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 9 is ready for review.",
+            "id": "event-8",
+            "meta": "9 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 10 is ready for review.",
+            "id": "event-9",
+            "meta": "10 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 11 is ready for review.",
+            "id": "event-10",
+            "meta": "11 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 12 is ready for review.",
+            "id": "event-11",
+            "meta": "12 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 13 is ready for review.",
+            "id": "event-12",
+            "meta": "13 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 14 is ready for review.",
+            "id": "event-13",
+            "meta": "14 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 15 is ready for review.",
+            "id": "event-14",
+            "meta": "15 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 16 is ready for review.",
+            "id": "event-15",
+            "meta": "16 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 17 is ready for review.",
+            "id": "event-16",
+            "meta": "17 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 18 is ready for review.",
+            "id": "event-17",
+            "meta": "18 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 19 is ready for review.",
+            "id": "event-18",
+            "meta": "19 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 20 is ready for review.",
+            "id": "event-19",
+            "meta": "20 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 21 is ready for review.",
+            "id": "event-20",
+            "meta": "21 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 22 is ready for review.",
+            "id": "event-21",
+            "meta": "22 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 23 is ready for review.",
+            "id": "event-22",
+            "meta": "23 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 24 is ready for review.",
+            "id": "event-23",
+            "meta": "24 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 25 is ready for review.",
+            "id": "event-24",
+            "meta": "25 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 26 is ready for review.",
+            "id": "event-25",
+            "meta": "26 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 27 is ready for review.",
+            "id": "event-26",
+            "meta": "27 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 28 is ready for review.",
+            "id": "event-27",
+            "meta": "28 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 29 is ready for review.",
+            "id": "event-28",
+            "meta": "29 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 30 is ready for review.",
+            "id": "event-29",
+            "meta": "30 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 31 is ready for review.",
+            "id": "event-30",
+            "meta": "31 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 32 is ready for review.",
+            "id": "event-31",
+            "meta": "32 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 33 is ready for review.",
+            "id": "event-32",
+            "meta": "33 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 34 is ready for review.",
+            "id": "event-33",
+            "meta": "34 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 35 is ready for review.",
+            "id": "event-34",
+            "meta": "35 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 36 is ready for review.",
+            "id": "event-35",
+            "meta": "36 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 37 is ready for review.",
+            "id": "event-36",
+            "meta": "37 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 38 is ready for review.",
+            "id": "event-37",
+            "meta": "38 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 39 is ready for review.",
+            "id": "event-38",
+            "meta": "39 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 40 is ready for review.",
+            "id": "event-39",
+            "meta": "40 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 41 is ready for review.",
+            "id": "event-40",
+            "meta": "41 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 42 is ready for review.",
+            "id": "event-41",
+            "meta": "42 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 43 is ready for review.",
+            "id": "event-42",
+            "meta": "43 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 44 is ready for review.",
+            "id": "event-43",
+            "meta": "44 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 45 is ready for review.",
+            "id": "event-44",
+            "meta": "45 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 46 is ready for review.",
+            "id": "event-45",
+            "meta": "46 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 47 is ready for review.",
+            "id": "event-46",
+            "meta": "47 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 48 is ready for review.",
+            "id": "event-47",
+            "meta": "48 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 49 is ready for review.",
+            "id": "event-48",
+            "meta": "49 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 50 is ready for review.",
+            "id": "event-49",
+            "meta": "50 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 51 is ready for review.",
+            "id": "event-50",
+            "meta": "51 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 52 is ready for review.",
+            "id": "event-51",
+            "meta": "52 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 53 is ready for review.",
+            "id": "event-52",
+            "meta": "53 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 54 is ready for review.",
+            "id": "event-53",
+            "meta": "54 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 55 is ready for review.",
+            "id": "event-54",
+            "meta": "55 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 56 is ready for review.",
+            "id": "event-55",
+            "meta": "56 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 57 is ready for review.",
+            "id": "event-56",
+            "meta": "57 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 58 is ready for review.",
+            "id": "event-57",
+            "meta": "58 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 59 is ready for review.",
+            "id": "event-58",
+            "meta": "59 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 60 is ready for review.",
+            "id": "event-59",
+            "meta": "60 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 61 is ready for review.",
+            "id": "event-60",
+            "meta": "61 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 62 is ready for review.",
+            "id": "event-61",
+            "meta": "62 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 63 is ready for review.",
+            "id": "event-62",
+            "meta": "63 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 64 is ready for review.",
+            "id": "event-63",
+            "meta": "64 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 65 is ready for review.",
+            "id": "event-64",
+            "meta": "65 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 66 is ready for review.",
+            "id": "event-65",
+            "meta": "66 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 67 is ready for review.",
+            "id": "event-66",
+            "meta": "67 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 68 is ready for review.",
+            "id": "event-67",
+            "meta": "68 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 69 is ready for review.",
+            "id": "event-68",
+            "meta": "69 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 70 is ready for review.",
+            "id": "event-69",
+            "meta": "70 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 71 is ready for review.",
+            "id": "event-70",
+            "meta": "71 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 72 is ready for review.",
+            "id": "event-71",
+            "meta": "72 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 73 is ready for review.",
+            "id": "event-72",
+            "meta": "73 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 74 is ready for review.",
+            "id": "event-73",
+            "meta": "74 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 75 is ready for review.",
+            "id": "event-74",
+            "meta": "75 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 76 is ready for review.",
+            "id": "event-75",
+            "meta": "76 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 77 is ready for review.",
+            "id": "event-76",
+            "meta": "77 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 78 is ready for review.",
+            "id": "event-77",
+            "meta": "78 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 79 is ready for review.",
+            "id": "event-78",
+            "meta": "79 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 80 is ready for review.",
+            "id": "event-79",
+            "meta": "80 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 81 is ready for review.",
+            "id": "event-80",
+            "meta": "81 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 82 is ready for review.",
+            "id": "event-81",
+            "meta": "82 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 83 is ready for review.",
+            "id": "event-82",
+            "meta": "83 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 84 is ready for review.",
+            "id": "event-83",
+            "meta": "84 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 85 is ready for review.",
+            "id": "event-84",
+            "meta": "85 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 86 is ready for review.",
+            "id": "event-85",
+            "meta": "86 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 87 is ready for review.",
+            "id": "event-86",
+            "meta": "87 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 88 is ready for review.",
+            "id": "event-87",
+            "meta": "88 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 89 is ready for review.",
+            "id": "event-88",
+            "meta": "89 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 90 is ready for review.",
+            "id": "event-89",
+            "meta": "90 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 91 is ready for review.",
+            "id": "event-90",
+            "meta": "91 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 92 is ready for review.",
+            "id": "event-91",
+            "meta": "92 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 93 is ready for review.",
+            "id": "event-92",
+            "meta": "93 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 94 is ready for review.",
+            "id": "event-93",
+            "meta": "94 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 95 is ready for review.",
+            "id": "event-94",
+            "meta": "95 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 96 is ready for review.",
+            "id": "event-95",
+            "meta": "96 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 97 is ready for review.",
+            "id": "event-96",
+            "meta": "97 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 98 is ready for review.",
+            "id": "event-97",
+            "meta": "98 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 99 is ready for review.",
+            "id": "event-98",
+            "meta": "99 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 100 is ready for review.",
+            "id": "event-99",
+            "meta": "100 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 101 is ready for review.",
+            "id": "event-100",
+            "meta": "101 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 102 is ready for review.",
+            "id": "event-101",
+            "meta": "102 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 103 is ready for review.",
+            "id": "event-102",
+            "meta": "103 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 104 is ready for review.",
+            "id": "event-103",
+            "meta": "104 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 105 is ready for review.",
+            "id": "event-104",
+            "meta": "105 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 106 is ready for review.",
+            "id": "event-105",
+            "meta": "106 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 107 is ready for review.",
+            "id": "event-106",
+            "meta": "107 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 108 is ready for review.",
+            "id": "event-107",
+            "meta": "108 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 109 is ready for review.",
+            "id": "event-108",
+            "meta": "109 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 110 is ready for review.",
+            "id": "event-109",
+            "meta": "110 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 111 is ready for review.",
+            "id": "event-110",
+            "meta": "111 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 112 is ready for review.",
+            "id": "event-111",
+            "meta": "112 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 113 is ready for review.",
+            "id": "event-112",
+            "meta": "113 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 114 is ready for review.",
+            "id": "event-113",
+            "meta": "114 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 115 is ready for review.",
+            "id": "event-114",
+            "meta": "115 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 116 is ready for review.",
+            "id": "event-115",
+            "meta": "116 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 117 is ready for review.",
+            "id": "event-116",
+            "meta": "117 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 118 is ready for review.",
+            "id": "event-117",
+            "meta": "118 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 119 is ready for review.",
+            "id": "event-118",
+            "meta": "119 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 120 is ready for review.",
+            "id": "event-119",
+            "meta": "120 min ago",
+            "title": "Agent checkpoint"
+          }
+        ],
+        "label": "Activity history",
+        "stickyIndices": [
+          0
+        ],
+        "title": "Recent activity"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Rows",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Signal 6 is ready"
+        },
+        {
+          "kind": "text",
+          "value": "Showing 6–"
+        }
+      ],
+      "id": "restored-scroll",
+      "name": "Restored scroll position",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "description": "120 records · only the visible window is mounted",
+        "estimateItemHeight": 72,
+        "followEnd": true,
+        "height": 360,
+        "items": [
+          {
+            "detail": "Signal 1 is ready for review.",
+            "id": "event-0",
+            "meta": "1 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 2 is ready for review.",
+            "id": "event-1",
+            "meta": "2 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 3 is ready for review.",
+            "id": "event-2",
+            "meta": "3 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 4 is ready for review.",
+            "id": "event-3",
+            "meta": "4 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 5 is ready for review.",
+            "id": "event-4",
+            "meta": "5 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 6 is ready for review.",
+            "id": "event-5",
+            "meta": "6 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 7 is ready for review.",
+            "id": "event-6",
+            "meta": "7 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 8 is ready for review.",
+            "id": "event-7",
+            "meta": "8 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 9 is ready for review.",
+            "id": "event-8",
+            "meta": "9 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 10 is ready for review.",
+            "id": "event-9",
+            "meta": "10 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 11 is ready for review.",
+            "id": "event-10",
+            "meta": "11 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 12 is ready for review.",
+            "id": "event-11",
+            "meta": "12 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 13 is ready for review.",
+            "id": "event-12",
+            "meta": "13 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 14 is ready for review.",
+            "id": "event-13",
+            "meta": "14 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 15 is ready for review.",
+            "id": "event-14",
+            "meta": "15 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 16 is ready for review.",
+            "id": "event-15",
+            "meta": "16 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 17 is ready for review.",
+            "id": "event-16",
+            "meta": "17 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 18 is ready for review.",
+            "id": "event-17",
+            "meta": "18 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 19 is ready for review.",
+            "id": "event-18",
+            "meta": "19 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 20 is ready for review.",
+            "id": "event-19",
+            "meta": "20 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 21 is ready for review.",
+            "id": "event-20",
+            "meta": "21 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 22 is ready for review.",
+            "id": "event-21",
+            "meta": "22 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 23 is ready for review.",
+            "id": "event-22",
+            "meta": "23 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 24 is ready for review.",
+            "id": "event-23",
+            "meta": "24 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 25 is ready for review.",
+            "id": "event-24",
+            "meta": "25 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 26 is ready for review.",
+            "id": "event-25",
+            "meta": "26 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 27 is ready for review.",
+            "id": "event-26",
+            "meta": "27 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 28 is ready for review.",
+            "id": "event-27",
+            "meta": "28 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 29 is ready for review.",
+            "id": "event-28",
+            "meta": "29 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 30 is ready for review.",
+            "id": "event-29",
+            "meta": "30 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 31 is ready for review.",
+            "id": "event-30",
+            "meta": "31 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 32 is ready for review.",
+            "id": "event-31",
+            "meta": "32 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 33 is ready for review.",
+            "id": "event-32",
+            "meta": "33 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 34 is ready for review.",
+            "id": "event-33",
+            "meta": "34 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 35 is ready for review.",
+            "id": "event-34",
+            "meta": "35 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 36 is ready for review.",
+            "id": "event-35",
+            "meta": "36 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 37 is ready for review.",
+            "id": "event-36",
+            "meta": "37 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 38 is ready for review.",
+            "id": "event-37",
+            "meta": "38 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 39 is ready for review.",
+            "id": "event-38",
+            "meta": "39 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 40 is ready for review.",
+            "id": "event-39",
+            "meta": "40 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 41 is ready for review.",
+            "id": "event-40",
+            "meta": "41 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 42 is ready for review.",
+            "id": "event-41",
+            "meta": "42 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 43 is ready for review.",
+            "id": "event-42",
+            "meta": "43 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 44 is ready for review.",
+            "id": "event-43",
+            "meta": "44 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 45 is ready for review.",
+            "id": "event-44",
+            "meta": "45 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 46 is ready for review.",
+            "id": "event-45",
+            "meta": "46 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 47 is ready for review.",
+            "id": "event-46",
+            "meta": "47 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 48 is ready for review.",
+            "id": "event-47",
+            "meta": "48 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 49 is ready for review.",
+            "id": "event-48",
+            "meta": "49 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 50 is ready for review.",
+            "id": "event-49",
+            "meta": "50 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 51 is ready for review.",
+            "id": "event-50",
+            "meta": "51 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 52 is ready for review.",
+            "id": "event-51",
+            "meta": "52 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 53 is ready for review.",
+            "id": "event-52",
+            "meta": "53 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 54 is ready for review.",
+            "id": "event-53",
+            "meta": "54 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 55 is ready for review.",
+            "id": "event-54",
+            "meta": "55 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 56 is ready for review.",
+            "id": "event-55",
+            "meta": "56 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 57 is ready for review.",
+            "id": "event-56",
+            "meta": "57 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 58 is ready for review.",
+            "id": "event-57",
+            "meta": "58 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 59 is ready for review.",
+            "id": "event-58",
+            "meta": "59 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 60 is ready for review.",
+            "id": "event-59",
+            "meta": "60 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 61 is ready for review.",
+            "id": "event-60",
+            "meta": "61 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 62 is ready for review.",
+            "id": "event-61",
+            "meta": "62 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 63 is ready for review.",
+            "id": "event-62",
+            "meta": "63 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 64 is ready for review.",
+            "id": "event-63",
+            "meta": "64 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 65 is ready for review.",
+            "id": "event-64",
+            "meta": "65 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 66 is ready for review.",
+            "id": "event-65",
+            "meta": "66 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 67 is ready for review.",
+            "id": "event-66",
+            "meta": "67 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 68 is ready for review.",
+            "id": "event-67",
+            "meta": "68 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 69 is ready for review.",
+            "id": "event-68",
+            "meta": "69 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 70 is ready for review.",
+            "id": "event-69",
+            "meta": "70 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 71 is ready for review.",
+            "id": "event-70",
+            "meta": "71 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 72 is ready for review.",
+            "id": "event-71",
+            "meta": "72 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 73 is ready for review.",
+            "id": "event-72",
+            "meta": "73 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 74 is ready for review.",
+            "id": "event-73",
+            "meta": "74 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 75 is ready for review.",
+            "id": "event-74",
+            "meta": "75 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 76 is ready for review.",
+            "id": "event-75",
+            "meta": "76 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 77 is ready for review.",
+            "id": "event-76",
+            "meta": "77 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 78 is ready for review.",
+            "id": "event-77",
+            "meta": "78 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 79 is ready for review.",
+            "id": "event-78",
+            "meta": "79 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 80 is ready for review.",
+            "id": "event-79",
+            "meta": "80 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 81 is ready for review.",
+            "id": "event-80",
+            "meta": "81 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 82 is ready for review.",
+            "id": "event-81",
+            "meta": "82 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 83 is ready for review.",
+            "id": "event-82",
+            "meta": "83 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 84 is ready for review.",
+            "id": "event-83",
+            "meta": "84 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 85 is ready for review.",
+            "id": "event-84",
+            "meta": "85 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 86 is ready for review.",
+            "id": "event-85",
+            "meta": "86 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 87 is ready for review.",
+            "id": "event-86",
+            "meta": "87 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 88 is ready for review.",
+            "id": "event-87",
+            "meta": "88 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 89 is ready for review.",
+            "id": "event-88",
+            "meta": "89 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 90 is ready for review.",
+            "id": "event-89",
+            "meta": "90 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 91 is ready for review.",
+            "id": "event-90",
+            "meta": "91 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 92 is ready for review.",
+            "id": "event-91",
+            "meta": "92 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 93 is ready for review.",
+            "id": "event-92",
+            "meta": "93 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 94 is ready for review.",
+            "id": "event-93",
+            "meta": "94 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 95 is ready for review.",
+            "id": "event-94",
+            "meta": "95 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 96 is ready for review.",
+            "id": "event-95",
+            "meta": "96 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 97 is ready for review.",
+            "id": "event-96",
+            "meta": "97 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 98 is ready for review.",
+            "id": "event-97",
+            "meta": "98 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 99 is ready for review.",
+            "id": "event-98",
+            "meta": "99 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 100 is ready for review.",
+            "id": "event-99",
+            "meta": "100 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 101 is ready for review.",
+            "id": "event-100",
+            "meta": "101 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 102 is ready for review.",
+            "id": "event-101",
+            "meta": "102 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 103 is ready for review.",
+            "id": "event-102",
+            "meta": "103 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 104 is ready for review.",
+            "id": "event-103",
+            "meta": "104 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 105 is ready for review.",
+            "id": "event-104",
+            "meta": "105 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 106 is ready for review.",
+            "id": "event-105",
+            "meta": "106 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 107 is ready for review.",
+            "id": "event-106",
+            "meta": "107 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 108 is ready for review.",
+            "id": "event-107",
+            "meta": "108 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 109 is ready for review.",
+            "id": "event-108",
+            "meta": "109 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 110 is ready for review.",
+            "id": "event-109",
+            "meta": "110 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 111 is ready for review.",
+            "id": "event-110",
+            "meta": "111 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 112 is ready for review.",
+            "id": "event-111",
+            "meta": "112 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 113 is ready for review.",
+            "id": "event-112",
+            "meta": "113 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 114 is ready for review.",
+            "id": "event-113",
+            "meta": "114 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 115 is ready for review.",
+            "id": "event-114",
+            "meta": "115 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 116 is ready for review.",
+            "id": "event-115",
+            "meta": "116 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 117 is ready for review.",
+            "id": "event-116",
+            "meta": "117 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 118 is ready for review.",
+            "id": "event-117",
+            "meta": "118 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 119 is ready for review.",
+            "id": "event-118",
+            "meta": "119 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 120 is ready for review.",
+            "id": "event-119",
+            "meta": "120 min ago",
+            "title": "Agent checkpoint"
+          }
+        ],
+        "label": "Activity history",
+        "stickyIndices": [
+          0
+        ],
+        "title": "Recent activity"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Rows",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "of 120 items"
+        },
+        {
+          "kind": "layout",
+          "minHeight": 1,
+          "selector": "[data-rcl-virtual-list-key='event-119']"
+        }
+      ],
+      "id": "follow-end",
+      "name": "Starts at the end",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "description": "40 records",
+        "estimateItemHeight": 72,
+        "followEnd": true,
+        "height": 360,
+        "items": [
+          {
+            "detail": "Signal 1 is ready for review.",
+            "id": "event-0",
+            "meta": "1 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 2 is ready for review.",
+            "id": "event-1",
+            "meta": "2 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 3 is ready for review.",
+            "id": "event-2",
+            "meta": "3 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 4 is ready for review.",
+            "id": "event-3",
+            "meta": "4 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 5 is ready for review.",
+            "id": "event-4",
+            "meta": "5 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 6 is ready for review.",
+            "id": "event-5",
+            "meta": "6 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 7 is ready for review.",
+            "id": "event-6",
+            "meta": "7 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 8 is ready for review.",
+            "id": "event-7",
+            "meta": "8 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 9 is ready for review.",
+            "id": "event-8",
+            "meta": "9 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 10 is ready for review.",
+            "id": "event-9",
+            "meta": "10 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 11 is ready for review.",
+            "id": "event-10",
+            "meta": "11 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 12 is ready for review.",
+            "id": "event-11",
+            "meta": "12 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 13 is ready for review.",
+            "id": "event-12",
+            "meta": "13 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 14 is ready for review.",
+            "id": "event-13",
+            "meta": "14 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 15 is ready for review.",
+            "id": "event-14",
+            "meta": "15 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 16 is ready for review.",
+            "id": "event-15",
+            "meta": "16 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 17 is ready for review.",
+            "id": "event-16",
+            "meta": "17 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 18 is ready for review.",
+            "id": "event-17",
+            "meta": "18 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 19 is ready for review.",
+            "id": "event-18",
+            "meta": "19 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 20 is ready for review.",
+            "id": "event-19",
+            "meta": "20 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 21 is ready for review.",
+            "id": "event-20",
+            "meta": "21 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 22 is ready for review.",
+            "id": "event-21",
+            "meta": "22 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 23 is ready for review.",
+            "id": "event-22",
+            "meta": "23 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 24 is ready for review.",
+            "id": "event-23",
+            "meta": "24 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 25 is ready for review.",
+            "id": "event-24",
+            "meta": "25 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 26 is ready for review.",
+            "id": "event-25",
+            "meta": "26 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 27 is ready for review.",
+            "id": "event-26",
+            "meta": "27 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 28 is ready for review.",
+            "id": "event-27",
+            "meta": "28 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 29 is ready for review.",
+            "id": "event-28",
+            "meta": "29 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 30 is ready for review.",
+            "id": "event-29",
+            "meta": "30 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 31 is ready for review.",
+            "id": "event-30",
+            "meta": "31 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 32 is ready for review.",
+            "id": "event-31",
+            "meta": "32 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 33 is ready for review.",
+            "id": "event-32",
+            "meta": "33 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 34 is ready for review.",
+            "id": "event-33",
+            "meta": "34 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 35 is ready for review.",
+            "id": "event-34",
+            "meta": "35 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 36 is ready for review.",
+            "id": "event-35",
+            "meta": "36 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 37 is ready for review.",
+            "id": "event-36",
+            "meta": "37 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 38 is ready for review.",
+            "id": "event-37",
+            "meta": "38 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 39 is ready for review.",
+            "id": "event-38",
+            "meta": "39 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 40 is ready for review.",
+            "id": "event-39",
+            "meta": "40 min ago",
+            "title": "Agent checkpoint"
+          }
+        ],
+        "label": "Activity history",
+        "stickyIndices": [],
+        "title": "Recent activity"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Arriving",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "of 41 items"
+        },
+        {
+          "kind": "layout",
+          "minHeight": 1,
+          "selector": "[data-rcl-virtual-list-key='arrived']"
+        }
+      ],
+      "id": "arriving",
+      "interactions": [
+        {
+          "kind": "waitFor",
+          "text": "of 41 items"
+        }
+      ],
+      "name": "Follows a new row",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "height": 240,
+        "items": [
+          {
+            "id": "__proto__",
+            "title": "First record"
+          },
+          {
+            "id": "constructor",
+            "title": "Second record"
+          },
+          {
+            "id": "toString",
+            "title": "Third record"
+          }
+        ],
+        "label": "Opaque item identifiers"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Rows",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "First record"
+        },
+        {
+          "kind": "text",
+          "value": "Second record"
+        },
+        {
+          "kind": "text",
+          "value": "Third record"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.virtual-list'] [data-rcl-virtual-list-row]",
+          "value": "3"
+        }
+      ],
+      "id": "opaque-keys",
+      "name": "Opaque item ids",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "empty": "No activity has arrived for this workspace.",
+        "items": [],
+        "title": "Recent activity"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Rows",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "No activity has arrived for this workspace.",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "Showing 0–0 of 0 items"
+        }
+      ],
+      "id": "empty",
+      "name": "Empty with a message",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "items": []
+      },
+      "composition": {
+        "specimen": {
+          "export": "Rows",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Nothing here yet."
+        }
+      ],
+      "id": "empty-default",
+      "name": "Empty with the default message",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "height": 240,
+        "items": [
+          {
+            "detail": "Signal 1 is ready for review.",
+            "id": "event-0",
+            "meta": "1 min ago",
+            "title": "Deploy completed"
+          }
+        ],
+        "label": "Activity history"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Rows",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.virtual-list'] [data-rcl-virtual-list-row]",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "Showing 1–1 of 1 items"
+        }
+      ],
+      "id": "one",
+      "name": "One row",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "estimateItemHeight": 72,
+        "height": 200,
+        "items": [
+          {
+            "detail": "Signal 1 is ready for review.",
+            "id": "event-0",
+            "meta": "1 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 2 is ready for review.",
+            "id": "event-1",
+            "meta": "2 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 3 is ready for review.",
+            "id": "event-2",
+            "meta": "3 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 4 is ready for review.",
+            "id": "event-3",
+            "meta": "4 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 5 is ready for review.",
+            "id": "event-4",
+            "meta": "5 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 6 is ready for review.",
+            "id": "event-5",
+            "meta": "6 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 7 is ready for review.",
+            "id": "event-6",
+            "meta": "7 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 8 is ready for review.",
+            "id": "event-7",
+            "meta": "8 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 9 is ready for review.",
+            "id": "event-8",
+            "meta": "9 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 10 is ready for review.",
+            "id": "event-9",
+            "meta": "10 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 11 is ready for review.",
+            "id": "event-10",
+            "meta": "11 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 12 is ready for review.",
+            "id": "event-11",
+            "meta": "12 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 13 is ready for review.",
+            "id": "event-12",
+            "meta": "13 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 14 is ready for review.",
+            "id": "event-13",
+            "meta": "14 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 15 is ready for review.",
+            "id": "event-14",
+            "meta": "15 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 16 is ready for review.",
+            "id": "event-15",
+            "meta": "16 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 17 is ready for review.",
+            "id": "event-16",
+            "meta": "17 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 18 is ready for review.",
+            "id": "event-17",
+            "meta": "18 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 19 is ready for review.",
+            "id": "event-18",
+            "meta": "19 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 20 is ready for review.",
+            "id": "event-19",
+            "meta": "20 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 21 is ready for review.",
+            "id": "event-20",
+            "meta": "21 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 22 is ready for review.",
+            "id": "event-21",
+            "meta": "22 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 23 is ready for review.",
+            "id": "event-22",
+            "meta": "23 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 24 is ready for review.",
+            "id": "event-23",
+            "meta": "24 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 25 is ready for review.",
+            "id": "event-24",
+            "meta": "25 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 26 is ready for review.",
+            "id": "event-25",
+            "meta": "26 min ago",
+            "title": "Review requested"
+          },
+          {
+            "detail": "Signal 27 is ready for review.",
+            "id": "event-26",
+            "meta": "27 min ago",
+            "title": "Backup verified"
+          },
+          {
+            "detail": "Signal 28 is ready for review.",
+            "id": "event-27",
+            "meta": "28 min ago",
+            "title": "Agent checkpoint"
+          },
+          {
+            "detail": "Signal 29 is ready for review.",
+            "id": "event-28",
+            "meta": "29 min ago",
+            "title": "Deploy completed"
+          },
+          {
+            "detail": "Signal 30 is ready for review.",
+            "id": "event-29",
+            "meta": "30 min ago",
+            "title": "Review requested"
+          }
+        ],
+        "label": "Activity history"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Rows",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "of 30 items"
+        }
+      ],
+      "id": "many",
+      "name": "Many rows",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "height": 240,
+        "items": [
+          {
+            "detail": "A deliberately long activity title that names every workspace, scenario and deployment target it touched and never contains a convenient break A deliberately long activity title that names every workspace, scenario and deployment target it touched and never contains a convenient break ",
+            "id": "long",
+            "title": "A deliberately long activity title that names every workspace, scenario and deployment target it touched and never contains a convenient break A deliberately long activity title that names every workspace, scenario and deployment target it touched and never contains a convenient break "
+          }
+        ],
+        "label": "Activity history",
+        "title": "A deliberately long activity title that names every workspace, scenario and deployment target it touched and never contains a convenient break A deliberately long activity title that names every workspace, scenario and deployment target it touched and never contains a convenient break "
+      },
+      "composition": {
+        "specimen": {
+          "export": "Rows",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "A deliberately long activity title"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.virtual-list']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long row content wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "VirtualList"
+}

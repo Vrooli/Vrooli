@@ -1,0 +1,570 @@
+{
+  "schema_version": 1,
+  "template_id": "chapter-book",
+  "title": "The Map in the Margins",
+  "subtitle": "A short mystery in two chapters",
+  "reader_promise": "A quiet, illustrated mystery about a map restorer, a pencilled note in a 1934 street map, and a lane that disappeared from the city.",
+  "language": "en",
+  "design": {
+    "paper": "#FAF7F0",
+    "accent": "#8B3A2E"
+  },
+  "copyright": "First edition, 2026. Published by Matt Halloran.",
+  "front_matter": [
+    {
+      "title": "About this story",
+      "text": "This is a short illustrated mystery in two chapters, written to be read in a few quiet sittings. It is a work of fiction. The city, its archive and its streets are invented for this edition."
+    }
+  ],
+  "back_matter": [
+    {
+      "title": "A note on maps and memory",
+      "text": "Old maps often carry the marks of their readers: pencilled notes, route lines, folded corners and repaired tears. This story began with a simple question: what would it feel like to find a street that someone had tried to keep alive in the margin of a map?"
+    },
+    {
+      "title": "About this edition, text and illustrations",
+      "text": "The Map in the Margins is an original short mystery written and designed for this edition. The four interior illustrations were generated locally with image-tools (flux-2-klein-4b) from watercolor-and-ink storybook directions and print-prepped to 300 dpi; they contain no lettering. The cover directions are separate generated artworks composed with live type. © 2026 Matt Halloran."
+    },
+    {
+      "title": "Sources and inspiration",
+      "text": "This is an original story. The 1934 tram map, the archive, the market square and the survey office are fictional. No map or historical document is reproduced. The characters, streets and events are imagined for this short edition."
+    },
+    {
+      "title": "A note for the next reader",
+      "text": "If you have ever kept a map, pressed a leaf inside a book, or written in the margin of something borrowed, you already know what Mira is looking for. Some things are worth marking so that someone else can find them later."
+    }
+  ],
+  "provenance": {
+    "content_origin": "Generated chapter-book proof v0.1.0: original 12-spread two-chapter mystery with chapter openers, tinted spreads, spot and double-spread illustration, clean front/back matter, authored by Matt Halloran; local image-tools watercolor-ink illustrations; template plan and composition checks from packages/book-interiors.",
+    "generated_with_ai": true,
+    "external_assets": [],
+    "generation_runs": [
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "watercolor-ink-storybook",
+        "seed": 202612511,
+        "prompt_sha256": "9b12be07b94d01111d8f45f4594f36ba7256b61151b9687508fcb68b23f188e1",
+        "output_asset": "assets/illustrations/map-margins/scene-1.jpg",
+        "output_sha256": "b9f146fa1d2c33c97d1674e7287297d42f1b777816f2fd7ab3ee9bf7f7b76cb5",
+        "dimensions_px": [
+          1650,
+          2550
+        ],
+        "dpi": 300,
+        "note": "Generated locally with image-tools for The Map in the Margins; upscaled with Real-ESRGAN (2x) and print-prepped to 300 dpi."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "watercolor-ink-storybook",
+        "seed": 202612599,
+        "prompt_sha256": "eba556d03770f2b107d98b074bc7cec9a7a0a81849a96e5fc2a53ab28fcd8acb",
+        "output_asset": "assets/illustrations/map-margins/scene-2.jpg",
+        "output_sha256": "97d274783973f39a3ced7eec2211b33a22bc56606b0fd367853f55fb185d583d",
+        "dimensions_px": [
+          1290,
+          969
+        ],
+        "dpi": 300,
+        "note": "Generated locally with image-tools for The Map in the Margins; upscaled with Real-ESRGAN (0x) and print-prepped to 300 dpi."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "watercolor-ink-storybook",
+        "seed": 202612513,
+        "prompt_sha256": "e0c76acbf6148b12c0a2e931418241b7e9b39dc0c3d77dde1ea68a165a80548f",
+        "output_asset": "assets/illustrations/map-margins/scene-3.jpg",
+        "output_sha256": "f42ead2324461524d48725bf673698993b1914aae4653b88138550964b44ead9",
+        "dimensions_px": [
+          3300,
+          2550
+        ],
+        "dpi": 300,
+        "note": "Generated locally with image-tools for The Map in the Margins; upscaled with Real-ESRGAN (4x) and print-prepped to 300 dpi."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "watercolor-ink-storybook",
+        "seed": 202612514,
+        "prompt_sha256": "0d19ecfb66cdec2b018d206f8567440343022f3650c64f422ea470daad27d4d3",
+        "output_asset": "assets/illustrations/map-margins/scene-4.jpg",
+        "output_sha256": "7470002c2913e92c0b00b2ded869bc233a2f33a0692969a35d399ceec82c5732",
+        "dimensions_px": [
+          1650,
+          2550
+        ],
+        "dpi": 300,
+        "note": "Generated locally with image-tools for The Map in the Margins; upscaled with Real-ESRGAN (2x) and print-prepped to 300 dpi."
+      }
+    ]
+  },
+  "spreads": [
+    {
+      "id": "map-01",
+      "page_type": "opener",
+      "art_reference": {
+        "asset_id": "mart1",
+        "path": "assets/illustrations/map-margins/scene-1.jpg",
+        "sha256": "b9f146fa1d2c33c97d1674e7287297d42f1b777816f2fd7ab3ee9bf7f7b76cb5",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style watercolor-ink-storybook; upscaled 2x with Real-ESRGAN and print-prepped to 1650x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A young woman with a dark bob haircut and a rust-coloured coat leaning over a folded street map in a narrow old map shop at dusk, shelves of rolled maps behind her.",
+        "prompt": "Interior storybook illustration for a scene about Mira, a young woman with a dark bob haircut and a rust-coloured coat, leaning over a folded street map in a narrow old map shop at dusk, shelves of rolled maps behind and a green reading lamp on the table. Confident loose ink drawing with transparent watercolor washes, wet-on-wet blooms, bright paper showing through, restrained limited palette, graceful line hierarchy and airy composition. soft sky blue, leaf green, dusty yellow and paper white clear soft daylight from the upper left expressive ink line with subtle bleed and splatter Keep the requested quiet text zone as open pale paper wash; no lettering, text or borders. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612511,
+        "source_style_id": "watercolor-ink-storybook",
+        "source_style_name": "Watercolor & Ink Storybook",
+        "dimensions_px": [
+          1650,
+          2550
+        ],
+        "print_box_in": {
+          "width": 5.5,
+          "height": 8.5
+        }
+      },
+      "copy": "Chapter One · The Map Room\n\nThe rain had been falling since four o’clock, which was the hour Mira usually stopped noticing it. In the back room of the archive she spread the old tram map under the green lamp. It was a folded city map from 1934, soft as cloth along the creases, and someone had written in its margins in pencil so faint it looked like a secret."
+    },
+    {
+      "id": "map-02",
+      "page_type": "text",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Mira had repaired maps for six years, and she had learned to distrust anything that looked too neat. Torn edges could be mended. Faded ink could be read under a different light. But a map that carried a second set of marks in its margins was a different kind of problem. Those marks did not belong to the printer, and they did not belong to the archive."
+            },
+            {
+              "kind": "paragraph",
+              "text": "She turned the sheet toward the lamp. Along the left margin, beside a street that no longer existed, ran a row of tiny numbers: 4, 7, 2, 9. Farther down, where the river bent past the old cattle market, someone had drawn a small circle with a dot inside it. Under the circle were four short strokes, like a tally."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The catalogue card said the map had come from a house clearance in 1971, along with a tin of buttons, two broken watches, and a bundle of letters tied with string. No name on the card except a pencilled question mark."
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "“You are talking to yourself again,” said Odell from the doorway. He was the night porter and had the patience of a man who had seen every kind of object arrive at the archive and every kind of person try to understand it."
+            },
+            {
+              "kind": "paragraph",
+              "text": "“Someone wrote on this,” Mira said. “Not a child. The pencil is sharpened too carefully, and they knew where the river used to run.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Odell came closer but did not touch the map. “Could be a surveyor. Could be a tram conductor with too much time on his hands.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "“Or someone leaving directions,” said Mira. She put the map under the lamp and wrote the four numbers on a slip of paper. 4, 7, 2, 9. In the corner of the map, where the paper had been folded so many times that the fibres had gone soft, she found one more mark: a tiny clock face, its hands set at ten past four."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "map-03",
+      "page_type": "tinted",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "The next morning she took the map to the reading room, where the tall windows let in a grey, serious light. There was a book of street plans on the shelf, and another of tram routes, and a third that contained nothing but photographs of shopfronts before the war. She opened all three at once."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The street with the row of numbers had once run between the flour mill and a public wash-house. It had been cleared in 1958 when the new ring road was cut through. On the 1934 map it was a thin line with a tram stopping at each end."
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "She found the circle with the dot again on a later plan — the same bend in the river, the same block of houses. In the margin of that plan, in a different hand, someone had written: “Ask about the clock at the old market.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mira sat back. The archive was quiet except for the radiator ticking and a chair being moved somewhere upstairs. She did not believe in messages hidden in old maps. She believed in people who wrote things down because they were afraid of forgetting them."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Still, she copied the note into her notebook, underlined the clock, and reached for her coat."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "map-04",
+      "page_type": "spot",
+      "art_reference": {
+        "asset_id": "mart2",
+        "path": "assets/illustrations/map-margins/scene-2.jpg",
+        "sha256": "97d274783973f39a3ced7eec2211b33a22bc56606b0fd367853f55fb185d583d",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style watercolor-ink-storybook; upscaled 0x with Real-ESRGAN and print-prepped to 1290x969 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Close view of Mira’s hands smoothing a folded hand-drawn street map on a library table beside a sharpened pencil and a small brass key.",
+        "prompt": "Interior storybook illustration for a scene about close view of Mira's rust-coloured sleeve resting beside a folded blank map on a library table, a sharpened pencil and a small brass key, warm lamplight; the map shows only simple plain street lines and one river with no labels or writing anywhere. Confident loose ink drawing with transparent watercolor washes, wet-on-wet blooms, bright paper showing through, restrained limited palette, graceful line hierarchy and airy composition. turquoise, sand warm grey and coral diffuse misty light with glowing paper highlights expressive ink line with subtle bleed and splatter Keep the requested quiet text zone as open pale paper wash; no lettering, text or borders. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612599,
+        "source_style_id": "watercolor-ink-storybook",
+        "source_style_name": "Watercolor & Ink Storybook",
+        "dimensions_px": [
+          1290,
+          969
+        ],
+        "print_box_in": {
+          "width": 4.3,
+          "height": 3.23
+        }
+      },
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "The old market was a square of cobbles now, with a plane tree in the middle and four benches arranged around it. The clock tower stood on the north side, its stone stained dark by a hundred years of weather. Mira stood beneath it and looked up."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The clock had stopped. Its hands were fixed at ten past four."
+            },
+            {
+              "kind": "paragraph",
+              "text": "She took the folded map from her bag and compared the square in front of her with the square on the paper. The circle with the dot sat at the corner of the market, exactly where a narrow alley met the main street. But there was no alley there now — only a blank brick wall with a drainpipe and a faded notice box."
+            },
+            {
+              "kind": "paragraph",
+              "text": "A man was sweeping the pavement on the other side of the square. Mira crossed to him. “Excuse me,” she said. “Has there always been a wall there?”"
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "The man straightened and looked at the wall as if seeing it for the first time. “My father remembered a lane,” he said. “It went back to the old courier stables. Filled in when the market was rebuilt, they say. Why?”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mira held up the map. “Because someone thought it was worth remembering.”"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "map-05",
+      "page_type": "text",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "The man’s name was Mr. Iles, and he had lived on the square for forty-one years. He took her to the café on the corner and drew on a napkin with a pencil borrowed from the till."
+            },
+            {
+              "kind": "paragraph",
+              "text": "“There were two passages,” he said. “One for the horses, one for the men who worked the pumps. They met at the back under a glass roof. After the war the roof was taken down and the lane was used for storage, then it was bricked up. The buildings were turned into offices.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mira turned the old map over. On the back, faint and upside down, were directions in the same pencil: “Lamp under the second stone. The key is not a key.”"
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "“The key is not a key,” repeated Mr. Iles. “That sounds like my uncle. He never said a plain thing if a riddle would do.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "He peered at the writing. “Is that his hand? He worked at the survey office before the war. He used to bring home maps they were going to throw out. My aunt said he loved them more than his good coat.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mira felt the small, steady excitement she always felt when the past stopped being a story and became a place. “Do you know where he lived?”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mr. Iles smiled. “He lived above the survey office. And the survey office was on the first floor of the building whose back door is at the end of that wall.”"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "map-06",
+      "page_type": "double-spread",
+      "art_reference": {
+        "asset_id": "mart3",
+        "path": "assets/illustrations/map-margins/scene-3.jpg",
+        "sha256": "f42ead2324461524d48725bf673698993b1914aae4653b88138550964b44ead9",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style watercolor-ink-storybook; upscaled 4x with Real-ESRGAN and print-prepped to 3300x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A rain-slicked old town square at night with a clock tower and narrow side streets, Mira in a rust-coloured coat crossing with a small lantern.",
+        "prompt": "Interior storybook illustration for a scene about a rain-slicked old town square at night with a clock tower and narrow side streets, Mira in a rust-coloured coat crossing with a small lantern, wet cobbles reflecting lamplight. Confident loose ink drawing with transparent watercolor washes, wet-on-wet blooms, bright paper showing through, restrained limited palette, graceful line hierarchy and airy composition. indigo, plum, pale peach and cool paper warm angled afternoon light and long wash shadows clean transparent washes with faint pencil underdrawing Keep the requested quiet text zone as open pale paper wash; no lettering, text or borders. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612513,
+        "source_style_id": "watercolor-ink-storybook",
+        "source_style_name": "Watercolor & Ink Storybook",
+        "dimensions_px": [
+          3300,
+          2550
+        ],
+        "print_box_in": {
+          "width": 11.0,
+          "height": 8.5
+        }
+      }
+    },
+    {
+      "id": "map-07",
+      "page_type": "opener",
+      "art_reference": {
+        "asset_id": "mart4",
+        "path": "assets/illustrations/map-margins/scene-4.jpg",
+        "sha256": "7470002c2913e92c0b00b2ded869bc233a2f33a0692969a35d399ceec82c5732",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style watercolor-ink-storybook; upscaled 2x with Real-ESRGAN and print-prepped to 1650x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "The back room of a map archive at night: tall wooden drawers of maps, a single desk lamp, and Mira in a rust-coloured coat standing before a large pinned city plan.",
+        "prompt": "Interior storybook illustration for a scene about the back room of a map archive at night: tall wooden drawers of maps, a single desk lamp, and Mira in a rust-coloured coat standing before a large pinned city plan. Confident loose ink drawing with transparent watercolor washes, wet-on-wet blooms, bright paper showing through, restrained limited palette, graceful line hierarchy and airy composition. turquoise, sand warm grey and coral clear soft daylight from the upper left expressive ink line with subtle bleed and splatter Keep the requested quiet text zone as open pale paper wash; no lettering, text or borders. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612514,
+        "source_style_id": "watercolor-ink-storybook",
+        "source_style_name": "Watercolor & Ink Storybook",
+        "dimensions_px": [
+          1650,
+          2550
+        ],
+        "print_box_in": {
+          "width": 5.5,
+          "height": 8.5
+        }
+      },
+      "copy": "Chapter Two · The Unnamed Lane\n\nThe survey office had become a bookshop. Its back room was full of rolling ladders and boxes, and the owner let Mira stand on a chair to reach the high shelf where the old plans were kept. Under a bundle of street elevations tied with blue tape she found a folder marked in the same pencil hand: “Market passage — measured for repair, 1934.”"
+    },
+    {
+      "id": "map-08",
+      "page_type": "text",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "The plan was beautiful in the way that only practical drawings can be. It showed the two passages, the glass roof, the iron pumps, and the dimensions of every brick. In the lower corner, the surveyor had drawn a tiny square with a dot inside it."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Tucked into the fold was a card with a short note: “If the lane is ever closed, the map should still be here. Put it where a curious person can find it. A street is not only stones. — J. Iles”"
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Mira read the note twice. The rain had stopped outside, and a thin light fell across the shelves."
+            },
+            {
+              "kind": "paragraph",
+              "text": "“He saved it,” she said. “He saved the plan of a lane that was going to disappear, and then he marked up a cheap tram map so that someone would know where to look.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "The bookshop owner looked over her shoulder. “People used to do that in the survey office. They hated losing a street. They would draw a little sign in the margin and pass the map around.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "“So the clock isn’t a code,” said Mira. “It’s a reminder. He stopped the map at the time the survey was finished, or the time the lane was closed.”"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "map-09",
+      "page_type": "tinted",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "They went back to the square as the lamps were coming on. The wall looked the same as before, but now Mira saw the history in its bricks: a different mortar near the bottom, a narrow patch where the brick courses did not quite line up."
+            },
+            {
+              "kind": "paragraph",
+              "text": "“Here,” she said. “This was the opening.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mr. Iles pressed the brick and laughed. “It doesn’t move. I don’t know what I expected.”"
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Mira looked at the map again. “Lamp under the second stone.” She crouched and counted the paving stones from the corner. The second stone was loose."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Under it, wrapped in oilcloth, was a small brass plate with a number on it: 47. Not a key after all, but a marker. A street number from the survey office."
+            },
+            {
+              "kind": "paragraph",
+              "text": "“I remember this number,” said Mr. Iles slowly. “It was the number of the passage. It was never on the official street list. My uncle used to say the city forgot to give it a name, so he named it himself.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "“What did he call it?” asked Mira. “I don’t know. He would never tell me.”"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "map-10",
+      "page_type": "text",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "They took the brass plate back to the bookshop and set it beside the survey plan. The number 47 appeared in the corner of the drawing, beside a faint pencil line leading to a narrow space between two buildings."
+            },
+            {
+              "kind": "paragraph",
+              "text": "“There,” said the shop owner, pointing. “There’s a name written in tiny letters. It looks like ‘Lantern Lane.’”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mira bent close. It did say Lantern Lane. Someone had kept a light there, long ago, so people could find their way through the passage after dark."
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "They decided it should not be hidden again. Mr. Iles would give the brass plate to the archive with a note explaining what it was. The shop owner would keep the survey plan in a folder that anyone could ask to see."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mira took the old tram map back to the reading room and placed it on the table under the lamp. She took out her own pencil — soft graphite, sharpened to a fine point — and added one line in the margin at the corner where the map was oldest."
+            },
+            {
+              "kind": "paragraph",
+              "text": "“Lantern Lane,” she wrote. “Closed, but not forgotten. Ask at the map desk.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Then she set the clock in the corner to the right time, so the next person would know where to begin."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "map-11",
+      "page_type": "text",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "That evening Odell brought her tea in the good cup, the one with the chipped rim that he saved for people who had finished something. He looked at the map and at the letters she had added in the margin."
+            },
+            {
+              "kind": "paragraph",
+              "text": "“Won’t they think the map is spoiled now?” he asked."
+            },
+            {
+              "kind": "paragraph",
+              "text": "“It was always a working map,” said Mira. “Someone used it to remember a street. Now the street has its name back.”"
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "She put the map in a new folder, marked with a catalogue slip and a note for the reading room: “Contains marginal additions by later readers, including a 2026 annotation.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "“That’s you,” said Odell. “That’s me,” said Mira."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Outside, the lamps along the market had come on one by one, small yellow circles in the wet evening. She thought of the passage under the wall, where no light shone now, and of the brass number 47 sitting safely in the archive with its story attached."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Some maps showed you where to go. This one had shown her where someone had been."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "map-12",
+      "page_type": "tinted",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "On Saturday the archive held a small open table for local history. Mr. Iles came and brought his uncle’s old photographs. The shop owner brought the survey plan in a cloth folder. Someone put a hand-lettered card beside them that read: “A street does not vanish while someone remembers its name.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mira stood at the edge of the room with her teacup and watched people lean over the drawings. A boy traced the line of the lane with his finger. An older woman said she had used that passage as a child to reach the market."
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "When the table was cleared, Mira put the tram map back in its drawer. In the margin, under her own note, she added a small arrow pointing to the next blank space."
+            },
+            {
+              "kind": "paragraph",
+              "text": "She did not write a riddle. She wrote the simplest thing she could think of, the kind of thing every map is secretly trying to say: “You are here.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Then she turned off the green lamp and went out into the evening, where the rain had stopped and the street was going on as streets do."
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

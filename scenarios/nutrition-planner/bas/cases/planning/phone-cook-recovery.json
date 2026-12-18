@@ -1,0 +1,558 @@
+{
+  "metadata": {
+    "name": "nooch-phone-cook-recovery",
+    "description": "On a phone, open the seeded Week dinner, shop and confirm a measured purchase, recover the plan-linked cooking session, then record and verify actual yield.",
+    "requirement": "PLAN-004",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "purpose": "phone-week-shop-cook-yield-recovery",
+      "capture_console": "true",
+      "capture_network": "true",
+      "capture_dom": "true",
+      "routed_isolation": "true",
+      "seed": "bas/seeds/seed.sh",
+      "requires_confirmation": "true"
+    },
+    "execution_mode": "mutating"
+  },
+  "settings": {
+    "viewport_width": 390,
+    "viewport_height": 844
+  },
+  "nodes": [
+    {
+      "id": "open-today",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "nutrition-planner",
+          "scenario_path": "/week?range=day",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open this week on a phone"
+        }
+      }
+    },
+    {
+      "id": "today-has-planned-meal",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.week",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Crispy tofu bowls (routed test fixture)"
+          },
+          "case_sensitive": false,
+          "timeout_ms": 15000,
+          "failure_message": "The selected seeded week day must load the isolated tofu dinner from the test database."
+        },
+        "metadata": {
+          "label": "Confirm Week shows the isolated planned tofu dinner"
+        }
+      }
+    },
+    {
+      "id": "expand-planned-meal",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/weekMeal.disclosure(recipe=nooch-starter-nooch-daily-crispy-tofu-bowls)"
+        },
+        "metadata": {
+          "label": "Expand the planned dinner card on the phone"
+        }
+      }
+    },
+    {
+      "id": "open-cook-session",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/weekMeal.openRecipe(recipe=nooch-starter-nooch-daily-crispy-tofu-bowls)"
+        },
+        "metadata": {
+          "label": "Open the planned tofu recipe from Week"
+        }
+      }
+    },
+    {
+      "id": "resume-seeded-session-from-recipe",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/cookActions.resume"
+        },
+        "metadata": {
+          "label": "Resume the seeded plan-linked cooking session"
+        }
+      }
+    },
+    {
+      "id": "cook-page",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.cook",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Crispy tofu bowls (routed test fixture)"
+          },
+          "case_sensitive": false,
+          "timeout_ms": 15000,
+          "failure_message": "The planned recipe should open in its active cooking session."
+        },
+        "metadata": {
+          "label": "Verify the pinned recipe opened for cooking"
+        }
+      }
+    },
+    {
+      "id": "exit-cooking",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/cookActions.exit"
+        },
+        "metadata": {
+          "label": "Leave cooking active and return to the planned Week meal"
+        }
+      }
+    },
+    {
+      "id": "week-after-exit",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.week",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Leaving the cook session should return to its planned Week meal."
+        },
+        "metadata": {
+          "label": "Confirm the planned Week is restored"
+        }
+      }
+    },
+    {
+      "id": "open-groceries",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/weekActions.reviewGroceries"
+        },
+        "metadata": {
+          "label": "Open groceries from the saved Week plan"
+        }
+      }
+    },
+    {
+      "id": "groceries-page",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.groceries",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "The whole-week grocery list should open through the saved plan handoff."
+        },
+        "metadata": {
+          "label": "Verify the Week-linked shopping list opens"
+        }
+      }
+    },
+    {
+      "id": "enter-shopping-mode",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": { "selector": "@selector/groceriesActions.shopMode" },
+        "metadata": { "label": "Start shopping from the plan-linked list" }
+      }
+    },
+    {
+      "id": "stage-picked-up-ingredient",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": { "selector": "@selector/groceriesActions.pickupAmountFor(key=\"ingredient:tofu\")" },
+        "metadata": { "label": "Open the measured pickup editor for the planned tofu dinner ingredient" }
+      }
+    },
+    {
+      "id": "save-picked-up-ingredient",
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": { "selector": "@selector/groceriesActions.pickupQuantityFor(key=\"ingredient:tofu\")", "value": "1" },
+        "metadata": { "label": "Enter one measured unit from the shop" }
+      }
+    },
+    {
+      "id": "save-pickup-measurement",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": { "selector": "@selector/groceriesActions.savePickupFor(key=\"ingredient:tofu\")" },
+        "metadata": { "label": "Save the measured pickup" }
+      }
+    },
+    {
+      "id": "review-picked-up-purchase",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": { "selector": "@selector/groceriesActions.previewPurchase" },
+        "metadata": { "label": "Review actual purchases before confirming" }
+      }
+    },
+    {
+      "id": "confirm-picked-up-purchase",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": { "selector": "@selector/groceriesActions.confirmPurchase" },
+        "metadata": { "label": "Confirm the measured purchase into Kitchen stock" }
+      }
+    },
+    {
+      "id": "purchase-confirmation-receipt",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/groceriesActions.tripConfirmed",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": { "stringValue": "This trip is confirmed" },
+          "timeout_ms": 15000,
+          "failure_message": "The purchase should be durably confirmed and show its receipt state."
+        },
+        "metadata": { "label": "Verify shopping confirmation receipt" }
+      }
+    },
+    {
+      "id": "return-to-shopping-review",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": { "selector": "@selector/groceriesActions.reviewMode" },
+        "metadata": { "label": "Reopen Review to verify the saved purchase receipt" }
+      }
+    },
+    {
+      "id": "saved-purchase-receipt",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/groceriesActions.purchaseReceipt",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": { "stringValue": "Firm tofu1 g" },
+          "case_sensitive": false,
+          "timeout_ms": 15000,
+          "failure_message": "Review must reload the confirmed one-unit purchase from its saved receipt."
+        },
+        "metadata": { "label": "Verify the measured purchase persisted in the receipt" }
+      }
+    },
+    {
+      "id": "return-to-week",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/layout.navTab(key=week)"
+        },
+        "metadata": {
+          "label": "Return to Week"
+        }
+      }
+    },
+    {
+      "id": "expand-planned-meal-again",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/weekMeal.disclosure(recipe=nooch-starter-nooch-daily-crispy-tofu-bowls)"
+        },
+        "metadata": {
+          "label": "Expand the planned dinner card to recover cooking"
+        }
+      }
+    },
+    {
+      "id": "reopen-planned-recipe",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/weekMeal.openRecipe(recipe=nooch-starter-nooch-daily-crispy-tofu-bowls)"
+        },
+        "metadata": {
+          "label": "Reopen the planned dinner recipe with its date and slot"
+        }
+      }
+    },
+    {
+      "id": "resume-session",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/cookActions.resume",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "The recipe should find the active planned cook session and offer its resume action."
+        },
+        "metadata": {
+          "label": "Verify the active dinner cook session can be resumed"
+        }
+      }
+    },
+    {
+      "id": "resume-cooking",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/cookActions.resume"
+        },
+        "metadata": {
+          "label": "Resume the recovered dinner cook session"
+        }
+      }
+    },
+    {
+      "id": "resumed-cook-page",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.cook",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "The recovered cooking session should reopen."
+        },
+        "metadata": {
+          "label": "Confirm cooking resumed"
+        }
+      }
+    },
+    {
+      "id": "finish-cooking",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/cookActions.finish"
+        },
+        "metadata": {
+          "label": "Open the finish and actual-yield review"
+        }
+      }
+    },
+    {
+      "id": "record-yield",
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": {
+          "selector": "@selector/cookActions.actualYield",
+          "value": "3"
+        },
+        "metadata": {
+          "label": "Record three measured servings"
+        }
+      }
+    },
+    {
+      "id": "save-yield",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/cookActions.saveYield"
+        },
+        "metadata": {
+          "label": "Save the measured yield"
+        }
+      }
+    },
+    {
+      "id": "yield-receipt",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.cook",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Actual yield 3"
+          },
+          "case_sensitive": false,
+          "timeout_ms": 15000,
+          "failure_message": "The completed session should retain the measured yield."
+        },
+        "metadata": {
+          "label": "Verify measured yield persists in the completed session"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-open-today-today-has-planned-meal",
+      "source": "open-today",
+      "target": "today-has-planned-meal",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-today-has-planned-meal-expand-planned-meal",
+      "source": "today-has-planned-meal",
+      "target": "expand-planned-meal",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-expand-planned-meal-open-cook-session",
+      "source": "expand-planned-meal",
+      "target": "open-cook-session",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-open-cook-session-resume-seeded-session-from-recipe",
+      "source": "open-cook-session",
+      "target": "resume-seeded-session-from-recipe",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-resume-seeded-session-from-recipe-cook-page",
+      "source": "resume-seeded-session-from-recipe",
+      "target": "cook-page",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-cook-page-exit-cooking",
+      "source": "cook-page",
+      "target": "exit-cooking",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-exit-cooking-week-after-exit",
+      "source": "exit-cooking",
+      "target": "week-after-exit",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-week-after-exit-open-groceries",
+      "source": "week-after-exit",
+      "target": "open-groceries",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-open-groceries-groceries-page",
+      "source": "open-groceries",
+      "target": "groceries-page",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-groceries-page-return-to-week",
+      "source": "groceries-page",
+      "target": "enter-shopping-mode",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-enter-shopping-mode-stage-picked-up-ingredient",
+      "source": "enter-shopping-mode",
+      "target": "stage-picked-up-ingredient",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-stage-picked-up-ingredient-save-picked-up-ingredient",
+      "source": "stage-picked-up-ingredient",
+      "target": "save-picked-up-ingredient",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-save-picked-up-ingredient-save-pickup-measurement",
+      "source": "save-picked-up-ingredient",
+      "target": "save-pickup-measurement",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-save-pickup-measurement-review-picked-up-purchase",
+      "source": "save-pickup-measurement",
+      "target": "review-picked-up-purchase",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-review-picked-up-purchase-confirm-picked-up-purchase",
+      "source": "review-picked-up-purchase",
+      "target": "confirm-picked-up-purchase",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-confirm-picked-up-purchase-purchase-confirmation-receipt",
+      "source": "confirm-picked-up-purchase",
+      "target": "purchase-confirmation-receipt",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-purchase-confirmation-receipt-return-to-shopping-review",
+      "source": "purchase-confirmation-receipt",
+      "target": "return-to-shopping-review",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-return-to-shopping-review-saved-purchase-receipt",
+      "source": "return-to-shopping-review",
+      "target": "saved-purchase-receipt",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-saved-purchase-receipt-return-to-week",
+      "source": "saved-purchase-receipt",
+      "target": "return-to-week",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-return-to-week-expand-planned-meal-again",
+      "source": "return-to-week",
+      "target": "expand-planned-meal-again",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-expand-planned-meal-again-reopen-planned-recipe",
+      "source": "expand-planned-meal-again",
+      "target": "reopen-planned-recipe",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-reopen-planned-recipe-resume-session",
+      "source": "reopen-planned-recipe",
+      "target": "resume-session",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-resume-session-resume-cooking",
+      "source": "resume-session",
+      "target": "resume-cooking",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-resume-cooking-resumed-cook-page",
+      "source": "resume-cooking",
+      "target": "resumed-cook-page",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-resumed-cook-page-finish-cooking",
+      "source": "resumed-cook-page",
+      "target": "finish-cooking",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-finish-cooking-record-yield",
+      "source": "finish-cooking",
+      "target": "record-yield",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-record-yield-save-yield",
+      "source": "record-yield",
+      "target": "save-yield",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-save-yield-yield-receipt",
+      "source": "save-yield",
+      "target": "yield-receipt",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
+  ]
+}

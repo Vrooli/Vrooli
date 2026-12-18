@@ -1,0 +1,222 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "defaultState": "idle",
+        "itemLabel": "Release evidence"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Action",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Release evidence destructive action",
+          "role": "region"
+        },
+        {
+          "kind": "role",
+          "name": "Remove Release evidence",
+          "role": "button"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-undoable-action]",
+          "value": "idle"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Remove action with its explanation",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "defaultState": "submitting",
+        "itemLabel": "Release evidence"
+      },
+      "axis": "defaultState",
+      "composition": {
+        "specimen": {
+          "export": "Action",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "defaultState": [
+          "submitting"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-undoable-action]",
+          "value": "submitting"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-undoable-action-button]",
+          "value": "0"
+        }
+      ],
+      "id": "submitting",
+      "name": "Removal request in flight",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultState": "success",
+        "itemLabel": "Release evidence",
+        "successMessage": "Release evidence removed"
+      },
+      "axis": "defaultState",
+      "composition": {
+        "specimen": {
+          "export": "Action",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "defaultState": [
+          "success"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "Release evidence removed"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-undoable-action]",
+          "value": "success"
+        }
+      ],
+      "id": "success",
+      "name": "Removal completed",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultState": "error",
+        "errorMessage": "The service did not confirm this change.",
+        "itemLabel": "Release evidence"
+      },
+      "axis": "defaultState",
+      "composition": {
+        "specimen": {
+          "export": "Action",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "defaultState": [
+          "error"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "The service did not confirm this change."
+        },
+        {
+          "kind": "role",
+          "name": "Try again",
+          "role": "button"
+        }
+      ],
+      "id": "request-error",
+      "name": "Removal failed with a retry",
+      "role": "axis",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "defaultState": "idle",
+        "itemLabel": ""
+      },
+      "composition": {
+        "specimen": {
+          "export": "Action",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-undoable-action-title]:empty",
+          "value": "1"
+        }
+      ],
+      "id": "empty",
+      "name": "Action without an item label",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "defaultState": "idle",
+        "itemLabel": "Release evidence bundle for every adopted scenario in the quarterly portfolio review, including superseded versions"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Action",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Release evidence bundle for every adopted scenario in the quarterly portfolio review, including superseded versions"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-undoable-action]"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long item label stays inside the surface",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "UndoableDestructiveAction"
+}

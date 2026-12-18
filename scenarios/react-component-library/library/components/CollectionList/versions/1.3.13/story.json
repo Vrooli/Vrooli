@@ -1,0 +1,1381 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "bulkBar": "none",
+        "fields": {
+          "description": "description",
+          "key": "id",
+          "meta": "channel",
+          "status": "status",
+          "statusTone": "statusTone",
+          "testId": "testId",
+          "title": "title"
+        },
+        "items": [
+          {
+            "channel": "In-app · Release assistant",
+            "description": "Maya: Can you review the deployment results?",
+            "id": "support",
+            "status": "Needs review",
+            "statusTone": "warning",
+            "testId": "row-support",
+            "title": "Support escalation"
+          },
+          {
+            "channel": "Slack · Operations assistant",
+            "description": "All services are healthy. The next check is scheduled.",
+            "id": "operations",
+            "status": "Up to date",
+            "statusTone": "success",
+            "title": "Operations handoff"
+          },
+          {
+            "channel": "Email · Support assistant",
+            "description": "An attachment is waiting for review.",
+            "id": "triage",
+            "status": "Awaiting attachment",
+            "statusTone": "info",
+            "title": "Incident triage"
+          }
+        ],
+        "label": "Conversations"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Support escalation"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-collection-key]",
+          "value": "3"
+        },
+        {
+          "kind": "role",
+          "name": "Conversations",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "Needs review"
+        }
+      ],
+      "id": "default",
+      "name": "Default",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "bulkBar": "docked",
+        "fields": {
+          "description": "description",
+          "key": "id",
+          "meta": "channel",
+          "status": "status",
+          "statusTone": "statusTone",
+          "testId": "testId",
+          "title": "title"
+        },
+        "items": [
+          {
+            "channel": "In-app · Release assistant",
+            "description": "Maya: Can you review the deployment results?",
+            "id": "support",
+            "statusTone": "neutral",
+            "title": "Support escalation"
+          },
+          {
+            "channel": "Slack · Operations assistant",
+            "description": "All services are healthy. The next check is scheduled.",
+            "id": "operations",
+            "statusTone": "neutral",
+            "title": "Operations handoff"
+          },
+          {
+            "channel": "Email · Support assistant",
+            "description": "An attachment is waiting for review.",
+            "id": "triage",
+            "statusTone": "neutral",
+            "title": "Incident triage"
+          }
+        ],
+        "label": "Conversations",
+        "selection": {
+          "mode": "multi",
+          "selected": [
+            "support",
+            "triage"
+          ]
+        }
+      },
+      "axis": "bulkBar",
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "bulkBar": [
+          "docked"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "2 items selected"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-collection-key]",
+          "value": "3"
+        },
+        {
+          "attribute": "data-rcl-collection-bulk",
+          "kind": "attribute",
+          "selector": "[data-rcl-collection-bulk]",
+          "value": "docked"
+        }
+      ],
+      "id": "bulk-bar-docked",
+      "name": "Docked bulk bar",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "bulkBar": "floating",
+        "fields": {
+          "description": "description",
+          "key": "id",
+          "meta": "channel",
+          "status": "status",
+          "statusTone": "statusTone",
+          "testId": "testId",
+          "title": "title"
+        },
+        "items": [
+          {
+            "channel": "In-app · Release assistant",
+            "description": "Maya: Can you review the deployment results?",
+            "id": "support",
+            "statusTone": "neutral",
+            "title": "Support escalation"
+          },
+          {
+            "channel": "Slack · Operations assistant",
+            "description": "All services are healthy. The next check is scheduled.",
+            "id": "operations",
+            "statusTone": "neutral",
+            "title": "Operations handoff"
+          },
+          {
+            "channel": "Email · Support assistant",
+            "description": "An attachment is waiting for review.",
+            "id": "triage",
+            "statusTone": "neutral",
+            "title": "Incident triage"
+          }
+        ],
+        "label": "Conversations",
+        "selection": {
+          "mode": "multi",
+          "selected": [
+            "support",
+            "triage"
+          ]
+        }
+      },
+      "axis": "bulkBar",
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "bulkBar": [
+          "floating"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "2 items selected"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-collection-key]",
+          "value": "3"
+        },
+        {
+          "attribute": "data-rcl-collection-bulk",
+          "kind": "attribute",
+          "selector": "[data-rcl-collection-bulk]",
+          "value": "floating"
+        }
+      ],
+      "id": "bulk-bar-floating",
+      "inert": {
+        "reason": "floating only pins the bar to the bottom edge while the list scrolls; at rest it is drawn where the docked bar is.",
+        "sameAs": "bulk-bar-docked"
+      },
+      "name": "Floating bulk bar",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "bulkBar": "none",
+        "currentKey": "triage",
+        "fields": {
+          "description": "description",
+          "key": "id",
+          "meta": "channel",
+          "status": "status",
+          "statusTone": "statusTone",
+          "testId": "testId",
+          "title": "title"
+        },
+        "items": [
+          {
+            "channel": "In-app · Release assistant",
+            "description": "Maya: Can you review the deployment results?",
+            "id": "support",
+            "status": "Selected",
+            "statusTone": "primary",
+            "title": "Support escalation"
+          },
+          {
+            "channel": "Slack · Operations assistant",
+            "description": "All services are healthy. The next check is scheduled.",
+            "id": "operations",
+            "statusTone": "neutral",
+            "title": "Operations handoff"
+          },
+          {
+            "channel": "Email · Support assistant",
+            "description": "An attachment is waiting for review.",
+            "id": "triage",
+            "statusTone": "neutral",
+            "title": "Incident triage"
+          }
+        ],
+        "label": "Conversations"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "aria-current",
+          "kind": "attribute",
+          "selector": "[data-rcl-collection-key][data-rcl-collection-key='triage']",
+          "value": "true"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-collection-key][aria-current='true']",
+          "value": "1"
+        }
+      ],
+      "id": "current-detail",
+      "name": "Current detail row",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "bulkBar": "none",
+        "fields": {
+          "description": "description",
+          "key": "id",
+          "meta": "channel",
+          "status": "status",
+          "statusTone": "statusTone",
+          "testId": "testId",
+          "title": "title"
+        },
+        "items": [
+          {
+            "channel": "In-app · Release assistant",
+            "description": "Maya: Can you review the deployment results?",
+            "id": "support",
+            "statusTone": "neutral",
+            "title": "Support escalation"
+          },
+          {
+            "channel": "Slack · Operations assistant",
+            "description": "All services are healthy. The next check is scheduled.",
+            "id": "operations",
+            "statusTone": "neutral",
+            "title": "Operations handoff"
+          },
+          {
+            "channel": "Email · Support assistant",
+            "description": "An attachment is waiting for review.",
+            "id": "triage",
+            "statusTone": "neutral",
+            "title": "Incident triage"
+          }
+        ],
+        "label": "Conversations",
+        "query": "triage",
+        "searchFields": [
+          "title"
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Incident triage"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-collection-key]",
+          "value": "1"
+        }
+      ],
+      "id": "filtered",
+      "name": "Filtered by query",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "bulkBar": "none",
+        "fields": {
+          "description": "description",
+          "key": "id",
+          "meta": "channel",
+          "status": "status",
+          "statusTone": "statusTone",
+          "testId": "testId",
+          "title": "title"
+        },
+        "items": [
+          {
+            "channel": "In-app · Release assistant",
+            "description": "Maya: Can you review the deployment results?",
+            "id": "support",
+            "statusTone": "neutral",
+            "title": "Support escalation"
+          },
+          {
+            "channel": "Slack · Operations assistant",
+            "description": "All services are healthy. The next check is scheduled.",
+            "id": "operations",
+            "statusTone": "neutral",
+            "title": "Operations handoff"
+          }
+        ],
+        "label": "Conversations"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "tabindex",
+          "kind": "attribute",
+          "selector": "[data-rcl-collection-key='operations']",
+          "value": "0"
+        }
+      ],
+      "id": "keyboard-cursor",
+      "interactions": [
+        {
+          "kind": "focus",
+          "target": {
+            "selector": "[data-rcl-collection-key='support']"
+          }
+        },
+        {
+          "kind": "key",
+          "target": {
+            "selector": "[data-rcl-collection-key='support']"
+          },
+          "text": "ArrowDown"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Arrow keys move the cursor",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "actions": [],
+        "bulkBar": "none",
+        "currentKey": "",
+        "empty": "No conversations yet.",
+        "fields": {
+          "description": "description",
+          "key": "id",
+          "meta": "channel",
+          "status": "status",
+          "statusTone": "statusTone",
+          "testId": "testId",
+          "title": "title"
+        },
+        "items": [],
+        "label": "Conversations",
+        "searchFields": []
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No conversations yet."
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-collection-key]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "No items",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "open",
+            "label": "Open",
+            "swipe": "leading",
+            "tone": "primary"
+          },
+          {
+            "id": "archive",
+            "label": "Archive",
+            "tone": "neutral"
+          },
+          {
+            "id": "remove",
+            "label": "Remove",
+            "tone": "destructive",
+            "swipe": "trailing"
+          }
+        ],
+        "bulkBar": "none",
+        "fields": {
+          "description": "description",
+          "key": "id",
+          "meta": "channel",
+          "status": "status",
+          "statusTone": "statusTone",
+          "testId": "testId",
+          "title": "title"
+        },
+        "items": [
+          {
+            "channel": "In-app · Release assistant",
+            "description": "Maya: Can you review the deployment results?",
+            "id": "support",
+            "status": "Ready",
+            "statusTone": "success",
+            "title": "Support escalation"
+          }
+        ],
+        "label": "Conversations",
+        "searchFields": [
+          "title"
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Support escalation"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-collection-key]",
+          "value": "1"
+        },
+        {
+          "kind": "role",
+          "name": "Conversations actions",
+          "role": "button"
+        }
+      ],
+      "id": "one",
+      "name": "One item",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "archive",
+            "label": "Archive",
+            "tone": "neutral"
+          },
+          {
+            "id": "mute",
+            "label": "Mute",
+            "tone": "neutral"
+          }
+        ],
+        "bulkBar": "none",
+        "fields": {
+          "description": "description",
+          "key": "id",
+          "status": "status",
+          "statusTone": "statusTone",
+          "testId": "testId",
+          "title": "title"
+        },
+        "height": 240,
+        "items": [
+          {
+            "description": "A longer summary verifies measured row navigation and stable identity.",
+            "id": "record-0",
+            "status": "Needs review",
+            "statusTone": "warning",
+            "title": "Record 1"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-1",
+            "statusTone": "neutral",
+            "title": "Record 2"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-2",
+            "statusTone": "neutral",
+            "title": "Record 3"
+          },
+          {
+            "description": "A longer summary verifies measured row navigation and stable identity.",
+            "id": "record-3",
+            "statusTone": "neutral",
+            "title": "Record 4"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-4",
+            "statusTone": "neutral",
+            "title": "Record 5"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-5",
+            "statusTone": "neutral",
+            "title": "Record 6"
+          },
+          {
+            "description": "A longer summary verifies measured row navigation and stable identity.",
+            "id": "record-6",
+            "statusTone": "neutral",
+            "title": "Record 7"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-7",
+            "statusTone": "neutral",
+            "title": "Record 8"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-8",
+            "statusTone": "neutral",
+            "title": "Record 9"
+          },
+          {
+            "description": "A longer summary verifies measured row navigation and stable identity.",
+            "id": "record-9",
+            "statusTone": "neutral",
+            "title": "Record 10"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-10",
+            "statusTone": "neutral",
+            "title": "Record 11"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-11",
+            "statusTone": "neutral",
+            "title": "Record 12"
+          },
+          {
+            "description": "A longer summary verifies measured row navigation and stable identity.",
+            "id": "record-12",
+            "statusTone": "neutral",
+            "title": "Record 13"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-13",
+            "statusTone": "neutral",
+            "title": "Record 14"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-14",
+            "statusTone": "neutral",
+            "title": "Record 15"
+          },
+          {
+            "description": "A longer summary verifies measured row navigation and stable identity.",
+            "id": "record-15",
+            "statusTone": "neutral",
+            "title": "Record 16"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-16",
+            "statusTone": "neutral",
+            "title": "Record 17"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-17",
+            "statusTone": "neutral",
+            "title": "Record 18"
+          },
+          {
+            "description": "A longer summary verifies measured row navigation and stable identity.",
+            "id": "record-18",
+            "statusTone": "neutral",
+            "title": "Record 19"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-19",
+            "statusTone": "neutral",
+            "title": "Record 20"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-20",
+            "statusTone": "neutral",
+            "title": "Record 21"
+          },
+          {
+            "description": "A longer summary verifies measured row navigation and stable identity.",
+            "id": "record-21",
+            "statusTone": "neutral",
+            "title": "Record 22"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-22",
+            "statusTone": "neutral",
+            "title": "Record 23"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-23",
+            "statusTone": "neutral",
+            "title": "Record 24"
+          },
+          {
+            "description": "A longer summary verifies measured row navigation and stable identity.",
+            "id": "record-24",
+            "statusTone": "neutral",
+            "title": "Record 25"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-25",
+            "statusTone": "neutral",
+            "title": "Record 26"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-26",
+            "statusTone": "neutral",
+            "title": "Record 27"
+          },
+          {
+            "description": "A longer summary verifies measured row navigation and stable identity.",
+            "id": "record-27",
+            "statusTone": "neutral",
+            "title": "Record 28"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-28",
+            "statusTone": "neutral",
+            "title": "Record 29"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-29",
+            "statusTone": "neutral",
+            "title": "Record 30"
+          },
+          {
+            "description": "A longer summary verifies measured row navigation and stable identity.",
+            "id": "record-30",
+            "statusTone": "neutral",
+            "title": "Record 31"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-31",
+            "statusTone": "neutral",
+            "title": "Record 32"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-32",
+            "statusTone": "neutral",
+            "title": "Record 33"
+          },
+          {
+            "description": "A longer summary verifies measured row navigation and stable identity.",
+            "id": "record-33",
+            "statusTone": "neutral",
+            "title": "Record 34"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-34",
+            "statusTone": "neutral",
+            "title": "Record 35"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-35",
+            "statusTone": "neutral",
+            "title": "Record 36"
+          },
+          {
+            "description": "A longer summary verifies measured row navigation and stable identity.",
+            "id": "record-36",
+            "statusTone": "neutral",
+            "title": "Record 37"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-37",
+            "statusTone": "neutral",
+            "title": "Record 38"
+          },
+          {
+            "description": "Short summary",
+            "id": "record-38",
+            "statusTone": "neutral",
+            "title": "Record 39"
+          },
+          {
+            "description": "A longer summary verifies measured row navigation and stable identity.",
+            "id": "record-39",
+            "statusTone": "neutral",
+            "title": "Record 40"
+          }
+        ],
+        "label": "Records",
+        "searchFields": [
+          "title",
+          "description"
+        ],
+        "virtualize": {
+          "overscan": 1
+        }
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Record 1"
+        },
+        {
+          "kind": "exists",
+          "selector": "[data-rcl-virtualized]"
+        }
+      ],
+      "id": "many",
+      "name": "Many virtualized items",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "bulkBar": "none",
+        "fields": {
+          "description": "description",
+          "key": "id",
+          "meta": "channel",
+          "status": "status",
+          "statusTone": "statusTone",
+          "testId": "testId",
+          "title": "title"
+        },
+        "items": [
+          {
+            "channel": "Quarterly migration review for the shared design system across every workspace, scenario and connected deployment target",
+            "description": "Quarterly migration review for the shared design system across every workspace, scenario and connected deployment target. Quarterly migration review for the shared design system across every workspace, scenario and connected deployment target",
+            "id": "long",
+            "status": "Needs review",
+            "statusTone": "warning",
+            "title": "Quarterly migration review for the shared design system across every workspace, scenario and connected deployment target"
+          }
+        ],
+        "label": "Quarterly migration review for the shared design system across every workspace, scenario and connected deployment target"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Quarterly migration review"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "section[aria-label]"
+        },
+        {
+          "kind": "text",
+          "value": "Needs review"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long row copy wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "bulkBar": "none",
+        "fields": {
+          "description": "description",
+          "key": "id",
+          "meta": "channel",
+          "status": "status",
+          "statusTone": "statusTone",
+          "testId": "testId",
+          "title": "title"
+        },
+        "items": [
+          {
+            "channel": "In-app · Release assistant",
+            "description": "Maya: Can you review the deployment results?",
+            "id": "support",
+            "statusTone": "neutral",
+            "title": "Support escalation"
+          },
+          {
+            "channel": "Slack · Operations assistant",
+            "description": "All services are healthy. The next check is scheduled.",
+            "id": "operations",
+            "statusTone": "neutral",
+            "title": "Operations handoff"
+          },
+          {
+            "channel": "Email · Support assistant",
+            "description": "An attachment is waiting for review.",
+            "id": "triage",
+            "statusTone": "neutral",
+            "title": "Incident triage"
+          }
+        ],
+        "label": "Conversations",
+        "loading": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "Loading…"
+        }
+      ],
+      "id": "loading",
+      "name": "Loading",
+      "role": "boundary",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "bulkBar": "none",
+        "fields": {
+          "description": "description",
+          "key": "id",
+          "meta": "channel",
+          "status": "status",
+          "statusTone": "statusTone",
+          "testId": "testId",
+          "title": "title"
+        },
+        "items": [
+          {
+            "channel": "In-app · Release assistant",
+            "description": "Maya: Can you review the deployment results?",
+            "id": "support",
+            "status": "Needs review",
+            "statusTone": "warning",
+            "testId": "row-support",
+            "title": "Support escalation"
+          },
+          {
+            "channel": "Slack · Operations assistant",
+            "description": "All services are healthy. The next check is scheduled.",
+            "id": "operations",
+            "status": "Up to date",
+            "statusTone": "success",
+            "title": "Operations handoff"
+          },
+          {
+            "channel": "Email · Support assistant",
+            "description": "An attachment is waiting for review.",
+            "id": "triage",
+            "status": "Awaiting attachment",
+            "statusTone": "info",
+            "title": "Incident triage"
+          }
+        ],
+        "label": "Conversations",
+        "structure": "hosted"
+      },
+      "axis": "structure",
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "structure": [
+          "hosted"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-collection-container]:not([role]) [data-rcl-collection-key]:not([role])",
+          "value": "3"
+        }
+      ],
+      "id": "structure-hosted",
+      "inert": {
+        "reason": "hosted only drops the list roles from the container and rows, which are not painted, so the drawing matches the default.",
+        "sameAs": "default"
+      },
+      "name": "Rows inside a host list",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "appearance": "rows",
+        "bulkBar": "none",
+        "currentKey": "operations",
+        "fields": {
+          "description": "description",
+          "key": "id",
+          "meta": "channel",
+          "status": "status",
+          "statusTone": "statusTone",
+          "testId": "testId",
+          "title": "title"
+        },
+        "items": [
+          {
+            "channel": "In-app · Release assistant",
+            "description": "Maya: Can you review the deployment results?",
+            "id": "support",
+            "statusTone": "neutral",
+            "title": "Support escalation"
+          },
+          {
+            "channel": "Slack · Operations assistant",
+            "description": "All services are healthy. The next check is scheduled.",
+            "id": "operations",
+            "statusTone": "neutral",
+            "title": "Operations handoff"
+          },
+          {
+            "channel": "Email · Support assistant",
+            "description": "An attachment is waiting for review.",
+            "id": "triage",
+            "statusTone": "neutral",
+            "title": "Incident triage"
+          }
+        ],
+        "label": "Conversations",
+        "structure": "list"
+      },
+      "axis": "structure",
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "appearance": [
+          "rows"
+        ],
+        "structure": [
+          "list"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-collection-container][role='list'] [data-rcl-collection-key][role='listitem']",
+          "value": "3"
+        }
+      ],
+      "id": "structure-list",
+      "name": "Rows in a plain list",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "bulkBar": "none",
+        "error": "Unable to load conversations.",
+        "fields": {
+          "description": "description",
+          "key": "id",
+          "meta": "channel",
+          "status": "status",
+          "statusTone": "statusTone",
+          "testId": "testId",
+          "title": "title"
+        },
+        "items": [
+          {
+            "channel": "In-app · Release assistant",
+            "description": "Maya: Can you review the deployment results?",
+            "id": "support",
+            "statusTone": "neutral",
+            "title": "Support escalation"
+          },
+          {
+            "channel": "Slack · Operations assistant",
+            "description": "All services are healthy. The next check is scheduled.",
+            "id": "operations",
+            "statusTone": "neutral",
+            "title": "Operations handoff"
+          },
+          {
+            "channel": "Email · Support assistant",
+            "description": "An attachment is waiting for review.",
+            "id": "triage",
+            "statusTone": "neutral",
+            "title": "Incident triage"
+          }
+        ],
+        "label": "Conversations"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Unable to load conversations."
+        },
+        {
+          "kind": "role",
+          "name": "Retry",
+          "role": "button"
+        }
+      ],
+      "id": "error",
+      "name": "Load error",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "appearance": "cards",
+        "bulkBar": "none",
+        "currentKey": "operations",
+        "fields": {
+          "description": "description",
+          "key": "id",
+          "meta": "channel",
+          "status": "status",
+          "statusTone": "statusTone",
+          "testId": "testId",
+          "title": "title"
+        },
+        "items": [
+          {
+            "channel": "In-app · Release assistant",
+            "description": "Maya: Can you review the deployment results?",
+            "id": "support",
+            "statusTone": "neutral",
+            "title": "Support escalation"
+          },
+          {
+            "channel": "Slack · Operations assistant",
+            "description": "All services are healthy. The next check is scheduled.",
+            "id": "operations",
+            "statusTone": "neutral",
+            "title": "Operations handoff"
+          },
+          {
+            "channel": "Email · Support assistant",
+            "description": "An attachment is waiting for review.",
+            "id": "triage",
+            "statusTone": "neutral",
+            "title": "Incident triage"
+          }
+        ],
+        "label": "Conversations",
+        "structure": "list"
+      },
+      "axis": "appearance",
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "appearance": [
+          "cards"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-collection-appearance='cards'] [data-rcl-collection-key]",
+          "value": "3"
+        }
+      ],
+      "id": "appearance-cards",
+      "name": "Card appearance",
+      "role": "axis"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "BoundedQueue",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-collection-key='0'][aria-current='true'] [data-rcl-collection-meta]",
+          "value": "1"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-collection-key='0'] [data-rcl-collection-description]",
+          "maxHeight": 78
+        },
+        {
+          "kind": "count",
+          "selector": "article[aria-label='Conversation 1'] p",
+          "value": "1"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-virtual-list-viewport]",
+          "minHeight": 180,
+          "maxHeight": 360
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-collection-key='499']",
+          "value": "0"
+        }
+      ],
+      "id": "bounded-queue",
+      "name": "500 conversations in a constrained pane",
+      "role": "boundary"
+    },
+    {
+      "id": "grouped",
+      "name": "Grouped by project",
+      "role": "boundary",
+      "args": {
+        "label": "Sessions",
+        "appearance": "rows",
+        "groupBy": "project",
+        "items": [
+          {
+            "id": "archive",
+            "title": "Review saved replies",
+            "project": "Web Console"
+          },
+          {
+            "id": "queue",
+            "title": "Check decision delivery",
+            "project": "Notification Hub"
+          },
+          {
+            "id": "reader",
+            "title": "Restore the reading position",
+            "project": "Web Console"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-collection-group]",
+          "value": "2"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-collection-key]",
+          "value": "3"
+        }
+      ]
+    },
+    {
+      "id": "description-preview",
+      "name": "Three-line summary",
+      "role": "axis",
+      "axis": "descriptionDisplay",
+      "covers": {
+        "descriptionDisplay": [
+          "preview"
+        ]
+      },
+      "args": {
+        "appearance": "rows",
+        "descriptionDisplay": "preview",
+        "label": "Session history",
+        "items": [
+          {
+            "id": "recovery",
+            "title": "Review the desktop installer",
+            "description": "The Windows installer now signs the update manifest. I checked the signature on a clean machine and restored the saved conversation after restarting the app. The Linux build is still running. Once it finishes, review the download links and the list of supported architectures before sending the release announcement."
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-collection-description-display='preview'] [data-rcl-collection-description]",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "id": "description-full",
+      "name": "Full conversation summary",
+      "role": "axis",
+      "axis": "descriptionDisplay",
+      "covers": {
+        "descriptionDisplay": [
+          "full"
+        ]
+      },
+      "args": {
+        "appearance": "rows",
+        "descriptionDisplay": "full",
+        "label": "Session history",
+        "items": [
+          {
+            "id": "recovery",
+            "title": "Review the desktop installer",
+            "description": "The Windows installer now signs the update manifest. I checked the signature on a clean machine and restored the saved conversation after restarting the app. The Linux build is still running. Once it finishes, review the download links and the list of supported architectures before sending the release announcement."
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-collection-description-display='full'] [data-rcl-collection-description]",
+          "value": "1"
+        }
+      ]
+    }
+  ],
+  "title": "CollectionList"
+}

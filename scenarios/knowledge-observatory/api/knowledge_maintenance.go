@@ -83,37 +83,6 @@ type collectionMaintenanceResponse struct {
 	TookMS               int64  `json:"took_ms"`
 }
 
-type deleteDocumentRequest struct {
-	Namespace  string `json:"namespace"`
-	Collection string `json:"collection,omitempty"`
-	DocumentID string `json:"document_id,omitempty"`
-	ExternalID string `json:"external_id,omitempty"`
-	DryRun     bool   `json:"dry_run,omitempty"`
-}
-
-type deleteDocumentResponse struct {
-	Collection           string `json:"collection"`
-	Namespace            string `json:"namespace"`
-	DocumentID           string `json:"document_id"`
-	ExternalID           string `json:"external_id,omitempty"`
-	DryRun               bool   `json:"dry_run"`
-	CandidateDeleteCount int    `json:"candidate_delete_count"`
-	DeletedCount         int    `json:"deleted_count"`
-	TookMS               int64  `json:"took_ms"`
-}
-
-type ingestHealthResponse struct {
-	RunnerIntervalMS   int64  `json:"runner_interval_ms"`
-	PendingJobs        int    `json:"pending_jobs"`
-	RunningJobs        int    `json:"running_jobs"`
-	FailedJobs         int    `json:"failed_jobs"`
-	SuccessfulJobs     int    `json:"successful_jobs"`
-	FailuresLast24H    int    `json:"failures_last_24h"`
-	OldestPendingAgeMS *int64 `json:"oldest_pending_age_ms,omitempty"`
-	Status             string `json:"status"`
-	Timestamp          string `json:"timestamp"`
-}
-
 type qdrantScrollRequest struct {
 	Limit       int         `json:"limit"`
 	WithPayload bool        `json:"with_payload"`
@@ -123,14 +92,21 @@ type qdrantScrollRequest struct {
 }
 
 type qdrantScrollResponse struct {
-	Result struct {
-		Points []struct {
-			ID      interface{}            `json:"id"`
-			Vector  []float64              `json:"vector"`
-			Payload map[string]interface{} `json:"payload"`
-		} `json:"points"`
-		NextPageOffset interface{} `json:"next_page_offset"`
-	} `json:"result"`
+	Result *qdrantScrollResult `json:"result"`
+}
+
+type qdrantScrollResult struct {
+	// A pointer distinguishes an explicit empty page from a missing/null
+	// points field. Qdrant's result envelope must include points even when the
+	// collection is empty.
+	Points         *[]qdrantScrollPoint `json:"points"`
+	NextPageOffset interface{}          `json:"next_page_offset"`
+}
+
+type qdrantScrollPoint struct {
+	ID      interface{}            `json:"id"`
+	Vector  []float64              `json:"vector"`
+	Payload map[string]interface{} `json:"payload"`
 }
 
 type qdrantPoint struct {
@@ -178,9 +154,13 @@ func (s *Server) handleCollectionDiagnostics(w http.ResponseWriter, r *http.Requ
 	}
 
 	start := time.Now()
-	points, err := s.scrollCollectionPoints(r.Context(), collection, limit, true, nil)
+	points, truncated, err := s.scrollCollectionPoints(r.Context(), collection, limit, true, nil)
 	if err != nil {
 		s.respondError(w, http.StatusInternalServerError, "failed to inspect collection points")
+		return
+	}
+	if mode == "full" && truncated {
+		s.respondError(w, http.StatusServiceUnavailable, "collection diagnostics exceed the complete-read limit")
 		return
 	}
 
@@ -220,9 +200,13 @@ func (s *Server) handlePruneStaleChunks(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	points, err := s.scrollCollectionPoints(r.Context(), collection, 100000, false, nil)
+	points, truncated, err := s.scrollCollectionPoints(r.Context(), collection, maxCollectionRecordPoints, false, nil)
 	if err != nil {
 		s.respondError(w, http.StatusInternalServerError, "failed to inspect collection points")
+		return
+	}
+	if truncated {
+		s.respondError(w, http.StatusServiceUnavailable, "collection maintenance exceeds the complete-read limit")
 		return
 	}
 	candidateIDs := staleChunkDeleteCandidates(points)
@@ -266,9 +250,13 @@ func (s *Server) handleDedupeContent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	points, err := s.scrollCollectionPoints(r.Context(), collection, 100000, false, nil)
+	points, truncated, err := s.scrollCollectionPoints(r.Context(), collection, maxCollectionRecordPoints, false, nil)
 	if err != nil {
 		s.respondError(w, http.StatusInternalServerError, "failed to inspect collection points")
+		return
+	}
+	if truncated {
+		s.respondError(w, http.StatusServiceUnavailable, "collection maintenance exceeds the complete-read limit")
 		return
 	}
 	candidateIDs := duplicateContentDeleteCandidates(points)
@@ -296,164 +284,6 @@ func (s *Server) handleDedupeContent(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(resp)
-}
-
-func (s *Server) handleDeleteDocument(w http.ResponseWriter, r *http.Request) {
-	start := time.Now()
-	var req deleteDocumentRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		s.respondError(w, http.StatusBadRequest, "invalid request body")
-		return
-	}
-
-	req.Namespace = strings.TrimSpace(req.Namespace)
-	req.Collection = normalizeKnowledgeCollection(req.Collection)
-	req.DocumentID = strings.TrimSpace(req.DocumentID)
-	req.ExternalID = strings.TrimSpace(req.ExternalID)
-
-	if req.Namespace == "" {
-		s.respondError(w, http.StatusBadRequest, "namespace is required")
-		return
-	}
-	if req.DocumentID == "" && req.ExternalID == "" {
-		s.respondError(w, http.StatusBadRequest, "document_id or external_id is required")
-		return
-	}
-
-	if req.DocumentID == "" && req.ExternalID != "" && s.metadata != nil {
-		mapping, ok, err := s.metadata.LookupExternalIDMapping(r.Context(), req.Namespace, req.ExternalID, "document")
-		if err != nil {
-			s.respondError(w, http.StatusInternalServerError, "failed to resolve external_id")
-			return
-		}
-		if ok && strings.TrimSpace(mapping.DocumentID) != "" {
-			req.DocumentID = strings.TrimSpace(mapping.DocumentID)
-		}
-	}
-	if req.DocumentID == "" {
-		s.respondError(w, http.StatusNotFound, "document mapping not found for external_id")
-		return
-	}
-
-	filter := map[string]interface{}{
-		"must": []map[string]interface{}{
-			{"key": "namespace", "match": map[string]interface{}{"value": req.Namespace}},
-			{"key": "document_id", "match": map[string]interface{}{"value": req.DocumentID}},
-		},
-	}
-	points, err := s.scrollCollectionPoints(r.Context(), req.Collection, 100000, false, filter)
-	if err != nil {
-		s.respondError(w, http.StatusInternalServerError, "failed to inspect document points")
-		return
-	}
-	ids := make([]string, 0, len(points))
-	for _, point := range points {
-		ids = append(ids, point.ID)
-	}
-
-	deleted := 0
-	if !req.DryRun && len(ids) > 0 {
-		if err := s.deletePointsByIDBatch(r.Context(), req.Collection, ids); err != nil {
-			s.respondError(w, http.StatusInternalServerError, "failed to delete document points")
-			return
-		}
-		deleted = len(ids)
-	}
-
-	resp := deleteDocumentResponse{
-		Collection:           req.Collection,
-		Namespace:            req.Namespace,
-		DocumentID:           req.DocumentID,
-		ExternalID:           req.ExternalID,
-		DryRun:               req.DryRun,
-		CandidateDeleteCount: len(ids),
-		DeletedCount:         deleted,
-		TookMS:               time.Since(start).Milliseconds(),
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(resp)
-}
-
-func (s *Server) handleIngestHealth(w http.ResponseWriter, r *http.Request) {
-	response := ingestHealthResponse{
-		RunnerIntervalMS: ingestRunnerIntervalMS(s),
-		Status:           "healthy",
-		Timestamp:        time.Now().UTC().Format(time.RFC3339),
-	}
-
-	if s == nil || s.db == nil {
-		response.Status = "unknown"
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
-		return
-	}
-
-	rows, err := s.db.QueryContext(r.Context(), `
-SELECT status, COUNT(*)
-FROM knowledge_observatory.ingest_jobs
-GROUP BY status
-`)
-	if err != nil {
-		s.respondError(w, http.StatusInternalServerError, "failed to query ingest jobs")
-		return
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var status string
-		var count int
-		if err := rows.Scan(&status, &count); err != nil {
-			s.respondError(w, http.StatusInternalServerError, "failed to parse ingest jobs")
-			return
-		}
-		switch strings.TrimSpace(status) {
-		case "pending":
-			response.PendingJobs = count
-		case "running":
-			response.RunningJobs = count
-		case "failure":
-			response.FailedJobs = count
-		case "success":
-			response.SuccessfulJobs = count
-		}
-	}
-
-	_ = s.db.QueryRowContext(r.Context(), `
-SELECT COUNT(*)
-FROM knowledge_observatory.ingest_jobs
-WHERE status = 'failure' AND finished_at >= NOW() - INTERVAL '24 hours'
-`).Scan(&response.FailuresLast24H)
-
-	var oldestPendingAgeMS *int64
-	var pendingCreatedAt *time.Time
-	if err := s.db.QueryRowContext(r.Context(), `
-SELECT MIN(created_at)
-FROM knowledge_observatory.ingest_jobs
-WHERE status = 'pending'
-`).Scan(&pendingCreatedAt); err == nil && pendingCreatedAt != nil {
-		age := time.Since(pendingCreatedAt.UTC()).Milliseconds()
-		oldestPendingAgeMS = &age
-	}
-	response.OldestPendingAgeMS = oldestPendingAgeMS
-
-	if response.PendingJobs > 25 || response.FailuresLast24H > 10 {
-		response.Status = "degraded"
-	} else if response.PendingJobs > 0 || response.FailuresLast24H > 0 {
-		response.Status = "warning"
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(response)
-}
-
-func ingestRunnerIntervalMS(s *Server) int64 {
-	if s == nil || s.ingestJobRunner == nil {
-		return 500
-	}
-	if s.ingestJobRunner.Interval <= 0 {
-		return 500
-	}
-	return s.ingestJobRunner.Interval.Milliseconds()
 }
 
 func parsePositiveIntQuery(r *http.Request, key string) (int, error) {
@@ -671,7 +501,7 @@ func duplicateContentDeleteCandidates(points []qdrantPoint) []string {
 	return candidates
 }
 
-func (s *Server) scrollCollectionPoints(ctx context.Context, collection string, maxPoints int, withVectors bool, filter interface{}) ([]qdrantPoint, error) {
+func (s *Server) scrollCollectionPoints(ctx context.Context, collection string, maxPoints int, withVectors bool, filter interface{}) ([]qdrantPoint, bool, error) {
 	if maxPoints <= 0 {
 		maxPoints = 500
 	}
@@ -681,7 +511,7 @@ func (s *Server) scrollCollectionPoints(ctx context.Context, collection string, 
 
 	baseURL, err := url.Parse(strings.TrimRight(s.qdrantURL(), "/"))
 	if err != nil {
-		return nil, fmt.Errorf("invalid qdrant url: %w", err)
+		return nil, false, fmt.Errorf("invalid qdrant url: %w", err)
 	}
 	baseURL.Path = fmt.Sprintf("%s/collections/%s/points/scroll", strings.TrimRight(baseURL.Path, "/"), collection)
 
@@ -702,33 +532,42 @@ func (s *Server) scrollCollectionPoints(ctx context.Context, collection string, 
 		}
 		body, err := json.Marshal(reqBody)
 		if err != nil {
-			return nil, fmt.Errorf("failed to marshal scroll request: %w", err)
+			return nil, false, fmt.Errorf("failed to marshal scroll request: %w", err)
 		}
 
 		req, err := http.NewRequestWithContext(ctx, "POST", baseURL.String(), bytes.NewReader(body))
 		if err != nil {
-			return nil, fmt.Errorf("failed to create scroll request: %w", err)
+			return nil, false, fmt.Errorf("failed to create scroll request: %w", err)
 		}
 		req.Header.Set("Content-Type", "application/json")
 
 		resp, err := s.qdrantDo(req)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("qdrant scroll returned status %d", resp.StatusCode)
+			return nil, false, fmt.Errorf("qdrant scroll returned status %d", resp.StatusCode)
 		}
 
 		var decoded qdrantScrollResponse
 		if err := json.NewDecoder(resp.Body).Decode(&decoded); err != nil {
-			return nil, fmt.Errorf("failed to decode scroll response: %w", err)
+			return nil, false, fmt.Errorf("failed to decode scroll response: %w", err)
+		}
+		if decoded.Result == nil {
+			return nil, false, fmt.Errorf("qdrant scroll response is missing result")
+		}
+		if decoded.Result.Points == nil {
+			return nil, false, fmt.Errorf("qdrant scroll response is missing result.points")
 		}
 
-		if len(decoded.Result.Points) == 0 {
-			break
+		if len(*decoded.Result.Points) == 0 {
+			if decoded.Result.NextPageOffset != nil {
+				return nil, false, fmt.Errorf("qdrant scroll returned an empty page with a continuation offset")
+			}
+			return points, false, nil
 		}
-		for _, point := range decoded.Result.Points {
+		for _, point := range *decoded.Result.Points {
 			points = append(points, qdrantPoint{
 				ID:      stringifyPointID(point.ID),
 				Vector:  point.Vector,
@@ -739,13 +578,16 @@ func (s *Server) scrollCollectionPoints(ctx context.Context, collection string, 
 			}
 		}
 
-		if decoded.Result.NextPageOffset == nil || len(points) >= maxPoints {
-			break
+		if len(points) >= maxPoints {
+			return points, decoded.Result.NextPageOffset != nil, nil
+		}
+		if decoded.Result.NextPageOffset == nil {
+			return points, false, nil
 		}
 		offset = decoded.Result.NextPageOffset
 	}
 
-	return points, nil
+	return points, false, nil
 }
 
 func (s *Server) deletePointsByIDBatch(ctx context.Context, collection string, ids []string) error {
@@ -791,52 +633,8 @@ func (s *Server) deletePointsByIDBatch(ctx context.Context, collection string, i
 	return nil
 }
 
-func (s *Server) pruneDocumentExtraChunks(ctx context.Context, collection, namespace, documentID string, keepIDs []string) (int, error) {
-	namespace = strings.TrimSpace(namespace)
-	documentID = strings.TrimSpace(documentID)
-	collection = normalizeKnowledgeCollection(collection)
-	if namespace == "" || documentID == "" {
-		return 0, nil
-	}
-
-	filter := map[string]interface{}{
-		"must": []map[string]interface{}{
-			{"key": "namespace", "match": map[string]interface{}{"value": namespace}},
-			{"key": "document_id", "match": map[string]interface{}{"value": documentID}},
-		},
-	}
-	points, err := s.scrollCollectionPoints(ctx, collection, 100000, false, filter)
-	if err != nil {
-		return 0, err
-	}
-
-	keep := make(map[string]struct{}, len(keepIDs))
-	for _, id := range keepIDs {
-		id = strings.TrimSpace(id)
-		if id == "" {
-			continue
-		}
-		keep[id] = struct{}{}
-	}
-
-	deletes := make([]string, 0, 16)
-	for _, point := range points {
-		if _, ok := keep[point.ID]; ok {
-			continue
-		}
-		deletes = append(deletes, point.ID)
-	}
-	if len(deletes) == 0 {
-		return 0, nil
-	}
-	if err := s.deletePointsByIDBatch(ctx, collection, deletes); err != nil {
-		return 0, err
-	}
-	return len(deletes), nil
-}
-
 func (s *Server) queryCollectionIngestHistory(ctx context.Context, collection string) (*collectionIngestHistoryHealth, error) {
-	if s == nil || s.db == nil {
+	if s == nil || s.stores == nil {
 		return nil, nil
 	}
 	collection = strings.TrimSpace(collection)
@@ -844,46 +642,22 @@ func (s *Server) queryCollectionIngestHistory(ctx context.Context, collection st
 		return nil, nil
 	}
 
-	row := &collectionIngestHistoryHealth{}
-	var lastFailure sqlNullTime
-	err := s.db.QueryRowContext(ctx, `
-SELECT
-	COUNT(*)::int,
-	COUNT(*) FILTER (WHERE status = 'success')::int,
-	COUNT(*) FILTER (WHERE status = 'failure')::int,
-	COUNT(*) FILTER (WHERE status = 'failure' AND created_at >= NOW() - INTERVAL '24 hours')::int,
-	MAX(created_at) FILTER (WHERE status = 'failure')
-FROM knowledge_observatory.ingest_history
-WHERE collection_name = $1
-`, collection).Scan(&row.TotalAttempts, &row.SuccessCount, &row.FailureCount, &row.FailureCountLast24H, &lastFailure)
+	health, err := s.stores.Ingest.HealthForCollection(ctx, collection)
 	if err != nil {
 		return nil, err
 	}
+
+	row := &collectionIngestHistoryHealth{
+		TotalAttempts:       health.TotalAttempts,
+		SuccessCount:        health.SuccessCount,
+		FailureCount:        health.FailureCount,
+		FailureCountLast24H: health.FailureCountLast24H,
+	}
 	row.FailureRate = ratio(row.FailureCount, row.TotalAttempts)
-	if lastFailure.Valid {
-		row.LastFailureAt = lastFailure.Time.UTC().Format(time.RFC3339)
+	if health.LastFailureAt != nil {
+		row.LastFailureAt = health.LastFailureAt.Format(time.RFC3339)
 	}
 	return row, nil
-}
-
-type sqlNullTime struct {
-	Time  time.Time
-	Valid bool
-}
-
-func (n *sqlNullTime) Scan(value interface{}) error {
-	if value == nil {
-		n.Valid = false
-		return nil
-	}
-	switch t := value.(type) {
-	case time.Time:
-		n.Time = t
-		n.Valid = true
-		return nil
-	default:
-		return fmt.Errorf("unsupported time scan type %T", value)
-	}
 }
 
 func payloadString(payload map[string]interface{}, key string) string {

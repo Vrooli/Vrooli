@@ -18,8 +18,7 @@ func TestCreateChat(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"name": "Test Chat", "model": "claude-3-5-sonnet-20241022"}`))
 	req := httptest.NewRequest("POST", "/api/v1/chats", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusCreated {
 		t.Errorf("Expected status 201, got %d: %s", w.Code, w.Body.String())
@@ -41,14 +40,19 @@ func TestCreateChat(t *testing.T) {
 
 // [REQ:BUBBLE-001] Test create chat with default values
 func TestCreateChatWithDefaults(t *testing.T) {
+	// With no per-request model, the default is resolved from the OpenRouter
+	// policy role. There is no hard-coded code default; an explicit operator
+	// override (DEFAULT_AI_MODEL) is honored verbatim and keeps this test
+	// hermetic (no resource-openrouter binary required).
+	t.Setenv("DEFAULT_AI_MODEL", "vendor/test-default-model")
+
 	ts := setupTestServer(t)
 	defer ts.cleanup(t)
 
 	body := bytes.NewBuffer([]byte(`{}`))
 	req := httptest.NewRequest("POST", "/api/v1/chats", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusCreated {
 		t.Errorf("Expected status 201, got %d: %s", w.Code, w.Body.String())
@@ -63,8 +67,8 @@ func TestCreateChatWithDefaults(t *testing.T) {
 		t.Errorf("Expected default name 'New Chat', got %s", chat.Name)
 	}
 
-	if chat.Model != "anthropic/claude-3.5-sonnet" {
-		t.Errorf("Expected default model 'anthropic/claude-3.5-sonnet', got %s", chat.Model)
+	if chat.Model != "vendor/test-default-model" {
+		t.Errorf("Expected resolved default model 'vendor/test-default-model', got %s", chat.Model)
 	}
 
 	if chat.ViewMode != "bubble" {
@@ -80,8 +84,7 @@ func TestCreateChatWithCompactView(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"name": "Compact Chat", "view_mode": "compact"}`))
 	req := httptest.NewRequest("POST", "/api/v1/chats", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusCreated {
 		t.Errorf("Expected status 201, got %d: %s", w.Code, w.Body.String())
@@ -105,8 +108,7 @@ func TestCreateChatWithInvalidViewMode(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"name": "Invalid Chat", "view_mode": "invalid"}`))
 	req := httptest.NewRequest("POST", "/api/v1/chats", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("Expected status 400, got %d", w.Code)
@@ -124,8 +126,7 @@ func TestUpdateChat(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"name": "Updated Name"}`))
 	req := httptest.NewRequest("PATCH", "/api/v1/chats/"+chat.ID, body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d: %s", w.Code, w.Body.String())
@@ -156,8 +157,7 @@ func TestUpdateChatModel(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"model": "anthropic/claude-3.5-sonnet"}`))
 	req := httptest.NewRequest("PATCH", "/api/v1/chats/"+chat.ID, body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d: %s", w.Code, w.Body.String())
@@ -183,8 +183,7 @@ func TestUpdateChatNoFields(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{}`))
 	req := httptest.NewRequest("PATCH", "/api/v1/chats/"+chat.ID, body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("Expected status 400, got %d", w.Code)
@@ -199,8 +198,7 @@ func TestUpdateNonexistentChat(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"name": "Test"}`))
 	req := httptest.NewRequest("PATCH", "/api/v1/chats/00000000-0000-0000-0000-000000000000", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("Expected status 404, got %d", w.Code)
@@ -215,8 +213,7 @@ func TestUpdateChatInvalidID(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"name": "Test"}`))
 	req := httptest.NewRequest("PATCH", "/api/v1/chats/invalid-id", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("Expected status 400, got %d", w.Code)
@@ -231,8 +228,7 @@ func TestGetChat(t *testing.T) {
 	chat := createTestChat(t, ts)
 
 	req := httptest.NewRequest("GET", "/api/v1/chats/"+chat.ID, nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d", w.Code)
@@ -257,8 +253,7 @@ func TestGetNonexistentChat(t *testing.T) {
 	defer ts.cleanup(t)
 
 	req := httptest.NewRequest("GET", "/api/v1/chats/00000000-0000-0000-0000-000000000000", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("Expected status 404, got %d", w.Code)

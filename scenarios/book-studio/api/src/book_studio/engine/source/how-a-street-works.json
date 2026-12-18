@@ -1,0 +1,514 @@
+{
+  "schema_version": 1,
+  "template_id": "illustrated-nonfiction",
+  "title": "How a Street Works",
+  "subtitle": "An illustrated field guide to the ordinary road",
+  "reader_promise": "A clear, illustrated look at the systems hidden in a street: movement, water, trees, shade, edges and time.",
+  "language": "en",
+  "design": {
+    "paper": "#FBF8F1",
+    "accent": "#B24A2C"
+  },
+  "copyright": "First edition, 2026. Published by Matt Halloran.",
+  "front_matter": [
+    {
+      "title": "How to read this book",
+      "text": "Each spread takes one part of an ordinary street and looks at how it works. The illustrations show a street as a set of connected systems; the diagrams are separate schematic figures with live labels and notes printed beside them. This is an introduction to looking closely, not a design manual or a substitute for local engineering standards."
+    },
+    {
+      "title": "A note on scale and local rules",
+      "text": "Street widths, slopes, soils, rainfall and drainage requirements vary widely between places. The diagrams here are simplified to make the relationships clear. Always check current local guidance and site conditions before changing a street, footway or planting bed."
+    }
+  ],
+  "back_matter": [
+    {
+      "title": "A ten-minute street walk",
+      "text": "Choose a block you use often. Walk one side slowly and look down. Note where the footway slopes, where water would collect, where a tree pit is open or sealed, and where you would rest in shade. Then walk the other side and compare what you notice. One clear observation is enough."
+    },
+    {
+      "title": "Further reading and sources",
+      "text": "General background consulted for this introduction:\nUrban Street Design Guide, National Association of City Transportation Officials (nacto.org)\nGlobal Street Design Guide, Global Designing Cities Initiative (globaldesigningcities.org)\nUrban and Community Forestry pages, United States Department of Agriculture Forest Service (fs.usda.gov)\nGreen infrastructure and stormwater pages, United States Environmental Protection Agency (epa.gov)\nAccessed 2026-12-16. No text or images from these sources are reproduced; the wording, diagrams and illustrations are original to this edition."
+    },
+    {
+      "title": "About this edition, text and illustrations",
+      "text": "This illustrated field guide was written and designed for this edition. The four interior plates were generated locally with image-tools (flux-2-klein-4b) from an isometric explainer direction and print-prepped to 300 dpi. The cross-section and rain-path diagrams are original programmatic SVG with live text and printed notes; no model-generated lettering appears in any plate. © 2026 Matt Halloran."
+    }
+  ],
+  "provenance": {
+    "content_origin": "Generated illustrated-nonfiction proof v0.1.0: original 8-spread field guide to ordinary street systems, with original explanatory copy, programmatic live-type SVG diagrams and four local image-tools isometric plates; authored by Matt Halloran; template plan and composition checks from packages/book-interiors.",
+    "generated_with_ai": true,
+    "external_assets": [],
+    "generation_runs": [
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "isometric-explainer-illustration",
+        "seed": 202612611,
+        "prompt_sha256": "5f6d122a733eff5c3749cb48ea696c9835314403589c1ed68699ad59c7640671",
+        "output_asset": "assets/illustrations/street-guide/scene-1.jpg",
+        "output_sha256": "643e7f7e160b79e81eff3eea70007c7aa7c2168006b1c6ae9b41f97ff18e0e4d",
+        "dimensions_px": [
+          5100,
+          3300
+        ],
+        "dpi": 300,
+        "note": "Generated locally with image-tools for How a Street Works; upscaled with Real-ESRGAN (4x) and print-prepped to 300 dpi."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "isometric-explainer-illustration",
+        "seed": 202612612,
+        "prompt_sha256": "0b974f93cff369fedf4f97036dd2feabce65d8222ab650ca46c3adfbe650902c",
+        "output_asset": "assets/illustrations/street-guide/scene-2.jpg",
+        "output_sha256": "b1afb8469cb71e923199c835b53d1dcbc41d29b46f3e75e3ca38bb60a315f04b",
+        "dimensions_px": [
+          2700,
+          3450
+        ],
+        "dpi": 300,
+        "note": "Generated locally with image-tools for How a Street Works; upscaled with Real-ESRGAN (4x) and print-prepped to 300 dpi."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "isometric-explainer-illustration",
+        "seed": 202612613,
+        "prompt_sha256": "6c0c43428f11fa8d4b7fb120c747d009e6fd255a85fb33418778b8a51ca5fd0b",
+        "output_asset": "assets/illustrations/street-guide/scene-3.jpg",
+        "output_sha256": "5048b9ff34e895b6a00952025beffb705512adcdb889cf619e8a81dca7106f61",
+        "dimensions_px": [
+          2700,
+          3450
+        ],
+        "dpi": 300,
+        "note": "Generated locally with image-tools for How a Street Works; upscaled with Real-ESRGAN (4x) and print-prepped to 300 dpi."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "isometric-explainer-illustration",
+        "seed": 202612614,
+        "prompt_sha256": "a38a8d7b0c3b54ce158ba03b9a9e312aeaca94f8660cbf98869d7cb374cdc670",
+        "output_asset": "assets/illustrations/street-guide/scene-4.jpg",
+        "output_sha256": "fc948e63d8555d54f7b07294eeb96f4fafb33999e220ef5b9c42b41331063a24",
+        "dimensions_px": [
+          2205,
+          990
+        ],
+        "dpi": 300,
+        "note": "Generated locally with image-tools for How a Street Works; upscaled with Real-ESRGAN (2x) and print-prepped to 300 dpi."
+      }
+    ]
+  },
+  "spreads": [
+    {
+      "id": "street-01",
+      "page_type": "landmark",
+      "zone_choice": "bottom-left",
+      "art_reference": {
+        "asset_id": "sart1",
+        "path": "assets/illustrations/street-guide/scene-1.jpg",
+        "sha256": "643e7f7e160b79e81eff3eea70007c7aa7c2168006b1c6ae9b41f97ff18e0e4d",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style isometric-explainer-illustration; upscaled 4x with Real-ESRGAN and print-prepped to 5100x3300 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "An isometric cutaway of a residential street corner with pavement, kerb, rain garden, street tree, crossing, small shopfront and two houses.",
+        "prompt": "Clean isometric explainer illustration for a page about an isometric cutaway of a residential street corner: pavement, kerb, rain garden, street tree with roots, pedestrian crossing, a small shopfront and two houses, warm daylight, clean diagrammatic clarity. One coherent three-dimensional cutaway or system diagram in tidy isometric projection, restrained editorial palette, soft consistent shadows, clearly separated components and generous plain background. paper white, deep teal and rust accents a compact isometric vignette of the process happening in place clean matte vector surfaces with subtle grain No labels, arrows, letters, numbers, captions, logos or text-like markings. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612611,
+        "source_style_id": "isometric-explainer-illustration",
+        "source_style_name": "Isometric Explainer Illustration",
+        "dimensions_px": [
+          5100,
+          3300
+        ],
+        "print_box_in": {
+          "width": 17.0,
+          "height": 11.0
+        }
+      },
+      "copy": "A street is a small machine for moving people, water, air and shade."
+    },
+    {
+      "id": "street-02",
+      "page_type": "modular",
+      "pages": {
+        "left": {
+          "heading": "Five systems under one surface",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "A street looks like a single flat thing. Under the surface it is a stack of separate systems that share the same narrow space: people on foot, people on wheels, water, roots, pipes, wires and the ground itself."
+            },
+            {
+              "kind": "bullets",
+              "title": "What a cross-section shows",
+              "items": [
+                "Footway: the walking surface, kept clear of roots, bins and signs.",
+                "Kerb: the edge that separates walkers from traffic and guides water.",
+                "Tree pit: soil, drainage and root space designed together.",
+                "Rain garden: a shallow planted bed that slows and filters runoff.",
+                "Carriageway: the moving lane, built with a slight crown to shed water."
+              ]
+            },
+            {
+              "kind": "box",
+              "tone": "note",
+              "title": "A street is not a pipe",
+              "text": "The same strip of land must carry movement, shade, water and access. Good design makes those jobs visible instead of hiding them under one another."
+            }
+          ]
+        },
+        "right": {
+          "heading": "Read the edge first",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Stand at the edge of any street and look down. The kerb tells you where walkers are expected to be. The slope of the pavement tells you where rain will go. The width of the strip beside the road tells you whether a tree has room to grow."
+            },
+            {
+              "kind": "diagram",
+              "title": "A street cross-section",
+              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 760 300\" role=\"img\" aria-label=\"Street cross-section from building and footway across a tree pit, rain garden, kerb and carriageway to the opposite footway\">\n<title>Street cross-section</title>\n<desc>From left to right: building, footway, tree pit with a street tree, a shallow rain garden, kerb, carriageway with a slight crown, opposite kerb and footway. Arrows show rainwater moving from footway and road into the planted beds.</desc>\n<rect width=\"760\" height=\"300\" fill=\"#fbf8f1\"/>\n<rect x=\"0\" y=\"184\" width=\"760\" height=\"116\" fill=\"#d9c8a8\" opacity=\"0.38\"/>\n<rect x=\"0\" y=\"184\" width=\"120\" height=\"116\" fill=\"#c9b896\" opacity=\"0.55\"/>\n<rect x=\"120\" y=\"174\" width=\"118\" height=\"18\" fill=\"#d8d1c2\"/>\n<rect x=\"238\" y=\"174\" width=\"118\" height=\"18\" fill=\"#7c9a77\" opacity=\"0.75\"/>\n<rect x=\"356\" y=\"174\" width=\"150\" height=\"18\" fill=\"#7c9a77\" opacity=\"0.55\"/>\n<rect x=\"506\" y=\"174\" width=\"18\" height=\"18\" fill=\"#bdb7a9\"/>\n<rect x=\"524\" y=\"166\" width=\"190\" height=\"26\" fill=\"#737b7c\"/>\n<path d=\"M524 166 Q619 156 714 166\" fill=\"none\" stroke=\"#4e595b\" stroke-width=\"5\"/>\n<rect x=\"714\" y=\"174\" width=\"18\" height=\"18\" fill=\"#bdb7a9\"/>\n<rect x=\"732\" y=\"174\" width=\"28\" height=\"18\" fill=\"#d8d1c2\"/>\n<g stroke=\"#1f2c2a\" stroke-width=\"1.3\" opacity=\"0.55\"><line x1=\"120\" y1=\"174\" x2=\"120\" y2=\"214\"/><line x1=\"238\" y1=\"174\" x2=\"238\" y2=\"214\"/><line x1=\"356\" y1=\"174\" x2=\"356\" y2=\"214\"/><line x1=\"506\" y1=\"174\" x2=\"506\" y2=\"214\"/><line x1=\"524\" y1=\"174\" x2=\"524\" y2=\"214\"/><line x1=\"714\" y1=\"174\" x2=\"714\" y2=\"214\"/></g>\n<rect x=\"10\" y=\"38\" width=\"100\" height=\"136\" fill=\"#e8ddc9\" stroke=\"#1f2c2a\" stroke-width=\"1.4\"/>\n<rect x=\"34\" y=\"66\" width=\"22\" height=\"36\" fill=\"#dce9e4\" stroke=\"#1f2c2a\" stroke-width=\"1\"/>\n<rect x=\"68\" y=\"66\" width=\"22\" height=\"36\" fill=\"#dce9e4\" stroke=\"#1f2c2a\" stroke-width=\"1\"/>\n<rect x=\"48\" y=\"126\" width=\"24\" height=\"48\" fill=\"#b9a27e\" stroke=\"#1f2c2a\" stroke-width=\"1\"/>\n<path d=\"M268 174 L268 138 M246 138 Q268 112 290 138\" fill=\"none\" stroke=\"#6a5538\" stroke-width=\"5\"/>\n<circle cx=\"268\" cy=\"100\" r=\"31\" fill=\"#6f936c\" opacity=\"0.8\"/>\n<circle cx=\"251\" cy=\"112\" r=\"22\" fill=\"#7fa77a\" opacity=\"0.8\"/>\n<circle cx=\"286\" cy=\"114\" r=\"21\" fill=\"#5d825e\" opacity=\"0.75\"/>\n<g fill=\"none\" stroke=\"#5c7556\" stroke-width=\"2.4\" stroke-linecap=\"round\"><path d=\"M296 174l9 -18\"/><path d=\"M316 174l4 -22\"/><path d=\"M338 174l-5 -16\"/><path d=\"M388 174l8 -18\"/><path d=\"M410 174l-3 -20\"/><path d=\"M434 174l10 -16\"/><path d=\"M456 174l3 -22\"/><path d=\"M478 174l-6 -15\"/></g>\n<path d=\"M130 154 Q200 148 250 168\" fill=\"none\" stroke=\"#2d6e76\" stroke-width=\"2.4\" stroke-dasharray=\"5 4\"/>\n<path d=\"M400 154 Q430 150 446 168\" fill=\"none\" stroke=\"#2d6e76\" stroke-width=\"2.4\" stroke-dasharray=\"5 4\"/>\n<path d=\"M560 152 Q585 150 606 164\" fill=\"none\" stroke=\"#2d6e76\" stroke-width=\"2.4\" stroke-dasharray=\"5 4\"/>\n<g font-family=\"sans-serif\" font-size=\"13\" font-weight=\"700\" fill=\"#1f2c2a\">\n<text x=\"130\" y=\"40\">Footway</text><text x=\"262\" y=\"40\" text-anchor=\"middle\">Tree pit</text><text x=\"410\" y=\"40\" text-anchor=\"middle\">Rain garden</text><text x=\"602\" y=\"40\" text-anchor=\"middle\">Carriageway</text><text x=\"700\" y=\"40\" text-anchor=\"end\">Kerb</text>\n</g>\n<g font-family=\"sans-serif\" font-size=\"11.5\" fill=\"#1f2c2a\" opacity=\"0.8\">\n<text x=\"132\" y=\"58\">walk, rest, prams, bins</text><text x=\"262\" y=\"58\" text-anchor=\"middle\">roots and rain</text><text x=\"410\" y=\"58\" text-anchor=\"middle\">slow water, filter it</text><text x=\"602\" y=\"58\" text-anchor=\"middle\">move people and goods</text><text x=\"700\" y=\"58\" text-anchor=\"end\">separate and guide</text>\n</g>\n<g font-family=\"sans-serif\" font-size=\"11\" fill=\"#2d6e76\">\n<text x=\"150\" y=\"236\">water sheds toward planting</text><text x=\"520\" y=\"236\">crown sheds water to kerbs</text>\n</g>\n<line x1=\"120\" y1=\"252\" x2=\"732\" y2=\"252\" stroke=\"#1f2c2a\" stroke-width=\"1\" opacity=\"0.45\"/>\n<g font-family=\"sans-serif\" font-size=\"11\" fill=\"#1f2c2a\" opacity=\"0.75\"><text x=\"120\" y=\"270\">building edge</text><text x=\"238\" y=\"270\" text-anchor=\"middle\">planting bed</text><text x=\"524\" y=\"270\" text-anchor=\"middle\">roadbed</text><text x=\"732\" y=\"270\" text-anchor=\"end\">footway</text></g>\n</svg>",
+              "caption": "A schematic cross-section of a residential street. Widths, slopes and planting depths vary with climate, traffic and local standards; the drawing is not to scale.",
+              "source": "Schematic illustration for this edition; compare local street design guidance."
+            },
+            {
+              "kind": "bullets",
+              "title": "Look for",
+              "items": [
+                "Where does water cross the kerb?",
+                "Is the footway clear and continuous?",
+                "Does the tree pit have open soil?"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "street-03",
+      "page_type": "hero",
+      "zone_choice": "right",
+      "art_reference": {
+        "asset_id": "sart2",
+        "path": "assets/illustrations/street-guide/scene-2.jpg",
+        "sha256": "b1afb8469cb71e923199c835b53d1dcbc41d29b46f3e75e3ca38bb60a315f04b",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style isometric-explainer-illustration; upscaled 4x with Real-ESRGAN and print-prepped to 2700x3450 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "An isometric cutaway section of a city street showing soil layers, tree roots, rain garden drainage, kerb stones and road foundation.",
+        "prompt": "Clean isometric explainer illustration for a page about an isometric cutaway section of a city street showing soil layers, tree roots, rain garden drainage, kerb stones and road foundation, clean editorial illustration. One coherent three-dimensional cutaway or system diagram in tidy isometric projection, restrained editorial palette, soft consistent shadows, clearly separated components and generous plain background. navy, soft mint and warm sand clean cutaway with one openly revealed layer clean matte vector surfaces with subtle grain No labels, arrows, letters, numbers, captions, logos or text-like markings. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612612,
+        "source_style_id": "isometric-explainer-illustration",
+        "source_style_name": "Isometric Explainer Illustration",
+        "dimensions_px": [
+          2700,
+          3450
+        ],
+        "print_box_in": {
+          "width": 9.0,
+          "height": 11.5
+        }
+      },
+      "copy": "Every time rain falls, the street decides where the water goes. A kerb, a gentle slope and a planted strip can turn a flood into a slow drink for the ground."
+    },
+    {
+      "id": "street-04",
+      "page_type": "timeline",
+      "pages": {
+        "left": {
+          "heading": "A day at the crossing",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "A street is never used in only one way. The same corner must work for a child walking to school, a delivery driver, a neighbour with a shopping trolley and a tree taking up water after rain."
+            },
+            {
+              "kind": "table",
+              "title": "Who uses the kerb, hour by hour",
+              "headers": [
+                "Time",
+                "What the street is asked to do"
+              ],
+              "rows": [
+                [
+                  "07:45",
+                  "Children and parents cross toward school; bins wait on the kerb."
+                ],
+                [
+                  "09:00",
+                  "Delivery vans stop briefly; the footway must stay passable."
+                ],
+                [
+                  "12:30",
+                  "Lunchtime walkers need shade and somewhere to sit."
+                ],
+                [
+                  "17:30",
+                  "Commuters cross in both directions; lamps and signals matter."
+                ],
+                [
+                  "21:00",
+                  "Rain collects along the kerb; the drains do their quiet work."
+                ]
+              ]
+            }
+          ]
+        },
+        "right": {
+          "heading": "Design for the peak, check the quiet hour",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "The busiest hour gets the most attention, but the quiet hours reveal what a street is like to live beside. A badly placed bin or a missing bench matters at noon. A dark corner matters at night."
+            },
+            {
+              "kind": "bullets",
+              "title": "Questions for any hour",
+              "items": [
+                "Can two people pass on the footway?",
+                "Is there a place to rest in shade?",
+                "Does water drain away from the crossing?",
+                "Can a wheelchair user reach the signal button?"
+              ]
+            },
+            {
+              "kind": "box",
+              "tone": "note",
+              "title": "Watch a corner for ten minutes",
+              "text": "Count who passes and what they have to step around. The street will tell you what it needs."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "street-05",
+      "page_type": "map",
+      "zone_choice": "left",
+      "art_reference": {
+        "asset_id": "sart3",
+        "path": "assets/illustrations/street-guide/scene-3.jpg",
+        "sha256": "5048b9ff34e895b6a00952025beffb705512adcdb889cf619e8a81dca7106f61",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style isometric-explainer-illustration; upscaled 4x with Real-ESRGAN and print-prepped to 2700x3450 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "An isometric illustrated plan of a walkable neighbourhood street corner with buildings, trees, crossing, bus shelter and benches.",
+        "prompt": "Clean isometric explainer illustration for a page about an isometric illustrated plan of a walkable neighbourhood street corner with buildings, trees, crossing, bus shelter and benches, clean editorial illustration. One coherent three-dimensional cutaway or system diagram in tidy isometric projection, restrained editorial palette, soft consistent shadows, clearly separated components and generous plain background. slate grey, mustard and cream a compact isometric vignette of the process happening in place clean matte vector surfaces with subtle grain No labels, arrows, letters, numbers, captions, logos or text-like markings. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612613,
+        "source_style_id": "isometric-explainer-illustration",
+        "source_style_name": "Isometric Explainer Illustration",
+        "dimensions_px": [
+          2700,
+          3450
+        ],
+        "print_box_in": {
+          "width": 9.0,
+          "height": 11.5
+        }
+      },
+      "copy": "A good corner does not ask you to choose between walking, waiting and being seen. It makes room for all three."
+    },
+    {
+      "id": "street-06",
+      "page_type": "activity",
+      "art_reference": {
+        "asset_id": "sart4",
+        "path": "assets/illustrations/street-guide/scene-4.jpg",
+        "sha256": "fc948e63d8555d54f7b07294eeb96f4fafb33999e220ef5b9c42b41331063a24",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style isometric-explainer-illustration; upscaled 2x with Real-ESRGAN and print-prepped to 2205x990 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "An isometric still life of a field notebook, tape measure, chalk and a small clipboard beside a kerb and a young street tree.",
+        "prompt": "Clean isometric explainer illustration for a page about an isometric still life of a field notebook, tape measure, chalk and a small clipboard beside a kerb and a young street tree. One coherent three-dimensional cutaway or system diagram in tidy isometric projection, restrained editorial palette, soft consistent shadows, clearly separated components and generous plain background. navy, soft mint and warm sand clean cutaway with one openly revealed layer clean matte vector surfaces with subtle grain No labels, arrows, letters, numbers, captions, logos or text-like markings. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612614,
+        "source_style_id": "isometric-explainer-illustration",
+        "source_style_name": "Isometric Explainer Illustration",
+        "dimensions_px": [
+          2205,
+          990
+        ],
+        "print_box_in": {
+          "width": 7.35,
+          "height": 3.3
+        }
+      },
+      "pages": {
+        "left": {
+          "heading": "A ten-minute street audit",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Choose one block you walk often. Walk it slowly once in each direction and note what you find. You do not need special equipment: a notebook, a pencil and a way to measure a few steps are enough."
+            },
+            {
+              "kind": "numbers",
+              "title": "Walk one edge of the block",
+              "items": [
+                "Stand at the corner and look both ways.",
+                "Check whether the footway is clear.",
+                "Find where water would flow in rain.",
+                "Look for a tree pit with open soil.",
+                "Note where you can sit in shade.",
+                "Count the crossings and waiting spaces."
+              ]
+            },
+            {
+              "kind": "checklist",
+              "title": "Tick what you find",
+              "items": [
+                "Clear footway",
+                "Continuous kerb ramp",
+                "Open tree pit",
+                "Bench or resting place"
+              ]
+            }
+          ]
+        },
+        "right": {
+          "heading": "Record what you notice",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Sketch the corner in plan, mark the direction of the slope, and add one sentence about how it felt to walk."
+            },
+            {
+              "kind": "bullets",
+              "title": "Look for",
+              "items": [
+                "Spot the pinch point",
+                "Follow the rain path",
+                "Find the shadiest seat",
+                "Name one easy fix"
+              ]
+            },
+            {
+              "kind": "box",
+              "tone": "prompt",
+              "title": "Keep it small",
+              "text": "One clear observation about one corner is more useful than a long list of complaints about the whole city."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "street-07",
+      "page_type": "reference-entry",
+      "pages": {
+        "left": {
+          "heading": "Street trees are infrastructure",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "A street tree is not decoration added after the road is finished. Its roots need soil volume, air and water; its canopy needs space above the traffic; its trunk needs protection from doors and vehicles. When those are planned together, the tree lives longer and the street is cooler and drier."
+            },
+            {
+              "kind": "paragraph",
+              "text": "A planted bed beside the kerb can do two jobs at once. It gives a tree room to grow and gives rainwater a place to slow down and soak in. The bed must be sized and built for both."
+            },
+            {
+              "kind": "diagram",
+              "title": "Where rain goes around a street tree",
+              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 760 320\" role=\"img\" aria-label=\"Where rain goes around a street tree: canopy slows rain, tree pit stores and filters water, excess overflows to drain, roots and soil recharge groundwater\">\n<title>Where rain goes around a street tree</title>\n<desc>Rain falls on a street tree canopy and reaches a planted tree pit. The canopy slows the fall; leaves and soil slow and filter runoff; tree roots use some water; surplus water overflows to a drain. Arrows show the path.</desc>\n<rect width=\"760\" height=\"320\" fill=\"#fbf8f1\"/>\n<path d=\"M120 68 Q160 28 216 40 Q250 8 304 34 Q354 26 376 66 Q350 94 306 88 Q266 110 220 92 Q168 104 120 68Z\" fill=\"#6f936c\" opacity=\"0.74\"/>\n<path d=\"M236 88 L236 186\" stroke=\"#6a5538\" stroke-width=\"10\"/>\n<path d=\"M236 170 Q212 150 190 156 M236 174 Q262 150 286 158 M236 176 Q218 190 196 196\" fill=\"none\" stroke=\"#6a5538\" stroke-width=\"4\" stroke-linecap=\"round\"/>\n<rect x=\"0\" y=\"186\" width=\"760\" height=\"134\" fill=\"#d9c8a8\" opacity=\"0.4\"/>\n<rect x=\"150\" y=\"186\" width=\"176\" height=\"24\" fill=\"#7c9a77\" opacity=\"0.75\"/>\n<rect x=\"126\" y=\"210\" width=\"224\" height=\"110\" fill=\"#b79f7a\" opacity=\"0.55\"/>\n<rect x=\"150\" y=\"210\" width=\"176\" height=\"26\" fill=\"#8b7252\" opacity=\"0.45\"/>\n<g stroke=\"#f4f8f6\" stroke-width=\"3\" stroke-linecap=\"round\" opacity=\"0.9\"><path d=\"M60 44l-8 24\"/><path d=\"M104 38l-8 24\"/><path d=\"M150 52l-8 24\"/><path d=\"M410 36l-8 24\"/><path d=\"M462 48l-8 24\"/><path d=\"M520 40l-8 24\"/><path d=\"M586 54l-8 24\"/><path d=\"M654 42l-8 24\"/></g>\n<g stroke=\"#2d6e76\" stroke-width=\"3.2\" fill=\"none\"><path d=\"M330 186 Q400 200 448 232\"/><path d=\"M480 232 L520 232\"/><path d=\"M540 232 L580 264\"/></g>\n<g fill=\"#2d6e76\"><path d=\"M448 232l-14 -2 4 8Z\"/><path d=\"M520 232l-14 -4 2 9Z\"/><path d=\"M580 264l-12 -6 1 10Z\"/></g>\n<rect x=\"560\" y=\"248\" width=\"54\" height=\"16\" rx=\"5\" fill=\"#5c6668\"/>\n<g font-family=\"sans-serif\" font-size=\"14\" font-weight=\"700\" fill=\"#1f2c2a\"><text x=\"58\" y=\"30\">Canopy slows the fall</text><text x=\"170\" y=\"166\">Tree pit stores and filters</text><text x=\"470\" y=\"300\" text-anchor=\"middle\">Overflow to drain</text></g>\n<g font-family=\"sans-serif\" font-size=\"12\" fill=\"#1f2c2a\" opacity=\"0.82\"><text x=\"60\" y=\"316\">rain reaches leaves, branches and soil</text><text x=\"180\" y=\"182\">roots use some; soil holds some</text><text x=\"470\" y=\"316\" text-anchor=\"middle\">slow path protects streams</text></g>\n</svg>",
+              "caption": "A schematic view of rain moving through a street tree pit. Soil depth, drainage and overflow design depend on local conditions; the drawing is not to scale.",
+              "source": "Schematic illustration for this edition; compare local green-infrastructure guidance."
+            }
+          ]
+        },
+        "right": {
+          "heading": "Questions to ask about a tree",
+          "blocks": [
+            {
+              "kind": "bullets",
+              "items": [
+                "Is there open soil around the trunk?",
+                "Can water enter the pit from the footway?",
+                "Is there room for roots below the paving?",
+                "Will the canopy clear people and vehicles?",
+                "Who is responsible for watering and pruning?"
+              ]
+            },
+            {
+              "kind": "box",
+              "tone": "definition",
+              "title": "Tree pit",
+              "text": "The prepared soil volume and surface around a street tree, often covered by a grate or planting. It is part of the drainage system as well as the tree’s root space."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Next time you pass a street tree, look at the ground at its base before you look up at the leaves. The surface tells you how much the street has planned for the tree’s future."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "street-08",
+      "page_type": "modular",
+      "pages": {
+        "left": {
+          "heading": "Make the ordinary visible",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Most streets are not designed to be looked at. They are designed to be used. That is exactly why they are worth reading: every kerb, slope, tree pit and bench is a decision about who belongs and what happens when it rains."
+            },
+            {
+              "kind": "checklist",
+              "title": "A street that works",
+              "items": [
+                "Keeps the footway clear",
+                "Lets rain soak in slowly",
+                "Gives trees real soil",
+                "Offers shade and a seat",
+                "Makes crossings easy to see"
+              ]
+            },
+            {
+              "kind": "quote",
+              "text": "Look down first. The street explains itself from the ground up."
+            }
+          ]
+        },
+        "right": {
+          "heading": "Carry this with you",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "You do not need to be an engineer to notice how a street works. You only need to slow down for one block and ask what each edge is doing."
+            },
+            {
+              "kind": "box",
+              "tone": "prompt",
+              "title": "One small experiment",
+              "text": "On your next walk, follow a single drop of rain from the middle of the road to the nearest planted bed or drain. Where does it slow down, and where does it disappear?"
+            },
+            {
+              "kind": "bullets",
+              "title": "Three things to remember",
+              "items": [
+                "Edges do most of the work.",
+                "Water needs time and space.",
+                "Trees are part of the drainage plan."
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

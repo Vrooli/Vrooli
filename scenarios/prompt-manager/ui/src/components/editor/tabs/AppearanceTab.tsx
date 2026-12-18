@@ -7,8 +7,13 @@
  */
 
 import { useCallback } from 'react'
-import { ColorPicker } from '@/components/shared/ColorPicker'
+import ColorPicker from '@vrooli/react-component-library/ColorPicker/1'
 import type { NormalizedAgentFormState } from '@/stores/agentEditorStore'
+
+const AGENT_COLOR_PALETTE = [
+  '#6366f1', '#8b5cf6', '#ec4899', '#ef4444', '#f97316',
+  '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#64748b',
+] as const
 
 interface AppearanceTabProps {
   /** Form state from the editor store */
@@ -62,19 +67,25 @@ export function AppearanceTab({ formState, updateField }: AppearanceTabProps) {
       {/* Color Pickers */}
       <div className="space-y-4">
         <ColorPicker
-          label="Body Color"
+          labels={{ heading: "Body Color" }}
+          palette={AGENT_COLOR_PALETTE}
           value={bodyColor}
           onChange={handleBodyColorChange}
+          testIdPrefix="agent-appearance-body"
         />
         <ColorPicker
-          label="Head Color"
+          labels={{ heading: "Head Color" }}
+          palette={AGENT_COLOR_PALETTE}
           value={headColor}
           onChange={handleHeadColorChange}
+          testIdPrefix="agent-appearance-head"
         />
         <ColorPicker
-          label="Accent Color"
+          labels={{ heading: "Accent Color" }}
+          palette={AGENT_COLOR_PALETTE}
           value={accentColor}
           onChange={handleAccentColorChange}
+          testIdPrefix="agent-appearance-accent"
         />
       </div>
     </div>

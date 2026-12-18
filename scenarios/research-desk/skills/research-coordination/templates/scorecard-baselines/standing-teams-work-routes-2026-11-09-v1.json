@@ -1,0 +1,63 @@
+{
+  "schema": "vrooli.sw23.scorecard-baseline/1",
+  "baseline_id": "standing-teams-work-routes-2026-11-09",
+  "version": 1,
+  "baseline_date": "2026-11-09",
+  "observed_as": "2026-11-09 evening recheck, as stated by the mission",
+  "source": {
+    "path": ".vrooli/work/research-system-maturation/baseline-20261115/topics/standing-teams-work-routes/MISSION.md",
+    "section": "Scorecard",
+    "sha256": "b3326ee07af69f54b195d31fd2ffb68f8cd6335bcf73fbcb190db1093c7d3ca3",
+    "supporting_evidence": ".vrooli/work/research-system-maturation/owners/A/replay/v3/snapshot/home/topics/standing-teams-work-routes/background/mission-hardening-20261109/STARTING-EVIDENCE.md#scorecard-baseline-detail"
+  },
+  "rows": [
+    {
+      "id": "team-autonomy-and-output",
+      "dimension": "Team autonomy and output",
+      "historical_value": "7 of 7 teams off. 3 of 210 team-filed items completed. A wake runs a median of 136 s. 0 teams have a mission, a computed scorecard or a way to choose their work, and no standing member has run on a profile that can edit.",
+      "target": "Every team runs from a mission and a computed scorecard, re-plans its own work, and has landed work it originated and an improvement to itself. Every team run has an item on the board. One live team has moved its scorecard for 14 days. The digest reports landed changes per owner-hour beside research's, as a reading."
+    },
+    {
+      "id": "authority-approval-and-instruments",
+      "dimension": "Authority, approval and instruments",
+      "historical_value": "24 of 59 dispatches failed on authority. The live grants expire 2026-11-13 and 2026-11-15 and count every open session of their approver. A scheduled run holds 0 scopes; a grant reaches 0 child runs and 0 later runs; 1 of 11 approval effects checks for a verified human; 0 teams have a spend reading. Two teams have no instrument.",
+      "target": "Zero authority refusals at declared concurrency over two weeks. An approval reaches every descendant, and a team's approval its future heartbeats; zero repeat asks; 11 of 11 effects require a verified human. Each team's spend prints from one command and stays inside the operator's limit. 7 of 7 instruments alive."
+    },
+    {
+      "id": "swarm-work-route",
+      "dimension": "Swarm work route",
+      "historical_value": "0 of 132 team backlog items can execute: a plan gate at 3 sites and a Plan Manager call inside goal mode. An item takes about 13 steps and 4 human decisions. Agents are refused on create. 1 of 4 work shapes has a path. No batch decision, no direct fallback.",
+      "target": "Every wake and owner has one item, filed, started and finished with no human gate. An item outside a team's limit reaches one decision and executes by its shape, with no plan required. One answer decides a batch. An approved item executes with the dispatcher stopped."
+    },
+    {
+      "id": "operator-attention",
+      "dimension": "Operator attention",
+      "historical_value": "Swarm Manager has raised 1 ask ever; nothing notifies for filing, progress, failure, review or ageing. The decision badge says 519 and about 35 are the operator's. 43 proposals wait unannounced, the oldest since July. No screen lists what waits; the board loads about 3.5 MB on a phone.",
+      "target": "Every item milestone and waiting state emits a hub event that links to the item. A digest lists only real waits; nothing waits 14 days without a nudge; one answer decides a batch. A phone inbox shows what waits, oldest first, and clears a batch in one confirm."
+    },
+    {
+      "id": "ledger-and-inboxes",
+      "dimension": "Ledger and inboxes",
+      "historical_value": "477 of 1,176 items in backlog, untouched for 30 days; `stale` true on all; 204 drops without a reason; no team or objective on items; 877 bug reports and 18 friction reports open with no drain. No verb answers what a team filed or why an item is stuck.",
+      "target": "A reset with a reason on every drop. Items carry team, objective and acceptance. 90% of filed items dispositioned within 14 days, read from the ledger. Both inboxes hold nothing older than 14 days. Each named question has one verb."
+    },
+    {
+      "id": "plan-manager-usability",
+      "dimension": "Plan Manager usability",
+      "historical_value": "79 of 230 executions completed; 135 idle and never closed; 760 of 786 findings untriaged; autofill overwrites authored content; a read verb can start a run; authoring needs over an hour of preparation.",
+      "target": "Idle runs close with a reason through one reconcile verb. Read verbs never start runs. Findings resolve within 14 days. A cold agent authors a 6 to 8 phase plan in 12 or fewer calls and closes it."
+    },
+    {
+      "id": "canon-prompts-and-switches",
+      "dimension": "Canon, prompts and switches",
+      "historical_value": "7,340 canon lines in 30 files, restated in Prompt Manager. Ten places describe the item lifecycle and disagree; the canon test is red; 5 documented verbs do not exist. The wake prompt averages 26.7 KB. 7 on/off layers disagree.",
+      "target": "One doctrine; one item state table generated from code; nothing contradicts the allowance; a test fails on a stale reference or a missing verb. The wake carries the mission under 12 KB. One team switch and one global kill."
+    },
+    {
+      "id": "debt-and-complexity",
+      "dimension": "Debt and complexity",
+      "historical_value": "Swarm Manager 96.3k non-test Go, 185 CLI verbs (122 without usable help), a 74.0k-line UI. Prompt Manager heartbeat and `memberflow` 28.9k, beside an 8.4 GB database that is one telemetry table. Plan Manager 38.7k. Every lifecycle conversion so far added lines.",
+      "target": "Reductions name the structures removed; lines are the readout: Swarm Go down 25% net or the named shortfall, UI 59k or lower, CLI 120 verbs or fewer; heartbeat and `memberflow` down 40%; Plan Manager down 20%; the telemetry table bounded. Fewer mechanisms to understand than today."
+    }
+  ]
+}

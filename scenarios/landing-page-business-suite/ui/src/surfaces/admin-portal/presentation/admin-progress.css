@@ -1,0 +1,9 @@
+.admin-progress[data-rcl-progress] {
+  inline-size: 100%;
+  min-inline-size: 0;
+  --rcl-progress-track: color-mix(in srgb, var(--color-app-foreground) 10%, transparent);
+  --rcl-progress-thickness: .5rem;
+}
+.admin-progress--info[data-rcl-progress] { --rcl-progress-fill: var(--color-app-info); }
+.admin-progress--success[data-rcl-progress] { --rcl-progress-fill: var(--color-app-success); }
+.admin-progress--warning[data-rcl-progress] { --rcl-progress-fill: var(--color-app-warning); }

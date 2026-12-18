@@ -1,0 +1,26 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "primitive",
+  "catalogId": "primitives.stack",
+  "deprecatedVersions": [
+    "1.2.1"
+  ],
+  "description": "One token-spaced flex layout with a vertical or horizontal axis and optional wrapping.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "Stack",
+  "draft": "1.2.4-draft.1",
+  "evictedVersions": [
+    "1.2.1",
+    "1.2.2",
+    "1.0.0"
+  ],
+  "latest": "1.2.3",
+  "libraryId": "react-component-library:Stack",
+  "tags": []
+}

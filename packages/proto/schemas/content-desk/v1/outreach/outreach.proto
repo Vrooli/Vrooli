@@ -1,0 +1,193 @@
+syntax = "proto3";
+
+package vrooli.content_desk.v1.outreach;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/outreach;outreach_v1";
+
+// OutreachService is the read surface over the Content Desk outreach domain.
+// Outreach state is owned by the registry JSON and SQLite operational store;
+// Vrooli Mail and Notification Hub remain the only approval and send boundary.
+// No method on this service approves, sends, contacts or publishes anything.
+service OutreachService {
+  rpc GetOutreachOverview(GetOutreachOverviewRequest) returns (GetOutreachOverviewResponse);
+  rpc ListOutreachCampaigns(ListOutreachCampaignsRequest) returns (ListOutreachCampaignsResponse);
+  rpc GetOutreachCampaign(GetOutreachCampaignRequest) returns (GetOutreachCampaignResponse);
+  rpc ListOutreachLeads(ListOutreachLeadsRequest) returns (ListOutreachLeadsResponse);
+  rpc ListOutreachPackets(ListOutreachPacketsRequest) returns (ListOutreachPacketsResponse);
+  rpc ListOutreachProofAssets(ListOutreachProofAssetsRequest) returns (ListOutreachProofAssetsResponse);
+  rpc ListOutreachExperiments(ListOutreachExperimentsRequest) returns (ListOutreachExperimentsResponse);
+}
+
+message OutreachOverview {
+  string owner_scenario = 1;
+  string approval_boundary = 2;
+  string store_status = 3;
+  int32 campaign_count = 4;
+  int32 lead_count = 5;
+  int32 qualified_lead_count = 6;
+  int32 held_lead_count = 7;
+  int32 failed_lead_count = 8;
+  int32 sequence_count = 9;
+  int32 prepared_packet_count = 10;
+  int32 submitted_count = 11;
+  int32 approved_count = 12;
+  int32 declined_count = 13;
+  int32 delivered_count = 14;
+  int32 uncertain_delivery_count = 15;
+  int32 failed_delivery_count = 16;
+  int32 suppression_count = 17;
+  int32 response_draft_count = 18;
+  int32 experiment_count = 19;
+  int32 experiment_assignment_count = 20;
+  int32 proof_asset_count = 21;
+  string rules_updated = 22;
+  string rules_review_status = 23;
+  int32 source_family_count = 24;
+  repeated string next_actions = 25;
+}
+
+// OutreachCampaign is the reviewable campaign summary. Lead identity for the
+// SCRYR campaign stays lead-ID-only in this repository-facing surface.
+message OutreachCampaign {
+  string id = 1;
+  string line = 2;
+  string project = 3;
+  string title = 4;
+  string status = 5;
+  string offer_name = 6;
+  string offer_summary = 7;
+  string price_state = 8;
+  string audience_who = 9;
+  int32 lead_count = 10;
+  int32 qualified_lead_count = 11;
+  int32 held_lead_count = 12;
+  int32 failed_lead_count = 13;
+  int32 packet_count = 14;
+  int32 submitted_count = 15;
+  int32 approved_count = 16;
+  repeated string sequence_ids = 17;
+  repeated string required_gates = 18;
+  repeated OutreachProofAsset proof_assets = 19;
+  repeated string evidence_refs = 20;
+}
+
+message OutreachLead {
+  string campaign_id = 1;
+  string lead_id = 2;
+  string display_label = 3;
+  string organization = 4;
+  string county = 5;
+  string tier = 6;
+  int32 score = 7;
+  string strategy = 8;
+  string status = 9;
+  string origin = 10;
+  string source_family = 11;
+  string source_date = 12;
+  // qualification is qualified, held or failed. It is evidence-ledger readiness
+  // only; it is never approval or send permission.
+  string qualification = 13;
+  repeated OutreachGate gates = 14;
+}
+
+message OutreachGate {
+  string gate = 1;
+  string status = 2;
+  string evidence_ref = 3;
+  string evidence_date = 4;
+}
+
+message OutreachProofAsset {
+  string name = 1;
+  string path = 2;
+  string status = 3;
+  repeated string campaign_ids = 4;
+}
+
+message OutreachPacket {
+  string proposal_id = 1;
+  string campaign_id = 2;
+  string lead_id = 3;
+  string draft_id = 4;
+  string draft_revision = 5;
+  string state = 6;
+  string kind = 7;
+  string created_at = 8;
+  string updated_at = 9;
+}
+
+message OutreachExperimentArm {
+  string arm = 1;
+  string strategy = 2;
+  string sequence_id = 3;
+  int32 weight = 4;
+  int32 lead_count = 5;
+}
+
+message OutreachExperiment {
+  string id = 1;
+  string campaign_id = 2;
+  string name = 3;
+  string mode = 4;
+  string status = 5;
+  repeated OutreachExperimentArm arms = 6;
+  int32 assignment_count = 7;
+  string created_at = 8;
+  string updated_at = 9;
+}
+
+message GetOutreachOverviewRequest {}
+
+message GetOutreachOverviewResponse {
+  OutreachOverview overview = 1;
+}
+
+message ListOutreachCampaignsRequest {}
+
+message ListOutreachCampaignsResponse {
+  repeated OutreachCampaign campaigns = 1;
+}
+
+message GetOutreachCampaignRequest {
+  string id = 1;
+}
+
+message GetOutreachCampaignResponse {
+  OutreachCampaign campaign = 1;
+  repeated OutreachLead leads = 2;
+}
+
+message ListOutreachLeadsRequest {
+  string campaign_id = 1;
+  string qualification = 2;
+}
+
+message ListOutreachLeadsResponse {
+  repeated OutreachLead leads = 1;
+}
+
+message ListOutreachPacketsRequest {
+  string campaign_id = 1;
+  string lead_id = 2;
+  string state = 3;
+}
+
+message ListOutreachPacketsResponse {
+  repeated OutreachPacket packets = 1;
+}
+
+message ListOutreachProofAssetsRequest {
+  string campaign_id = 1;
+}
+
+message ListOutreachProofAssetsResponse {
+  repeated OutreachProofAsset proof_assets = 1;
+}
+
+message ListOutreachExperimentsRequest {
+  string campaign_id = 1;
+}
+
+message ListOutreachExperimentsResponse {
+  repeated OutreachExperiment experiments = 1;
+}

@@ -1,0 +1,6 @@
+.graph-health-progress[data-rcl-progress] {
+  inline-size: 100%;
+  min-inline-size: 0;
+  --rcl-progress-track: var(--color-surface-muted);
+  --rcl-progress-thickness: .375rem;
+}

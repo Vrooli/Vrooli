@@ -7,6 +7,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import * as net from 'node:net'
+import type { RequestListener } from 'node:http'
 import type { TestContext } from './setup.js'
 import { setupTestEnvironment, cleanupTestEnvironment } from './setup.js'
 
@@ -47,7 +48,7 @@ describe('Error Scenarios', () => {
   let ctx: TestContext
 
   beforeAll(async () => {
-    ctx = await setupTestEnvironment(4000) // Use unique port offset
+    ctx = await setupTestEnvironment()
   }, 60000)
 
   afterAll(async () => {
@@ -80,77 +81,23 @@ describe('Error Scenarios', () => {
     }
   }, 30000)
 
-  it('should handle child server timeout', async () => {
-    // Stop the child server to simulate timeout
-    await new Promise<void>((resolve) => {
-      ctx.childUiServer.close(() => resolve())
-    })
+  it('should return a gateway error when the child drops its connection', async () => {
+    const { uiServer } = ctx.child
+    const [handleRequest] = uiServer.listeners('request') as RequestListener[]
+    const dropConnection: RequestListener = (req) => req.socket.destroy()
+    uiServer.off('request', handleRequest)
+    uiServer.on('request', dropConnection)
 
-    const consoleErrors: string[] = []
-    ctx.page.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        consoleErrors.push(msg.text())
-      }
-    })
-
-    // Try to load child (should fail gracefully)
-    const response = await ctx.page.goto(
-      `http://127.0.0.1:${ctx.hostUiPort}/apps/${ctx.childId}/proxy/index.html`,
-      { waitUntil: 'domcontentloaded', timeout: 10000 }
-    ).catch((err) => ({ status: () => 502, error: err.message }))
-
-    // Should return error status
-    expect(response?.status()).toBeGreaterThanOrEqual(500)
-
-    // Restart child for other tests (must include proper HTML structure for subsequent tests)
-    const { createScenarioServer } = await import('../../../server/index.js')
-    const childApp = createScenarioServer({
-      uiPort: ctx.childUiPort,
-      apiPort: ctx.childApiPort,
-      distDir: './dist',
-      serviceName: 'child-scenario',
-      verbose: false,
-      setupRoutes: (app) => {
-        app.get('/index.html', (req, res) => {
-          res.setHeader('Content-Type', 'text/html')
-          res.send(`<!DOCTYPE html>
-<html>
-<head>
-  <title>Child Scenario</title>
-  <meta charset="UTF-8">
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
-  <div id="child-app" data-testid="child-content">
-    <h1>Child Scenario</h1>
-    <p>This is embedded content</p>
-  </div>
-  <script src="main.js"></script>
-  <script>
-    window.childLoaded = true;
-    console.log('Child scenario loaded');
-  </script>
-</body>
-</html>`)
-        })
-
-        app.get('/styles.css', (req, res) => {
-          res.setHeader('Content-Type', 'text/css')
-          res.send('body { background: blue; }')
-        })
-
-        app.get('/main.js', (req, res) => {
-          res.setHeader('Content-Type', 'application/javascript')
-          res.send('console.log("Child main.js loaded");')
-        })
-      },
-    })
-
-    ctx.childUiServer = await new Promise((resolve) => {
-      const server = childApp.listen(ctx.childUiPort, '127.0.0.1', () => {
-        resolve(server)
-      })
-    })
+    try {
+      const response = await ctx.page.goto(
+        `http://127.0.0.1:${ctx.hostUiPort}/apps/${ctx.childId}/proxy/index.html`,
+        { waitUntil: 'domcontentloaded', timeout: 10000 },
+      )
+      expect(response?.status()).toBe(502)
+    } finally {
+      uiServer.off('request', dropConnection)
+      uiServer.on('request', handleRequest)
+    }
   }, 60000)
 
   it('should sanitize injected proxy metadata to prevent XSS', async () => {

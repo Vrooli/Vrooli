@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/asset-generation/style/v1",
+  "title": "Asset generation style",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "role",
+    "summary",
+    "aesthetic_refs",
+    "medium",
+    "recommended_routes",
+    "image_tool_preset",
+    "prompt",
+    "form",
+    "evidence"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "role": {
+      "enum": [
+        "cover",
+        "illustration"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "aesthetic_refs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "book_types": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "medium": {
+      "enum": [
+        "raster",
+        "vector",
+        "either"
+      ]
+    },
+    "recommended_routes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "image_tool_preset": {
+      "type": "string",
+      "minLength": 1
+    },
+    "prompt": {
+      "type": "object",
+      "required": [
+        "template",
+        "negative"
+      ],
+      "properties": {
+        "template": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cover_instructions": {
+          "type": "string"
+        },
+        "negative": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "form": {
+      "type": "object",
+      "required": [
+        "axes"
+      ],
+      "properties": {
+        "axes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "default",
+              "options"
+            ],
+            "properties": {
+              "default": {
+                "type": "string",
+                "minLength": 1
+              },
+              "randomize": {
+                "type": "boolean"
+              },
+              "options": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "prompt"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "quality_checks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "typography": {
+      "type": "object",
+      "properties": {
+        "display_font": {
+          "type": "string"
+        },
+        "body_font": {
+          "type": "string"
+        },
+        "title_layout": {
+          "enum": [
+            "overlay",
+            "plinth",
+            "band"
+          ]
+        },
+        "title_zone": {
+          "enum": [
+            "auto",
+            "top",
+            "middle",
+            "bottom"
+          ]
+        },
+        "title_scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "title_weight": {
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "title_tracking": {
+          "type": "string"
+        },
+        "title_line_height": {
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "title_case": {
+          "enum": [
+            "none",
+            "uppercase"
+          ]
+        },
+        "subtitle_style": {
+          "enum": [
+            "sans",
+            "serif-italic",
+            "caps"
+          ]
+        },
+        "author_style": {
+          "enum": [
+            "byline",
+            "caps"
+          ]
+        },
+        "accent_rule": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "image_effects": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "additionalProperties": false
+}

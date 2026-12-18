@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1.0.0",
+  "catalogId": "controls.button",
+  "axes": {
+    "variant": { "attribute": "data-control-variant", "export": "BUTTON_VARIANTS", "defaultBinding": "buttonDefaults.variant", "values": ["primary", "secondary", "ghost", "danger"], "default": "primary" },
+    "size": { "attribute": "data-control-size", "export": "BUTTON_SIZES", "defaultBinding": "buttonDefaults.size", "values": ["xs", "sm", "md", "lg", "xl", "icon"], "default": "md" },
+    "density": { "attribute": "data-control-density", "export": "BUTTON_DENSITIES", "defaultBinding": "buttonDefaults.density", "values": ["comfortable", "compact"], "default": "comfortable" },
+    "shape": { "attribute": "data-control-shape", "export": "BUTTON_SHAPES", "defaultBinding": "buttonDefaults.shape", "values": ["square", "pill"], "default": "pill" }
+  },
+  "requiredStates": ["default", "loading", "success", "request-error", "retry"]
+}

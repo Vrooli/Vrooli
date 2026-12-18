@@ -1,0 +1,43 @@
+.app-header {
+  position: static;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.app-header-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  max-width: var(--app-content-width);
+  min-height: 4.25rem;
+  margin-inline: auto;
+  padding: max(.55rem, env(safe-area-inset-top)) .75rem .55rem;
+  padding-inline: var(--app-gutter);
+}
+.app-header-inner button,
+.app-header-inner select { min-height: var(--hdr-h); }
+.app-header-inner > .flex-row-center:last-child { flex: 0 0 auto; margin-left: auto; gap: var(--space-3xs); }
+.app-header-machine { flex: 0 1 auto; min-width: 0; }
+.header-group { display: flex; align-items: center; gap: var(--space-3xs); }
+.header-controls { display: flex; align-items: center; gap: var(--space-3xs); }
+.header-tools-list { display: flex; min-inline-size: 12rem; flex-direction: column; gap: var(--space-3xs); padding: var(--space-2xs); }
+.header-tools-list > [data-rcl-button] { justify-content: flex-start; }
+.header-range-select { max-width: 9.5rem; }
+.header-more-content .header-controls { align-items: stretch; flex-direction: column; gap: var(--space-2xs); padding: var(--space-2xs); }
+.header-more-content .header-group { justify-content: flex-start; flex-wrap: wrap; }
+.header-local-only { color: var(--color-text-secondary); font-size: .8rem; max-width: 15rem; }
+.machine-discovery-fallback { max-width: min(18rem, 42vw); }
+.machine-discovery-fallback [data-control-slot="label"] { display: flex; align-items: center; justify-content: space-between; gap: .4rem; white-space: normal; }
+.machine-discovery-fallback__subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 56.25rem) {
+  .app-header-inner { min-height: 4rem; gap: .25rem; padding: max(.4rem, env(safe-area-inset-top)) max(.45rem, env(safe-area-inset-right)) .4rem .45rem; }
+  .app-header-machine { flex: 0 1 auto; margin-left: auto; min-width: 0; }
+  .app-header-inner > .flex-row-center:last-child { margin-left: 0; }
+  .header-more-trigger { display: grid; place-items: center; width: 44px; padding: 0; }
+}

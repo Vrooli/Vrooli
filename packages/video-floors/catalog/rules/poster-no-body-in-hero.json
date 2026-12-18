@@ -1,0 +1,22 @@
+{
+  "id": "poster-no-body-in-hero",
+  "title": "No long body paragraph in the hero",
+  "domain": "poster",
+  "detector": "posterNoBodyInHeroCheck",
+  "severity": "error",
+  "threshold": {
+    "bodyRoles": [
+      "body",
+      "paragraph",
+      "deck"
+    ],
+    "maxBodyWords": 25,
+    "maxLargeBodyWords": 12,
+    "maxBodySizeShare": 0.015
+  },
+  "description": "A poster does not carry a 25-word paragraph; body copy over 12 words must sit at or below 1.5% of the short side.",
+  "fix": "Move detail to the caption or landing page; keep one endline in the hero.",
+  "evidenceGrade": "judgment",
+  "source": "marketing-creative/lists/07-static-ads-and-posters.md#copy-no-body-in-the-hero",
+  "calibration": "poster-no-body-in-hero.json"
+}

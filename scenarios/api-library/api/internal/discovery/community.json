@@ -1,0 +1,1036 @@
+{
+  "revision": "be44c5d654178be46d5e28854ef7d224fa5e30d1",
+  "sha256": "4afde989a358ba2d632b8dd1c1dbb05be329b0daa959162aacc509b87050f628",
+  "providers": [
+    {
+      "id": "agnes-ai",
+      "name": "Agnes AI",
+      "url": "https://agnes-ai.com",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "ai-horde",
+      "name": "AI Horde (OpenAI-compatible front)",
+      "url": "https://aihorde.net",
+      "offer": "permanent",
+      "warnings": [
+        "models-unconfirmed"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "aion-labs",
+      "name": "Aion Labs",
+      "url": "https://www.aionlabs.ai",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "cloudflare-workers-ai",
+      "name": "Cloudflare Workers AI",
+      "url": "https://dash.cloudflare.com",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "cohere",
+      "name": "Cohere",
+      "url": "https://cohere.com",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "freeinference",
+      "name": "FreeInference",
+      "url": "https://freeinference.org",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "google-ai-studio",
+      "name": "Google AI Studio",
+      "url": "https://aistudio.google.com",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "groq",
+      "name": "Groq",
+      "url": "https://console.groq.com",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "iflytek-spark-lite",
+      "name": "iFlytek Spark Lite",
+      "url": "https://www.xfyun.cn",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": true,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "kado",
+      "name": "Kado",
+      "url": "https://kado.so",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "kilo-ai-gateway",
+      "name": "Kilo AI Gateway",
+      "url": "https://kilo.ai",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "llm-kiwi",
+      "name": "LLM.kiwi",
+      "url": "https://llm.kiwi",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "mixlayer",
+      "name": "Mixlayer",
+      "url": "https://docs.mixlayer.com",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "modelscope",
+      "name": "ModelScope",
+      "url": "https://modelscope.cn",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": true,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "nlp-cloud",
+      "name": "NLP Cloud",
+      "url": "https://nlpcloud.com",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "nous-portal",
+      "name": "Nous Portal",
+      "url": "https://portal.nousresearch.com",
+      "offer": "permanent",
+      "warnings": [
+        "models-unconfirmed"
+      ],
+      "compatible": true,
+      "card": true,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "nvidia-nim",
+      "name": "NVIDIA NIM",
+      "url": "https://build.nvidia.com",
+      "offer": "permanent",
+      "warnings": [
+        "models-unconfirmed"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": true,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "opentyphoon",
+      "name": "OpenTyphoon (Typhoon API)",
+      "url": "https://opentyphoon.ai",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "ovh-ai-endpoints",
+      "name": "OVH AI Endpoints",
+      "url": "https://endpoints.ai.cloud.ovh.net",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "plugsky",
+      "name": "Plugsky",
+      "url": "https://plugsky.com",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "pollinations-ai",
+      "name": "Pollinations.ai",
+      "url": "https://pollinations.ai",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "routeway",
+      "name": "Routeway",
+      "url": "https://routeway.ai",
+      "offer": "permanent",
+      "warnings": [
+        "models-unconfirmed"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "sea-lion-api",
+      "name": "SEA-LION API",
+      "url": "https://docs.sea-lion.ai",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "sensenova",
+      "name": "SenseNova (SenseTime)",
+      "url": "https://www.sensenova.cn",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": true,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "siliconflow",
+      "name": "SiliconFlow",
+      "url": "https://www.siliconflow.cn",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": true,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "z-ai",
+      "name": "Z.AI (GLM)",
+      "url": "https://z.ai",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "zhipu-bigmodel",
+      "name": "Zhipu BigModel (China)",
+      "url": "https://docs.bigmodel.cn",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": true,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "aihubmix",
+      "name": "AIHubMix (free models)",
+      "url": "https://aihubmix.com",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "amd-radeon-cloud",
+      "name": "AMD Radeon Cloud (Token Factory)",
+      "url": "https://developer.amd.com.cn",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": true,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "axforge",
+      "name": "AxForge",
+      "url": "https://axforge.ai",
+      "offer": "renewable",
+      "warnings": [
+        "limited-time"
+      ],
+      "compatible": true,
+      "card": true,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "bazaarlink",
+      "name": "BazaarLink",
+      "url": "https://bazaarlink.ai",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "bytez",
+      "name": "Bytez",
+      "url": "https://docs.bytez.com",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "cheapllm",
+      "name": "CheapLLM",
+      "url": "https://cheapllm.shop",
+      "offer": "renewable",
+      "warnings": [
+        "amount-unpublished"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "gonka-broker",
+      "name": "Gonka Broker",
+      "url": "https://gonkabroker.com",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": true,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "hanzo-ai",
+      "name": "Hanzo AI",
+      "url": "https://hanzo.ai",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "ibm-watsonx-ai",
+      "name": "IBM watsonx.ai (Lite plan)",
+      "url": "https://www.ibm.com",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": false,
+      "card": true,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "inferbase",
+      "name": "Inferbase",
+      "url": "https://inferbase.ai",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "inpherio",
+      "name": "Inpherio",
+      "url": "https://inpherio.co.uk",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "kiosapi-id",
+      "name": "Kiosapi.id",
+      "url": "https://kiosapi.id",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "llmtr",
+      "name": "LLMTR",
+      "url": "https://llmtr.com",
+      "offer": "renewable",
+      "warnings": [
+        "models-unconfirmed"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "meganova-ai",
+      "name": "MegaNova AI",
+      "url": "https://docs.meganova.ai",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "moark",
+      "name": "Moark (Gitee AI)",
+      "url": "https://moark.com",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": true,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "modal",
+      "name": "Modal",
+      "url": "https://modal.com",
+      "offer": "renewable",
+      "warnings": [
+        "amount-unpublished"
+      ],
+      "compatible": false,
+      "card": true,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "openrouter",
+      "name": "OpenRouter",
+      "url": "https://openrouter.ai",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "orcarouter",
+      "name": "OrcaRouter",
+      "url": "https://www.orcarouter.ai",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "requesty",
+      "name": "Requesty",
+      "url": "https://requesty.ai",
+      "offer": "renewable",
+      "warnings": [
+        "models-unconfirmed"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "runcrate",
+      "name": "Runcrate (free inference)",
+      "url": "https://www.runcrate.ai",
+      "offer": "renewable",
+      "warnings": [
+        "amount-unpublished"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "sail-research",
+      "name": "Sail Research",
+      "url": "https://docs.sailresearch.com",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": true,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "simplellm",
+      "name": "SimpleLLM",
+      "url": "https://simplellm.eu",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "token-harbor",
+      "name": "Token Harbor",
+      "url": "https://tokenharbor.ai",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "vercel-ai-gateway",
+      "name": "Vercel AI Gateway",
+      "url": "https://vercel.com",
+      "offer": "renewable",
+      "warnings": [
+        "models-unconfirmed"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "zro",
+      "name": "Zro (MoonMath)",
+      "url": "https://zro.moonmath.ai",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "amd-token-lab",
+      "name": "AMD Token Lab",
+      "url": "https://developer.amd.com",
+      "offer": "trial",
+      "warnings": [
+        "amount-unpublished"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "baseten",
+      "name": "Baseten",
+      "url": "https://www.baseten.co",
+      "offer": "trial",
+      "warnings": [
+        "amount-unpublished"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "bf16",
+      "name": "BF16",
+      "url": "https://bf16.ai",
+      "offer": "trial",
+      "warnings": [
+        "amount-unpublished"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "cerebras",
+      "name": "Cerebras",
+      "url": "https://cerebras.ai",
+      "offer": "trial",
+      "warnings": [],
+      "compatible": true,
+      "card": true,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "cerebrium",
+      "name": "Cerebrium",
+      "url": "https://www.cerebrium.ai",
+      "offer": "trial",
+      "warnings": [],
+      "compatible": false,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "dahl-inference",
+      "name": "Dahl Inference",
+      "url": "https://inference.dahl.global",
+      "offer": "trial",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "fireworks-ai",
+      "name": "Fireworks AI",
+      "url": "https://fireworks.ai",
+      "offer": "trial",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "friendli-ai",
+      "name": "Friendli AI",
+      "url": "https://friendli.ai",
+      "offer": "trial",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "google-vertex-ai-express-mode",
+      "name": "Google Vertex AI express mode (Gemini Enterprise Agent Platform)",
+      "url": "https://docs.cloud.google.com",
+      "offer": "trial",
+      "warnings": [],
+      "compatible": false,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "hpc-ai-model-apis",
+      "name": "HPC-AI Model APIs",
+      "url": "https://www.hpc-ai.com",
+      "offer": "trial",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "hyperbolic",
+      "name": "Hyperbolic",
+      "url": "https://app.hyperbolic.xyz",
+      "offer": "trial",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": true,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "inception-labs",
+      "name": "Inception Labs",
+      "url": "https://www.inceptionlabs.ai",
+      "offer": "trial",
+      "warnings": [
+        "models-unconfirmed"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "jina-ai",
+      "name": "Jina AI (Embeddings / Reader API)",
+      "url": "https://jina.ai",
+      "offer": "trial",
+      "warnings": [
+        "models-unconfirmed"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "novita-ai",
+      "name": "Novita AI",
+      "url": "https://novita.ai",
+      "offer": "trial",
+      "warnings": [
+        "models-unconfirmed"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "qwen",
+      "name": "Qwen (Alibaba)",
+      "url": "https://bailian.console.alibabacloud.com",
+      "offer": "trial",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "regolo-ai",
+      "name": "Regolo.ai",
+      "url": "https://regolo.ai",
+      "offer": "trial",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "replicate",
+      "name": "Replicate",
+      "url": "https://replicate.com",
+      "offer": "trial",
+      "warnings": [],
+      "compatible": false,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "sarvam-ai",
+      "name": "Sarvam AI",
+      "url": "https://www.sarvam.ai",
+      "offer": "trial",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": true,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "scaleway-generative-apis",
+      "name": "Scaleway Generative APIs",
+      "url": "https://console.scaleway.com",
+      "offer": "trial",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "tencent-cloud-tokenhub",
+      "name": "Tencent Cloud TokenHub",
+      "url": "https://www.tencentcloud.com",
+      "offer": "trial",
+      "warnings": [],
+      "compatible": true,
+      "card": true,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "uncensoredlabs",
+      "name": "UncensoredLabs",
+      "url": "https://uncensoredlabs.dev",
+      "offer": "trial",
+      "warnings": [
+        "amount-unpublished"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "upstage",
+      "name": "Upstage",
+      "url": "https://console.upstage.ai",
+      "offer": "trial",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "vlm-run-gateway",
+      "name": "VLM Run Gateway",
+      "url": "https://docs.vlm.run",
+      "offer": "trial",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "volcengine-ark",
+      "name": "Volcengine Ark (ByteDance Doubao)",
+      "url": "https://www.volcengine.com",
+      "offer": "trial",
+      "warnings": [
+        "amount-unpublished"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": true,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "voyage-ai",
+      "name": "Voyage AI (embeddings & rerankers)",
+      "url": "https://docs.voyageai.com",
+      "offer": "trial",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "baichuan-ai",
+      "name": "Baichuan AI",
+      "url": "https://platform.baichuan-ai.com",
+      "offer": "trial",
+      "warnings": [
+        "terms-unpublished"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "anyapi",
+      "name": "AnyAPI",
+      "url": "https://anyapi.ai",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "novai",
+      "name": "NovAI",
+      "url": "https://aiapi-pro.com",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "synap",
+      "name": "Synap",
+      "url": "https://synap402.com",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "blockrun",
+      "name": "BlockRun",
+      "url": "https://blockrun.ai",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "merkium",
+      "name": "Merkium",
+      "url": "https://www.merkium.nl",
+      "offer": "permanent",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "munito",
+      "name": "Munito AI",
+      "url": "https://docs.munito.ai",
+      "offer": "renewable",
+      "warnings": [],
+      "compatible": true,
+      "card": false,
+      "phone": true,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "logfare",
+      "name": "Logfare",
+      "url": "https://logfare.ai",
+      "offer": "permanent",
+      "warnings": [
+        "logs-prompts"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "beatapi",
+      "name": "BeatAPI",
+      "url": "https://beatapi.io",
+      "offer": "renewable",
+      "warnings": [
+        "base-url-unconfirmed",
+        "limited-time"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "krafton-raon",
+      "name": "KRAFTON Raon",
+      "url": "https://raon.krafton.ai",
+      "offer": "permanent",
+      "warnings": [
+        "limited-time"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "mixedbread",
+      "name": "Mixedbread",
+      "url": "https://www.mixedbread.com",
+      "offer": "trial",
+      "warnings": [
+        "not-chat"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    },
+    {
+      "id": "wallaby",
+      "name": "Wallaby",
+      "url": "https://wallabytoken.com",
+      "offer": "trial",
+      "warnings": [
+        "base-url-unconfirmed"
+      ],
+      "compatible": true,
+      "card": false,
+      "phone": false,
+      "verified": "2026-12-10"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "plan",
+    "title": "Plan",
+    "routes": ["/plan"],
+    "purpose": "Project one record set through Day, Week, Month, Agenda, Timeline, Capacity, and Commitments perspectives so the user can place work, inspect load, and review promises without seven separate stores.",
+    "prd_refs": ["OT-P0-003", "OT-P0-004", "OT-P1-001", "OT-P1-002"]
+  },
+  "priorities": [
+    { "statement": "Portfolio project and owner-work context stays visible with its source, freshness, and last-known state when an upstream reader is unavailable.", "notes": "Commitments view. Portfolio records remain read-only context; accepted personal time is owned by Planner." },
+    { "statement": "Fixed, flexible, date-assigned, and unscheduled work are visually distinct, and moving one item never silently moves other accepted items.", "notes": "The gesture authorizes that move, not a global optimization (plan §8.3)." },
+    { "statement": "Filtering the visible items never removes hidden obligations from feasibility — capacity stays aware of all authorized busy time.", "notes": "Plan §8.2." },
+    { "statement": "A proposal preview shows original vs proposed geometry, locks, changed demand, remaining conflicts, and affected commitments before any apply.", "notes": "Plan §11.4." },
+    { "statement": "Every perspective is fully usable with a keyboard and screen reader; Agenda is the accessible equivalent of the Timeline.", "notes": "Plan §8.2, §6.7." }
+  ],
+  "states": [
+    { "id": "loading", "description": "The selected range loads; existing accepted placements render before proposals." },
+    { "id": "success", "description": "The chosen perspective shows the record set with truthful time geometry and distinct item kinds." },
+    { "id": "partial", "description": "A proposal is pending review with original and proposed placements labeled, or Portfolio context is available without complete source coverage." },
+    { "id": "stale", "description": "A proposal became stale after input changed and remains inspectable for regeneration, or the Portfolio read is stale and its last-known schedule remains labeled with source freshness." },
+    { "id": "unavailable", "description": "No Portfolio schedule snapshot is available; Planner's own schedule remains usable." },
+    { "id": "empty", "description": "No scheduled items in range: show the empty window with capture and routine affordances." },
+    { "id": "request-error", "description": "A range query failed: keep the last-known accepted schedule visible with a retry." }
+  ],
+  "regions": [
+    {
+      "id": "portfolio-schedule",
+      "purpose": "Show the Portfolio aggregate and owner-work projection with explicit source freshness, partial coverage, saved-copy, and empty states.",
+      "component": { "library": { "component": "experience-surface", "version": "1.0.3" } },
+      "lifecycle": { "kind": "async", "states": ["loading", "ready", "empty", "partial", "error"] }
+    }
+  ],
+  "bindings": {
+    "regions": {
+      "portfolio-schedule": { "testid": "portfolio-schedule-surface" }
+    }
+  }
+}

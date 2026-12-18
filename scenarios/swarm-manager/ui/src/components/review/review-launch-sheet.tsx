@@ -58,11 +58,11 @@ function OptionCard({
       className={cn(
         "flex w-full items-start gap-3 rounded-lg border px-4 py-3 text-left transition-colors",
         disabled
-          ? "cursor-not-allowed border-slate-700/50 bg-slate-800/30 opacity-50"
-          : "border-slate-700 bg-slate-800/50 hover:border-slate-600 hover:bg-slate-800",
+          ? "cursor-not-allowed border-slate-700/50 bg-app-surface-muted/30 opacity-50"
+          : "border-slate-700 bg-app-surface-muted/50 hover:border-slate-600 hover:bg-app-surface-muted",
       )}
     >
-      <div className="mt-0.5 shrink-0 text-slate-400">
+      <div className="mt-0.5 shrink-0 text-app-muted-foreground">
         {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : icon}
       </div>
       <div className="min-w-0 flex-1">
@@ -70,7 +70,7 @@ function OptionCard({
           <p className="text-sm font-medium text-slate-200">{title}</p>
           {badge}
         </div>
-        <p className="mt-0.5 text-xs leading-relaxed text-slate-400">{description}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-app-muted-foreground">{description}</p>
         <p className="mt-1 text-[11px] text-slate-500">{estimate}</p>
       </div>
     </button>
@@ -97,7 +97,7 @@ function AgentStatusBar({ enabled }: { enabled: boolean }) {
         <p className={cn("text-xs font-medium", enabled ? "text-emerald-300" : "text-amber-300")}>
           Review agent {enabled ? "enabled" : "disabled"}
         </p>
-        <p className="mt-0.5 text-[11px] text-slate-400">
+        <p className="mt-0.5 text-[11px] text-app-muted-foreground">
           {enabled
             ? "Both options will spawn an AI agent to gather evidence."
             : "Enable the review agent in Settings to gather evidence automatically."}

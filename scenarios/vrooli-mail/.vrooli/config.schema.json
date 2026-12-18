@@ -1,0 +1,6 @@
+{
+  "settings": {
+    "allow_owner_agents_read": {"type": "boolean", "default": false},
+    "allow_owner_agents_draft": {"type": "boolean", "default": false}
+  }
+}

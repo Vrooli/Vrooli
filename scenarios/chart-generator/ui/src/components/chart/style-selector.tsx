@@ -3,7 +3,7 @@ import * as React from 'react';
 
 import type { ChartStyleId } from '../../lib/chart-engine';
 import { cn } from '../../lib/utils';
-import { Card } from '../ui/card';
+import { Card } from '@vrooli/react-component-library/Card/1';
 
 const stylePresets: Array<{
   id: ChartStyleId;
@@ -15,19 +15,19 @@ const stylePresets: Array<{
     id: 'professional',
     title: 'Professional',
     description: 'Executive-ready styling with clean lines and sharp contrast.',
-    palette: ['#2563eb', '#64748b', '#f59e0b'],
+    palette: ['bg-[#2563eb]', 'bg-[#64748b]', 'bg-[#f59e0b]'],
   },
   {
     id: 'minimal',
     title: 'Minimal',
     description: 'Muted neutrals designed for research reports and documentation.',
-    palette: ['#6b7280', '#d1d5db', '#111827'],
+    palette: ['bg-[#6b7280]', 'bg-[#9ca3af]', 'bg-[#d1d5db]'],
   },
   {
     id: 'vibrant',
     title: 'Vibrant',
     description: 'High-energy palette that shines in marketing and presentations.',
-    palette: ['#f59e0b', '#8b5cf6', '#10b981'],
+    palette: ['bg-[#f59e0b]', 'bg-[#ef4444]', 'bg-[#8b5cf6]'],
   },
 ];
 
@@ -74,8 +74,7 @@ export const StyleSelector: React.FC<StyleSelectorProps> = ({ value, onChange })
               {preset.palette.map((color) => (
                 <span
                   key={color}
-                  className="h-2 flex-1 rounded-full"
-                  style={{ backgroundColor: color }}
+                  className={cn('h-2 flex-1 rounded-full', color)}
                 />
               ))}
             </div>

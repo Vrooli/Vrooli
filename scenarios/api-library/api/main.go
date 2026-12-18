@@ -3,35 +3,50 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/md5"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/csv"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"io"
 	"log"
-	"math"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/vrooli/scenarios/api-library/api/internal/httpjson"
+
+	schema "github.com/vrooli/scenarios/api-library/api/internal/api"
+	integrations "github.com/vrooli/scenarios/api-library/api/internal/discovery"
+	"github.com/vrooli/scenarios/api-library/api/internal/feeds"
+	"github.com/vrooli/scenarios/api-library/api/internal/modelrates"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/lib/pq"
-	_ "github.com/lib/pq"
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/cors"
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/health"
 	"github.com/vrooli/api-core/preflight"
+	coreRedis "github.com/vrooli/api-core/redis"
 	"github.com/vrooli/api-core/server"
+	searchregister "github.com/vrooli/searchregister-go"
 )
 
 // Data models
@@ -62,16 +77,6 @@ type Note struct {
 	Type      string    `json:"type"`
 	CreatedAt time.Time `json:"created_at"`
 	CreatedBy string    `json:"created_by"`
-}
-
-type PricingTier struct {
-	ID               string  `json:"id"`
-	APIID            string  `json:"api_id"`
-	Name             string  `json:"name"`
-	PricePerRequest  float64 `json:"price_per_request"`
-	PricePerMB       float64 `json:"price_per_mb"`
-	MonthlyCost      float64 `json:"monthly_cost"`
-	FreeTierRequests int     `json:"free_tier_requests"`
 }
 
 type APIVersion struct {
@@ -123,8 +128,7 @@ type SemanticSearchClient struct {
 	QdrantURL        string
 	QdrantAPIKey     string
 	QdrantCollection string
-	OllamaURL        string
-	OllamaModel      string
+	OllamaRole       string
 	HTTPClient       *http.Client
 }
 
@@ -218,13 +222,13 @@ type SnippetExecutionLog struct {
 	CreatedAt         time.Time `json:"created_at"`
 }
 
-var db *sql.DB
-var semanticClient *SemanticSearchClient
-var redisClient *redis.Client
-var cacheEnabled bool
-var webhookManager *WebhookManager
-var healthMonitor *HealthMonitor
-var rateLimiter *RateLimiter
+var (
+	db             *sql.DB
+	redisClient    *redis.Client
+	cacheEnabled   bool
+	webhookManager *WebhookManager
+	rateLimiter    *RateLimiter
+)
 
 // RateLimiter manages API rate limiting
 type RateLimiter struct {
@@ -234,10 +238,9 @@ type RateLimiter struct {
 
 // ClientRateInfo tracks rate limit info for a client
 type ClientRateInfo struct {
-	Requests   []time.Time
-	LastReset  time.Time
-	BucketSize int
-	Window     time.Duration
+	Requests []time.Time
+	LastSeen time.Time
+	Window   time.Duration
 }
 
 // NewRateLimiter creates a new rate limiter
@@ -261,7 +264,7 @@ func (rl *RateLimiter) cleanup() {
 		rl.mu.Lock()
 		now := time.Now()
 		for clientID, info := range rl.clients {
-			if now.Sub(info.LastReset) > 1*time.Hour {
+			if now.Sub(info.LastSeen) > info.Window {
 				delete(rl.clients, clientID)
 			}
 		}
@@ -280,17 +283,17 @@ func (rl *RateLimiter) Allow(clientID string, bucketSize int, window time.Durati
 	info, exists := rl.clients[clientID]
 	if !exists {
 		info = &ClientRateInfo{
-			Requests:   make([]time.Time, 0, bucketSize),
-			LastReset:  now,
-			BucketSize: bucketSize,
-			Window:     window,
+			Requests: make([]time.Time, 0, bucketSize),
+			LastSeen: now,
+
+			Window: window,
 		}
 		rl.clients[clientID] = info
 	}
 
 	// Remove old requests outside the window
 	cutoff := now.Add(-window)
-	validRequests := make([]time.Time, 0, len(info.Requests))
+	validRequests := info.Requests[:0]
 	for _, reqTime := range info.Requests {
 		if reqTime.After(cutoff) {
 			validRequests = append(validRequests, reqTime)
@@ -304,33 +307,19 @@ func (rl *RateLimiter) Allow(clientID string, bucketSize int, window time.Durati
 	}
 
 	// Add the current request
+	info.LastSeen = now
 	info.Requests = append(info.Requests, now)
 	return true
 }
 
-// GetClientID extracts a client identifier from the request
+// Bucket by transport peer. Caller-supplied headers are neither authenticated
+// identities nor safe values to retain in the client map.
 func getClientID(r *http.Request) string {
-	// Try to get API key from header
-	apiKey := r.Header.Get("X-API-Key")
-	if apiKey != "" {
-		return "key:" + apiKey
-	}
-
-	// Fall back to IP address
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		ip = r.RemoteAddr
+		return r.RemoteAddr
 	}
-
-	// Check for X-Forwarded-For header (for proxies)
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		ips := strings.Split(xff, ",")
-		if len(ips) > 0 {
-			ip = strings.TrimSpace(ips[0])
-		}
-	}
-
-	return "ip:" + ip
+	return ip
 }
 
 // rateLimitMiddleware applies rate limiting to requests
@@ -364,7 +353,7 @@ func rateLimitMiddleware(next http.Handler) http.Handler {
 		}
 
 		// Check rate limit
-		if !rateLimiter.Allow(clientID, bucketSize, window) {
+		if !rateLimiter.Allow(clientID+"|"+strconv.Itoa(bucketSize), bucketSize, window) {
 			// Add rate limit headers
 			w.Header().Set("X-RateLimit-Limit", strconv.Itoa(bucketSize))
 			w.Header().Set("X-RateLimit-Window", window.String())
@@ -441,22 +430,13 @@ func normalizeSearchParams(req SearchRequest) SearchParams {
 }
 
 func formatPricingSummary(value *float64) string {
-	if value == nil {
-		return "Pricing not available"
+	if value == nil || !validPrice(*value) {
+		return "Per-request price unknown"
 	}
-	v := *value
-	if v <= 0 {
-		return "Free tier available"
-	}
-	formatted := strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.4f", v), "0"), ".")
-	if formatted == "" {
-		formatted = "0"
-	}
-	return fmt.Sprintf("Starts at $%s", formatted)
+	return "$" + strconv.FormatFloat(*value, 'f', -1, 64) + " per request · other fees may apply"
 }
 
 func executeFullTextSearch(ctx context.Context, params SearchParams) ([]SearchResult, error) {
-	log.Printf("🔍 Executing full-text search for query: %s", params.Query)
 	whereClauses := []string{"a.search_vector @@ plainto_tsquery('english', $1)"}
 	args := []interface{}{params.Query}
 	argIndex := 2
@@ -488,17 +468,13 @@ func executeFullTextSearch(ctx context.Context, params SearchParams) ([]SearchRe
 
 	query := fmt.Sprintf(`
 		SELECT 
-			a.id, a.name, a.provider, a.description, a.category,
+			a.id, a.name, a.provider, COALESCE(a.description, ''), COALESCE(a.category, ''),
 			ts_rank(a.search_vector, plainto_tsquery('english', $1)) AS relevance,
 			COALESCE(c.is_configured, false) AS configured,
 			p.min_price
 		FROM apis a
-		LEFT JOIN api_credentials c ON a.id = c.api_id AND c.environment = 'development'
-		LEFT JOIN (
-			SELECT api_id, MIN(COALESCE(price_per_request, monthly_cost)) AS min_price
-			FROM pricing_tiers
-			GROUP BY api_id
-		) p ON a.id = p.api_id
+		LEFT JOIN (SELECT api_id, BOOL_OR(is_configured) AS is_configured FROM api_credentials GROUP BY api_id) c ON a.id=c.api_id
+		`+requestPrices+`
 		WHERE %s
 		ORDER BY relevance DESC
 		LIMIT $%d
@@ -506,19 +482,14 @@ func executeFullTextSearch(ctx context.Context, params SearchParams) ([]SearchRe
 
 	args = append(args, params.Limit)
 
-	log.Printf("📝 Query: %s", query)
-	log.Printf("📝 Args: %v", args)
-
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var results []SearchResult
-	rowCount := 0
+	results := []SearchResult{}
 	for rows.Next() {
-		rowCount++
 		var (
 			result      SearchResult
 			configured  bool
@@ -536,8 +507,7 @@ func executeFullTextSearch(ctx context.Context, params SearchParams) ([]SearchRe
 			&minPriceVal,
 		)
 		if err != nil {
-			log.Printf("Failed to scan search row: %v", err)
-			continue
+			return nil, fmt.Errorf("scan search result: %w", err)
 		}
 
 		result.Configured = configured
@@ -550,13 +520,11 @@ func executeFullTextSearch(ctx context.Context, params SearchParams) ([]SearchRe
 		results = append(results, result)
 	}
 
-	log.Printf("📊 Found %d rows, returned %d results", rowCount, len(results))
-
 	return results, rows.Err()
 }
 
 func (c *SemanticSearchClient) isReady() bool {
-	return c != nil && c.QdrantURL != "" && c.OllamaURL != ""
+	return c != nil && c.QdrantURL != ""
 }
 
 func (c *SemanticSearchClient) SemanticSearch(ctx context.Context, params SearchParams) ([]SearchResult, error) {
@@ -585,56 +553,32 @@ func (c *SemanticSearchClient) generateEmbedding(ctx context.Context, text strin
 		return nil, fmt.Errorf("empty query")
 	}
 
-	model := c.OllamaModel
-	if model == "" {
-		model = "nomic-embed-text"
+	role := c.OllamaRole
+	if role == "" {
+		role = "embedding.default"
 	}
 
-	payload := map[string]interface{}{
-		"model":  model,
-		"prompt": text,
-	}
-
-	body, err := json.Marshal(payload)
+	cmd := exec.CommandContext(ctx, "resource-ollama", "gateway", "embed",
+		"--role", role, "--json", "--input-stdin")
+	cmd.Stdin = strings.NewReader(text)
+	out, err := cmd.Output()
 	if err != nil {
-		return nil, err
-	}
-
-	endpoint := strings.TrimRight(c.OllamaURL, "/") + "/api/embeddings"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	client := c.HTTPClient
-	if client == nil {
-		client = http.DefaultClient
-	}
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		msg, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("ollama embeddings failed (%d): %s", resp.StatusCode, strings.TrimSpace(string(msg)))
+		stderr := ""
+		if exitErr, ok := err.(*exec.ExitError); ok {
+			stderr = strings.TrimSpace(string(exitErr.Stderr))
+		}
+		return nil, fmt.Errorf("resource-ollama gateway embed failed: %v: %s", err, stderr)
 	}
 
 	var result struct {
 		Embedding []float32 `json:"embedding"`
 	}
-
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, err
+	if err := json.Unmarshal(out, &result); err != nil {
+		return nil, fmt.Errorf("decode gateway embed response: %w", err)
 	}
-
 	if len(result.Embedding) == 0 {
 		return nil, fmt.Errorf("embedding response was empty")
 	}
-
 	return result.Embedding, nil
 }
 
@@ -738,16 +682,12 @@ func hydrateSearchResults(ctx context.Context, ids []string, scores map[string]f
 
 	query := `
 		SELECT 
-			a.id, a.name, a.provider, a.description, a.category,
+			a.id, a.name, a.provider, COALESCE(a.description, ''), COALESCE(a.category, ''),
 			COALESCE(c.is_configured, false) AS configured,
 			p.min_price
 		FROM apis a
-		LEFT JOIN api_credentials c ON a.id = c.api_id AND c.environment = 'development'
-		LEFT JOIN (
-			SELECT api_id, MIN(COALESCE(price_per_request, monthly_cost)) AS min_price
-			FROM pricing_tiers
-			GROUP BY api_id
-		) p ON a.id = p.api_id
+		LEFT JOIN (SELECT api_id, BOOL_OR(is_configured) AS is_configured FROM api_credentials GROUP BY api_id) c ON a.id=c.api_id
+		` + requestPrices + `
 		WHERE a.id = ANY($1::uuid[])
 		ORDER BY array_position($1::uuid[], a.id)
 	`
@@ -777,7 +717,7 @@ func hydrateSearchResults(ctx context.Context, ids []string, scores map[string]f
 			&minPriceVal,
 		)
 		if err != nil {
-			log.Printf("Failed to scan semantic search row: %v", err)
+			slog.Error("failed to scan semantic search row", "error", err)
 			continue
 		}
 
@@ -829,20 +769,20 @@ func filterValidUUIDs(ids []string) []string {
 	return valid
 }
 
-func populateInitialEmbeddings() {
-	ctx := context.Background()
-	time.Sleep(2 * time.Second) // Wait for service to fully initialize
+func populateInitialEmbeddings(semanticClient *SemanticSearchClient) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
 
-	log.Println("🔄 Checking for APIs needing embeddings...")
+	slog.Info("checking for APIs needing embeddings")
 
 	// Get all APIs
-	rows, err := db.Query(`
-		SELECT id, name, provider, description, category
+	rows, err := db.QueryContext(ctx, `
+		SELECT id, name, provider, COALESCE(description,''), COALESCE(category,'')
 		FROM apis
 		WHERE status != 'deprecated'
 	`)
 	if err != nil {
-		log.Printf("Failed to fetch APIs for embedding: %v", err)
+		slog.Error("failed to fetch APIs for embedding", "error", err)
 		return
 	}
 	defer rows.Close()
@@ -870,7 +810,7 @@ func populateInitialEmbeddings() {
 	}
 
 	if len(apisToEmbed) == 0 {
-		log.Println("No APIs found to embed")
+		slog.Info("no APIs found to embed")
 		return
 	}
 
@@ -882,235 +822,20 @@ func populateInitialEmbeddings() {
 		// Generate embedding
 		embedding, err := semanticClient.generateEmbedding(ctx, embeddingText)
 		if err != nil {
-			log.Printf("Failed to generate embedding for %s: %v", api.Name, err)
+			slog.Error("failed to generate API embedding", "api_name", api.Name, "error", err)
 			continue
 		}
 
 		// Store in Qdrant
 		if err := semanticClient.storeEmbedding(ctx, api.ID, embedding, api.Name, api.Provider, api.Category); err != nil {
-			log.Printf("Failed to store embedding for %s: %v", api.Name, err)
+			slog.Error("failed to store API embedding", "api_name", api.Name, "error", err)
 			continue
 		}
 
-		log.Printf("✅ Created embedding for: %s", api.Name)
+		slog.Info("created API embedding", "api_name", api.Name)
 	}
 
-	log.Println("✨ Embedding population complete")
-}
-
-// startPricingRefresh starts a goroutine that refreshes API pricing periodically
-func startPricingRefresh() {
-	// Initial refresh after 1 minute
-	time.Sleep(1 * time.Minute)
-	refreshAPIPricing()
-
-	// Then refresh every 24 hours
-	ticker := time.NewTicker(24 * time.Hour)
-	defer ticker.Stop()
-
-	for range ticker.C {
-		refreshAPIPricing()
-	}
-}
-
-// refreshAPIPricing fetches and updates pricing for all APIs
-func refreshAPIPricing() {
-	log.Println("🔄 Starting API pricing refresh...")
-
-	// Get all APIs with pricing URLs
-	rows, err := db.Query(`
-		SELECT id, name, pricing_url 
-		FROM apis 
-		WHERE pricing_url IS NOT NULL AND pricing_url != ''
-	`)
-	if err != nil {
-		log.Printf("Failed to fetch APIs for pricing refresh: %v", err)
-		return
-	}
-	defer rows.Close()
-
-	refreshedCount := 0
-	for rows.Next() {
-		var id, name, pricingURL string
-		if err := rows.Scan(&id, &name, &pricingURL); err != nil {
-			continue
-		}
-
-		// Fetch and parse pricing from URL
-		pricing := fetchPricingFromURL(pricingURL)
-		if pricing != nil {
-			// Update pricing tiers
-			updatePricingTiers(id, pricing)
-			refreshedCount++
-			log.Printf("✅ Updated pricing for %s", name)
-		}
-	}
-
-	// Update last_refreshed timestamp for all processed APIs
-	_, err = db.Exec(`
-		UPDATE apis 
-		SET last_refreshed = NOW() 
-		WHERE pricing_url IS NOT NULL AND pricing_url != ''
-	`)
-	if err != nil {
-		log.Printf("Failed to update last_refreshed timestamp: %v", err)
-	}
-
-	log.Printf("✨ Pricing refresh complete. Updated %d APIs", refreshedCount)
-}
-
-// fetchPricingFromURL attempts to fetch pricing information from a URL
-func fetchPricingFromURL(url string) map[string]interface{} {
-	// Simple implementation - in production this would use more sophisticated parsing
-	resp, err := http.Get(url)
-	if err != nil {
-		return nil
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return nil
-	}
-
-	// For now, return a placeholder - real implementation would parse the pricing page
-	// This could be enhanced to scrape common pricing patterns or use APIs
-	return map[string]interface{}{
-		"updated": true,
-	}
-}
-
-// updatePricingTiers updates the pricing tiers for an API
-func updatePricingTiers(apiID string, pricing map[string]interface{}) {
-	// For demonstration, update the timestamp
-	// Real implementation would parse and store actual pricing data
-	_, err := db.Exec(`
-		UPDATE pricing_tiers 
-		SET updated_at = NOW() 
-		WHERE api_id = $1
-	`, apiID)
-	if err != nil {
-		log.Printf("Failed to update pricing tiers for API %s: %v", apiID, err)
-	}
-}
-
-// calculateCostHandler calculates estimated costs based on usage patterns
-func calculateCostHandler(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		APIID            string  `json:"api_id"`
-		RequestsPerMonth int     `json:"requests_per_month"`
-		DataPerRequestMB float64 `json:"data_per_request_mb"`
-	}
-
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
-		return
-	}
-
-	// Get pricing tiers for the API
-	rows, err := db.Query(`
-		SELECT name, price_per_request, price_per_mb, monthly_cost, free_tier_requests
-		FROM pricing_tiers
-		WHERE api_id = $1
-		ORDER BY price_per_request ASC NULLS LAST
-	`, req.APIID)
-	if err != nil {
-		http.Error(w, "Failed to fetch pricing tiers", http.StatusInternalServerError)
-		return
-	}
-	defer rows.Close()
-
-	var bestTier struct {
-		Name          string             `json:"name"`
-		EstimatedCost float64            `json:"estimated_cost"`
-		CostBreakdown map[string]float64 `json:"cost_breakdown"`
-	}
-
-	minCost := math.MaxFloat64
-	for rows.Next() {
-		var tier PricingTier
-		if err := rows.Scan(&tier.Name, &tier.PricePerRequest, &tier.PricePerMB, &tier.MonthlyCost, &tier.FreeTierRequests); err != nil {
-			continue
-		}
-
-		// Calculate cost for this tier
-		billableRequests := math.Max(0, float64(req.RequestsPerMonth-tier.FreeTierRequests))
-		requestCost := billableRequests * tier.PricePerRequest
-		dataCost := float64(req.RequestsPerMonth) * req.DataPerRequestMB * tier.PricePerMB
-		totalCost := tier.MonthlyCost + requestCost + dataCost
-
-		if totalCost < minCost {
-			minCost = totalCost
-			bestTier.Name = tier.Name
-			bestTier.EstimatedCost = totalCost
-			bestTier.CostBreakdown = map[string]float64{
-				"monthly_base": tier.MonthlyCost,
-				"request_cost": requestCost,
-				"data_cost":    dataCost,
-			}
-		}
-	}
-
-	// Compare with other similar APIs
-	alternatives := findCostEffectiveAlternatives(req.APIID, minCost)
-
-	response := map[string]interface{}{
-		"recommended_tier": bestTier,
-		"alternatives":     alternatives,
-		"savings_tip":      generateSavingsTip(req.RequestsPerMonth),
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
-}
-
-// findCostEffectiveAlternatives finds cheaper alternatives with similar capabilities
-func findCostEffectiveAlternatives(apiID string, currentCost float64) []map[string]interface{} {
-	// Get the category of the current API
-	var category string
-	err := db.QueryRow("SELECT category FROM apis WHERE id = $1", apiID).Scan(&category)
-	if err != nil {
-		return nil
-	}
-
-	// Find alternatives in the same category
-	query := `
-		SELECT DISTINCT a.id, a.name, a.provider, 
-		       MIN(pt.price_per_request) as min_price
-		FROM apis a
-		LEFT JOIN pricing_tiers pt ON a.id = pt.api_id
-		WHERE a.category = $1 AND a.id != $2
-		GROUP BY a.id, a.name, a.provider
-		HAVING MIN(pt.price_per_request) < $3 OR MIN(pt.price_per_request) IS NULL
-		ORDER BY min_price ASC NULLS LAST
-		LIMIT 3
-	`
-
-	rows, err := db.Query(query, category, apiID, currentCost/10000) // Rough estimate
-	if err != nil {
-		return nil
-	}
-	defer rows.Close()
-
-	var alternatives []map[string]interface{}
-	for rows.Next() {
-		var id, name, provider string
-		var minPrice sql.NullFloat64
-		if err := rows.Scan(&id, &name, &provider, &minPrice); err != nil {
-			continue
-		}
-
-		alt := map[string]interface{}{
-			"id":       id,
-			"name":     name,
-			"provider": provider,
-		}
-		if minPrice.Valid {
-			alt["estimated_savings"] = fmt.Sprintf("%.2f%%", (currentCost-minPrice.Float64*10000)/currentCost*100)
-		}
-		alternatives = append(alternatives, alt)
-	}
-
-	return alternatives
+	slog.Info("API embedding population complete")
 }
 
 // generateSavingsTip generates cost-saving recommendations based on usage
@@ -1129,34 +854,53 @@ func generateSavingsTip(requestsPerMonth int) string {
 
 // trackAPIVersion tracks version changes for APIs
 func trackAPIVersion(apiID string, newVersion string, changeSummary string, breakingChanges bool) error {
-	// Check if version changed
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if rollbackErr := tx.Rollback(); rollbackErr != nil && !errors.Is(rollbackErr, sql.ErrTxDone) {
+			slog.Warn("failed to roll back API version transaction", "api_id", apiID, "error", rollbackErr)
+		}
+	}()
+
+	// Lock the API row so concurrent version updates cannot overwrite each other's history.
 	var currentVersion string
-	err := db.QueryRow("SELECT version FROM apis WHERE id = $1", apiID).Scan(&currentVersion)
-	if err != nil && err != sql.ErrNoRows {
+	err = tx.QueryRow("SELECT version FROM apis WHERE id = $1 FOR UPDATE", apiID).Scan(&currentVersion)
+	if err != nil {
 		return err
 	}
 
-	// Only track if version actually changed
 	if currentVersion != newVersion {
-		versionID := uuid.New().String()
-		_, err := db.Exec(`
-			INSERT INTO api_versions (id, api_id, version, change_summary, breaking_changes, created_at)
-			VALUES ($1, $2, $3, $4, $5, NOW())
-		`, versionID, apiID, newVersion, changeSummary, breakingChanges)
+		if _, err := tx.Exec("UPDATE apis SET version = $1 WHERE id = $2", newVersion, apiID); err != nil {
+			return err
+		}
+		// The database trigger creates the canonical history row for every version update.
+		// Enrich it here to preserve the request's details without writing a duplicate row.
+		result, err := tx.Exec(`
+			UPDATE api_versions
+			SET change_summary = $1, breaking_changes = $2
+			WHERE id = (
+				SELECT id FROM api_versions
+				WHERE api_id = $3 AND version = $4
+				ORDER BY created_at DESC, id DESC
+				LIMIT 1
+			)
+		`, changeSummary, breakingChanges, apiID, newVersion)
 		if err != nil {
 			return err
 		}
-
-		// Update current version in APIs table
-		_, err = db.Exec("UPDATE apis SET version = $1 WHERE id = $2", newVersion, apiID)
-		if err != nil {
-			return err
+		if n, err := result.RowsAffected(); err != nil || n != 1 {
+			if err != nil {
+				return err
+			}
+			return fmt.Errorf("expected one version history row for API %s version %s, updated %d", apiID, newVersion, n)
 		}
 
-		log.Printf("📝 Tracked version change for API %s: %s -> %s", apiID, currentVersion, newVersion)
+		slog.Info("tracked API version change", "api_id", apiID, "previous_version", currentVersion, "version", newVersion)
 	}
 
-	return nil
+	return tx.Commit()
 }
 
 // getAPIVersionsHandler returns version history for an API
@@ -1187,7 +931,7 @@ func getAPIVersionsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(versions)
+	httpjson.Encode(w, versions)
 }
 
 // updateAPIVersionHandler updates API version with tracking
@@ -1257,15 +1001,17 @@ func (c *SemanticSearchClient) storeEmbedding(ctx context.Context, apiID string,
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := http.DefaultClient.Do(req)
+	if c.QdrantAPIKey != "" {
+		req.Header.Set("api-key", c.QdrantAPIKey)
+	}
+	resp, err := c.HTTPClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("failed to store embedding: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("failed to store embedding (status %d): %s", resp.StatusCode, string(body))
+		return fmt.Errorf("failed to store embedding (status %d)", resp.StatusCode)
 	}
 
 	return nil
@@ -1280,23 +1026,48 @@ func main() {
 	}
 
 	initDB()
-	semanticClient = initSemanticSearchClient()
 	initRedisCache()
 
 	// Initialize webhook manager
-	webhookManager = NewWebhookManager(db)
+	worker, stopWorker := context.WithCancel(context.Background())
+	webhookManager = newWebhookManager(worker, db, time.Now, calculateBackoffAt)
+	var workers sync.WaitGroup
+	searchFilePath, err := filepath.Abs(filepath.Join("..", ".vrooli", "search.json"))
+	if err != nil {
+		slog.Warn("search descriptor path unavailable; integration search remains local", "error", err)
+	} else {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			searchregister.Register(worker, searchregister.Config{
+				ScenarioID:     "api-library",
+				SearchFilePath: searchFilePath,
+				Logger:         log.Default(),
+			})
+		}()
+	}
 
 	// Initialize rate limiter
 	rateLimiter = NewRateLimiter()
 
-	// Initialize embeddings for existing APIs if semantic search is enabled
-	if semanticClient != nil && semanticClient.isReady() {
-		go populateInitialEmbeddings()
+	// Keyword search needs no model calls. Indexing the entire catalog is opt-in.
+	if os.Getenv("API_LIBRARY_INDEX_ON_START") == "true" {
+		if client := initSemanticSearchClient(); client != nil && client.isReady() {
+			go populateInitialEmbeddings(client)
+		}
 	}
 
-	// Start periodic pricing refresh (every 24 hours)
-	go startPricingRefresh()
-
+	checks := directoryChecks()
+	jobs := append(checks.Jobs(), modelRates().Service)
+	for _, job := range jobs {
+		workers.Add(1)
+		go func(job feeds.Service) {
+			defer workers.Done()
+			ticker := time.NewTicker(time.Minute)
+			defer ticker.Stop()
+			job.Run(worker, ticker.C, func(message string) { slog.Warn(message) })
+		}(job)
+	}
 	router := setupRouter()
 
 	// Setup CORS
@@ -1308,17 +1079,26 @@ func main() {
 
 	handler := c.Handler(router)
 
-	log.Println("API Library service starting...")
+	slog.Info("API Library service starting")
+
 	if err := server.Run(server.Config{
 		Handler: handler,
 		Cleanup: func(ctx context.Context) error {
+			stopWorker()
+			workers.Wait()
+			if webhookManager != nil {
+				if err := webhookManager.Shutdown(ctx); err != nil {
+					return err
+				}
+			}
 			if db != nil {
 				return db.Close()
 			}
 			return nil
 		},
 	}); err != nil {
-		log.Fatalf("Server error: %v", err)
+		slog.Error("API Library server failed", "error", err)
+		os.Exit(1)
 	}
 }
 
@@ -1328,7 +1108,8 @@ func initDB() {
 		Driver: "postgres",
 	})
 	if err != nil {
-		log.Fatal("Database connection failed:", err)
+		slog.Error("database connection failed", "error", err)
+		os.Exit(1)
 	}
 
 	// Set connection pool settings with better values
@@ -1337,38 +1118,25 @@ func initDB() {
 	db.SetConnMaxLifetime(30 * time.Minute) // Increased from 5 minutes
 	db.SetConnMaxIdleTime(10 * time.Minute) // Added idle timeout
 
-	log.Println("🎉 Database connection pool established successfully!")
+	slog.Info("database connection pool established")
 
 	// Initialize database schema
 	if err := initializeSchema(); err != nil {
-		log.Printf("⚠️  Warning: Failed to initialize schema: %v", err)
+		slog.Warn("failed to initialize schema", "error", err)
 		// Continue anyway as schema might already exist
 	}
 }
 
 func initRedisCache() {
 	// Redis is optional - if not available, caching will be disabled
-	redisHost := os.Getenv("REDIS_HOST")
-	if redisHost == "" {
-		redisHost = "localhost"
-	}
-
-	redisPort := os.Getenv("REDIS_PORT")
-	if redisPort == "" {
-		redisPort = "6379"
-	}
-
-	redisDB := 0
-	if dbStr := os.Getenv("REDIS_DB"); dbStr != "" {
-		if parsed, err := strconv.Atoi(dbStr); err == nil {
-			redisDB = parsed
-		}
+	redisConfig, err := coreRedis.Resolve(os.Getenv)
+	if err != nil {
+		slog.Warn("Redis configuration unavailable; caching disabled", "error", err)
+		return
 	}
 
 	redisClient = redis.NewClient(&redis.Options{
-		Addr:     fmt.Sprintf("%s:%s", redisHost, redisPort),
-		DB:       redisDB,
-		Password: os.Getenv("REDIS_PASSWORD"),
+		Addr: redisConfig.Addr, DB: redisConfig.DB, Password: redisConfig.Password,
 	})
 
 	// Test Redis connection
@@ -1376,22 +1144,30 @@ func initRedisCache() {
 	defer cancel()
 
 	if err := redisClient.Ping(ctx).Err(); err != nil {
-		log.Printf("⚠️  Redis not available: %v - caching disabled", err)
+		slog.Warn("Redis unavailable; caching disabled", "error", err)
 		redisClient = nil
 		cacheEnabled = false
 	} else {
-		log.Printf("✅ Redis cache enabled at %s:%s", redisHost, redisPort)
+		slog.Info("Redis cache enabled", "address", redisConfig.Addr)
 		cacheEnabled = true
 	}
 }
 
 // Cache helper functions
-func getCacheKey(prefix string, params interface{}) string {
-	// Create a deterministic cache key from the parameters
+// Each API instance owns a random cache namespace. Rotating its generation
+// also isolates late responses from requests that started before a change.
+var (
+	searchInstance   = uuid.NewString()
+	searchGeneration atomic.Uint64
+)
+
+func searchCacheKey(params SearchParams) string {
 	data, _ := json.Marshal(params)
-	hash := md5.Sum(data)
-	return fmt.Sprintf("%s:%s", prefix, hex.EncodeToString(hash[:]))
+	hash := sha256.Sum256(data)
+	return fmt.Sprintf("api-library:search:%s:%d:%s", searchInstance, searchGeneration.Load(), hex.EncodeToString(hash[:]))
 }
+
+func invalidateSearchCache() { searchGeneration.Add(1) }
 
 func getFromCache(ctx context.Context, key string) ([]byte, error) {
 	if !cacheEnabled || redisClient == nil {
@@ -1421,158 +1197,13 @@ func setCache(ctx context.Context, key string, value interface{}, expiration tim
 	return redisClient.Set(ctx, key, data, expiration).Err()
 }
 
-func invalidateCachePattern(ctx context.Context, pattern string) error {
-	if !cacheEnabled || redisClient == nil {
-		return nil
-	}
-
-	// Get all keys matching the pattern
-	keys, err := redisClient.Keys(ctx, pattern).Result()
-	if err != nil {
-		return err
-	}
-
-	if len(keys) > 0 {
-		return redisClient.Del(ctx, keys...).Err()
-	}
-
-	return nil
-}
-
 func initializeSchema() error {
-	// Check if tables exist, if not create them
-	var tableCount int
-	err := db.QueryRow(`
-		SELECT COUNT(*) 
-		FROM information_schema.tables 
-		WHERE table_schema = 'public' 
-		AND table_name IN ('apis', 'endpoints', 'pricing_tiers', 'notes', 'api_credentials')
-	`).Scan(&tableCount)
-
-	if err != nil {
-		return fmt.Errorf("failed to check existing tables: %v", err)
+	if err := database.EnsureSchemas(context.Background(), db, database.SchemaProviderFunc(schema.Schema)); err != nil {
+		return fmt.Errorf("apply api-library schema: %w", err)
 	}
 
-	// If all tables exist, skip initialization
-	if tableCount >= 5 {
-		log.Println("✅ Database schema already initialized")
-		return nil
-	}
-
-	log.Println("📝 Initializing database schema...")
-
-	// Create tables directly with individual statements to handle partial failures better
-	tables := []string{
-		`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`,
-		`CREATE TABLE IF NOT EXISTS apis (
-			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-			name VARCHAR(255) NOT NULL UNIQUE,
-			provider VARCHAR(255) NOT NULL,
-			description TEXT,
-			base_url VARCHAR(500),
-			documentation_url VARCHAR(500),
-			pricing_url VARCHAR(500),
-			category VARCHAR(100),
-			status VARCHAR(50) DEFAULT 'active',
-			sunset_date DATE,
-			auth_type VARCHAR(50),
-			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-			updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-			last_refreshed TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-			source_url VARCHAR(500),
-			tags TEXT[],
-			capabilities TEXT[],
-			search_vector tsvector
-		)`,
-		`CREATE TABLE IF NOT EXISTS endpoints (
-			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-			api_id UUID NOT NULL REFERENCES apis(id) ON DELETE CASCADE,
-			path VARCHAR(500) NOT NULL,
-			method VARCHAR(10) NOT NULL,
-			description TEXT,
-			rate_limit_requests INTEGER,
-			rate_limit_period VARCHAR(50),
-			request_schema JSONB,
-			response_schema JSONB,
-			requires_auth BOOLEAN DEFAULT true,
-			auth_details JSONB,
-			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-			updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-			UNIQUE(api_id, path, method)
-		)`,
-		`CREATE TABLE IF NOT EXISTS pricing_tiers (
-			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-			api_id UUID NOT NULL REFERENCES apis(id) ON DELETE CASCADE,
-			name VARCHAR(255) NOT NULL,
-			price_per_request DECIMAL(10, 6),
-			price_per_mb DECIMAL(10, 6),
-			price_per_minute DECIMAL(10, 6),
-			monthly_cost DECIMAL(10, 2),
-			annual_cost DECIMAL(10, 2),
-			free_tier_requests INTEGER,
-			free_tier_mb INTEGER,
-			max_requests_per_month INTEGER,
-			pricing_details JSONB,
-			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-			updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-			UNIQUE(api_id, name)
-		)`,
-		`CREATE TABLE IF NOT EXISTS notes (
-			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-			api_id UUID NOT NULL REFERENCES apis(id) ON DELETE CASCADE,
-			content TEXT NOT NULL,
-			type VARCHAR(50) NOT NULL,
-			endpoint_id UUID REFERENCES endpoints(id) ON DELETE CASCADE,
-			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-			created_by VARCHAR(255) DEFAULT 'system',
-			scenario_source VARCHAR(255),
-			helpful_count INTEGER DEFAULT 0,
-			not_helpful_count INTEGER DEFAULT 0
-		)`,
-		`CREATE TABLE IF NOT EXISTS api_credentials (
-			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-			api_id UUID NOT NULL REFERENCES apis(id) ON DELETE CASCADE,
-			is_configured BOOLEAN DEFAULT false,
-			configuration_date TIMESTAMP,
-			last_verified TIMESTAMP,
-			environment VARCHAR(50) DEFAULT 'development',
-			last_used TIMESTAMP,
-			usage_count INTEGER DEFAULT 0,
-			configuration_notes TEXT,
-			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-			updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-			UNIQUE(api_id, environment)
-		)`,
-	}
-
-	for _, table := range tables {
-		if _, err := db.Exec(table); err != nil {
-			log.Printf("⚠️  Warning: Failed to create table: %v", err)
-			// Continue with other tables
-		}
-	}
-
-	// Create indexes
-	indexes := []string{
-		`CREATE INDEX IF NOT EXISTS idx_apis_status ON apis(status)`,
-		`CREATE INDEX IF NOT EXISTS idx_apis_category ON apis(category)`,
-		`CREATE INDEX IF NOT EXISTS idx_apis_provider ON apis(provider)`,
-		`CREATE INDEX IF NOT EXISTS idx_endpoints_api_id ON endpoints(api_id)`,
-		`CREATE INDEX IF NOT EXISTS idx_pricing_api_id ON pricing_tiers(api_id)`,
-		`CREATE INDEX IF NOT EXISTS idx_notes_api_id ON notes(api_id)`,
-		`CREATE INDEX IF NOT EXISTS idx_credentials_api_id ON api_credentials(api_id)`,
-		`CREATE INDEX IF NOT EXISTS idx_credentials_configured ON api_credentials(is_configured)`,
-	}
-
-	for _, index := range indexes {
-		if _, err := db.Exec(index); err != nil {
-			log.Printf("⚠️  Warning: Failed to create index: %v", err)
-		}
-	}
-
-	log.Println("✅ Database schema initialized successfully")
-
-	// Insert minimal seed data to get started
+	// Insert minimal seed data to get started. The schema itself remains owned
+	// by the domain provider above.
 	seedData := []string{
 		`INSERT INTO apis (name, provider, description, base_url, documentation_url, category, auth_type, tags, capabilities)
 		 VALUES ('OpenAI API', 'OpenAI', 'Access to GPT models for text generation, embeddings, and more', 
@@ -1588,11 +1219,20 @@ func initializeSchema() error {
 
 	for _, seed := range seedData {
 		if _, err := db.Exec(seed); err != nil {
-			log.Printf("⚠️  Warning: Failed to insert seed data: %v", err)
+			slog.Warn("failed to insert seed data", "error", err)
 		}
 	}
 
 	return nil
+}
+
+func directoryChecks() integrations.Checks {
+	setting := os.Getenv("API_LIBRARY_SOURCE_CHECKS")
+	return integrations.Checks{Base: feeds.Service{DB: db, Now: time.Now, Disabled: setting == "off" || setting == "" && os.Getenv("API_LIBRARY_MODEL_RATES") == "off"}}
+}
+
+func modelRates() modelrates.Service {
+	return modelrates.New(feeds.Service{DB: db, Now: time.Now, Disabled: os.Getenv("API_LIBRARY_MODEL_RATES") == "off"})
 }
 
 func setupRouter() *mux.Router {
@@ -1608,6 +1248,9 @@ func setupRouter() *mux.Router {
 
 	// Search endpoints
 	v1.HandleFunc("/search", searchAPIsHandler).Methods("GET", "POST")
+	v1.HandleFunc("/integrations", integrations.Handler).Methods("GET")
+	v1.Handle("/integration-sources", directoryChecks()).Methods("GET")
+	v1.Handle("/model-rates", modelRates()).Methods("GET")
 
 	// API CRUD
 	v1.HandleFunc("/apis", listAPIsHandler).Methods("GET")
@@ -1656,10 +1299,10 @@ func setupRouter() *mux.Router {
 	// Integration recipes
 	v1.HandleFunc("/apis/{id}/recipes", getRecipesHandler).Methods("GET")
 	v1.HandleFunc("/apis/{id}/recipes", createRecipeHandler).Methods("POST")
+	v1.HandleFunc("/recipes/successful", getSuccessfulRecipesHandler).Methods("GET")
 	v1.HandleFunc("/recipes/{id}", getRecipeHandler).Methods("GET")
 	v1.HandleFunc("/recipes/{id}", updateRecipeHandler).Methods("PUT")
 	v1.HandleFunc("/recipes/{id}", deleteRecipeHandler).Methods("DELETE")
-	v1.HandleFunc("/recipes/successful", getSuccessfulRecipesHandler).Methods("GET")
 
 	// API Comparison Matrix
 	v1.HandleFunc("/compare", compareAPIsHandler).Methods("POST")
@@ -1667,7 +1310,7 @@ func setupRouter() *mux.Router {
 	// Usage Analytics
 	v1.HandleFunc("/apis/{id}/usage", trackUsageHandler).Methods("POST")
 	v1.HandleFunc("/apis/{id}/analytics", getAnalyticsHandler).Methods("GET")
-	v1.HandleFunc("/recommendations", getRecommendationsHandler).Methods("GET")
+	v1.HandleFunc("/recommendations", recommendationsHandler(time.Now)).Methods("GET")
 
 	// Webhook Management
 	v1.HandleFunc("/webhooks", createWebhookHandler).Methods("POST")
@@ -1713,22 +1356,25 @@ func searchAPIsHandler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		if configuredStr := strings.TrimSpace(r.URL.Query().Get("configured")); configuredStr != "" {
-			if parsed, err := strconv.ParseBool(configuredStr); err == nil {
-				searchReq.Configured = &parsed
+		values := r.URL.Query()
+		for _, key := range []string{"configured", "configured_only"} {
+			if !values.Has(key) {
+				continue
 			}
+			parsed, err := strconv.ParseBool(strings.TrimSpace(values.Get(key)))
+			if err != nil || len(values[key]) != 1 || searchReq.Configured != nil && *searchReq.Configured != parsed {
+				catalogError(w, 400, "invalid or conflicting configured filter")
+				return
+			}
+			searchReq.Configured = &parsed
 		}
-
-		if configuredOnly := strings.TrimSpace(r.URL.Query().Get("configured_only")); configuredOnly != "" {
-			if parsed, err := strconv.ParseBool(configuredOnly); err == nil {
-				searchReq.Configured = &parsed
+		if values.Has("max_price") {
+			price, err := parsePrice(values.Get("max_price"))
+			if err != nil || len(values["max_price"]) != 1 {
+				catalogError(w, 400, "invalid max_price")
+				return
 			}
-		}
-
-		if maxPriceStr := strings.TrimSpace(r.URL.Query().Get("max_price")); maxPriceStr != "" {
-			if parsed, err := strconv.ParseFloat(maxPriceStr, 64); err == nil {
-				searchReq.MaxPrice = &parsed
-			}
+			searchReq.MaxPrice = &price
 		}
 
 		allCategories := r.URL.Query()["category"]
@@ -1740,26 +1386,38 @@ func searchAPIsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if f := searchReq.Filters; f != nil {
+		if f.MaxPrice != nil && searchReq.MaxPrice != nil && *f.MaxPrice != *searchReq.MaxPrice || f.Configured != nil && searchReq.Configured != nil && *f.Configured != *searchReq.Configured {
+			catalogError(w, 400, "conflicting search filters")
+			return
+		}
+	}
 	params := normalizeSearchParams(searchReq)
+	if params.MaxPrice != nil && !validPrice(*params.MaxPrice) {
+		catalogError(w, 400, "invalid max_price")
+		return
+	}
 	if params.Query == "" {
-		http.Error(w, "Query parameter is required", http.StatusBadRequest)
+		catalogError(w, 400, "query parameter is required")
 		return
 	}
 
 	// Try to get from cache first
-	cacheKey := getCacheKey("search", params)
+	cacheKey := searchCacheKey(params)
 	if cached, err := getFromCache(r.Context(), cacheKey); err == nil {
 		// Cache hit - return cached response
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("X-Cache", "HIT")
-		w.Write(cached)
+		if _, err := w.Write(cached); err != nil {
+			slog.Debug("failed to write cached search response", "error", err)
+		}
 		return
 	}
 
 	// Cache miss - perform search
 	results, method, err := performSearch(r.Context(), params)
 	if err != nil {
-		log.Printf("Search query failed: %v", err)
+		slog.Error("API search query failed", "error", err)
 		http.Error(w, "Search failed", http.StatusInternalServerError)
 		return
 	}
@@ -1771,27 +1429,28 @@ func searchAPIsHandler(w http.ResponseWriter, r *http.Request) {
 		"method":  method,
 	}
 
+	// Keep local rows and discovery results distinct. A listing cannot
+	// satisfy a configured, category or pricing filter without local evidence.
+	if !params.RequireConfigured && params.MaxPrice == nil && len(params.Categories) == 0 {
+		directory, err := integrations.Preview(params.Query, params.Limit)
+		if err != nil {
+			http.Error(w, "Integration search unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		response["integrations"] = directory
+	}
+
 	// Cache the response for 5 minutes
-	setCache(r.Context(), cacheKey, response, 5*time.Minute)
+	if err := setCache(r.Context(), cacheKey, response, 5*time.Minute); err != nil {
+		slog.Warn("failed to cache API search response", "error", err)
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Cache", "MISS")
-	json.NewEncoder(w).Encode(response)
+	httpjson.Encode(w, response)
 }
 
 func performSearch(ctx context.Context, params SearchParams) ([]SearchResult, string, error) {
-	// Temporarily disable semantic search until embeddings are synchronized
-	// TODO: Re-enable after populating embeddings with correct database IDs
-	// if semanticClient != nil && semanticClient.isReady() {
-	// 	results, err := semanticClient.SemanticSearch(ctx, params)
-	// 	if err == nil && len(results) > 0 {
-	// 		return results, "semantic", nil
-	// 	}
-	// 	if err != nil {
-	// 		log.Printf("Semantic search attempt failed: %v", err)
-	// 	}
-	// }
-
 	results, err := executeFullTextSearch(ctx, params)
 	if err != nil {
 		return nil, "keyword", err
@@ -1800,55 +1459,50 @@ func performSearch(ctx context.Context, params SearchParams) ([]SearchResult, st
 }
 
 func initSemanticSearchClient() *SemanticSearchClient {
-	qdrantURL := strings.TrimSpace(os.Getenv("QDRANT_URL"))
+	return initSemanticSearchClientWithEnv(os.Getenv)
+}
+
+// initSemanticSearchClientWithEnv makes the deployment configuration contract
+// testable without mutating process-wide environment state.
+func initSemanticSearchClientWithEnv(getenv func(string) string) *SemanticSearchClient {
+	qdrantURL := strings.TrimSpace(getenv("QDRANT_URL"))
 	if qdrantURL == "" {
-		qdrantURL = strings.TrimSpace(os.Getenv("QDRANT_BASE_URL"))
+		qdrantURL = strings.TrimSpace(getenv("QDRANT_BASE_URL"))
 	}
 	if qdrantURL == "" {
-		if port := strings.TrimSpace(os.Getenv("RESOURCE_PORT_QDRANT")); port != "" {
+		if port := strings.TrimSpace(getenv("RESOURCE_PORT_QDRANT")); port != "" {
 			qdrantURL = fmt.Sprintf("http://localhost:%s", port)
 		}
 	}
 	qdrantURL = strings.TrimRight(qdrantURL, "/")
 
-	ollamaURL := strings.TrimSpace(os.Getenv("OLLAMA_URL"))
-	if ollamaURL == "" {
-		ollamaURL = strings.TrimSpace(os.Getenv("OLLAMA_BASE_URL"))
-	}
-	if ollamaURL == "" {
-		if port := strings.TrimSpace(os.Getenv("RESOURCE_PORT_OLLAMA")); port != "" {
-			ollamaURL = fmt.Sprintf("http://localhost:%s", port)
-		}
-	}
-	ollamaURL = strings.TrimRight(ollamaURL, "/")
-
-	if qdrantURL == "" || ollamaURL == "" {
-		log.Println("🧠 Semantic search disabled (Qdrant or Ollama URL missing)")
+	if qdrantURL == "" {
+		slog.Info("semantic search disabled because Qdrant URL is missing")
 		return nil
 	}
 
-	collection := strings.TrimSpace(os.Getenv("QDRANT_COLLECTION"))
+	collection := strings.TrimSpace(getenv("QDRANT_COLLECTION"))
 	if collection == "" {
 		collection = "api_embeddings"
 	}
 
-	model := strings.TrimSpace(os.Getenv("OLLAMA_EMBED_MODEL"))
-	if model == "" {
-		model = "nomic-embed-text"
+	role := strings.TrimSpace(getenv("OLLAMA_EMBED_ROLE"))
+	if role == "" {
+		role = "embedding.default"
 	}
 
 	client := &SemanticSearchClient{
 		QdrantURL:        qdrantURL,
-		QdrantAPIKey:     strings.TrimSpace(os.Getenv("QDRANT_API_KEY")),
+		QdrantAPIKey:     strings.TrimSpace(getenv("QDRANT_API_KEY")),
 		QdrantCollection: collection,
-		OllamaURL:        ollamaURL,
-		OllamaModel:      model,
+		OllamaRole:       role,
 		HTTPClient: &http.Client{
-			Timeout: 15 * time.Second,
+			Timeout:       15 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}
 
-	log.Printf("🔍 Semantic search enabled (Qdrant: %s, Collection: %s, Model: %s)", client.QdrantURL, client.QdrantCollection, client.OllamaModel)
+	slog.Info("Qdrant embedding client configured")
 	return client
 }
 
@@ -1860,7 +1514,7 @@ func listAPIsHandler(w http.ResponseWriter, r *http.Request) {
 	category := r.URL.Query().Get("category")
 	status := r.URL.Query().Get("status")
 
-	query := `SELECT id, name, provider, description, category, status FROM apis WHERE 1=1`
+	query := `SELECT id, name, provider, COALESCE(description,''), COALESCE(category,''), COALESCE(status,'active') FROM apis WHERE 1=1`
 	var args []interface{}
 	argCount := 0
 
@@ -1880,25 +1534,30 @@ func listAPIsHandler(w http.ResponseWriter, r *http.Request) {
 
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
-		log.Printf("Failed to fetch APIs: %v", err)
+		slog.Error("failed to fetch APIs", "error", err)
 		http.Error(w, "Failed to fetch APIs", http.StatusInternalServerError)
 		return
 	}
 	defer rows.Close()
 
-	var apis []API
+	apis := []API{}
 	for rows.Next() {
 		var api API
 		err := rows.Scan(&api.ID, &api.Name, &api.Provider, &api.Description, &api.Category, &api.Status)
 		if err != nil {
-			log.Printf("Failed to scan API: %v", err)
-			continue
+			slog.Error("failed to scan API", "error", err)
+			catalogError(w, 500, "failed to read catalog row")
+			return
 		}
 		apis = append(apis, api)
 	}
 
+	if rows.Err() != nil {
+		catalogError(w, 500, "incomplete catalog results")
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(apis)
+	httpjson.Encode(w, apis)
 }
 
 // sanitizeString escapes HTML to prevent XSS attacks
@@ -1925,6 +1584,16 @@ func createAPIHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if strings.TrimSpace(api.Name) == "" || strings.TrimSpace(api.Provider) == "" {
+		catalogError(w, 400, "name and provider are required")
+		return
+	}
+	if api.Status == "" {
+		api.Status = "active"
+	}
+	if api.AuthType == "" {
+		api.AuthType = "none"
+	}
 	// Sanitize all string inputs to prevent XSS
 	api.Name = sanitizeString(api.Name)
 	api.Provider = sanitizeString(api.Provider)
@@ -1956,14 +1625,9 @@ func createAPIHandler(w http.ResponseWriter, r *http.Request) {
 		api.Status, api.AuthType, pq.Array(api.Tags), pq.Array(api.Capabilities),
 		api.SourceURL).Scan(&api.CreatedAt, &api.UpdatedAt)
 
-	if err != nil {
-		log.Printf("Failed to create API: %v", err)
-		http.Error(w, "Failed to create API", http.StatusInternalServerError)
+	if !mutationResult(w, err) {
 		return
 	}
-
-	// Invalidate search cache when new API is added
-	invalidateCachePattern(r.Context(), "search:*")
 
 	// Trigger webhook event for API creation
 	if webhookManager != nil {
@@ -1977,12 +1641,14 @@ func createAPIHandler(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(api)
+	httpjson.Encode(w, api)
 }
 
 func getAPIHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	apiID := vars["id"]
+	apiID, ok := catalogID(w, r)
+	if !ok {
+		return
+	}
 
 	var api API
 	var baseURL, docURL, pricingURL, sourceURL sql.NullString
@@ -1993,7 +1659,7 @@ func getAPIHandler(w http.ResponseWriter, r *http.Request) {
 			base_url, documentation_url, pricing_url, 
 			COALESCE(category, 'general'), COALESCE(status, 'active'), COALESCE(auth_type, 'none'), 
 			tags, capabilities,
-			created_at, updated_at, last_refreshed, source_url
+			created_at, updated_at, last_refreshed, source_url, COALESCE(version,'')
 		FROM apis WHERE id = $1
 	`
 
@@ -2002,13 +1668,13 @@ func getAPIHandler(w http.ResponseWriter, r *http.Request) {
 		&baseURL, &docURL, &pricingURL,
 		&api.Category, &api.Status, &api.AuthType,
 		pq.Array(&api.Tags), pq.Array(&api.Capabilities),
-		&api.CreatedAt, &api.UpdatedAt, &api.LastRefreshed, &sourceURL)
+		&api.CreatedAt, &api.UpdatedAt, &api.LastRefreshed, &sourceURL, &api.Version)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "API not found", http.StatusNotFound)
+		catalogError(w, 404, "API not found")
 		return
 	} else if err != nil {
-		log.Printf("Error fetching API %s: %v", apiID, err)
+		slog.Error("failed to fetch API", "api_id", apiID, "error", err)
 		http.Error(w, "Failed to fetch API", http.StatusInternalServerError)
 		return
 	}
@@ -2038,32 +1704,18 @@ func getAPIHandler(w http.ResponseWriter, r *http.Request) {
 		api.Capabilities = []string{}
 	}
 
-	// Set default version if not in database
-	if api.Version == "" {
-		api.Version = "1.0.0"
+	notes, err := loadNotes(r.Context(), apiID)
+	if err != nil {
+		catalogError(w, 500, "failed to fetch notes")
+		return
 	}
-
-	// Fetch notes
-	notesQuery := `SELECT id, content, type, created_at, created_by FROM notes WHERE api_id = $1`
-	rows, err := db.Query(notesQuery, apiID)
-
-	var notes []Note
-	if err == nil && rows != nil {
-		defer rows.Close()
-		for rows.Next() {
-			var note Note
-			rows.Scan(&note.ID, &note.Content, &note.Type, &note.CreatedAt, &note.CreatedBy)
-			notes = append(notes, note)
-		}
-	}
-
 	response := map[string]interface{}{
 		"api":   api,
 		"notes": notes,
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	httpjson.Encode(w, response)
 }
 
 func getAPIEndpointsHandler(w http.ResponseWriter, r *http.Request) {
@@ -2078,7 +1730,6 @@ func getAPIEndpointsHandler(w http.ResponseWriter, r *http.Request) {
 		FROM endpoints 
 		WHERE api_id = $1
 		ORDER BY method, path`, apiID)
-
 	if err != nil {
 		http.Error(w, "Database error", http.StatusInternalServerError)
 		return
@@ -2138,90 +1789,46 @@ func getAPIEndpointsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(endpoints)
-}
-
-func updateAPIHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	apiID := vars["id"]
-
-	var api API
-	if err := json.NewDecoder(r.Body).Decode(&api); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
-		return
-	}
-
-	query := `
-		UPDATE apis 
-		SET name = $2, provider = $3, description = $4, base_url = $5,
-			documentation_url = $6, pricing_url = $7, category = $8,
-			status = $9, auth_type = $10, tags = $11, capabilities = $12,
-			source_url = $13, updated_at = NOW()
-		WHERE id = $1
-	`
-
-	_, err := db.Exec(query, apiID, api.Name, api.Provider, api.Description,
-		api.BaseURL, api.DocumentationURL, api.PricingURL, api.Category,
-		api.Status, api.AuthType, pq.Array(api.Tags), pq.Array(api.Capabilities),
-		api.SourceURL)
-
-	if err != nil {
-		http.Error(w, "Failed to update API", http.StatusInternalServerError)
-		return
-	}
-
-	// Invalidate cache when API is updated
-	invalidateCachePattern(r.Context(), "search:*")
-
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func deleteAPIHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	apiID := vars["id"]
-
-	_, err := db.Exec("DELETE FROM apis WHERE id = $1", apiID)
-	if err != nil {
-		http.Error(w, "Failed to delete API", http.StatusInternalServerError)
-		return
-	}
-
-	// Invalidate cache when API is deleted
-	invalidateCachePattern(r.Context(), "search:*")
-
-	w.WriteHeader(http.StatusNoContent)
+	httpjson.Encode(w, endpoints)
 }
 
 func getNotesHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	apiID := vars["id"]
-
-	query := `SELECT id, content, type, created_at, created_by FROM notes WHERE api_id = $1 ORDER BY created_at DESC`
-	rows, err := db.Query(query, apiID)
-	if err != nil {
-		http.Error(w, "Failed to fetch notes", http.StatusInternalServerError)
+	apiID, ok := catalogID(w, r)
+	if !ok {
 		return
 	}
-	defer rows.Close()
 
-	var notes []Note
+	notes, err := loadNotes(r.Context(), apiID)
+	if err != nil {
+		catalogError(w, 500, "failed to fetch notes")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	httpjson.Encode(w, notes)
+}
+
+func loadNotes(ctx context.Context, id string) ([]Note, error) {
+	rows, err := db.QueryContext(ctx, `SELECT id,content,type,created_at,COALESCE(created_by,'') FROM notes WHERE api_id=$1 ORDER BY created_at DESC,id`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	notes := []Note{}
 	for rows.Next() {
-		var note Note
-		err := rows.Scan(&note.ID, &note.Content, &note.Type, &note.CreatedAt, &note.CreatedBy)
-		if err != nil {
-			continue
+		note := Note{APIID: id}
+		if err := rows.Scan(&note.ID, &note.Content, &note.Type, &note.CreatedAt, &note.CreatedBy); err != nil {
+			return nil, err
 		}
-		note.APIID = apiID
 		notes = append(notes, note)
 	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(notes)
+	return notes, rows.Err()
 }
 
 func addNoteHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	apiID := vars["id"]
+	apiID, ok := catalogID(w, r)
+	if !ok {
+		return
+	}
 
 	var note Note
 	if err := json.NewDecoder(r.Body).Decode(&note); err != nil {
@@ -2247,42 +1854,40 @@ func addNoteHandler(w http.ResponseWriter, r *http.Request) {
 		RETURNING created_at
 	`
 
-	err := db.QueryRow(query, note.ID, note.APIID, note.Content, note.Type, note.CreatedBy).Scan(&note.CreatedAt)
-	if err != nil {
-		log.Printf("Error adding note to API %s: %v", apiID, err)
-		http.Error(w, "Failed to add note", http.StatusInternalServerError)
+	err := db.QueryRowContext(r.Context(), query, note.ID, note.APIID, note.Content, note.Type, note.CreatedBy).Scan(&note.CreatedAt)
+	if !mutationResult(w, err) {
 		return
 	}
-
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(note)
+	httpjson.Encode(w, note)
 }
 
 func getConfiguredAPIsHandler(w http.ResponseWriter, r *http.Request) {
 	query := `
-		SELECT a.id, a.name, a.provider, a.description, a.category, c.environment, c.configuration_date
+		SELECT a.id, a.name, a.provider, COALESCE(a.description,''), COALESCE(a.category,''), COALESCE(c.environment,''), c.configuration_date
 		FROM apis a
 		JOIN api_credentials c ON a.id = c.api_id
 		WHERE c.is_configured = true
 		ORDER BY a.name
 	`
 
-	rows, err := db.Query(query)
+	rows, err := db.QueryContext(r.Context(), query)
 	if err != nil {
 		http.Error(w, "Failed to fetch configured APIs", http.StatusInternalServerError)
 		return
 	}
 	defer rows.Close()
 
-	var results []map[string]interface{}
+	results := []map[string]interface{}{}
 	for rows.Next() {
 		var id, name, provider, description, category, environment string
-		var configDate time.Time
+		var configDate *time.Time
 
 		err := rows.Scan(&id, &name, &provider, &description, &category, &environment, &configDate)
 		if err != nil {
-			continue
+			catalogError(w, 500, "failed to read catalog row")
+			return
 		}
 
 		results = append(results, map[string]interface{}{
@@ -2296,13 +1901,19 @@ func getConfiguredAPIsHandler(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
+	if rows.Err() != nil {
+		catalogError(w, 500, "incomplete catalog results")
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(results)
+	httpjson.Encode(w, results)
 }
 
 func markConfiguredHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	apiID := vars["id"]
+	apiID, ok := catalogID(w, r)
+	if !ok {
+		return
+	}
 
 	var config struct {
 		Environment string `json:"environment"`
@@ -2325,12 +1936,10 @@ func markConfiguredHandler(w http.ResponseWriter, r *http.Request) {
 		DO UPDATE SET is_configured = true, configuration_notes = $3, configuration_date = NOW()
 	`
 
-	_, err := db.Exec(query, apiID, config.Environment, config.Notes)
-	if err != nil {
-		http.Error(w, "Failed to mark API as configured", http.StatusInternalServerError)
+	_, err := db.ExecContext(r.Context(), query, apiID, config.Environment, config.Notes)
+	if !mutationResult(w, err) {
 		return
 	}
-
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -2356,7 +1965,7 @@ func requestResearchHandler(w http.ResponseWriter, r *http.Request) {
 	reqJSON, _ := json.Marshal(req.Requirements)
 	_, err := db.Exec(query, researchID, req.Capability, reqJSON)
 	if err != nil {
-		log.Printf("Error creating research request: %v", err)
+		slog.Error("failed to create research request", "error", err)
 		http.Error(w, "Failed to create research request", http.StatusInternalServerError)
 		return
 	}
@@ -2372,16 +1981,17 @@ func requestResearchHandler(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(response)
+	httpjson.Encode(w, response)
 }
 
 // triggerResearchAssistant calls the research-assistant API to perform research
 func triggerResearchAssistant(researchID string, capability string, requirements map[string]interface{}) {
-	// First check if research-assistant is running
-	researchPort := getResearchAssistantPort()
-	if researchPort == "" {
-		log.Printf("Research-assistant not running, cannot trigger research for ID: %s", researchID)
-		updateResearchStatus(researchID, "failed", "Research-assistant service not available")
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	researchURL, err := resolveResearchAssistantURL(ctx, configuredResearchAssistantResolver())
+	if err != nil {
+		slog.Warn("research assistant unavailable", "research_id", researchID, "error", err)
+		updateResearchStatus(researchID, "failed", researchAssistantUnavailableMessage(err))
 		return
 	}
 
@@ -2401,20 +2011,23 @@ func triggerResearchAssistant(researchID string, capability string, requirements
 	}
 
 	searchJSON, _ := json.Marshal(searchReq)
-	resp, err := http.Post(
-		fmt.Sprintf("http://localhost:%s/api/search", researchPort),
-		"application/json",
-		bytes.NewBuffer(searchJSON),
-	)
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, researchAssistantSearchURL(researchURL), bytes.NewBuffer(searchJSON))
 	if err != nil {
-		log.Printf("Failed to call research-assistant: %v", err)
+		slog.Error("failed to prepare research assistant request", "error", err)
+		updateResearchStatus(researchID, "failed", "Failed to prepare research request")
+		return
+	}
+	request.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(request)
+	if err != nil {
+		slog.Error("research assistant request failed", "error", err)
 		updateResearchStatus(researchID, "failed", "Failed to connect to research service")
 		return
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		log.Printf("Research-assistant returned status %d", resp.StatusCode)
+		slog.Warn("research assistant returned an unsuccessful status", "status_code", resp.StatusCode)
 		updateResearchStatus(researchID, "failed", "Research service returned an error")
 		return
 	}
@@ -2422,7 +2035,7 @@ func triggerResearchAssistant(researchID string, capability string, requirements
 	// Parse research results and store discovered APIs
 	var searchResults map[string]interface{}
 	if err := json.NewDecoder(resp.Body).Decode(&searchResults); err != nil {
-		log.Printf("Failed to parse research results: %v", err)
+		slog.Error("failed to parse research results", "error", err)
 		updateResearchStatus(researchID, "failed", "Failed to parse research results")
 		return
 	}
@@ -2431,43 +2044,36 @@ func triggerResearchAssistant(researchID string, capability string, requirements
 	processResearchResults(researchID, capability, searchResults)
 }
 
-// getResearchAssistantPort attempts to get the port of the running research-assistant
-func getResearchAssistantPort() string {
-	// Try using vrooli CLI to get the port
-	cmd := "vrooli scenario port research-assistant api 2>/dev/null"
-	out, err := exec.Command("bash", "-c", cmd).Output()
-	if err == nil && len(out) > 0 {
-		return strings.TrimSpace(string(out))
-	}
+type scenarioURLResolver interface {
+	ResolveScenarioURLDefault(ctx context.Context, scenarioSlug string) (string, error)
+}
 
-	// Fallback to checking if default port is in use
-	// Research-assistant typically uses port range 16000-16999
-	for port := 16100; port <= 16110; port++ {
-		conn, err := net.Dial("tcp", fmt.Sprintf("localhost:%d", port))
-		if err == nil {
-			conn.Close()
-			// Try to verify it's the research-assistant
-			resp, err := http.Get(fmt.Sprintf("http://localhost:%d/health", port))
-			if err == nil {
-				defer resp.Body.Close()
-				var health map[string]interface{}
-				if json.NewDecoder(resp.Body).Decode(&health) == nil {
-					if service, ok := health["service"].(string); ok && service == "research-assistant" {
-						return strconv.Itoa(port)
-					}
-				}
-			}
-		}
-	}
+const researchAssistantAPIBaseURLEnv = "RESEARCH_ASSISTANT_API_BASE_URL"
 
-	return ""
+func configuredResearchAssistantResolver() scenarioURLResolver {
+	return discovery.NewResolverWithOptionalStaticOverride(os.Getenv(researchAssistantAPIBaseURLEnv))
+}
+
+func resolveResearchAssistantURL(ctx context.Context, resolver scenarioURLResolver) (string, error) {
+	if resolver == nil {
+		return "", fmt.Errorf("scenario URL resolver is not configured")
+	}
+	return resolver.ResolveScenarioURLDefault(ctx, "research-assistant")
+}
+
+func researchAssistantSearchURL(baseURL string) string {
+	return strings.TrimRight(baseURL, "/") + "/api/search"
+}
+
+func researchAssistantUnavailableMessage(err error) string {
+	return fmt.Sprintf("Research-assistant service unavailable: %v. Configure %s for an external or deployed service.", err, researchAssistantAPIBaseURLEnv)
 }
 
 // updateResearchStatus updates the status of a research request in the database
 func updateResearchStatus(researchID string, status string, errorMsg string) {
 	query := `UPDATE research_requests SET status = $1, error_message = $2, updated_at = NOW() WHERE id = $3`
 	if _, err := db.Exec(query, status, errorMsg, researchID); err != nil {
-		log.Printf("Failed to update research status: %v", err)
+		slog.Error("failed to update research status", "error", err)
 	}
 }
 
@@ -2515,7 +2121,9 @@ func processResearchResults(researchID string, capability string, results map[st
 						VALUES ($1, $2, $3, 'tip', 'research-assistant', NOW())
 					`
 					noteContent := fmt.Sprintf("Automatically discovered via research for '%s' capability", capability)
-					db.Exec(noteQuery, noteID, apiID, noteContent)
+					if _, err := db.Exec(noteQuery, noteID, apiID, noteContent); err != nil {
+						slog.Warn("failed to save research discovery note", "api_id", apiID, "error", err)
+					}
 				}
 			}
 		}
@@ -2554,7 +2162,7 @@ func extractAPIName(title string, urlStr string) string {
 			if name == "www" && len(parts) > 1 {
 				name = parts[1]
 			}
-			return strings.Title(name)
+			return titleWords(name)
 		}
 	}
 
@@ -2570,7 +2178,7 @@ func extractProvider(urlStr string) string {
 		// Get domain without TLD
 		parts := strings.Split(host, ".")
 		if len(parts) > 0 {
-			return strings.Title(parts[0])
+			return titleWords(parts[0])
 		}
 	}
 	return "Unknown Provider"
@@ -2584,10 +2192,14 @@ func exportAPIsHandler(w http.ResponseWriter, r *http.Request) {
 	if format == "" {
 		format = "json"
 	}
+	if format != "json" && format != "csv" {
+		http.Error(w, "format must be json or csv", http.StatusBadRequest)
+		return
+	}
 
 	// Check if database is connected
 	if db == nil {
-		log.Println("Export handler error: database connection is nil")
+		slog.Error("API export failed because the database connection is nil")
 		http.Error(w, "Database not connected", http.StatusInternalServerError)
 		return
 	}
@@ -2601,10 +2213,10 @@ func exportAPIsHandler(w http.ResponseWriter, r *http.Request) {
 		ORDER BY a.name
 	`
 
-	rows, err := db.Query(query)
+	rows, err := db.QueryContext(r.Context(), query)
 	if err != nil {
-		log.Printf("Export handler database query error: %v", err)
-		http.Error(w, fmt.Sprintf("Database error: %v", err), http.StatusInternalServerError)
+		slog.Error("API export query failed", "error", err)
+		http.Error(w, "Database error", http.StatusInternalServerError)
 		return
 	}
 	defer rows.Close()
@@ -2620,8 +2232,9 @@ func exportAPIsHandler(w http.ResponseWriter, r *http.Request) {
 			&tags, &capabilities, &api.CreatedAt, &api.UpdatedAt,
 		)
 		if err != nil {
-			log.Printf("Export handler row scan error: %v", err)
-			continue
+			slog.Error("API export row scan failed", "error", err)
+			http.Error(w, "Failed to read export row", http.StatusInternalServerError)
+			return
 		}
 		if docURL.Valid {
 			api.DocumentationURL = docURL.String
@@ -2633,30 +2246,47 @@ func exportAPIsHandler(w http.ResponseWriter, r *http.Request) {
 		api.Capabilities = []string(capabilities)
 		apis = append(apis, api)
 	}
+	if err := rows.Err(); err != nil {
+		slog.Error("API export row iteration failed", "error", err)
+		http.Error(w, "Failed to read export rows", http.StatusInternalServerError)
+		return
+	}
 
-	log.Printf("Export handler: Found %d APIs to export", len(apis))
+	slog.Info("exporting API catalog", "record_count", len(apis))
 
 	switch format {
 	case "csv":
 		w.Header().Set("Content-Type", "text/csv")
 		w.Header().Set("Content-Disposition", "attachment; filename=api-library.csv")
-
-		// Write CSV header
-		fmt.Fprintln(w, "Name,Provider,Category,Status,Description,BaseURL,DocumentationURL,Tags")
-
-		// Write data rows
-		for _, api := range apis {
-			tags := strings.Join(api.Tags, ";")
-			fmt.Fprintf(w, "%s,%s,%s,%s,%s,%s,%s,%s\n",
-				api.Name, api.Provider, api.Category, api.Status,
-				api.Description, api.BaseURL, api.DocumentationURL, tags)
+		writer := csv.NewWriter(w)
+		if err := writer.Write([]string{"Name", "Provider", "Category", "Status", "Description", "BaseURL", "DocumentationURL", "Tags"}); err != nil {
+			return
 		}
+		for _, api := range apis {
+			if err := writer.Write([]string{
+				csvExportCell(api.Name), csvExportCell(api.Provider), csvExportCell(api.Category), csvExportCell(api.Status), csvExportCell(api.Description),
+				csvExportCell(api.BaseURL), csvExportCell(api.DocumentationURL), csvExportCell(strings.Join(api.Tags, ";")),
+			}); err != nil {
+				return
+			}
+		}
+		writer.Flush()
 	default:
 		// JSON format (default)
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Content-Disposition", "attachment; filename=api-library.json")
-		json.NewEncoder(w).Encode(apis)
+		httpjson.Encode(w, apis)
 	}
+}
+
+// csvExportCell prevents spreadsheet formula execution while preserving normal
+// catalog values and relying on encoding/csv for structural escaping.
+func csvExportCell(value string) string {
+	trimmed := strings.TrimLeft(value, " \t\r\n")
+	if trimmed != "" && strings.ContainsRune("=+-@", rune(trimmed[0])) {
+		return "'" + value
+	}
+	return value
 }
 
 // Category and tag handlers
@@ -2690,7 +2320,7 @@ func getCategoriesHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(categories)
+	httpjson.Encode(w, categories)
 }
 
 func getTagsHandler(w http.ResponseWriter, r *http.Request) {
@@ -2724,12 +2354,14 @@ func getTagsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(tags)
+	httpjson.Encode(w, tags)
 }
 
 func updateAPITagsHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	apiID := vars["id"]
+	apiID, ok := catalogID(w, r)
+	if !ok {
+		return
+	}
 
 	var request struct {
 		Tags []string `json:"tags"`
@@ -2753,26 +2385,22 @@ func updateAPITagsHandler(w http.ResponseWriter, r *http.Request) {
 		Tags pq.StringArray `json:"tags"`
 	}
 
-	err := db.QueryRow(query, apiID, pq.Array(request.Tags)).Scan(
+	err := db.QueryRowContext(r.Context(), query, apiID, pq.Array(request.Tags)).Scan(
 		&updatedAPI.ID, &updatedAPI.Name, &updatedAPI.Tags,
 	)
 
-	if err != nil {
-		if err == sql.ErrNoRows {
-			http.Error(w, "API not found", http.StatusNotFound)
-		} else {
-			http.Error(w, "Database error", http.StatusInternalServerError)
-		}
+	if !mutationResult(w, err) {
 		return
 	}
-
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(updatedAPI)
+	httpjson.Encode(w, updatedAPI)
 }
 
 func updateAPIStatusHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	apiID := vars["id"]
+	apiID, ok := catalogID(w, r)
+	if !ok {
+		return
+	}
 
 	var request struct {
 		Status     string  `json:"status"`
@@ -2813,328 +2441,15 @@ func updateAPIStatusHandler(w http.ResponseWriter, r *http.Request) {
 		SunsetDate *time.Time `json:"sunset_date,omitempty"`
 	}
 
-	err := db.QueryRow(query, apiID, request.Status, request.SunsetDate).Scan(
+	err := db.QueryRowContext(r.Context(), query, apiID, request.Status, request.SunsetDate).Scan(
 		&updatedAPI.ID, &updatedAPI.Name, &updatedAPI.Status, &updatedAPI.SunsetDate,
 	)
 
-	if err != nil {
-		if err == sql.ErrNoRows {
-			http.Error(w, "API not found", http.StatusNotFound)
-		} else {
-			http.Error(w, "Database error", http.StatusInternalServerError)
-		}
+	if !mutationResult(w, err) {
 		return
 	}
-
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(updatedAPI)
-}
-
-// Recipe handlers
-
-func getRecipesHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	apiID := vars["id"]
-
-	query := `
-		SELECT id, name, description, use_case, steps, prerequisites,
-			   expected_outcome, estimated_time_minutes, difficulty_level,
-			   related_api_ids, times_used, success_rate, rating, rating_count,
-			   created_at, updated_at, created_by, last_updated_by, tags
-		FROM integration_recipes
-		WHERE api_id = $1
-		ORDER BY rating DESC, times_used DESC
-	`
-
-	rows, err := db.Query(query, apiID)
-	if err != nil {
-		http.Error(w, "Failed to fetch recipes", http.StatusInternalServerError)
-		return
-	}
-	defer rows.Close()
-
-	var recipes []IntegrationRecipe
-	for rows.Next() {
-		var r IntegrationRecipe
-		var steps, prerequisites sql.NullString
-		var relatedIDs, tags sql.NullString
-
-		err := rows.Scan(
-			&r.ID, &r.Name, &r.Description, &r.UseCase,
-			&steps, &prerequisites, &r.ExpectedOutcome,
-			&r.EstimatedTimeMinutes, &r.DifficultyLevel,
-			&relatedIDs, &r.TimesUsed, &r.SuccessRate,
-			&r.Rating, &r.RatingCount, &r.CreatedAt,
-			&r.UpdatedAt, &r.CreatedBy, &r.LastUpdatedBy, &tags,
-		)
-		if err != nil {
-			continue
-		}
-
-		r.APIID = apiID
-		if steps.Valid {
-			json.Unmarshal([]byte(steps.String), &r.Steps)
-		}
-		if prerequisites.Valid {
-			json.Unmarshal([]byte(prerequisites.String), &r.Prerequisites)
-		}
-		if relatedIDs.Valid {
-			json.Unmarshal([]byte(relatedIDs.String), &r.RelatedAPIIDs)
-		}
-		if tags.Valid {
-			json.Unmarshal([]byte(tags.String), &r.Tags)
-		}
-
-		recipes = append(recipes, r)
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"recipes": recipes,
-		"count":   len(recipes),
-	})
-}
-
-func createRecipeHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	apiID := vars["id"]
-
-	var recipe IntegrationRecipe
-	if err := json.NewDecoder(r.Body).Decode(&recipe); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
-		return
-	}
-
-	if recipe.Name == "" || recipe.Description == "" || recipe.UseCase == "" {
-		http.Error(w, "Name, description, and use_case are required", http.StatusBadRequest)
-		return
-	}
-
-	recipe.ID = uuid.New().String()
-	recipe.APIID = apiID
-	recipe.CreatedAt = time.Now()
-	recipe.UpdatedAt = time.Now()
-	if recipe.CreatedBy == "" {
-		recipe.CreatedBy = "api"
-	}
-	recipe.LastUpdatedBy = recipe.CreatedBy
-	if recipe.DifficultyLevel == "" {
-		recipe.DifficultyLevel = "intermediate"
-	}
-
-	stepsJSON, _ := json.Marshal(recipe.Steps)
-	prereqJSON, _ := json.Marshal(recipe.Prerequisites)
-	relatedJSON, _ := json.Marshal(recipe.RelatedAPIIDs)
-	tagsJSON, _ := json.Marshal(recipe.Tags)
-
-	query := `
-		INSERT INTO integration_recipes (
-			id, api_id, name, description, use_case, steps, prerequisites,
-			expected_outcome, estimated_time_minutes, difficulty_level,
-			related_api_ids, tags, created_by, last_updated_by
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-		RETURNING id
-	`
-
-	err := db.QueryRow(
-		query, recipe.ID, apiID, recipe.Name, recipe.Description, recipe.UseCase,
-		string(stepsJSON), string(prereqJSON), recipe.ExpectedOutcome,
-		recipe.EstimatedTimeMinutes, recipe.DifficultyLevel,
-		string(relatedJSON), string(tagsJSON), recipe.CreatedBy, recipe.LastUpdatedBy,
-	).Scan(&recipe.ID)
-
-	if err != nil {
-		http.Error(w, "Failed to create recipe", http.StatusInternalServerError)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(recipe)
-}
-
-func getRecipeHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	recipeID := vars["id"]
-
-	query := `
-		SELECT id, api_id, name, description, use_case, steps, prerequisites,
-			   expected_outcome, estimated_time_minutes, difficulty_level,
-			   related_api_ids, times_used, success_rate, rating, rating_count,
-			   created_at, updated_at, created_by, last_updated_by, tags
-		FROM integration_recipes
-		WHERE id = $1
-	`
-
-	var recipe IntegrationRecipe
-	var steps, prerequisites sql.NullString
-	var relatedIDs, tags sql.NullString
-
-	err := db.QueryRow(query, recipeID).Scan(
-		&recipe.ID, &recipe.APIID, &recipe.Name, &recipe.Description, &recipe.UseCase,
-		&steps, &prerequisites, &recipe.ExpectedOutcome,
-		&recipe.EstimatedTimeMinutes, &recipe.DifficultyLevel,
-		&relatedIDs, &recipe.TimesUsed, &recipe.SuccessRate,
-		&recipe.Rating, &recipe.RatingCount, &recipe.CreatedAt,
-		&recipe.UpdatedAt, &recipe.CreatedBy, &recipe.LastUpdatedBy, &tags,
-	)
-
-	if err == sql.ErrNoRows {
-		http.Error(w, "Recipe not found", http.StatusNotFound)
-		return
-	} else if err != nil {
-		http.Error(w, "Failed to fetch recipe", http.StatusInternalServerError)
-		return
-	}
-
-	if steps.Valid {
-		json.Unmarshal([]byte(steps.String), &recipe.Steps)
-	}
-	if prerequisites.Valid {
-		json.Unmarshal([]byte(prerequisites.String), &recipe.Prerequisites)
-	}
-	if relatedIDs.Valid {
-		json.Unmarshal([]byte(relatedIDs.String), &recipe.RelatedAPIIDs)
-	}
-	if tags.Valid {
-		json.Unmarshal([]byte(tags.String), &recipe.Tags)
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(recipe)
-}
-
-func updateRecipeHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	recipeID := vars["id"]
-
-	var recipe IntegrationRecipe
-	if err := json.NewDecoder(r.Body).Decode(&recipe); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
-		return
-	}
-
-	recipe.UpdatedAt = time.Now()
-	if recipe.LastUpdatedBy == "" {
-		recipe.LastUpdatedBy = "api"
-	}
-
-	stepsJSON, _ := json.Marshal(recipe.Steps)
-	prereqJSON, _ := json.Marshal(recipe.Prerequisites)
-	relatedJSON, _ := json.Marshal(recipe.RelatedAPIIDs)
-	tagsJSON, _ := json.Marshal(recipe.Tags)
-
-	query := `
-		UPDATE integration_recipes
-		SET name = $2, description = $3, use_case = $4, steps = $5,
-			prerequisites = $6, expected_outcome = $7, estimated_time_minutes = $8,
-			difficulty_level = $9, related_api_ids = $10, tags = $11,
-			updated_at = $12, last_updated_by = $13
-		WHERE id = $1
-		RETURNING id
-	`
-
-	err := db.QueryRow(
-		query, recipeID, recipe.Name, recipe.Description, recipe.UseCase,
-		string(stepsJSON), string(prereqJSON), recipe.ExpectedOutcome,
-		recipe.EstimatedTimeMinutes, recipe.DifficultyLevel,
-		string(relatedJSON), string(tagsJSON),
-		recipe.UpdatedAt, recipe.LastUpdatedBy,
-	).Scan(&recipe.ID)
-
-	if err == sql.ErrNoRows {
-		http.Error(w, "Recipe not found", http.StatusNotFound)
-		return
-	} else if err != nil {
-		http.Error(w, "Failed to update recipe", http.StatusInternalServerError)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(recipe)
-}
-
-func deleteRecipeHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	recipeID := vars["id"]
-
-	query := `DELETE FROM integration_recipes WHERE id = $1`
-	result, err := db.Exec(query, recipeID)
-	if err != nil {
-		http.Error(w, "Failed to delete recipe", http.StatusInternalServerError)
-		return
-	}
-
-	rowsAffected, err := result.RowsAffected()
-	if err != nil || rowsAffected == 0 {
-		http.Error(w, "Recipe not found", http.StatusNotFound)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func getSuccessfulRecipesHandler(w http.ResponseWriter, r *http.Request) {
-	minSuccessRate := 0.7
-	if rate := r.URL.Query().Get("min_success_rate"); rate != "" {
-		if parsed, err := strconv.ParseFloat(rate, 64); err == nil {
-			minSuccessRate = parsed
-		}
-	}
-
-	limit := 20
-	if limitStr := r.URL.Query().Get("limit"); limitStr != "" {
-		if parsed, err := strconv.Atoi(limitStr); err == nil && parsed > 0 && parsed <= 100 {
-			limit = parsed
-		}
-	}
-
-	query := `
-		SELECT id, api_id, name, description, use_case, 
-			   success_rate, rating, times_used, difficulty_level
-		FROM integration_recipes
-		WHERE success_rate >= $1 AND times_used >= 10
-		ORDER BY success_rate DESC, rating DESC
-		LIMIT $2
-	`
-
-	rows, err := db.Query(query, minSuccessRate, limit)
-	if err != nil {
-		http.Error(w, "Failed to fetch successful recipes", http.StatusInternalServerError)
-		return
-	}
-	defer rows.Close()
-
-	var recipes []map[string]interface{}
-	for rows.Next() {
-		var id, apiID, name, description, useCase, difficulty string
-		var successRate, rating float64
-		var timesUsed int
-
-		err := rows.Scan(&id, &apiID, &name, &description, &useCase,
-			&successRate, &rating, &timesUsed, &difficulty)
-		if err != nil {
-			continue
-		}
-
-		recipes = append(recipes, map[string]interface{}{
-			"id":               id,
-			"api_id":           apiID,
-			"name":             name,
-			"description":      description,
-			"use_case":         useCase,
-			"success_rate":     successRate,
-			"rating":           rating,
-			"times_used":       timesUsed,
-			"difficulty_level": difficulty,
-		})
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"recipes": recipes,
-		"count":   len(recipes),
-	})
+	httpjson.Encode(w, updatedAPI)
 }
 
 // compareAPIsHandler generates a comparison matrix for multiple APIs
@@ -3154,89 +2469,60 @@ func compareAPIsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Default attributes if none specified
 	if len(req.Attributes) == 0 {
-		req.Attributes = []string{"pricing", "rate_limits", "auth_type", "regions", "features", "support"}
+		req.Attributes = []string{"pricing", "rate_limits", "auth_type", "category", "features", "status"}
 	}
-
-	// Build comparison matrix
-	matrix := make(map[string]map[string]interface{})
-
-	for _, apiID := range req.APIIDs {
-		// Get API details
-		var api API
-		var pricingTiers []PricingTier
-
-		// Get API info
-		var docURL, pricingURL sql.NullString
-		err := db.QueryRow(`
-			SELECT id, name, provider, description, base_url, documentation_url, 
-			       pricing_url, category, status, auth_type, version
-			FROM apis WHERE id = $1`, apiID).Scan(
-			&api.ID, &api.Name, &api.Provider, &api.Description, &api.BaseURL,
-			&docURL, &pricingURL, &api.Category,
-			&api.Status, &api.AuthType, &api.Version,
-		)
-
-		if docURL.Valid {
-			api.DocumentationURL = docURL.String
+	ids := make(map[string]bool)
+	for i, raw := range req.APIIDs {
+		id, err := uuid.Parse(raw)
+		if err != nil || ids[id.String()] {
+			catalogError(w, 400, "expected distinct API ids")
+			return
 		}
-		if pricingURL.Valid {
-			api.PricingURL = pricingURL.String
+		req.APIIDs[i] = id.String()
+		ids[id.String()] = true
+	}
+	// Keep missing values null and return all recorded terms, including caps.
+	const query = `SELECT id,name,provider,json_build_object(
+ 'auth_type',auth_type,'category',category,'features',capabilities,'status',status,
+ 'pricing',(SELECT json_agg(json_build_object('name',p.name,'price_per_request',price_per_request,
+ 'price_per_mb',price_per_mb,'price_per_minute',price_per_minute,'monthly_cost',monthly_cost,
+ 'annual_cost',annual_cost,'free_tier_requests',free_tier_requests,'free_tier_mb',free_tier_mb,
+ 'max_requests_per_month',max_requests_per_month) ORDER BY p.name) FROM pricing_tiers p WHERE p.api_id=a.id),
+ 'rate_limits',(SELECT json_agg(json_build_object('path',path,'method',method,'requests',rate_limit_requests,
+ 'period',rate_limit_period) ORDER BY path,method) FROM endpoints e WHERE e.api_id=a.id AND rate_limit_requests IS NOT NULL)
+ ) FROM apis a WHERE a.id=ANY($1)`
+	rows, err := db.QueryContext(r.Context(), query, pq.Array(req.APIIDs))
+	if err != nil {
+		catalogError(w, 500, "failed to compare APIs")
+		return
+	}
+	defer rows.Close()
+	matrix := map[string]map[string]any{}
+	for rows.Next() {
+		var id, name, provider string
+		var raw []byte
+		var values map[string]json.RawMessage
+		if rows.Scan(&id, &name, &provider, &raw) != nil || json.Unmarshal(raw, &values) != nil {
+			catalogError(w, 500, "failed to read comparison")
+			return
 		}
-
-		if err != nil {
-			continue // Skip APIs that don't exist
-		}
-
-		// Get pricing tiers
-		pRows, _ := db.Query(`
-			SELECT name, price_per_request, price_per_mb, monthly_cost, free_tier_requests
-			FROM pricing_tiers WHERE api_id = $1`, apiID)
-		if pRows != nil {
-			for pRows.Next() {
-				var tier PricingTier
-				pRows.Scan(&tier.Name, &tier.PricePerRequest, &tier.PricePerMB,
-					&tier.MonthlyCost, &tier.FreeTierRequests)
-				pricingTiers = append(pricingTiers, tier)
+		item := map[string]any{"name": name, "provider": provider}
+		for _, key := range req.Attributes {
+			if key == "name" || key == "provider" {
+				continue
 			}
-			pRows.Close()
+			item[key] = values[key]
 		}
-
-		// Build comparison data
-		apiData := make(map[string]interface{})
-		apiData["name"] = api.Name
-		apiData["provider"] = api.Provider
-
-		for _, attr := range req.Attributes {
-			switch attr {
-			case "pricing":
-				if len(pricingTiers) > 0 {
-					apiData["pricing"] = pricingTiers[0] // Show primary tier
-				} else {
-					apiData["pricing"] = "No pricing data"
-				}
-			case "rate_limits":
-				// Get from endpoints table if available
-				var rateLimit string
-				db.QueryRow(`
-					SELECT rate_limit->>'limit' 
-					FROM endpoints 
-					WHERE api_id = $1 
-					LIMIT 1`, apiID).Scan(&rateLimit)
-				apiData["rate_limits"] = rateLimit
-			case "auth_type":
-				apiData["auth_type"] = api.AuthType
-			case "status":
-				apiData["status"] = api.Status
-			case "category":
-				apiData["category"] = api.Category
-			default:
-				apiData[attr] = "N/A"
-			}
-		}
-
-		matrix[apiID] = apiData
+		matrix[id] = item
+	}
+	if rows.Err() != nil {
+		catalogError(w, 500, "incomplete comparison")
+		return
+	}
+	if len(matrix) != len(ids) {
+		catalogError(w, 404, "API not found")
+		return
 	}
 
 	// Generate comparison summary
@@ -3248,7 +2534,7 @@ func compareAPIsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	httpjson.Encode(w, response)
 }
 
 // trackUsageHandler tracks API usage for analytics
@@ -3268,20 +2554,24 @@ func trackUsageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.Requests <= 0 || req.Errors < 0 || req.Errors > req.Requests || req.DataMB < 0 {
+		catalogError(w, 400, "invalid usage counts")
+		return
+	}
 	// Insert usage data
 	_, err := db.Exec(`
-		INSERT INTO api_usage_logs (api_id, user_id, requests, data_mb, errors, timestamp)
-		VALUES ($1, $2, $3, $4, $5, $6)`,
+		INSERT INTO api_usage_logs (action, api_id, user_id, requests, data_mb, errors, timestamp)
+		VALUES ('use', $1, $2, $3, $4, $5, $6)`,
 		apiID, req.UserID, req.Requests, req.DataMB, req.Errors, time.Now())
-
 	if err != nil {
-		log.Printf("Failed to track usage: %v", err)
+		slog.Error("failed to track API usage", "error", err)
 		http.Error(w, "Failed to track usage", http.StatusInternalServerError)
 		return
 	}
 
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]string{
+	httpjson.Encode(w, map[string]string{
 		"status": "usage tracked",
 		"api_id": apiID,
 	})
@@ -3289,82 +2579,56 @@ func trackUsageHandler(w http.ResponseWriter, r *http.Request) {
 
 // getAnalyticsHandler returns usage analytics for an API
 func getAnalyticsHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	apiID := vars["id"]
+	apiID, ok := catalogID(w, r)
+	if !ok {
+		return
+	}
 
-	// Get time range from query params
 	timeRange := r.URL.Query().Get("range")
 	if timeRange == "" {
 		timeRange = "30d"
 	}
-
-	var since time.Time
-	switch timeRange {
-	case "24h":
-		since = time.Now().Add(-24 * time.Hour)
-	case "7d":
-		since = time.Now().Add(-7 * 24 * time.Hour)
-	case "30d":
-		since = time.Now().Add(-30 * 24 * time.Hour)
-	default:
-		since = time.Now().Add(-30 * 24 * time.Hour)
-	}
-
-	// Get aggregated analytics
-	var totalRequests, totalErrors int
-	var totalDataMB float64
-	var uniqueUsers int
-
-	err := db.QueryRow(`
-		SELECT 
-			COALESCE(SUM(requests), 0) as total_requests,
-			COALESCE(SUM(data_mb), 0) as total_data_mb,
-			COALESCE(SUM(errors), 0) as total_errors,
-			COUNT(DISTINCT user_id) as unique_users
-		FROM api_usage_logs
-		WHERE api_id = $1 AND timestamp >= $2`,
-		apiID, since).Scan(&totalRequests, &totalDataMB, &totalErrors, &uniqueUsers)
-
-	if err != nil {
-		log.Printf("Failed to get analytics: %v", err)
-		http.Error(w, "Failed to retrieve analytics", http.StatusInternalServerError)
+	duration, ok := map[string]time.Duration{"24h": 24 * time.Hour, "7d": 7 * 24 * time.Hour, "30d": 30 * 24 * time.Hour}[timeRange]
+	if !ok {
+		catalogError(w, 400, "invalid analytics range")
 		return
 	}
-
-	// Calculate error rate
-	errorRate := float64(0)
-	if totalRequests > 0 {
-		errorRate = float64(totalErrors) / float64(totalRequests) * 100
-	}
-
-	// Get daily breakdown
-	rows, err := db.Query(`
-		SELECT DATE(timestamp) as day, 
-		       SUM(requests) as daily_requests,
-		       SUM(data_mb) as daily_data_mb
-		FROM api_usage_logs
-		WHERE api_id = $1 AND timestamp >= $2
-		GROUP BY DATE(timestamp)
-		ORDER BY day DESC`, apiID, since)
-
+	since := time.Now().Add(-duration)
+	// One snapshot for both the daily rows and overall totals.
+	rows, err := db.QueryContext(r.Context(), `SELECT DATE(timestamp),COALESCE(SUM(requests),0),
+ COALESCE(SUM(data_mb),0),COALESCE(SUM(errors),0),COUNT(DISTINCT NULLIF(user_id,''))
+ FROM api_usage_logs WHERE api_id=$1 AND timestamp >= $2 AND `+validUsage+`
+ GROUP BY GROUPING SETS ((DATE(timestamp)),()) ORDER BY 1 DESC`, apiID, since)
 	if err != nil {
-		log.Printf("Failed to get daily analytics: %v", err)
+		catalogError(w, 500, "failed to retrieve analytics")
+		return
 	}
 	defer rows.Close()
-
-	var dailyStats []map[string]interface{}
+	var totalRequests, totalErrors, uniqueUsers int64
+	var totalDataMB float64
+	var errorRate *float64
+	dailyStats := []map[string]any{}
 	for rows.Next() {
-		var day time.Time
-		var requests int
-		var dataMB float64
-
-		if err := rows.Scan(&day, &requests, &dataMB); err == nil {
-			dailyStats = append(dailyStats, map[string]interface{}{
-				"date":     day.Format("2006-01-02"),
-				"requests": requests,
-				"data_mb":  dataMB,
-			})
+		var day *time.Time
+		var requests, errs, users int64
+		var data float64
+		if rows.Scan(&day, &requests, &data, &errs, &users) != nil {
+			catalogError(w, 500, "failed to read analytics")
+			return
 		}
+		if day == nil {
+			totalRequests, totalDataMB, totalErrors, uniqueUsers = requests, data, errs, users
+			if requests > 0 {
+				percent := 100 * float64(errs) / float64(requests)
+				errorRate = &percent
+			}
+		} else {
+			dailyStats = append(dailyStats, map[string]any{"date": day.Format("2006-01-02"), "requests": requests, "data_mb": data})
+		}
+	}
+	if rows.Err() != nil {
+		catalogError(w, 500, "incomplete analytics")
+		return
 	}
 
 	response := map[string]interface{}{
@@ -3382,408 +2646,10 @@ func getAnalyticsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
-}
-
-// getRecommendationsHandler provides API recommendations based on usage patterns
-func getRecommendationsHandler(w http.ResponseWriter, r *http.Request) {
-	capability := r.URL.Query().Get("capability")
-	maxPrice := r.URL.Query().Get("max_price")
-
-	var recommendations []map[string]interface{}
-
-	// Get popular APIs based on usage (simplified to avoid column issues)
-	query := `
-		SELECT a.id, a.name, a.provider, a.description, 
-		       COUNT(u.id) as usage_count,
-		       0.0 as avg_error_rate
-		FROM apis a
-		LEFT JOIN api_usage_logs u ON a.id = u.api_id
-		WHERE a.status = 'active'`
-
-	args := []interface{}{}
-	argCount := 0
-
-	if capability != "" {
-		argCount++
-		query += fmt.Sprintf(" AND (a.description ILIKE $%d OR a.name ILIKE $%d)", argCount, argCount)
-		args = append(args, "%"+capability+"%")
-	}
-
-	if maxPrice != "" {
-		if price, err := strconv.ParseFloat(maxPrice, 64); err == nil {
-			argCount++
-			query += fmt.Sprintf(` AND EXISTS (
-				SELECT 1 FROM pricing_tiers pt 
-				WHERE pt.api_id = a.id 
-				AND pt.price_per_request <= $%d
-			)`, argCount)
-			args = append(args, price)
-		}
-	}
-
-	query += ` GROUP BY a.id, a.name, a.provider, a.description
-	           ORDER BY usage_count DESC, avg_error_rate ASC
-	           LIMIT 10`
-
-	rows, err := db.Query(query, args...)
-	if err != nil {
-		log.Printf("Failed to get recommendations: %v", err)
-		http.Error(w, "Failed to generate recommendations", http.StatusInternalServerError)
-		return
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var id, name, provider, description string
-		var usageCount int
-		var avgErrorRate float64
-
-		if err := rows.Scan(&id, &name, &provider, &description, &usageCount, &avgErrorRate); err == nil {
-			// Get pricing info
-			var lowestPrice float64
-			db.QueryRow(`
-				SELECT MIN(price_per_request) 
-				FROM pricing_tiers 
-				WHERE api_id = $1`, id).Scan(&lowestPrice)
-
-			recommendation := map[string]interface{}{
-				"api_id":               id,
-				"name":                 name,
-				"provider":             provider,
-				"description":          description,
-				"usage_count":          usageCount,
-				"reliability":          fmt.Sprintf("%.1f%%", (1-avgErrorRate)*100),
-				"lowest_price":         lowestPrice,
-				"recommendation_score": calculateRecommendationScore(usageCount, avgErrorRate, lowestPrice),
-			}
-
-			recommendations = append(recommendations, recommendation)
-		}
-	}
-
-	// If no results yet (no usage data), fall back to basic API listing
-	if len(recommendations) == 0 {
-		fallbackQuery := `
-			SELECT id, name, provider, description, category
-			FROM apis
-			WHERE status != 'deprecated' AND status != 'sunset'`
-
-		fallbackArgs := []interface{}{}
-		argCount := 0
-
-		if capability != "" {
-			argCount++
-			fallbackQuery += fmt.Sprintf(" AND (description ILIKE $%d OR name ILIKE $%d OR category ILIKE $%d)", argCount, argCount, argCount)
-			fallbackArgs = append(fallbackArgs, "%"+capability+"%")
-		}
-
-		fallbackQuery += " ORDER BY name ASC LIMIT 10"
-
-		fRows, err := db.Query(fallbackQuery, fallbackArgs...)
-		if err == nil {
-			defer fRows.Close()
-			for fRows.Next() {
-				var id, name, provider, description, category string
-				if err := fRows.Scan(&id, &name, &provider, &description, &category); err == nil {
-					recommendation := map[string]interface{}{
-						"api_id":               id,
-						"name":                 name,
-						"provider":             provider,
-						"description":          description,
-						"category":             category,
-						"usage_count":          0,
-						"reliability":          "No data",
-						"lowest_price":         0,
-						"recommendation_score": 50.0,
-					}
-					recommendations = append(recommendations, recommendation)
-				}
-			}
-		}
-	}
-
-	response := map[string]interface{}{
-		"recommendations": recommendations,
-		"criteria": map[string]interface{}{
-			"capability": capability,
-			"max_price":  maxPrice,
-		},
-		"generated_at": time.Now(),
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
-}
-
-// Helper function to calculate recommendation score
-func calculateRecommendationScore(usageCount int, errorRate, price float64) float64 {
-	// Score based on: usage popularity (40%), reliability (40%), price (20%)
-	usageScore := math.Min(float64(usageCount)/100, 1.0) * 40
-	reliabilityScore := (1 - errorRate) * 40
-	priceScore := 20.0
-	if price > 0 {
-		priceScore = math.Max(0, 20-price*100) // Lower price = higher score
-	}
-
-	return usageScore + reliabilityScore + priceScore
+	httpjson.Encode(w, response)
 }
 
 // Code Generator Integration Handlers
-
-// getCodeGenSpecHandler returns API specification optimized for code generation
-func getCodeGenSpecHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	apiID := vars["id"]
-
-	// Get API details
-	var api API
-	var endpoints []map[string]interface{}
-
-	// Fetch API info with proper NULL handling
-	var (
-		docURL     sql.NullString
-		pricingURL sql.NullString
-		authType   sql.NullString
-		version    sql.NullString
-	)
-	
-	err := db.QueryRow(`
-		SELECT id, name, provider, COALESCE(description, ''), COALESCE(base_url, ''), 
-		       documentation_url, pricing_url, COALESCE(category, 'general'), 
-		       COALESCE(status, 'active'), auth_type, version
-		FROM apis WHERE id = $1`,
-		apiID).Scan(
-		&api.ID, &api.Name, &api.Provider, &api.Description, &api.BaseURL,
-		&docURL, &pricingURL, &api.Category,
-		&api.Status, &authType, &version,
-	)
-	
-	// Handle nullable fields
-	if docURL.Valid {
-		api.DocumentationURL = docURL.String
-	}
-	if pricingURL.Valid {
-		api.PricingURL = pricingURL.String
-	}
-	if authType.Valid {
-		api.AuthType = authType.String
-	} else {
-		api.AuthType = "none"
-	}
-	if version.Valid {
-		api.Version = version.String
-	} else {
-		api.Version = "1.0.0"
-	}
-
-	if err != nil {
-		if err == sql.ErrNoRows {
-			http.Error(w, "API not found", http.StatusNotFound)
-			return
-		}
-		http.Error(w, "Database error", http.StatusInternalServerError)
-		return
-	}
-
-	// Fetch endpoints
-	rows, err := db.Query(`
-		SELECT path, method, description, parameters, response_schema, rate_limit
-		FROM endpoints WHERE api_id = $1
-		ORDER BY method, path`, apiID)
-
-	if err != nil {
-		http.Error(w, "Database error", http.StatusInternalServerError)
-		return
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var endpoint map[string]interface{}
-		var path, method, description string
-		var parameters, responseSchema, rateLimit sql.NullString
-
-		err := rows.Scan(&path, &method, &description, &parameters, &responseSchema, &rateLimit)
-		if err != nil {
-			continue
-		}
-
-		endpoint = map[string]interface{}{
-			"path":        path,
-			"method":      method,
-			"description": description,
-		}
-
-		if parameters.Valid {
-			var params interface{}
-			json.Unmarshal([]byte(parameters.String), &params)
-			endpoint["parameters"] = params
-		}
-
-		if responseSchema.Valid {
-			var schema interface{}
-			json.Unmarshal([]byte(responseSchema.String), &schema)
-			endpoint["response_schema"] = schema
-		}
-
-		if rateLimit.Valid {
-			var limit interface{}
-			json.Unmarshal([]byte(rateLimit.String), &limit)
-			endpoint["rate_limit"] = limit
-		}
-
-		endpoints = append(endpoints, endpoint)
-	}
-
-	// Fetch code snippets for this API
-	var snippets []map[string]interface{}
-	snippetRows, err := db.Query(`
-		SELECT id, language, code, description, dependencies, created_at, vote_count
-		FROM snippets 
-		WHERE api_id = $1 AND vote_count > 0
-		ORDER BY vote_count DESC
-		LIMIT 5`, apiID)
-
-	if err == nil {
-		defer snippetRows.Close()
-		for snippetRows.Next() {
-			var snippet map[string]interface{}
-			var id, language, code, description string
-			var dependencies sql.NullString
-			var createdAt time.Time
-			var voteCount int
-
-			err := snippetRows.Scan(&id, &language, &code, &description, &dependencies, &createdAt, &voteCount)
-			if err != nil {
-				continue
-			}
-
-			snippet = map[string]interface{}{
-				"id":          id,
-				"language":    language,
-				"code":        code,
-				"description": description,
-				"vote_count":  voteCount,
-			}
-
-			if dependencies.Valid {
-				var deps interface{}
-				json.Unmarshal([]byte(dependencies.String), &deps)
-				snippet["dependencies"] = deps
-			}
-
-			snippets = append(snippets, snippet)
-		}
-	}
-
-	// Build code generation specification
-	codeGenSpec := map[string]interface{}{
-		"api": map[string]interface{}{
-			"id":            api.ID,
-			"name":          api.Name,
-			"provider":      api.Provider,
-			"description":   api.Description,
-			"base_url":      api.BaseURL,
-			"documentation": api.DocumentationURL,
-			"auth_type":     api.AuthType,
-			"version":       api.Version,
-		},
-		"endpoints":     endpoints,
-		"code_snippets": snippets,
-		"generation_hints": map[string]interface{}{
-			"preferred_languages": []string{"python", "javascript", "go", "java"},
-			"auth_pattern":        getAuthPattern(api.AuthType),
-			"error_handling":      "exponential_backoff_recommended",
-			"sdk_available":       checkSDKAvailability(api.Name),
-		},
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(codeGenSpec)
-}
-
-// searchCodeGenAPIsHandler searches for APIs suitable for code generation
-func searchCodeGenAPIsHandler(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Capability string   `json:"capability"`
-		Languages  []string `json:"languages"`
-		MaxPrice   float64  `json:"max_price"`
-	}
-
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request", http.StatusBadRequest)
-		return
-	}
-
-	// Use semantic search to find relevant APIs
-	searchReq := SearchRequest{
-		Query: req.Capability,
-		Limit: 10,
-	}
-
-	if req.MaxPrice > 0 {
-		searchReq.Filters = &SearchFilters{
-			MaxPrice: &req.MaxPrice,
-		}
-	}
-
-	// Perform search using existing search logic
-	params := normalizeSearchParams(searchReq)
-	searchResults, _, err := performSearch(context.Background(), params)
-	if err != nil {
-		http.Error(w, "Search failed", http.StatusInternalServerError)
-		return
-	}
-
-	var results []interface{}
-	for _, r := range searchResults {
-		results = append(results, r)
-	}
-
-	// Enhance results with code generation metadata
-	var enhancedResults []map[string]interface{}
-	for _, result := range results {
-		apiMap, ok := result.(map[string]interface{})
-		if !ok {
-			continue
-		}
-
-		apiID, ok := apiMap["id"].(string)
-		if !ok {
-			continue
-		}
-
-		// Check if we have code snippets for requested languages
-		var supportedLanguages []string
-		if len(req.Languages) > 0 {
-			for _, lang := range req.Languages {
-				var count int
-				db.QueryRow(`
-					SELECT COUNT(*) FROM snippets 
-					WHERE api_id = $1 AND language = $2`,
-					apiID, lang).Scan(&count)
-
-				if count > 0 {
-					supportedLanguages = append(supportedLanguages, lang)
-				}
-			}
-		}
-
-		apiMap["code_generation"] = map[string]interface{}{
-			"supported_languages": supportedLanguages,
-			"snippet_count":       getSnippetCount(apiID),
-			"sdk_available":       checkSDKAvailability(apiMap["name"].(string)),
-		}
-
-		enhancedResults = append(enhancedResults, apiMap)
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"results": enhancedResults,
-		"total":   len(enhancedResults),
-	})
-}
 
 // getCodeGenTemplatesHandler returns code generation templates for a language
 func getCodeGenTemplatesHandler(w http.ResponseWriter, r *http.Request) {
@@ -3850,6 +2716,7 @@ import (
 	"github.com/vrooli/api-core/preflight"
     "bytes"
     "encoding/json"
+	"errors"
     "fmt"
     "net/http"
 )
@@ -3915,7 +2782,7 @@ func (c *Client) request(method, endpoint string, body interface{}) ([]byte, err
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	httpjson.Encode(w, map[string]interface{}{
 		"language":             language,
 		"templates":            template,
 		"supported_auth_types": []string{"bearer", "api_key", "basic"},
@@ -3926,10 +2793,10 @@ func (c *Client) request(method, endpoint string, body interface{}) ([]byte, err
 
 func getAuthPattern(authType string) string {
 	patterns := map[string]string{
-		"bearer_token": "Authorization: Bearer <token>",
-		"api_key":      "X-API-Key: <key>",
-		"basic_auth":   "Authorization: Basic <base64>",
-		"oauth2":       "OAuth 2.0 flow required",
+		"bearer":  "Authorization: Bearer <token>",
+		"api_key": "Check provider documentation for key placement", "none": "No authentication",
+		"basic":  "Authorization: Basic <base64>",
+		"oauth2": "OAuth 2.0 flow required",
 	}
 
 	if pattern, ok := patterns[authType]; ok {
@@ -3938,23 +2805,20 @@ func getAuthPattern(authType string) string {
 	return "Custom authentication"
 }
 
-func checkSDKAvailability(apiName string) bool {
-	// Check if known SDKs exist for popular APIs
-	knownSDKs := map[string]bool{
-		"OpenAI":       true,
-		"Stripe":       true,
-		"Twilio":       true,
-		"SendGrid":     true,
-		"AWS S3":       true,
-		"Firebase":     true,
-		"Google Cloud": true,
+// titleWords capitalizes the first letter of each punctuation-delimited word.
+// It keeps the domain-label behavior without the deprecated strings.Title API.
+func titleWords(value string) string {
+	var output strings.Builder
+	output.Grow(len(value))
+	startWord := true
+	for len(value) > 0 {
+		r, size := utf8.DecodeRuneInString(value)
+		value = value[size:]
+		if startWord && unicode.IsLetter(r) {
+			r = unicode.ToTitle(r)
+		}
+		output.WriteRune(r)
+		startWord = unicode.IsPunct(r) || unicode.IsSpace(r)
 	}
-
-	return knownSDKs[apiName]
-}
-
-func getSnippetCount(apiID string) int {
-	var count int
-	db.QueryRow(`SELECT COUNT(*) FROM snippets WHERE api_id = $1`, apiID).Scan(&count)
-	return count
+	return output.String()
 }

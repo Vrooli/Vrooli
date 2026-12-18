@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package vrooli.notification_hub.v1.permissions;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/permissions;permissionsv1";
+
+// PermissionPolicyService exposes the operator-owned Notification Hub access
+// catalog and the steward's approval-gated proposal path.
+service PermissionPolicyService {
+  // GetPolicy returns the owner-visible permission catalog and applied history.
+  rpc GetPolicy(GetPolicyRequest) returns (GetPolicyResponse);
+  // UpdatePolicy applies a direct owner change with optimistic revision checks.
+  rpc UpdatePolicy(UpdatePolicyRequest) returns (UpdatePolicyResponse);
+  // RequestChange lets the enabled portfolio steward create an owner approval ask.
+  rpc RequestChange(RequestPermissionChangeRequest) returns (RequestPermissionChangeResponse);
+  // ApplyApprovedChange applies only the exact policy proposal approved by the owner.
+  rpc ApplyApprovedChange(ApplyApprovedPermissionChangeRequest) returns (ApplyApprovedPermissionChangeResponse);
+}
+
+message GetPolicyRequest {}
+
+message Permission {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  string actor = 4;
+  string resource = 5;
+  string action = 6;
+  bool enabled = 7;
+  bool operator_approval_required = 8;
+  string disabled_until = 9;
+  string rationale = 10;
+  // Access level is read or write. A write grant also satisfies read checks
+  // for the same actor and resource.
+  string level = 11;
+  // Effective state includes active write grants inherited by read entries.
+  bool effective_enabled = 12;
+}
+
+message PermissionPolicy {
+  int64 revision = 1;
+  string updated_at = 2;
+  string updated_by = 3;
+  string steward_change_permission_disabled_until = 4;
+  repeated Permission permissions = 5;
+  string catalog_digest = 6;
+  string status = 7;
+  string diagnostic = 8;
+  repeated PermissionChange history = 9;
+}
+
+message PermissionChange {
+  int64 revision = 1;
+  string changed_at = 2;
+  string changed_by = 3;
+  string approval_ask_id = 4;
+  string summary = 5;
+}
+
+message GetPolicyResponse { PermissionPolicy policy = 1; }
+
+message PermissionGrant {
+  // Stable ID from the code-owned permission catalog.
+  string permission_id = 1;
+  bool enabled = 2;
+}
+
+message UpdatePolicyRequest {
+  int64 expected_revision = 1;
+  repeated PermissionGrant changes = 2;
+}
+
+message UpdatePolicyResponse { PermissionPolicy policy = 1; }
+
+message RequestPermissionChangeRequest {
+  int64 expected_revision = 1;
+  repeated PermissionGrant changes = 2;
+  string reason = 3;
+  // Required stable UUID used to make ask creation safe to retry.
+  string request_id = 4;
+}
+
+message RequestPermissionChangeResponse {
+  string ask_id = 1;
+  int64 policy_revision = 2;
+}
+
+message ApplyApprovedPermissionChangeRequest { string ask_id = 1; }
+
+message ApplyApprovedPermissionChangeResponse { PermissionPolicy policy = 1; }

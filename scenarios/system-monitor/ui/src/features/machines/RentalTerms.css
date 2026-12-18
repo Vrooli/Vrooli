@@ -1,0 +1,35 @@
+.fleet-terms { display: grid; gap: .25rem; border-top: 1px solid var(--color-border); padding-block: .85rem; color: var(--color-text-secondary); font-size: .85rem; overflow-wrap: anywhere; }
+.fleet-terms strong { font-size: 1rem; color: var(--color-text-heading); }
+.fleet-deadline { display: flex; align-items: flex-start; gap: .5rem; margin-top: .45rem; line-height: 1.45; }
+.fleet-deadline svg { flex: none; margin-top: .12rem; }
+.fleet-deadline time { display: block; margin-bottom: .25rem; font-variant-numeric: tabular-nums; }
+.fleet-deadline[data-state=soon], .fleet-deadline[data-state=overdue] {
+  color: var(--color-warning-foreground);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  padding: .75rem;
+  border-radius: .8rem;
+}
+.fleet-deadline[data-state=overdue] { color: var(--color-danger); }
+
+.rental-summary {
+  margin-block: 1rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-primary) 5%, var(--color-surface));
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.rental-summary dl { display: grid; gap: .45rem; margin-block: .7rem; }
+.rental-summary dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .2rem .7rem; }
+.rental-summary dt, .rental-summary small { color: var(--color-text-secondary); }
+.rental-summary dd { margin: 0; font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-primary); }
+
+p.rental-missing {
+  color: var(--color-warning-foreground);
+  border-inline-start: .2rem solid currentColor;
+  padding-inline-start: .75rem;
+  font-size: .9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

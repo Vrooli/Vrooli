@@ -13,8 +13,9 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { X, Plus, Tag } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Skeleton } from '@/components/ui/skeleton'
-import { useIsMobile } from '@/hooks/useMediaQuery'
+import { Skeleton } from '@vrooli/react-component-library/Skeleton/1'
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
+import { useGlobalKeydown } from '@/hooks/useGlobalKeydown'
 import { TagManagementModal } from './TagManagementModal'
 
 interface TagChipsEditorProps {
@@ -41,7 +42,7 @@ export function TagChipsEditor({
   isLoading,
   className,
 }: TagChipsEditorProps) {
-  const isMobile = useIsMobile()
+  const isMobile = useMediaQuery("(max-width: 768px)")
   const [isPopoverOpen, setIsPopoverOpen] = useState(false)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [inputValue, setInputValue] = useState('')
@@ -69,15 +70,14 @@ export function TagChipsEditor({
   useEffect(() => {
     if (isPopoverOpen) {
       document.addEventListener('mousedown', handleClickOutside)
-      document.addEventListener('keydown', handleEscape)
       // Focus input when popover opens
       setTimeout(() => inputRef.current?.focus(), 0)
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside)
-      document.removeEventListener('keydown', handleEscape)
     }
-  }, [isPopoverOpen, handleClickOutside, handleEscape])
+  }, [isPopoverOpen, handleClickOutside])
+  useGlobalKeydown(handleEscape, { enabled: isPopoverOpen, target: 'document' })
 
   const addTag = useCallback(
     (tag: string) => {
@@ -118,9 +118,9 @@ export function TagChipsEditor({
     return (
       <div className={cn('flex items-center gap-1', className)}>
         <Tag className="h-3 w-3 text-muted-foreground mr-0.5" />
-        <Skeleton className="h-5 w-14 rounded-full" />
-        <Skeleton className="h-5 w-16 rounded-full" />
-        <Skeleton className="h-5 w-12 rounded-full" />
+        <Skeleton className="!min-h-0 !min-w-0 h-5 w-14 rounded-full" />
+        <Skeleton className="!min-h-0 !min-w-0 h-5 w-16 rounded-full" />
+        <Skeleton className="!min-h-0 !min-w-0 h-5 w-12 rounded-full" />
       </div>
     )
   }
@@ -273,7 +273,7 @@ export function TagChipsEditor({
                   )}
                 >
                   <span className="text-foreground">Create "{inputValue.trim()}"</span>
-                  <span className="px-1.5 py-0.5 text-[10px] bg-emerald-600/30 text-emerald-300 rounded">
+                  <span className="px-1.5 py-0.5 text-[10px] bg-app-success/30 text-app-success rounded">
                     NEW
                   </span>
                 </button>

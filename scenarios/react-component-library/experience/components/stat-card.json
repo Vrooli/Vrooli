@@ -1,0 +1,82 @@
+{
+  "$schema": "../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-component",
+  "schemaVersion": "1.1.0",
+  "component": {
+    "id": "stat-card",
+    "title": "StatCard",
+    "purpose": "StatCard preserves semantic structure and token ownership.",
+    "storyRef": "../../library/components/StatCard/versions/1.0.11/story.json"
+  },
+  "states": [
+    {
+      "id": "default",
+      "example": "default",
+      "description": "Default content is available."
+    },
+    {
+      "id": "tone-success",
+      "example": "tone-success",
+      "description": "A healthy metric reads in the success tone."
+    },
+    {
+      "id": "tone-warning",
+      "example": "tone-warning",
+      "description": "A metric needing attention reads in the warning tone."
+    },
+    {
+      "id": "tone-danger",
+      "example": "tone-danger",
+      "description": "A failing metric reads in the danger tone."
+    },
+    {
+      "id": "tone-info",
+      "example": "tone-info",
+      "description": "An informational metric reads in the info tone."
+    },
+    {
+      "id": "empty",
+      "example": "empty",
+      "description": "The quiet state remains understandable."
+    },
+    {
+      "id": "overflow",
+      "example": "overflow",
+      "description": "A long label and trend wrap inside the card."
+    }
+  ],
+  "elements": [
+    {
+      "id": "card",
+      "role": "region",
+      "description": "The metric card surface."
+    },
+    {
+      "id": "value",
+      "role": "x-value",
+      "description": "The primary metric value."
+    }
+  ],
+  "claims": [
+    {
+      "id": "contract-present",
+      "type": "custom",
+      "statement": "StatCard preserves semantic structure and token ownership.",
+      "tier": "manual",
+      "states": [
+        "default",
+        "empty"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "card": {
+        "selector": "article"
+      },
+      "value": {
+        "testid": "stat-value"
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "owner": "device-studio",
+  "format": "device-studio.shot-package/v1",
+  "package_sha256": "45a4d6cc51bb053d8b5c1d28007d3fc2544105c3830131748a7bb008aff4edee",
+  "source_project_id": "7c30d7c5-5220-468d-908b-d68919ea3714",
+  "source_shot_id": "551bd66f-3075-432b-a670-7de38968ab9f",
+  "source_revision": 1,
+  "name": "Synthetic screen package fixture",
+  "native_schema": "vrooli.device_studio.v1.shots.ShotSnapshot",
+  "payload_path": "shot.json",
+  "payload_sha256": "25b26c18deda95581c157699d37e2fb7fbd1ff146904a2622209856c4f96ed50",
+  "interchange_path": "design_packet.json",
+  "interchange_sha256": "ae02136339255176c28585399f457a93ae7a1525b767f88d011957e2e1e74954",
+  "media": [
+    {
+      "source_media_id": "1a14ca99-d5ab-44c3-b8c1-0034eccbcc64",
+      "original_filename": "ex15-device-screen-fixture.png",
+      "media_type": "image/png",
+      "size_bytes": 74,
+      "sha256": "68d490df11699ec4a1585fb897100cab85d875b3669a16142854e773bb79caba",
+      "path": "media/68d490df11699ec4a1585fb897100cab85d875b3669a16142854e773bb79caba"
+    }
+  ]
+}

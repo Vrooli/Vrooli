@@ -1,0 +1,59 @@
+{
+  "book_key": "clear-notes-at-work",
+  "title": "Clear Notes at Work",
+  "version": "0.3.0",
+  "store_version": "0.3.0-generated-proof",
+  "template_id": "exercise-workbook",
+  "book_type": "exercise-workbook",
+  "source": "../../source/clear-notes-at-work.json",
+  "package_root": "/tmp/vrooli-book-proof-packages",
+  "work_dir": "/tmp/opencode/vrooli-book-proof-work/clear-notes-at-work-030",
+  "covers": [
+    {
+      "name": "v1-modern-workbook-cover",
+      "spec": "specs/clear-notes-v1-modern-workbook-cover.json"
+    },
+    {
+      "name": "v2-swiss-editorial-cover",
+      "spec": "specs/clear-notes-v2-swiss-editorial-cover.json"
+    },
+    {
+      "name": "v3-bold-idea-nonfiction-cover",
+      "spec": "specs/clear-notes-v3-bold-idea-nonfiction-cover.json"
+    }
+  ],
+  "art_directions": [
+    "art-directions/clear-notes-lesson-flow.json",
+    "art-directions/clear-notes-puzzle-cards.json"
+  ],
+  "cover_directions": [
+    "cover-directions/clear-notes-cover-1-modern-workbook-cover.json",
+    "cover-directions/clear-notes-cover-2-swiss-editorial-cover.json",
+    "cover-directions/clear-notes-cover-3-bold-idea-nonfiction-cover.json"
+  ],
+  "require_unique_art": true,
+  "ocr": true,
+  "cover_legibility": false,
+  "epubcheck": "~/.vrooli/data/vrooli/book-studio/toolchain/epubcheck-5.4.0/epubcheck.jar",
+  "catalog_output": "../../../../../../docs/library/catalog.json",
+  "notes": "Generated exercise-workbook proof v0.3.0: 8 spreads / 24 pages, restructured three-lesson curriculum with reviews, puzzle, writing practice and answer key; richer designed workbook pages and clean book front/back matter; fixed cover typography (v2 Swiss cover regenerated with clear intentional still life); project author Matt Halloran; PDF+EPUB/EPUBCheck and audit retained.",
+  "guidance": {
+    "posture": "adaptive",
+    "skills": [
+      "book-studio-book-design",
+      "book-studio-cover-design",
+      "book-studio-illustration-design"
+    ],
+    "deviations": [
+      {
+        "note": "Restructured the workbook into three lessons with reviews, a puzzle, writing practice and an answer key.",
+        "owner": "book source author"
+      },
+      {
+        "note": "Regenerated the v2 Swiss editorial cover with a clear intentional still life to fix cover typography.",
+        "owner": "book-studio cover composer"
+      }
+    ],
+    "note": "Explicit proof-config guidance recorded for reproducible builds; deviations reflect decisions recorded in the edition notes."
+  }
+}

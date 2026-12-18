@@ -1,0 +1,332 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "validation",
+      "reason": "Rewritten as root-error (store error on the object) and nested-errors (errors handed to the child); the old specimen was a page card around the same error.",
+      "replacedBy": "root-error"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "collapsible": true,
+        "defaultOpen": true,
+        "description": "Used for invoices and account correspondence.",
+        "optional": false,
+        "title": "Mailing address"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Address",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A titled group of related fields with a value count in its summary.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "City",
+          "role": "textbox"
+        },
+        {
+          "kind": "role",
+          "name": "Country",
+          "role": "textbox"
+        },
+        {
+          "kind": "text",
+          "value": "Mailing address"
+        },
+        {
+          "kind": "text",
+          "value": "2 values"
+        },
+        {
+          "attribute": "data-field",
+          "kind": "attribute",
+          "selector": "[data-rcl-object-field]",
+          "value": "address"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Nested group",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "collapsible": true,
+        "defaultOpen": false,
+        "description": "Used for invoices and account correspondence.",
+        "optional": false,
+        "title": "Mailing address"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Address",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The group starts closed; its title and value count stay visible while the fields are tucked away.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Mailing address"
+        },
+        {
+          "kind": "text",
+          "value": "2 values"
+        }
+      ],
+      "id": "collapsed",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Collapsed",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "collapsible": true,
+        "defaultOpen": true,
+        "description": "Used for invoices and account correspondence.",
+        "optional": true,
+        "title": "Mailing address"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Address",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "An optional group says so in its summary.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Optional group"
+        },
+        {
+          "kind": "role",
+          "name": "City",
+          "role": "textbox"
+        }
+      ],
+      "id": "optional",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Optional group",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "collapsible": false,
+        "defaultOpen": true,
+        "description": "Used for invoices and account correspondence.",
+        "optional": false,
+        "title": "Mailing address"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Address",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Without disclosure the group is a plain titled region.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Mailing address"
+        },
+        {
+          "kind": "role",
+          "name": "City",
+          "role": "textbox"
+        }
+      ],
+      "id": "fixed",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Not collapsible",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "collapsible": true,
+        "defaultOpen": true,
+        "description": "Used for invoices and account correspondence.",
+        "errors": {
+          "city": "Add a city before saving."
+        },
+        "optional": false,
+        "title": "Mailing address"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Address",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Errors keyed by child field are counted on the group and handed to the child that shows them.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Add a city before saving."
+        },
+        {
+          "kind": "role",
+          "name": "City",
+          "role": "textbox"
+        }
+      ],
+      "id": "nested-errors",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Nested field errors",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "collapsible": true,
+        "defaultOpen": true,
+        "description": "Used for invoices and account correspondence.",
+        "optional": false,
+        "title": "Mailing address"
+      },
+      "composition": {
+        "specimen": {
+          "export": "RootError",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "An error on the whole object is announced at the top of the group without hiding the fields.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Add a city before saving."
+        },
+        {
+          "kind": "role",
+          "name": "City",
+          "role": "textbox"
+        }
+      ],
+      "id": "root-error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Group error",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "collapsible": true,
+        "defaultOpen": true,
+        "description": "",
+        "optional": false,
+        "title": ""
+      },
+      "composition": {
+        "specimen": {
+          "export": "Address",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A group with an empty title and description still renders its fields and summary.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "City",
+          "role": "textbox"
+        },
+        {
+          "kind": "text",
+          "value": "2 values"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No title or description",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "collapsible": true,
+        "defaultOpen": true,
+        "description": "Used for billing-example-organizations-acme-mailing-address-correspondence-2026-11 and every renewal reminder.",
+        "errors": {
+          "city": "The city organization-acme-mailing-address-city-name-validation-failed was rejected."
+        },
+        "optional": false,
+        "title": "Mailing address used for invoices, account correspondence and every legal notice sent to the organization"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Address",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A long title, description and error, ending in unbroken identifiers, wrap inside the group instead of spilling.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "City",
+          "role": "textbox"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-object-field]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long title and errors",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ObjectField"
+}

@@ -1,0 +1,157 @@
+{
+  "active": {
+    "cover": {
+      "art_asset": "assets/covers/BK2/bk2-field-ledger-v1/art.svg",
+      "composition": "field-ledger",
+      "family": "bk2-field-ledger-v1",
+      "grid": {
+        "artSlot": [
+          50,
+          460,
+          500,
+          390
+        ],
+        "safeInset": 54,
+        "titleBand": [
+          72,
+          76,
+          450,
+          330
+        ],
+        "viewBox": "0 0 600 900"
+      },
+      "palette": {
+        "accent": "#536451",
+        "ink": "#252C29",
+        "paper": "#F4F0E4",
+        "rule": "#C8C5B7"
+      },
+      "type_pairing": {
+        "body": "Arial, sans-serif",
+        "display": "Georgia, serif"
+      },
+      "variants": {
+        "decorated": false,
+        "low_ink": true,
+        "monochrome": true,
+        "plain": true
+      }
+    },
+    "id": "bk2-field-ledger-v1",
+    "revision": 2,
+    "schema_version": 1,
+    "style": {
+      "accent": "#536451",
+      "design_id": "BK2-field-observation",
+      "font_family": "Georgia",
+      "ink_mode": "low_ink",
+      "ornament": "plain",
+      "paper": "#F4F0E4"
+    }
+  },
+  "saved": {
+    "low-ink": {
+      "cover": {
+        "art_asset": "assets/covers/BK2/bk2-field-ledger-v1/art.svg",
+        "composition": "field-ledger",
+        "family": "bk2-field-ledger-v1",
+        "grid": {
+          "artSlot": [
+            50,
+            460,
+            500,
+            390
+          ],
+          "safeInset": 54,
+          "titleBand": [
+            72,
+            76,
+            450,
+            330
+          ],
+          "viewBox": "0 0 600 900"
+        },
+        "palette": {
+          "accent": "#536451",
+          "ink": "#252C29",
+          "paper": "#F4F0E4",
+          "rule": "#C8C5B7"
+        },
+        "type_pairing": {
+          "body": "Arial, sans-serif",
+          "display": "Georgia, serif"
+        },
+        "variants": {
+          "decorated": false,
+          "low_ink": true,
+          "monochrome": true,
+          "plain": true
+        }
+      },
+      "id": "bk2-field-ledger-v1",
+      "revision": 2,
+      "schema_version": 1,
+      "style": {
+        "accent": "#536451",
+        "design_id": "BK2-field-observation",
+        "font_family": "Georgia",
+        "ink_mode": "low_ink",
+        "ornament": "plain",
+        "paper": "#F4F0E4"
+      }
+    }
+  },
+  "schema_version": 1,
+  "undo": [
+    {
+      "cover": {
+        "art_asset": "assets/covers/BK2/bk2-field-ledger-v1/art.svg",
+        "composition": "field-ledger",
+        "family": "bk2-field-ledger-v1",
+        "grid": {
+          "artSlot": [
+            50,
+            460,
+            500,
+            390
+          ],
+          "safeInset": 54,
+          "titleBand": [
+            72,
+            76,
+            450,
+            330
+          ],
+          "viewBox": "0 0 600 900"
+        },
+        "palette": {
+          "accent": "#536451",
+          "ink": "#252C29",
+          "paper": "#F4F0E4",
+          "rule": "#C8C5B7"
+        },
+        "type_pairing": {
+          "body": "Arial, sans-serif",
+          "display": "Georgia, serif"
+        },
+        "variants": {
+          "decorated": true,
+          "low_ink": true,
+          "monochrome": true,
+          "plain": true
+        }
+      },
+      "id": "bk2-field-ledger-v1",
+      "revision": 1,
+      "schema_version": 1,
+      "style": {
+        "accent": "#536451",
+        "design_id": "BK2-field-observation",
+        "font_family": "Georgia",
+        "ink_mode": "standard",
+        "ornament": "decorated",
+        "paper": "#F4F0E4"
+      }
+    }
+  ]
+}

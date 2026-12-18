@@ -1,11 +1,13 @@
 package bundle
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
-	bundlemanifest "scenario-to-desktop-runtime/manifest"
+	bundlemanifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 )
 
 func TestCollectPlatforms(t *testing.T) {
@@ -124,11 +126,11 @@ func TestBundleExtraExists(t *testing.T) {
 	}
 }
 
-func TestEnsureBundleExtraResources(t *testing.T) {
+func TestConfigureBundlePackage(t *testing.T) {
 	t.Run("package.json not found returns nil", func(t *testing.T) {
-		// ensureBundleExtraResources gracefully handles missing package.json
+		// ConfigureBundlePackage gracefully handles missing package.json
 		// (e.g., Go-only scenarios don't have package.json)
-		err := ensureBundleExtraResources("/nonexistent/path", "electron")
+		err := ConfigureBundlePackage("/nonexistent/path")
 		if err != nil {
 			t.Errorf("expected no error for nonexistent path, got: %v", err)
 		}
@@ -144,7 +146,7 @@ func TestEnsureBundleExtraResources(t *testing.T) {
 			t.Fatalf("failed to write package.json: %v", err)
 		}
 
-		err := ensureBundleExtraResources(tmpDir, "electron")
+		err := ConfigureBundlePackage(filepath.Dir(pkgPath))
 		if err == nil {
 			t.Error("expected error for invalid JSON")
 		}
@@ -161,7 +163,7 @@ func TestEnsureBundleExtraResources(t *testing.T) {
 			t.Fatalf("failed to write package.json: %v", err)
 		}
 
-		err := ensureBundleExtraResources(tmpDir, "electron")
+		err := ConfigureBundlePackage(filepath.Dir(pkgPath))
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -188,18 +190,69 @@ func TestEnsureBundleExtraResources(t *testing.T) {
 			t.Fatalf("failed to write package.json: %v", err)
 		}
 
-		err := ensureBundleExtraResources(tmpDir, "electron")
+		err := ConfigureBundlePackage(filepath.Dir(pkgPath))
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 	})
 }
 
+func TestManagedBrowserAppImagePolicy(t *testing.T) {
+	root := t.TempDir()
+	pkgPath := filepath.Join(root, "platforms", "electron", "package.json")
+	if err := os.MkdirAll(filepath.Dir(pkgPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const original = `{"name":"studio","build":{"toolsets":{"other":"existing"},"linux":{"icon":"my-icon"},"appImage":{"license":null}}}`
+	if err := os.WriteFile(pkgPath, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	read := func(managed bool) map[string]any {
+		t.Helper()
+		dir := filepath.Dir(pkgPath)
+		if managed {
+			if err := os.MkdirAll(filepath.Join(dir, "bundle"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "bundle", "bundle.json"), []byte(`{"services":[{"id":"api","env":{"PLAYWRIGHT_BROWSERS_PATH":"resources/managed-browser"}}]}`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := ConfigureBundlePackage(dir); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(pkgPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var pkg map[string]any
+		if err := json.Unmarshal(data, &pkg); err != nil {
+			t.Fatal(err)
+		}
+		return pkg
+	}
+	ordinary := read(false)
+	ordinaryBuild := ordinary["build"].(map[string]any)
+	if ordinary["desktopName"] != nil || ordinaryBuild["toolsets"].(map[string]any)["appimage"] != nil ||
+		ordinaryBuild["appImage"].(map[string]any)["compression"] != nil || ordinaryBuild["linux"].(map[string]any)["syncDesktopName"] != nil {
+		t.Fatalf("unrelated application changed: %v", ordinary)
+	}
+	managed := read(true)
+	build := managed["build"].(map[string]any)
+	if managed["desktopName"] != "studio.desktop" ||
+		!reflect.DeepEqual(build["toolsets"], map[string]any{"other": "existing", "appimage": "1.0.3"}) ||
+		!reflect.DeepEqual(build["appImage"], map[string]any{"license": nil, "compression": "zstd", "executableArgs": []any{}}) ||
+		!reflect.DeepEqual(build["linux"], map[string]any{"icon": "my-icon", "syncDesktopName": true}) ||
+		!reflect.DeepEqual(managed, read(true)) {
+		t.Fatalf("unexpected managed AppImage policy: %v", managed)
+	}
+}
+
 func TestResolveManifestPath(t *testing.T) {
 	fileOps := &defaultFileOperations{}
 
 	t.Run("valid path", func(t *testing.T) {
-		root := "/tmp/test"
+		root := t.TempDir()
 		result, err := resolveManifestPath(fileOps, root, "subdir/file.json")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -211,7 +264,7 @@ func TestResolveManifestPath(t *testing.T) {
 	})
 
 	t.Run("path traversal attempt", func(t *testing.T) {
-		root := "/tmp/test"
+		root := t.TempDir()
 		_, err := resolveManifestPath(fileOps, root, "../etc/passwd")
 		if err == nil {
 			t.Error("expected error for path traversal")

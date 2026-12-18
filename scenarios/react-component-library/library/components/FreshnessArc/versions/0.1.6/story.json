@@ -1,0 +1,109 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "never-observed",
+      "reason": "A null observation is aged as a full TTL, so it draws the same empty fill as the expired reading; expired covers it."
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "cached": false,
+        "observedAt": "2099-01-01T00:00:00.000Z",
+        "ttlSeconds": 60
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-freshness",
+          "kind": "attribute",
+          "selector": "[data-rcl-freshness]",
+          "value": "live"
+        },
+        {
+          "kind": "layout",
+          "minWidth": 600,
+          "selector": "[data-rcl-freshness] \u003e span"
+        }
+      ],
+      "id": "default",
+      "name": "Fresh reading",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "cached": false,
+        "observedAt": "2000-01-01T00:00:00.000Z",
+        "ttlSeconds": 1576800000
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-freshness",
+          "kind": "attribute",
+          "selector": "[data-rcl-freshness]",
+          "value": "live"
+        },
+        {
+          "kind": "layout",
+          "maxWidth": 800,
+          "minWidth": 150,
+          "selector": "[data-rcl-freshness] \u003e span"
+        }
+      ],
+      "id": "draining",
+      "name": "Draining reading",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "cached": false,
+        "observedAt": "2026-01-01T00:00:00.000Z",
+        "ttlSeconds": 30
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-freshness",
+          "kind": "attribute",
+          "selector": "[data-rcl-freshness]",
+          "value": "live"
+        },
+        {
+          "kind": "layout",
+          "maxWidth": 1,
+          "selector": "[data-rcl-freshness] \u003e span"
+        }
+      ],
+      "id": "expired",
+      "name": "Expired reading",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "cached": true,
+        "observedAt": "2026-01-01T00:00:00.000Z",
+        "ttlSeconds": 30
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-freshness",
+          "kind": "attribute",
+          "selector": "[data-rcl-freshness]",
+          "value": "cached"
+        },
+        {
+          "kind": "notVisible",
+          "selector": "[data-rcl-freshness] \u003e span"
+        }
+      ],
+      "id": "cached",
+      "name": "Cached reading",
+      "role": "boundary"
+    }
+  ],
+  "title": "FreshnessArc"
+}

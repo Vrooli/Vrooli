@@ -1,107 +1,60 @@
 import { formatMegabytes, formatPercentage } from '../../../shared/utils/formatters';
 import type { GPUDeviceMetrics } from '../../../types';
+import { SurfaceCard } from '../../../shared/components/SurfaceCard';
+import './GpuDeviceCard.css';
 
 interface GpuDeviceCardProps {
   device: GPUDeviceMetrics;
-  variant?: 'detail' | 'expansion';
 }
 
-export const GpuDeviceCard = ({ device, variant = 'detail' }: GpuDeviceCardProps) => {
-  const isExpansion = variant === 'expansion';
-
+export const GpuDeviceCard = ({ device }: GpuDeviceCardProps) => {
   const statsContent = (
     <>
-      <div>Memory: <span style={isExpansion ? { color: 'var(--color-text-heading)' } : undefined} className={isExpansion ? undefined : 'text-bright'}>{formatMegabytes(device.memoryUsedMb)} / {formatMegabytes(device.memoryTotalMb)}</span></div>
-      <div>Memory Util: <span style={isExpansion ? { color: 'var(--color-text-heading)' } : undefined} className={isExpansion ? undefined : 'text-bright'}>{formatPercentage(device.memoryUtilizationPercent)}</span></div>
-      <div>Temp: <span style={isExpansion ? { color: 'var(--color-text-heading)' } : undefined} className={isExpansion ? undefined : 'text-bright'}>{device.temperatureC != null ? `${device.temperatureC.toFixed(1)}\u00B0C` : '—'}</span></div>
-      <div>Fan: <span style={isExpansion ? { color: 'var(--color-text-heading)' } : undefined} className={isExpansion ? undefined : 'text-bright'}>{device.fanSpeedPercent != null ? `${device.fanSpeedPercent.toFixed(0)}%` : '—'}</span></div>
-      <div>Power: <span style={isExpansion ? { color: 'var(--color-text-heading)' } : undefined} className={isExpansion ? undefined : 'text-bright'}>{device.powerDrawW != null ? `${device.powerDrawW.toFixed(1)} W` : '—'}</span></div>
-      <div>SM Clock: <span style={isExpansion ? { color: 'var(--color-text-heading)' } : undefined} className={isExpansion ? undefined : 'text-bright'}>{device.smClockMhz != null ? `${device.smClockMhz.toFixed(0)} MHz` : '—'}</span></div>
-      <div>Mem Clock: <span style={isExpansion ? { color: 'var(--color-text-heading)' } : undefined} className={isExpansion ? undefined : 'text-bright'}>{device.memoryClockMhz != null ? `${device.memoryClockMhz.toFixed(0)} MHz` : '—'}</span></div>
+      <div>Memory: <span className="gpu-device-card__value text-bright">{formatMegabytes(device.memoryUsedMb)} / {formatMegabytes(device.memoryTotalMb)}</span></div>
+      <div>Memory Util: <span className="gpu-device-card__value text-bright">{formatPercentage(device.memoryUtilizationPercent)}</span></div>
+      <div>Temp: <span className="gpu-device-card__value text-bright">{device.temperatureC != null ? `${device.temperatureC.toFixed(1)}\u00B0C` : '—'}</span></div>
+      <div>Fan: <span className="gpu-device-card__value text-bright">{device.fanSpeedPercent != null ? `${device.fanSpeedPercent.toFixed(0)}%` : '—'}</span></div>
+      <div>Power: <span className="gpu-device-card__value text-bright">{device.powerDrawW != null ? `${device.powerDrawW.toFixed(1)} W` : '—'}</span></div>
+      <div>SM Clock: <span className="gpu-device-card__value text-bright">{device.smClockMhz != null ? `${device.smClockMhz.toFixed(0)} MHz` : '—'}</span></div>
+      <div>Mem Clock: <span className="gpu-device-card__value text-bright">{device.memoryClockMhz != null ? `${device.memoryClockMhz.toFixed(0)} MHz` : '—'}</span></div>
     </>
   );
 
   const processSection = device.processes && device.processes.length > 0 && (
-    <div style={{ marginTop: 'var(--spacing-sm)' }}>
-      <div
-        className={isExpansion ? undefined : 'text-dim-xs'}
-        style={isExpansion ? { color: 'var(--color-text-secondary)', fontSize: 'var(--text-xs)', marginBottom: 'var(--spacing-xs)' } : { marginBottom: '2px' }}
-      >
-        {isExpansion ? 'Active Processes' : 'Processes'}
+    <div className="gpu-device-card__processes mt-sm">
+      <div className="gpu-device-card__process-label text-dim-xs mb-sm">
+        Processes
       </div>
-      <div className={isExpansion ? undefined : 'flex-col-gap-sm'} style={isExpansion ? { display: 'flex', flexDirection: 'column', gap: 'var(--spacing-xxs)' } : undefined}>
-        {device.processes.slice(0, isExpansion ? 5 : undefined).map(process => (
+      <div className="gpu-device-card__process-list flex-col-gap-sm">
+        {device.processes.map(process => (
           <div
             key={`${device.uuid || device.index}-${process.pid}`}
-            className={isExpansion ? undefined : 'flex-row-between text-bright text-xs'}
-            style={isExpansion ? {
-              display: 'flex',
-              justifyContent: 'space-between',
-              fontSize: 'var(--text-xs)',
-              color: 'var(--color-text-heading)'
-            } : undefined}
+            className="gpu-device-card__process min-w-0 flex-row-between gap-sm text-xs"
           >
-            <span>{process.processName} ({process.pid})</span>
-            <span>{formatMegabytes(process.memoryUsedMb)}</span>
+            <span className="gpu-device-card__process-name min-w-0">{process.processName} ({process.pid})</span>
+            <span className="gpu-device-card__process-memory numeric-tabular text-dim-xs">{formatMegabytes(process.memoryUsedMb)}</span>
           </div>
         ))}
       </div>
     </div>
   );
 
-  if (isExpansion) {
-    return (
-      <div style={{
-        border: '1px solid var(--color-surface)',
-        borderRadius: 'var(--radius-md)',
-        padding: 'var(--spacing-md)',
-        background: 'var(--color-primary-muted)'
-      }}>
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 'var(--spacing-sm)'
-        }}>
-          <span style={{ color: 'var(--color-text-heading)', fontWeight: 600 }}>
-            {device.name} (GPU {device.index})
-          </span>
-          <span style={{ color: 'var(--color-primary)', fontSize: 'var(--text-sm)' }}>
-            {device.utilizationPercent?.toFixed(1) ?? '—'}%
-          </span>
-        </div>
-
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-          gap: 'var(--spacing-sm)',
-          fontSize: 'var(--text-xs)',
-          color: 'var(--color-text-secondary)'
-        }}>
-          {statsContent}
-        </div>
-
-        {processSection}
-      </div>
-    );
-  }
-
   return (
-    <div className="gpu-device-card">
-      <div className="flex-row-between" style={{ marginBottom: 'var(--spacing-sm)' }}>
+    <SurfaceCard className="gpu-device-card" padding="compact" data-testid={`gpu-device-${device.uuid || device.index}`}>
+      <div className="gpu-device-card__heading flex-row-between gap-sm mb-sm">
         <span className="text-bright font-semibold">
           {device.name} (GPU {device.index})
         </span>
-        <span className="text-accent text-sm">
-          {device.utilizationPercent.toFixed(1)}%
+        <span className="gpu-device-card__utilization text-accent text-sm">
+          {device.utilizationPercent?.toFixed(1) ?? '—'}%
         </span>
       </div>
 
-      <div className="gpu-stats-grid">
+      <div className="gpu-device-card__stats detail-grid detail-grid-sm text-dim-xs">
         {statsContent}
       </div>
 
       {processSection}
-    </div>
+    </SurfaceCard>
   );
 };

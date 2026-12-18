@@ -1,0 +1,114 @@
+syntax = "proto3";
+
+package vrooli.vrooli_mail.v1.accounts;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/accounts;accounts_v1";
+
+// Account identifiers are local to Mail. Provider identifiers are opaque and
+// never provide authority on their own. Credentials remain in Integration Hub.
+message Account {
+  string id = 1;
+  string provider = 2;
+  string provider_account_id = 3;
+  string binding_id = 4;
+  string display_name = 5;
+  string address = 6;
+}
+
+service AccountsService {
+  rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse);
+  rpc GetAccount(GetAccountRequest) returns (GetAccountResponse);
+  rpc RegisterAccount(RegisterAccountRequest) returns (RegisterAccountResponse);
+  rpc RebindAccount(RebindAccountRequest) returns (RebindAccountResponse);
+  rpc RenewReadGrant(RenewReadGrantRequest) returns (RenewReadGrantResponse);
+  rpc ListRecoveryAccounts(ListRecoveryAccountsRequest) returns (ListRecoveryAccountsResponse);
+  rpc GrantBackground(GrantBackgroundRequest) returns (GrantBackgroundResponse);
+  rpc RevokeBackground(RevokeBackgroundRequest) returns (RevokeBackgroundResponse);
+  rpc StartSync(StartSyncRequest) returns (SyncResponse);
+  rpc AdvanceSync(AdvanceSyncRequest) returns (SyncResponse);
+  rpc GetSyncStatus(GetSyncStatusRequest) returns (SyncResponse);
+  rpc GrantSend(GrantSendRequest) returns (GrantSendResponse);
+  rpc RevokeSend(RevokeSendRequest) returns (RevokeSendResponse);
+  rpc GrantDraft(GrantDraftRequest) returns (GrantDraftResponse);
+  rpc RevokeDraft(RevokeDraftRequest) returns (RevokeDraftResponse);
+  rpc GetAccessSettings(GetAccessSettingsRequest) returns (AccessSettings);
+  rpc UpdateAccessSettings(UpdateAccessSettingsRequest) returns (AccessSettings);
+}
+
+// Installation-wide defaults for verified agents acting for their owner.
+message AccessSettings {
+  int64 revision = 1;
+  bool allow_owner_agents_read = 2;
+  bool allow_owner_agents_draft = 3;
+}
+message GetAccessSettingsRequest {}
+message UpdateAccessSettingsRequest {
+  int64 expected_revision = 1;
+  bool allow_owner_agents_read = 2;
+  bool allow_owner_agents_draft = 3;
+}
+
+message ListAccountsRequest {}
+message ListAccountsResponse {
+  repeated Account accounts = 1;
+  // Some granted accounts could not be checked; their metadata is withheld.
+  bool incomplete = 2;
+}
+message GetAccountRequest { string account_id = 1; }
+message GetAccountResponse { Account account = 1; }
+
+// Registration and rebind require an independently verified human. Expiry is
+// an explicit Unix-seconds deadline for read access, not provider consent.
+message RegisterAccountRequest {
+  string connection_id = 1;
+  int64 read_grant_expires_at_unix = 2;
+}
+message RegisterAccountResponse { Account account = 1; }
+message RebindAccountRequest {
+  string account_id = 1;
+  string connection_id = 2;
+  string expected_binding_id = 3;
+  int64 read_grant_expires_at_unix = 4;
+}
+message RebindAccountResponse { Account account = 1; }
+
+// An independent owner explicitly replaces their own read-grant deadline.
+// A current, exact provider binding is required even if the old grant expired.
+message RenewReadGrantRequest { string account_id = 1; int64 expires_at_unix = 2; }
+message RenewReadGrantResponse { int64 expires_at_unix = 1; }
+
+// Owner-only local recovery metadata. This does not assert that a Hub binding
+// remains active or grant access to mailbox content.
+message RecoveryAccount { string account_id = 1; string binding_id = 2; string connection_id = 3; string address = 4; string provider = 5; }
+message ListRecoveryAccountsRequest { string after_account_id = 1; int32 limit = 2; }
+message ListRecoveryAccountsResponse { repeated RecoveryAccount accounts = 1; string next_account_id = 2; }
+
+// Independent-owner approval for one account and binding. Creating a grant
+// does not start background work; provider send is never included.
+message GrantBackgroundRequest { string account_id = 1; string grant_id = 2; bool allow_sync = 3; bool allow_notice = 4; int64 expires_at_unix = 5; }
+message GrantBackgroundResponse { string grant_id = 1; }
+message RevokeBackgroundRequest { string account_id = 1; }
+message RevokeBackgroundResponse {}
+
+// Sync commands are explicit and process at most one bounded step per call.
+message StartSyncRequest { string account_id = 1; string mode = 2; }
+message AdvanceSyncRequest { string account_id = 1; }
+message GetSyncStatusRequest { string account_id = 1; }
+message SyncResponse {
+  string phase = 1;
+  int64 captured_count = 2;
+  int64 updated_unix_ms = 3;
+  bool reconciling_full_scan = 4;
+}
+
+// An independently verified owner grants themselves access and confirms the sender.
+message GrantSendRequest { string account_id = 1; string confirmed_address = 2; reserved 3; reserved "agent_run_id"; int64 expires_at_unix = 4; }
+message GrantSendResponse {}
+message RevokeSendRequest { string account_id = 1; reserved 2; reserved "agent_run_id"; }
+message RevokeSendResponse {}
+
+// The owner grants draft access to self. Agent access uses shared authorization.
+message GrantDraftRequest { string account_id = 1; reserved 2; reserved "agent_run_id"; int64 expires_at_unix = 3; }
+message GrantDraftResponse {}
+message RevokeDraftRequest { string account_id = 1; reserved 2; reserved "agent_run_id"; }
+message RevokeDraftResponse {}

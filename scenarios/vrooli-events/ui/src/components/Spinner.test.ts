@@ -14,8 +14,8 @@ describe("Spinner component contract", () => {
   });
 
   it("uses semantic token for text color", () => {
-    const containerClass = "text-[var(--text-muted)]";
-    expect(containerClass).toContain("--text-muted");
+    const containerClass = "text-[var(--color-muted-foreground)]";
+    expect(containerClass).toContain("--color-muted-foreground");
   });
 
   it("includes data-testid for automation", () => {

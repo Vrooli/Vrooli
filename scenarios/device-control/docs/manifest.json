@@ -1,0 +1,2459 @@
+{
+  "version": "2.0.0",
+  "title": "Device Control Documentation",
+  "description": "Using, extending, operating and qualifying Device Control for browser and device journeys.",
+  "defaultDocument": "START-HERE.md",
+  "contract": {
+    "kind": "scenario-docs",
+    "template": "react-vite",
+    "schema": "scenario-docs-manifest/v2",
+    "maturityValues": [
+      "missing",
+      "stub",
+      "draft",
+      "active",
+      "not-applicable",
+      "deferred",
+      "retired"
+    ],
+    "stages": [
+      "generated",
+      "oriented",
+      "implemented",
+      "validated",
+      "deployable",
+      "monetizable"
+    ],
+    "extensionRule": "Every durable scenario document should be registered here. Use docs/concepts/ for product and system concepts, docs/guides/ for task procedures, docs/reference/ for stable lookup material, docs/internal/ for developer and agent memory, docs/operations/ for runtime operations, docs/business/ for commercial strategy, and docs/domains/<domain>/ for domain-specific depth that would overload DOMAINS.md."
+  },
+  "sections": [
+    {
+      "id": "getting-started",
+      "title": "Getting Started",
+      "icon": "rocket",
+      "description": "First-touch experience, scenario identity, and local startup flow",
+      "purpose": "Help users, operators, developers, and agents understand what the scenario is, where to begin, and how to run it.",
+      "extensionPolicy": "Add only entrypoint-level documents here. Task-specific procedures belong in guides; durable architecture or product concepts belong in concepts.",
+      "documents": [
+        {
+          "path": "../README.md",
+          "docType": "readme",
+          "title": "README",
+          "aliases": [
+            "overview",
+            "summary"
+          ],
+          "description": "Top-level scenario summary and primary human entrypoint",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "scenario-summary",
+            "entrypoint"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "What You Get",
+              "Documentation Map",
+              "Customize Safely"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]",
+              "[Summarize]"
+            ]
+          }
+        },
+        {
+          "path": "START-HERE.md",
+          "docType": "start-here",
+          "title": "Start Here",
+          "aliases": [
+            "start",
+            "orientation",
+            "onboarding"
+          ],
+          "description": "Choose a surface, connect a device and turn a demonstration into a check",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "orientation",
+            "first-journey"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "oriented"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "scenario-generation"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Work in a browser",
+              "Choose a device",
+              "Turn a demonstration into a check",
+              "Where to go next"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "manifest.json",
+          "docType": "manifest",
+          "title": "Documentation Manifest",
+          "aliases": [
+            "docs-manifest",
+            "contract"
+          ],
+          "description": "Machine-readable documentation contract used by documentation health tooling",
+          "audience": [
+            "developers",
+            "agents",
+            "tools"
+          ],
+          "canonicalFor": [
+            "documentation-contract",
+            "documentation-validation"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "../PRD.md",
+          "docType": "prd",
+          "title": "Product Requirements",
+          "aliases": [
+            "requirements",
+            "product-requirements"
+          ],
+          "description": "Scenario purpose, users, operational targets, dependencies, and UX direction",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "product-requirements",
+            "operational-targets"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "prd-authoring"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "\ud83c\udfaf Overview",
+              "\ud83c\udfaf Operational Targets",
+              "\ud83e\uddf1 Tech Direction Snapshot",
+              "\ud83e\udd1d Dependencies & Launch Plan",
+              "\ud83c\udfa8 UX & Branding"
+            ],
+            "forbiddenPlaceholders": [
+              "[Summarize the permanent capability this scenario adds]",
+              "[Outcome title]"
+            ]
+          }
+        },
+        {
+          "path": "../DESIGN.md",
+          "docType": "design",
+          "title": "Design Contract",
+          "aliases": [
+            "design-contract",
+            "ui-design"
+          ],
+          "description": "Studio interaction, layout, privacy, accessibility and feedback",
+          "audience": [
+            "developers",
+            "agents",
+            "designers"
+          ],
+          "canonicalFor": [
+            "design-language",
+            "ui-tokens",
+            "accessibility-design"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "oriented"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "ui-health",
+            "ux"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Intent",
+              "Destinations",
+              "Visual system",
+              "Connection and control",
+              "Privacy and review",
+              "Account and online permissions",
+              "UX-State Contract",
+              "Accessibility and verification"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "QUICKSTART.md",
+          "docType": "quickstart",
+          "title": "Quickstart",
+          "aliases": [
+            "quick-start",
+            "run-local"
+          ],
+          "description": "Open Studio and verify a first browser interaction",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "local-runbook",
+            "first-run"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Prerequisites",
+              "1 \u2014 Setup",
+              "2 \u2014 Start",
+              "3 \u2014 Open",
+              "5 \u2014 Run the tests"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "agent-skill.md",
+          "docType": "agent-guide",
+          "title": "Control a surface as an agent",
+          "aliases": [
+            "agent-access",
+            "browser-access"
+          ],
+          "description": "Open an isolated browser, request a shared target and use approved Android actions",
+          "audience": [
+            "users",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "agent-guide"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Browser sessions",
+              "Android controls for agents",
+              "Operator-created temporary guests",
+              "Physical Android targets",
+              "Device access decisions",
+              "Safe sequence"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "concepts",
+      "title": "Concepts",
+      "icon": "compass",
+      "description": "Durable product and system mental models",
+      "purpose": "Document how the scenario is put together, what capabilities it owns, and which concepts guide future code changes.",
+      "extensionPolicy": "Add durable concept docs here when they describe cross-cutting product/system ideas. Put deep domain-specific material under docs/domains/<domain>/ once a domain outgrows the central domain map.",
+      "documents": [
+        {
+          "path": "concepts/ARCHITECTURE.md",
+          "docType": "architecture",
+          "title": "Architecture",
+          "aliases": [
+            "arch",
+            "system-architecture"
+          ],
+          "description": "Follow a request across authority, connected surfaces, drivers and the workspace",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "system-architecture",
+            "surface-responsibilities",
+            "template-shape",
+            "documentation-architecture"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "oriented",
+            "implemented"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "architecture-lenses"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Follow an action",
+              "Where decisions live",
+              "Runtime",
+              "Session lifetimes",
+              "Extend the product"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredLinks": [
+              "DOMAINS.md",
+              "FLOWS.md",
+              "DATA.md",
+              "INTEGRATIONS.md",
+              "../internal/SEAMS.md",
+              "../internal/TESTING.md"
+            ]
+          }
+        },
+        {
+          "path": "concepts/DOMAINS.md",
+          "docType": "domains",
+          "title": "Domains",
+          "aliases": [
+            "domain",
+            "domain-map",
+            "bounded-contexts"
+          ],
+          "description": "Bounded contexts, product capabilities, ownership, and source paths",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "bounded-contexts",
+            "capability-ownership",
+            "domain-map"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented",
+            "implemented"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "architecture-lenses"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Domain Inventory",
+              "Editing a behavior",
+              "Boundaries"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredLinks": [
+              "ARCHITECTURE.md",
+              "FLOWS.md",
+              "DATA.md",
+              "../internal/SEAMS.md"
+            ],
+            "tableContracts": [
+              {
+                "anchorHeading": "Domain Inventory",
+                "columns": [
+                  {
+                    "name": "Domain",
+                    "required": true,
+                    "type": "text"
+                  },
+                  {
+                    "name": "Responsibility",
+                    "required": true,
+                    "type": "text",
+                    "aliases": [
+                      "Purpose"
+                    ]
+                  },
+                  {
+                    "name": "Purpose",
+                    "required": false,
+                    "type": "text"
+                  },
+                  {
+                    "name": "Owns Data",
+                    "required": false,
+                    "type": "text"
+                  },
+                  {
+                    "name": "Primary Archetype",
+                    "required": true,
+                    "type": "enum",
+                    "enumValues": [
+                      "service",
+                      "reporting",
+                      "validation",
+                      "mutation",
+                      "orchestration",
+                      "infrastructure",
+                      "composition-root",
+                      "provider",
+                      "aggregation",
+                      "crud",
+                      "query",
+                      "classification",
+                      "scoring"
+                    ],
+                    "aliases": [
+                      "Archetype"
+                    ]
+                  },
+                  {
+                    "name": "Secondary Traits",
+                    "required": false,
+                    "type": "enum-list",
+                    "enumValues": [
+                      "service",
+                      "reporting",
+                      "validation",
+                      "mutation",
+                      "orchestration",
+                      "infrastructure",
+                      "composition-root",
+                      "provider",
+                      "aggregation",
+                      "crud",
+                      "query",
+                      "classification",
+                      "scoring"
+                    ]
+                  },
+                  {
+                    "name": "Glossary",
+                    "required": false,
+                    "type": "comma-list"
+                  },
+                  {
+                    "name": "Source Paths",
+                    "required": true,
+                    "type": "comma-list",
+                    "aliases": [
+                      "Primary Paths"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "path": "concepts/FLOWS.md",
+          "docType": "flows",
+          "title": "Flows",
+          "aliases": [
+            "flow",
+            "workflows",
+            "temporal-flows"
+          ],
+          "description": "User/system workflows, lifecycle states, transitions, retries, cancellation, stale-completion risks, and checked formal model status",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "workflows",
+            "temporal-flows",
+            "state-transitions"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented",
+            "validated"
+          ],
+          "completion": "conditional",
+          "condition": "Required once a real domain has lifecycle states, retries, cancellation, stale-completion risk, or formal workflow invariants.",
+          "ownerSkills": [
+            "resilience-lenses"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Flow Inventory",
+              "Flow Details",
+              "State Machines",
+              "Production Shape",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "allowNotApplicable": true
+          }
+        },
+        {
+          "path": "concepts/DATA.md",
+          "docType": "data",
+          "title": "Data",
+          "aliases": [
+            "data-model",
+            "storage"
+          ],
+          "description": "Data ownership, persistence, retention, migrations, import/export, and privacy-relevant data behavior",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "data-model",
+            "storage-ownership",
+            "retention",
+            "migrations"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented",
+            "implemented",
+            "deployable"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "storage-steer"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Ownership",
+              "Back up and restore",
+              "Import a retired local browser store",
+              "Retention and deletion"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "concepts/INTEGRATIONS.md",
+          "docType": "integrations",
+          "title": "Integrations",
+          "aliases": [
+            "dependencies",
+            "resources",
+            "third-party-services"
+          ],
+          "description": "External resources, scenario dependencies, third-party APIs, and integration contracts",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "resources",
+            "scenario-dependencies",
+            "third-party-services",
+            "integration-contracts"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented",
+            "implemented",
+            "deployable"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "interoperability-steer",
+            "cross-platform-readiness"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Service boundaries",
+              "External providers",
+              "Commercial delivery"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredLinks": [
+              "../reference/configuration.md"
+            ]
+          }
+        },
+        {
+          "path": "concepts/UI-ARCHITECTURE.md",
+          "docType": "ui-architecture",
+          "title": "UI Architecture",
+          "aliases": [
+            "ui-layout",
+            "studio",
+            "operator-surface",
+            "ux-design"
+          ],
+          "description": "Studio entry, live controls, editor, reports and source map",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "ui-architecture",
+            "studio-source-map",
+            "operator-surface-design"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [
+              "Surface by task",
+              "Opening the workspace",
+              "Interaction and feedback",
+              "Editing and validation"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "concepts/DEVICE-MODEL.md",
+          "docType": "device-model",
+          "title": "Devices and transports",
+          "aliases": [
+            "transports"
+          ],
+          "description": "Relate device identity to address changes, modalities and current state",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-model"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Terms",
+              "State provenance and presence",
+              "Correlation candidates",
+              "Device classes and modalities",
+              "Google TV transport pair"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "concepts/DISCOVERY.md",
+          "docType": "discovery",
+          "title": "Local discovery",
+          "aliases": [
+            "dns-sd"
+          ],
+          "description": "How the host locates service instances and resolves network addresses",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "discovery"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "concepts/IDENTITY-AND-EVENTS.md",
+          "docType": "identity-and-events",
+          "title": "Identity and events",
+          "aliases": [
+            "device-identity"
+          ],
+          "description": "Follow device changes across transports",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "identity-and-events"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "One identity, many transports",
+              "State-change substrate"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "concepts/REDACTION.md",
+          "docType": "capture-privacy",
+          "title": "Capture and redaction",
+          "aliases": [
+            "privacy",
+            "redaction"
+          ],
+          "description": "Understand explicit image masks, video limitations, sharing and Android history",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "capture-privacy"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Optional redaction",
+              "Sharing and retention",
+              "Android workspace history"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "concepts/STRATEGY-CONTRACT.md",
+          "docType": "strategy-contract",
+          "title": "Native behavior",
+          "aliases": [],
+          "description": "Read-only observations, state restoration and flow-scoped targets",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "strategy-contract"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "TV qualification target (22 October 2026)",
+              "Learning loop for device operations",
+              "Native flow previews",
+              "Flow-scoped reverse TCP development target",
+              "Read-only TV voice qualification"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "concepts/PLACEMENT.md",
+          "docType": "placement",
+          "title": "Placement and execution substrates",
+          "aliases": [
+            "placement",
+            "substrates",
+            "portability",
+            "fleet-placement"
+          ],
+          "description": "Resolve where a device operation can run: declared substrates against a fleet inventory, with explicit gaps and consent",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "placement",
+            "execution-substrates",
+            "portability"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "cross-platform-readiness"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "The model",
+              "The substrate catalogue",
+              "Two invariants",
+              "iOS on Linux and Windows",
+              "Observing it",
+              "What is not done yet"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredLinks": [
+              "../../api/internal/placement",
+              "../internal/DECISIONS.md"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "business",
+      "title": "Business",
+      "icon": "briefcase",
+      "description": "Commercial strategy, packaging, pricing hypotheses, channels, and validation",
+      "purpose": "Explain who benefits from verification, how to deliver it and what still needs commercial validation.",
+      "extensionPolicy": "Add business docs for durable market, packaging, pricing, channel, or validation strategy. Do not put engineering implementation detail here.",
+      "documents": [
+        {
+          "path": "business/MONETIZATION.md",
+          "docType": "monetization",
+          "title": "Monetization",
+          "aliases": [
+            "revenue",
+            "pricing",
+            "business-model"
+          ],
+          "description": "Revenue role, packaging, pricing hypothesis, cost drivers, and validation plan",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "monetization",
+            "packaging",
+            "pricing-hypothesis",
+            "sku-fit"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "monetizable"
+          ],
+          "completion": "conditional",
+          "condition": "Required when the scenario is evaluated as a product, SKU component, add-on, or service accelerator.",
+          "ownerSkills": [
+            "signal-classifier"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Purpose Of This Document",
+              "Role In Vrooli",
+              "Customer / Buyer",
+              "Packaging",
+              "Pricing Hypothesis",
+              "Validation Plan",
+              "Current Status",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "allowNotApplicable": true
+          }
+        },
+        {
+          "path": "business/GO-TO-MARKET.md",
+          "docType": "go-to-market",
+          "title": "Go To Market",
+          "aliases": [
+            "gtm",
+            "launch",
+            "channels"
+          ],
+          "description": "Launch strategy, target channels, positioning, and validation experiments",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "go-to-market",
+            "channels",
+            "launch-strategy",
+            "market-validation"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "monetizable"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "signal-classifier"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Purpose Of This Document",
+              "Audience And Positioning",
+              "Channels",
+              "Launch Motion",
+              "Messaging",
+              "Validation Experiments",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "operations",
+      "title": "Operations",
+      "icon": "activity",
+      "description": "Deployment, runbooks, observability, and runtime readiness",
+      "purpose": "Document how the scenario runs beyond a code edit: deployment targets, operator tasks, health signals, telemetry, and recovery procedures.",
+      "extensionPolicy": "Add operations docs for production procedures, backup/restore, support playbooks, telemetry, incident response, or tier-specific deployment notes.",
+      "documents": [
+        {
+          "path": "operations/DEPLOYMENT.md",
+          "docType": "deployment",
+          "title": "Deployment",
+          "aliases": [
+            "deploy",
+            "release"
+          ],
+          "description": "Supported delivery tiers, packaging assumptions, runtime dependencies, and readiness status",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "deployment",
+            "delivery-tiers",
+            "release-readiness"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "deployable"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "deployment-coordinator",
+            "cross-platform-readiness"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Supported tiers",
+              "Runtime requirements",
+              "Packaging",
+              "Release checklist",
+              "Rollback"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "operations/RUNBOOK.md",
+          "docType": "runbook",
+          "title": "Runbook",
+          "aliases": [
+            "operations-runbook",
+            "operator-runbook"
+          ],
+          "description": "Operator procedures for running, diagnosing, recovering, and maintaining the scenario",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "runbook",
+            "operator-procedures",
+            "incident-response"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "deployable"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "deployment-coordinator"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Start, stop and status",
+              "Common incidents",
+              "Backup and restore",
+              "Maintenance",
+              "Escalation"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "operations/OBSERVABILITY.md",
+          "docType": "observability",
+          "title": "Observability",
+          "aliases": [
+            "telemetry",
+            "monitoring",
+            "health-signals"
+          ],
+          "description": "Logs, metrics, telemetry, alerts, and product success signals",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "observability",
+            "telemetry",
+            "health-signals",
+            "alerts"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "deployable",
+            "monetizable"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "deployment-coordinator",
+            "performance"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Signals",
+              "Browser diagnostics",
+              "Metrics",
+              "Logs and alerts",
+              "What the measurements leave open"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "operations/RECOVERY.md",
+          "docType": "restore-procedure",
+          "title": "Restore Device Control",
+          "aliases": [
+            "restore"
+          ],
+          "description": "Check the data, external artifacts and a retained startup before resuming work",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "restore-procedure"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Choose one recovery point",
+              "Check the restored index",
+              "Prove the retained runtime can start",
+              "Before any replacement"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "guides",
+      "title": "Guides",
+      "icon": "book-open",
+      "description": "Task-oriented walkthroughs",
+      "purpose": "Explain repeatable procedures that are too operational for concepts and too narrative for reference material.",
+      "extensionPolicy": "Add a guide when a user, operator, developer, or agent needs step-by-step instructions for a recurring task.",
+      "documents": [
+        {
+          "path": "guides/troubleshooting.md",
+          "docType": "troubleshooting",
+          "title": "Troubleshooting",
+          "aliases": [
+            "troubleshoot",
+            "common-failures"
+          ],
+          "description": "Recover from access, connection, deployment or evidence problems",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "troubleshooting",
+            "common-failures"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Studio asks me to sign in",
+              "An agent cannot open a browser",
+              "The device appears twice or is missing",
+              "The screen freezes or input seems delayed",
+              "A check failed or evidence is missing",
+              "A build or deployment changed behavior"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "guides/adding-a-strategy.md",
+          "docType": "howto",
+          "title": "Adding a Strategy",
+          "aliases": [
+            "new-strategy",
+            "strategy-authoring"
+          ],
+          "description": "Declare and verify a native device adapter with the modalities it supports",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "strategy-authoring"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented",
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Decide what to implement",
+              "Declare capabilities",
+              "Implement the modality",
+              "Register and verify",
+              "Prove the outcome"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "guides/browserbase.md",
+          "docType": "browserbase",
+          "title": "Connect Browserbase",
+          "aliases": [
+            "cloud-browser"
+          ],
+          "description": "Approve hosted browsing, check limits and release a session",
+          "audience": [
+            "users",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "browserbase"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Set up a project",
+              "Start one hosted session",
+              "Disconnect or change access",
+              "Operator-managed installations"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "guides/connecting-a-device.md",
+          "docType": "connect-device",
+          "title": "Connect a device",
+          "aliases": [
+            "pairing"
+          ],
+          "description": "Pair or recover a supported phone, emulator, television or remote",
+          "audience": [
+            "users",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "connect-device"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Choosing what to discover",
+              "Android over USB",
+              "Android TV over network ADB",
+              "Google TV / Android TV Remote",
+              "Home Assistant attach-only entities",
+              "Local mobile web checks",
+              "iOS Simulator",
+              "Physical iPhone"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "guides/portal-desktop-owner.md",
+          "docType": "desktop-guide",
+          "title": "Connect a Linux desktop",
+          "aliases": [
+            "desktop-access"
+          ],
+          "description": "Choose a display, share a short turn and recover a locked or disconnected desktop",
+          "audience": [
+            "users",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "desktop-guide"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Connect this computer in Studio",
+              "Advanced setup for Portal",
+              "Recover safely"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "guides/release-checks.md",
+          "docType": "release-checks",
+          "title": "Verify a release",
+          "aliases": [
+            "checks"
+          ],
+          "description": "Choose checks, select evidence and diagnose a failed journey",
+          "audience": [
+            "users",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "release-checks"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Prepare the programs",
+              "Save the sequence",
+              "Review and run",
+              "Read the result and repeat safely"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "reference",
+      "title": "Reference",
+      "icon": "book",
+      "description": "Stable lookup material for APIs, CLI commands, and configuration",
+      "purpose": "Give agents and operators precise facts that should mirror generated manifests, code, and lifecycle metadata.",
+      "extensionPolicy": "Add reference docs for stable lookup tables, wire contracts, configuration keys, schemas, webhooks, or external protocol details. Do not place narrative design or implementation rationale here.",
+      "documents": [
+        {
+          "path": "reference/api-endpoints.md",
+          "docType": "api-reference",
+          "title": "API Endpoints",
+          "aliases": [
+            "api",
+            "api-endpoints",
+            "endpoints"
+          ],
+          "description": "Connect procedures and HTTP resources by owner",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "api-reference"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "System",
+              "Temporary Android guests",
+              "Android workspace preparation, input and history",
+              "LAN device operations",
+              "Adding a new endpoint",
+              "Cross-references"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredLinks": [
+              "../../.vrooli/endpoints.json"
+            ]
+          }
+        },
+        {
+          "path": "reference/cli-commands.md",
+          "docType": "cli-reference",
+          "title": "CLI Commands",
+          "aliases": [
+            "cli",
+            "cli-commands",
+            "commands"
+          ],
+          "description": "CLI command reference (built-ins + scenario commands)",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "cli-reference"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Local Lighthouse checks",
+              "Global flags (provided by cli-core)",
+              "Built-in commands (auto-provided by `cli-core`)",
+              "Device commands",
+              "Output contracts",
+              "Adding a command",
+              "Cross-references",
+              "Native X11 keyboard actions",
+              "Native X11 wheel actions"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "reference/configuration.md",
+          "docType": "configuration-reference",
+          "title": "Configuration",
+          "aliases": [
+            "config",
+            "configuration",
+            "environment"
+          ],
+          "description": "Environment variables, service.json shape, CLI config precedence, and test configuration",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "configuration-reference",
+            "runtime-configuration"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "deployable"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Environment variables",
+              "Service manifest (`.vrooli/service.json`)",
+              "Schema bootstrap",
+              "CLI config file",
+              "API selection and authority",
+              "Test/CI configuration",
+              "Cross-references",
+              "Desktop accessibility binding"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredLinks": [
+              ".vrooli/service.json"
+            ]
+          }
+        },
+        {
+          "path": "reference/ui-manifest.md",
+          "docType": "ui-manifest-reference",
+          "title": "UI Manifest",
+          "aliases": [
+            "ui-slots-reference",
+            "scenario-ui-manifest"
+          ],
+          "description": "Entry point to the shared ui manifest reference contract and local differences",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [
+              "Shared contract",
+              "Scenario details"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "reference/capabilities.md",
+          "docType": "capability-reference",
+          "title": "Capabilities",
+          "aliases": [
+            "capability-registry",
+            "capability-tiers"
+          ],
+          "description": "Native strategies, operation requirements and evidence for available steps",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "capability-registry",
+            "step-capability-map"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented",
+            "implemented"
+          ],
+          "completion": "required"
+        }
+      ]
+    },
+    {
+      "id": "internal",
+      "title": "Internal",
+      "icon": "wrench",
+      "description": "Developer-facing and agent-facing memory",
+      "visibility": "developers-only",
+      "purpose": "Preserve engineering memory that keeps future changes testable, maintainable, and aligned with the template.",
+      "extensionPolicy": "Add internal docs for durable developer/agent memory: seams, tests, errors, decisions, problems, progress, audits, and skill-specific findings. Do not place user-facing procedures here.",
+      "documents": [
+        {
+          "path": "internal/SEAMS.md",
+          "docType": "seams",
+          "title": "Seams",
+          "aliases": [
+            "seam",
+            "boundaries",
+            "boundary-registry"
+          ],
+          "description": "Where to test an interaction, a grant, a new adapter or a delivered verification",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "seams",
+            "test-substitution",
+            "boundary-registry"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "implemented",
+            "validated"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "architecture-lenses"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Boundaries",
+              "Capabilities and proof",
+              "A new adapter",
+              "Contracts",
+              "Choosing proof"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredLinks": [
+              "../concepts/FLOWS.md"
+            ]
+          }
+        },
+        {
+          "path": "internal/ERROR-HANDLING.md",
+          "docType": "error-handling",
+          "title": "Error Handling",
+          "aliases": [
+            "errors",
+            "error-semantics",
+            "recovery"
+          ],
+          "description": "Connect-RPC error translation, REST multipart exceptions, and UI i18n mapping",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "error-semantics",
+            "recovery-paths"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "validated"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "resilience-lenses"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Proto-Typed Operations",
+              "Sentinel Mapping",
+              "Multipart REST Exceptions"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/TESTING.md",
+          "docType": "testing",
+          "title": "Testing",
+          "aliases": [
+            "tests",
+            "test-strategy",
+            "qa"
+          ],
+          "description": "Scenario-specific test strategy, existing examples, and shared harness guidance",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "testing-strategy",
+            "local-test-examples"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "validated"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "test",
+            "unit-testing-architecture-steer"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Behavior and workflow fixtures",
+              "Desktop acceptance"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredLinks": [
+              "../concepts/FLOWS.md"
+            ]
+          }
+        },
+        {
+          "path": "internal/SECURITY.md",
+          "docType": "security",
+          "title": "Security",
+          "aliases": [
+            "security-posture",
+            "threat-model",
+            "secrets"
+          ],
+          "description": "Auth, secrets, privacy, threat areas, and security decisions",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "security",
+            "privacy",
+            "threat-model",
+            "secrets"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "deployable"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "security-posture"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Data Sensitivity",
+              "Threat Model",
+              "Auth And Authorization",
+              "Secrets",
+              "Device authentication boundary",
+              "Desktop security invariants",
+              "Open Security Decisions",
+              "Security Gaps",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "allowNotApplicable": true
+          }
+        },
+        {
+          "path": "internal/PERFORMANCE.md",
+          "docType": "performance",
+          "title": "Performance",
+          "aliases": [
+            "perf",
+            "performance-budgets"
+          ],
+          "description": "Performance budgets, measurements, constraints, and regression procedures",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "performance",
+            "budgets",
+            "measurements"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "validated",
+            "deployable"
+          ],
+          "completion": "conditional",
+          "condition": "Required once the scenario has performance-sensitive UX, data, AI, or deployment targets.",
+          "ownerSkills": [
+            "performance"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Budgets",
+              "Current Measurements",
+              "Known Constraints",
+              "Regression Procedure",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "allowNotApplicable": true
+          }
+        },
+        {
+          "path": "internal/DECISIONS.md",
+          "docType": "decisions",
+          "title": "Decisions",
+          "aliases": [
+            "decision-log",
+            "adr",
+            "tradeoffs"
+          ],
+          "description": "Durable decisions and tradeoffs future agents should not accidentally relitigate",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "decision-log",
+            "tradeoffs"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Decision Log",
+              "Decision Details",
+              "Superseded Decisions",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/PROBLEMS.md",
+          "docType": "problems",
+          "title": "Problems",
+          "aliases": [
+            "problem",
+            "issues",
+            "known-problems"
+          ],
+          "description": "Known issues, tech debt, and deferred work specific to this scenario",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "known-problems",
+            "deferred-work",
+            "architecture-drift"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "implemented",
+            "validated"
+          ],
+          "completion": "required",
+          "operations": {
+            "appendLog": {
+              "enabled": true,
+              "targetHeading": "Entries",
+              "format": "dated-markdown-section",
+              "emptyMarker": "_None yet._",
+              "fields": [
+                "title",
+                "body"
+              ],
+              "retention": {
+                "supportsReset": true,
+                "dateSource": "heading",
+                "keepMinimumEntries": 0
+              }
+            }
+          },
+          "validation": {
+            "requiredHeadings": [
+              "Entries",
+              "Prevent regression"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/PROGRESS.md",
+          "docType": "progress",
+          "title": "Progress",
+          "aliases": [
+            "progress-log",
+            "changelog",
+            "handoff-log"
+          ],
+          "description": "Dated product changes and qualification evidence",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "change-history",
+            "handoff-log"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "implemented",
+            "validated"
+          ],
+          "completion": "required",
+          "operations": {
+            "appendLog": {
+              "enabled": true,
+              "targetHeading": "Progress Log",
+              "format": "markdown-table",
+              "emptyMarker": "_No progress entries yet._",
+              "fields": [
+                "date",
+                "author",
+                "status",
+                "notes"
+              ],
+              "retention": {
+                "supportsReset": true,
+                "dateSource": "first-column",
+                "keepMinimumEntries": 0
+              }
+            }
+          },
+          "validation": {
+            "requiredHeadings": [
+              "Progress Log"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/device-control-maturity/CHARTER.md",
+          "docType": "goal-charter",
+          "title": "Device Control and TV Launcher Maturity Charter",
+          "aliases": [],
+          "description": "Historical material from the retired device maturity effort. Scope and authority for sustained Device Control and Portal maturity delivery",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-control-maturity-handoff"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "implemented",
+            "validated"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/device-control-maturity/STATUS.md",
+          "docType": "goal-status",
+          "title": "Device Control Maturity Status",
+          "aliases": [],
+          "description": "Historical material from the retired device maturity effort. Authoritative scoreboard, dependencies, forecast and completion gates",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-control-maturity-handoff"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "implemented",
+            "validated"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/device-control-maturity/FEEDBACK.md",
+          "docType": "goal-feedback",
+          "title": "Device Control Maturity User Feedback",
+          "aliases": [],
+          "description": "Historical material from the retired device maturity effort. Durable user requirements and physical-device constraints",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-control-maturity-handoff"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "implemented",
+            "validated"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/device-control-maturity/LOG.md",
+          "docType": "goal-evidence-log",
+          "title": "Device Control Maturity Evidence Log",
+          "aliases": [],
+          "description": "Historical material from the retired device maturity effort. Accepted evidence and handoff record for the maturity effort",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-control-maturity-handoff"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "implemented",
+            "validated"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/device-control-maturity/archive/LOG-2026-11-02-lifecycle-owner-history.md",
+          "docType": "goal-evidence-archive",
+          "title": "Archived Device Control lifecycle owner history",
+          "aliases": [],
+          "description": "Historical material from the retired device maturity effort. Verbatim historical lifecycle owner investigation and implementation evidence archived from the active maturity log",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-control-maturity-handoff"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/device-control-maturity/archive/LOG-2026-11-02-early-evidence.md",
+          "docType": "goal-evidence-early-archive",
+          "title": "Archived Device Control maturity early evidence",
+          "aliases": [],
+          "description": "Historical material from the retired device maturity effort. Verbatim historical entries moved from the active maturity log to preserve its bounded working size",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-control-maturity-handoff"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/device-control-maturity/epochs/E1-inventory-contracts.md",
+          "docType": "goal-epoch-e1-inventory-contracts",
+          "title": "E1 Inventory Contracts",
+          "aliases": [],
+          "description": "Historical material from the retired device maturity effort. Delivery epoch outcome and proof requirements",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-control-maturity-handoff"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "implemented",
+            "validated"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/device-control-maturity/epochs/E2-android-device-and-artifact-boundaries.md",
+          "docType": "goal-epoch-e2-android-device-and-artifact-boundaries",
+          "title": "E2 Android Device And Artifact Boundaries",
+          "aliases": [],
+          "description": "Historical material from the retired device maturity effort. Delivery epoch outcome and proof requirements",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-control-maturity-handoff"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "implemented",
+            "validated"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/device-control-maturity/epochs/E3-capture-audio-performance.md",
+          "docType": "goal-epoch-e3-capture-audio-performance",
+          "title": "E3 Capture Audio Performance",
+          "aliases": [],
+          "description": "Historical material from the retired device maturity effort. Delivery epoch outcome and proof requirements",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-control-maturity-handoff"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "implemented",
+            "validated"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/device-control-maturity/epochs/E4-semantic-ai-control.md",
+          "docType": "goal-epoch-e4-semantic-ai-control",
+          "title": "E4 Semantic Ai Control",
+          "aliases": [],
+          "description": "Historical material from the retired device maturity effort. Delivery epoch outcome and proof requirements",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-control-maturity-handoff"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "implemented",
+            "validated"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/device-control-maturity/epochs/E5-portal-launcher.md",
+          "docType": "goal-epoch-e5-portal-launcher",
+          "title": "E5 Portal Launcher",
+          "aliases": [],
+          "description": "Historical material from the retired device maturity effort. Delivery epoch outcome and proof requirements",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-control-maturity-handoff"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "implemented",
+            "validated"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/device-control-maturity/epochs/E6-integrated-qualification.md",
+          "docType": "goal-epoch-e6-integrated-qualification",
+          "title": "E6 Integrated Qualification",
+          "aliases": [],
+          "description": "Historical material from the retired device maturity effort. Delivery epoch outcome and proof requirements",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-control-maturity-handoff"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "implemented",
+            "validated"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/device-control-maturity/GOAL.md",
+          "docType": "copyable-agent-goal",
+          "title": "Copyable Agent Goal",
+          "aliases": [
+            "goal-message"
+          ],
+          "description": "Historical material from the retired device maturity effort. Copyable sustained delivery goal for the Device Control maturity effort",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-control-maturity-goal"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "implemented",
+            "validated"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/device-control-maturity/epochs/E7-scenario-deployment-and-bas-device-testing.md",
+          "docType": "goal-epoch",
+          "title": "Scenario App Deployment and BAS Device Testing",
+          "aliases": [
+            "scenario-deployment-testing"
+          ],
+          "description": "Historical material from the retired device maturity effort. Epoch for temporary/durable scenario app installs and reliable Browser Automation Studio device workflows",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-control-maturity-goal"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "implemented",
+            "validated"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [
+              "Outcome",
+              "Owners and starting points",
+              "Work",
+              "Proof"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/CHARTER-device-friction.md",
+          "docType": "device-friction",
+          "title": "Device access goals",
+          "aliases": [],
+          "description": "Operator expectations for one-call controls and recoverable connections",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-friction"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Operator stance (verbatim, do not soften)",
+              "Evidence (investigation 2026-11-09)",
+              "Outcomes",
+              "Boundaries (to avoid collisions)",
+              "Closing evidence required from each owner",
+              "Status addendum (2026-11-09, end of the first pass)"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/linux-remote-desktop.md",
+          "docType": "linux-desktop-goals",
+          "title": "Linux desktop goals",
+          "aliases": [],
+          "description": "Scope and acceptance criteria from the original remote desktop brief",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "linux-desktop-goals"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Acceptance",
+              "Current proof and open gate"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/device-control-maturity/archive/STATUS-history-2026-11.md",
+          "docType": "goal-status-history",
+          "title": "Device maturity history",
+          "aliases": [],
+          "description": "Dated status of the retired device maturity effort",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "goal-status-history"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "mockups/convergence/design-v2.md",
+          "docType": "design-study-design-v2",
+          "title": "Device setup and live controls",
+          "aliases": [],
+          "description": "Earlier design study. Refer to the current product and design contracts for implemented behavior.",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "design-study-design-v2"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "mockups/convergence/developer-v3.md",
+          "docType": "design-study-developer-v3",
+          "title": "Developer workspace",
+          "aliases": [],
+          "description": "Earlier design study. Refer to the current product and design contracts for implemented behavior.",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "design-study-developer-v3"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "mockups/convergence/market-and-launch.md",
+          "docType": "design-study-market-and-launch",
+          "title": "Initial market hypotheses",
+          "aliases": [],
+          "description": "Earlier design study. Refer to the current product and design contracts for implemented behavior.",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "design-study-market-and-launch"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "navigation": {
+    "primary": [
+      "getting-started",
+      "concepts",
+      "business",
+      "operations",
+      "guides",
+      "reference"
+    ],
+    "secondary": [
+      "internal"
+    ]
+  }
+}

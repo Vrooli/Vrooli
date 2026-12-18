@@ -1,0 +1,826 @@
+{
+  "schema_version": 1,
+  "template_id": "exercise-workbook",
+  "title": "Clear Notes at Work",
+  "subtitle": "Write work messages people can act on",
+  "reader_promise": "Short lessons and practical exercises for writing work messages that are clear, specific, and easy to answer.",
+  "language": "en",
+  "front_matter": [
+    {
+      "title": "How to use this workbook",
+      "text": "This workbook teaches one practical habit for short written messages at work: lead with what happened, give the facts and the ask, and finish with a clear next step. Part One contains three short lessons with examples. Part Two gives you reviews, a puzzle and writing practice. Part Three holds the answer key, with model answers and notes explaining why they work.\nWork through one lesson at a time. Write in the spaces provided, then compare your wording with the models for clarity, specific detail and a clear next step — not as the only correct wording."
+    },
+    {
+      "title": "The four-part habit",
+      "text": "Most short work messages answer four questions in order: What happened? What do I know or not know? What do I need? What happens next? Use only the parts the situation needs. Keep it respectful, specific and easy to answer."
+    }
+  ],
+  "back_matter": [
+    {
+      "title": "Facilitator notes",
+      "text": "These lessons suit short workplace-English practice or a team writing refresher. Ask learners to read each model aloud, then write a real message from their own job. The answer key should be used for discussion, not as a single correct script. Adapt names, places and systems to the learner’s workplace. Pair work works well for the reviews and puzzle; individual writing works well for the message tasks."
+    },
+    {
+      "title": "Continue practising",
+      "text": "Choose one real message you need to send this week. Draft it using the four-part habit, then check it against the quick-reference table. If a reader would still ask “what do you want me to do?”, add the action and the time.\nKeep a small log of messages you send. After a day, note which replies were understood first time and which needed a follow-up question. That pattern is your best next lesson."
+    },
+    {
+      "title": "About this workbook and illustrations",
+      "text": "Clear Notes at Work is an original practice workbook with three lessons, two reviews, a puzzle and a full answer key. The workbook diagrams were created for this edition and print-prepped to 300 dpi. This private edition is not an accredited language course and makes no CEFR certification claim. © 2026 Matt Halloran."
+    }
+  ],
+  "provenance": {
+    "content_origin": "Generated exercise-workbook proof v0.3.0: original three-lesson curriculum with reviews, puzzle, writing practice and answer key; local image-tools and original workbook illustrations on every spread; richer designed workbook pages and clean book front/back matter; authored by Matt Halloran.",
+    "generated_with_ai": true,
+    "external_assets": [],
+    "generation_runs": [
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "clean-workbook-diagram-illustration",
+        "job_id": "b01a9e22-2665-441b-bb3c-30027dfd4450",
+        "seed": 1977367112,
+        "prompt_sha256": "27df10b4f8d19356d7398665ef06ab52f80758e540c0221a7ff61768b1a914ec",
+        "output_sha256": "fd580a0d2a3e560c1334b4be3698c02c0453b23d62b11e984e92f16405479654",
+        "print_sha256": "7eec06e1bc1eb1650383aa24e99061408fb2ab01133dff6edeb477dd12ba8a9a",
+        "output_asset": "assets/illustrations/clear-notes/lesson-flow.jpg",
+        "dpi": 300
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "clean-workbook-diagram-illustration",
+        "job_id": "fb789cf3-e200-4287-ae82-6ab484107507",
+        "seed": 1557919731,
+        "prompt_sha256": "2f419bf3e4196ea89bf51457023904f3741edacd791f6e5b8a3afe8a747fd9e9",
+        "output_sha256": "e2ef339f010f5bb1ec2754f622d3b8b08c34e447aa180c36cd4c95587147a75d",
+        "print_sha256": "c0fcec32009cf5e446bc54b7450dac109a2afcc2e53b63703a24e9a7c275c6eb",
+        "output_asset": "assets/illustrations/clear-notes/puzzle-cards.jpg",
+        "dpi": 300
+      },
+      {
+        "date": "2026-12-15",
+        "model": "programmatic-vector",
+        "route": "programmatic-vector",
+        "style_id": "clean-workbook-diagram-illustration",
+        "seed": 202612161,
+        "output_asset": "assets/illustrations/clear-notes/review-clipboard.png",
+        "output_sha256": "a69a9c57df8a03dcb705b92faac3594459741abbf553c74f897c9fefeb41a6d9",
+        "note": "Original vector workbook illustration authored for v0.2.0 and rasterized at 3072x2048 for print resolution."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "programmatic-vector",
+        "route": "programmatic-vector",
+        "style_id": "clean-workbook-diagram-illustration",
+        "seed": 202612162,
+        "output_asset": "assets/illustrations/clear-notes/request-card.png",
+        "output_sha256": "e552dfdf1627997c00d7c98b77576d3a962de038c521212e866bfd070ee56dac",
+        "note": "Original vector workbook illustration authored for v0.2.0 and rasterized at 3072x2048 for print resolution."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "programmatic-vector",
+        "route": "programmatic-vector",
+        "style_id": "clean-workbook-diagram-illustration",
+        "seed": 202612163,
+        "output_asset": "assets/illustrations/clear-notes/nextstep-calendar.png",
+        "output_sha256": "abcf47d6df60d7ff9187d28118874f2b3668f3329861623b2856347a42dafb99",
+        "note": "Original vector workbook illustration authored for v0.2.0 and rasterized at 3072x2048 for print resolution."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "programmatic-vector",
+        "route": "programmatic-vector",
+        "style_id": "clean-workbook-diagram-illustration",
+        "seed": 202612164,
+        "output_asset": "assets/illustrations/clear-notes/answer-binder.png",
+        "output_sha256": "36950392eef608f76cbbda8e7bb6e41e9df382b706268f81d2fbfae9ee35dd25",
+        "note": "Original vector workbook illustration authored for v0.2.0 and rasterized at 3072x2048 for print resolution."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "programmatic-vector",
+        "route": "programmatic-vector",
+        "style_id": "clean-workbook-diagram-illustration",
+        "seed": 202612165,
+        "output_asset": "assets/illustrations/clear-notes/review-cards.png",
+        "output_sha256": "869d331224c98daea449b7165af2dc8f3cb1ab3404fcdd12e5a83cd40c12a740",
+        "note": "Original vector workbook illustration authored for v0.2.0 and rasterized at 3072x2048 for print resolution."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "programmatic-vector",
+        "route": "programmatic-vector",
+        "style_id": "clean-workbook-diagram-illustration",
+        "seed": 202612166,
+        "output_asset": "assets/illustrations/clear-notes/reference-binder.png",
+        "output_sha256": "7ac172accb994158851b345e6a790231accc9059ecf226fce269f106e6e18d70",
+        "note": "Original vector workbook illustration authored for v0.2.0 and rasterized at 3072x2048 for print resolution."
+      }
+    ]
+  },
+  "spreads": [
+    {
+      "id": "clear-notes-01",
+      "page_type": "lesson",
+      "art_reference": {
+        "asset_id": "clear-notes-lesson-flow",
+        "path": "assets/illustrations/clear-notes/lesson-flow.jpg",
+        "sha256": "d5c24a6b9084ecee0dfc00a822820d72f87c8ce3a15400d84b8e6f666892c213",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style clean-workbook-diagram-illustration; upscaled 4x and print-prepped to 2178x1008 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Four simple blank message blocks connected in order on a tidy desk.",
+        "prompt": "Interior educational illustration for a workbook about a clean four-step message flow arranged left to right as four simple blank visual blocks: a situation scene, a magnifying glass detail, a question envelope, and a forward arrow path, connected in clear order on a tidy desk. Clean instructional spot illustration and gentle diagram: bold simple silhouettes, two or three disciplined flat colours, generous white paper ground, crisp edges, friendly clarity and strong readability at small print size. deep navy ink, marigold accent and paper white one isolated object or small group centered on clean paper with generous margin clean flat print shapes with very subtle paper grain Show only the requested object or simple sequence; no letters, labels, numbers, arrows with text or watermark. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "model": "flux-2-klein-4b",
+        "seed": 1977367112,
+        "source_job_id": "b01a9e22-2665-441b-bb3c-30027dfd4450",
+        "source_style_id": "clean-workbook-diagram-illustration",
+        "source_style_name": "Clean Workbook Diagram Illustration",
+        "source_raw_sha256": "fd580a0d2a3e560c1334b4be3698c02c0453b23d62b11e984e92f16405479654",
+        "prompt_sha256": "27df10b4f8d19356d7398665ef06ab52f80758e540c0221a7ff61768b1a914ec",
+        "negative_sha256": "b55ba0519135373425b5441395c5743d1343da7ff6a9f06aa823cb7cb58012f4",
+        "aesthetic_refs": [
+          "poster-looks-tested-recipes#neo-swiss",
+          "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+          "surfaces-materials-finishes#surfaces-materials-finishes-square-dot-grid"
+        ],
+        "form": {
+          "palette": "navy-marigold-paper",
+          "composition": "isolated-object",
+          "surface": "flat-print"
+        },
+        "runtime_tier": "local-gpu",
+        "execution_device": "gpu",
+        "generated_at": "2026-12-15T16:53:29.239330991Z",
+        "print_box_in": {
+          "width": 7.2,
+          "height": 3.3
+        }
+      },
+      "pages": {
+        "left": {
+          "heading": "Lesson 1 · Say what happened",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "A clear work message starts with the event, not with an apology or a long story. The reader should know within the first sentence what this message is about."
+            },
+            {
+              "kind": "box",
+              "tone": "example",
+              "title": "Plain pattern",
+              "text": "Event → facts → request → next step. Use only the parts the situation needs."
+            },
+            {
+              "kind": "bullets",
+              "title": "Ask yourself",
+              "items": [
+                "What happened?",
+                "What do I know or not know?",
+                "What do I need?",
+                "What happens next?"
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "Compare “Sorry, I have been having a very busy morning…” with “The signed forms have not arrived yet.” The second version tells the reader where to focus immediately."
+            },
+            {
+              "kind": "box",
+              "tone": "note",
+              "title": "Why it works",
+              "text": "A busy reader should not have to hunt for the point. Put the event or ask in the first sentence, then give only the facts that help the reader answer."
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "box",
+              "tone": "example",
+              "title": "Example",
+              "text": "“The 10:00 delivery has not arrived yet. It left the depot this morning; I am waiting for an arrival time and will update you by 11:00.”"
+            },
+            {
+              "kind": "numbers",
+              "title": "Try it",
+              "items": [
+                "Rewrite the vague opening “Sorry, things are a bit chaotic” so it names the event.",
+                "Underline the facts in your sentence.",
+                "Cross out any detail the reader does not need."
+              ]
+            },
+            {
+              "kind": "lines",
+              "label": "Your first sentence",
+              "count": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "clear-notes-02",
+      "page_type": "review",
+      "art_reference": {
+        "asset_id": "clear-notes-review-clipboard",
+        "path": "assets/illustrations/clear-notes/review-clipboard.png",
+        "sha256": "a69a9c57df8a03dcb705b92faac3594459741abbf553c74f897c9fefeb41a6d9",
+        "origin": "Created as an original SVG/vector illustration for this proof in the clean workbook diagram style; rasterized at 1536x1024.",
+        "rights": "Original illustration created for this proof; no external copyrighted source.",
+        "dpi": 300,
+        "alt": "A navy clipboard with a three-row blank checklist, a magnifying glass over one row, and a coral pencil on a cream desk.",
+        "prompt": "Flat vector workbook illustration of a navy clipboard checklist, magnifying glass and coral pencil.",
+        "model": "programmatic-vector",
+        "seed": 202612161
+      },
+      "pages": {
+        "left": {
+          "heading": "Review 1 · Check the details",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Read each short note and decide whether the first sentence tells the reader what happened. Then check whether the message separates known facts from what is still unknown."
+            },
+            {
+              "kind": "checklist",
+              "title": "Which first sentence works?",
+              "items": [
+                "Note A: “Sorry, I have been having a very busy morning and things are a bit chaotic.”",
+                "Note B: “The October invoice is missing from the shared folder.”",
+                "Note C: “Just checking in about yesterday’s thing.”"
+              ]
+            },
+            {
+              "kind": "box",
+              "tone": "note",
+              "title": "Detail check",
+              "text": "A useful message names the exact item — not “the thing”, “the form” or “yesterday’s problem”."
+            },
+            {
+              "kind": "box",
+              "tone": "note",
+              "title": "Check the facts",
+              "text": "Underline the exact item, the missing information and the time for the next update. If one is missing, the reader still has to ask a question."
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "heading",
+              "level": 2,
+              "text": "Practice"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Rewrite note B so that a busy coworker can act after one reading. Keep it under 35 words and include a time for the next update."
+            },
+            {
+              "kind": "lines",
+              "label": "Your rewrite",
+              "count": 7
+            },
+            {
+              "kind": "box",
+              "tone": "example",
+              "title": "Useful words",
+              "text": "missing · shared folder · waiting for · by 1:30 · will send"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "clear-notes-03",
+      "page_type": "lesson",
+      "art_reference": {
+        "asset_id": "clear-notes-request-card",
+        "path": "assets/illustrations/clear-notes/request-card.png",
+        "sha256": "e552dfdf1627997c00d7c98b77576d3a962de038c521212e866bfd070ee56dac",
+        "origin": "Created as an original SVG/vector illustration for this proof in the clean workbook diagram style; rasterized at 1536x1024.",
+        "rights": "Original illustration created for this proof; no external copyrighted source.",
+        "dpi": 300,
+        "alt": "A blank task card beside a speech bubble with three dots, an arrow and a clock, on a cream desk.",
+        "prompt": "Flat vector workbook illustration of a blank request card, speech bubble, arrow and clock.",
+        "model": "programmatic-vector",
+        "seed": 202612162
+      },
+      "pages": {
+        "left": {
+          "heading": "Lesson 2 · Ask for what you need",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "A request is easier to answer when it names the exact task, the reason it matters, and the deadline. Leave out anything the reader does not need in order to act."
+            },
+            {
+              "kind": "box",
+              "tone": "example",
+              "title": "Request pattern",
+              "text": "Could you [exact task] by [time]? I need it to [reason]."
+            },
+            {
+              "kind": "bullets",
+              "title": "Make it answerable",
+              "items": [
+                "Name the item or task.",
+                "Say why it matters, if useful.",
+                "Give a clear deadline.",
+                "Ask for one thing at a time."
+              ]
+            },
+            {
+              "kind": "table",
+              "title": "Vague to clear",
+              "headers": [
+                "Vague",
+                "Clear"
+              ],
+              "rows": [
+                [
+                  "Can you help with the thing from yesterday?",
+                  "Could you send the signed form by 3:00?"
+                ],
+                [
+                  "Let me know when you can.",
+                  "I will send the report at 2:00 once I have the invoice number."
+                ]
+              ]
+            },
+            {
+              "kind": "box",
+              "tone": "note",
+              "title": "Why it works",
+              "text": "A clear request does the thinking once, up front: one task, one reason, one deadline. The reader can say yes or give you a specific alternative."
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "box",
+              "tone": "example",
+              "title": "Example",
+              "text": "“Could you send the October invoice number by 1:30? I need it to send the monthly report at 2:00.”"
+            },
+            {
+              "kind": "numbers",
+              "title": "Your turn",
+              "items": [
+                "Write one request that names the exact item.",
+                "Add a deadline that leaves enough time.",
+                "Read it aloud: could a busy colleague answer it?"
+              ]
+            },
+            {
+              "kind": "lines",
+              "label": "Your request",
+              "count": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "clear-notes-04",
+      "page_type": "puzzle",
+      "art_reference": {
+        "asset_id": "clear-notes-puzzle-cards",
+        "path": "assets/illustrations/clear-notes/puzzle-cards.jpg",
+        "sha256": "55ba8d5619eb75fc2dbd248e9a24cc6f55787ede53194e8f02ed1f9bed3e6f8d",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style clean-workbook-diagram-illustration; upscaled 4x and print-prepped to 2178x1206 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Four blank message cards with a clock, envelope and pencil on a clean desk.",
+        "prompt": "Interior educational illustration for a workbook about four blank message cards scattered on a clean desk beside a small clock, an envelope and a pencil, waiting to be put in the right order. Clean instructional spot illustration and gentle diagram: bold simple silhouettes, two or three disciplined flat colours, generous white paper ground, crisp edges, friendly clarity and strong readability at small print size. deep navy ink, marigold accent and paper white one isolated object or small group centered on clean paper with generous margin clean flat print shapes with very subtle paper grain Show only the requested object or simple sequence; no letters, labels, numbers, arrows with text or watermark. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "model": "flux-2-klein-4b",
+        "seed": 1557919731,
+        "source_job_id": "fb789cf3-e200-4287-ae82-6ab484107507",
+        "source_style_id": "clean-workbook-diagram-illustration",
+        "source_style_name": "Clean Workbook Diagram Illustration",
+        "source_raw_sha256": "e2ef339f010f5bb1ec2754f622d3b8b08c34e447aa180c36cd4c95587147a75d",
+        "prompt_sha256": "2f419bf3e4196ea89bf51457023904f3741edacd791f6e5b8a3afe8a747fd9e9",
+        "negative_sha256": "b55ba0519135373425b5441395c5743d1343da7ff6a9f06aa823cb7cb58012f4",
+        "aesthetic_refs": [
+          "poster-looks-tested-recipes#neo-swiss",
+          "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+          "surfaces-materials-finishes#surfaces-materials-finishes-square-dot-grid"
+        ],
+        "form": {
+          "palette": "navy-marigold-paper",
+          "composition": "isolated-object",
+          "surface": "flat-print"
+        },
+        "runtime_tier": "local-gpu",
+        "execution_device": "gpu",
+        "generated_at": "2026-12-15T16:55:12.936491326Z",
+        "print_box_in": {
+          "width": 7.2,
+          "height": 3.96
+        }
+      },
+      "pages": {
+        "left": {
+          "heading": "Puzzle · Put the message in order",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "These four sentences make one short message. Put them in a clear order: event, facts, request, next step."
+            },
+            {
+              "kind": "bullets",
+              "title": "Sentences",
+              "items": [
+                "Could you confirm which card to use by 1:30?",
+                "The supplier order has not been sent yet.",
+                "I have the draft and delivery address ready.",
+                "If I do not hear back by 1:30, I will use the card on file and tell you."
+              ]
+            },
+            {
+              "kind": "box",
+              "tone": "note",
+              "title": "Hint",
+              "text": "Begin with the sentence that states the event. Save the consequence or next step for last."
+            },
+            {
+              "kind": "box",
+              "tone": "note",
+              "title": "Sorting cues",
+              "text": "Event: what is true now. Facts: what you know. Request: what you need from the reader. Next step: what happens if you hear back — or do not."
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "heading",
+              "level": 2,
+              "text": "Your answer"
+            },
+            {
+              "kind": "lines",
+              "label": "Write the four sentences in order",
+              "count": 5
+            },
+            {
+              "kind": "box",
+              "tone": "prompt",
+              "title": "Then rewrite it",
+              "text": "Write the four sentences as one short message. Use your own wording if it is clearer."
+            },
+            {
+              "kind": "lines",
+              "count": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "clear-notes-05",
+      "page_type": "lesson",
+      "art_reference": {
+        "asset_id": "clear-notes-nextstep-calendar",
+        "path": "assets/illustrations/clear-notes/nextstep-calendar.png",
+        "sha256": "abcf47d6df60d7ff9187d28118874f2b3668f3329861623b2856347a42dafb99",
+        "origin": "Created as an original SVG/vector illustration for this proof in the clean workbook diagram style; rasterized at 1536x1024.",
+        "rights": "Original illustration created for this proof; no external copyrighted source.",
+        "dpi": 300,
+        "alt": "A blank message card with a bold marigold arrow pointing to a calendar with a check mark and a small clock.",
+        "prompt": "Flat vector workbook illustration of a message card, forward arrow, calendar and clock.",
+        "model": "programmatic-vector",
+        "seed": 202612163
+      },
+      "pages": {
+        "left": {
+          "heading": "Lesson 3 · Give a clear next step",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "A message feels finished when the reader knows what happens next and who is responsible. End with a specific action, owner and time."
+            },
+            {
+              "kind": "box",
+              "tone": "example",
+              "title": "Next-step pattern",
+              "text": "[Name] will [action] by [time]. Or: Could you [action] by [time] so I can [next step]?"
+            },
+            {
+              "kind": "bullets",
+              "title": "Check your ending",
+              "items": [
+                "Who is doing what?",
+                "By when?",
+                "Is it one clear action?"
+              ]
+            },
+            {
+              "kind": "box",
+              "tone": "note",
+              "title": "Example",
+              "text": "“I will check the delivery log and reply by 11:15.”"
+            },
+            {
+              "kind": "box",
+              "tone": "note",
+              "title": "Tone note",
+              "text": "Clear does not mean cold. A short “Thanks — that gives me what I need” can close a message warmly without adding clutter."
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "table",
+              "title": "Repair the ending",
+              "headers": [
+                "Weak ending",
+                "Clearer ending"
+              ],
+              "rows": [
+                [
+                  "I’ll try to look into it soon.",
+                  "I will check the delivery log and reply by 11:15."
+                ],
+                [
+                  "Let me know.",
+                  "Please confirm which card to use by 1:30 so I can send the order."
+                ],
+                [
+                  "Hopefully we can sort this out.",
+                  "I will call the supplier at 11:00 and update you by 11:15."
+                ]
+              ]
+            },
+            {
+              "kind": "numbers",
+              "title": "Practise",
+              "items": [
+                "Take one ending from the table and rewrite a real message you need to send.",
+                "Underline the action and the time."
+              ]
+            },
+            {
+              "kind": "lines",
+              "label": "Your repaired ending",
+              "count": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "clear-notes-06",
+      "page_type": "answer",
+      "art_reference": {
+        "asset_id": "clear-notes-answer-binder",
+        "path": "assets/illustrations/clear-notes/answer-binder.png",
+        "sha256": "36950392eef608f76cbbda8e7bb6e41e9df382b706268f81d2fbfae9ee35dd25",
+        "origin": "Created as an original SVG/vector illustration for this proof in the clean workbook diagram style; rasterized at 1536x1024.",
+        "rights": "Original illustration created for this proof; no external copyrighted source.",
+        "dpi": 300,
+        "alt": "An open navy binder with three checked model-answer cards on each page and a coral ribbon bookmark.",
+        "prompt": "Flat vector workbook illustration of an open answer-key binder with checked blank model cards.",
+        "model": "programmatic-vector",
+        "seed": 202612164
+      },
+      "pages": {
+        "left": {
+          "heading": "Answer key · Lessons 1–3",
+          "blocks": [
+            {
+              "kind": "box",
+              "tone": "answer",
+              "title": "Lesson 1 · Try it",
+              "text": "Model: “The signed forms have not arrived yet. They were due on Monday; I will update you by 3:00.”"
+            },
+            {
+              "kind": "box",
+              "tone": "answer",
+              "title": "Review 1 · Detail check",
+              "text": "Note B works best. Rewritten: “The October invoice is missing from the shared folder. Could you send it by 1:30 so I can send the monthly report at 2:00?”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Compare your wording for meaning and clarity. Other answers can be correct when they name the event, give the needed facts and set a clear next step."
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "box",
+              "tone": "answer",
+              "title": "Lesson 2 · Your turn",
+              "text": "Model: “Could you send the signed form by 3:00? I need it for the Tuesday folder.”"
+            },
+            {
+              "kind": "box",
+              "tone": "answer",
+              "title": "Lesson 3 · Repair the ending",
+              "text": "“I will check the delivery log and reply by 11:15.” / “Please confirm which card to use by 1:30 so I can send the order.”"
+            },
+            {
+              "kind": "box",
+              "tone": "note",
+              "title": "How to use this key",
+              "text": "Your answer does not need to match every word. Check whether it states the event, gives the needed facts, names the request and sets a clear next step."
+            },
+            {
+              "kind": "table",
+              "title": "Quick check",
+              "headers": [
+                "Part",
+                "Ask"
+              ],
+              "rows": [
+                [
+                  "Opening",
+                  "What happened?"
+                ],
+                [
+                  "Facts",
+                  "What is known or unknown?"
+                ],
+                [
+                  "Request",
+                  "What do I need?"
+                ],
+                [
+                  "Ending",
+                  "What happens next?"
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "clear-notes-07",
+      "page_type": "review",
+      "art_reference": {
+        "asset_id": "clear-notes-review-cards",
+        "path": "assets/illustrations/clear-notes/review-cards.png",
+        "sha256": "869d331224c98daea449b7165af2dc8f3cb1ab3404fcdd12e5a83cd40c12a740",
+        "origin": "Created as an original SVG/vector illustration for this proof in the clean workbook diagram style; rasterized at 1536x1024.",
+        "rights": "Original illustration created for this proof; no external copyrighted source.",
+        "dpi": 300,
+        "alt": "Four overlapping blank message cards on a cream desk with a marigold pencil and a magnifying glass.",
+        "prompt": "Flat vector workbook illustration of four blank message cards, pencil and magnifying glass.",
+        "model": "programmatic-vector",
+        "seed": 202612165
+      },
+      "pages": {
+        "left": {
+          "heading": "Review 3 · Put it together",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Read the situation. Write one short message that a busy coworker could understand and act on after one reading."
+            },
+            {
+              "kind": "box",
+              "tone": "example",
+              "title": "Situation",
+              "text": "The Tuesday 10:00 delivery has not arrived. You know it left the depot this morning, but you do not have an arrival time. Your manager asks what is happening."
+            },
+            {
+              "kind": "checklist",
+              "title": "Before you send",
+              "items": [
+                "First sentence names the event.",
+                "Known facts are separated from what is unknown.",
+                "Request or next step has a time.",
+                "No unnecessary story or apology."
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "Draft first, then cut. Remove any sentence that does not help the reader understand the event, answer the request or see the next step."
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "heading",
+              "level": 2,
+              "text": "Your message"
+            },
+            {
+              "kind": "lines",
+              "label": "Write your message to your manager",
+              "count": 8
+            },
+            {
+              "kind": "box",
+              "tone": "note",
+              "title": "Self-check",
+              "text": "Read only your first sentence and last sentence. Does the first tell what happened? Does the last tell the reader what happens next?"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "clear-notes-08",
+      "page_type": "answer",
+      "art_reference": {
+        "asset_id": "clear-notes-reference-binder",
+        "path": "assets/illustrations/clear-notes/reference-binder.png",
+        "sha256": "7ac172accb994158851b345e6a790231accc9059ecf226fce269f106e6e18d70",
+        "origin": "Created as an original SVG/vector illustration for this proof in the clean workbook diagram style; rasterized at 1536x1024.",
+        "rights": "Original illustration created for this proof; no external copyrighted source.",
+        "dpi": 300,
+        "alt": "A navy ring binder page with three icon cards: a speech bubble, a forward arrow and a clock, above reference lines.",
+        "prompt": "Flat vector workbook illustration of a reference binder with speech-bubble, arrow and clock cards.",
+        "model": "programmatic-vector",
+        "seed": 202612166
+      },
+      "pages": {
+        "left": {
+          "heading": "Answer key · Reviews and puzzle",
+          "blocks": [
+            {
+              "kind": "box",
+              "tone": "answer",
+              "title": "Puzzle · Put it in order",
+              "text": "1 The supplier order has not been sent yet. 2 I have the draft and delivery address ready. 3 Could you confirm which card to use by 1:30? 4 If I do not hear back by 1:30, I will use the card on file and tell you."
+            },
+            {
+              "kind": "box",
+              "tone": "answer",
+              "title": "Review 2 · Write the request",
+              "text": "Model: “Could you send me the final October invoice number by 1:30? I need it to send the monthly report at 2:00.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Your wording may differ. Check that the exact item, reason and deadline are present."
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "box",
+              "tone": "answer",
+              "title": "Review 3 · Model message",
+              "text": "“The Tuesday 10:00 delivery has not arrived yet. It left the depot this morning; I am waiting for an arrival time and will update you by 11:00.”"
+            },
+            {
+              "kind": "bullets",
+              "title": "What to notice",
+              "items": [
+                "The first sentence states the event.",
+                "Known facts are separated from what is unknown.",
+                "The last sentence gives a time for the next update."
+              ]
+            },
+            {
+              "kind": "box",
+              "tone": "example",
+              "title": "Variations",
+              "text": "“Sorry for the short notice — the Tuesday 10:00 delivery has not arrived yet. It left the depot this morning. I will confirm an arrival time by 11:00.”"
+            },
+            {
+              "kind": "table",
+              "title": "Quick reference",
+              "headers": [
+                "Part",
+                "Question"
+              ],
+              "rows": [
+                [
+                  "Who",
+                  "Who is this for?"
+                ],
+                [
+                  "What",
+                  "What happened?"
+                ],
+                [
+                  "Ask",
+                  "What do I need?"
+                ],
+                [
+                  "Next",
+                  "Who does what, by when?"
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "copyright": "A practical workbook for short, useful written messages. First edition, 2026. Published by Matt Halloran."
+}

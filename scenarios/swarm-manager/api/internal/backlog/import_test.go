@@ -3,7 +3,6 @@ package backlog
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -11,7 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/vrooli/api-core/apihttptest"
 	"swarm-manager/internal/testutil"
 )
 
@@ -86,7 +87,7 @@ type importResp struct {
 
 func parseImportResp(t *testing.T, w *httptest.ResponseRecorder) importResp {
 	t.Helper()
-	testutil.AssertStatusOK(t, w)
+	apihttptest.AssertStatus(t, w.Result(), 200)
 	var resp importResp
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("failed to parse response: %v\nbody: %s", err, w.Body.String())
@@ -259,6 +260,86 @@ New description that was edited offline
 	}
 }
 
+func TestImport_Apply_RefreshNoteAdvancesItemFreshness(t *testing.T) {
+	h, tmpDir := setupTestHandler(t)
+
+	const oldUpdated = "2026-02-15T00:00:00Z"
+	createTestItem(t, tmpDir, KindIdea, BacklogItem{
+		Name:        "stale-app",
+		Title:       "Stale Application",
+		Description: "Still relevant",
+		Status:      StatusBacklog,
+		Priority:    5,
+		Tags:        []string{"saas"},
+		Created:     "2026-02-10T00:00:00Z",
+		Updated:     oldUpdated,
+	})
+
+	md := `---
+version: 1
+items_count: 1
+---
+
+<!-- item:idea/stale-app -->
+## Stale Application
+
+| Field | Value |
+|-------|-------|
+| **Status** | backlog |
+| **Priority** | 5 |
+| **Tags** | saas |
+
+### Description
+
+Still relevant
+
+### Notes
+
+<!-- notes:idea/stale-app -->
+Refreshed because the acceptance path remains valid.
+`
+	req := postImportRequest(t, md, true)
+	w := httptest.NewRecorder()
+	h.Import(w, req)
+
+	resp := parseImportResp(t, w)
+	if len(resp.Errors) != 0 {
+		t.Fatalf("unexpected import errors: %v", resp.Errors)
+	}
+	if len(resp.Changes) != 1 || !slicesContain(resp.Changes[0].Details, "notes updated") {
+		t.Fatalf("expected one notes update, got %+v", resp.Changes)
+	}
+
+	item, err := h.store.LoadItem(KindIdea, "stale-app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated, err := time.Parse(time.RFC3339, item.Updated)
+	if err != nil {
+		t.Fatalf("parse updated timestamp %q: %v", item.Updated, err)
+	}
+	old, _ := time.Parse(time.RFC3339, oldUpdated)
+	if !updated.After(old) {
+		t.Fatalf("refresh note did not advance item freshness: got %s, old %s", item.Updated, oldUpdated)
+	}
+	notes, err := os.ReadFile(filepath.Join(tmpDir, backlogKindDirs[KindIdea], "stale-app", "notes.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(notes)) != "Refreshed because the acceptance path remains valid." {
+		t.Fatalf("unexpected notes content: %q", notes)
+	}
+}
+
+func slicesContain(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
+}
+
 func TestImport_Apply_UpdateStatusAndPriority(t *testing.T) {
 	h, tmpDir := setupTestHandler(t)
 
@@ -307,6 +388,47 @@ items_count: 1
 	}
 	if len(item.Tags) != 1 || item.Tags[0] != "urgent" {
 		t.Errorf("expected tags [urgent], got %v", item.Tags)
+	}
+}
+
+func TestImport_Apply_PersistsTagOrderChange(t *testing.T) {
+	h, tmpDir := setupTestHandler(t)
+	createTestItem(t, tmpDir, KindIdea, BacklogItem{
+		Name: "my-app", Title: "My Application", Status: StatusBacklog, Priority: 5,
+		Tags: []string{"saas", "tools"}, Created: "2026-02-10T00:00:00Z", Updated: "2026-02-15T00:00:00Z",
+	})
+
+	md := `---
+version: 1
+items_count: 1
+---
+
+<!-- item:idea/my-app -->
+## My Application
+
+| Field | Value |
+|-------|-------|
+| **Status** | backlog |
+| **Priority** | 5 |
+| **Tags** | tools, saas |
+
+### Description
+
+Original description
+`
+	resp := httptest.NewRecorder()
+	h.Import(resp, postImportRequest(t, md, true))
+	result := parseImportResp(t, resp)
+	if len(result.Changes) != 1 {
+		t.Fatalf("tag order change produced %d changes, want 1: %+v", len(result.Changes), result.Changes)
+	}
+
+	item, err := h.store.LoadItem(KindIdea, "my-app")
+	if err != nil {
+		t.Fatalf("load updated item: %v", err)
+	}
+	if len(item.Tags) != 2 || item.Tags[0] != "tools" || item.Tags[1] != "saas" {
+		t.Fatalf("tags after import = %v, want [tools saas]", item.Tags)
 	}
 }
 
@@ -568,7 +690,7 @@ Original description
 }
 
 // TestRoundTrip_ExportEditImport is the main round-trip test:
-// 1. Create items with questions and suggestions
+// 1. Create items
 // 2. Export them to markdown
 // 3. Edit the markdown (answer questions, accept suggestions, modify description, add new item)
 // 4. Import with dry-run -> verify change list
@@ -588,18 +710,6 @@ func TestRoundTrip_ExportEditImport(t *testing.T) {
 		Updated:     "2026-02-15T00:00:00Z",
 	})
 
-	createWorkshopRound(t, tmpDir, KindIdea, "my-app", WorkshopRound{
-		RoundNum:    1,
-		GeneratedAt: "2026-01-01T00:00:00Z",
-		Readiness:   map[string]int{"problem_clarity": 2, "scope_defined": 2, "approach_solid": 1, "testable": 0, "risk_awareness": 0},
-		Items: []WorkshopItem{
-			{ID: "w1", Type: "decision", Topic: "What auth method?", Options: []WorkshopOption{{Key: "A", Label: "OAuth 2.0", Rationale: "Industry standard"}, {Key: "B", Label: "JWT tokens", Rationale: "Stateless auth"}, {Key: "C", Label: "Session-based", Rationale: "Traditional approach"}}},
-			{ID: "w2", Type: "decision", Topic: "Target platform?", Options: []WorkshopOption{{Key: "A", Label: "Web", Rationale: "Broad reach"}, {Key: "B", Label: "Mobile", Rationale: "On the go"}, {Key: "C", Label: "Both", Rationale: "Maximum coverage"}}},
-			{ID: "w3", Type: "decision", Topic: "Use WebSocket", Context: "Reduces latency by 10x", Options: []WorkshopOption{{Key: "A", Label: "Yes", Rationale: "Real-time benefits"}, {Key: "B", Label: "No", Rationale: "Added complexity"}}},
-			{ID: "w4", Type: "decision", Topic: "Add caching", Context: "Improves mobile experience", Options: []WorkshopOption{{Key: "A", Label: "Yes", Rationale: "Performance boost"}, {Key: "B", Label: "No", Rationale: "Simplicity"}}},
-		},
-	})
-
 	createTestItem(t, tmpDir, KindFix, BacklogItem{
 		Name:        "bug-fix",
 		Title:       "Fix Login Bug",
@@ -616,7 +726,7 @@ func TestRoundTrip_ExportEditImport(t *testing.T) {
 	exportReq.ContentLength = 0
 	exportW := httptest.NewRecorder()
 	h.Export(exportW, exportReq)
-	testutil.AssertStatusOK(t, exportW)
+	apihttptest.AssertStatus(t, exportW.Result(), 200)
 
 	exported := exportW.Body.String()
 	if !strings.Contains(exported, "<!-- item:idea/my-app -->") {
@@ -813,27 +923,6 @@ func TestExtractSuggestionNumber(t *testing.T) {
 			got := extractSuggestionNumber(tt.input)
 			if got != tt.expected {
 				t.Errorf("extractSuggestionNumber(%q) = %d, want %d", tt.input, got, tt.expected)
-			}
-		})
-	}
-}
-
-func TestTagsEqual(t *testing.T) {
-	tests := []struct {
-		a, b     []string
-		expected bool
-	}{
-		{[]string{"a", "b"}, []string{"a", "b"}, true},
-		{[]string{"a", "b"}, []string{"b", "a"}, false},
-		{[]string{"a"}, []string{"a", "b"}, false},
-		{nil, nil, true},
-		{[]string{}, []string{}, true},
-	}
-	for i, tt := range tests {
-		t.Run(fmt.Sprintf("case_%d", i), func(t *testing.T) {
-			got := tagsEqual(tt.a, tt.b)
-			if got != tt.expected {
-				t.Errorf("tagsEqual(%v, %v) = %v, want %v", tt.a, tt.b, got, tt.expected)
 			}
 		})
 	}

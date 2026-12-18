@@ -14,7 +14,9 @@ The API port is dynamically allocated by the Vrooli lifecycle system. Use `vrool
 
 ## Authentication
 
-Currently, the API does not require authentication for development purposes. Production deployments should implement appropriate authentication mechanisms.
+The API requires an API key on protected routes. Send it in the `X-API-Key` header. The health endpoint, widget script, and CORS preflight requests do not require a key. The development key `dev-api-key-change-in-production` remains available for local compatibility and does not attach a tenant context.
+
+Tenant API keys created through the existing tenant flow continue to validate through the legacy `tenants.api_key` column. Managed keys stored in `api_keys.key_hash` are validated as lowercase hexadecimal SHA-256 digests of the presented key; inactive keys, expired keys, and keys belonging to inactive tenants are rejected. Successful managed-key authentication updates `last_used_at`. This scenario does not currently expose a managed-key issuance or rotation endpoint.
 
 ## Endpoints
 

@@ -1,0 +1,37 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "controls.voice-input-button",
+  "deprecatedVersions": [
+    "4.1.0",
+    "4.2.0",
+    "4.2.1",
+    "4.3.0",
+    "3.0.0",
+    "4.3.1",
+    "4.3.2",
+    "4.3.3"
+  ],
+  "description": "Reusable voice input button component implementation for the React component library.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "Voice Input Button",
+  "draft": "",
+  "evictedVersions": [
+    "3.0.0",
+    "4.2.0",
+    "4.1.0",
+    "4.3.2",
+    "4.3.3",
+    "4.3.1",
+    "4.3.4"
+  ],
+  "latest": "4.3.5",
+  "libraryId": "react-component-library:VoiceInputButton",
+  "tags": []
+}

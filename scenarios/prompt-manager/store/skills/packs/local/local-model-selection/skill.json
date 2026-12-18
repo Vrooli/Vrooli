@@ -1,0 +1,17 @@
+{
+  "kind": "skill",
+  "schemaVersion": 1,
+  "id": "local-model-selection",
+  "name": "local-model-selection",
+  "description": "Choose current local models by role and device tier with public evidence and bounded local validation",
+  "tags": [
+    "local-models",
+    "benchmarking",
+    "research"
+  ],
+  "status": "active",
+  "entry": "SKILL.md",
+  "revision": 11,
+  "createdAt": "2026-12-02T07:56:27Z",
+  "updatedAt": "2026-12-02T17:00:24Z"
+}

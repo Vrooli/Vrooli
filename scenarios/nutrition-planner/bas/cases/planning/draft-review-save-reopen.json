@@ -1,0 +1,256 @@
+{
+  "metadata": {
+    "name": "nooch-demo-draft-review-save-reopen",
+    "description": "Generate and review a proposed week, save it through the ordinary UI, and reopen it using isolated demo storage.",
+    "requirement": "PLAN-003",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "purpose": "isolated-plan-review-and-apply",
+      "requires_confirmation": "true",
+      "routed_isolation": "true",
+      "seed": "bas/seeds/seed.sh"
+    },
+    "execution_mode": "mutating"
+  },
+  "settings": {
+    "viewport_width": 1440,
+    "viewport_height": 950
+  },
+  "nodes": [
+    {
+      "id": "open-demo-week",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "nutrition-planner",
+          "scenario_path": "/week",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open the isolated saved demo week"
+        }
+      }
+    },
+    {
+      "id": "saved-before",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.week",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "timeout_ms": 10000,
+          "failure_message": "The isolated demo must have a saved plan.",
+          "expected": {
+            "stringValue": "Saved plan"
+          },
+          "case_sensitive": true
+        },
+        "metadata": {
+          "label": "The isolated demo must have a saved plan."
+        }
+      }
+    },
+    {
+      "id": "open-plan-tools",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/weekActions.tools"
+        },
+        "metadata": {
+          "label": "Open plan tools"
+        }
+      }
+    },
+    {
+      "id": "draft",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/weekActions.replan"
+        },
+        "metadata": {
+          "label": "Generate a draft from the saved week"
+        }
+      }
+    },
+    {
+      "id": "review-draft",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/weekActions.review",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The new draft must be available for review."
+        },
+        "metadata": {
+          "label": "The new draft must be available for review."
+        }
+      }
+    },
+    {
+      "id": "apply",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/weekActions.save"
+        },
+        "metadata": {
+          "label": "Save the reviewed changes"
+        }
+      }
+    },
+    {
+      "id": "saved-result",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/weekActions.applied",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The application must confirm the saved revision."
+        },
+        "metadata": {
+          "label": "The application must confirm the saved revision."
+        }
+      }
+    },
+    {
+      "id": "nutrition-targets-after-save",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/weekNutrition.summary",
+          "mode": "ASSERTION_MODE_ATTRIBUTE_EQUALS",
+          "attribute_name": "data-priority-targets-fit",
+          "expected": { "stringValue": "true" },
+          "case_sensitive": true,
+          "timeout_ms": 10000,
+          "failure_message": "Every displayed day must meet the demo energy and protein targets after saving."
+        },
+        "metadata": {
+          "label": "Verify daily energy and protein targets after save"
+        }
+      }
+    },
+    {
+      "id": "reopen",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "nutrition-planner",
+          "scenario_path": "/week",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Reopen Week from durable state"
+        }
+      }
+    },
+    {
+      "id": "saved-after",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.week",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "timeout_ms": 10000,
+          "failure_message": "The new plan must still be saved after navigation.",
+          "expected": {
+            "stringValue": "Saved plan"
+          },
+          "case_sensitive": true
+        },
+        "metadata": {
+          "label": "The new plan must still be saved after navigation."
+        }
+      }
+    },
+    {
+      "id": "nutrition-targets-after-reopen",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/weekNutrition.summary",
+          "mode": "ASSERTION_MODE_ATTRIBUTE_EQUALS",
+          "attribute_name": "data-priority-targets-fit",
+          "expected": { "stringValue": "true" },
+          "case_sensitive": true,
+          "timeout_ms": 10000,
+          "failure_message": "Every displayed day must keep meeting energy and protein targets after reopening."
+        },
+        "metadata": {
+          "label": "Verify daily energy and protein targets after reopen"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-open-demo-week-saved-before",
+      "source": "open-demo-week",
+      "target": "saved-before",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-saved-before-draft",
+      "source": "saved-before",
+      "target": "open-plan-tools",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-open-plan-tools-draft",
+      "source": "open-plan-tools",
+      "target": "draft",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-draft-review-draft",
+      "source": "draft",
+      "target": "review-draft",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-review-draft-apply",
+      "source": "review-draft",
+      "target": "apply",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-apply-saved-result",
+      "source": "apply",
+      "target": "saved-result",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-saved-result-reopen",
+      "source": "saved-result",
+      "target": "nutrition-targets-after-save",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-nutrition-targets-after-save-reopen",
+      "source": "nutrition-targets-after-save",
+      "target": "reopen",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-reopen-saved-after",
+      "source": "reopen",
+      "target": "saved-after",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-saved-after-nutrition-targets",
+      "source": "saved-after",
+      "target": "nutrition-targets-after-reopen",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
+  ]
+}

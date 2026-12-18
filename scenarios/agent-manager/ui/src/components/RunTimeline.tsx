@@ -1,5 +1,5 @@
+import { selectors } from "../consts/selectors";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import {
   Activity,
   AlertCircle,
@@ -18,16 +18,18 @@ import {
   Trash2,
   Wrench,
 } from "lucide-react";
-import { Button } from "./ui/button";
-import { Checkbox } from "./ui/checkbox";
-import { Textarea } from "./ui/textarea";
-import { CodeBlock } from "./markdown/components/CodeBlock";
-import { MarkdownRenderer } from "./markdown";
-import { AttachmentPreview } from "./AttachmentPreview";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Popover, PopoverContent, PopoverTrigger } from "@vrooli/react-component-library/Popover/1";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
+import { CodeBlock } from "@vrooli/react-component-library/code-block/0";
+import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
+import { openExternalMarkdownLink } from "../utils/markdownLinks";
+import { AttachmentPreviewList } from "./AttachmentPreviewList";
 import { useAttachments } from "../hooks/useAttachments";
+import { useDocumentEscape } from "../hooks/useDocumentEscape";
 import { usePersistedFormState } from "../hooks/usePersistedFormState";
-import { useViewportSize } from "../hooks/useViewportSize";
-import { getPopoverPosition, type PopoverPlacement } from "../lib/popoverPosition";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import {
   buildTimelineEntries,
   countTimelineEntriesByCategory,
@@ -37,6 +39,7 @@ import {
   getTimelineCategoryLabel,
   getTimelineEventLabel,
   getTimelineEventSummary,
+  getToolResultOutcome,
   getTimelineModeLabel,
   groupTimelineEntries,
   TIMELINE_CATEGORY_ORDER,
@@ -48,6 +51,7 @@ import {
   type TimelineToolGroup,
   type VisibleTimelineItem,
 } from "../lib/runTimeline";
+import { useConfirmAction } from "./feedback/useConfirmAction";
 import { cn } from "../lib/utils";
 import { formatRelativeTimeShort, formatStandardDateTime } from "../lib/dateTime";
 import type { Run, RunEvent } from "../types";
@@ -59,16 +63,10 @@ interface RunTimelineProps {
   run: Run;
   events: RunEvent[];
   eventsLoading: boolean;
+  focusEventId?: string;
+  focusSequence?: string;
   onContinue: (message: string, attachmentIds?: string[]) => Promise<void>;
   onDeleteMessage: (eventId: string) => Promise<void>;
-}
-
-interface FilterPanelPosition {
-  top: number;
-  left: number;
-  width: number;
-  maxHeight: number;
-  placement: PopoverPlacement;
 }
 
 function loadPersistedFilters(): TimelineFilterState {
@@ -97,6 +95,8 @@ export function RunTimeline({
   run,
   events,
   eventsLoading,
+  focusEventId,
+  focusSequence,
   onContinue,
   onDeleteMessage,
 }: RunTimelineProps) {
@@ -106,11 +106,13 @@ export function RunTimeline({
   );
   const [sending, setSending] = useState(false);
   const [copyStatus, setCopyStatus] = useState<Record<string, "idle" | "copied">>({});
+  const copyTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const mountedRef = useRef(false);
   const [continueError, setContinueError] = useState<string | null>(null);
   const [revealedMessages, setRevealedMessages] = useState<Record<string, boolean>>({});
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState<TimelineFilterState>(() => loadPersistedFilters());
-  const [filterPanelPosition, setFilterPanelPosition] = useState<FilterPanelPosition | null>(null);
+  const [linkedEventState, setLinkedEventState] = useState<"idle" | "focused" | "missing">("idle");
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const filterPanelRef = useRef<HTMLDivElement>(null);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
@@ -119,7 +121,17 @@ export function RunTimeline({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { attachments, addAttachment, removeAttachment, clearAttachments, isUploading, getUploadedIds } = useAttachments();
-  const { isDesktop } = useViewportSize();
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const copyTimers = copyTimersRef.current;
+    return () => {
+      mountedRef.current = false;
+      for (const timer of copyTimers.values()) clearTimeout(timer);
+      copyTimers.clear();
+    };
+  }, []);
 
   const timelineEntries = useMemo(() => buildTimelineEntries(events), [events]);
   const filteredEntries = useMemo(() => filterTimelineEntries(timelineEntries, filters), [timelineEntries, filters]);
@@ -143,52 +155,13 @@ export function RunTimeline({
       }
     };
 
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setFiltersOpen(false);
-      }
-    };
-
     document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("keydown", handleEscape);
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("keydown", handleEscape);
     };
   }, [filtersOpen]);
 
-  useEffect(() => {
-    if (!filtersOpen) {
-      setFilterPanelPosition(null);
-      return;
-    }
-
-    const updatePosition = () => {
-      const anchor = filterButtonRef.current;
-      const panel = filterPanelRef.current;
-      if (!anchor || !panel || typeof window === "undefined") return;
-
-      const anchorRect = anchor.getBoundingClientRect();
-      const panelRect = panel.getBoundingClientRect();
-      const { top, left, width, maxHeight, placement } = getPopoverPosition({
-        anchorRect,
-        viewportWidth: window.innerWidth,
-        viewportHeight: window.innerHeight,
-        preferredWidth: 320,
-        panelHeight: panelRect.height || 420,
-      });
-
-      setFilterPanelPosition({ top, left, width, maxHeight, placement });
-    };
-
-    updatePosition();
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
-    return () => {
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
-    };
-  }, [filtersOpen]);
+  useDocumentEscape(filtersOpen, () => setFiltersOpen(false));
 
   const handleScroll = useCallback(() => {
     const container = scrollContainerRef.current;
@@ -203,6 +176,29 @@ export function RunTimeline({
     timelineEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [visibleEntries.length]);
 
+  useEffect(() => {
+    if (!focusEventId && !focusSequence) {
+      setLinkedEventState("idle");
+      return;
+    }
+    if (eventsLoading) return;
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    if (!focusLinkedEvent(container, focusEventId, focusSequence)) {
+      const existsButFiltered = events.some((event) =>
+        (focusEventId && event.id === focusEventId) ||
+        (focusSequence && event.sequence.toString() === focusSequence)
+      );
+      if (existsButFiltered) {
+        setFilters(createShowAllTimelineFilterState());
+        return;
+      }
+      setLinkedEventState("missing");
+      return;
+    }
+    setLinkedEventState("focused");
+  }, [events, eventsLoading, focusEventId, focusSequence, visibleEntries]);
+
   const isGenerating = useMemo(() => {
     return run.status === RunStatus.RUNNING || run.status === RunStatus.STARTING || run.status === RunStatus.PENDING;
   }, [run.status]);
@@ -210,6 +206,7 @@ export function RunTimeline({
   const canContinue = useMemo(() => {
     return run.actions?.canContinue ?? false;
   }, [run.actions?.canContinue]);
+  const finalizationWarning = run.actions?.finalizationWarning ?? "";
 
   // Show the input area when we can continue OR when the run is still in progress
   // (so users can type their follow-up while waiting). Send is disabled until the run completes.
@@ -275,21 +272,31 @@ export function RunTimeline({
   const handleCopy = async (messageId: string, content: string) => {
     try {
       await navigator.clipboard.writeText(content);
+      if (!mountedRef.current) return;
+
+      const existingTimer = copyTimersRef.current.get(messageId);
+      if (existingTimer !== undefined) clearTimeout(existingTimer);
       setCopyStatus((prev) => ({ ...prev, [messageId]: "copied" }));
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        if (copyTimersRef.current.get(messageId) === timer) {
+          copyTimersRef.current.delete(messageId);
+        }
+        if (!mountedRef.current) return;
         setCopyStatus((prev) => ({ ...prev, [messageId]: "idle" }));
       }, 2000);
+      copyTimersRef.current.set(messageId, timer);
     } catch {
       // Ignore clipboard failures and preserve current UI state.
     }
   };
 
-  const handleDelete = async (messageId: string) => {
-    if (!window.confirm("Delete this message? It will be hidden but remain in the run history.")) {
-      return;
-    }
-
-    try {
+  const messageActions = useConfirmAction("message-action");
+  const handleDelete = (messageId: string) => messageActions.request({
+    title: "Delete message?",
+    description: "It is hidden from the conversation but stays in the run history.",
+    confirmLabel: "Delete message",
+    busyLabel: "Deleting…",
+    action: async () => {
       await onDeleteMessage(messageId);
       setRevealedMessages((prev) => {
         if (!prev[messageId]) return prev;
@@ -297,10 +304,8 @@ export function RunTimeline({
         delete next[messageId];
         return next;
       });
-    } catch {
-      // Keep the existing timeline visible even if deletion fails.
-    }
-  };
+    },
+  });
 
   const updateMode = (mode: TimelineDisplayMode) => {
     setFilters((prev) => ({ ...prev, mode }));
@@ -325,178 +330,26 @@ export function RunTimeline({
     <>
       <div className="relative flex h-full flex-col">
         <div className="pointer-events-none absolute right-3 top-2.5 z-10 sm:right-4">
-          <Button
-            ref={filterButtonRef}
-            type="button"
-            variant="outline"
-            size="icon"
-            className="pointer-events-auto relative h-9 w-9 rounded-full shadow-sm"
-            aria-expanded={filtersOpen}
-            aria-haspopup="dialog"
-            aria-label={`Open timeline filters. ${getTimelineModeLabel(filters.mode)} mode. ${visibleEntries.length} of ${timelineEntries.length} entries visible.`}
-            onClick={() => setFiltersOpen((prev) => !prev)}
-          >
-            <Filter className="h-4 w-4" />
-            <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary-foreground">
-              {timelineEntries.length}
-            </span>
-          </Button>
-        </div>
-        <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4">
-          {eventsLoading ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-              <span className="ml-2 text-muted-foreground">Loading timeline...</span>
-            </div>
-          ) : visibleEntries.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-4 py-16 text-center">
-              <Filter className="h-10 w-10 text-muted-foreground/40" />
-              <div>
-                <p className="font-medium text-muted-foreground">No timeline entries match the current filters</p>
-                <p className="mt-1 text-sm text-muted-foreground/80">
-                  Reset to the hybrid view to see messages, tool use, reasoning, and errors together.
-                </p>
-              </div>
-              <Button type="button" variant="outline" onClick={resetFilters}>
-                Reset Filters
-              </Button>
-            </div>
-          ) : (
-            <div>
-              {visibleEntries.map((entry, index) => {
-                const previousEntry = index > 0 ? visibleEntries[index - 1] : null;
-                const spacingClass = getVisibleItemSpacing(previousEntry, entry);
-
-                return (
-                  <div key={entry.id} className={spacingClass}>
-                    {entry.kind === "message" ? (
-                      <MessageBubble
-                        entry={entry}
-                        copyState={copyStatus[entry.id] ?? "idle"}
-                        isRevealed={revealedMessages[entry.id] ?? false}
-                        onCopy={handleCopy}
-                        onDelete={handleDelete}
-                        onToggleReveal={(messageId) => {
-                          setRevealedMessages((prev) => ({ ...prev, [messageId]: !prev[messageId] }));
-                        }}
-                      />
-                    ) : entry.kind === "tool-group" ? (
-                      <ToolGroupRow group={entry} />
-                    ) : (
-                      <TimelineEventRow entry={entry} />
-                    )}
-                  </div>
-                );
-              })}
-
-              {isGenerating ? (
-                <div className="rounded-lg border border-dashed border-border bg-muted/30 px-4 py-3">
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Run is still generating new timeline entries...</span>
-                  </div>
-                </div>
-              ) : null}
-
-              <div ref={timelineEndRef} />
-            </div>
-          )}
-        </div>
-
-        {showInputArea ? (
-          <div className="border-t border-border px-3 py-4 sm:px-4">
-            {attachments.length > 0 ? (
-              <AttachmentPreview
-                attachments={attachments}
-                onRemove={removeAttachment}
-                isUploading={isUploading}
-              />
-            ) : null}
-
-            <div className="flex gap-2">
+          <Popover open={filtersOpen} onOpenChange={setFiltersOpen} placement="bottom-end" responsive="none">
+            <PopoverTrigger asChild>
               <Button
+                ref={filterButtonRef}
                 type="button"
-                variant="ghost"
+                variant="secondary"
                 size="icon"
-                className="self-end"
-                onClick={() => fileInputRef.current?.click()}
-                title="Attach image"
+                className="pointer-events-auto relative h-9 w-9 rounded-full shadow-sm"
+                aria-label={`Open timeline filters. ${getTimelineModeLabel(filters.mode)} mode. ${visibleEntries.length} of ${timelineEntries.length} entries visible.`}
               >
-                <Paperclip className="h-4 w-4" />
+                <Filter className="h-4 w-4" />
+                <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary-foreground">
+                  {timelineEntries.length}
+                </span>
               </Button>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/gif,image/webp"
-                onChange={handleFileSelect}
-                className="hidden"
-              />
-
-              <Textarea
-                ref={textareaRef}
-                value={inputMessage}
-                onChange={(event) => {
-                  setInputMessage(event.target.value);
-                  if (continueError) setContinueError(null);
-                }}
-                onKeyDown={handleKeyDown}
-                placeholder={isGenerating ? "Type your follow-up message while the run completes..." : "Type your follow-up message..."}
-                className="min-h-[60px] resize-none"
-                disabled={sending}
-              />
-
-              <Button
-                type="button"
-                onClick={() => void handleSend()}
-                disabled={(!inputMessage.trim() && attachments.length === 0) || sending || isUploading || isGenerating}
-                className="self-end"
-                title={isGenerating ? "Send is available after the run completes" : undefined}
-              >
-                {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              </Button>
-            </div>
-
-            {isDesktop ? (
-              <p className="mt-2 text-xs text-muted-foreground">
-                {isGenerating
-                  ? "You can type your message now \u2014 send will be enabled when the run completes"
-                  : "Press Enter to send, Shift+Enter for a new line"}
-              </p>
-            ) : null}
-
-            {continueError ? (
-              <div className="mt-2 flex items-center gap-2 text-xs text-destructive">
-                <AlertCircle className="h-3 w-3" />
-                <span>{continueError}</span>
-              </div>
-            ) : null}
-          </div>
-        ) : (
-          <div className="border-t border-border px-3 py-4 text-sm text-muted-foreground sm:px-4">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4" />
-              <span>{run.actions?.canContinueReason || "Continuation not available"}</span>
-            </div>
-          </div>
-        )}
-      </div>
-      {filtersOpen && typeof document !== "undefined"
-        ? createPortal(
-            <div
+            </PopoverTrigger>
+            <PopoverContent
               ref={filterPanelRef}
-              className={cn(
-                "fixed z-50 flex flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl",
-                filterPanelPosition?.placement === "top" ? "origin-bottom-right" : "origin-top-right",
-                filterPanelPosition ? "opacity-100" : "opacity-0"
-              )}
-              style={{
-                top: filterPanelPosition?.top ?? 8,
-                left: filterPanelPosition?.left ?? 8,
-                width: filterPanelPosition?.width ?? 320,
-                maxHeight: filterPanelPosition?.maxHeight ?? 420,
-                visibility: filterPanelPosition ? "visible" : "hidden",
-              }}
+              initialFocus="none"
+              className="fixed flex max-h-[420px] max-w-[20rem] flex-col overflow-hidden origin-bottom-right"
             >
               <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
                 <div>
@@ -579,10 +432,173 @@ export function RunTimeline({
                   ))}
                 </div>
               </div>
-            </div>,
-            document.body
-          )
-        : null}
+            </PopoverContent>
+          </Popover>
+        </div>
+        <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4">
+          <div className="sr-only" role="status" aria-live="polite">
+            {linkedEventState === "focused" ? "Focused the matched conversation event." : linkedEventState === "missing" ? "The linked event is missing, deleted, or hidden by the current timeline filters." : ""}
+          </div>
+          {eventsLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              <span className="ml-2 text-muted-foreground">Loading timeline...</span>
+            </div>
+          ) : visibleEntries.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-4 py-16 text-center">
+              <Filter className="h-10 w-10 text-muted-foreground/40" />
+              <div>
+                <p className="font-medium text-muted-foreground">
+                  {timelineEntries.length === 0
+                    ? "No timeline entries yet"
+                    : `No timeline entries match the current filters (${timelineEntries.length} hidden by filters)`}
+                </p>
+                {timelineEntries.length > 0 && (
+                  <p className="mt-1 text-sm text-muted-foreground/80">
+                    Reset to the hybrid view to see messages, tool use, reasoning, and errors together.
+                  </p>
+                )}
+              </div>
+              {timelineEntries.length > 0 && (
+                <Button type="button" variant="secondary" onClick={resetFilters}>
+                  Reset Filters
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div>
+              {visibleEntries.map((entry, index) => {
+                const previousEntry = index > 0 ? visibleEntries[index - 1] : null;
+                const spacingClass = getVisibleItemSpacing(previousEntry, entry);
+
+                return (
+                  <div
+                    key={entry.id}
+                    className={cn(spacingClass, linkedEventState === "focused" && entryContainsTarget(entry, focusEventId, focusSequence) && "rounded-md ring-2 ring-primary ring-offset-2 ring-offset-background")}
+                    data-event-ids={entryEventIds(entry).join(" ")}
+                    data-event-sequences={entryEventSequences(entry).join(" ")}
+                    tabIndex={-1}
+                  >
+                    {entry.kind === "message" ? (
+                      <MessageBubble
+                        entry={entry}
+                        copyState={copyStatus[entry.id] ?? "idle"}
+                        isRevealed={revealedMessages[entry.id] ?? false}
+                        onCopy={handleCopy}
+                        onDelete={handleDelete}
+                        onToggleReveal={(messageId) => {
+                          setRevealedMessages((prev) => ({ ...prev, [messageId]: !prev[messageId] }));
+                        }}
+                      />
+                    ) : entry.kind === "tool-group" ? (
+                      <ToolGroupRow group={entry} />
+                    ) : (
+                      <TimelineEventRow entry={entry} />
+                    )}
+                  </div>
+                );
+              })}
+
+              {isGenerating ? (
+                <div className="rounded-lg border border-dashed border-border bg-muted/30 px-4 py-3">
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Run is still generating new timeline entries...</span>
+                  </div>
+                </div>
+              ) : null}
+
+              <div ref={timelineEndRef} />
+            </div>
+          )}
+        </div>
+
+        {showInputArea ? (
+          <div className="border-t border-border px-3 py-4 sm:px-4">
+            {finalizationWarning ? (
+              <div className="mb-3 flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-100">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                <p>{finalizationWarning}</p>
+              </div>
+            ) : null}
+
+            {attachments.length > 0 ? (
+              <AttachmentPreviewList
+                attachments={attachments}
+                onRemove={removeAttachment}
+              />
+            ) : null}
+
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="self-end"
+                onClick={() => fileInputRef.current?.click()}
+                title="Attach image"
+              >
+                <Paperclip className="h-4 w-4" />
+              </Button>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                onChange={handleFileSelect}
+                className="hidden"
+              />
+
+              <Textarea
+                ref={textareaRef}
+                value={inputMessage}
+                onChange={(event) => {
+                  setInputMessage(event.target.value);
+                  if (continueError) setContinueError(null);
+                }}
+                onKeyDown={handleKeyDown}
+                placeholder={isGenerating ? "Type your follow-up message while the run completes..." : "Type your follow-up message..."}
+                className="min-h-[60px] resize-none"
+                disabled={sending}
+              />
+
+              <Button
+                type="button"
+                onClick={() => void handleSend()}
+                disabled={(!inputMessage.trim() && attachments.length === 0) || sending || isUploading || isGenerating}
+                className="self-end"
+                aria-label="Send message"
+                title={isGenerating ? "Send is available after the run completes" : undefined}
+              >
+                {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              </Button>
+            </div>
+
+            {isDesktop ? (
+              <p className="mt-2 text-xs text-muted-foreground">
+                {isGenerating
+                  ? "You can type your message now \u2014 send will be enabled when the run completes"
+                  : "Press Enter to send, Shift+Enter for a new line"}
+              </p>
+            ) : null}
+
+            {continueError ? (
+              <div className="mt-2 flex items-center gap-2 text-xs text-destructive">
+                <AlertCircle className="h-3 w-3" />
+                <span>{continueError}</span>
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="border-t border-border px-3 py-4 text-sm text-muted-foreground sm:px-4">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4" />
+              <span>{run.actions?.canContinueReason || "Continuation not available"}</span>
+            </div>
+          </div>
+        )}
+      </div>
+      {messageActions.dialog}
     </>
   );
 }
@@ -608,6 +624,7 @@ function MessageBubble({
 
   return (
     <div
+      data-testid={entry.role === "assistant" ? selectors.run.assistantMessage : undefined}
       className={cn(
         "group/msg flex min-w-0",
         entry.role === "user"
@@ -659,7 +676,7 @@ function MessageBubble({
               </div>
             ) : null}
 
-            {entry.content ? <MarkdownRenderer content={entry.content} /> : null}
+            {entry.content ? <MarkdownRenderer content={entry.content} onLinkClick={openExternalMarkdownLink} /> : null}
           </div>
         ) : (
           <div className="text-sm italic text-muted-foreground">Message deleted</div>
@@ -685,7 +702,7 @@ function MessageBubble({
           </Button>
 
           {entry.deleted ? (
-            <Button type="button" variant="link" size="sm" className="px-1 text-[10px]" onClick={() => onToggleReveal(entry.id)}>
+            <Button type="button" variant="ghost" size="sm" className="px-1 text-[10px]" onClick={() => onToggleReveal(entry.id)}>
               {isRevealed ? "Hide" : "Show"}
             </Button>
           ) : (
@@ -857,18 +874,50 @@ function getVisibleItemSpacing(
   return "pt-3";
 }
 
+function entryEvents(entry: VisibleTimelineItem): RunEvent[] {
+  if (entry.kind !== "tool-group") return [entry.event];
+  return entry.items.flatMap((item) => item.kind === "reasoning"
+    ? [item.entry.event]
+    : [item.pair.call.event, ...(item.pair.result ? [item.pair.result.event] : [])]);
+}
+
+function entryEventIds(entry: VisibleTimelineItem): string[] {
+  return entryEvents(entry).map((event) => event.id).filter(Boolean);
+}
+
+function entryEventSequences(entry: VisibleTimelineItem): string[] {
+  return entryEvents(entry).map((event) => event.sequence.toString());
+}
+
+function entryContainsTarget(entry: VisibleTimelineItem, eventId?: string, sequence?: string): boolean {
+  return entryEvents(entry).some((event) => (eventId && event.id === eventId) || (sequence && event.sequence.toString() === sequence));
+}
+
+export function focusLinkedEvent(container: HTMLElement, eventId?: string, sequence?: string): boolean {
+  const candidates = [...container.querySelectorAll<HTMLElement>("[data-event-ids]")];
+  const target = candidates.find((element) => {
+    const ids = (element.dataset.eventIds ?? "").split(" ");
+    const sequences = (element.dataset.eventSequences ?? "").split(" ");
+    return (eventId && ids.includes(eventId)) || (sequence && sequences.includes(sequence));
+  });
+  if (!target) return false;
+  target.scrollIntoView({ block: "center", behavior: "smooth" });
+  target.focus({ preventScroll: true });
+  return true;
+}
+
 function ToolGroupRow({ group }: { group: TimelineToolGroup }) {
   const [expanded, setExpanded] = useState(false);
 
   const allSucceeded = group.pairs.every((p) => {
     if (!p.result) return false;
     const payload = p.result.event.data.value as Record<string, unknown>;
-    return payload.success === true;
+    return getToolResultOutcome(payload) === "success";
   });
   const anyFailed = group.pairs.some((p) => {
     if (!p.result) return false;
     const payload = p.result.event.data.value as Record<string, unknown>;
-    return payload.success === false;
+    return getToolResultOutcome(payload) === "failure";
   });
   const anyPending = group.pairs.some((p) => !p.result);
 
@@ -954,7 +1003,7 @@ function ReasoningItemRow({ entry }: { entry: TimelineEventEntry }) {
 
       {expanded ? (
         <div className="border-t border-border/40 bg-muted/5 px-3 pb-2 pt-1.5 ml-5">
-          <MarkdownRenderer content={summary} />
+          <MarkdownRenderer content={summary} onLinkClick={openExternalMarkdownLink} />
         </div>
       ) : null}
     </div>
@@ -982,8 +1031,10 @@ function ToolPairRow({ pair }: { pair: import("../lib/runTimeline").ToolCallPair
           {pair.toolName}
         </div>
         {resultPayload ? (
-          resultPayload.success ? (
+          getToolResultOutcome(resultPayload) === "success" ? (
             <Check className="h-3 w-3 shrink-0 text-green-600 dark:text-green-400" />
+          ) : getToolResultOutcome(resultPayload) === "unknown" ? (
+            <Activity aria-label="Outcome unknown" className="h-3 w-3 shrink-0 text-muted-foreground" />
           ) : (
             <AlertCircle className="h-3 w-3 shrink-0 text-destructive" />
           )
@@ -1007,12 +1058,19 @@ function ToolPairRow({ pair }: { pair: import("../lib/runTimeline").ToolCallPair
           {resultPayload ? (
             <>
               <div className="mt-2 mb-1 text-[10px] font-medium text-muted-foreground">
-                {resultPayload.success ? "Output" : "Error"}
+                {getToolResultOutcome(resultPayload) === "failure" ? "Error" : getToolResultOutcome(resultPayload) === "unknown" ? "Output (outcome unknown)" : "Output"}
               </div>
-              <CodeBlock
-                code={String(resultPayload.success ? resultPayload.output : resultPayload.error) || "(empty)"}
-                language="text"
-              />
+              {Array.isArray(resultPayload.outputBlocks) && resultPayload.outputBlocks.length > 0 ? (
+                resultPayload.outputBlocks.map((block: { type?: string; text?: string; rawJson?: string }, index: number) => (
+                  <div key={index}>
+                    <div className="text-[10px] text-muted-foreground">{block.type || "Unsupported content"}</div>
+                    <CodeBlock code={block.text || block.rawJson || "(empty)"} language={block.text ? "text" : "json"} />
+                  </div>
+                ))
+              ) : (
+                <CodeBlock code={String(resultPayload.output || resultPayload.rawOutputJson || resultPayload.error) || "(empty)"} language="text" />
+              )}
+              {resultPayload.error ? <CodeBlock code={String(resultPayload.error)} language="text" /> : null}
             </>
           ) : null}
         </div>

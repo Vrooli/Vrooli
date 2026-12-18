@@ -1,0 +1,119 @@
+.sharing-manage,
+.sharing-projection,
+.sharing-copy,
+.sharing-manage fieldset {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+
+.sharing-manage form,
+.sharing-manage section,
+.sharing-selection {
+  display: grid;
+  gap: 1rem;
+}
+
+.sharing-manage fieldset {
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+}
+
+.sharing-manage legend {
+  padding-inline: 0.375rem;
+  font-weight: 600;
+}
+
+.sharing-mask {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.375rem 1rem;
+}
+
+.sharing-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.25rem;
+  overflow-wrap: anywhere;
+}
+
+.sharing-checkbox input {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  accent-color: var(--color-primary);
+}
+
+.sharing-copy {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.sharing-copy p {
+  grid-column: 1 / -1;
+}
+
+.sharing-commitment {
+  padding: 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  color: var(--color-foreground);
+  overflow-wrap: anywhere;
+}
+
+.sharing-commitment h3,
+.sharing-commitment h4,
+.sharing-commitment dl {
+  margin: 0;
+}
+
+.sharing-commitment h3,
+.sharing-commitment h4 {
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+
+.sharing-commitment dt {
+  font-size: 0.875rem;
+  margin-block-start: 0.75rem;
+  color: var(--color-muted-foreground);
+  font-weight: 600;
+}
+
+.sharing-commitment dd {
+  margin-inline-start: 0;
+}
+
+.sharing-commitment ul {
+  padding-inline-start: 1.125rem;
+}
+
+.sharing-viewer {
+  inline-size: min(100%, 48rem);
+  min-block-size: 100dvh;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 3rem);
+}
+
+.sharing-viewer-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-block-end: 1.5rem;
+}
+
+.sharing-viewer-heading h1 {
+  margin: 0 0 0.375rem;
+  font-size: clamp(1.5rem, 5vw, 2.25rem);
+  font-weight: 650;
+  line-height: 1.15;
+}
+
+.sharing-viewer-heading p {
+  color: var(--color-muted-foreground);
+}

@@ -1,0 +1,3387 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Research topic model",
+  "description": "Shapes of the files in topics/<topic>/model/. The standard is docs/concepts/MODEL.md; model.py validates against this file. MODEL.json is the root; the other shapes are under $defs and are selected by model.py per file.",
+  "type": "object",
+  "required": [
+    "schema",
+    "topic",
+    "workstreams"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "research-desk.topic-model/v1"
+    },
+    "topic": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$"
+    },
+    "updated": {
+      "$ref": "#/$defs/date"
+    },
+    "retired": {
+      "$ref": "#/$defs/retired"
+    },
+    "blocked_by": {
+      "description": "Blockers that apply to every open workstream. Shown once in status and in each open workstream's gaps; one owned by the topic or the workstream counts as a failure (rung 2), any other is shown with its owner and waited on by no rule.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/blocker"
+      }
+    },
+    "limits": {
+      "description": "Topic-wide caps. total: the most the topic may spend per currency over its life; spend is the sum of every workstream's cheap readings that record spend (no per, or per run or window). Over a cap, every open workstream's rung 4 holds.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "total": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/currency"
+          },
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "dimensions": {
+      "description": "The mission scorecard: what the topic must move. Today's value comes from status; an optional explicit evidence owner binds how one required result can be verified.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "target"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "evidence_owner": {
+            "type": "object",
+            "required": [
+              "owner",
+              "version",
+              "topic",
+              "workstream",
+              "role"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "owner": {
+                "const": "research-desk.landing"
+              },
+              "version": {
+                "const": "v1"
+              },
+              "topic": {
+                "$ref": "#/$defs/id"
+              },
+              "workstream": {
+                "$ref": "#/$defs/id"
+              },
+              "role": {
+                "$ref": "#/$defs/id"
+              }
+            },
+            "description": "Optional explicit owner for one required-result dimension; the frozen result contract resolves its canonical path and verifier rule from the named workstream LANDING.json."
+          }
+        }
+      }
+    },
+    "workstreams": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/workstream"
+      }
+    },
+    "later": {
+      "description": "Unbriefed workstreams, kept with their size so nothing is silently dropped.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "outcome",
+          "size_hours"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "size_hours": {
+            "$ref": "#/$defs/range"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "retired",
+              "declined"
+            ],
+            "default": "open",
+            "description": "Whether the unbriefed workstream is still wanted."
+          }
+        }
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/capability"
+      }
+    },
+    "deliverables": {
+      "description": "Kinds of output with a recipe card (books, films, replies). Cost per deliverable = base readings + units(drivers) x per-unit route cost x tries per kept unit.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "workstream": {
+            "$ref": "#/$defs/id"
+          },
+          "uses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "description": "Capability ids whose units this deliverable consumes."
+          },
+          "drivers": {
+            "type": "object",
+            "description": "Default driver settings for this deliverable, by capability driver id."
+          },
+          "income_line": {
+            "type": "string",
+            "description": "Portfolio money line the recipe card feeds, e.g. O3."
+          }
+        }
+      }
+    },
+    "references": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tiers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "tier",
+              "items"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "tier": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "frozen_on": {
+                "$ref": "#/$defs/date"
+              },
+              "frozen_by": {
+                "type": "string",
+                "description": "Who chose the tier; must not be the maker of the versions compared against it."
+              },
+              "workstreams": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                }
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "title"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string",
+                      "description": "The local copy (a file or folder), absolute or relative to the topic folder. An item is acquired when it exists; a critic cites it by #p= or #t=. Every item of a frozen tier needs one (Lean refuses the status otherwise); in an unfrozen tier, model.py check warns: acquire before freezing."
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "Where the item came from. A URL alone is not a local copy."
+                    },
+                    "why": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "lane": {
+                "type": "string",
+                "description": "Format lane the tier serves (e.g. workbook, picture-book); lanes are never pooled. A workstream compares only against its own lane."
+              }
+            },
+            "description": "A tier is frozen when it has frozen_on and frozen_by; an unfrozen tier is a candidate pool and is never scored. The current bar of a lane is its highest frozen tier (computed). A frozen tier keeps its items and stays frozen; attaching a local copy (path) to an item is the one permitted edit."
+          }
+        },
+        "corpora": {
+          "description": "Distilled knowledge the topic draws on (rule lists, example sets, captures); never used for scoring. Status gives each one's state and age, and a stale or missing corpus is a gap. No rung reads it.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "path",
+              "purpose",
+              "refreshed_on"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "path": {
+                "type": "string",
+                "description": "The local copy (a file or folder), absolute or relative to the topic folder. Missing when it does not exist."
+              },
+              "purpose": {
+                "type": "string",
+                "description": "What the topic uses it for."
+              },
+              "refreshed_on": {
+                "$ref": "#/$defs/date"
+              },
+              "stale_after_days": {
+                "type": "integer",
+                "minimum": 1,
+                "default": 90,
+                "description": "Days after refreshed_on when the corpus is stale."
+              },
+              "lanes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Lanes it serves, named by a workstream or tier; none means every lane."
+              },
+              "workstreams": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "description": "Workstreams that draw on it; none means the whole topic."
+              }
+            }
+          }
+        },
+        "anchors": {
+          "description": "Calibration anchors a craft critic is scored on (MODEL.md, Climb judging), cited by the manager from a corpus or library item; the operator's own come from `model operator anchor`. An anchor is frozen when listed: it never changes or leaves, and needs a local copy (Lean refuses the status otherwise). A critic scores one as version anchor:<id> (or ref:<id> when the anchor is a reference item).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "side",
+              "path",
+              "frozen_on",
+              "frozen_by"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "side": {
+                "$ref": "#/$defs/anchorSide"
+              },
+              "lane": {
+                "type": "string",
+                "description": "The climb lane it calibrates; none means lane-less workstreams."
+              },
+              "path": {
+                "type": "string",
+                "description": "The local copy (a file or folder), absolute or relative to the topic folder."
+              },
+              "title": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "why": {
+                "type": "string"
+              },
+              "frozen_on": {
+                "$ref": "#/$defs/date"
+              },
+              "frozen_by": {
+                "type": "string",
+                "description": "Who chose it; must not be the maker of the versions it judges."
+              }
+            }
+          }
+        }
+      }
+    },
+    "checks": {
+      "description": "Checks on real targets. For a reach workstream they are the measure and the finish line; for any other shape they are guards: a failing or regressed guard sends the move to fix.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "workstream",
+          "targets"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "workstream": {
+            "$ref": "#/$defs/id"
+          },
+          "targets": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "command": {
+            "type": "string",
+            "description": "How the check runs; its result arrives as a reading with metric 'check'."
+          },
+          "results": {
+            "description": "Evaluate the check from recorded results instead of a command (`model_checks.py run`). files: a glob under the topic folder. Summary-value rule, for a JSON scorecard of totals: value is a dot/bracket path into the JSON (<target> is replaced), or an object mapping each target to a path or a list of paths (all must pass; an unnamed target is unknown), with one of min (value >= min), max (value <= max) or equals; the newest matching file that holds every needed path is read. Row rule, for CSV, JSON Lines or a JSON list of objects: per target, the newest matching file with rows for it after where is read; where: column filters (<target> is replaced); one pass rule: rate + min (share of true rows), column + stat + below, or column + stat + lower + than; each: apply per group; min_rows: fewer rows is unknown; version_column: the version the rows measure.",
+            "type": "object",
+            "required": [
+              "files"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "files": {
+                "type": "string"
+              },
+              "where": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                }
+              },
+              "rate": {
+                "type": "string"
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "equals": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "column": {
+                "type": "string"
+              },
+              "stat": {
+                "enum": [
+                  "median",
+                  "mean",
+                  "min",
+                  "max"
+                ]
+              },
+              "below": {
+                "type": "number"
+              },
+              "lower": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                }
+              },
+              "than": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                }
+              },
+              "each": {
+                "type": "string"
+              },
+              "min_rows": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "version_column": {
+                "type": "string"
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "object"
+                ],
+                "additionalProperties": {
+                  "type": [
+                    "string",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "options": {
+      "description": "Decision blocks for answer workstreams. Each block names the answer workstreams that share one decision; finish, separation and swing are computed per block over the readings of all its workstreams. A workstream in several blocks is finished only when all its blocks are.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "workstreams",
+          "decision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "workstreams": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "source": {
+            "type": "string",
+            "description": "File or engine the option ids and ranges come from (e.g. OPTIONS.json); ranges arrive as readings with metric 'range'."
+          },
+          "decision": {
+            "type": "object",
+            "required": [
+              "line",
+              "unit",
+              "better"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "line": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string"
+              },
+              "better": {
+                "enum": [
+                  "higher",
+                  "lower"
+                ]
+              },
+              "by": {
+                "$ref": "#/$defs/date"
+              }
+            }
+          },
+          "items": {
+            "description": "Optional. Without items the options are the option ids of the block's range readings.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "ref": {
+      "type": "string",
+      "description": "A typed plan reference in the plan kernel's one grammar (tools/plan-kernel REF_PATTERN, pinned by its test): a workstream serves step:<line>:<milestone>, line:<line>, cap:<capability id> or goal:<goal id>.",
+      "pattern": "^(step:[A-Z][A-Z0-9]{0,15}:M[0-9]+[a-z]?|line:[A-Z][A-Z0-9]{0,15}|goal:[a-z][a-z0-9-]*|cap:cap\\.[a-z0-9][a-z0-9-]*|risk:[A-Z][A-Z0-9]{0,15}:R[0-9]+|route:[A-Z][A-Z0-9]{0,15}:H[0-9]+[a-z]?|proposed:[A-Z][A-Z0-9]{0,15}:P[0-9]+|work:(?:[a-z0-9][a-z0-9-]*|[A-Z][A-Z0-9]{0,15}):[A-Za-z0-9][A-Za-z0-9._-]*|topic:[a-z0-9][a-z0-9-]*|none)$"
+    },
+    "time": {
+      "type": "string",
+      "description": "UTC ISO-8601 timestamp",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T"
+    },
+    "range": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "shape": {
+      "enum": [
+        "climb",
+        "reach",
+        "answer",
+        "run",
+        "checklist"
+      ]
+    },
+    "checklist": {
+      "type": "object",
+      "required": [
+        "phases"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "phases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/checklistPhase"
+          }
+        }
+      },
+      "description": "Checklist shape facts. Each phase carries its gate result and explicit item states."
+    },
+    "checklistPhase": {
+      "type": "object",
+      "required": [
+        "id",
+        "gate_passed",
+        "items"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gate_passed": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "state"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "state": {
+                "$ref": "#/$defs/itemState"
+              }
+            }
+          }
+        }
+      }
+    },
+    "reading": {
+      "enum": [
+        "good",
+        "cheap",
+        "fast",
+        "sound"
+      ]
+    },
+    "move": {
+      "enum": [
+        "measure",
+        "fix",
+        "clean",
+        "cheapen",
+        "route",
+        "push",
+        "raise-bar",
+        "watch",
+        "prove",
+        "other"
+      ]
+    },
+    "currency": {
+      "enum": [
+        "cash_usd",
+        "quota_pct",
+        "gpu_s",
+        "operator_min",
+        "tokens"
+      ]
+    },
+    "workstream": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "shape",
+        "state",
+        "size_hours"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string"
+        },
+        "shape": {
+          "$ref": "#/$defs/shape"
+        },
+        "state": {
+          "enum": [
+            "proposed",
+            "open",
+            "paused",
+            "landed",
+            "handed-over",
+            "retired",
+            "declined"
+          ],
+          "description": "Decided state only. 'landed' marks a workstream that landed before it had a model (kept for history). Active, finished, watching and behind are computed."
+        },
+        "size_hours": {
+          "$ref": "#/$defs/range"
+        },
+        "dimensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "brief": {
+          "type": "string"
+        },
+        "showcase": {
+          "type": "string"
+        },
+        "measure": {
+          "type": "object",
+          "required": [
+            "name",
+            "metric",
+            "unit"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "metric": {
+              "type": "string",
+              "description": "Readings with this metric and reading 'good' are the measure."
+            },
+            "unit": {
+              "type": "string"
+            },
+            "better": {
+              "enum": [
+                "higher",
+                "lower"
+              ],
+              "default": "higher"
+            },
+            "target": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Climb: the bar (win rate, default 0.5). Other shapes: unused."
+            }
+          }
+        },
+        "judge": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "critic",
+                "checks",
+                "proof",
+                "engine",
+                "count",
+                "scorecard"
+              ]
+            },
+            "rubric": {
+              "type": "string"
+            },
+            "deliverable_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "deliverable-records ids whose ratings and verdicts this judge is calibrated and scored on."
+            }
+          }
+        },
+        "pace": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "per_10h": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "basis": {
+              "enum": [
+                "guess",
+                "measured"
+              ]
+            }
+          }
+        },
+        "mode_dwell": {
+          "description": "Goal-owned cumulative wall-time allocations for this workstream's supervision modes. Missing modes are unallocated and may receive one finite evidence window only. Never infer these values from size_hours.",
+          "type": "object",
+          "required": [
+            "seconds",
+            "basis",
+            "evidence",
+            "revision"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "seconds": {
+              "type": "object",
+              "propertyNames": {
+                "enum": [
+                  "optimize",
+                  "monitor",
+                  "recover",
+                  "calibrate"
+                ]
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "description": "Finite cumulative wall-clock seconds allocated per mode for this goal. Values are retained through mode changes and cause changes."
+            },
+            "basis": {
+              "enum": [
+                "measured",
+                "commissioned"
+              ],
+              "description": "Measured from retained mode-to-effect evidence, or explicitly set by the goal/commission owner."
+            },
+            "evidence": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "path",
+                  "sha256"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                }
+              },
+              "description": "Resolvable research-home file refs and exact SHA-256 hashes supporting the allocation or the commission decision that set it."
+            },
+            "revision": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Goal-owner revision for this allocation; the exact source model bytes are SHA-256 bound in each supervision receipt."
+            }
+          }
+        },
+        "serves": {
+          "type": "array",
+          "description": "What the workstream serves in the portfolio plan, by typed reference. Its needed-by date is never written here: the steward's budget card carries it.",
+          "items": {
+            "type": "object",
+            "required": [
+              "ref"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "ref": {
+                "$ref": "#/$defs/ref"
+              },
+              "why": {
+                "type": "string",
+                "description": "How the work serves it, when the reference alone does not say."
+              }
+            }
+          }
+        },
+        "finish": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "checks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/id"
+              },
+              "description": "Reach: these checks on all their targets."
+            },
+            "band": {
+              "type": "object",
+              "required": [
+                "low",
+                "high",
+                "period",
+                "hold_periods"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "low": {
+                  "type": "number"
+                },
+                "high": {
+                  "type": "number"
+                },
+                "period": {
+                  "enum": [
+                    "day",
+                    "week",
+                    "month"
+                  ]
+                },
+                "hold_periods": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        },
+        "requires": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Overrides of the shape's required readings (MODEL.md roles table).",
+          "properties": {
+            "good": {
+              "type": "boolean"
+            },
+            "cheap": {
+              "type": "boolean"
+            },
+            "fast": {
+              "type": "boolean"
+            },
+            "sound": {
+              "type": "boolean"
+            }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cost_per_unit": {
+              "type": "object",
+              "propertyNames": {
+                "$ref": "#/$defs/currency"
+              },
+              "additionalProperties": {
+                "type": "number"
+              }
+            },
+            "hours_per_unit": {
+              "type": "number"
+            },
+            "loop_h": {
+              "type": "number"
+            }
+          }
+        },
+        "rule": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "fail_window": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "fail_max": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "interest_share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "cost_ratio": {
+              "type": "number",
+              "minimum": 0
+            },
+            "flat_tries": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "stale_days": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "lane": {
+          "type": "string",
+          "description": "Climb: the reference lane this workstream is judged in."
+        },
+        "blocked_by": {
+          "description": "Standing blockers in plain words. A blocker the workstream owns counts as a failure (rung 2); any other owner's blocker is shown with its owner and waited on by no rule.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/blocker"
+          }
+        },
+        "checklist": {
+          "$ref": "#/$defs/checklist"
+        },
+        "target": {
+          "type": "object",
+          "required": [
+            "tier"
+          ],
+          "additionalProperties": false,
+          "description": "Climb: the tier that is good enough for its purpose (for example a market tier). The bar met at this tier or above is a closure entry; higher tiers stay the ceiling if the operator chooses to continue.",
+          "properties": {
+            "tier": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "lane": {
+              "type": "string",
+              "description": "Defaults to the workstream's lane and must equal it."
+            }
+          }
+        }
+      },
+      "description": "A landed workstream is history and needs only the core fields; every other workstream also needs measure and judge (checked by model.py)."
+    },
+    "capability": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "unit",
+        "routes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string",
+          "description": "One unit of this capability, e.g. picture, narrated minute, task."
+        },
+        "drivers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "kind"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "number",
+                  "choice"
+                ]
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "default": {},
+              "unit": {
+                "type": "string"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "multiplier": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "blocks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "why": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "routes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "tool": {
+                "type": "string"
+              },
+              "blocked_by": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Standing blockers in plain words; an empty list means usable."
+              }
+            }
+          }
+        }
+      }
+    },
+    "readingLine": {
+      "description": "One line of readings.jsonl.",
+      "type": "object",
+      "required": [
+        "at",
+        "ws",
+        "reading",
+        "metric",
+        "value",
+        "unit",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/time"
+        },
+        "ws": {
+          "type": "string",
+          "pattern": "^([A-Za-z0-9][A-Za-z0-9._-]*|_supervision)$",
+          "description": "The workstream, or _supervision for readings of the topic's supervision (its agent hours, record share)."
+        },
+        "reading": {
+          "$ref": "#/$defs/reading"
+        },
+        "metric": {
+          "type": "string",
+          "description": "e.g. win_rate, critic_score, check, range, count, cash_usd, quota_pct, gpu_s, operator_min, agent_h, wall_s, loop_h, interest_h, review, failure, tries, swing, record_share, seeded_defect (1 found, 0 missed; version, judge critic:<id>, target the defect id)"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "null means unknown"
+        },
+        "low": {
+          "type": "number"
+        },
+        "high": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "per": {
+          "type": "string",
+          "description": "What the value is per: a capability unit, a deliverable id, 'run', or 'window'."
+        },
+        "capability": {
+          "$ref": "#/$defs/id"
+        },
+        "route": {
+          "$ref": "#/$defs/id"
+        },
+        "deliverable": {
+          "type": "string"
+        },
+        "drivers": {
+          "type": "object"
+        },
+        "version": {
+          "type": "string"
+        },
+        "judge": {
+          "type": "string",
+          "description": "operator, critic:<id>, checks, proof, engine"
+        },
+        "check": {
+          "$ref": "#/$defs/id"
+        },
+        "target": {
+          "type": "string"
+        },
+        "option": {
+          "type": "string"
+        },
+        "input": {
+          "type": "string"
+        },
+        "kept": {
+          "type": "boolean",
+          "description": "Climb: whether this attempt was kept."
+        },
+        "critical": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Climb: critical defects found."
+        },
+        "run": {
+          "type": "string",
+          "description": "Commission or run id that produced it."
+        },
+        "source": {
+          "type": "object",
+          "required": [
+            "kind",
+            "ref"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "agent-manager",
+                "image-tools",
+                "audio-tools",
+                "render",
+                "deliverable-records",
+                "checks",
+                "lean",
+                "income-engine",
+                "research-desk",
+                "transcripts",
+                "manual"
+              ]
+            },
+            "ref": {
+              "type": "string",
+              "description": "Record id, file path or command that proves the value."
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "SHA-256 of the exact source bytes recorded by the producing tool."
+            }
+          }
+        },
+        "decision": {
+          "$ref": "#/$defs/id",
+          "description": "Answer: the decision block a range or swing reading belongs to; required when the workstream is in more than one block."
+        }
+      }
+    },
+    "moveLine": {
+      "description": "One line of moves.jsonl.",
+      "type": "object",
+      "required": [
+        "at",
+        "ws",
+        "said",
+        "did",
+        "by"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/time"
+        },
+        "ws": {
+          "$ref": "#/$defs/id"
+        },
+        "said": {
+          "$ref": "#/$defs/move"
+        },
+        "did": {
+          "$ref": "#/$defs/move"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 8
+        },
+        "hours": {
+          "type": "number",
+          "minimum": 0
+        },
+        "window": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        }
+      }
+    },
+    "budget": {
+      "description": "BUDGET.json, the steward's card for the topic, written only by the portfolio steward. Stale after stale_after_days: its dates and limits then read unknown.",
+      "type": "object",
+      "required": [
+        "schema",
+        "as_of",
+        "stale_after_days",
+        "needed_by",
+        "limits"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "research-desk.budget/v2"
+        },
+        "as_of": {
+          "$ref": "#/$defs/date"
+        },
+        "stale_after_days": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "needed_by": {
+          "type": "array",
+          "description": "The date of each served reference that has one: an open step's wanted date or an open goal's date.",
+          "items": {
+            "type": "object",
+            "required": [
+              "ref",
+              "date",
+              "from"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "ref": {
+                "$ref": "#/$defs/ref"
+              },
+              "date": {
+                "$ref": "#/$defs/date"
+              },
+              "from": {
+                "enum": [
+                  "step wanted date",
+                  "goal date"
+                ]
+              }
+            }
+          }
+        },
+        "limits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "deliverable",
+              "max_cost",
+              "why"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "deliverable": {
+                "type": "string"
+              },
+              "max_cost": {
+                "type": "object",
+                "propertyNames": {
+                  "$ref": "#/$defs/currency"
+                },
+                "additionalProperties": {
+                  "type": "number"
+                }
+              },
+              "why": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "status": {
+      "description": "STATUS.json, written only by model.py status. Computed; never edited.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "topic",
+        "computed_at",
+        "model_sha256",
+        "retired",
+        "blocked_by",
+        "limits",
+        "tiers",
+        "corpora",
+        "inputs",
+        "workstreams",
+        "capabilities",
+        "recipes",
+        "budget",
+        "research",
+        "gaps",
+        "problems",
+        "certificate"
+      ],
+      "properties": {
+        "schema": {
+          "const": "research-desk.topic-status/v1"
+        },
+        "topic": {
+          "type": "string"
+        },
+        "computed_at": {
+          "$ref": "#/$defs/time"
+        },
+        "model_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "retired": {
+          "$ref": "#/$defs/retired"
+        },
+        "blocked_by": {
+          "description": "MODEL.json topic-level `blocked_by`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/blocker"
+          }
+        },
+        "limits": {
+          "description": "Each topic cap with the topic's spend (null when any contributing reading is unknown).",
+          "type": "object",
+          "required": [
+            "total"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "total": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "currency",
+                  "cap",
+                  "spent",
+                  "over"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "currency": {
+                    "$ref": "#/$defs/currency"
+                  },
+                  "cap": {
+                    "type": "number"
+                  },
+                  "spent": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "over": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "inputs": {
+          "type": "object",
+          "required": [
+            "readings",
+            "readings_rejected",
+            "moves",
+            "moves_rejected",
+            "budget"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "readings": {
+              "type": "integer"
+            },
+            "readings_rejected": {
+              "type": "integer"
+            },
+            "moves": {
+              "type": "integer"
+            },
+            "moves_rejected": {
+              "type": "integer"
+            },
+            "budget": {
+              "type": "boolean"
+            }
+          }
+        },
+        "workstreams": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "title",
+              "shape",
+              "state",
+              "measure",
+              "readings",
+              "progress",
+              "pace",
+              "finish",
+              "next",
+              "moves",
+              "debt",
+              "judge",
+              "rule",
+              "bar_met",
+              "gaps",
+              "blocked_by",
+              "guards"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "title": {
+                "type": "string"
+              },
+              "shape": {
+                "$ref": "#/$defs/shape"
+              },
+              "state": {
+                "type": "string"
+              },
+              "measure": {
+                "type": "object",
+                "required": [
+                  "value",
+                  "unit",
+                  "as_of",
+                  "known"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "as_of": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "known": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "readings": {
+                "type": "object",
+                "required": [
+                  "good",
+                  "cheap",
+                  "fast",
+                  "sound"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "good": {
+                    "type": "object",
+                    "required": [
+                      "value",
+                      "metric",
+                      "unit",
+                      "as_of",
+                      "state",
+                      "role",
+                      "required"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "value": {
+                        "description": "cheap is an object of values by currency; the others are numbers.",
+                        "type": [
+                          "number",
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "metric": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "as_of": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "enum": [
+                          "known",
+                          "unknown",
+                          "stale"
+                        ]
+                      },
+                      "role": {
+                        "enum": [
+                          "goal",
+                          "limit",
+                          "floor",
+                          "stop",
+                          "light"
+                        ]
+                      },
+                      "required": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "cheap": {
+                    "type": "object",
+                    "required": [
+                      "value",
+                      "metric",
+                      "unit",
+                      "as_of",
+                      "state",
+                      "role",
+                      "required"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "value": {
+                        "description": "cheap is an object of values by currency; the others are numbers.",
+                        "type": [
+                          "number",
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "metric": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "as_of": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "enum": [
+                          "known",
+                          "unknown",
+                          "stale"
+                        ]
+                      },
+                      "role": {
+                        "enum": [
+                          "goal",
+                          "limit",
+                          "floor",
+                          "stop",
+                          "light"
+                        ]
+                      },
+                      "required": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "fast": {
+                    "type": "object",
+                    "required": [
+                      "value",
+                      "metric",
+                      "unit",
+                      "as_of",
+                      "state",
+                      "role",
+                      "required"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "value": {
+                        "description": "cheap is an object of values by currency; the others are numbers.",
+                        "type": [
+                          "number",
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "metric": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "as_of": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "enum": [
+                          "known",
+                          "unknown",
+                          "stale"
+                        ]
+                      },
+                      "role": {
+                        "enum": [
+                          "goal",
+                          "limit",
+                          "floor",
+                          "stop",
+                          "light"
+                        ]
+                      },
+                      "required": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "sound": {
+                    "type": "object",
+                    "required": [
+                      "value",
+                      "metric",
+                      "unit",
+                      "as_of",
+                      "state",
+                      "role",
+                      "required"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "value": {
+                        "description": "cheap is an object of values by currency; the others are numbers.",
+                        "type": [
+                          "number",
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "metric": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "as_of": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "enum": [
+                          "known",
+                          "unknown",
+                          "stale"
+                        ]
+                      },
+                      "role": {
+                        "enum": [
+                          "goal",
+                          "limit",
+                          "floor",
+                          "stop",
+                          "light"
+                        ]
+                      },
+                      "required": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              },
+              "checklist": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "gate_passed",
+                    "items",
+                    "done"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "gate_passed": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "done": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "state"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "$ref": "#/$defs/itemState"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "progress": {
+                "description": "By shape. climb: lane, tier, bar, candidate, wins, comparisons, win_rate, interval (Wilson 95%), critical_defects, rated[], critic_scores[], calibrated, bar_met. reach: passed, total, cells[] (check, name, target, state pass|fail|unrun, at, source, regressed). answer: blocks[] each with block, options[] (option, name, low, expected, high), leader, separated, decision, swing[] (input, low, high, size, measured, value), done. run: periods[] (period, value), band, in_band_periods, hold_periods. checklist: phases[] with gate result and each item state.",
+                "type": "object"
+              },
+              "pace": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "hours_spent",
+                  "rate_per_10h",
+                  "remaining",
+                  "remaining_hours",
+                  "projected",
+                  "range",
+                  "beyond_horizon",
+                  "basis",
+                  "needed_by",
+                  "behind",
+                  "need",
+                  "hours_per_week"
+                ],
+                "properties": {
+                  "hours_spent": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "rate_per_10h": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "remaining": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "The measure still to gain to the finish line or the next tier."
+                  },
+                  "remaining_hours": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "description": "size_hours low and high less hours_spent (never below 0): the work the projection places."
+                  },
+                  "projected": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The projection's expected day (range.expected); kept for readers of the single date. null when unknown or beyond_horizon."
+                  },
+                  "range": {
+                    "description": "The plan kernel's projection (tools/plan-kernel project): the remaining hours range at hours_per_week, widened to hold a measured expected day; null when the hours per week are unknown or the finish is beyond the horizon. earliest <= expected <= latest (the kernel's DayRange, tools/plan-kernel/kernel.schema.json).",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "additionalProperties": false,
+                    "required": [
+                      "earliest",
+                      "expected",
+                      "latest"
+                    ],
+                    "properties": {
+                      "earliest": {
+                        "$ref": "#/$defs/date"
+                      },
+                      "expected": {
+                        "$ref": "#/$defs/date"
+                      },
+                      "latest": {
+                        "$ref": "#/$defs/date"
+                      }
+                    }
+                  },
+                  "beyond_horizon": {
+                    "type": "boolean",
+                    "description": "At this pace the work does not finish within 100 years (plan_kernel BEYOND): a known state, so range and projected are null, behind is true against a needed-by day, and the basis stays measured or assumed."
+                  },
+                  "basis": {
+                    "description": "measured when a measured rate (or a reached measure) sets the expected day, assumed when it rests on the size estimate, unknown without a projection.",
+                    "enum": [
+                      "measured",
+                      "assumed",
+                      "unknown"
+                    ]
+                  },
+                  "needed_by": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The soonest date the steward's budget card gives for the workstream's serves refs; null without a fresh card."
+                  },
+                  "behind": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "projected is later than needed_by, or beyond_horizon with a needed_by; null without a needed_by or a projection."
+                  },
+                  "need": {
+                    "description": "The plan kernel's need: measure, unblock, respond or push.",
+                    "enum": [
+                      "measure",
+                      "unblock",
+                      "respond",
+                      "push"
+                    ]
+                  },
+                  "hours_per_week": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "guess_per_10h": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "finish": {
+                "type": "object",
+                "required": [
+                  "state",
+                  "why"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "open",
+                      "finished",
+                      "watching",
+                      "handed-over",
+                      "n/a"
+                    ]
+                  },
+                  "why": {
+                    "type": "string"
+                  }
+                }
+              },
+              "next": {
+                "type": "object",
+                "required": [
+                  "rung",
+                  "move",
+                  "why",
+                  "stopped_by"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "rung": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 6
+                  },
+                  "move": {
+                    "enum": [
+                      "measure",
+                      "fix",
+                      "clean",
+                      "cheapen",
+                      "route",
+                      "push",
+                      "raise-bar",
+                      "watch",
+                      "prove",
+                      null
+                    ]
+                  },
+                  "why": {
+                    "type": "string"
+                  },
+                  "stopped_by": {
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "share": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Closure (L7): the share of work that keeps pushing while a climb asks, as a/b."
+                  }
+                }
+              },
+              "moves": {
+                "type": "object",
+                "required": [
+                  "window",
+                  "said_done",
+                  "overrides",
+                  "overrides_without_gain",
+                  "recent"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "window": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "said_done": {
+                    "type": "array"
+                  },
+                  "overrides": {
+                    "type": "integer"
+                  },
+                  "overrides_without_gain": {
+                    "type": "integer"
+                  },
+                  "recent": {
+                    "type": "array",
+                    "maxItems": 5
+                  },
+                  "override_budget": {
+                    "type": "object",
+                    "description": "O1 reading: overrides among the last recent_moves recorded moves against override_budget.",
+                    "properties": {
+                      "recent": {
+                        "type": "integer"
+                      },
+                      "budget": {
+                        "type": "integer"
+                      },
+                      "over": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              },
+              "debt": {
+                "type": "object",
+                "required": [
+                  "interest_h",
+                  "hours",
+                  "share",
+                  "limit"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "interest_h": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "hours": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "share": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "limit": {
+                    "type": "number"
+                  }
+                }
+              },
+              "judge": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "critic",
+                  "agreement",
+                  "calibrated",
+                  "calibration_basis"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "critic": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "calibrated": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "agreement": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "required": [
+                      "pairs",
+                      "concordant",
+                      "ties",
+                      "order_ok",
+                      "refs_above",
+                      "unpublishable_below"
+                    ],
+                    "properties": {
+                      "pairs": {
+                        "type": "integer"
+                      },
+                      "concordant": {
+                        "type": "integer"
+                      },
+                      "ties": {
+                        "type": "integer"
+                      },
+                      "order_ok": {
+                        "type": "boolean"
+                      },
+                      "refs_above": {
+                        "type": "boolean"
+                      },
+                      "unpublishable_below": {
+                        "type": "boolean"
+                      },
+                      "seeded": {
+                        "type": "integer"
+                      },
+                      "seeded_found": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "calibration_basis": {
+                    "enum": [
+                      "operator",
+                      "anchors",
+                      "seeded",
+                      null
+                    ],
+                    "description": "What a critic is calibrated on, in this order: the operator's strictly ordered pairs; else at least anchors_min scored anchors on each side; else seeded defects, which suffice only for a sound judge. null when none exists."
+                  },
+                  "needs": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Why the critic is not calibrated and what calibrates it; null when calibrated."
+                  }
+                }
+              },
+              "rule": {
+                "type": "object"
+              },
+              "bar_met": {
+                "type": "boolean"
+              },
+              "gaps": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/gap"
+                }
+              },
+              "blocked_by": {
+                "description": "Standing blockers in plain words. A blocker the workstream owns counts as a failure (rung 2); any other owner's blocker is shown with its owner and waited on by no rule.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/blocker"
+                }
+              },
+              "guards": {
+                "description": "Checks attached to a non-reach workstream: cells of check x target x state.",
+                "type": "array"
+              },
+              "closure": {
+                "$ref": "#/$defs/closureStatus"
+              },
+              "operator": {
+                "description": "This workstream's operator facts: stance (latest redirect), ratings and vetoes recorded as events, priority, decide events.",
+                "type": "object"
+              }
+            }
+          }
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "unit",
+              "drivers",
+              "routes"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "unit": {
+                "type": "string"
+              },
+              "drivers": {
+                "type": "array"
+              },
+              "routes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "name",
+                    "tool",
+                    "quality",
+                    "cost_per_unit",
+                    "hours_per_unit",
+                    "tries_per_kept",
+                    "blocked_by"
+                  ],
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "tool": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "quality": {
+                      "description": "A sourced value, or null when unknown.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "value",
+                        "as_of",
+                        "sources"
+                      ],
+                      "properties": {
+                        "value": {
+                          "type": "number"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "as_of": {
+                          "$ref": "#/$defs/time"
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "cost_per_unit": {
+                      "type": "object",
+                      "propertyNames": {
+                        "$ref": "#/$defs/currency"
+                      },
+                      "additionalProperties": {
+                        "description": "The mean of the route's readings in this currency within the stale window, with n; null when unknown.",
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "required": [
+                          "value",
+                          "as_of",
+                          "sources"
+                        ],
+                        "properties": {
+                          "value": {
+                            "type": "number"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "as_of": {
+                            "$ref": "#/$defs/time"
+                          },
+                          "sources": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "n": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "description": "Readings averaged."
+                          }
+                        }
+                      }
+                    },
+                    "hours_per_unit": {
+                      "description": "The mean of the route's agent_h and wall_s readings within the stale window, in hours, with n; null when unknown.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "value",
+                        "as_of",
+                        "sources"
+                      ],
+                      "properties": {
+                        "value": {
+                          "type": "number"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "as_of": {
+                          "$ref": "#/$defs/time"
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "n": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "description": "Readings averaged."
+                        }
+                      }
+                    },
+                    "tries_per_kept": {
+                      "description": "A sourced value, or null when unknown.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "value",
+                        "as_of",
+                        "sources"
+                      ],
+                      "properties": {
+                        "value": {
+                          "type": "number"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "as_of": {
+                          "$ref": "#/$defs/time"
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "blocked_by": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "recipes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "deliverable",
+              "name",
+              "workstream",
+              "cost",
+              "hours",
+              "quality",
+              "route",
+              "drivers",
+              "state",
+              "as_of",
+              "sources",
+              "income_line"
+            ],
+            "properties": {
+              "deliverable": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "workstream": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "cost": {
+                "description": "Per currency; null is unknown. Currencies are never converted or added.",
+                "type": "object",
+                "propertyNames": {
+                  "$ref": "#/$defs/currency"
+                },
+                "additionalProperties": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "hours": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "quality": {
+                "type": "object",
+                "description": "Chosen route's quality by capability."
+              },
+              "route": {
+                "type": "object",
+                "description": "Chosen route by capability: the cheapest unblocked route with known quality, or null."
+              },
+              "drivers": {
+                "type": "object"
+              },
+              "state": {
+                "enum": [
+                  "known",
+                  "partial",
+                  "unknown"
+                ]
+              },
+              "as_of": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "income_line": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "budget": {
+          "description": "BUDGET.json as read, with stale; null without a budget card.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "stale"
+          ]
+        },
+        "research": {
+          "type": "object",
+          "required": [
+            "manual_share",
+            "record_share",
+            "supervision"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "manual_share": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "record_share": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "supervision": {
+              "description": "Readings of ws _supervision: the supervisor's agent hours and its latest record share.",
+              "type": "object",
+              "required": [
+                "hours",
+                "record_share"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "hours": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "record_share": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/gap"
+          }
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "certificate": {
+          "description": "Lean receipt from model_verify.py: verified, refused (with failing rows) or unverified (Lean did not run: reason, at, and the last verified receipt under last_verified, null if none). Readers add current (verified by the installed checker) when they read it; it is never stored.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "verified",
+                "refused",
+                "unverified"
+              ]
+            },
+            "last_verified": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          }
+        },
+        "tiers": {
+          "description": "Every reference tier with its lane and whether it is frozen; the current tier per lane is the highest frozen one.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "tier",
+              "lane",
+              "frozen",
+              "items"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "tier": {
+                "type": "integer"
+              },
+              "lane": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "frozen": {
+                "type": "boolean"
+              },
+              "current": {
+                "type": "boolean"
+              },
+              "frozen_on": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "frozen_by": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "unacquired": {
+                "description": "Ids of the tier's items with no local copy.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "corpora": {
+          "description": "Each reference corpus with its age and state: missing (no local copy), stale (past stale_after_days) or current.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "path",
+              "purpose",
+              "refreshed_on",
+              "stale_after_days",
+              "age_days",
+              "lanes",
+              "workstreams",
+              "state"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "path": {
+                "type": "string"
+              },
+              "purpose": {
+                "type": "string"
+              },
+              "refreshed_on": {
+                "$ref": "#/$defs/date"
+              },
+              "stale_after_days": {
+                "type": "integer"
+              },
+              "age_days": {
+                "type": "integer"
+              },
+              "lanes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "workstreams": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "state": {
+                "enum": [
+                  "current",
+                  "stale",
+                  "missing"
+                ]
+              }
+            }
+          }
+        },
+        "anchors": {
+          "description": "Every frozen anchor (references.anchors and operator anchor events) with its lane, side, source and whether its local copy exists.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "lane",
+              "side",
+              "source",
+              "acquired"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "lane": {
+                "type": "string"
+              },
+              "side": {
+                "$ref": "#/$defs/anchorSide"
+              },
+              "source": {
+                "enum": [
+                  "model",
+                  "operator"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "frozen_on": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "frozen_by": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "acquired": {
+                "type": "boolean"
+              },
+              "quote": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "operator": {
+          "description": "What the operator's recorded words do now: the stance version and each redirect, standing priorities, and decide events (for closure).",
+          "type": "object"
+        }
+      }
+    },
+    "blocker": {
+      "description": "A standing blocker in plain words, with its owner.",
+      "type": "object",
+      "required": [
+        "what",
+        "owner"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "what": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "since": {
+          "$ref": "#/$defs/date"
+        },
+        "ref": {
+          "type": "string",
+          "description": "The ask or decision id the blocker waits on, e.g. ST2-GRANT-METADATA-READ."
+        },
+        "bright_line": {
+          "enum": [
+            "money",
+            "contact",
+            "secrets",
+            "deletion"
+          ],
+          "description": "Set only on a blocker the operator owns because it crosses a bright line (docs/agent-system/RULES.md). packet.py turns such a blocker into a needs-you ask on its card; every other blocker is a gap shown with its owner."
+        }
+      }
+    },
+    "retired": {
+      "description": "Set when the whole topic is retired (null or absent: not retired): every workstream reads finish n/a ('topic retired'), none has a move, and no plan allocates to it.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "on",
+        "why"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "on": {
+          "$ref": "#/$defs/date"
+        },
+        "why": {
+          "type": "string"
+        },
+        "reopen_if": {
+          "type": "string"
+        }
+      }
+    },
+    "gap": {
+      "description": "Something unknown or blocked, with the owner who can close it.",
+      "type": "object",
+      "required": [
+        "ws",
+        "what",
+        "owner"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ws": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "what": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string",
+          "description": "The blocker's ask or decision id, when it has one."
+        }
+      }
+    },
+    "closure": {
+      "description": "A workstream's computed closure state: going, proving (an entry condition holds), asking (a fresh proof packet is with the operator).",
+      "enum": [
+        "going",
+        "proving",
+        "asking"
+      ]
+    },
+    "itemState": {
+      "description": "Lifecycle states and legal events for checklist items. This registry generates the Python state constants and transition checker plus the Lean state and event types and total projector.",
+      "enum": [
+        "open",
+        "claimed",
+        "submitted",
+        "done",
+        "blocked",
+        "dropped",
+        "split"
+      ]
+    },
+    "itemSize": {
+      "description": "An item's size and the weight it adds to a workstream's total.",
+      "enum": [
+        "S",
+        "M",
+        "L"
+      ]
+    },
+    "operatorEvent": {
+      "description": "What the operator's words can do, recorded verbatim in model/operator.jsonl by `model operator <kind>`; `needs` names the payload each kind must carry.",
+      "enum": [
+        "rate",
+        "veto",
+        "anchor",
+        "redirect",
+        "decide",
+        "prioritise"
+      ]
+    },
+    "interventionRule": {
+      "description": "Checklist intervention registry. This accepted contract is SUPERVISOR.md §3; map/08 §5.2 proposals are not part of this table yet.",
+      "enum": [
+        "G7",
+        "I4",
+        "G2",
+        "G3",
+        "I3",
+        "I2",
+        "G6",
+        "G1",
+        "G4",
+        "G9",
+        "G5",
+        "G8",
+        "I1",
+        "G10"
+      ]
+    },
+    "interventionAssessment": {
+      "description": "A complete finite vector of condition buckets replayed by model_verify.py.",
+      "type": "object",
+      "properties": {
+        "scopes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/interventionScope"
+          }
+        }
+      },
+      "required": [
+        "scopes"
+      ],
+      "additionalProperties": false
+    },
+    "interventionScope": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "item",
+            "effort"
+          ]
+        },
+        "buckets": {
+          "type": "object",
+          "properties": {
+            "hollow_phase": {
+              "type": "boolean",
+              "description": "every item in phase p is done or dropped and phase_gate[p] fails"
+            },
+            "failed_verification": {
+              "type": "boolean",
+              "description": "the item is claimed and its verification failed once"
+            },
+            "two_window_stall": {
+              "type": "boolean",
+              "description": "done_w is zero for two consecutive windows while claimed is positive"
+            },
+            "starved": {
+              "type": "boolean",
+              "description": "ready is zero, claimed is zero, and unfinished is positive"
+            },
+            "attempts_exhausted_or_second_failure": {
+              "type": "boolean",
+              "description": "attempts is at least three or a second verification failed"
+            },
+            "overage": {
+              "type": "boolean",
+              "description": "age_h is greater than four times budget_h"
+            },
+            "wrong_direction": {
+              "type": "boolean",
+              "description": "a debt metric that the current phase must reduce went up over two windows"
+            },
+            "growth_exceeded": {
+              "type": "boolean",
+              "description": "after phase zero, added_w is greater than max(discovery_floor, 0.5 times done_w) in both windows"
+            },
+            "churn_exceeded": {
+              "type": "boolean",
+              "description": "reopened_w divided by max(done_w, 1) is greater than 0.3"
+            },
+            "busywork": {
+              "type": "boolean",
+              "description": "every item done in the last two windows is size S while an L item has been ready for two windows"
+            },
+            "drift": {
+              "type": "boolean",
+              "description": "concentration is greater than 0.6 while a lower phase has ready items"
+            },
+            "idle": {
+              "type": "boolean",
+              "description": "workers_live is less than cap and ready is positive"
+            },
+            "nudge": {
+              "type": "boolean",
+              "description": "age_h is greater than twice budget_h with no progress note in the last budget"
+            },
+            "audit_due": {
+              "type": "boolean",
+              "description": "verified item count reaches a multiple of policy.audit_every not yet audited"
+            }
+          },
+          "required": [
+            "hollow_phase",
+            "failed_verification",
+            "two_window_stall",
+            "starved",
+            "attempts_exhausted_or_second_failure",
+            "overage",
+            "wrong_direction",
+            "growth_exceeded",
+            "churn_exceeded",
+            "busywork",
+            "drift",
+            "idle",
+            "nudge",
+            "audit_due"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "scope",
+        "buckets"
+      ],
+      "additionalProperties": false
+    },
+    "interventionCondition": {
+      "description": "The finite condition buckets in the intervention vector, each named by the registry predicate.",
+      "enum": [
+        "hollow_phase",
+        "failed_verification",
+        "two_window_stall",
+        "starved",
+        "attempts_exhausted_or_second_failure",
+        "overage",
+        "wrong_direction",
+        "growth_exceeded",
+        "churn_exceeded",
+        "busywork",
+        "drift",
+        "idle",
+        "nudge",
+        "audit_due"
+      ]
+    },
+    "closureStatus": {
+      "description": "Closure (SPEC §7, lane L7): computed state, Decided, entry, the newest proof packet, its ask and the operator's applied decide. Written only by model.py status.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "decided",
+        "entry",
+        "target",
+        "packet",
+        "ask",
+        "decision",
+        "share",
+        "refused"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "going",
+            "proving",
+            "asking",
+            null
+          ]
+        },
+        "decided": {
+          "enum": [
+            "proposed",
+            "open",
+            "paused",
+            "landed",
+            "handed-over",
+            "retired",
+            "declined"
+          ]
+        },
+        "entry": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "holds",
+            "why"
+          ],
+          "properties": {
+            "holds": {
+              "type": "boolean"
+            },
+            "why": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "target": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "packet": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "hash",
+            "built_at",
+            "complete",
+            "gates_pass",
+            "missing",
+            "fresh",
+            "path"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "hash": {
+              "type": "string"
+            },
+            "built_at": {
+              "type": "string"
+            },
+            "complete": {
+              "type": "boolean"
+            },
+            "gates_pass": {
+              "type": "boolean"
+            },
+            "missing": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "fresh": {
+              "type": "boolean"
+            },
+            "path": {
+              "type": "string"
+            }
+          }
+        },
+        "ask": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "decision": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "share": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "refused": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "decideChoice": {
+      "description": "Closure (lane L7): the operator's answer to a closure ask, recorded as a `decide` event. Only a decide on a fresh proof packet makes a Decided state terminal; `continue` with a new target returns the workstream to going.",
+      "enum": [
+        "land",
+        "continue",
+        "handover",
+        "abandon"
+      ]
+    },
+    "anchorSide": {
+      "description": "above: professional or market work a craft critic must score above every below-anchor; below: known-bad work, vetoed versions included.",
+      "enum": [
+        "above",
+        "below"
+      ]
+    },
+    "operatorLine": {
+      "description": "One line of operator.jsonl, appended only by `model operator <kind>`: the operator's verbatim words and what they do. Each kind's payload is named in research-rules.json (operator_event needs).",
+      "type": "object",
+      "required": [
+        "at",
+        "kind",
+        "quote",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/time"
+        },
+        "kind": {
+          "$ref": "#/$defs/operatorEvent"
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The operator's words, unedited."
+        },
+        "source": {
+          "type": "string",
+          "pattern": "^(chat|web-console|inbox|needs-you:[^\\s]+)$"
+        },
+        "by": {
+          "type": "string",
+          "description": "Who recorded the words."
+        },
+        "ws": {
+          "$ref": "#/$defs/id"
+        },
+        "workstreams": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "description": "redirect: the workstreams it redirects; none means the whole topic."
+        },
+        "version": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number"
+        },
+        "scale": {
+          "enum": [
+            "relative",
+            "absolute"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "anchor: its id (default op-<line>)."
+        },
+        "side": {
+          "$ref": "#/$defs/anchorSide"
+        },
+        "lane": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "url": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "stance": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ask": {
+          "type": "string",
+          "minLength": 1
+        },
+        "choice": {
+          "$ref": "#/$defs/decideChoice"
+        },
+        "target": {
+          "type": "object",
+          "description": "decide (continue): the new target, for example {\"tier\": 2} or new checks or a date."
+        },
+        "share": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "budget_h": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "packet_hash": {
+          "type": "string",
+          "minLength": 1,
+          "description": "decide: the proof packet's hash it answers"
+        },
+        "why": {
+          "type": "string",
+          "description": "decide: the operator's reason, when given apart from the quote"
+        }
+      }
+    }
+  }
+}

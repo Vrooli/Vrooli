@@ -1,0 +1,149 @@
+{
+  "variant": 1,
+  "role": "illustration",
+  "title": "The Small Weather Book",
+  "subject": "a single great cumulus cloud rising over a dark still lake, its base dissolving into soft vapour, one tiny rowing boat for scale",
+  "style_id": "bold-flat-editorial-illustration",
+  "style_name": "Bold Flat Editorial Illustration",
+  "summary": "Confident flat editorial illustration with clear shapes, purposeful colour and clean negative space for explainer spreads.",
+  "medium": "either",
+  "aesthetic_refs": [
+    "historic-movements#historic-movements-bauhaus-1919-1933",
+    "poster-looks-tested-recipes#editorial-brutalism",
+    "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+  ],
+  "form": {
+    "palette": {
+      "option": "cobalt-coral-butter",
+      "prompt": "cobalt blue, coral red and butter cream",
+      "source": "set"
+    },
+    "mood": {
+      "option": "curious-wonder",
+      "prompt": "curious wonder with a slight sense of scale and discovery",
+      "source": "set"
+    },
+    "surface": {
+      "option": "flat-paper",
+      "prompt": "clean flat colour with subtle paper grain",
+      "source": "set"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "set",
+    "mood": "set",
+    "surface": "set"
+  },
+  "prompt": "Bold flat editorial illustration for a page about a single great cumulus cloud rising over a dark still lake, its base dissolving into soft vapour, one tiny rowing boat for scale. Clear geometric shapes, limited purposeful palette, expressive simplification and confident flat colour with subtle paper grain, one strong focal idea and uncluttered negative space. cobalt blue, coral red and butter cream curious wonder with a slight sense of scale and discovery clean flat colour with subtle paper grain No typography, labels, arrows with words, letters, numbers or logos. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+  "negative": "photorealistic, clutter, many small elements, 3d render, gradient mesh, fake diagram labels, typography, letters, numbers, watermark, signature, border, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_illustration",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-illustration",
+      "--prompt",
+      "Bold flat editorial illustration for a page about a single great cumulus cloud rising over a dark still lake, its base dissolving into soft vapour, one tiny rowing boat for scale. Clear geometric shapes, limited purposeful palette, expressive simplification and confident flat colour with subtle paper grain, one strong focal idea and uncluttered negative space. cobalt blue, coral red and butter cream curious wonder with a slight sense of scale and discovery clean flat colour with subtle paper grain No typography, labels, arrows with words, letters, numbers or logos. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+      "--negative",
+      "photorealistic, clutter, many small elements, 3d render, gradient mesh, fake diagram labels, typography, letters, numbers, watermark, signature, border, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "--width",
+      "1184",
+      "--height",
+      "1536",
+      "--seed",
+      "1393733937",
+      "--width-in",
+      "8.5",
+      "--height-in",
+      "11",
+      "--wait",
+      "--out",
+      "out/bold-flat-editorial-illustration-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-illustration --prompt \"Bold flat editorial illustration for a page about a single great cumulus cloud rising over a dark still lake, its base dissolving into soft vapour, one tiny rowing boat for scale. Clear geometric shapes, limited purposeful palette, expressive simplification and confident flat colour with subtle paper grain, one strong focal idea and uncluttered negative space. cobalt blue, coral red and butter cream curious wonder with a slight sense of scale and discovery clean flat colour with subtle paper grain No typography, labels, arrows with words, letters, numbers or logos. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.\" --negative \"photorealistic, clutter, many small elements, 3d render, gradient mesh, fake diagram labels, typography, letters, numbers, watermark, signature, border, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 1184 --height 1536 --seed 1393733937 --width-in 8.5 --height-in 11 --wait --out out/bold-flat-editorial-illustration-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 1184,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 8.5,
+      "height": 11
+    },
+    "placement": "page",
+    "live_type": "typeset text in the book layout, never inside the illustration"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "8ccd28d7657df9078091f5cbb904e69ef8217038234ca9d1b81e042664db88f8",
+    "negative_sha256": "668e5c36ea9bc2a17bc9c77d85d84af40333f19f3ade7123625e5d4519550d27",
+    "seed": 1393733937,
+    "aesthetic_refs": [
+      "historic-movements#historic-movements-bauhaus-1919-1933",
+      "poster-looks-tested-recipes#editorial-brutalism",
+      "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "quiet-zone-clear",
+    "no-lettering-in-art",
+    "single-focal-point"
+  ],
+  "evidence": [
+    "book-interiors 08/accent-colour-rotation-per-article",
+    "design-intelligence L12 poster-looks-tested-recipes#editorial-brutalism"
+  ],
+  "defaults_why": "",
+  "kind": "illustration",
+  "group": "weather",
+  "job_name": "weather-hero-cloud",
+  "dest": "assets/illustrations/weather/hero-cloud.jpg",
+  "print_box_in": {
+    "width": 8.5,
+    "height": 11.0
+  },
+  "upscale_scale": 4,
+  "book_type": "illustrated-nonfiction",
+  "placement": "page",
+  "width_px": null,
+  "height_px": null
+}

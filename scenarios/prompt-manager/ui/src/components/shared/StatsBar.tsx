@@ -39,7 +39,7 @@ export function StatsBar({ compact = false }: StatsBarProps) {
       </div>
       {selectionCount > 0 && (
         <div className={cn(
-          'bg-amber-500/20 border border-amber-500/30 rounded-md text-xs text-amber-300',
+          'bg-app-warning/20 border border-app-warning/30 rounded-md text-xs text-app-warning',
           compact ? 'px-2 py-1 text-[11px]' : 'px-3 py-1.5',
         )}
         >

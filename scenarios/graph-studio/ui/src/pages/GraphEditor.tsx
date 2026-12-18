@@ -1,16 +1,16 @@
 import { useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, GraphSummary } from '../api/client'
-import LoadingSpinner from '../components/LoadingSpinner'
-import { Badge } from '../components/ui/badge.tsx'
-import { Button } from '../components/ui/button.tsx'
+import { Spinner } from "@vrooli/react-component-library/Spinner/1"
+import { Badge } from '@vrooli/react-component-library/Badge/1'
+import { Button } from '@vrooli/react-component-library/Button/2'
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from '../components/ui/card.tsx'
+} from '@vrooli/react-component-library/Card/1'
 import { Separator } from '../components/ui/separator.tsx'
 import {
   Save,
@@ -32,7 +32,10 @@ function GraphEditor() {
   })
 
   if (isLoading) {
-    return <LoadingSpinner message="Loading graph..." />
+    return <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+      <Spinner label="Loading graph..." className="[--icon-size-md:40px]" />
+      <p aria-hidden="true" className="max-w-sm text-sm font-medium text-muted-foreground">Loading graph...</p>
+    </div>
   }
 
   if (!graph) {
@@ -45,7 +48,7 @@ function GraphEditor() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Button variant="outline" size="sm" className="gap-2">
+          <Button variant="outline" size="sm" className="gap-2" shape="square">
             Back to graph library
           </Button>
         </CardContent>
@@ -65,19 +68,19 @@ function GraphEditor() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" className="gap-2">
+          <Button variant="ghost" className="gap-2" size="md" shape="square">
             <Save className="h-4 w-4" />
             Save draft
           </Button>
-          <Button variant="ghost" className="gap-2">
+          <Button variant="ghost" className="gap-2" size="md" shape="square">
             <Download className="h-4 w-4" />
             Export
           </Button>
-          <Button variant="ghost" className="gap-2">
+          <Button variant="ghost" className="gap-2" size="md" shape="square">
             <ShieldCheck className="h-4 w-4" />
             Validate
           </Button>
-          <Button className="gap-2">
+          <Button className="gap-2" variant="primary" size="md" shape="square">
             <PlayCircle className="h-4 w-4" />
             Convert
           </Button>
@@ -115,13 +118,13 @@ function GraphEditor() {
               <div className="flex flex-wrap gap-2">
                 {graph.tags?.length ? (
                   graph.tags.map((tag) => (
-                    <Badge key={tag} variant="secondary" className="capitalize">
+                    <Badge key={tag} tone="neutral" className="capitalize">
                       <Tag className="mr-1 h-3 w-3" />
                       {tag}
                     </Badge>
                   ))
                 ) : (
-                  <Badge variant="outline">No tags yet</Badge>
+                  <Badge tone="neutral">No tags yet</Badge>
                 )}
               </div>
             </div>

@@ -1,0 +1,16 @@
+syntax = "proto3";
+package vrooli.device_control.v1.shared;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/shared;shared_v1";
+
+// OperationOutcome separates command dispatch, fresh observation, explicit
+// postcondition verification, and causality in every Device Control route.
+message OperationOutcome {
+  string action = 1;
+  string dispatch_status = 2;
+  string observation_status = 3;
+  string observation_source = 4;
+  string observed_state = 5;
+  string postcondition_status = 6;
+  string causality_status = 7;
+}

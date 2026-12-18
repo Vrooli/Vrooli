@@ -1,0 +1,5 @@
+{
+  "rule": "animate-attention-utility",
+  "broken": { "input": { "measurement": { "violations": 1 }, "sourceText": "<span className=\"animate-pulse\" />" }, "expected": "warn" },
+  "clean": { "input": { "measurement": { "violations": 0 }, "sourceText": "<span className=\"opacity-100\" />" }, "expected": "pass" }
+}

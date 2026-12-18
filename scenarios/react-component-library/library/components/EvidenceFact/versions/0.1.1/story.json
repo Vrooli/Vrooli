@@ -1,0 +1,219 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "disclosure": {
+          "content": "research/topics/index.json updated 12 minutes ago",
+          "expandedLabel": "Hide evidence",
+          "label": "Why?"
+        },
+        "label": "Last research write",
+        "value": "12 minutes ago"
+      },
+      "composition": {
+        "specimen": {
+          "export": "InList",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A labelled value with a collapsed evidence disclosure.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Last research write"
+        },
+        {
+          "kind": "text",
+          "value": "12 minutes ago"
+        },
+        {
+          "kind": "role",
+          "name": "Why?",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-expanded",
+          "kind": "attribute",
+          "selector": "[data-rcl-evidence-fact-toggle]",
+          "value": "false"
+        }
+      ],
+      "host": {
+        "element": "dl",
+        "reason": "The fact renders a dt and dd pair, which are only valid inside a description list."
+      },
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Fact with collapsed evidence",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "disclosure": {
+          "content": "research/topics/index.json updated 12 minutes ago",
+          "expandedLabel": "Hide evidence",
+          "label": "Why?"
+        },
+        "label": "Last research write",
+        "value": "12 minutes ago"
+      },
+      "composition": {
+        "specimen": {
+          "export": "InList",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Opening the disclosure shows the evidence and relabels the toggle.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Hide evidence",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-expanded",
+          "kind": "attribute",
+          "selector": "[data-rcl-evidence-fact-toggle]",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "value": "research/topics/index.json updated 12 minutes ago"
+        }
+      ],
+      "host": {
+        "element": "dl",
+        "reason": "The fact renders a dt and dd pair, which are only valid inside a description list."
+      },
+      "id": "expanded",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Why?",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Evidence expanded",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "label": "Launch mode",
+        "value": "Unknown"
+      },
+      "composition": {
+        "specimen": {
+          "export": "InList",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Without a disclosure only the label and value show.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Launch mode"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-evidence-fact-toggle]",
+          "value": "0"
+        }
+      ],
+      "host": {
+        "element": "dl",
+        "reason": "The fact renders a dt and dd pair, which are only valid inside a description list."
+      },
+      "id": "no-disclosure",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Fact without evidence",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "label": "",
+        "value": ""
+      },
+      "description": "A blank fact keeps its structure.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-evidence-fact]",
+          "value": "1"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Blank label and value",
+      "reason": "A blank label and value leave two empty elements with no text or box to paint.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "disclosure": {
+          "content": "The source record at record-0123456789abcdef carries no timestamp.",
+          "expandedLabel": "Hide the evidence behind this value",
+          "label": "Why was this value not derived from the record?"
+        },
+        "label": "Last research write to the shared topic index record-0123456789abcdef",
+        "value": "Unknown because record-0123456789abcdef has no timestamp"
+      },
+      "composition": {
+        "specimen": {
+          "export": "InList",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Long text wraps inside the fact instead of spilling out.",
+      "expect": [
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-evidence-fact]"
+        }
+      ],
+      "host": {
+        "element": "dl",
+        "reason": "The fact renders a dt and dd pair, which are only valid inside a description list."
+      },
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label, value and evidence",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "EvidenceFact"
+}

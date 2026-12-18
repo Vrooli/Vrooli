@@ -1,0 +1,21 @@
+.recovery-heading, .recovery-history summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+.recovery-heading h2 { margin: 0; font-size: 1.125rem; }
+.recovery-history { font-size: var(--font-size-sm); overflow-wrap: anywhere; }
+.recovery-history details { border-top: 1px solid var(--color-border); }
+.recovery-history summary { min-height: var(--tap-target-min); padding-block: var(--space-xs); cursor: pointer; }
+.recovery-history summary strong::before { content: '›'; display: inline-block; margin-right: var(--space-xs); color: var(--color-primary); }
+.recovery-history details[open] summary strong::before { transform: rotate(90deg); }
+.recovery-history time { font-variant-numeric: tabular-nums; }
+.recovery-history dl { display: grid; grid-template-columns: auto 1fr; gap: var(--space-xs) var(--space-sm); }
+.recovery-history dt, .recovery-history summary span { color: var(--color-text-secondary); }
+.recovery-history dd { margin: 0; }
+@media (max-width: 28rem) {
+  .recovery-history dl { grid-template-columns: 1fr; gap: .2rem; }
+  .recovery-history dd { margin-bottom: var(--space-xs); }
+}

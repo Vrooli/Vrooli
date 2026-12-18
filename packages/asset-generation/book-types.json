@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "owner": "packages/asset-generation/book-types.json",
+  "note": "Style book_types are validated against the canonical template ids in packages/book-interiors/templates. A family groups templates that share art direction, so a style can target the family without hiding the concrete template ids from compose.",
+  "families": {
+    "workbook": ["activity-workbook", "exercise-workbook", "interactive-lesson"],
+    "illustrated": ["picture-book", "board-book", "early-reader", "chapter-book", "illustrated-nonfiction"],
+    "sequential-art": ["comic-graphic-novel", "manga", "webtoon"],
+    "text-led": ["novel", "chapter-book", "illustrated-nonfiction"]
+  }
+}

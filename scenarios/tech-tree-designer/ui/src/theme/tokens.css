@@ -1,0 +1,52 @@
+/*
+ * Semantic light/dark theme tokens.
+ *
+ * These are the variables that change between light and dark mode. Primitive
+ * design-kit tokens (raw palette, type ramp, spacing scale) live in
+ * `design-tokens.css`, which is generated per-scenario by
+ * `vrooli scenario generate` from the selected design kit. This file
+ * intentionally references those primitives by name and only re-binds them
+ * under a `[data-theme="dark"]` selector — so swapping design kits never
+ * requires touching this file, and dark mode never requires touching the
+ * design kit.
+ *
+ * `ThemeProvider` toggles `data-theme` on `<html>` between `"light"` and
+ * `"dark"` (or removes it for `system`, which falls back to the
+ * `prefers-color-scheme` media query below). The `:root` block holds the
+ * light defaults so an unscripted page still renders with sensible colors.
+ */
+
+:root {
+  --color-background: #ffffff;
+  --color-surface-raised: #f7f7f8;
+  --color-surface-muted: #eef0f3;
+  --color-foreground: #0f172a;
+  --color-muted-foreground: #525866;
+  --color-border: #e2e5ea;
+  --color-primary: #4f46e5;
+  --color-primary-foreground: #ffffff;
+}
+
+[data-theme="dark"] {
+  --color-background: #0b1020;
+  --color-surface-raised: #131a2e;
+  --color-surface-muted: #1b2240;
+  --color-foreground: #e6e8ef;
+  --color-muted-foreground: #9aa3b8;
+  --color-border: #2a3357;
+  --color-primary: #818cf8;
+  --color-primary-foreground: #0b1020;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --color-background: #0b1020;
+    --color-surface-raised: #131a2e;
+    --color-surface-muted: #1b2240;
+    --color-foreground: #e6e8ef;
+    --color-muted-foreground: #9aa3b8;
+    --color-border: #2a3357;
+    --color-primary: #818cf8;
+    --color-primary-foreground: #0b1020;
+  }
+}

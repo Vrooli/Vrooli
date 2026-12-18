@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Wand2, Check } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "../ui/button-adapter";
 import { cn } from "../../lib/utils";
 import type { ValidationIssue } from "../../lib/api";
 import type { DeploymentManifest } from "../../types/deployment";
@@ -89,14 +89,14 @@ export function AutoFixPanel({
   return (
     <div
       className={cn(
-        "rounded-lg border border-blue-500/30 bg-blue-500/5 p-4",
+        "rounded-lg border border-[color:var(--color-primary-blue-500)]/30 bg-[color:var(--color-primary-blue-500)]/5 p-4",
         className
       )}
     >
       <div className="flex items-center justify-between gap-4 mb-3">
         <div className="flex items-center gap-2">
-          <Wand2 className="h-4 w-4 text-blue-400" />
-          <span className="text-sm font-medium text-blue-300">
+          <Wand2 className="h-4 w-4 text-[color:var(--color-primary-blue-400)]" />
+          <span className="text-sm font-medium text-[color:var(--color-primary-blue-300)]">
             {fixableIssues.length} issue{fixableIssues.length !== 1 ? "s" : ""} can be auto-fixed
           </span>
         </div>
@@ -104,7 +104,7 @@ export function AutoFixPanel({
           variant="outline"
           size="sm"
           onClick={onApplyAll}
-          className="border-blue-500/50 text-blue-300 hover:bg-blue-500/10"
+          className="border-[color:var(--color-primary-blue-500)]/50 text-[color:var(--color-primary-blue-300)] hover:bg-[color:var(--color-primary-blue-500)]/10"
         >
           <Check className="h-3.5 w-3.5 mr-1.5" />
           Apply All Fixes
@@ -116,16 +116,16 @@ export function AutoFixPanel({
         {fixableIssues.map((issue, index) => (
           <div
             key={`${issue.path}-${index}`}
-            className="flex items-start gap-3 text-sm p-2 rounded bg-slate-900/50"
+            className="flex items-start gap-3 text-sm p-2 rounded bg-[color:var(--color-neutral-slate-900)]/50"
           >
             <div className="flex-1 min-w-0">
-              <code className="text-xs text-slate-400 font-mono">{issue.path}</code>
+              <code className="text-xs text-[color:var(--color-neutral-slate-400)] font-mono">{issue.path}</code>
               <div className="mt-1 flex items-center gap-2 text-xs">
-                <span className="text-slate-500">
+                <span className="text-[color:var(--color-neutral-slate-500)]">
                   {formatValue(issue.currentValue)}
                 </span>
-                <span className="text-slate-600">→</span>
-                <span className="text-blue-300 font-medium">
+                <span className="text-[color:var(--color-neutral-slate-600)]">→</span>
+                <span className="text-[color:var(--color-primary-blue-300)] font-medium">
                   {formatValue(issue.fixedValue)}
                 </span>
               </div>

@@ -1,0 +1,184 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "A Place Out of the Rain",
+  "subject": "A small girl named Bea with a short dark bob and a mustard-yellow raincoat stands at a warm window with a pale moth on the glass, soft layered cut-paper shapes, cream paper texture, deep teal night garden, burnt orange accents, quiet open area at top for a title; no text or letters.",
+  "style_id": "paper-cut-childrens-cover",
+  "style_name": "Paper-Cut Children's Cover",
+  "summary": "Friendly uncluttered picture-book cover with one charming character and soft handmade shapes.",
+  "medium": "either",
+  "aesthetic_refs": [
+    "mood-print-looks#mood-print-looks-cottagecore-named-2018-surged-2020",
+    "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+    "surfaces-materials-finishes#surfaces-materials-finishes-grass-cloud-sky"
+  ],
+  "form": {
+    "palette": {
+      "option": "meadow-warm",
+      "prompt": "meadow green, butter yellow, soft coral and cream",
+      "source": "random"
+    },
+    "composition": {
+      "option": "small-world",
+      "prompt": "a tiny simple world scene with one clear hero and big quiet sky",
+      "source": "random"
+    },
+    "surface": {
+      "option": "felt-paper",
+      "prompt": "felt-like soft paper shapes with gentle shadows",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "composition": "random",
+    "surface": "random"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of A small girl named Bea with a short dark bob and a mustard-yellow raincoat stands at a warm window with a pale moth on the glass, soft layered cut-paper shapes, cream paper texture, deep teal night garden, burnt orange accents, quiet open area at top for a calm area; no text or letters.. One clear charming character or object with a simple expressive silhouette, soft handmade cut-paper/gouache shapes, rounded friendly forms, warm harmonious palette, ample breathing room and a calm simple wash/sky area for a calm open area. meadow green, butter yellow, soft coral and cream a tiny simple world scene with one clear hero and big quiet sky felt-like soft paper shapes with gentle shadows No lettering, text or decorative badge; keep the composition simple enough for a 4-year-old to recognise at a glance. Favour one big lovable subject and very few supporting elements; calm area must be plain and quiet, not detailed foliage or texture. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "busy scene, many small characters, scary detail, hyperrealistic texture, plastic 3d, saturated primary rainbow, cluttered border, typography, letters, numbers, logo, watermark, signature, words, letters, title text, author name, typography",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "produces": [
+      "raster image",
+      "cover art",
+      "interior illustration"
+    ],
+    "owner": "scenarios/image-tools",
+    "default_priority": 10,
+    "agent_min_tier": "any",
+    "default_when": "Use for painterly, photographic, gouache, collage, textured or character illustrations when image-tools is running and a text_to_image model is installed. The default AI path for lower-powered agents.",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "requires": {
+      "scenario": "image-tools",
+      "verify_command": "image-tools models select text_to_image --json",
+      "ops": [
+        "text_to_image"
+      ],
+      "models": "selected_or_installed_best_fit"
+    },
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector",
+    "fallback_when": "image-tools unavailable, no model installed, or the style is geometric/typographic/diagrammatic and code can render it deterministically",
+    "provenance": [
+      "prompt",
+      "negative_prompt",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "recipe_id",
+      "output_sha256"
+    ],
+    "quality_gates": [
+      "thumbnail/phone legibility for covers",
+      "no lettering in generated art",
+      "300 dpi placed-size print_prep",
+      "quiet-zone contrast on final art"
+    ],
+    "invocation": {
+      "cover_command": "image-tools ai book-art-cover --prompt {prompt} --negative {negative} --width {width_px} --height {height_px} --seed {seed} --width-in {width_in} --height-in {height_in} --wait --out {out}",
+      "illustration_command": "image-tools ai book-art-illustration --prompt {prompt} --negative {negative} --width {width_px} --height {height_px} --seed {seed} --width-in {width_in} --height-in {height_in} --wait --out {out}",
+      "max_reference_edge_px": 1536
+    }
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_cover",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-cover",
+      "--prompt",
+      "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of A small girl named Bea with a short dark bob and a mustard-yellow raincoat stands at a warm window with a pale moth on the glass, soft layered cut-paper shapes, cream paper texture, deep teal night garden, burnt orange accents, quiet open area at top for a calm area; no text or letters.. One clear charming character or object with a simple expressive silhouette, soft handmade cut-paper/gouache shapes, rounded friendly forms, warm harmonious palette, ample breathing room and a calm simple wash/sky area for a calm open area. meadow green, butter yellow, soft coral and cream a tiny simple world scene with one clear hero and big quiet sky felt-like soft paper shapes with gentle shadows No lettering, text or decorative badge; keep the composition simple enough for a 4-year-old to recognise at a glance. Favour one big lovable subject and very few supporting elements; calm area must be plain and quiet, not detailed foliage or texture. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+      "--negative",
+      "busy scene, many small characters, scary detail, hyperrealistic texture, plastic 3d, saturated primary rainbow, cluttered border, typography, letters, numbers, logo, watermark, signature, words, letters, title text, author name, typography",
+      "--width",
+      "1536",
+      "--height",
+      "1536",
+      "--seed",
+      "703",
+      "--width-in",
+      "8.5",
+      "--height-in",
+      "8.5",
+      "--wait",
+      "--out",
+      "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v3-paper-cut-childrens-cover.png"
+    ],
+    "model_selection": "auto (resolved to flux-2-klein-4b on local-gpu; recipe fc6ec7d7-d123-453a-bd68-1321b8daa350)"
+  },
+  "output": {
+    "width_px": 2550,
+    "height_px": 2550,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 8.5,
+      "height": 8.5
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "353f3368c8c33092722e52412fb8f1890f800053b71519aaa513d9e7c636c636",
+    "negative_sha256": "f9a69a380892387c7c6385c0dfd274b43862a9d4818ea22b39aad5cbf34e02c2",
+    "seed": 703,
+    "aesthetic_refs": [
+      "mood-print-looks#mood-print-looks-cottagecore-named-2018-surged-2020",
+      "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+      "surfaces-materials-finishes#surfaces-materials-finishes-grass-cloud-sky"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ],
+    "recipe_id": "fc6ec7d7-d123-453a-bd68-1321b8daa350",
+    "model": "flux-2-klein-4b",
+    "output_sha256": "7cf7d9bb9c2d96ee114458a5ab77b5af38093ecc91984074c8280a6c3101b939"
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "single-focal-point",
+    "no-lettering-in-art",
+    "age-appropriate-simplicity"
+  ],
+  "evidence": [
+    "book-interiors 01/twelve-spread-recipe",
+    "book-interiors 02/words-per-spread-age-2-5",
+    "design-intelligence L14 cover title legibility"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately.",
+  "seed": 703,
+  "model": "flux-2-klein-4b",
+  "route_id": "image-tools-ai",
+  "art_sha256": "7cf7d9bb9c2d96ee114458a5ab77b5af38093ecc91984074c8280a6c3101b939",
+  "recipe_id": "fc6ec7d7-d123-453a-bd68-1321b8daa350"
+}

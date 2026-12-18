@@ -1,0 +1,28 @@
+@page { size: {{trim_width}}in {{trim_height}}in; margin: 0; }
+* { box-sizing: border-box; }
+html { color: #17212b; font-family: {{font_family}}, serif; }
+body { margin: 0; font-size: {{body_pt}}pt; line-height: {{leading}}; color: var(--book-ink); }
+.page { break-after: page; page-break-inside: avoid; break-inside: avoid-page; }
+.page:last-child { break-after: auto; }
+.title-page, .contents, .back_matter { width: {{trim_width}}in; height: {{trim_height}}in; padding: .72in; }
+.title-page { display: flex; flex-direction: column; justify-content: center; }
+h1 { font-size: {{heading_pt}}pt; line-height: 1.12; margin: 0 0 .25in; }
+h2 { font-size: 15pt; margin: .2in 0 .12in; }
+.eyebrow { font: bold 9pt Arial, sans-serif; letter-spacing: .1em; color: {{accent}}; }
+.subtitle, .promise { font-style: italic; }
+.contents ol { columns: 2; column-gap: .35in; padding-left: .3in; }
+.contents li { margin: .08in 0; break-inside: avoid; }
+.chapter { width: {{trim_width}}in; height: {{trim_height}}in; break-before: auto; break-inside: auto; page-break-inside: auto; padding: 0; }
+.page section, .page figure { page-break-inside: avoid; break-inside: avoid-page; }
+.chapter > .eyebrow, .chapter > h2 { display: none; }
+.book-figure { width: {{trim_width}}in; height: {{trim_height}}in; margin: 0; break-inside: avoid; }
+.book-figure.figure-bleed { width: {{trim_width}}in !important; height: {{trim_height}}in; max-width: none; margin: 0; }
+.book-figure img { display: block; width: 100%; height: 100%; max-height: none; object-fit: cover; margin: 0; }
+.chapter p[data-source-id] { box-sizing: border-box; max-width: none; margin: 0; }
+.back_matter { break-before: page; }
+@media print { .contents { display: none; } }
+@media screen {
+  body { background: #edf1f4; }
+  .page { width: min({{trim_width}}in, calc(100% - 32px)); min-height: {{trim_height}}in; margin: .25in auto; padding: clamp(18px, 5vw, .72in); background: var(--book-paper); box-shadow: 0 2px 12px #8b9aa5; }
+  .chapter { height: auto; min-height: {{trim_height}}in; }
+}

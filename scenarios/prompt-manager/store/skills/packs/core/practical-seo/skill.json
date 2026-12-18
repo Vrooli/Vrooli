@@ -1,0 +1,25 @@
+{
+  "createdAt": "2026-12-08T17:12:00Z",
+  "description": "Audit and improve organic search for a website, product launch or service page using crawl evidence, demand research, conversion checks and a dated rollout.",
+  "entry": "SKILL.md",
+  "id": "practical-seo",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "practical-seo",
+  "origin": {
+    "kind": "authored"
+  },
+  "revision": 2,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "seo",
+    "search",
+    "marketing",
+    "websites"
+  ],
+  "updatedAt": "2026-12-08T20:04:25Z"
+}

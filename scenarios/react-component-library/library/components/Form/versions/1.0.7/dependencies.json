@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "libraryId": "react-component-library:Form",
+  "version": "1.0.7",
+  "resolvedAt": "2026-11-27T06:11:20Z",
+  "dependencies": [
+    {
+      "libraryId": "react-component-library:Button",
+      "major": 2,
+      "observed": "2.2.16",
+      "rank": 4
+    },
+    {
+      "libraryId": "react-component-library:ClassMerge",
+      "major": 1,
+      "observed": "1.0.6",
+      "rank": 1
+    },
+    {
+      "libraryId": "react-component-library:FormField",
+      "major": 1,
+      "observed": "1.0.6",
+      "rank": 4
+    },
+    {
+      "libraryId": "react-component-library:FormStore",
+      "major": 1,
+      "observed": "1.0.2",
+      "rank": 2
+    },
+    {
+      "libraryId": "react-component-library:Input",
+      "major": 1,
+      "observed": "1.3.7",
+      "rank": 4
+    },
+    {
+      "libraryId": "react-component-library:StyleSheet",
+      "major": 1,
+      "observed": "1.0.2",
+      "rank": 1
+    }
+  ]
+}

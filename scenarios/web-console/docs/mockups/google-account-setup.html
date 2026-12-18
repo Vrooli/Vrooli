@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Integrations · connect Google</title>
+  <style>
+    :root { color-scheme: dark; font: 15px/1.5 system-ui, sans-serif; background: #101419; color: #edf2f4; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; }
+    .frame { width: min(100%, 980px); margin: 0 auto 28px; padding: 20px; border: 1px solid #343d44; border-radius: 16px; background: #171d22; }
+    .phone { width: min(100%, 390px); }
+    .muted { color: #aab5bb; }
+    h1 { margin: 0 0 4px; font-size: 1.5rem; }
+    h2 { margin: 0; font-size: 1.05rem; }
+    .top, .row, .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .section { margin-top: 20px; padding-top: 18px; border-top: 1px solid #343d44; }
+    .account, .step { margin-top: 12px; padding: 16px; border: 1px solid #343d44; border-radius: 12px; background: #1d252b; }
+    .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .step { margin: 0; }
+    .step b { display: block; margin-bottom: 5px; }
+    .pill { display: inline-block; padding: 2px 9px; border: 1px solid #467c6d; border-radius: 999px; color: #a9e5ce; font-size: .8rem; }
+    button, .button { min-height: 44px; border: 0; border-radius: 8px; padding: 9px 14px; background: #66d5b0; color: #0b1a16; font: inherit; font-weight: 650; text-decoration: none; }
+    .secondary { border: 1px solid #59666e; background: transparent; color: #edf2f4; }
+    label { display: block; margin-top: 12px; font-size: .88rem; }
+    input, select { display: block; width: 100%; min-height: 44px; margin-top: 4px; border: 1px solid #59666e; border-radius: 7px; padding: 8px 10px; background: #11171b; color: inherit; font: inherit; }
+    .note { margin: 12px 0 0; padding: 12px; border-left: 3px solid #66d5b0; background: #202a2f; overflow-wrap: anywhere; }
+    .check { display: flex; align-items: start; gap: 9px; }
+    .check input { width: 18px; min-height: 18px; margin: 3px 0 0; }
+    @media (max-width: 600px) {
+      body { padding: 12px; }
+      .frame { padding: 14px; border-radius: 12px; }
+      .steps { grid-template-columns: 1fr; }
+      .top { align-items: start; }
+      .actions { align-items: stretch; flex-direction: column; }
+      .actions > * { width: 100%; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="frame" aria-label="Desktop connection flow">
+      <div class="top"><div><h1>Integrations</h1><div class="muted">Connect accounts and see where each connection is used.</div></div><button type="button">Connect Google account</button></div>
+      <section class="section" aria-labelledby="accounts"><h2 id="accounts">Accounts</h2>
+        <article class="account row"><div><strong>team@example.com</strong><div class="muted">Google · Gmail read access · Not yet used by an app</div></div><span class="pill">Connected</span></article>
+      </section>
+      <section class="section" aria-labelledby="setup"><div class="row"><div><h2 id="setup">Connect a Google account</h2><div class="muted">Three steps. Read access is selected by default.</div></div><button class="secondary" type="button">Close</button></div>
+        <div class="steps" style="margin-top:14px">
+          <article class="step"><b>1 · Google client</b><p class="muted">Choose a saved profile or add your Google OAuth client details. Keep the client secret in the credential store.</p><label>Profile name<input value="work" aria-label="Profile name"></label><label>Client ID<input value="••••••••.apps.googleusercontent.com" aria-label="Client ID"></label></article>
+          <article class="step"><b>2 · Consent</b><p class="muted">Google will show the permissions for this account before anything is connected.</p><label class="check"><input type="checkbox"><span>Also request permission to send Gmail messages</span></label><label class="check"><input type="checkbox"><span>Also request permission to organize mail</span></label><button type="button" style="margin-top:12px">Continue to Google</button></article>
+          <article class="step"><b>3 · Choose the account</b><p class="muted">Authorization is staged until you choose which Google account to connect.</p><div class="row"><span>team@example.com</span><button class="secondary" type="button">Connect account</button></div></article>
+          <article class="step"><b>After connecting</b><p class="muted">The account appears above. Mailbox sync and sending still need their own setup and permission.</p></article>
+        </div>
+      </section>
+    </section>
+    <section class="frame phone" aria-label="Phone connection flow">
+      <div><h1>Integrations</h1><div class="muted">Connected accounts and app access.</div></div>
+      <button type="button" style="width:100%;margin-top:14px">Connect Google account</button>
+      <section class="section"><h2>Accounts</h2><article class="account"><strong>team@example.com</strong><div class="muted">Gmail read access</div><div style="margin-top:8px"><span class="pill">Connected</span></div></article></section>
+      <section class="section"><h2>Google setup · Step 2 of 3</h2><p class="muted">Review the access request, then continue to Google. Nothing is connected until you choose an account afterward.</p>
+        <label class="check"><input type="checkbox"><span>Also request permission to send Gmail messages</span></label>
+        <label class="check"><input type="checkbox"><span>Also request permission to organize mail</span></label>
+        <div class="actions" style="margin-top:16px"><button type="button">Continue to Google</button><button class="secondary" type="button">Back</button></div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

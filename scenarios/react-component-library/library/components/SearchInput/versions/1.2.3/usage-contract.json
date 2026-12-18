@@ -1,0 +1,13 @@
+{
+  "items": {
+    "labelField": "label",
+    "maximumCount": 8,
+    "maximumLabelCharacters": 60,
+    "primaryAction": "not-applicable",
+    "property": "suggestions",
+    "stableIdField": "value",
+    "typicalCount": 5
+  },
+  "componentId": "react-component-library:SearchInput",
+  "version": "1.2.3"
+}

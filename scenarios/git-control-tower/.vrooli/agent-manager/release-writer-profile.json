@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "agent-profile/v1",
+  "name": "git-control-tower-release-writer",
+  "profileKey": "git-control-tower/release-writer",
+  "description": "Group areas and write release notes from bounded, cited summaries. Text only: no tools, no network, no repository access, no API scopes.",
+  "roleRef": "code.smart",
+  "roleReason": "Groups area summaries into release themes and writes the public release notes, where every sentence must cite supplied evidence; the public text warrants the stronger writing model.",
+  "maxTurns": 2,
+  "timeout": "240s",
+  "allowedTools": [],
+  "deniedTools": [
+    "read",
+    "glob",
+    "grep",
+    "write",
+    "edit",
+    "shell",
+    "web_search",
+    "web_fetch"
+  ],
+  "toolRestrictionPolicy": "enforced",
+  "skipPermissionPrompt": false,
+  "networkAccess": "NETWORK_ACCESS_NONE",
+  "sandboxConfig": {
+    "mode": "SANDBOX_MODE_PROTECTED",
+    "writePolicy": {
+      "paths": []
+    },
+    "networkMode": "NETWORK_ACCESS_NONE",
+    "manualReview": false,
+    "autoApply": false,
+    "applyOnFailure": false
+  },
+  "createdBy": "git-control-tower",
+  "declaredScopes": [],
+  "effort": "medium"
+}

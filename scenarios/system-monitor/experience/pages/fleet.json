@@ -1,0 +1,55 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "fleet",
+    "title": "Your fleet",
+    "routes": [
+      "/fleet"
+    ],
+    "purpose": "Compare the local machine and linked machines with their individual access states and freshness.",
+    "prd_refs": [
+      "OT-P0-007"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Unavailable machines retain their identity. Unknown usage and prices stay unknown."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "The operator opens this route on the local machine."
+    }
+  ],
+  "elements": [
+    {
+      "id": "page-heading",
+      "role": "heading",
+      "name": "Your fleet"
+    }
+  ],
+  "claims": [
+    {
+      "id": "route-identity",
+      "type": "element-present",
+      "statement": "The Your fleet heading identifies the destination.",
+      "tier": "machine",
+      "elements": [
+        "page-heading"
+      ],
+      "states": [
+        "default"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "page-heading": {
+        "selector": "main h1"
+      }
+    }
+  }
+}

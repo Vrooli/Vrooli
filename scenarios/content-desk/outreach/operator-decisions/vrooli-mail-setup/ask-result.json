@@ -1,0 +1,19 @@
+{
+  "schema": "vrooli.outreach.operator-decision-ask/v1",
+  "ask_id": "f142cf57-3ff7-4ba7-993e-ab71c6663870",
+  "subject_key": "outreach-mail-setup",
+  "decision_family": "outreach-mail-setup",
+  "kind": "decision",
+  "state": "pending",
+  "options": [
+    "complete",
+    "hold"
+  ],
+  "recommended": "complete",
+  "explainer": "scenarios/content-desk/outreach/operator-decisions/vrooli-mail-setup/decision.html",
+  "packet": "scenarios/content-desk/outreach/operator-decisions/vrooli-mail-setup/BRIEF.md",
+  "submitted_at": "2026-12-16T04:20:50Z",
+  "note": "Submitted through Notification Hub. No answer received yet; no draft, approval, delivery, send or private setup mutation occurred.",
+  "updated_at": "2026-12-16T04:22:57Z",
+  "explainer_privacy_update": "Explainer revised to reference the private identity labels rather than printing the operator's Gmail addresses."
+}

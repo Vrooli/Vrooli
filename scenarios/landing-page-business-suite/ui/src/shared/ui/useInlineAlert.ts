@@ -15,7 +15,7 @@ interface InlineAlertPropsBase {
 
 /**
  * Hook for managing inline alert state with auto-dismiss and retry support.
- * Use this to replace `alert()` patterns with proper error handling.
+ * Use this for inline feedback instead of a native browser message.
  *
  * @example
  * const { alert, showError, clearAlert } = useInlineAlert();

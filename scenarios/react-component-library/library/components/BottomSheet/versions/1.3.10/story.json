@@ -1,0 +1,218 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "A sheet holds a bounded task without leaving the surface underneath it.",
+        "closeLabel": "Close sheet",
+        "contentPadding": "none",
+        "open": true,
+        "title": "Share"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Share",
+          "role": "dialog"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid='overlays.bottom-sheet.grabber']"
+        },
+        {
+          "kind": "text",
+          "value": "A sheet holds a bounded task without leaving the surface underneath it."
+        },
+        {
+          "attribute": "data-content-padding",
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-sheet]",
+          "value": "none"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Grabber, header and content",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "A sheet holds a bounded task without leaving the surface underneath it.",
+        "closeLabel": "Close sheet",
+        "open": true,
+        "showCloseButton": true,
+        "title": "Share"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Close sheet",
+          "role": "button"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid='overlays.bottom-sheet.close']"
+        }
+      ],
+      "id": "with-close-button",
+      "name": "Close button beside the header",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "A sheet holds a bounded task without leaving the surface underneath it.",
+        "closeLabel": "Close sheet",
+        "contentPadding": "comfortable",
+        "open": true,
+        "title": "Share"
+      },
+      "axis": "contentPadding",
+      "covers": {
+        "contentPadding": [
+          "comfortable"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-content-padding",
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-sheet]",
+          "value": "comfortable"
+        }
+      ],
+      "id": "content-padding-comfortable",
+      "name": "Comfortable content padding",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "A sheet holds a bounded task without leaving the surface underneath it.",
+        "closeLabel": "Close sheet",
+        "open": true,
+        "subheader": "People and links this sheet can be shared with",
+        "title": "Share"
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-testid='overlays.bottom-sheet.subheader']"
+        },
+        {
+          "kind": "text",
+          "value": "People and links this sheet can be shared with"
+        }
+      ],
+      "id": "with-subheader",
+      "name": "Full-bleed subheader above the content",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "A sheet holds a bounded task without leaving the surface underneath it.",
+        "closeLabel": "Close sheet",
+        "footer": "Sharing starts when you send",
+        "open": true,
+        "title": "Share"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Sharing starts when you send"
+        },
+        {
+          "attribute": "data-has-footer",
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-sheet]",
+          "value": ""
+        }
+      ],
+      "id": "with-footer",
+      "name": "Footer holds the committing action",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "avoidKeyboard": true,
+        "children": "A sheet holds a bounded task without leaving the surface underneath it.",
+        "closeLabel": "Close sheet",
+        "open": true,
+        "title": "Share"
+      },
+      "expect": [
+        {
+          "attribute": "data-avoid-keyboard",
+          "kind": "attribute",
+          "selector": "[data-rcl-bottom-sheet]",
+          "value": "true"
+        }
+      ],
+      "id": "avoid-keyboard",
+      "name": "Lifts above the software keyboard",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "",
+        "closeLabel": "Close sheet",
+        "open": true,
+        "title": "Share"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Share",
+          "role": "dialog"
+        },
+        {
+          "kind": "count",
+          "selector": ".rcl-bottom-sheet__content:empty",
+          "value": "1"
+        }
+      ],
+      "id": "empty",
+      "name": "Sheet without content",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "A sheet holds a bounded task without leaving the surface underneath it. A sheet holds a bounded task without leaving the surface underneath it. A sheet holds a bounded task without leaving the surface underneath it. A sheet holds a bounded task without leaving the surface underneath it. A sheet holds a bounded task without leaving the surface underneath it. A sheet holds a bounded task without leaving the surface underneath it. A sheet holds a bounded task without leaving the surface underneath it. A sheet holds a bounded task without leaving the surface underneath it. A sheet holds a bounded task without leaving the surface underneath it. A sheet holds a bounded task without leaving the surface underneath it. A sheet holds a bounded task without leaving the surface underneath it. A sheet holds a bounded task without leaving the surface underneath it. A sheet holds a bounded task without leaving the surface underneath it. A sheet holds a bounded task without leaving the surface underneath it.",
+        "closeLabel": "Close sheet",
+        "open": true,
+        "title": "Share the quarterly adoption report with every reviewer on the platform team release-2026-11-26-rollout-summary-0123456789abcdef0123456789abcdef"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Share the quarterly adoption report with every reviewer on the platform team release-2026-11-26-rollout-summary-0123456789abcdef0123456789abcdef"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='overlays.bottom-sheet']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long title and content stay inside the panel",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "BottomSheet"
+}

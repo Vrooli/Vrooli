@@ -1,0 +1,26 @@
+{
+  "description": "Route browser and device operations through their owning scenarios with run-bound authority and independently verified outcomes",
+  "module_id": "MOD-P1-021",
+  "prd_ref": "OT-P1-010",
+  "priority": "P1",
+  "requirements": [
+    {
+      "id": "REQ-P1-010",
+      "title": "Run-bound browser and device authority",
+      "status": "planned",
+      "prd_ref": "OT-P1-010",
+      "category": "surface_authority",
+      "description": "When an Agent Manager run invokes a BAS or Device Control operation, Agent Manager should preserve the owner-issued grant and exact session or device identity, revalidate expiry and revocation before each effect, and retain the owner's evidence. If authority is missing, stale, or outside its target scope, then Agent Manager should refuse the operation. Agent Manager should report success only when the owner supplies evidence for the run's independent typed postcondition.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "docs/architecture/agentic-browser-device-control.md",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Review the owner-boundary and acceptance contract. This design review does not establish runtime authorization, revocation, or postcondition behavior. Add runtime validations when the governed integration is implemented."
+        }
+      ]
+    }
+  ],
+  "title": "Governed Browser and Device Runs"
+}

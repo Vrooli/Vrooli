@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Linux Studio host adapter. Vinegar owns Roblox and Wine updates.
+set -euo pipefail
+app=org.vinegarhq.Vinegar
+
+usage() {
+    printf '%s\n' 'Usage: studio status|install|update|launch|manage'
+}
+
+case "${1:-}" in
+    status)
+        if command -v vinegar >/dev/null; then
+            printf '%s\n' 'Vinegar native launcher available.'
+        elif command -v flatpak >/dev/null && flatpak info "$app" >/dev/null 2>&1; then
+            printf '%s\n' 'Vinegar Flatpak launcher available.'
+        else
+            printf '%s\n' 'Vinegar is unavailable. Install Flatpak or native Vinegar.' >&2
+            exit 1
+        fi
+        if [[ -n "${DISPLAY:-}" ]] && command -v xdpyinfo >/dev/null && xdpyinfo >/dev/null 2>&1; then
+            printf 'X11 display %s is accessible.\n' "$DISPLAY"
+        else
+            printf '%s\n' 'X11 display is inaccessible from this session.' >&2
+            exit 1
+        fi
+        ;;
+    install)
+        flatpak --user remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+        exec flatpak --user install --noninteractive flathub "$app"
+        ;;
+    update)
+        exec flatpak --user update --noninteractive "$app"
+        ;;
+    launch|manage)
+        args=()
+        if [[ "$1" == manage ]]; then args=(manage); fi
+        if command -v vinegar >/dev/null; then
+            exec vinegar "${args[@]}"
+        fi
+        exec flatpak run "$app" "${args[@]}"
+        ;;
+    -h|--help)
+        usage
+        ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac

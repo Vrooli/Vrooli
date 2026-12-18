@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Button } from "./ui/button";
-import { useIsMobile } from "../hooks";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 
 export interface HistoryScopeOption {
   id: string;
@@ -35,7 +35,6 @@ export function HistoryFiltersModal({
   onClearFilters,
   onClose
 }: HistoryFiltersModalProps) {
-  const isMobile = useIsMobile();
   const [scopeInput, setScopeInput] = useState("");
   const scopeLabelById = useMemo(() => {
     const map = new Map<string, string>();
@@ -67,14 +66,12 @@ export function HistoryFiltersModal({
   // Shared form content
   const formContent = (
     <>
-      <div className={`space-y-2 ${isMobile ? "space-y-3" : ""}`}>
-        <label className={`uppercase tracking-wide text-slate-500 ${isMobile ? "text-xs" : "text-[11px]"}`}>
+      <div className="space-y-3">
+        <label className="text-xs uppercase tracking-wide text-slate-500">
           Search
         </label>
         <input
-          className={`w-full rounded-md border border-slate-800/80 bg-slate-950/60 text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-slate-500/60 ${
-            isMobile ? "rounded-lg px-4 py-3 text-sm touch-target" : "px-2.5 py-2 text-xs"
-          }`}
+          className="w-full rounded-lg border border-slate-800/80 bg-app-background/60 px-4 py-3 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-slate-500/60 touch-target"
           placeholder="Commit message or author"
           value={searchQuery}
           onChange={(event) => onSearchQueryChange(event.target.value)}
@@ -82,22 +79,18 @@ export function HistoryFiltersModal({
         />
       </div>
 
-      <div className={`space-y-2 ${isMobile ? "space-y-3" : ""}`}>
-        <label className={`uppercase tracking-wide text-slate-500 ${isMobile ? "text-xs" : "text-[11px]"}`}>
+      <div className="space-y-3">
+        <label className="text-xs uppercase tracking-wide text-slate-500">
           Scope
         </label>
         {scopeOptions.length === 0 ? (
-          <div className={`rounded-lg border border-slate-800/70 bg-slate-900/40 text-slate-500 ${
-            isMobile ? "px-4 py-4 text-sm" : "px-3 py-3 text-xs"
-          }`}>
+          <div className="rounded-lg border border-slate-800/70 bg-app-surface/40 px-4 py-4 text-sm text-slate-500">
             No scopes available yet. Add changes or enable grouping to see scopes.
           </div>
         ) : (
           <div className="relative">
             <input
-              className={`w-full rounded-md border border-slate-800/80 bg-slate-950/60 text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-slate-500/60 ${
-                isMobile ? "rounded-lg px-4 py-3 text-sm pr-10 touch-target" : "px-2.5 py-2 text-xs"
-              }`}
+              className="w-full rounded-lg border border-slate-800/80 bg-app-background/60 px-4 py-3 pr-10 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-slate-500/60 touch-target"
               placeholder="Filter by scope"
               value={scopeInput}
               onChange={(event) => {
@@ -111,9 +104,7 @@ export function HistoryFiltersModal({
             />
             {scopeInput && (
               <button
-                className={`absolute top-1/2 -translate-y-1/2 rounded text-slate-500 hover:text-slate-200 ${
-                  isMobile ? "right-3 p-1 touch-target" : "right-2 p-0.5"
-                }`}
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-slate-500 hover:text-slate-200 touch-target"
                 onClick={() => {
                   setScopeInput("");
                   onScopeFilterChange(null);
@@ -121,7 +112,7 @@ export function HistoryFiltersModal({
                 type="button"
                 aria-label="Clear scope filter"
               >
-                <X className={isMobile ? "h-4 w-4" : "h-3 w-3"} />
+              <X className="h-4 w-4" />
               </button>
             )}
             <datalist id="history-scope-options">
@@ -133,26 +124,22 @@ export function HistoryFiltersModal({
         )}
       </div>
 
-      <div className={`flex items-center justify-between gap-2 rounded-lg border border-slate-800/70 bg-slate-900/40 ${
-        isMobile ? "px-4 py-4 rounded-xl" : "px-3 py-2"
-      }`}>
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-800/70 bg-app-surface/40 px-4 py-4">
         <div>
-          <div className={`font-semibold text-slate-200 ${isMobile ? "text-sm" : "text-xs"}`}>
+          <div className="text-sm font-semibold text-slate-200">
             Working set only
           </div>
-          <div className={`text-slate-500 ${isMobile ? "text-xs mt-1" : "text-[11px]"}`}>
+          <div className="mt-1 text-xs text-slate-500">
             Show commits that touch staged or unstaged files.
           </div>
         </div>
         <button
           type="button"
           onClick={() => onWorkingSetOnlyChange(!workingSetOnly)}
-          className={`rounded-full border ${
-            isMobile ? "h-10 px-5 text-sm touch-target" : "h-7 px-3 text-xs"
-          } ${
+          className={`h-10 rounded-full border px-5 text-sm touch-target ${
             workingSetOnly
               ? "border-emerald-400/40 text-emerald-200 bg-emerald-900/20"
-              : "border-slate-700 text-slate-300 hover:bg-slate-800/50"
+              : "border-app-border text-slate-300 hover:bg-app-surface-muted/50"
           }`}
         >
           {workingSetOnly ? "On" : "Off"}
@@ -161,100 +148,26 @@ export function HistoryFiltersModal({
     </>
   );
 
-  // Mobile: full-screen modal
-  if (isMobile) {
-    return (
-      <div
-        className="fixed inset-0 z-50 flex flex-col bg-slate-950 animate-in slide-in-from-bottom duration-200"
-        role="dialog"
-        aria-modal="true"
-        aria-label="History filters"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-4 pt-safe">
-          <div>
-            <h2 className="text-base font-semibold text-slate-100">History Filters</h2>
-            <p className="text-xs text-slate-500 mt-1">
-              Narrow commits by search, scope, or working set.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="h-11 w-11 inline-flex items-center justify-center rounded-full border border-slate-700 text-slate-300 hover:bg-slate-800/60 active:bg-slate-700 touch-target"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto px-4 py-6 space-y-6">
-          {formContent}
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center gap-3 border-t border-slate-800 px-4 py-4 pb-safe">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onClearFilters}
-            className="flex-1 h-12 text-sm touch-target"
-          >
-            Clear
-          </Button>
-          <Button
-            variant="default"
-            size="sm"
-            onClick={onClose}
-            className="flex-1 h-12 text-sm touch-target"
-          >
-            Done
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  // Desktop: centered modal
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 px-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="History filters"
+    <ResponsiveDialog
+      open={isOpen}
+      onClose={onClose}
+      title="History filters"
+      ariaLabel="History filters"
+      closeLabel="Close filters"
+      size="md"
+      subheader={<p className="text-xs text-slate-500">Narrow commits by search, scope, or working set.</p>}
+      contentClassName="space-y-4 px-4 py-4"
+      footer={
+        <OverlayActionBar
+          actions={[
+            { id: "done", label: "Done", onSelect: onClose, primary: true },
+            { id: "clear", label: "Clear filters", onSelect: onClearFilters },
+          ]}
+        />
+      }
     >
-      <div className="w-full max-w-xl rounded-xl border border-slate-800 bg-slate-950 shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-100">History filters</h2>
-            <p className="text-[11px] text-slate-500 mt-1">
-              Narrow commits by search, scope, or working set.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="h-8 w-8 inline-flex items-center justify-center rounded-full border border-slate-700 text-slate-300 hover:bg-slate-800/60"
-            onClick={onClose}
-            aria-label="Close filters"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="px-4 py-4 space-y-4">
-          {formContent}
-        </div>
-
-        <div className="flex items-center justify-between border-t border-slate-800 px-4 py-3">
-          <Button variant="outline" size="sm" onClick={onClearFilters} className="h-8 px-3">
-            Clear filters
-          </Button>
-          <Button variant="outline" size="sm" onClick={onClose} className="h-8 px-3">
-            Done
-          </Button>
-        </div>
-      </div>
-    </div>
+      {formContent}
+    </ResponsiveDialog>
   );
 }

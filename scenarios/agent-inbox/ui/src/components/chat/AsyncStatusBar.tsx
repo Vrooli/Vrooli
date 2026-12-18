@@ -17,8 +17,9 @@ import {
   XCircle,
   AlertCircle,
 } from "lucide-react";
-import { Button } from "../ui/button";
-import { Tooltip } from "../ui/tooltip";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Progress } from "@vrooli/react-component-library/Progress/1";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
 import type { AsyncStatusUpdate } from "../../hooks/useAsyncStatus";
 
 interface AsyncStatusBarProps {
@@ -58,10 +59,14 @@ function getStatusIndicator(op: AsyncStatusUpdate) {
 /** Progress bar component */
 function MiniProgress({ progress }: { progress: number }) {
   return (
-    <div className="w-16 h-1.5 bg-slate-700 rounded-full overflow-hidden">
-      <div
-        className="h-full bg-yellow-400 transition-all duration-500"
-        style={{ width: `${progress}%` }}
+    <div className="w-16 h-1.5 overflow-hidden">
+      <Progress
+        value={progress}
+        max={100}
+        size="sm"
+        tone="warning"
+        showValue={false}
+        className="agent-inbox-progress"
       />
     </div>
   );
@@ -96,19 +101,6 @@ export function AsyncStatusBar({
     }
   };
 
-  const _handleRefreshOne = async (toolCallId: string) => {
-    setRefreshingIds((prev) => new Set(prev).add(toolCallId));
-    try {
-      await onRefresh(toolCallId);
-    } finally {
-      setRefreshingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(toolCallId);
-        return next;
-      });
-    }
-  };
-
   if (isCollapsed) {
     // Collapsed view - just show count and expand button
     return (
@@ -119,10 +111,10 @@ export function AsyncStatusBar({
         </span>
         <Button
           variant="ghost"
-          size="sm"
+          size="xs"
           onClick={onToggleCollapse}
           className="h-6 px-2 text-slate-400 hover:text-slate-200"
-        >
+         shape="square">
           <ChevronDown className="h-3.5 w-3.5" />
         </Button>
       </div>
@@ -191,44 +183,44 @@ export function AsyncStatusBar({
       <div className="flex items-center gap-1 flex-shrink-0">
         {/* Refresh all active */}
         {activeOps.length > 0 && (
-          <Tooltip content="Refresh all">
+          <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
             <Button
               variant="ghost"
-              size="sm"
-              onClick={handleRefreshAll}
+              size="xs"
+              onClick={() => { void handleRefreshAll(); }}
               disabled={refreshingIds.size > 0}
               className="h-6 w-6 p-0 text-slate-400 hover:text-slate-200"
-            >
+             shape="square">
               <RefreshCw
                 className={`h-3.5 w-3.5 ${refreshingIds.size > 0 ? "animate-spin" : ""}`}
               />
             </Button>
-          </Tooltip>
+          </TooltipTrigger><TooltipContent>Refresh all</TooltipContent></Tooltip>
         )}
 
         {/* History button */}
-        <Tooltip content="View history">
+        <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
           <Button
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={() => onOpenDrawer()}
             className="h-6 w-6 p-0 text-slate-400 hover:text-slate-200"
-          >
+           shape="square">
             <History className="h-3.5 w-3.5" />
           </Button>
-        </Tooltip>
+        </TooltipTrigger><TooltipContent>View history</TooltipContent></Tooltip>
 
         {/* Collapse button */}
-        <Tooltip content="Collapse">
+        <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
           <Button
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={onToggleCollapse}
             className="h-6 w-6 p-0 text-slate-400 hover:text-slate-200"
-          >
+           shape="square">
             <ChevronUp className="h-3.5 w-3.5" />
           </Button>
-        </Tooltip>
+        </TooltipTrigger><TooltipContent>Collapse</TooltipContent></Tooltip>
       </div>
     </div>
   );

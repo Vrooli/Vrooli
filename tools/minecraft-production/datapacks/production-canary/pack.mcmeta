@@ -1,0 +1,7 @@
+{
+  "pack": {
+    "description": "Vrooli production command canary",
+    "min_format": 121,
+    "max_format": 121
+  }
+}

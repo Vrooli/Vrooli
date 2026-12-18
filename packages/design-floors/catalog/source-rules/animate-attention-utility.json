@@ -1,0 +1,15 @@
+{
+  "id": "animate-attention-utility",
+  "kind": "source",
+  "source": "L08.143-151",
+  "detector": "source-text",
+  "severity": "warning",
+  "pastFailure": "A bounce, pulse, or ping utility added motion without a product state that needs it.",
+  "remediation": "Use a short, purpose-specific transition that preserves reduced-motion behavior instead of a looping attention utility.",
+  "threshold": {
+    "operation": "forbid-pattern",
+    "pattern": "\\banimate-(?:bounce|pulse|ping)\\b",
+    "extensions": [".css", ".ts", ".tsx"]
+  },
+  "calibration": "source-animate-attention-utility.json"
+}

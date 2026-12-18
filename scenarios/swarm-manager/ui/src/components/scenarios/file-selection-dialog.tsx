@@ -6,13 +6,13 @@
  * and custom file selection via checkboxes.
  */
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { CheckSquare, Square } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { Drawer } from "../ui/drawer";
 import { FileTree } from "../ui/file-tree";
 import { PanelLoadingState } from "../ui/loading-states";
-import { Select } from "../ui/select";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import type { ScenarioFile, PreserveFilesPreset } from "../../types";
 
 const PRESETS: { value: PreserveFilesPreset | ""; label: string; description: string }[] = [
@@ -160,7 +160,7 @@ export function FileSelectionDialog({
   onClose,
   onConfirm,
   scenarioName,
-  files = [],
+  files,
   isLoading = false,
   initialSelection,
 }: FileSelectionDialogProps) {
@@ -170,18 +170,22 @@ export function FileSelectionDialog({
   // Get all file paths for select all functionality
   const allFilePaths = useMemo(() => getAllFilePathsFromTree(files), [files]);
 
-  // Restore selection when dialog opens
+  // Restore owner defaults once per open session and semantic default change.
+  // File availability and fresh equivalent prop objects must not erase user intent.
+  const initializedSelection = useRef<string | null>(null);
   useEffect(() => {
-    if (isOpen) {
-      const preset = initialSelection?.preset ?? "";
-      setSelectedPreset(preset);
-      if (preset) {
-        setSelectedPaths(getPathsForPreset(files, preset));
-      } else {
-        setSelectedPaths(new Set(initialSelection?.paths ?? []));
-      }
+    if (!isOpen) {
+      initializedSelection.current = null;
+      return;
     }
-  }, [isOpen, initialSelection, files]);
+    const preset = initialSelection?.preset ?? "";
+    const paths = [...new Set(initialSelection?.paths ?? [])].sort();
+    const key = JSON.stringify([scenarioName, preset, preset ? [] : paths]);
+    if (initializedSelection.current === key) return;
+    initializedSelection.current = key;
+    setSelectedPreset(preset);
+    setSelectedPaths(preset ? getPathsForPreset(files, preset) : new Set(initialSelection?.paths ?? []));
+  }, [isOpen, scenarioName, initialSelection, files]);
 
   // When preset changes, update selected paths
   useEffect(() => {
@@ -195,7 +199,7 @@ export function FileSelectionDialog({
     setSelectedPreset(value);
     if (!value) {
       // Clear selection when switching to custom
-      setSelectedPaths(new Set());
+      setSelectedPaths(new Set<string>());
     }
   };
 
@@ -207,12 +211,12 @@ export function FileSelectionDialog({
 
   const handleSelectAll = () => {
     setSelectedPreset("");
-    setSelectedPaths(new Set(allFilePaths));
+    setSelectedPaths(new Set<string>(allFilePaths));
   };
 
   const handleClearAll = () => {
     setSelectedPreset("");
-    setSelectedPaths(new Set());
+    setSelectedPaths(new Set<string>());
   };
 
   const handleConfirm = () => {
@@ -231,10 +235,10 @@ export function FileSelectionDialog({
       testId="file-selection-dialog"
       footer={
         <div className="flex justify-end gap-3">
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="ghost" data-swarm-outline="true" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="default" onClick={handleConfirm} data-testid="confirm-selection-button">
+          <Button variant="primary" onClick={handleConfirm} data-testid="confirm-selection-button">
             Confirm Selection ({selectedPaths.size} files)
           </Button>
         </div>
@@ -244,17 +248,11 @@ export function FileSelectionDialog({
       <div className="border-b border-white/10 px-4 py-4">
         <label className="mb-2 block text-sm font-medium text-slate-300">Quick select preset</label>
         <Select
+          options={PRESETS.map(({ value, label }) => ({ value, label }))}
           value={selectedPreset}
           onChange={handlePresetChange}
-          withChevron
           data-testid="preset-select"
-        >
-          {PRESETS.map((preset) => (
-            <option key={preset.value} value={preset.value}>
-              {preset.label}
-            </option>
-          ))}
-        </Select>
+        />
         {selectedPreset && (
           <p className="mt-1 text-xs text-slate-500">
             {PRESETS.find((p) => p.value === selectedPreset)?.description}
@@ -266,14 +264,14 @@ export function FileSelectionDialog({
       <div className="px-4 py-4">
         {/* Select all / Clear all buttons */}
         <div className="mb-3 flex items-center justify-between">
-          <span className="text-sm text-slate-400">
+          <span className="text-sm text-app-muted-foreground">
             {selectedPaths.size} of {allFilePaths.length} files selected
           </span>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={handleSelectAll}
-              className="flex items-center gap-1 rounded px-2 py-1 text-xs text-cyan-400 hover:bg-slate-800"
+              className="flex items-center gap-1 rounded px-2 py-1 text-xs text-cyan-400 hover:bg-app-surface-muted"
               data-testid="select-all-button"
             >
               <CheckSquare className="h-3 w-3" />
@@ -282,7 +280,7 @@ export function FileSelectionDialog({
             <button
               type="button"
               onClick={handleClearAll}
-              className="flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-400 hover:bg-slate-800"
+              className="flex items-center gap-1 rounded px-2 py-1 text-xs text-app-muted-foreground hover:bg-app-surface-muted"
               data-testid="clear-all-button"
             >
               <Square className="h-3 w-3" />

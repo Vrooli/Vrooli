@@ -10,28 +10,33 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { X, Trash2, Save, FileText, AlertCircle, ArrowUpRight, ArrowDownRight, PanelRightClose, Clock, ExternalLink } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import type { TeamDetails, TeamMember, UpdateMemberRequest } from '@/types/team'
 import type { AgentAppearance } from '@/types/agent'
 import { AgentColorBadge } from '@/components/shared/AgentColorBadge'
-import { CollapsibleSection } from '@/components/shared/CollapsibleSection'
+import { AlertDialog as ConfirmDialog } from '@vrooli/react-component-library/AlertDialog/2'
+import { MemberDetailDisclosure } from '@/components/shared/MemberDetailDisclosure'
 import * as heartbeatService from '@/services/heartbeatService'
-import { toast } from '@/hooks/use-toast'
+import * as memberFlowService from '@/services/memberFlowService'
+import { useNotifications } from '@/lib/notifications'
 import type { HeartbeatConfig } from '@/services/heartbeatService'
+import type { TopicDeclaration } from '@/types/topicsGraph'
 import { MemberScheduleSection } from './MemberScheduleSection'
 import { MemberPromptPipelineSection } from './MemberPromptPipelineSection'
 import { MemberPromptPreview } from './MemberPromptPreview'
-import { useRunningAgentsStore } from '@/stores/runningAgentsStore'
-import { useSelectionStore } from '@/stores/selectionStore'
-import { ToastAction } from '@/components/ui/toast'
+import { MemberInboxTab } from './MemberInboxTab'
+import { useRunningAgents } from '@/hooks/useRunningAgents'
+import { useHeartbeatControlStatus } from '@/hooks/useHeartbeatControlStatus'
+import { runDetailPath } from '@/app/routes/route-paths'
 
 // ============================================================================
 // Types
 // ============================================================================
 
-export type MemberDetailSection = 'overview' | 'responsibilities' | 'heartbeat' | 'pipeline' | 'prompt'
+export type MemberDetailSection = 'overview' | 'responsibilities' | 'heartbeat' | 'inbox' | 'pipeline' | 'prompt'
 
-type ActiveTab = 'overview' | 'pipeline' | 'prompt'
+type ActiveTab = 'overview' | 'inbox' | 'pipeline' | 'prompt'
 
 interface MemberDetailPanelProps {
   team: TeamDetails
@@ -39,10 +44,13 @@ interface MemberDetailPanelProps {
   appearance?: AgentAppearance
   manager?: TeamMember | null
   directReports?: TeamMember[]
-  /** Which section tab to navigate to */
+  /** Controlled section value. When supplied, the panel mirrors this value
+   * instead of holding its own state, and emits onSectionChange on user nav. */
+  section?: MemberDetailSection
+  /** Called when the user picks a section button. */
+  onSectionChange?: (section: MemberDetailSection) => void
+  /** Initial section for uncontrolled use. Ignored when `section` is provided. */
   initialSection?: MemberDetailSection
-  /** Nonce that changes on each navigation request to guarantee the effect fires */
-  initialSectionNonce?: number
   onUpdateMember: (agentId: string, request: UpdateMemberRequest) => Promise<TeamMember>
   onRemoveMember: (agentId: string) => Promise<void>
   onClose: () => void
@@ -56,9 +64,9 @@ interface MemberDetailPanelProps {
 // ============================================================================
 
 const statusStyles: Record<string, string> = {
-  active: 'bg-green-500/20 text-green-400 border-green-500/30',
-  inactive: 'bg-slate-500/20 text-slate-400 border-slate-500/30',
-  pending: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
+  active: 'bg-app-success/20 text-app-success border-app-success/30',
+  inactive: 'bg-app-surface/20 text-app-muted-foreground border-app-border/30',
+  pending: 'bg-app-warning/20 text-app-warning border-app-warning/30',
 }
 
 function formatRelativePastTime(date: Date) {
@@ -81,14 +89,20 @@ function formatRelativePastTime(date: Date) {
 // Component
 // ============================================================================
 
+function sectionToTab(section: MemberDetailSection): ActiveTab {
+  if (section === 'pipeline' || section === 'prompt' || section === 'inbox') return section
+  return 'overview'
+}
+
 export function MemberDetailPanel({
   team,
   member,
   appearance,
   manager = null,
   directReports = [],
+  section,
+  onSectionChange,
   initialSection,
-  initialSectionNonce,
   onUpdateMember,
   onRemoveMember,
   onClose,
@@ -96,43 +110,62 @@ export function MemberDetailPanel({
   onNavigateToAgentFiles,
   className,
 }: MemberDetailPanelProps) {
+  const toast = useNotifications()
+  const navigate = useNavigate()
   // Running agent state from shared store
-  const runningAgent = useRunningAgentsStore((s) => s.agentMap.get(member.agentId))
+  const { runningAgents } = useRunningAgents()
+  const runningAgent = useMemo(
+    () => runningAgents.find((entry) => entry.agentId === member.agentId),
+    [runningAgents, member.agentId],
+  )
+  const heartbeatControl = useHeartbeatControlStatus()
+  const teamHeartbeatControlStatus = useMemo(() => {
+    return heartbeatControl.status?.teams?.find((entry) => entry.teamId === team.id) ?? null
+  }, [heartbeatControl.status?.teams, team.id])
 
-  // Local state — 3 tabs: overview, pipeline, prompt
-  const [activeSection, setActiveSection] = useState<ActiveTab>(
-    initialSection === 'pipeline' ? 'pipeline'
-      : initialSection === 'prompt' ? 'prompt'
-        : 'overview'
+  // Internal section state for uncontrolled use; ignored when `section` is supplied.
+  const [internalSection, setInternalSection] = useState<MemberDetailSection>(
+    initialSection ?? 'overview',
+  )
+  const effectiveSection = section ?? internalSection
+
+  const handleSectionChange = useCallback(
+    (next: MemberDetailSection) => {
+      if (onSectionChange) onSectionChange(next)
+      else setInternalSection(next)
+    },
+    [onSectionChange],
   )
 
-  // Sync when a navigation request arrives (e.g. clicking a heartbeat in Info tab).
-  // The nonce ensures the effect fires even for repeated navigations to the same section.
+  const activeSection = sectionToTab(effectiveSection)
+
+  // Scroll to overview sub-section when section transitions into responsibilities/heartbeat.
   useEffect(() => {
-    if (!initialSection) return
-    const tab: ActiveTab = (initialSection === 'responsibilities' || initialSection === 'heartbeat')
-      ? 'overview' : initialSection
-    setActiveSection(tab)
-    if (initialSection === 'responsibilities' || initialSection === 'heartbeat') {
-      setTimeout(() => {
-        document.getElementById(`section-${initialSection}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }, 100)
-    }
-  }, [initialSection, initialSectionNonce])
+    if (effectiveSection !== 'responsibilities' && effectiveSection !== 'heartbeat') return
+    const id = `section-${effectiveSection}`
+    const handle = window.setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 100)
+    return () => window.clearTimeout(handle)
+  }, [effectiveSection])
 
   const [responsibilities, setResponsibilities] = useState('')
   const [heartbeatInstructions, setHeartbeatInstructions] = useState('')
   const [heartbeatConfig, setHeartbeatConfig] = useState<HeartbeatConfig | null>(null)
   const [schedule, setSchedule] = useState('0 */6 * * *')
   const [recentHeartbeatLogs, setRecentHeartbeatLogs] = useState<heartbeatService.LogEntry[]>([])
+  const [topics, setTopics] = useState<TopicDeclaration | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isLoadingRecentHeartbeats, setIsLoadingRecentHeartbeats] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const hasInbox = (topics?.intake?.length ?? 0) > 0
+
   // Dirty tracking
   const [isResponsibilitiesDirty, setIsResponsibilitiesDirty] = useState(false)
   const [isInstructionsDirty, setIsInstructionsDirty] = useState(false)
+  const [isRemoveConfirmOpen, setIsRemoveConfirmOpen] = useState(false)
 
   const reportNames = directReports.map((report) => report.displayName)
   const displayReports = reportNames.slice(0, 3)
@@ -145,14 +178,16 @@ export function MemberDetailPanel({
       setIsLoadingRecentHeartbeats(true)
       setError(null)
       try {
-        const [resp, instr, config] = await Promise.all([
+        const [resp, instr, config, topicsResp] = await Promise.all([
           heartbeatService.getResponsibilities(team.id, member.agentId),
           heartbeatService.getHeartbeatInstructions(team.id, member.agentId),
           heartbeatService.getHeartbeat(team.id, member.agentId),
+          memberFlowService.getMemberTopics(team.id, member.agentId).catch(() => null),
         ])
         setResponsibilities(resp)
         setHeartbeatInstructions(instr)
         setHeartbeatConfig(config)
+        setTopics(topicsResp?.topics ?? null)
         setSchedule(config?.schedule ?? '0 */6 * * *')
         setIsResponsibilitiesDirty(false)
         setIsInstructionsDirty(false)
@@ -175,7 +210,7 @@ export function MemberDetailPanel({
       }
     }
     void loadData()
-  }, [team.id, member.agentId])
+	}, [team.id, member.agentId, navigate])
 
   // Handle role toggle
   const handleToggleRole = useCallback(
@@ -289,14 +324,7 @@ export function MemberDetailPanel({
       toast({
         title: 'Heartbeat triggered',
         variant: 'success',
-        action: runId ? (
-          <ToastAction
-            altText="Open run"
-            onClick={() => useSelectionStore.getState().setSelectedRunId(runId)}
-          >
-            Open Run
-          </ToastAction>
-        ) : undefined,
+        action: runId ? { label: 'Open Run', onSelect: () => navigate(runDetailPath(runId)) } : undefined,
       })
       const updated = await heartbeatService.getHeartbeat(team.id, member.agentId)
       if (updated) setHeartbeatConfig(updated)
@@ -306,7 +334,7 @@ export function MemberDetailPanel({
       console.error('Failed to trigger heartbeat:', err)
       toast({ title: 'Failed to trigger heartbeat', variant: 'destructive' })
     }
-  }, [team.id, member.agentId])
+  }, [team.id, member.agentId, navigate, toast])
 
   const recentHeartbeats = useMemo(() => {
     const entries: {
@@ -356,15 +384,17 @@ export function MemberDetailPanel({
   }, [heartbeatConfig?.lastExecution, recentHeartbeatLogs])
 
   // Handle remove member
-  const handleRemove = useCallback(async () => {
-    if (!confirm(`Remove ${member.displayName} from the team?`)) return
+  const handleRemove = useCallback(() => setIsRemoveConfirmOpen(true), [])
+
+  const confirmRemove = useCallback(async () => {
+    setIsRemoveConfirmOpen(false)
     try {
       await onRemoveMember(member.agentId)
       onClose()
     } catch (err) {
       console.error('Failed to remove member:', err)
     }
-  }, [member.agentId, member.displayName, onRemoveMember, onClose])
+  }, [member.agentId, onRemoveMember, onClose])
 
   const saveButton = (onClick: () => void, isDirty: boolean) => (
     <button
@@ -385,6 +415,14 @@ export function MemberDetailPanel({
 
   return (
     <div className={cn('h-full flex flex-col bg-card/50', className)}>
+      <ConfirmDialog testId="confirm-dialog" busyLabel="Processing..." destructive closeLabel="Confirmation dialog"
+        open={isRemoveConfirmOpen}
+        title="Remove team member?"
+        description={`Remove ${member.displayName} from the team?`}
+        confirmLabel="Remove member"
+        onCancel={() => setIsRemoveConfirmOpen(false)}
+        onConfirm={() => void confirmRemove()}
+      />
       {/* Header */}
       <div className="flex-shrink-0 px-4 py-3 border-b border-border">
         <div className="flex items-center gap-3">
@@ -433,11 +471,11 @@ export function MemberDetailPanel({
         </div>
       </div>
 
-      {/* Section tabs — 2 tabs */}
+      {/* Section tabs */}
       <div className="flex-shrink-0 flex border-b border-border">
         <button
           type="button"
-          onClick={() => setActiveSection('overview')}
+          onClick={() => handleSectionChange('overview')}
           className={cn(
             'flex-1 px-4 py-2 text-sm font-medium transition-colors',
             activeSection === 'overview'
@@ -447,9 +485,24 @@ export function MemberDetailPanel({
         >
           Overview
         </button>
+        {hasInbox && (
+          <button
+            type="button"
+            onClick={() => handleSectionChange('inbox')}
+            data-testid="member-tab-inbox"
+            className={cn(
+              'flex-1 px-4 py-2 text-sm font-medium transition-colors',
+              activeSection === 'inbox'
+                ? 'text-primary border-b-2 border-primary'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            Inbox
+          </button>
+        )}
         <button
           type="button"
-          onClick={() => setActiveSection('pipeline')}
+          onClick={() => handleSectionChange('pipeline')}
           className={cn(
             'flex-1 px-4 py-2 text-sm font-medium transition-colors',
             activeSection === 'pipeline'
@@ -461,7 +514,7 @@ export function MemberDetailPanel({
         </button>
         <button
           type="button"
-          onClick={() => setActiveSection('prompt')}
+          onClick={() => handleSectionChange('prompt')}
           className={cn(
             'flex-1 px-4 py-2 text-sm font-medium transition-colors',
             activeSection === 'prompt'
@@ -494,7 +547,7 @@ export function MemberDetailPanel({
         {activeSection === 'overview' && (
           <div className="space-y-4">
             {/* Relationships */}
-            <CollapsibleSection title="Relationships" defaultExpanded>
+            <MemberDetailDisclosure title="Relationships" defaultExpanded>
               <div className="grid gap-2">
                 <div className="flex items-center gap-2 text-sm">
                   <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
@@ -516,7 +569,7 @@ export function MemberDetailPanel({
                   )}
                 </div>
               </div>
-            </CollapsibleSection>
+            </MemberDetailDisclosure>
 
             {/* Roles */}
             <div className="space-y-4">
@@ -559,7 +612,9 @@ export function MemberDetailPanel({
               isRunning={!!runningAgent}
               runDuration={runningAgent?.duration}
               runningRunId={runningAgent?.runId}
-              onOpenRun={(runId) => useSelectionStore.getState().setSelectedRunId(runId)}
+              onOpenRun={(runId) => navigate(runDetailPath(runId))}
+              heartbeatControlStatus={teamHeartbeatControlStatus}
+              teamEnabled={team.enabled}
             />
 
             <section>
@@ -589,10 +644,10 @@ export function MemberDetailPanel({
                             <span
                               className={cn(
                                 'inline-block h-2 w-2 rounded-full flex-shrink-0',
-                                entry.status === 'completed' && 'bg-emerald-500',
-                                entry.status === 'failed' && 'bg-red-500',
-                                entry.status === 'cancelled' && 'bg-slate-400',
-                                entry.status === 'running' && 'bg-amber-500 animate-pulse'
+                                entry.status === 'completed' && 'bg-app-success',
+                                entry.status === 'failed' && 'bg-app-danger',
+                                entry.status === 'cancelled' && 'bg-app-surface-muted',
+                                entry.status === 'running' && 'bg-app-warning animate-pulse'
                               )}
                             />
                             <div className="min-w-0">
@@ -610,14 +665,14 @@ export function MemberDetailPanel({
                             type="button"
                             className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
                             title="Open full run view"
-                            onClick={() => useSelectionStore.getState().setSelectedRunId(entry.runId ?? '')}
+                            onClick={() => navigate(runDetailPath(entry.runId ?? ''))}
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                           </button>
                         )}
                       </div>
                       {(entry.status === 'failed' || entry.status === 'cancelled') && entry.error && (
-                        <p className="text-xs text-red-400 mt-1 px-3 truncate" title={entry.error}>
+                        <p className="text-xs text-app-danger mt-1 px-3 truncate" title={entry.error}>
                           {entry.error}
                         </p>
                       )}
@@ -628,7 +683,7 @@ export function MemberDetailPanel({
             </section>
 
             {/* Heartbeat Instructions */}
-            <CollapsibleSection
+            <MemberDetailDisclosure
               title="Heartbeat Instructions"
               id="section-heartbeat"
               isDirty={isInstructionsDirty}
@@ -664,10 +719,10 @@ Describe what this agent should do on each heartbeat..."
                   />
                 </div>
               )}
-            </CollapsibleSection>
+            </MemberDetailDisclosure>
 
             {/* Responsibilities */}
-            <CollapsibleSection
+            <MemberDetailDisclosure
               title="Responsibilities"
               id="section-responsibilities"
               isDirty={isResponsibilitiesDirty}
@@ -703,8 +758,17 @@ Describe what this agent is responsible for in this team..."
                   />
                 </div>
               )}
-            </CollapsibleSection>
+            </MemberDetailDisclosure>
           </div>
+        )}
+
+        {/* Inbox section */}
+        {activeSection === 'inbox' && (
+          <MemberInboxTab
+            teamId={team.id}
+            intake={topics?.intake ?? []}
+            output={topics?.output ?? []}
+          />
         )}
 
         {/* Pipeline section */}
@@ -712,12 +776,7 @@ Describe what this agent is responsible for in this team..."
           <MemberPromptPipelineSection
             teamId={team.id}
             memberId={member.agentId}
-            onNavigateToTab={(section) => {
-              setActiveSection('overview')
-              setTimeout(() => {
-                document.getElementById(`section-${section}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-              }, 50)
-            }}
+            onNavigateToTab={(target) => handleSectionChange(target)}
             onNavigateToAgentFiles={onNavigateToAgentFiles ? (filePath) => onNavigateToAgentFiles(member.agentId, filePath) : undefined}
           />
         )}

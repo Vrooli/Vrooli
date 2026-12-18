@@ -10,7 +10,7 @@
  */
 
 import { Sun, Moon, Monitor } from 'lucide-react'
-import { Dialog } from '@/components/shared/Dialog'
+import { Dialog } from '@vrooli/react-component-library/Dialog/1'
 import { useTheme } from '@/hooks/use-theme'
 import { cn } from '@/lib/utils'
 import type { Theme } from '@/types'
@@ -36,22 +36,22 @@ export function SettingsDialog({ isOpen, onClose }: SettingsDialogProps) {
 
   return (
     <Dialog
-      isOpen={isOpen}
+      open={isOpen}
       onClose={onClose}
-      maxWidth="max-w-md"
-      titleId="settings-dialog-title"
-      descriptionId="settings-dialog-description"
-      className="!p-0 bg-card border-border rounded-xl"
+      title="Settings"
+      description="Configure application settings including theme and view keyboard shortcuts."
+      panelClassName="max-w-md !p-0 bg-card border-border rounded-xl [&>header]:justify-end [&>header>div:first-child]:hidden"
       testId="settings-dialog"
+      closeLabel="Close dialog"
     >
       {/* Accessible description (visually hidden) */}
-      <p id="settings-dialog-description" className="sr-only">
+      <p className="sr-only">
         Configure application settings including theme and view keyboard shortcuts.
       </p>
 
       {/* Content */}
       <div className="px-6 py-4 space-y-6">
-        <h2 id="settings-dialog-title" className="text-xl font-semibold text-foreground pr-8">
+        <h2 className="text-xl font-semibold text-foreground pr-8">
           Settings
         </h2>
         {/* Theme Section */}

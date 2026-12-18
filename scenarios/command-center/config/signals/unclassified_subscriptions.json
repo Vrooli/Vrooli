@@ -1,0 +1,23 @@
+{
+  "id": "unclassified_subscriptions",
+  "label": "Unclassified subscriptions",
+  "description": "Active or trialing subscriptions without a consistent signed Stripe mode receipt.",
+  "source": {
+    "team": "director-swarm",
+    "binding": "scenario:landing-page-business-suite",
+    "read": "/api/v1/admin/dashboard/revenue/summary",
+    "select": "unclassified_subscriptions",
+    "ttlSeconds": 300,
+    "integrationId": "landing-page-business-suite",
+    "origin": "production",
+    "featureId": "unclassified_subscriptions",
+    "contractVersion": "revenue-summary.v2",
+    "selector": "unclassified_subscriptions",
+    "expectedUnit": "count",
+    "sourceTimePolicy": "producer_required"
+  },
+  "coverage": "NOW",
+  "unit": "count",
+  "format": "integer",
+  "shape": "series"
+}

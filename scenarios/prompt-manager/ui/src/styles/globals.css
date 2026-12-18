@@ -1,61 +1,54 @@
+:root { --radix-toast-swipe-end-x: 0px; --radix-toast-swipe-move-x: 0px; }
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: 0 0% 100%;
-  --foreground: 222.2 84% 4.9%;
-  --card: 0 0% 100%;
-  --card-foreground: 222.2 84% 4.9%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 222.2 84% 4.9%;
-  --primary: 221.2 83.2% 53.3%;
-  --primary-foreground: 210 40% 98%;
-  --secondary: 210 40% 96%;
-  --secondary-foreground: 222.2 84% 4.9%;
-  --muted: 210 40% 96%;
-  --muted-foreground: 215.4 16.3% 46.9%;
-  --accent: 210 40% 96%;
-  --accent-foreground: 222.2 84% 4.9%;
-  --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 210 40% 98%;
-  --border: 214.3 31.8% 91.4%;
-  --input: 214.3 31.8% 91.4%;
-  --ring: 221.2 83.2% 53.3%;
-  --radius: 0.5rem;
-}
-
-.dark {
-  --background: 222.2 84% 4.9%;
-  --foreground: 210 40% 98%;
-  --card: 222.2 84% 4.9%;
-  --card-foreground: 210 40% 98%;
-  --popover: 222.2 84% 4.9%;
-  --popover-foreground: 210 40% 98%;
-  --primary: 217.2 91.2% 59.8%;
-  --primary-foreground: 222.2 84% 4.9%;
-  --secondary: 217.2 32.6% 17.5%;
-  --secondary-foreground: 210 40% 98%;
-  --muted: 217.2 32.6% 17.5%;
-  --muted-foreground: 215 20.2% 65.1%;
-  --accent: 217.2 32.6% 17.5%;
-  --accent-foreground: 210 40% 98%;
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 210 40% 98%;
-  --border: 217.2 32.6% 17.5%;
-  --input: 217.2 32.6% 17.5%;
-  --ring: 224.3 76.3% 94.1%;
-}
-
 * {
-  border-color: hsl(var(--border));
+  border-color: var(--color-border);
 }
 
 body {
-  background-color: hsl(var(--background));
-  color: hsl(var(--foreground));
+  background-color: var(--color-background);
+  color: var(--color-foreground);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+}
+
+.pm-world-canvas { position: absolute; inset: 0; }
+.pm-world-map-grid {
+  background-image: linear-gradient(color-mix(in srgb, var(--color-border) 12%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-border) 12%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.pm-dynamic-color { background-color: var(--pm-color); }
+
+/* Installed iOS apps with a translucent status bar render below the system
+ * chrome. Keep every route inside the safe area, not only the home canvas. */
+#root {
+  box-sizing: border-box;
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* CollectionPage owns the shared inspector shell. Keep long effort paths
+ * legible when that shell becomes the full-width mobile pane. */
+.team-files-surface [data-rcl-collection-inspector] {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.team-files-surface [data-rcl-collection-detail-title] {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  font-size: clamp(1rem, 4vw, 1.25rem) !important;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 code, pre {
@@ -69,17 +62,17 @@ code, pre {
 }
 
 ::-webkit-scrollbar-track {
-  background: hsl(var(--muted));
+  background: var(--color-surface-muted);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: hsl(var(--muted-foreground) / 0.3);
+  background: color-mix(in srgb, var(--color-muted-foreground) 0.3, transparent);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground) / 0.5);
+  background: color-mix(in srgb, var(--color-muted-foreground) 0.5, transparent);
 }
 
 /* Glass morphism effect */
@@ -97,11 +90,11 @@ code, pre {
 
 /* Gradient backgrounds */
 .gradient-bg {
-  background: linear-gradient(135deg, hsl(var(--primary) / 0.1) 0%, hsl(var(--secondary) / 0.05) 100%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 0.1, transparent) 0%, color-mix(in srgb, var(--color-surface-muted) 0.05, transparent) 100%);
 }
 
 .dark .gradient-bg {
-  background: linear-gradient(135deg, hsl(var(--primary) / 0.05) 0%, hsl(var(--secondary) / 0.02) 100%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 0.05, transparent) 0%, color-mix(in srgb, var(--color-surface-muted) 0.02, transparent) 100%);
 }
 
 /* Animations */
@@ -117,9 +110,9 @@ code, pre {
 .shimmer {
   background: linear-gradient(
     90deg,
-    hsl(var(--muted)) 0%,
-    hsl(var(--muted-foreground) / 0.1) 50%,
-    hsl(var(--muted)) 100%
+    var(--color-surface-muted) 0%,
+    color-mix(in srgb, var(--color-muted-foreground) 0.1, transparent) 50%,
+    var(--color-surface-muted) 100%
   );
   background-size: 200px 100%;
   animation: shimmer 1.5s infinite;
@@ -132,12 +125,12 @@ code, pre {
 
 /* Selection styles */
 ::selection {
-  background: hsl(var(--primary) / 0.2);
+  background: color-mix(in srgb, var(--color-primary) 0.2, transparent);
 }
 
 /* Monaco Editor custom styles */
 .monaco-editor {
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--radius-control);
 }
 
 /* Search match highlighting in Monaco Editor */
@@ -190,19 +183,19 @@ code, pre {
 .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
-  color: hsl(var(--muted-foreground) / 0.5);
+  color: color-mix(in srgb, var(--color-muted-foreground) 0.5, transparent);
   pointer-events: none;
   height: 0;
 }
 
 .ProseMirror hr {
   border: none;
-  border-top: 2px solid hsl(var(--border));
+  border-top: 2px solid var(--color-border);
   margin: 1.5rem 0;
 }
 
 .ProseMirror blockquote {
-  border-left: 4px solid hsl(var(--primary) / 0.5);
+  border-left: 4px solid color-mix(in srgb, var(--color-primary) 0.5, transparent);
   margin: 1rem 0;
   padding-left: 1rem;
 }
@@ -213,19 +206,19 @@ code, pre {
   align-items: center;
   justify-content: center;
   padding: 4px 6px;
-  background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 4px;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-muted-foreground);
   cursor: pointer;
   transition: color 0.15s, background 0.15s, border-color 0.15s;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 .inline-code-copy-btn-floating:hover {
-  background: hsl(var(--primary) / 0.1);
-  color: hsl(var(--primary));
-  border-color: hsl(var(--primary) / 0.3);
+  background: color-mix(in srgb, var(--color-primary) 0.1, transparent);
+  color: var(--color-primary);
+  border-color: color-mix(in srgb, var(--color-primary) 0.3, transparent);
 }
 
 .inline-code-copy-btn-floating.copied {
@@ -237,4 +230,43 @@ code, pre {
 .inline-code-copy-btn-floating svg {
   width: 12px;
   height: 12px;
+}
+
+/* xyflow theme alignment — overrides @xyflow/react/dist/style.css defaults
+ * so Controls, MiniMap, and attribution match the surrounding card surface
+ * in both light and dark themes. */
+.react-flow__controls {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.react-flow__controls-button {
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.react-flow__controls-button:last-child {
+  border-bottom: none;
+}
+
+.react-flow__controls-button:hover {
+  background: var(--color-surface-muted);
+}
+
+.react-flow__controls-button svg {
+  fill: currentColor;
+}
+
+.react-flow__minimap {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+
+.react-flow__attribution {
+  background: transparent;
 }

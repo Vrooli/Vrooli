@@ -1,0 +1,39 @@
+#!/bin/bash
+# Default to synthetic tests and build verification. Only the separately
+# selected installed executable can report this login's real TCC state.
+set -euo pipefail
+if [[ $(uname -s) != Darwin ]]; then
+    echo 'Requires a Mac with the Apple SDK. Cross-compilation does not verify the native bindings.' >&2
+    exit 2
+fi
+verify_native() {
+    local links
+    links=$(/usr/bin/otool -L "$1")
+    for framework in ScreenCaptureKit CoreGraphics CoreVideo; do
+        if [[ $links != *"/$framework.framework/"* ]]; then
+            printf 'Missing native framework %s\n' "$framework" >&2
+            exit 1
+        fi
+    done
+    /usr/bin/shasum -a 256 "$1" | /usr/bin/awk '{print "Companion SHA-256 " $1}'
+}
+if [[ $# != 0 ]]; then
+    if [[ $# != 2 || $1 != --preflight || $2 != /* || ! -f $2 || ! -x $2 || -L $2 ]]; then
+        echo 'Usage: check-macos [--preflight /absolute/path/to/device-control-companion]' >&2
+        exit 2
+    fi
+    verify_native "$2"
+    exec "$2" --preflight
+fi
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+cd "$here/../../api"
+stage=$(mktemp -d)
+trap 'rm -f -- "$stage/companion"; rmdir "$stage"' EXIT
+export GOOS=darwin CGO_ENABLED=1 GOWORK=off
+GOARCH=$(go env GOHOSTARCH)
+export GOARCH
+go test -mod=readonly -count=1 ./cmd/desktop-companion ./internal/native/host ./internal/desktopcompanion \
+    -run '^Test(Preflight|Classify|Darwin|MacOS|Quartz|DesktopNative|CompanionHonors|AcceptanceNAT04)'
+go build -mod=readonly -trimpath -o "$stage/companion" ./cmd/desktop-companion
+verify_native "$stage/companion"
+echo 'Native build verified. No display or input requested.'

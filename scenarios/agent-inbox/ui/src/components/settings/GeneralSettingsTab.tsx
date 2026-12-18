@@ -1,5 +1,5 @@
 import { Moon, Sun, Keyboard, MessageCircle, AlignLeft } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { SettingsSection } from "./SettingsControls";
 import type { Theme, ViewMode } from "./settingsTypes";
 
@@ -100,7 +100,7 @@ export function GeneralSettingsTab({
           }}
           className="w-full justify-start gap-2"
           data-testid="keyboard-shortcuts-button"
-        >
+         shape="square" size="md">
           <Keyboard className="h-4 w-4" />
           View Keyboard Shortcuts
         </Button>

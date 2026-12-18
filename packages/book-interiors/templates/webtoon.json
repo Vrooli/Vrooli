@@ -1,0 +1,535 @@
+{
+ "schema": "book-interiors/template/v1",
+ "type": "webtoon",
+ "title": "Webtoon (vertical scroll episode)",
+ "audience": "teen and adult; read on a phone",
+ "built": "2026-12-11",
+ "list": "11-book-type-templates",
+ "book_studio_reading_level": "none (screen format; print only after conversion)",
+ "source_key": "NN/slug = list NN in lists/, item slug (or table slug) inside it",
+ "params": {
+  "canvas and files": {
+   "canvas_width_px": {
+    "value": 800,
+    "source": [
+     "05/webtoon-canvas-widths"
+    ],
+    "note": "690 and 700 also observed"
+   },
+   "slice_max_height_px": {
+    "value": 1280,
+    "source": [
+     "05/webtoon-slice-heights"
+    ]
+   },
+   "file_cap": {
+    "value": {
+     "per_slice_MB": 2,
+     "per_episode_MB": 20,
+     "format": "JPEG"
+    },
+    "source": [
+     "05/webtoon-upload-file",
+     "05/webtoon-file-size-caps"
+    ],
+    "note": "episodes in the corpus exceed it (05/observed-episodes-exceed-file-budget)"
+   },
+   "work_files": {
+    "value": "layered, not JPEG",
+    "source": [
+     "05/webtoon-work-files-not-jpeg"
+    ]
+   },
+   "compression": {
+    "value": "compress only when needed; one setting for the whole episode or series",
+    "source": [
+     "05/webtoon-compression-ladder"
+    ]
+   },
+   "strip_length": {
+    "value": "about 76 to 206 widths",
+    "source": [
+     "05/strip-length-in-widths"
+    ]
+   },
+   "episode_length": {
+    "value": {
+     "panels": [
+      40,
+      50
+     ]
+    },
+    "source": [
+     "05/webtoon-episode-length",
+     "05/webtoon-panels-per-file"
+    ]
+   },
+   "simple_panel_height": {
+    "value": "see the item",
+    "source": [
+     "05/webtoon-simple-panel-height"
+    ]
+   },
+   "simple_panel_height_px": {
+    "value": [
+     500,
+     700
+    ],
+    "source": [
+     "05/webtoon-simple-panel-height"
+    ],
+    "note": "above 1200 px the reader must scroll; very tall panels are for reveals"
+   }
+  },
+  "flow": {
+   "cut_rule": {
+    "value": "cut only inside white pads; never through a panel, balloon or SFX",
+    "source": [
+     "05/cut-only-in-white"
+    ]
+   },
+   "white_is_the_timer": {
+    "value": true,
+    "source": [
+     "05/white-is-the-timer",
+     "05/art-white-text-shares"
+    ]
+   },
+   "beat_height_px": {
+    "value": [
+     700,
+     1500
+    ],
+    "source": [
+     "05/beat-is-the-unit"
+    ]
+   },
+   "cold_open_pct_of_episode": {
+    "value": [
+     25,
+     40
+    ],
+    "source": [
+     "05/cold-open-before-title"
+    ],
+    "note": "before the logo"
+   },
+   "reading_flow": {
+    "value": "top to bottom; a slice is not a page",
+    "source": [
+     "05/webtoon-reading-flow",
+     "05/slice-is-not-a-page"
+    ]
+   },
+   "title_card": {
+    "value": "forms table; optional",
+    "source": [
+     "05/strip-title-card-forms",
+     "05/no-title-card-valid",
+     "05/title-as-scroll-reveal"
+    ]
+   },
+   "front_matter_slices": {
+    "value": "content notice first; dateline and label boxes",
+    "source": [
+     "05/content-notice-first",
+     "05/strip-front-matter-slices",
+     "05/dateline-and-label-boxes"
+    ]
+   },
+   "ending": {
+    "value": "ending card; callback ending; optional sponsor slot",
+    "source": [
+     "05/strip-ending-cards",
+     "05/callback-ending",
+     "05/sponsor-slot-optional"
+    ]
+   }
+  },
+  "panels": {
+   "width_tiers_pct": {
+    "value": {
+     "full": 100,
+     "wide": [
+      65,
+      90
+     ],
+     "narrow": [
+      25,
+      40
+     ]
+    },
+    "source": [
+     "05/panel-width-tiers"
+    ]
+   },
+   "border_weight": {
+    "value": "by the border-weight table",
+    "source": [
+     "05/border-weight-table",
+     "05/bordered-vs-bleed-meaning"
+    ]
+   },
+   "break_frame": {
+    "value": "climax only",
+    "source": [
+     "05/break-the-frame-only-for-climax"
+    ]
+   },
+   "skewed_panels": {
+    "value": "for conflict",
+    "source": [
+     "05/skewed-panels-for-conflict"
+    ]
+   },
+   "toolbox": {
+    "value": "cutout on white, panel within panel, stitching balloon",
+    "source": [
+     "05/panel-types-toolbox",
+     "05/cutout-on-white",
+     "05/panel-within-panel",
+     "05/panel-stitching-balloon"
+    ]
+   },
+   "ground_mode": {
+    "value": "ground colour is a mood switch",
+    "source": [
+     "05/ground-colour-is-mood-switch",
+     "05/ground-drives-caption-and-balloon-style"
+    ]
+   },
+   "white_void_needs_reason": {
+    "value": true,
+    "source": [
+     "05/white-void-without-reason-is-weak"
+    ]
+   },
+   "border_weight_px": {
+    "value": {
+     "light_ground": [
+      2,
+      5
+     ],
+     "dark_ground": "thicker, 3-5 px white on black"
+    },
+    "source": [
+     "05/border-weight-table"
+    ]
+   }
+  },
+  "lettering": {
+   "dialogue_cap_height_pct_of_width": {
+    "value": 3,
+    "range": [
+     2.5,
+     3.5
+    ],
+    "source": [
+     "05/webtoon-text-height-in-file",
+     "05/webtoon-text-size-default"
+    ],
+    "note": "20-28 px at 800 px; verify against the item"
+   },
+   "sfx_size_pct_of_width": {
+    "value": {
+     "ambient": [
+      8,
+      20
+     ],
+     "loud": [
+      25,
+      80
+     ]
+    },
+    "source": [
+     "05/sfx-size-by-loudness",
+     "04/webtoon-sfx-size"
+    ]
+   },
+   "balloon": {
+    "value": "sits in the white above the panel; tail dips into the art; overlaps a quarter to a third",
+    "source": [
+     "05/balloon-sits-in-the-white",
+     "04/webtoon-balloons-in-white-above-the-panel"
+    ]
+   },
+   "speaker": {
+    "value": "identified by style, not tail",
+    "source": [
+     "05/speaker-from-style-not-tail"
+    ]
+   },
+   "caption": {
+    "value": "in the gap between panels",
+    "source": [
+     "05/caption-in-the-gap",
+     "05/narration-container-table"
+    ]
+   },
+   "two_voices": {
+    "value": "two faces for two voices",
+    "source": [
+     "05/two-voices-two-faces"
+    ]
+   },
+   "sfx_rules": {
+    "value": "two tiers; colour rule; follows motion; letters can split across slices",
+    "source": [
+     "05/sfx-two-tiers",
+     "05/sfx-colour-rule",
+     "05/sfx-follows-motion",
+     "05/sfx-letters-split-across-slices"
+    ]
+   },
+   "system_ui": {
+    "value": "nearest-neighbour pixel UI; system message plates; status window",
+    "source": [
+     "05/pixel-ui-nearest-neighbour",
+     "05/system-message-plates",
+     "05/status-window-form"
+    ]
+   },
+   "text_scroll_rhythm": {
+    "value": "text speed is the scroll speed",
+    "source": [
+     "04/webtoon-scroll-speed-is-text-rhythm"
+    ]
+   },
+   "dialogue_text_height_px_at_800": {
+    "value": {
+     "text_height": [
+      30,
+      60
+     ],
+     "cap_height": [
+      20,
+      28
+     ]
+    },
+    "source": [
+     "05/webtoon-text-height-in-file"
+    ],
+    "note": "the harder the face, the larger; test at phone width"
+   }
+  },
+  "colour": {
+   "colour_script": {
+    "value": "by place; glow follows scene",
+    "source": [
+     "05/colour-script-by-place",
+     "05/glow-colour-follows-scene"
+    ]
+   },
+   "timeline_grade": {
+    "value": "grade as narrator",
+    "source": [
+     "05/timeline-grade-as-narrator"
+    ]
+   },
+   "fade_slice": {
+    "value": "fade slice length per the item",
+    "source": [
+     "05/fade-slice-length"
+    ]
+   },
+   "fade_slice_px": {
+    "value": {
+     "ground_fade": [
+      250,
+      600
+     ],
+     "black_to_white_between_scenes": [
+      300,
+      500
+     ],
+     "smear": 100
+    },
+    "source": [
+     "05/fade-slice-length"
+    ],
+    "note": "alpha gradients so the next slice white shows through"
+   }
+  }
+ },
+ "page_types": [
+  {
+   "id": "beat",
+   "role": "one beat of 700-1500 px",
+   "share": "most of the episode",
+   "text": "Panels and white pad.",
+   "source": [
+    "05/beat-is-the-unit"
+   ]
+  },
+  {
+   "id": "wordless-open",
+   "role": "wordless opening run",
+   "share": "optional",
+   "text": "Silent opening.",
+   "source": [
+    "05/wordless-opening-run"
+   ]
+  },
+  {
+   "id": "fade-slice",
+   "role": "fade or ground change",
+   "share": "scene boundary",
+   "text": "Colour ground changes with mood.",
+   "source": [
+    "05/fade-slice-length",
+    "05/ground-colour-is-mood-switch"
+   ]
+  },
+  {
+   "id": "cutaway",
+   "role": "object cutaway",
+   "share": "scene break",
+   "text": "Object as scene break.",
+   "source": [
+    "05/object-cutaway-scene-break"
+   ]
+  },
+  {
+   "id": "text-only",
+   "role": "text-only strip panel",
+   "share": "rare",
+   "text": "Black ground.",
+   "source": [
+    "05/text-only-strip-panels"
+   ]
+  }
+ ],
+ "sequence_rules": [
+  {
+   "id": "cold-open",
+   "rule": "Cold open before the logo.",
+   "source": [
+    "05/cold-open-before-title"
+   ]
+  },
+  {
+   "id": "reveal",
+   "rule": "Reveal by scroll length.",
+   "source": [
+    "05/reveal-by-scroll-length"
+   ]
+  },
+  {
+   "id": "rhythm",
+   "rule": "Close-up rhythm; dialogue scene length.",
+   "source": [
+    "05/close-up-rhythm",
+    "05/dialogue-scene-length"
+   ]
+  },
+  {
+   "id": "thumbnail",
+   "rule": "Plan balloons at thumbnail.",
+   "source": [
+    "05/plan-balloons-at-thumbnail"
+   ]
+  }
+ ],
+ "weak_form_replaced": [
+  {
+   "weak": "Converted PDF pages sliced from the strip",
+   "instead": "redesign for the page; do not slice (05/convert-redesign-do-not-slice)",
+   "source": [
+    "05/convert-redesign-do-not-slice"
+   ]
+  }
+ ],
+ "randomise": {
+  "note": "A generator may vary only the parameters below, within the stated range or choices, and must keep every invariant. Same seed, same book.",
+  "parameters": [
+   {
+    "name": "canvas width",
+    "path": "canvas and files.canvas_width_px",
+    "kind": "choice",
+    "choices": [
+     690,
+     700,
+     800
+    ],
+    "source": [
+     "05/webtoon-canvas-widths"
+    ]
+   },
+   {
+    "name": "beat height",
+    "path": "flow.beat_height_px",
+    "kind": "range",
+    "range": [
+     700,
+     1500
+    ],
+    "source": [
+     "05/beat-is-the-unit"
+    ]
+   },
+   {
+    "name": "cold open share",
+    "path": "flow.cold_open_pct_of_episode",
+    "kind": "range",
+    "range": [
+     25,
+     40
+    ],
+    "source": [
+     "05/cold-open-before-title"
+    ]
+   },
+   {
+    "name": "width tiers mix",
+    "path": "panels.width_tiers_pct",
+    "kind": "choice",
+    "choices": [
+     "full",
+     "wide",
+     "narrow"
+    ],
+    "source": [
+     "05/panel-width-tiers"
+    ]
+   },
+   {
+    "name": "title card",
+    "path": "flow.title_card",
+    "kind": "choice",
+    "choices": [
+     "title card",
+     "scroll reveal",
+     "none"
+    ],
+    "source": [
+     "05/strip-title-card-forms",
+     "05/no-title-card-valid"
+    ]
+   }
+  ],
+  "invariants": [
+   {
+    "id": "cut-in-white",
+    "rule": "cuts never pass through a panel, balloon or SFX",
+    "source": [
+     "05/cut-only-in-white"
+    ]
+   },
+   {
+    "id": "file-cap",
+    "rule": "slice at most 1280 px and 2 MB",
+    "source": [
+     "05/webtoon-slice-heights",
+     "05/webtoon-file-size-caps"
+    ]
+   }
+  ]
+ },
+ "counts": {
+  "params": 39,
+  "page_types": 5,
+  "sequence_rules": 4,
+  "randomised": 5,
+  "invariants": 2
+ }
+}

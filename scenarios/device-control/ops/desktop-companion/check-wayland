@@ -1,0 +1,34 @@
+#!/bin/bash
+# Explicit preflight from a local graphical terminal. No grants or installation.
+set -euo pipefail
+if [[ $(uname -s) != Linux || $# != 2 || ! $1 =~ ^[[:alnum:]][[:alnum:]_-]{0,63}$ || $1 == active-user || ($2 != gnome && $2 != kde) ]]; then
+    echo 'Usage: check-wayland EXACT_LOGIN_ID gnome|kde' >&2
+    exit 2
+fi
+if [[ $EUID == 0 || ${XDG_SESSION_TYPE:-} != wayland || ${XDG_SESSION_ID:-} != "$1" || -z ${WAYLAND_DISPLAY:-} ]]; then
+    echo 'Run inside the selected unprivileged Wayland login.' >&2
+    exit 2
+fi
+case "${XDG_CURRENT_DESKTOP:-}:$2" in
+    *GNOME*:gnome|*KDE*:kde) ;;
+    *) echo 'The selected compositor does not match this graphical session.' >&2; exit 2 ;;
+esac
+for bin in vrooli go python3; do
+    command -v "$bin" >/dev/null || { printf 'Missing executable %s\n' "$bin" >&2; exit 2; }
+done
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+cd "$here/../../api"
+# Verify both installed host-CLI call forms and the portal's capabilities before
+# creating the disposable owner fixture. Do not inherit a semantic-field opt-in.
+unset DEVICE_CONTROL_TEST_ATSPI_SOCKET
+go run -mod=readonly ./cmd/desktop-companion --preflight --wayland-session "$1" --wayland-compositor "$2" |
+    python3 -I -c 'import json,sys
+result=json.load(sys.stdin)
+print(json.dumps(result))
+if result["reason"]!="wayland_portal_consent_required" or result["capture_allowed"] or result["input_allowed"]:
+    raise SystemExit("The companion could not verify this login for sharing.")'
+go run -mod=readonly ./cmd/desktop-helper prepare-portal-owner --session "$1" --wayland "$2" >/dev/null
+DEVICE_CONTROL_TEST_WAYLAND_SESSION=$1 DEVICE_CONTROL_TEST_WAYLAND_BACKEND=$2 \
+    go test -mod=readonly -count=1 -run '^Test(LiveWaylandHelperLoginBinding|PortalWaylandDiscovery)$' \
+    ./internal/native/wayland ./internal/control

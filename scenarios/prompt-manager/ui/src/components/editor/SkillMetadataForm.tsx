@@ -43,7 +43,7 @@ export function SkillMetadataForm({
         />
         <div className="flex-1">
           <label htmlFor="name" className="block text-sm font-medium text-muted-foreground mb-1">
-            Name <span className="text-red-400">*</span>
+            Name <span className="text-app-danger">*</span>
           </label>
           <input
             id="name"
@@ -54,11 +54,11 @@ export function SkillMetadataForm({
             className={cn(
               'w-full px-3 py-2 bg-muted border rounded-lg text-foreground text-sm',
               'placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary',
-              validation.errors.name ? 'border-red-500' : 'border-border'
+              validation.errors.name ? 'border-app-danger' : 'border-border'
             )}
           />
           {validation.errors.name && (
-            <p className="mt-1 text-xs text-red-400">{validation.errors.name}</p>
+            <p className="mt-1 text-xs text-app-danger">{validation.errors.name}</p>
           )}
         </div>
       </div>
@@ -77,11 +77,11 @@ export function SkillMetadataForm({
           className={cn(
             'w-full px-3 py-2 bg-muted border rounded-lg text-foreground text-sm resize-none',
             'placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary',
-            validation.errors.description ? 'border-red-500' : 'border-border'
+            validation.errors.description ? 'border-app-danger' : 'border-border'
           )}
         />
         {validation.errors.description && (
-          <p className="mt-1 text-xs text-red-400">{validation.errors.description}</p>
+          <p className="mt-1 text-xs text-app-danger">{validation.errors.description}</p>
         )}
       </div>
 
