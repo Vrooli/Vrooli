@@ -2,6 +2,7 @@ package validation
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -105,5 +106,36 @@ func main() {}`, &corestorage.OwnerManifest{
 	}
 	if !filesystemFindingCodes(findings)["RETENTION_AUTHORITY_MISSING"] {
 		t.Fatalf("findings = %#v, want retention-authority finding", findings)
+	}
+}
+
+func TestFilesystemContractSkipsExemptDirectoriesAndHonorsCancellation(t *testing.T) {
+	root := t.TempDir()
+	generated := filepath.Join(root, ".git")
+	if err := os.MkdirAll(generated, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(generated, "generated.go"), []byte(`package main
+import "os"
+func write() { _ = os.RemoveAll("/tmp/generated") }`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ac := AnalyzerContext{
+		RepoRoot: root,
+		Owner:    &corestorage.OwnerManifest{Kind: corestorage.OwnerProject, ID: "project", StorageDeclared: true},
+	}
+	findings, err := (filesystemContract{}).Analyze(context.Background(), ac)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 0 {
+		t.Fatalf("generated directory findings = %#v, want none", findings)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err = (filesystemContract{}).Analyze(ctx, ac)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("analyzer error = %v, want context canceled", err)
 	}
 }

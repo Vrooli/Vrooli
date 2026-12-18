@@ -53,6 +53,34 @@ type planRecordingStore struct {
 	planSaveCount int
 }
 
+type failingRecoveryStore struct {
+	*MemoryStore
+	mu            sync.Mutex
+	runSaveCalls  int
+	failRunSaveAt int
+	runSaveErr    error
+	actionSaveErr error
+}
+
+func (s *failingRecoveryStore) SaveRecoveryRun(ctx context.Context, run RecoveryRun) error {
+	s.mu.Lock()
+	s.runSaveCalls++
+	call := s.runSaveCalls
+	failAt, failure := s.failRunSaveAt, s.runSaveErr
+	s.mu.Unlock()
+	if failAt > 0 && call == failAt {
+		return failure
+	}
+	return s.MemoryStore.SaveRecoveryRun(ctx, run)
+}
+
+func (s *failingRecoveryStore) SaveRecoveryActionMetrics(ctx context.Context, runID, providerID, rung string, reclaimed, before, after int64, filesRemoved int, duration time.Duration, result cleanup.ApplyResult) error {
+	if s.actionSaveErr != nil {
+		return s.actionSaveErr
+	}
+	return s.MemoryStore.SaveRecoveryActionMetrics(ctx, runID, providerID, rung, reclaimed, before, after, filesRemoved, duration, result)
+}
+
 func (s *planRecordingStore) SavePlan(ctx context.Context, plan Plan) error {
 	s.mu.Lock()
 	s.planSaveCount++
@@ -363,13 +391,17 @@ func (p *tierProvider) didApply() bool {
 // tier filter blocks a provider that policy would otherwise happily run,
 // rather than passing because policy blocked it first.
 func newPressureService(t *testing.T, provs ...cleanup.Provider) *Service {
+	return newPressureServiceWithStore(t, NewMemoryStore(), provs...)
+}
+
+func newPressureServiceWithStore(t *testing.T, store Store, provs ...cleanup.Provider) *Service {
 	t.Helper()
 
 	registry, err := providers.NewRegistry(provs...)
 	if err != nil {
 		t.Fatalf("NewRegistry: %v", err)
 	}
-	svc := NewService(registry, NewMemoryStore(), nil)
+	svc := NewService(registry, store, nil)
 
 	policies := make(map[string]cleanup.ProviderPolicy, len(provs))
 	for _, p := range provs {
@@ -434,6 +466,85 @@ func TestStartRecoveryReturnsImmediatelyAndWaitsForTerminalResult(t *testing.T) 
 	}
 	if len(events.types) != 3 || events.types[0] != "storage.recovery.started" || events.types[1] != "storage.recovery.action" || events.types[2] != "storage.recovery.completed" {
 		t.Fatalf("recovery events = %v, want started then completed", events.types)
+	}
+}
+
+func TestStartRecoveryPersistsBeforeDispatch(t *testing.T) {
+	provider := &tierProvider{id: "must-not-run", tier: cleanup.SafetyTierSafe, approval: cleanup.ApprovalModeNone}
+	store := &failingRecoveryStore{
+		MemoryStore: NewMemoryStore(), failRunSaveAt: 1,
+		runSaveErr: errors.New("recovery ledger unavailable"),
+	}
+	svc := newPressureServiceWithStore(t, store, provider)
+
+	if _, err := svc.StartRecovery(context.Background(), "PRESSURE_TRIGGER_MANUAL", "/", 96, 1024, 0, false); err == nil || !strings.Contains(err.Error(), "recovery ledger unavailable") {
+		t.Fatalf("StartRecovery error = %v, want initial ledger failure", err)
+	}
+	if provider.didApply() {
+		t.Fatal("provider applied despite failure to persist accepted recovery run")
+	}
+	if got := svc.ListRecovery(10); len(got) != 0 {
+		t.Fatalf("in-memory accepted recovery runs = %#v, want none", got)
+	}
+}
+
+func TestRecoveryActionLedgerFailureStopsFurtherProviderWork(t *testing.T) {
+	first := &tierProvider{id: "a-first", tier: cleanup.SafetyTierSafe, approval: cleanup.ApprovalModeNone}
+	second := &tierProvider{id: "z-second", tier: cleanup.SafetyTierSafe, approval: cleanup.ApprovalModeNone}
+	store := &failingRecoveryStore{MemoryStore: NewMemoryStore(), actionSaveErr: errors.New("action ledger unavailable")}
+	svc := newPressureServiceWithStore(t, store, first, second)
+	run, err := svc.StartRecovery(context.Background(), "PRESSURE_TRIGGER_MANUAL", "/", 96, 1024, 0, false)
+	if err != nil {
+		t.Fatalf("StartRecovery: %v", err)
+	}
+	completed, waitErr := svc.WaitRecovery(context.Background(), run.ID)
+	if waitErr != nil {
+		t.Fatalf("WaitRecovery: %v", waitErr)
+	}
+	if completed.Status != RecoveryFailed || !strings.Contains(completed.Reason, "action ledger unavailable") {
+		t.Fatalf("recovery result = %#v, want failed with action ledger error", completed)
+	}
+	if !first.didApply() || second.didApply() {
+		t.Fatalf("provider effects first=%t second=%t; want first applied and second stopped", first.didApply(), second.didApply())
+	}
+	if completed.ReclaimedBytes != 1000 {
+		t.Fatalf("reclaimed bytes = %d, want applied bytes retained on failure", completed.ReclaimedBytes)
+	}
+}
+
+func TestTerminalLedgerFailureIsVisibleThroughWait(t *testing.T) {
+	provider := &tierProvider{id: "terminal-ledger", tier: cleanup.SafetyTierSafe, approval: cleanup.ApprovalModeNone}
+	store := &failingRecoveryStore{
+		MemoryStore: NewMemoryStore(), failRunSaveAt: 2,
+		runSaveErr: errors.New("terminal ledger unavailable"),
+	}
+	svc := newPressureServiceWithStore(t, store, provider)
+	run, err := svc.StartRecovery(context.Background(), "PRESSURE_TRIGGER_MANUAL", "/", 1, 1<<40, 15, false)
+	if err != nil {
+		t.Fatalf("StartRecovery: %v", err)
+	}
+	completed, waitErr := svc.WaitRecovery(context.Background(), run.ID)
+	if waitErr == nil || !strings.Contains(waitErr.Error(), "terminal ledger unavailable") {
+		t.Fatalf("WaitRecovery error = %v, want terminal persistence error", waitErr)
+	}
+	if completed.Status != RecoveryFailed || completed.StoppedBecause != "ledger_persist_failed" {
+		t.Fatalf("recovery result = %#v, want visible persistence failure", completed)
+	}
+}
+
+func TestInterruptedRecoveryReconciliationReturnsLedgerFailure(t *testing.T) {
+	base := NewMemoryStore()
+	started := time.Now().UTC().Add(-time.Minute)
+	if err := base.SaveRecoveryRun(context.Background(), RecoveryRun{ID: "interrupted", Status: RecoveryRunning, StartedAt: started}); err != nil {
+		t.Fatal(err)
+	}
+	store := &failingRecoveryStore{MemoryStore: base, failRunSaveAt: 1, runSaveErr: errors.New("reconciliation ledger unavailable")}
+	svc := NewService(nil, store, nil)
+	if err := svc.ReconcileInterruptedRecoveryRuns(context.Background()); err == nil || !strings.Contains(err.Error(), "reconciliation ledger unavailable") {
+		t.Fatalf("ReconcileInterruptedRecoveryRuns error = %v, want ledger failure", err)
+	}
+	if got := svc.ListRecovery(10); len(got) != 0 {
+		t.Fatalf("in-memory reconciled runs = %#v, want none after failed durable write", got)
 	}
 }
 

@@ -132,15 +132,22 @@ func (c *Controller) TickResult(ctx context.Context) (TickResult, error) {
 	if err != nil {
 		errs = append(errs, "notice: "+err.Error())
 	}
-	if c.Decider.Policy().Approval == providers.ModelApprovalAutomatic {
+	switch c.Decider.Policy().Approval {
+	case providers.ModelApprovalAutomatic:
 		if len(d.Selected) > 0 {
 			res.AutoOutcomes = c.Decider.ApplyApproved(ctx, d.Selected, "automatic model retention ("+selectionReason(d)+")", "storage-manager model retention")
 			if err := c.sendOutcome(ctx, "automatic", res.AutoOutcomes); err != nil {
 				errs = append(errs, "outcome notice: "+err.Error())
 			}
 		}
-	} else if err := c.reconcileAsk(ctx, d, &res); err != nil {
-		errs = append(errs, "decision: "+err.Error())
+	case providers.ModelApprovalReportOnly:
+		if err := c.withdrawPending(ctx, "Model retention is now report-only; prior eviction decisions were withdrawn.", &res); err != nil {
+			errs = append(errs, "withdraw decisions: "+err.Error())
+		}
+	default:
+		if err := c.reconcileAsk(ctx, d, &res); err != nil {
+			errs = append(errs, "decision: "+err.Error())
+		}
 	}
 	if len(errs) > 0 {
 		return res, fmt.Errorf("%s", strings.Join(errs, "; "))
@@ -158,8 +165,9 @@ func (c *Controller) notify(ctx context.Context, d providers.ModelEvictionDecisi
 	if c.Notices == nil || c.Store == nil {
 		return false, nil
 	}
-	title, body, urgency := noticeText(d, over, broken, c.Decider.Policy().CheckInterval)
-	situation := []string{string(d.Band)}
+	policy := c.Decider.Policy()
+	title, body, urgency := noticeText(d, over, broken, policy.CheckInterval, policy.Approval)
+	situation := []string{string(d.Band), "approval:" + policy.Approval}
 	for _, s := range over {
 		situation = append(situation, "over:"+s.Resource)
 	}
@@ -181,7 +189,7 @@ func (c *Controller) notify(ctx context.Context, d providers.ModelEvictionDecisi
 	return true, nil
 }
 
-func noticeText(d providers.ModelEvictionDecision, over, broken []providers.ModelStoreSummary, interval time.Duration) (string, string, string) {
+func noticeText(d providers.ModelEvictionDecision, over, broken []providers.ModelStoreSummary, interval time.Duration, approval string) (string, string, string) {
 	var parts []string
 	urgency := "normal"
 	for _, fs := range d.Filesystems {
@@ -200,7 +208,14 @@ func noticeText(d providers.ModelEvictionDecision, over, broken []providers.Mode
 		parts = append(parts, fmt.Sprintf("Storage Manager could not check %s models: %s", s.Resource, s.Error))
 	}
 	if len(d.Selected) > 0 {
-		parts = append(parts, fmt.Sprintf("%d idle models (%s) can be removed; a decision with the list is waiting for you.", len(d.Selected), humanBytes(d.SelectedBytes)))
+		switch approval {
+		case providers.ModelApprovalAutomatic:
+			parts = append(parts, fmt.Sprintf("Automatic model retention selected %d idle models (%s) for removal.", len(d.Selected), humanBytes(d.SelectedBytes)))
+		case providers.ModelApprovalReportOnly:
+			parts = append(parts, fmt.Sprintf("The report-only policy found %d idle models (%s) that could be removed; no models will be changed.", len(d.Selected), humanBytes(d.SelectedBytes)))
+		default:
+			parts = append(parts, fmt.Sprintf("%d idle models (%s) can be removed; a decision with the list is waiting for you.", len(d.Selected), humanBytes(d.SelectedBytes)))
+		}
 	} else {
 		held := 0
 		for _, c := range d.Candidates {
@@ -217,6 +232,26 @@ func noticeText(d providers.ModelEvictionDecision, over, broken []providers.Mode
 	return title, strings.Join(parts, " "), urgency
 }
 
+func (c *Controller) withdrawPending(ctx context.Context, reason string, res *TickResult) error {
+	if c.Store == nil {
+		return nil
+	}
+	pending, err := c.Store.Pending(ctx)
+	if err != nil {
+		return err
+	}
+	for _, ask := range pending {
+		ok, err := c.Raiser.Withdraw(ctx, ask.ID, SubjectKey, reason)
+		if err != nil {
+			return err
+		}
+		if ok {
+			res.Withdrawn++
+		}
+	}
+	return nil
+}
+
 // selection is what one ask approves: exactly these identities.
 type selection struct {
 	Models []providers.ModelCandidate `json:"models"`
@@ -226,7 +261,7 @@ type selection struct {
 func selectionID(d providers.ModelEvictionDecision) string {
 	ids := make([]string, 0, len(d.Selected))
 	for _, c := range d.Selected {
-		ids = append(ids, providers.ModelItemID(c)+"#"+fmt.Sprint(c.Bytes))
+		ids = append(ids, providers.ModelItemID(c)+"#"+fmt.Sprint(c.Bytes)+"#"+c.ModelRoot+"#"+c.InstalledAt.UTC().Format(time.RFC3339Nano))
 	}
 	sort.Strings(ids)
 	return "model-eviction-" + shortHash(strings.Join(ids, "|"))
@@ -341,8 +376,8 @@ func DecisionFacts(d providers.ModelEvictionDecision, id, reason string) operato
 		Urgency:              urgency,
 		BigPicture:           truncateRunes(bigPicture, operatordecision.MaxBigPictureCodePoints),
 		TechnicalDetails:     truncateRunes(details, operatordecision.MaxTechnicalDetailsCodePoints),
-		Correlation: map[string]string{correlationAskID: id},
-		SubjectKey:  SubjectKey,
+		Correlation:          map[string]string{correlationAskID: id},
+		SubjectKey:           SubjectKey,
 	}
 }
 
@@ -380,6 +415,15 @@ func (r *Resolver) Apply(ctx context.Context, resolution operatordecision.Decisi
 	now := time.Now().UTC()
 	if r.Now != nil {
 		now = r.Now().UTC()
+	}
+	if r.Decider != nil && r.Decider.Policy().Approval != providers.ModelApprovalOperator {
+		ask.State = operatordecision.PendingStateWithdrawn
+		ask.ResolvedAt = &now
+		if ask.Extra == nil {
+			ask.Extra = map[string]string{}
+		}
+		ask.Extra[extraAnswer] = "policy_changed"
+		return true, r.Store.Put(ctx, ask)
 	}
 	if resolution.State == operatordecision.StateWithdrawn {
 		if resolution.SupersededByAskID == "" {

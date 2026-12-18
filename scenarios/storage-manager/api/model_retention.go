@@ -39,7 +39,7 @@ func startModelRetention(ctx context.Context, logger *log.Logger, service any, g
 			Publisher: eventbus.NewDiscoveredClient(context.Background()), Window: modeleviction.AskWindow, Clock: schedule.System(),
 		},
 	}
-	go controller.Run(ctx, gate.Run)
+	go controller.Run(ctx, func(fn func() error) error { return gate.RunNamed("model-store-retention.tick", fn) })
 	return []operatordecision.DomainEffect{&modeleviction.Resolver{
 		Decider: provider, Store: store, Notices: notices, Logf: logger.Printf,
 		Async: func(fn func()) { go fn() },

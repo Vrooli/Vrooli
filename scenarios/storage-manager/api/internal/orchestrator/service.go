@@ -143,6 +143,9 @@ type Store interface {
 	GetPlan(context.Context, string) (Plan, bool, error)
 	SaveApply(context.Context, ApplyReport) error
 	ApplyByKey(context.Context, string) (ApplyReport, bool, error)
+	SaveRecoveryRun(context.Context, RecoveryRun) error
+	ListRecoveryRuns(context.Context, int) ([]RecoveryRun, error)
+	SaveRecoveryActionMetrics(context.Context, string, string, string, int64, int64, int64, int, time.Duration, cleanup.ApplyResult) error
 	AddAudit(context.Context, AuditEvent) error
 	ListAudit(context.Context) ([]AuditEvent, error)
 }
@@ -926,16 +929,18 @@ func hashJSON(v any) string {
 }
 
 type MemoryStore struct {
-	mu      sync.Mutex
-	policy  Policy
-	hasPol  bool
-	plans   map[string]Plan
-	applies map[string]ApplyReport
-	audit   []AuditEvent
+	mu              sync.Mutex
+	policy          Policy
+	hasPol          bool
+	plans           map[string]Plan
+	applies         map[string]ApplyReport
+	recoveryRuns    map[string]RecoveryRun
+	recoveryActions int
+	audit           []AuditEvent
 }
 
 func NewMemoryStore() *MemoryStore {
-	return &MemoryStore{plans: map[string]Plan{}, applies: map[string]ApplyReport{}}
+	return &MemoryStore{plans: map[string]Plan{}, applies: map[string]ApplyReport{}, recoveryRuns: map[string]RecoveryRun{}}
 }
 
 func (s *MemoryStore) SavePolicy(_ context.Context, p Policy) error {
@@ -978,6 +983,46 @@ func (s *MemoryStore) ApplyByKey(_ context.Context, key string) (ApplyReport, bo
 	defer s.mu.Unlock()
 	r, ok := s.applies[key]
 	return r, ok, nil
+}
+
+func (s *MemoryStore) SaveRecoveryRun(ctx context.Context, run RecoveryRun) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	run.Done = nil
+	s.recoveryRuns[run.ID] = run
+	return nil
+}
+
+func (s *MemoryStore) ListRecoveryRuns(ctx context.Context, limit int) ([]RecoveryRun, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]RecoveryRun, 0, len(s.recoveryRuns))
+	for _, run := range s.recoveryRuns {
+		out = append(out, run)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].StartedAt.After(out[j].StartedAt) })
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+// SaveRecoveryActionMetrics keeps the in-memory test store behavior aligned
+// with the required recovery-ledger contract. It records no durable evidence.
+func (s *MemoryStore) SaveRecoveryActionMetrics(ctx context.Context, _ string, _ string, _ string, _ int64, _ int64, _ int64, _ int, _ time.Duration, _ cleanup.ApplyResult) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.recoveryActions++
+	s.mu.Unlock()
+	return nil
 }
 
 func (s *MemoryStore) AddAudit(_ context.Context, e AuditEvent) error {

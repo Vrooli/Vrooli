@@ -37,6 +37,37 @@ func TestScanReportsUnknownUnattributedBytesWhenCoverageIsUnreadable(t *testing.
 	}
 }
 
+func TestModelStorageProjectionIsAdditiveToLegacyCensusReports(t *testing.T) {
+	var legacy Report
+	if err := json.Unmarshal([]byte(`{"root":"/repo","measured_bytes":100,"attributed_bytes":90}`), &legacy); err != nil {
+		t.Fatal(err)
+	}
+	if legacy.ModelStorage != nil || legacy.MeasuredBytes != 100 || legacy.AttributedBytes != 90 {
+		t.Fatalf("legacy report changed after decoding new optional fields: %+v", legacy)
+	}
+
+	observed := int64(64)
+	legacy.Findings = []Finding{{Code: "MODEL_STORAGE_OVER_BUDGET", Severity: "warning", ObservedBytes: &observed, Message: "allocation exceeds budget"}}
+	legacy.ModelStorage = &ModelStorageSample{
+		ObservedAt: time.Date(2026, time.December, 7, 17, 0, 0, 0, time.UTC),
+		Roots:      []ModelRootSample{{ID: "models/cache", Status: "measured", AllocatedBytes: &observed}},
+	}
+	payload, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var roundTrip Report
+	if err := json.Unmarshal(payload, &roundTrip); err != nil {
+		t.Fatal(err)
+	}
+	if roundTrip.ModelStorage == nil || len(roundTrip.ModelStorage.Roots) != 1 || roundTrip.Findings[0].ObservedBytes == nil {
+		t.Fatalf("model allocation evidence was not preserved: %s", payload)
+	}
+	if *roundTrip.Findings[0].ObservedBytes != observed || roundTrip.MeasuredBytes != 100 || roundTrip.AttributedBytes != 90 {
+		t.Fatalf("model projection changed evidence or census totals: %+v", roundTrip)
+	}
+}
+
 func TestDispositionSeparatesProtectedManagedAndUnknownState(t *testing.T) {
 	if got := dispositionForClass(corestorage.ClassData); got != DispositionOwnedProtected {
 		t.Fatalf("data disposition = %q", got)

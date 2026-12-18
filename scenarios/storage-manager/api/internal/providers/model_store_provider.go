@@ -29,6 +29,8 @@ type ModelStore interface {
 type ModelEvictionRequest struct {
 	Name, Digest string
 	Size         int64
+	ModelRoot    string
+	InstalledAt  time.Time
 	Reason       string
 	RequestedBy  string
 }
@@ -76,6 +78,12 @@ func (s CommandModelStore) Inventory(ctx context.Context) (modelretention.Invent
 
 func (s CommandModelStore) Evict(ctx context.Context, req ModelEvictionRequest) (modelretention.EvictResult, error) {
 	args := []string{"models", "evict", req.Name, "--digest", req.Digest, "--size", strconv.FormatInt(req.Size, 10), "--json"}
+	if req.ModelRoot != "" {
+		args = append(args, "--model-root", req.ModelRoot)
+	}
+	if !req.InstalledAt.IsZero() {
+		args = append(args, "--installed-at", req.InstalledAt.UTC().Format(time.RFC3339Nano))
+	}
 	if req.Reason != "" {
 		args = append(args, "--reason", req.Reason)
 	}
@@ -225,10 +233,12 @@ func (p *ModelStoreRetentionProvider) observe(ctx context.Context, store ModelSt
 
 // modelItemIdentity is the PreviewItem identity: exactly what was decided.
 type modelItemIdentity struct {
-	Resource string `json:"resource"`
-	Name     string `json:"name"`
-	Digest   string `json:"digest"`
-	Size     int64  `json:"size"`
+	Resource    string    `json:"resource"`
+	ModelRoot   string    `json:"model_root,omitempty"`
+	Name        string    `json:"name"`
+	Digest      string    `json:"digest"`
+	Size        int64     `json:"size"`
+	InstalledAt time.Time `json:"installed_at,omitzero"`
 }
 
 // ModelItemID is the stable preview item id for one candidate.
@@ -237,7 +247,10 @@ func ModelItemID(c ModelCandidate) string {
 }
 
 func modelPreviewItem(c ModelCandidate) cleanup.PreviewItem {
-	identity, _ := json.Marshal(modelItemIdentity{Resource: c.Resource, Name: c.Name, Digest: c.Digest, Size: c.Bytes})
+	identity, _ := json.Marshal(modelItemIdentity{
+		Resource: c.Resource, ModelRoot: c.ModelRoot, Name: c.Name, Digest: c.Digest,
+		Size: c.Bytes, InstalledAt: c.InstalledAt,
+	})
 	return cleanup.PreviewItem{
 		ID: ModelItemID(c), Path: "model-store://" + c.Resource + "/" + c.Name,
 		Description: fmt.Sprintf("%s model %s, idle %s, selected for %s; reacquire: %s", c.Resource, c.Name, roundDays(c.IdleFor), c.SelectedFor, strings.Join(c.Reacquire, " ")),
@@ -321,6 +334,7 @@ type ModelEvictionOutcome struct {
 	Refused    string `json:"refused,omitempty"`
 	Error      string `json:"error,omitempty"`
 	Reacquire  string `json:"reacquire,omitempty"`
+	Retryable  bool   `json:"retryable,omitempty"`
 }
 
 // ApplyApproved evicts the approved candidates that are still eligible now.
@@ -346,6 +360,10 @@ func (p *ModelStoreRetentionProvider) ApplyApproved(ctx context.Context, approve
 			outcome.Refused = "no longer installed with the approved digest"
 		case !now.Eligible:
 			outcome.Refused = "no longer eligible: " + now.Held
+		case now.ModelRoot != want.ModelRoot:
+			outcome.Refused = "model store root changed since approval"
+		case !now.InstalledAt.Equal(want.InstalledAt):
+			outcome.Refused = "model installation changed since approval"
 		case now.Bytes != want.Bytes:
 			outcome.Refused = "size changed since approval"
 		}
@@ -357,9 +375,13 @@ func (p *ModelStoreRetentionProvider) ApplyApproved(ctx context.Context, approve
 			outcomes = append(outcomes, outcome)
 			continue
 		}
-		result, err := store.Evict(ctx, ModelEvictionRequest{Name: want.Name, Digest: want.Digest, Size: want.Bytes, Reason: reason, RequestedBy: requestedBy})
+		result, err := store.Evict(ctx, ModelEvictionRequest{
+			Name: want.Name, Digest: want.Digest, Size: want.Bytes, ModelRoot: want.ModelRoot,
+			InstalledAt: want.InstalledAt, Reason: reason, RequestedBy: requestedBy,
+		})
 		outcome.Evicted, outcome.FreedBytes, outcome.Refused = result.Evicted, result.FreedBytes, result.Refused
 		outcome.Reacquire = strings.Join(result.Reacquire, " ")
+		outcome.Retryable = result.Retryable
 		if err != nil {
 			outcome.Error = err.Error()
 		}
@@ -377,6 +399,11 @@ func (p *ModelStoreRetentionProvider) Apply(ctx context.Context, req cleanup.App
 		return cleanup.ApplyResult{}, fmt.Errorf("provider %s requires idempotency key", meta.ID)
 	}
 	result := cleanup.ApplyResult{ProviderID: meta.ID}
+	if p.policy.Approval == ModelApprovalReportOnly {
+		result.SkippedItems = previewItemIDs(req.Preview.Items)
+		result.Warnings = []string{"model retention policy is report-only; selected models were left unchanged"}
+		return result, nil
+	}
 	if req.ApprovalMode != cleanup.ApprovalModeOperator {
 		result.SkippedItems = previewItemIDs(req.Preview.Items)
 		result.Warnings = []string{"operator approval required"}
@@ -390,7 +417,10 @@ func (p *ModelStoreRetentionProvider) Apply(ctx context.Context, req cleanup.App
 			result.Warnings = append(result.Warnings, item.ID+": unreadable identity")
 			continue
 		}
-		approved = append(approved, ModelCandidate{Resource: identity.Resource, Name: identity.Name, Digest: identity.Digest, Bytes: identity.Size})
+		approved = append(approved, ModelCandidate{
+			Resource: identity.Resource, ModelRoot: identity.ModelRoot, Name: identity.Name,
+			Digest: identity.Digest, Bytes: identity.Size, InstalledAt: identity.InstalledAt,
+		})
 	}
 	for _, o := range p.ApplyApproved(ctx, approved, "cleanup plan "+req.PlanID, "storage-manager cleanup apply") {
 		if o.Evicted {
@@ -417,7 +447,10 @@ func (p *ModelStoreRetentionProvider) Verify(ctx context.Context, req cleanup.Ve
 			return cleanup.VerifyResult{Verified: false, Message: fmt.Sprintf("%s inventory unavailable: %v", store.Resource(), err)}, nil
 		}
 		for _, m := range inv.Models {
-			present[ModelItemID(ModelCandidate{Resource: store.Resource(), Name: m.Name, Digest: m.Digest})] = true
+			present[ModelItemID(ModelCandidate{
+				Resource: store.Resource(), ModelRoot: inv.ModelRoot, Name: m.Name, Digest: m.Digest,
+				Bytes: m.Bytes, InstalledAt: m.ModifiedAt,
+			})] = true
 		}
 	}
 	for _, id := range req.ApplyResult.AppliedItems {

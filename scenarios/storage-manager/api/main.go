@@ -15,6 +15,7 @@ import (
 
 	"github.com/vrooli/vrooli/packages/credential-authority-go/eventpublishing"
 	"github.com/vrooli/vrooli/packages/credential-authority-go/hubidentity"
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 
 	"storage-manager/internal/census"
 	"storage-manager/internal/dbmaintenance"
@@ -116,16 +117,16 @@ func main() {
 	if repoRoot != "" {
 		snapshotStore := census.NewSnapshotStore(db).WithFreshness(censusInterval())
 		storageScheduler := census.NewScheduler(censusInterval(), func(ctx context.Context) error {
-			return backgroundGate.Run(func() error {
+			return backgroundGate.RunCancelableNamed(ctx, "census.scan-inventory", func(workCtx context.Context) error {
 				inventory, err := inventorycache.Load(repoRoot, storage.Platform(runtime.GOOS))
 				if err != nil {
 					return err
 				}
-				report, err := census.ScanInventory(repoRoot, inventory)
+				report, err := census.ScanInventoryContext(workCtx, repoRoot, inventory)
 				if err != nil {
 					return err
 				}
-				_, err = snapshotStore.Save(ctx, report)
+				_, err = snapshotStore.Save(workCtx, report)
 				return err
 			})
 		}).WithDutyCycle(censusDutyCycle()).WithObserver(func(cycle census.Cycle) {
@@ -147,7 +148,7 @@ func main() {
 		// plus any location an operator has approved a time-boxed deletion grant
 		// for through the decision inbox (projected as an allow rule).
 		policybridge.StartGuarded(schedulerContext, logger, repoRoot, policyGrantSource{store: grantStore}, grantRepublisher, func(fn func() error) error {
-			return backgroundGate.RunWhenOpen(schedulerContext, fn)
+			return backgroundGate.RunWhenOpenNamed(schedulerContext, "policybridge.republish", fn)
 		})
 		// Fail closed: retention deletes, so a pass that cannot write receipts
 		// must not start at all. Skipping the scheduler is the right blast
@@ -161,7 +162,10 @@ func main() {
 		}
 	}
 
-	cleanupModule, cleanupService := cleanupH.ModuleWithLifecycle(schedulerContext, logger, db, fileRoots, backgroundGate)
+	cleanupModule, cleanupService, cleanupErr := cleanupH.ModuleWithLifecycle(schedulerContext, logger, db, fileRoots, backgroundGate)
+	if cleanupErr != nil {
+		logger.Fatalf("cleanup recovery initialization failed: %v", cleanupErr)
+	}
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: logger},
 		healthH.Module(db, "storage-manager-api", "1.0.0"),
@@ -208,7 +212,9 @@ func main() {
 	// never keeps a request nothing waits on. A withdrawal that could not be
 	// published is sent again on the next pass.
 	go func() {
-		deletiongrant.Reconciler{Store: grantStore, Withdrawn: grantRaiser, Gate: backgroundGate.Run}.Run(schedulerContext, deletionGrantReconcileInterval, func(res deletiongrant.Result, err error) {
+		deletiongrant.Reconciler{Store: grantStore, Withdrawn: grantRaiser, Gate: func(fn func() error) error {
+			return backgroundGate.RunNamed("deletiongrant.reconcile", fn)
+		}}.Run(schedulerContext, deletionGrantReconcileInterval, func(res deletiongrant.Result, err error) {
 			if err != nil {
 				logger.Printf("deletion-grant reconcile: %v", err)
 			} else if res != (deletiongrant.Result{}) {
@@ -231,7 +237,7 @@ func main() {
 				eventbus.RunSubscriptionReconciler(schedulerContext, eventbus.SubscriptionReconcilerConfig{
 					Interval: 30 * time.Second, AttemptTimeout: 15 * time.Second, Attempts: 1,
 				}, func(ctx context.Context) error {
-					return backgroundGate.RunWhenOpen(ctx, func() error { return deletiongrant.ReconcileSubscription(ctx, target) })
+					return backgroundGate.RunWhenOpenNamed(ctx, "deletiongrant.reconcile-subscription", func() error { return deletiongrant.ReconcileSubscription(ctx, target) })
 				}, func(err error) {
 					logger.Printf("deletion-grant answer subscription reconcile failed; retry scheduled: %v", err)
 				})
@@ -285,7 +291,7 @@ func startCensusBackfill(ctx context.Context, logger *log.Logger, db *database.R
 			return
 		case <-timer.C:
 		}
-		_ = gate.RunWhenOpen(ctx, func() error {
+		_ = gate.RunWhenOpenNamed(ctx, "census.backfill", func() error {
 			backfillCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 			defer cancel()
 			root, err := census.DeviceRoot(repoRoot)
@@ -381,7 +387,7 @@ func startRetentionScheduler(ctx context.Context, logger *log.Logger, repoRoot s
 	reclaimer := &managerRetention.HTTPOwnerReclaimer{ResolveURL: discovery.ResolveScenarioURLDefault, HTTPClient: http.DefaultClient}
 	events := eventbus.NewDiscoveredClient(ctx)
 	managerRetention.NewScheduler(retentionInterval(), func(cycleCtx context.Context) error {
-		return gate.Run(func() error {
+		return gate.RunNamed("storage-retention.enforce", func() error {
 			inventory, err := inventorycache.Load(repoRoot, platform)
 			if err != nil {
 				return err
@@ -510,7 +516,13 @@ func ownerLifecycleHooks(gate *workgate.Gate, service *orchestrator.Service) lif
 		Snapshot: func(ctx context.Context) (lifecycle.Inventory, error) {
 			inventory, err := service.Snapshot(ctx)
 			if err == nil {
-				inventory.Remaining += int32(gate.Active())
+				background := gate.ActiveWork()
+				inventory.Remaining += int32(len(background))
+				for _, item := range background {
+					inventory.Work = append(inventory.Work, &commonv1.LifecycleWorkItem{
+						Id: item.ID, Kind: item.Kind, Status: "running", PhysicalExecutorPresent: true,
+					})
+				}
 			}
 			return inventory, err
 		},

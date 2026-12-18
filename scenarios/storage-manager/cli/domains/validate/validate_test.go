@@ -12,6 +12,57 @@ func TestGroupName(t *testing.T) {
 	}
 }
 
+func TestHasSchemaBootstrapRecognizesOwnedSplitBootstrap(t *testing.T) {
+	tests := []struct {
+		name   string
+		source string
+		want   bool
+	}{
+		{name: "qualified ensure", source: `package p
+import db "github.com/vrooli/api-core/database"
+func start(ctx context.Context) { _ = db.EnsureSchemas(ctx, primary, provider) }`, want: true},
+		{name: "matching apply and verify", source: `package p
+import db "github.com/vrooli/api-core/database"
+func start(ctx context.Context) {
+ provider := schema.Provider()
+ if err := db.ApplySchemas(ctx, conn, provider); err != nil { return }
+ if err := db.VerifyDeclaredColumns(ctx, conn, provider); err != nil { return }
+}`, want: true},
+		{name: "matching apply and reconcile", source: `package p
+import "github.com/vrooli/api-core/database"
+func start(ctx context.Context) {
+ if err := database.ApplySchemas(ctx, conn, provider); err != nil { return }
+ if err := database.ReconcileDeclaredColumns(ctx, conn, provider); err != nil { return }
+}`, want: true},
+		{name: "mismatched pool rejected", source: `package p
+import "github.com/vrooli/api-core/database"
+func start(ctx context.Context) {
+ if err := database.ApplySchemas(ctx, connA, provider); err != nil { return }
+ if err := database.VerifyDeclaredColumns(ctx, connB, provider); err != nil { return }
+}`, want: false},
+		{name: "mismatched providers rejected", source: `package p
+import "github.com/vrooli/api-core/database"
+func start(ctx context.Context) {
+ if err := database.ApplySchemas(ctx, conn, providerA); err != nil { return }
+ if err := database.VerifyDeclaredColumns(ctx, conn, providerB); err != nil { return }
+}`, want: false},
+		{name: "lookalike import rejected", source: `package p
+import database "example.com/database"
+func start(ctx context.Context) { _ = database.EnsureSchemas(ctx, primary, provider) }`, want: false},
+		{name: "comment rejected", source: `package p
+// database.EnsureSchemas(ctx, primary, provider)
+func start() {}`, want: false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := hasSchemaBootstrap([]sourceFile{{dir: "api", content: test.source}})
+			if got != test.want {
+				t.Fatalf("hasSchemaBootstrap() = %t, want %t", got, test.want)
+			}
+		})
+	}
+}
+
 func TestHasContextualFileRootPickUsesASTReceiverAndContext(t *testing.T) {
 	for _, tc := range []struct {
 		name   string

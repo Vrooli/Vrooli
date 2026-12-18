@@ -126,7 +126,7 @@ func (a schemaHasAlter) Analyze(_ context.Context, ac AnalyzerContext) ([]Findin
 	for _, f := range CollectSQLFiles(ac) {
 		text := ReadFile(f.AbsPath)
 		for _, stmt := range schemaStatements(text) {
-			if schemaAlterRE.MatchString(stmt) {
+			if schemaAlterRE.MatchString(stmt) && !schemaPostgresIdempotentAlter(ac, stmt) {
 				findings = append(findings, Finding{
 					Code:     "SCHEMA_HAS_ALTER",
 					Severity: SeverityError,
@@ -145,6 +145,17 @@ func (a schemaHasAlter) Analyze(_ context.Context, ac AnalyzerContext) ([]Findin
 		}
 	}
 	return findings, nil
+}
+
+// PostgreSQL supports this additive, repeatable shape in an embedded schema.
+// SQLite does not, so allow it only when PostgreSQL is the sole declared SQL
+// engine. Other ALTER forms remain migrations.
+func schemaPostgresIdempotentAlter(ac AnalyzerContext, stmt string) bool {
+	if !ac.HasEngine(EnginePostgres) || ac.HasEngine(EngineSQLite) {
+		return false
+	}
+	normalized := " " + strings.Join(strings.Fields(strings.ToLower(stmt)), " ") + " "
+	return strings.Contains(normalized, " add column if not exists ")
 }
 
 // -----------------------------------------------------------------------------

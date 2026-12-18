@@ -68,6 +68,60 @@ func TestStorageEntryConformanceFlagsNonBindingCeiling(t *testing.T) {
 	t.Fatalf("findings = %#v, want STORAGE_CEILING_NON_BINDING", got)
 }
 
+func TestStorageEntryConformanceBudgetUsesAllResolvedLocations(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, ".local", "state"))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	dataRoot := filepath.Join(t.TempDir(), "runtime-data")
+	t.Setenv("VROOLI_DATA_ROOT", dataRoot)
+
+	root := t.TempDir()
+	scenarioDir := filepath.Join(root, "scenarios", "fixture")
+	manifest := filepath.Join(scenarioDir, ".vrooli", "service.json")
+	if err := os.MkdirAll(filepath.Dir(manifest), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(manifest, []byte(`{"service":{"name":"fixture"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	legacyData := filepath.Join(scenarioDir, "data", "records.db")
+	if err := os.MkdirAll(filepath.Dir(legacyData), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacyData, make([]byte, 100), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	owner := &corestorage.OwnerManifest{
+		Kind:         corestorage.OwnerScenario,
+		ID:           "fixture",
+		ManifestPath: manifest,
+		StorageEntries: []corestorage.StorageEntry{{
+			Name: "records", Rung: corestorage.RungOwned, Kind: "dir", Class: corestorage.ClassData,
+			Budget: &corestorage.BudgetDeclaration{MaxBytes: "50B"},
+		}},
+	}
+
+	findings, err := (storageEntryConformance{}).Analyze(context.Background(), AnalyzerContext{
+		RepoRoot: root, Platform: corestorage.PlatformLinux, Scenario: "fixture", ScenarioDir: scenarioDir,
+		Owner: owner,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, finding := range findings {
+		if finding.Code == "STORAGE_BUDGET_BELOW_OBSERVED" {
+			if !strings.Contains(finding.Message, "observed size 100 bytes") {
+				t.Fatalf("finding message = %q, want total bytes from the lifecycle data location", finding.Message)
+			}
+			return
+		}
+	}
+	t.Fatalf("findings = %#v, want budget violation from the secondary lifecycle data location", findings)
+}
+
 func TestStorageEntryConformanceAcceptsFrameworkOwnedEntry(t *testing.T) {
 	root := t.TempDir()
 	scenarioDir := filepath.Join(root, "scenarios", "fixture")

@@ -300,7 +300,10 @@ func (s *Service) ReportPressure(ctx context.Context, signal PressureSignal) (Pr
 		if recoveryTrigger == "" {
 			recoveryTrigger = "PRESSURE_TRIGGER_BAND"
 		}
-		run := s.recordObservedRecovery(ctx, recoveryTrigger, signal.Partition)
+		run, err := s.recordObservedRecovery(ctx, recoveryTrigger, signal.Partition)
+		if err != nil {
+			return PressureOutcome{}, err
+		}
 		outcome.RunID = run.ID
 		s.fileWarningBug(ctx, signal, &outcome)
 		outcome.Action = ActionObserved

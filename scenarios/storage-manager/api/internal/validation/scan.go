@@ -34,22 +34,30 @@ type GoFile struct {
 // api-core package itself (analyzers never flag the seams they enforce). A file
 // is exempt if any of these appears as a path segment.
 var exemptDirSegments = map[string]struct{}{
-	"migrations":   {},
-	"scripts":      {},
-	"testdata":     {},
-	"node_modules": {},
-	"vendor":       {},
-	"gen":          {},
-	"dist":         {},
+	"migrations":          {},
+	"operator-migrations": {},
+	"scripts":             {},
+	"testdata":            {},
+	"node_modules":        {},
+	"vendor":              {},
+	"gen":                 {},
+	"dist":                {},
+	".git":                {},
+	".vrooli":             {},
 }
 
 // isExemptPath reports whether a repo-relative path is exempt from storage
-// analysis (test files, migrations/, scripts/, generated/vendored code).
+// analysis (test files, migration/script directories, and generated/vendored code).
 func isExemptPath(rel string) bool {
 	rel = filepath.ToSlash(rel)
 	if strings.HasSuffix(rel, "_test.go") {
 		return true
 	}
+	return isExemptDirectory(rel)
+}
+
+func isExemptDirectory(rel string) bool {
+	rel = filepath.ToSlash(rel)
 	for _, seg := range strings.Split(rel, "/") {
 		if _, ok := exemptDirSegments[seg]; ok {
 			return true
@@ -60,7 +68,7 @@ func isExemptPath(rel string) bool {
 
 // CollectSQLFiles walks the scenario's api/ surface and returns every embedded
 // schema .sql file (per-domain schema.sql + the system home), excluding exempt
-// paths (migrations/, scripts/, testdata/). Returns nil when there is no api/
+// paths (migrations/, operator-migrations/, scripts/, testdata/). Returns nil when there is no api/
 // directory. Deterministic order.
 func CollectSQLFiles(ac AnalyzerContext) []SQLFile {
 	if ac.APIDir == "" {
@@ -72,6 +80,11 @@ func CollectSQLFiles(ac AnalyzerContext) []SQLFile {
 			return nil
 		}
 		if d.IsDir() {
+			if path != ac.APIDir {
+				if rel := relTo(ac.ScenarioDir, path); isExemptDirectory(rel) {
+					return fs.SkipDir
+				}
+			}
 			return nil
 		}
 		if !strings.HasSuffix(path, ".sql") {
@@ -106,6 +119,11 @@ func CollectGoFiles(ac AnalyzerContext) []GoFile {
 			return nil
 		}
 		if d.IsDir() {
+			if path != ac.APIDir {
+				if rel := relTo(ac.ScenarioDir, path); isExemptDirectory(rel) {
+					return fs.SkipDir
+				}
+			}
 			return nil
 		}
 		if !strings.HasSuffix(path, ".go") {

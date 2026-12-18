@@ -2,6 +2,7 @@ package validation
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -21,9 +22,21 @@ func TestNonScenarioGateFailsOnDeclarationError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	result := New(Deps{RepoRoot: root}).validateNonScenarioGate(context.Background(), "linux")
+	result, err := New(Deps{RepoRoot: root}).validateNonScenarioGate(context.Background(), "linux")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if result.OwnerCount != 3 || result.ErrorCount == 0 {
 		t.Fatalf("gate result = %+v, want three owners including aggregate subjects and an error", result)
+	}
+}
+
+func TestNonScenarioGateStopsWhenRequestIsCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := New(Deps{RepoRoot: t.TempDir()}).validateNonScenarioGate(ctx, "linux")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("gate error = %v, want context canceled", err)
 	}
 }
 
@@ -37,7 +50,10 @@ func TestNonScenarioGatePassesCurrentShape(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	result := New(Deps{RepoRoot: root}).validateNonScenarioGate(context.Background(), "linux")
+	result, err := New(Deps{RepoRoot: root}).validateNonScenarioGate(context.Background(), "linux")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if result.OwnerCount != 3 || result.ErrorCount != 0 {
 		t.Fatalf("gate result = %+v, want three owners including aggregate subjects and no errors", result)
 	}

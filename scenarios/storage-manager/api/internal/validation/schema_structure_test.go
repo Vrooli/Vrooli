@@ -76,6 +76,36 @@ func TestSchemaHasAlter(t *testing.T) {
 		}
 	})
 
+	t.Run("postgres-idempotent-column", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, filepath.Join(root, "scenarios", "s", "api", "internal", "orders", "schema.sql"),
+			"ALTER TABLE orders ADD COLUMN IF NOT EXISTS total INTEGER;\n")
+		got := runAnalyzer(t, a, schemaACFor(t, root, "s", []string{"orders"}, EnginePostgres))
+		if len(got) != 0 {
+			t.Fatalf("idempotent PostgreSQL column addition must pass, got %+v", got)
+		}
+	})
+
+	t.Run("postgres-bare-alter", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, filepath.Join(root, "scenarios", "s", "api", "internal", "orders", "schema.sql"),
+			"ALTER TABLE orders ADD COLUMN total INTEGER;\n")
+		got := runAnalyzer(t, a, schemaACFor(t, root, "s", []string{"orders"}, EnginePostgres))
+		if findingCodes(got)["SCHEMA_HAS_ALTER"] != 1 {
+			t.Fatalf("non-idempotent PostgreSQL ALTER must remain a finding, got %+v", got)
+		}
+	})
+
+	t.Run("postgres-idempotent-column-with-sqlite", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, filepath.Join(root, "scenarios", "s", "api", "internal", "orders", "schema.sql"),
+			"ALTER TABLE orders ADD COLUMN IF NOT EXISTS total INTEGER;\n")
+		got := runAnalyzer(t, a, schemaACFor(t, root, "s", []string{"orders"}, EnginePostgres, EngineSQLite))
+		if findingCodes(got)["SCHEMA_HAS_ALTER"] != 1 {
+			t.Fatalf("mixed-engine scenario must retain ALTER finding, got %+v", got)
+		}
+	})
+
 	t.Run("exempt-migration", func(t *testing.T) {
 		root := t.TempDir()
 		// An ALTER inside migrations/ is a legitimate migration — must NOT trigger.
@@ -84,6 +114,19 @@ func TestSchemaHasAlter(t *testing.T) {
 		got := runAnalyzer(t, a, schemaACFor(t, root, "s", []string{"orders"}))
 		if len(got) != 0 {
 			t.Fatalf("migration ALTER must be exempt, got %+v", got)
+		}
+	})
+
+	t.Run("exempt-operator-migration", func(t *testing.T) {
+		root := t.TempDir()
+		// This directory contains explicitly one-shot operator scripts, not
+		// embedded startup schemas; schema analyzers must not classify its ALTER
+		// statements as runtime DDL.
+		writeFile(t, filepath.Join(root, "scenarios", "s", "api", "operator-migrations", "0001.sql"),
+			"ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_legacy_check;\n")
+		got := runAnalyzer(t, a, schemaACFor(t, root, "s", []string{"orders"}))
+		if len(got) != 0 {
+			t.Fatalf("operator migration ALTER must be classified separately, got %+v", got)
 		}
 	})
 

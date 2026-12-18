@@ -1066,6 +1066,9 @@ func findOwner(owners []corestorage.OwnerManifest, id string) (corestorage.Owner
 
 func inspectOwner(owner corestorage.OwnerManifest, repoRoot string) declarationInspect {
 	out := declarationInspect{Kind: string(owner.Kind), Owner: owner.ID, ManifestPath: owner.ManifestPath, Declared: []declarationEntryView{}}
+	if len(owner.StorageEntries) > 0 {
+		out.Complete = true
+	}
 	for _, entry := range owner.StorageEntries {
 		bytes, ok := entryBytes(repoRoot, owner, entry)
 		row := declarationEntryView{Name: entry.Name, Path: entry.Path.Value, Bytes: bytes, Budgeted: entry.Budget != nil}
@@ -1074,7 +1077,7 @@ func inspectOwner(owner corestorage.OwnerManifest, repoRoot string) declarationI
 		}
 		out.Declared = append(out.Declared, row)
 		out.ObservedBytes += bytes
-		out.Complete = out.Complete || ok
+		out.Complete = out.Complete && ok
 	}
 	if len(owner.StorageEntries) == 0 {
 		out.ObservedBytes, out.Complete = ownerObservedBytes(owner)

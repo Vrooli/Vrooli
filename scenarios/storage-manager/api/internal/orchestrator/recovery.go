@@ -48,14 +48,6 @@ type WriterSnapshot struct {
 	Hot          bool      `json:"hot"`
 }
 
-type recoveryLedger interface {
-	SaveRecoveryRun(context.Context, RecoveryRun) error
-}
-
-type recoveryHistoryReader interface {
-	ListRecoveryRuns(context.Context, int) ([]RecoveryRun, error)
-}
-
 // SetRecoveryLockPath configures the cross-process host lock. An empty path
 // keeps unit tests hermetic; production wires the api-core-resolved state root.
 func (s *Service) SetRecoveryLockPath(path string) {
@@ -70,11 +62,7 @@ func (s *Service) SetRecoveryLockPath(path string) {
 // trustworthy. A restarted server must expose a terminal record, and WaitRecovery
 // must be able to return it instead of leaving clients blocked forever.
 func (s *Service) ReconcileInterruptedRecoveryRuns(ctx context.Context) error {
-	reader, ok := s.store.(recoveryHistoryReader)
-	if !ok {
-		return nil
-	}
-	runs, err := reader.ListRecoveryRuns(ctx, 0)
+	runs, err := s.store.ListRecoveryRuns(ctx, 0)
 	if err != nil {
 		return err
 	}
@@ -89,7 +77,9 @@ func (s *Service) ReconcileInterruptedRecoveryRuns(ctx context.Context) error {
 		run.StoppedBecause = "interrupted_by_restart"
 		run.CompletedAt = s.now()
 		run.Done = done
-		s.persistRecovery(ctx, run)
+		if err := s.persistRecovery(ctx, run); err != nil {
+			return fmt.Errorf("persist interrupted recovery %s reconciliation: %w", run.ID, err)
+		}
 		s.recoveryMu.Lock()
 		s.recoveryRuns[run.ID] = &run
 		s.recoveryMu.Unlock()
@@ -106,14 +96,16 @@ const (
 	// Owner providers return bounded previews. The owner-side recovery path uses
 	// an oldest-first bounded SQL query and exact-ID apply, so 200 items keeps
 	// progress practical for large stale indexes without reopening a full scan.
-	recoveryBatchItems  = 200
-	recoveryR3Budget    = int64(50 * 1024 * 1024 * 1024)
-	recoveryMaxDuration = 20 * time.Minute
+	recoveryBatchItems                = 200
+	temporaryDisposablePressureMinAge = 24 * time.Hour
+	recoveryR3Budget                  = int64(50 * 1024 * 1024 * 1024)
+	recoveryMaxDuration               = 20 * time.Minute
 	// A single provider must not consume the whole recovery window. Owner
 	// providers and bounded filesystem census paths already have shorter
 	// operation budgets; this is the recovery-level circuit breaker for a
 	// provider that ignores or exceeds those bounds.
-	recoveryProviderBudget = 45 * time.Second
+	recoveryProviderBudget     = 45 * time.Second
+	recoveryLedgerWriteTimeout = 10 * time.Second
 	// A provider normally reclaims up to recoveryBatchCap per iteration. This
 	// independent ceiling prevents a faulty provider or a failed statfs from
 	// turning a small positive receipt into an unbounded hot loop.
@@ -130,6 +122,11 @@ const (
 	// a few more times in the same run rather than waiting for the next
 	// trigger; each pass is bounded by the provider's own observation budget.
 	recoveryMaxPendingPasses = 6
+)
+
+var (
+	ErrRecoveryLedgerWrite = errors.New("recovery ledger write failed")
+	ErrRecoveryNotFound    = errors.New("recovery run not found")
 )
 
 // StartRecovery accepts a trigger and returns before provider measurement or
@@ -175,10 +172,16 @@ func (s *Service) StartRecovery(ctx context.Context, trigger, partition string, 
 	}
 	done := make(chan struct{})
 	run := &RecoveryRun{ID: id, Status: RecoveryRunning, Trigger: trigger, Partition: partition, StartedAt: s.now(), Done: done}
+	persistenceContext := s.recoveryContext
+	if persistenceContext == nil {
+		persistenceContext = context.Background()
+	}
+	if err := s.persistRecovery(persistenceContext, *run); err != nil {
+		return RecoveryRun{}, fmt.Errorf("persist recovery %s before dispatch: %w", id, err)
+	}
 	s.recoveryMu.Lock()
 	s.recoveryRuns[id] = run
 	s.recoveryMu.Unlock()
-	s.persistRecovery(ctx, *run)
 	s.recoveryGate.Lock()
 	locked := s.recoveryBusy
 	if !locked {
@@ -191,10 +194,17 @@ func (s *Service) StartRecovery(ctx context.Context, trigger, partition string, 
 		run.Reason = "lock held by another recovery run"
 		run.StoppedBecause = "lock_held"
 		run.CompletedAt = s.now()
-		s.persistRecovery(ctx, *run)
-		close(done)
 		result := cloneRecoveryRun(*run)
 		s.recoveryMu.Unlock()
+		if err := s.persistRecovery(ctx, result); err != nil {
+			s.recoveryMu.Lock()
+			markRecoveryLedgerFailure(run, "persist lock-held recovery result", err)
+			result = cloneRecoveryRun(*run)
+			close(done)
+			s.recoveryMu.Unlock()
+			return result, fmt.Errorf("persist recovery %s result: %w", id, err)
+		}
+		close(done)
 		return result, nil
 	}
 	initial := cloneRecoveryRun(*run)
@@ -219,9 +229,14 @@ func (s *Service) StartRecovery(ctx context.Context, trigger, partition string, 
 				run.StoppedBecause = "lock_held"
 			}
 			run.CompletedAt = s.now()
-			s.persistRecovery(context.Background(), *run)
-			close(done)
+			persistedRun := cloneRecoveryRun(*run)
 			s.recoveryMu.Unlock()
+			if persistErr := s.persistRecovery(context.Background(), persistedRun); persistErr != nil {
+				s.recoveryMu.Lock()
+				markRecoveryLedgerFailure(run, "persist recovery lock failure", persistErr)
+				s.recoveryMu.Unlock()
+			}
+			close(done)
 			return
 		}
 		defer release()
@@ -252,21 +267,26 @@ func (s *Service) StartRecovery(ctx context.Context, trigger, partition string, 
 		}
 		s.recoveryMu.Lock()
 		defer s.recoveryMu.Unlock()
+		run.Action = outcome.Action
+		run.PlanID = outcome.PlanID
+		run.EstimatedBytes = outcome.EstimatedBytes
+		run.ReclaimedBytes = outcome.ReclaimedBytes
 		if err != nil {
 			run.Status = RecoveryFailed
 			run.Reason = err.Error()
 			run.StoppedBecause = "error"
+			if errors.Is(err, ErrRecoveryLedgerWrite) {
+				run.StoppedBecause = "action_ledger_failed"
+			}
 		} else {
 			run.Status = RecoveryComplete
-			run.Action = outcome.Action
-			run.PlanID = outcome.PlanID
-			run.EstimatedBytes = outcome.EstimatedBytes
-			run.ReclaimedBytes = outcome.ReclaimedBytes
 			run.Reason = outcome.Reason
 			run.StoppedBecause = outcome.Reason
 		}
 		run.CompletedAt = s.now()
-		s.persistRecovery(context.Background(), *run)
+		if persistErr := s.persistRecovery(context.Background(), *run); persistErr != nil {
+			markRecoveryLedgerFailure(run, "persist recovery terminal result", persistErr)
+		}
 		s.publishEvent(context.Background(), "storage.recovery.completed", map[string]any{
 			"run_id": run.ID, "status": run.Status, "reclaimed_bytes": run.ReclaimedBytes,
 			"action": string(run.Action), "reason": run.Reason,
@@ -307,7 +327,7 @@ func recoveryTargetForRun(trigger, partition string, usedPercent float64, availa
 // ledger without invoking the deletion controller. Warning is an observation
 // and escalation signal; only an explicit RATE or FLOOR trigger authorizes a
 // recovery run from that band.
-func (s *Service) recordObservedRecovery(ctx context.Context, trigger, partition string) RecoveryRun {
+func (s *Service) recordObservedRecovery(ctx context.Context, trigger, partition string) (RecoveryRun, error) {
 	sequence := atomic.AddUint64(&s.recoverySeq, 1)
 	now := s.now()
 	id := fmt.Sprintf("recovery-%s-%d", s.recoveryInstance, sequence)
@@ -318,11 +338,13 @@ func (s *Service) recordObservedRecovery(ctx context.Context, trigger, partition
 		Action: ActionObserved, Reason: "warning pressure observed; no recovery actions",
 		StoppedBecause: "observed", StartedAt: now, CompletedAt: now, Done: done,
 	}
+	if err := s.persistRecovery(ctx, run); err != nil {
+		return RecoveryRun{}, fmt.Errorf("persist observed recovery %s: %w", id, err)
+	}
 	s.recoveryMu.Lock()
 	s.recoveryRuns[id] = &run
 	s.recoveryMu.Unlock()
-	s.persistRecovery(ctx, run)
-	return cloneRecoveryRun(run)
+	return cloneRecoveryRun(run), nil
 }
 
 // executeRecovery deliberately measures and applies one provider at a time.
@@ -392,6 +414,9 @@ providerLoop:
 		}
 		if autonomousTierAllowed(meta.SafetyTier) {
 			providerPolicy.ApprovalMode = cleanup.ApprovalModeNone
+		}
+		if meta.ID == "tmp" && trigger != temporaryRetentionTrigger && providerPolicy.MinAge > 0 {
+			providerPolicy.TemporaryDisposableMinAge = temporaryDisposablePressureMinAge
 		}
 		// A rate signal names a specific child of the governed temporary
 		// namespace. Its purpose is to stop a runaway writer, so the ordinary
@@ -541,7 +566,9 @@ providerLoop:
 			}
 			rungSpent[rung] += result.ReclaimedBytes
 			filesRemoved := recoveryFilesRemoved(result, batch)
-			s.saveRecoveryAction(ctx, runID, meta.ID, rung, result.ReclaimedBytes, freeBefore, free, filesRemoved, time.Since(applyStarted), result)
+			if err := s.saveRecoveryAction(ctx, runID, meta.ID, rung, result.ReclaimedBytes, freeBefore, free, filesRemoved, time.Since(applyStarted), result); err != nil {
+				return out, fmt.Errorf("persist recovery action for provider %s: %w", meta.ID, err)
+			}
 			if free >= target {
 				out.Reason = "target_met"
 				return out, nil
@@ -759,16 +786,9 @@ func recoveryProviderPriority(id string) int {
 	return 1
 }
 
-func (s *Service) saveRecoveryAction(ctx context.Context, runID, providerID, rung string, reclaimed, before, after int64, filesRemoved int, duration time.Duration, result cleanup.ApplyResult) {
-	if ledger, ok := s.store.(interface {
-		SaveRecoveryActionMetrics(context.Context, string, string, string, int64, int64, int64, int, time.Duration, cleanup.ApplyResult) error
-	}); ok {
-		_ = ledger.SaveRecoveryActionMetrics(ctx, runID, providerID, rung, reclaimed, before, after, filesRemoved, duration, result)
-	} else if ledger, ok := s.store.(interface {
-		SaveRecoveryAction(context.Context, string, string, string, int64, int64, int64, cleanup.ApplyResult) error
-	}); ok {
-		// Compatibility for lightweight stores used by older integrations.
-		_ = ledger.SaveRecoveryAction(ctx, runID, providerID, rung, reclaimed, before, after, result)
+func (s *Service) saveRecoveryAction(ctx context.Context, runID, providerID, rung string, reclaimed, before, after int64, filesRemoved int, duration time.Duration, result cleanup.ApplyResult) error {
+	if err := s.store.SaveRecoveryActionMetrics(ctx, runID, providerID, rung, reclaimed, before, after, filesRemoved, duration, result); err != nil {
+		return fmt.Errorf("%w: save action for run %s provider %s: %v", ErrRecoveryLedgerWrite, runID, providerID, err)
 	}
 	// Action events are emitted after the durable write so consumers never see
 	// an event for a batch that cannot be found in the recovery ledger. Event
@@ -779,11 +799,25 @@ func (s *Service) saveRecoveryAction(ctx context.Context, runID, providerID, run
 		"duration_ms": duration.Milliseconds(),
 		"free_before": before, "free_after": after,
 	})
+	return nil
 }
 
-func (s *Service) persistRecovery(ctx context.Context, run RecoveryRun) {
-	if ledger, ok := s.store.(recoveryLedger); ok {
-		_ = ledger.SaveRecoveryRun(ctx, run)
+func (s *Service) persistRecovery(ctx context.Context, run RecoveryRun) error {
+	writeCtx, cancel := context.WithTimeout(ctx, recoveryLedgerWriteTimeout)
+	defer cancel()
+	if err := s.store.SaveRecoveryRun(writeCtx, run); err != nil {
+		return fmt.Errorf("%w: save run %s: %v", ErrRecoveryLedgerWrite, run.ID, err)
+	}
+	return nil
+}
+
+func markRecoveryLedgerFailure(run *RecoveryRun, operation string, err error) {
+	previousStatus := run.Status
+	run.Status = RecoveryFailed
+	run.Reason = fmt.Sprintf("%s: %v (run state before persistence failure: %s)", operation, err, previousStatus)
+	run.StoppedBecause = "ledger_persist_failed"
+	if run.CompletedAt.IsZero() {
+		run.CompletedAt = time.Now().UTC()
 	}
 }
 
@@ -802,11 +836,14 @@ func (s *Service) publishEvent(_ context.Context, eventType string, payload map[
 func (s *Service) WaitRecovery(ctx context.Context, id string) (RecoveryRun, error) {
 	run, ok := s.recovery(id)
 	if !ok {
-		return RecoveryRun{}, fmt.Errorf("recovery run %q not found", id)
+		return RecoveryRun{}, fmt.Errorf("%w: %q", ErrRecoveryNotFound, id)
 	}
 	select {
 	case <-run.Done:
 		latest, _ := s.recovery(id)
+		if latest.StoppedBecause == "ledger_persist_failed" {
+			return latest, fmt.Errorf("%w: recovery %s terminal state was not persisted: %s", ErrRecoveryLedgerWrite, id, latest.Reason)
+		}
 		return latest, nil
 	case <-ctx.Done():
 		return RecoveryRun{}, ctx.Err()
@@ -830,12 +867,7 @@ func (s *Service) ListRecovery(limit int) []RecoveryRun {
 // ListRecoveryContext prefers the durable ledger when available and falls
 // back to the process-local view for memory-backed test services.
 func (s *Service) ListRecoveryContext(ctx context.Context, limit int) ([]RecoveryRun, error) {
-	if ledger, ok := s.store.(interface {
-		ListRecoveryRuns(context.Context, int) ([]RecoveryRun, error)
-	}); ok {
-		return ledger.ListRecoveryRuns(ctx, limit)
-	}
-	return s.ListRecovery(limit), nil
+	return s.store.ListRecoveryRuns(ctx, limit)
 }
 
 func (s *Service) recovery(id string) (RecoveryRun, bool) {

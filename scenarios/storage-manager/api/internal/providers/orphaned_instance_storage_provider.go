@@ -111,6 +111,10 @@ func NewOrphanedInstanceStorageProvider(files cleanup.FileSystem, instances Inst
 		proven = append(proven, path)
 	}
 	sort.Slice(roots, func(i, j int) bool { return roots[i].Path < roots[j].Path })
+	quarantine := filepath.Clean(strings.TrimSpace(cfg.Quarantine))
+	if filepath.IsAbs(quarantine) && filepath.Dir(quarantine) != quarantine {
+		proven = append(proven, quarantine)
+	}
 	sort.Strings(proven)
 
 	known := make([]string, 0, len(cfg.KnownScenarios))
@@ -137,7 +141,7 @@ func NewOrphanedInstanceStorageProvider(files cleanup.FileSystem, instances Inst
 		meta: cleanup.ProviderMetadata{
 			ID:                  "orphaned-instance-storage",
 			Name:                "Orphaned non-live instance storage",
-			Version:             "v1",
+			Version:             "v2",
 			OwnerScenario:       "storage-manager",
 			SafetyTier:          cleanup.SafetyTierSafeWithOwner,
 			DefaultMode:         cleanup.ProviderModeDisabled,
@@ -152,7 +156,7 @@ func NewOrphanedInstanceStorageProvider(files cleanup.FileSystem, instances Inst
 		clock:      clock,
 		roots:      roots,
 		known:      known,
-		quarantine: filepath.Clean(strings.TrimSpace(cfg.Quarantine)),
+		quarantine: quarantine,
 		retention:  retention,
 	}
 }
@@ -204,6 +208,22 @@ func (p *OrphanedInstanceStorageProvider) Preview(ctx context.Context, req clean
 	}
 
 	now := p.now(req.Scope)
+	if p.validQuarantine(ctx) {
+		entries, err := p.files.ReadDir(ctx, p.quarantine)
+		if err != nil {
+			out.Warnings = append(out.Warnings, "quarantine could not be listed; expiry held")
+		} else {
+			for _, entry := range entries {
+				if err := ctx.Err(); err != nil {
+					return cleanup.Preview{}, err
+				}
+				item, ok := p.expiryItem(ctx, entry, now, running, req.Policy.MinAge)
+				if ok && (req.Policy.MaxBytes <= 0 || sumPreviewBytes(out.Items)+item.Bytes <= req.Policy.MaxBytes) {
+					out.Items = append(out.Items, item)
+				}
+			}
+		}
+	}
 	unresolved := 0
 	heldByAge := 0
 	// One instance owns a directory in several class roots, so a per-directory
@@ -311,28 +331,47 @@ func (p *OrphanedInstanceStorageProvider) Apply(ctx context.Context, req cleanup
 		return result, nil
 	}
 
-	expired, err := p.expireQuarantine(ctx)
-	if err != nil {
-		return result, err
-	}
-	result.ReclaimedBytes += expired.ReclaimedBytes
-	result.AppliedItems = append(result.AppliedItems, expired.AppliedItems...)
-	result.Warnings = append(result.Warnings, expired.Warnings...)
-
 	running, err := p.instances.RunningInstances(ctx)
 	if err != nil {
 		result.SkippedItems = append(result.SkippedItems, previewItemIDs(req.Preview.Items)...)
 		result.Warnings = append(result.Warnings, "instance registry could not be re-read; nothing quarantined")
-		result.Applied = result.ReclaimedBytes > 0
 		return result, nil
 	}
 
+	moved := false
 	stamp := p.now(cleanup.ObservationScope{}).UTC().Unix()
 	for _, item := range req.Preview.Items {
 		if err := ctx.Err(); err != nil {
 			return cleanup.ApplyResult{}, err
 		}
 		path := filepath.Clean(item.Path)
+		if item.Action == expireInstanceAction {
+			if !p.validQuarantine(ctx) || path != item.Path || filepath.Dir(path) != p.quarantine {
+				result.SkippedItems = append(result.SkippedItems, item.ID)
+				continue
+			}
+			entry, err := p.files.Stat(ctx, path)
+			fresh, eligible := p.expiryItem(ctx, entry, p.now(cleanup.ObservationScope{}), running, req.Preview.MinAge)
+			if err != nil || !eligible || fresh.ID != item.ID || fresh.Identity != item.Identity ||
+				!fresh.ModTime.Equal(item.ModTime) || fresh.Bytes != item.Bytes {
+				result.SkippedItems = append(result.SkippedItems, item.ID)
+				result.Warnings = append(result.Warnings, item.ID+": quarantine changed or no longer eligible")
+				continue
+			}
+			if err := p.files.RemoveAll(ctx, path); err != nil {
+				result.SkippedItems = append(result.SkippedItems, item.ID)
+				result.Warnings = append(result.Warnings, item.ID+": "+cleanup.Redact(err.Error()))
+				continue
+			}
+			if _, err := p.files.Stat(ctx, path); err == nil || !isMissing(err) {
+				result.SkippedItems = append(result.SkippedItems, item.ID)
+				result.Warnings = append(result.Warnings, item.ID+": removal could not be verified")
+				continue
+			}
+			result.AppliedItems = append(result.AppliedItems, item.ID)
+			result.ReclaimedBytes += fresh.Bytes
+			continue
+		}
 		root, ok := p.rootFor(path)
 		if !ok {
 			result.SkippedItems = append(result.SkippedItems, item.ID)
@@ -371,18 +410,18 @@ func (p *OrphanedInstanceStorageProvider) Apply(ctx context.Context, req cleanup
 			result.Warnings = append(result.Warnings, item.ID+": "+cleanup.Redact(err.Error()))
 			continue
 		}
+		moved = true
 		result.AppliedItems = append(result.AppliedItems, destination)
 	}
-	if len(result.AppliedItems) > 0 {
-		result.Applied = true
+	result.Applied = len(result.AppliedItems) > 0
+	if moved {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("instance storage quarantined for %s; no bytes reclaimed until expiry", p.retention))
 	}
-	result.Applied = result.Applied || result.ReclaimedBytes > 0
 	return result, nil
 }
 
 func (p *OrphanedInstanceStorageProvider) Verify(context.Context, cleanup.VerifyRequest) (cleanup.VerifyResult, error) {
-	return cleanup.VerifyResult{Verified: true, Message: "stopped instance namespaces were moved to quarantine through the FileSystem seam"}, nil
+	return cleanup.VerifyResult{Verified: true, Message: "processed selected instance storage actions through the FileSystem seam"}, nil
 }
 
 func (p *OrphanedInstanceStorageProvider) unavailable() string {
@@ -494,47 +533,52 @@ func (p *OrphanedInstanceStorageProvider) measure(ctx context.Context, path stri
 	return total, newest, true
 }
 
-func (p *OrphanedInstanceStorageProvider) expireQuarantine(ctx context.Context) (cleanup.ApplyResult, error) {
-	result := cleanup.ApplyResult{ProviderID: p.meta.ID}
-	entries, err := p.files.ReadDir(ctx, p.quarantine)
-	if err != nil {
-		// A missing quarantine is the normal first-run state.
-		return result, nil
+const expireInstanceAction = "instance-storage-expire"
+
+func (p *OrphanedInstanceStorageProvider) validQuarantine(ctx context.Context) bool {
+	if !filepath.IsAbs(p.quarantine) || filepath.Dir(p.quarantine) == p.quarantine {
+		return false
 	}
-	cutoff := p.now(cleanup.ObservationScope{}).Add(-p.retention).Unix()
-	for _, entry := range entries {
-		name := filepath.Base(entry.Path)
-		stampText, remainder, found := strings.Cut(name, "-")
-		if !found {
-			continue
-		}
-		stamp, parseErr := strconv.ParseInt(stampText, 10, 64)
-		if parseErr != nil || stamp > cutoff {
-			continue
-		}
-		_, dirName, found := strings.Cut(remainder, "-")
-		if !found {
-			continue
-		}
-		if _, ok := p.resolveInstanceDir(dirName); !ok {
-			// Only entries this provider could have created are expired. A
-			// quarantine directory is shared ground; nothing else in it is ours
-			// to delete.
-			continue
-		}
-		bytes, _, measured := p.measure(ctx, entry.Path)
-		if !measured {
-			result.Warnings = append(result.Warnings, name+": quarantined size could not be measured; kept")
-			continue
-		}
-		if err := p.files.RemoveAll(ctx, entry.Path); err != nil {
-			result.Warnings = append(result.Warnings, name+": "+cleanup.Redact(err.Error()))
-			continue
-		}
-		result.ReclaimedBytes += bytes
-		result.AppliedItems = append(result.AppliedItems, entry.Path)
+	info, err := p.files.Stat(ctx, p.quarantine)
+	return err == nil && info.IsDir
+}
+
+// Expiry must be a selected, measured action even when there are no new
+// namespaces to quarantine. Reconstruct the same proof on apply.
+func (p *OrphanedInstanceStorageProvider) expiryItem(ctx context.Context, entry cleanup.FileInfo, now time.Time, running map[string]struct{}, minAge time.Duration) (cleanup.PreviewItem, bool) {
+	var none cleanup.PreviewItem
+	if !entry.IsDir || entry.Identity == "" || filepath.Dir(entry.Path) != p.quarantine {
+		return none, false
 	}
-	return result, nil
+	stampText, rest, found := strings.Cut(filepath.Base(entry.Path), "-")
+	stamp, err := strconv.ParseInt(stampText, 10, 64)
+	cutoff := now.Add(-max(p.retention, minAge))
+	if !found || err != nil || stamp <= 0 || strconv.FormatInt(stamp, 10) != stampText || stamp > cutoff.Unix() {
+		return none, false
+	}
+	class, name, found := strings.Cut(rest, "-")
+	key, ok := p.resolveInstanceDir(name)
+	if !found || !ok || class == "" {
+		return none, false
+	}
+	if _, alive := running[key.slug()]; alive {
+		return none, false
+	}
+	for _, root := range p.roots {
+		if root.Class != class {
+			continue
+		}
+		size, newest, measured := p.measure(ctx, entry.Path)
+		if !measured || newest.IsZero() || newest.After(cutoff) {
+			return none, false
+		}
+		return cleanup.PreviewItem{
+			ID: stableItemID(p.meta.ID, entry.Path), Path: entry.Path, Identity: entry.Identity,
+			Description: fmt.Sprintf("Permanently remove expired %s quarantine for %s", class, key.slug()),
+			Action:      expireInstanceAction, Bytes: size, ModTime: newest, SafetyTier: p.meta.SafetyTier,
+		}, true
+	}
+	return none, false
 }
 
 func plural(count int, one, many string) string {

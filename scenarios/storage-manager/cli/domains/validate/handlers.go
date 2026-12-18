@@ -163,7 +163,6 @@ func (h *handlers) proveIsolation(ctx cliapp.RunContext) error {
 		marker string
 	}{
 		{"database.Open", "database.Open"},
-		{"database.EnsureSchemas", "database.EnsureSchemas"},
 		{"apihttp.TestModeMiddleware", "apihttp.TestModeMiddleware"},
 		{"devrouting.RegisterWithFileRoots", "devrouting.RegisterWithFileRoots"},
 		{"filerouting.New", "filerouting.New"},
@@ -193,6 +192,9 @@ func (h *handlers) proveIsolation(ctx cliapp.RunContext) error {
 		if !strings.Contains(source.String(), check.marker) {
 			missing = append(missing, check.name)
 		}
+	}
+	if !hasSchemaBootstrap(sourceFiles) {
+		missing = append(missing, "database.EnsureSchemas or matching apply/reconcile schema bootstrap")
 	}
 	if !hasContextualFileRootPick(sourceFiles) {
 		missing = append(missing, "RoutedRoots.Pick(ctx, class) or PickRequired(ctx, class)")

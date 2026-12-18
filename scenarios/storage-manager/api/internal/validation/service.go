@@ -72,7 +72,10 @@ func (s *Service) ValidateScenario(ctx context.Context, scenario string) (Report
 	if err != nil || scenario != "storage-manager" {
 		return report, err
 	}
-	gate := s.validateNonScenarioGate(ctx, corestorage.HostPlatform())
+	gate, err := s.validateNonScenarioGate(ctx, corestorage.HostPlatform())
+	if err != nil {
+		return Report{}, err
+	}
 	// Keep the single aggregate verdict for gating, but retain every owner
 	// finding with typed attribution so consumers can act on the actual owner.
 	report.Findings = append(report.Findings, gate.Findings...)
@@ -108,19 +111,28 @@ type nonScenarioGateResult struct {
 	Findings      []Finding
 }
 
-func (s *Service) validateNonScenarioGate(ctx context.Context, platform corestorage.Platform) nonScenarioGateResult {
+func (s *Service) validateNonScenarioGate(ctx context.Context, platform corestorage.Platform) (nonScenarioGateResult, error) {
 	inventory, err := corestorage.LoadOwnerInventory(corestorage.InventoryOptions{RepoRoot: s.repoRoot, Platform: platform})
 	if err != nil {
-		return nonScenarioGateResult{ErrorCount: 1}
+		return nonScenarioGateResult{ErrorCount: 1}, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return nonScenarioGateResult{}, err
 	}
 	result := nonScenarioGateResult{}
 	for _, owner := range inventory.Owners {
+		if err := ctx.Err(); err != nil {
+			return nonScenarioGateResult{}, err
+		}
 		if owner.Kind == corestorage.OwnerScenario {
 			continue
 		}
 		result.OwnerCount++
 		report, validateErr := s.ValidateOwnerFromInventoryFast(ctx, owner.Kind, owner.ID, platform, inventory)
 		if validateErr != nil {
+			if ctx.Err() != nil {
+				return nonScenarioGateResult{}, ctx.Err()
+			}
 			result.ErrorCount++
 			continue
 		}
@@ -134,7 +146,7 @@ func (s *Service) validateNonScenarioGate(ctx context.Context, platform corestor
 			}
 		}
 	}
-	return result
+	return result, nil
 }
 
 func storageTargetSubject(kind corestorage.OwnerKind, id, repoRoot, manifestPath string) *commonv1.ValidationTarget {
@@ -284,6 +296,9 @@ func (s *Service) validateOwnerFromInventoryWithDetector(ctx context.Context, ki
 	var findings []Finding
 	analyzerResults := make([]AnalyzerResult, 0, len(s.analyzers))
 	for _, a := range s.analyzers {
+		if err := ctx.Err(); err != nil {
+			return Report{}, err
+		}
 		if declarationOnly && len(a.Kinds()) > 0 {
 			analyzerResults = append(analyzerResults, AnalyzerResult{Name: a.Name(), Reason: "fleet validation is declaration-only for scenario-shaped analyzers"})
 			continue
@@ -300,6 +315,9 @@ func (s *Service) validateOwnerFromInventoryWithDetector(ctx context.Context, ki
 		got, err := a.Analyze(ctx, ac)
 		st.End()
 		if err != nil {
+			if ctx.Err() != nil {
+				return Report{}, ctx.Err()
+			}
 			s.logger.Printf("storage-manager: analyzer %q failed (downgraded to no-op): %v", a.Name(), err)
 			analyzerResults = append(analyzerResults, AnalyzerResult{Name: a.Name(), Applicable: true, Reason: "analyzer error"})
 			continue

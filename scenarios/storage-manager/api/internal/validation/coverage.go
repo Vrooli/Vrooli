@@ -45,14 +45,17 @@ func (storageCoverage) Analyze(_ context.Context, ac AnalyzerContext) ([]Finding
 		}
 	}
 	for _, entry := range entries {
-		path, err := resolveEntry(ac, entry)
+		locations, err := corestorage.ResolveOwnerStorageLocations(ac.RepoRoot, *ac.Owner, entry, ac.Platform, corestorage.PlatformSeams{})
 		if err != nil {
 			if _, ok := err.(*corestorage.NotApplicable); ok {
 				continue
 			}
 			return nil, err
 		}
-		declared = append(declared, filepath.Clean(path))
+		for _, path := range locations {
+			declared = append(declared, filepath.Clean(path))
+		}
+		path := locations[0]
 		if ac.Owner.Kind != corestorage.OwnerScenario && (entry.Path.ByOS != nil || entry.Path.Value != "") {
 			// Explicit upstream/system paths are declared roots themselves, but
 			// they do not imply that the class namespace is this owner's write

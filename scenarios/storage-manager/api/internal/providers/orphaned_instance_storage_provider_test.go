@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -186,13 +188,13 @@ func TestOrphanedInstanceStorageBlocksWhenRegistryUnreadable(t *testing.T) {
 }
 
 func TestOrphanedInstanceStorageDeclaresProvenOrphanRoots(t *testing.T) {
-	provider, _, _, _ := instanceFixture(t, map[string]struct{}{})
+	provider, _, _, quarantine := instanceFixture(t, map[string]struct{}{})
 	meta := provider.Metadata()
 	if err := meta.Validate(); err != nil {
 		t.Fatalf("metadata is invalid: %v", err)
 	}
-	if len(meta.ProvenOrphanRoots) != 2 {
-		t.Fatalf("expected both class roots declared so the protection boundary lets findings through, got %v", meta.ProvenOrphanRoots)
+	if len(meta.ProvenOrphanRoots) != 3 || !slices.Contains(meta.ProvenOrphanRoots, quarantine) || !slices.Contains(meta.ProvenOrphanRoots, provider.roots[0].Path) || !slices.Contains(meta.ProvenOrphanRoots, provider.roots[1].Path) {
+		t.Fatalf("expected precisely the two class roots and the instance quarantine, got %v", meta.ProvenOrphanRoots)
 	}
 	if meta.SafetyTier != cleanup.SafetyTierSafeWithOwner || meta.DefaultMode != cleanup.ProviderModeDisabled || meta.DefaultApproval != cleanup.ApprovalModeOwner {
 		t.Fatalf("provider must stay disabled and owner-gated: %+v", meta)
@@ -204,7 +206,7 @@ func TestOrphanedInstanceStorageApplyQuarantinesOnlyStoppedInstances(t *testing.
 	preview := instancePreview(t, provider)
 
 	result, err := provider.Apply(context.Background(), cleanup.ApplyRequest{
-		ProviderVersion: "v1",
+		ProviderVersion: "v2",
 		ApprovalMode:    cleanup.ApprovalModeOwner,
 		IdempotencyKey:  "instance-apply-1",
 		Preview:         preview,
@@ -235,7 +237,7 @@ func TestOrphanedInstanceStorageApplyRefusesInstanceThatRestarted(t *testing.T) 
 	// The instance came back between plan and apply.
 	registry.running = map[string]struct{}{"web-console@presentation": {}}
 	result, err := provider.Apply(context.Background(), cleanup.ApplyRequest{
-		ProviderVersion: "v1",
+		ProviderVersion: "v2",
 		ApprovalMode:    cleanup.ApprovalModeOwner,
 		IdempotencyKey:  "instance-apply-2",
 		Preview:         preview,
@@ -258,7 +260,7 @@ func TestOrphanedInstanceStorageApplyRequiresApprovalAndQuarantine(t *testing.T)
 	preview := instancePreview(t, provider)
 
 	result, err := provider.Apply(context.Background(), cleanup.ApplyRequest{
-		ProviderVersion: "v1",
+		ProviderVersion: "v2",
 		ApprovalMode:    cleanup.ApprovalModeNone,
 		IdempotencyKey:  "instance-apply-3",
 		Preview:         preview,
@@ -275,7 +277,7 @@ func TestOrphanedInstanceStorageApplyRequiresApprovalAndQuarantine(t *testing.T)
 		KnownScenarios: []string{"web-console"},
 	})
 	result, err = unquarantined.Apply(context.Background(), cleanup.ApplyRequest{
-		ProviderVersion: "v1",
+		ProviderVersion: "v2",
 		ApprovalMode:    cleanup.ApprovalModeOwner,
 		IdempotencyKey:  "instance-apply-4",
 		Preview:         preview,
@@ -331,4 +333,81 @@ func warningsContain(warnings []string, needle string) bool {
 		}
 	}
 	return false
+}
+
+func TestOrphanedInstanceStorageExpiryIsExplicitAndSelective(t *testing.T) {
+	for _, change := range []string{"none", "new move only", "unapproved", "restarted", "registry unavailable", "replaced", "edited", "missing"} {
+		t.Run(change, func(t *testing.T) {
+			p, fsys, registry, quarantine := instanceFixture(t, map[string]struct{}{})
+			fsys.Files[quarantine] = cleanup.FileInfo{Path: quarantine, IsDir: true}
+			old := instanceNow.Add(-8 * 24 * time.Hour)
+			add := func(name string, when time.Time) string {
+				path := filepath.Join(quarantine, strconv.FormatInt(when.Unix(), 10)+"-"+name)
+				fsys.Files[path] = cleanup.FileInfo{Path: path, IsDir: true, Identity: name, ModTime: when}
+				blob := filepath.Join(path, "blob")
+				fsys.Files[blob] = cleanup.FileInfo{Path: blob, Size: 42, ModTime: when}
+				return path
+			}
+			target := add("data-web-console_old", old)
+			second := add("state-web-console_second", old)
+			add("bogus-web-console_unknown", old)
+			add("data-web-console_live", old)
+			add("data-web-console_recent", instanceNow.Add(-time.Hour))
+			preview := instancePreview(t, p)
+			var expire, move cleanup.PreviewItem
+			n := 0
+			for _, item := range preview.Items {
+				if item.Action != expireInstanceAction {
+					move = item
+					continue
+				}
+				n++
+				if item.Path == target {
+					expire = item
+				} else if item.Path != second {
+					t.Fatalf("unexpected expiry: %+v", item)
+				}
+			}
+			if n != 2 || expire.Bytes != 42 || move.ID == "" {
+				t.Fatalf("preview: %+v", preview)
+			}
+			mode := cleanup.ApprovalModeOwner
+			preview.Items = []cleanup.PreviewItem{expire}
+			switch change {
+			case "new move only":
+				preview.Items = []cleanup.PreviewItem{move}
+			case "unapproved":
+				mode = cleanup.ApprovalModeNone
+			case "restarted":
+				registry.running["web-console@old"] = struct{}{}
+			case "registry unavailable":
+				registry.err = errors.New("offline")
+			case "replaced":
+				info := fsys.Files[target]
+				info.Identity = "replacement"
+				fsys.Files[target] = info
+			case "edited":
+				blob := filepath.Join(target, "blob")
+				info := fsys.Files[blob]
+				info.ModTime = instanceNow
+				fsys.Files[blob] = info
+			case "missing":
+				delete(fsys.Files, target)
+			}
+			result, err := p.Apply(context.Background(), cleanup.ApplyRequest{ProviderVersion: preview.ProviderVersion, ApprovalMode: mode, IdempotencyKey: "expiry", Preview: preview})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if change == "none" {
+				if len(fsys.Removed) != 1 || fsys.Removed[0] != target || result.ReclaimedBytes != 42 || !result.Applied || len(fsys.Renamed) != 0 {
+					t.Fatalf("selected expiry: %+v removed=%v", result, fsys.Removed)
+				}
+			} else if len(fsys.Removed) != 0 || result.ReclaimedBytes != 0 {
+				t.Fatalf("unexpected deletion: %+v removed=%v", result, fsys.Removed)
+			}
+			if change == "new move only" && len(fsys.Renamed) != 1 {
+				t.Fatal("selected move missing")
+			}
+		})
+	}
 }

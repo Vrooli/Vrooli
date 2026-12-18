@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/vrooli/api-core/retention"
 	corestorage "github.com/vrooli/api-core/storage"
+	storageretention "storage-manager/internal/retention"
 )
 
 // storageEntryConformance proves the parts of storage.entries that Vrooli
@@ -65,7 +65,16 @@ func (storageEntryConformance) Analyze(_ context.Context, ac AnalyzerContext) ([
 		}
 		if entry.Budget != nil && entry.Budget.MaxBytes != "" {
 			if budget, parseErr := retention.ParseBytes(entry.Budget.MaxBytes); parseErr == nil {
-				if observed := observedBytes(ac, entry, budget); observed > budget {
+				platform := ac.Platform
+				if platform == "" {
+					platform = corestorage.HostPlatform()
+				}
+				measurement, measureErr := storageretention.MeasureEntry(ac.RepoRoot, *owner, entry, platform)
+				if measureErr != nil {
+					return nil, fmt.Errorf("measure storage entry %s: %w", entry.Name, measureErr)
+				}
+				observed := measurement.Bytes
+				if observed > budget {
 					severity := SeverityError
 					if budget == 0 && strings.Contains(strings.ToLower(entry.Rationale), "superseded") {
 						// A zero-byte superseded-location declaration is an
@@ -289,38 +298,6 @@ func sqliteSidecarFindings(ac AnalyzerContext, entry corestorage.StorageEntry, e
 		}
 	}
 	return findings
-}
-
-func observedBytes(ac AnalyzerContext, entry corestorage.StorageEntry, budget int64) int64 {
-	if ac.Owner == nil || ac.RepoRoot == "" {
-		return 0
-	}
-	platform := ac.Platform
-	if platform == "" {
-		platform = corestorage.HostPlatform()
-	}
-	path, err := corestorage.ResolveOwnerStoragePath(ac.RepoRoot, *ac.Owner, entry, platform, corestorage.PlatformSeams{})
-	if err != nil {
-		return 0
-	}
-	var total int64
-	visited := 0
-	const maxVisited = 10000
-	_ = filepath.WalkDir(path, func(_ string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil || d.IsDir() {
-			return nil
-		}
-		visited++
-		info, statErr := d.Info()
-		if statErr == nil {
-			total += info.Size()
-		}
-		if total > budget || visited >= maxVisited {
-			return fs.SkipAll
-		}
-		return nil
-	})
-	return total
 }
 
 func retentionConflicts(ac AnalyzerContext, manifest []byte) []Finding {

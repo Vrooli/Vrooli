@@ -33,6 +33,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 // Roots bundles the resolved roots for each built-in file provider.
@@ -54,7 +56,7 @@ type Roots struct {
 // down. Unresolvable roots are simply absent.
 func Resolve() Roots {
 	return Roots{
-		Tmp:             existing(os.TempDir(), hostTemporaryRoot(), goWorkRoot()),
+		Tmp:             existing(os.TempDir(), hostTemporaryRoot(), GoWorkRoot()),
 		Trash:           existing(trashRoots()...),
 		PlaywrightCache: existing(playwrightCacheRoot()),
 	}
@@ -68,12 +70,18 @@ func hostTemporaryRoot() string {
 	return ""
 }
 
-func goWorkRoot() string {
+// GoWorkRoot is the shared workspace parent. A lease on the parent
+// alone does not identify an active workspace.
+func GoWorkRoot() string {
 	home, err := os.UserHomeDir()
 	if err != nil || strings.TrimSpace(home) == "" {
 		return ""
 	}
-	return filepath.Join(home, ".vrooli", "tmp", "go-work")
+	root, err := repocontract.VrooliUserRoot(home)
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(root, "tmp", "go-work")
 }
 
 // playwrightCacheRoot resolves Playwright's downloaded-browser cache.

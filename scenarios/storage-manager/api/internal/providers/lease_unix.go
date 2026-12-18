@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	"storage-manager/hostpaths"
 )
 
 // openHandlePaths returns paths held by a live process on Linux. macOS has no
@@ -28,18 +30,36 @@ func openHandlePaths(root string, skipNonDumpable bool) (map[string]struct{}, bo
 	if err != nil {
 		return nil, false
 	}
+	processIDs := make([]string, 0, len(processes))
+	for _, process := range processes {
+		if process.IsDir() && process.Name() != "self" && strings.Trim(process.Name(), "0123456789") == "" {
+			processIDs = append(processIDs, process.Name())
+		}
+	}
+	return scanOpenHandlePaths(root, skipNonDumpable, processIDs)
+}
+
+func scanOpenHandlePaths(root string, skipNonDumpable bool, processIDs []string) (map[string]struct{}, bool) {
+	if runtime.GOOS != "linux" {
+		return nil, false
+	}
 	root = filepath.Clean(root)
 	handles := make(map[string]struct{})
-	for _, process := range processes {
-		if !process.IsDir() || process.Name() == "self" || strings.Trim(process.Name(), "0123456789") != "" {
+	workRoot := hostpaths.GoWorkRoot()
+processes:
+	for _, processID := range processIDs {
+		if processID == "" || strings.Trim(processID, "0123456789") != "" {
 			continue
 		}
-		procRoot := filepath.Join("/proc", process.Name())
+		procRoot := filepath.Join("/proc", processID)
 		owner, statErr := os.Stat(procRoot)
 		if os.IsNotExist(statErr) {
 			continue
 		}
 		if statErr != nil {
+			if skipNonDumpable && os.IsPermission(statErr) && nonDumpable(procRoot) {
+				continue
+			}
 			return nil, false
 		}
 		stat, ok := owner.Sys().(*syscall.Stat_t)
@@ -53,7 +73,10 @@ func openHandlePaths(root string, skipNonDumpable bool) (map[string]struct{}, bo
 		}
 		fds, readErr := os.ReadDir(filepath.Join(procRoot, "fd"))
 		if readErr != nil {
-			if os.IsNotExist(readErr) || (skipNonDumpable && os.IsPermission(readErr) && nonDumpable(procRoot)) {
+			if os.IsNotExist(readErr) {
+				continue
+			}
+			if skipNonDumpable && os.IsPermission(readErr) {
 				continue
 			}
 			return nil, false
@@ -65,11 +88,14 @@ func openHandlePaths(root string, skipNonDumpable bool) (map[string]struct{}, bo
 				if os.IsNotExist(linkErr) {
 					continue
 				}
+				if skipNonDumpable && os.IsPermission(linkErr) {
+					continue processes
+				}
 				return nil, false
 			}
 			// The resumable observer itself holds directory streams. Those metadata
 			// handles do not represent a writer; self-owned regular handles still do.
-			if process.Name() == strconv.Itoa(os.Getpid()) {
+			if processID == strconv.Itoa(os.Getpid()) {
 				if info, err := os.Stat(fdPath); err == nil && info.IsDir() {
 					continue
 				}
@@ -85,14 +111,20 @@ func openHandlePaths(root string, skipNonDumpable bool) (map[string]struct{}, bo
 			if os.IsNotExist(err) {
 				continue
 			}
+			if skipNonDumpable && os.IsPermission(err) {
+				continue processes
+			}
 			environment, envErr := os.ReadFile(filepath.Join(procRoot, "environ"))
 			if envErr != nil && !os.IsNotExist(envErr) {
+				if skipNonDumpable && os.IsPermission(envErr) {
+					continue processes
+				}
 				return nil, false
 			}
 			if len(environment) > 1<<20 {
 				return nil, false
 			}
-			home, _ := os.UserHomeDir()
+
 			for _, variable := range strings.Split(string(environment), "\x00") {
 				key, value, ok := strings.Cut(variable, "=")
 				if !ok {
@@ -101,7 +133,7 @@ func openHandlePaths(root string, skipNonDumpable bool) (map[string]struct{}, bo
 				switch key {
 				case "HOME", "VROOLI_HOME", "GOCACHE", "GOMODCACHE", "GOTMPDIR", "TMPDIR", "TMP", "TEMP", "SCENARIO_DATA_DIR", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME":
 					clean := filepath.Clean(value)
-					if clean == "/tmp" || clean == filepath.Join(home, ".vrooli", "tmp", "go-work") {
+					if clean == "/tmp" || clean == workRoot {
 						continue
 					}
 					if filepath.IsAbs(clean) && pathContains(root, clean) {
@@ -110,6 +142,9 @@ func openHandlePaths(root string, skipNonDumpable bool) (map[string]struct{}, bo
 				}
 			}
 			if err != nil {
+				if skipNonDumpable && os.IsPermission(err) {
+					continue processes
+				}
 				return nil, false
 			}
 			clean := filepath.Clean(strings.TrimSuffix(target, " (deleted)"))
@@ -122,6 +157,9 @@ func openHandlePaths(root string, skipNonDumpable bool) (map[string]struct{}, bo
 			continue
 		}
 		if err != nil {
+			if skipNonDumpable && os.IsPermission(err) {
+				continue
+			}
 			return nil, false
 		}
 		for _, line := range strings.Split(string(maps), "\n") {

@@ -27,9 +27,16 @@ func (filesystemContract) Name() string                    { return "filesystem.
 func (filesystemContract) Kinds() []corestorage.OwnerKind  { return nil }
 func (filesystemContract) Applies(ac AnalyzerContext) bool { return ac.Owner != nil }
 
-func (filesystemContract) Analyze(_ context.Context, ac AnalyzerContext) ([]Finding, error) {
+func (filesystemContract) Analyze(ctx context.Context, ac AnalyzerContext) ([]Finding, error) {
 	findings := make([]Finding, 0)
-	for _, file := range ownerGoFiles(ac) {
+	files, err := ownerGoFiles(ctx, ac)
+	if err != nil {
+		return nil, err
+	}
+	for _, file := range files {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		data, err := os.ReadFile(file.path)
 		if err != nil {
 			continue
@@ -142,7 +149,7 @@ var directWriterNames = map[string]bool{
 
 type ownerGoFile struct{ path, rel string }
 
-func ownerGoFiles(ac AnalyzerContext) []ownerGoFile {
+func ownerGoFiles(ctx context.Context, ac AnalyzerContext) ([]ownerGoFile, error) {
 	root := ac.ScenarioDir
 	if root == "" && ac.Owner != nil {
 		switch ac.Owner.Kind {
@@ -160,8 +167,21 @@ func ownerGoFiles(ac AnalyzerContext) []ownerGoFile {
 		root = ac.APIDir
 	}
 	var out []ownerGoFile
-	_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if walkErr != nil {
+			return nil
+		}
+		if entry.IsDir() {
+			rel, relErr := filepath.Rel(ac.RepoRoot, path)
+			if relErr == nil && path != root && isExemptDirectory(rel) {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
 		rel, relErr := filepath.Rel(ac.RepoRoot, path)
@@ -170,6 +190,9 @@ func ownerGoFiles(ac AnalyzerContext) []ownerGoFile {
 		}
 		return nil
 	})
+	if err != nil && ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	sort.Slice(out, func(i, j int) bool { return out[i].rel < out[j].rel })
-	return out
+	return out, nil
 }

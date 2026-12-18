@@ -27,6 +27,16 @@ type ModelRetentionPolicy struct {
 	// IdleWindow: a model is eligible only when neither a request nor its
 	// pull happened within this window.
 	IdleWindow time.Duration
+	// PressureIdleWindow is the normal idle cutoff while a model filesystem is
+	// below EvictBelowFreePercent. Zero preserves IdleWindow.
+	PressureIdleWindow time.Duration
+	// PressureIdleMinimum is the shortest idle cutoff allowed at or below
+	// PressureIdleMinimumAtFreePercent. Both zero disables the ramp.
+	PressureIdleMinimum              time.Duration
+	PressureIdleMinimumAtFreePercent float64
+	// DisableBudgetEviction leaves the filesystem pressure policy active while
+	// preventing store-budget overage from selecting models.
+	DisableBudgetEviction bool
 	// RegistryTagRefetchPenalty divides the ranking score of a model whose
 	// reacquisition re-resolves a registry tag (and may not reproduce the same
 	// bytes), so digest-pinned models of the same size go first.
@@ -44,14 +54,18 @@ type ModelStoreConfig struct {
 }
 
 type modelRetentionPolicyFile struct {
-	CheckInterval             string             `json:"check_interval"`
-	NotifyBelowFreePercent    float64            `json:"notify_below_free_percent"`
-	EvictBelowFreePercent     float64            `json:"evict_below_free_percent"`
-	EvictUntilFreePercent     float64            `json:"evict_until_free_percent"`
-	IdleWindow                string             `json:"idle_window"`
-	RegistryTagRefetchPenalty float64            `json:"registry_tag_refetch_penalty"`
-	Approval                  string             `json:"approval"`
-	Stores                    []ModelStoreConfig `json:"stores"`
+	CheckInterval                    string             `json:"check_interval"`
+	NotifyBelowFreePercent           float64            `json:"notify_below_free_percent"`
+	EvictBelowFreePercent            float64            `json:"evict_below_free_percent"`
+	EvictUntilFreePercent            float64            `json:"evict_until_free_percent"`
+	IdleWindow                       string             `json:"idle_window"`
+	PressureIdleWindow               string             `json:"pressure_idle_window,omitempty"`
+	PressureIdleMinimum              string             `json:"pressure_idle_minimum,omitempty"`
+	PressureIdleMinimumAtFreePercent float64            `json:"pressure_idle_minimum_at_free_percent,omitempty"`
+	DisableBudgetEviction            bool               `json:"disable_budget_eviction,omitempty"`
+	RegistryTagRefetchPenalty        float64            `json:"registry_tag_refetch_penalty"`
+	Approval                         string             `json:"approval"`
+	Stores                           []ModelStoreConfig `json:"stores"`
 }
 
 // LoadModelRetentionPolicy reads and validates the policy file.
@@ -72,13 +86,35 @@ func LoadModelRetentionPolicy(path string) (ModelRetentionPolicy, error) {
 	if err != nil {
 		return ModelRetentionPolicy{}, fmt.Errorf("model retention idle_window: %w", err)
 	}
+	pressureIdle, err := parseOptionalModelRetentionAge("pressure_idle_window", raw.PressureIdleWindow)
+	if err != nil {
+		return ModelRetentionPolicy{}, err
+	}
+	pressureMinimum, err := parseOptionalModelRetentionAge("pressure_idle_minimum", raw.PressureIdleMinimum)
+	if err != nil {
+		return ModelRetentionPolicy{}, err
+	}
 	p := ModelRetentionPolicy{
 		CheckInterval: interval, NotifyBelowFreePercent: raw.NotifyBelowFreePercent,
 		EvictBelowFreePercent: raw.EvictBelowFreePercent, EvictUntilFreePercent: raw.EvictUntilFreePercent,
-		IdleWindow: idle, RegistryTagRefetchPenalty: raw.RegistryTagRefetchPenalty,
-		Approval: strings.TrimSpace(raw.Approval), Stores: raw.Stores,
+		IdleWindow: idle, PressureIdleWindow: pressureIdle, PressureIdleMinimum: pressureMinimum,
+		PressureIdleMinimumAtFreePercent: raw.PressureIdleMinimumAtFreePercent,
+		DisableBudgetEviction:            raw.DisableBudgetEviction,
+		RegistryTagRefetchPenalty:        raw.RegistryTagRefetchPenalty,
+		Approval:                         strings.TrimSpace(raw.Approval), Stores: raw.Stores,
 	}
 	return p, p.Validate()
+}
+
+func parseOptionalModelRetentionAge(field, raw string) (time.Duration, error) {
+	if strings.TrimSpace(raw) == "" {
+		return 0, nil
+	}
+	age, err := coreRetention.ParseAge(raw)
+	if err != nil {
+		return 0, fmt.Errorf("model retention %s: %w", field, err)
+	}
+	return age, nil
 }
 
 // Validate rejects bands that cannot converge and unknown approval modes.
@@ -88,14 +124,18 @@ func (p ModelRetentionPolicy) Validate() error {
 		return fmt.Errorf("model retention check interval %s is below one minute", p.CheckInterval)
 	case p.IdleWindow <= 0:
 		return fmt.Errorf("model retention idle window must be positive")
+	case p.PressureIdleWindow < 0 || p.PressureIdleMinimum < 0:
+		return fmt.Errorf("model retention pressure idle windows cannot be negative")
+	case p.PressureIdleWindow > 0 && p.PressureIdleWindow > p.IdleWindow:
+		return fmt.Errorf("pressure_idle_window must not exceed idle_window")
 	case p.EvictBelowFreePercent <= 0 || p.EvictBelowFreePercent > p.NotifyBelowFreePercent:
 		return fmt.Errorf("evict_below_free_percent must be positive and at most notify_below_free_percent")
 	case p.EvictUntilFreePercent < p.EvictBelowFreePercent || p.EvictUntilFreePercent >= 100:
 		return fmt.Errorf("evict_until_free_percent must be at least evict_below_free_percent and below 100")
 	case p.RegistryTagRefetchPenalty < 1:
 		return fmt.Errorf("registry_tag_refetch_penalty must be at least 1")
-	case p.Approval != ModelApprovalOperator && p.Approval != ModelApprovalAutomatic:
-		return fmt.Errorf("model retention approval %q must be %q or %q", p.Approval, ModelApprovalOperator, ModelApprovalAutomatic)
+	case p.Approval != ModelApprovalOperator && p.Approval != ModelApprovalAutomatic && p.Approval != ModelApprovalReportOnly:
+		return fmt.Errorf("model retention approval %q must be %q, %q, or %q", p.Approval, ModelApprovalOperator, ModelApprovalAutomatic, ModelApprovalReportOnly)
 	case len(p.Stores) == 0:
 		return fmt.Errorf("model retention policy names no stores")
 	}
@@ -104,13 +144,51 @@ func (p ModelRetentionPolicy) Validate() error {
 			return fmt.Errorf("model retention store needs resource and command")
 		}
 	}
+	if p.PressureIdleMinimum == 0 && p.PressureIdleMinimumAtFreePercent != 0 {
+		return fmt.Errorf("pressure_idle_minimum_at_free_percent requires pressure_idle_minimum")
+	}
+	if p.PressureIdleMinimum > 0 {
+		pressureWindow := p.EffectivePressureIdleWindow()
+		if p.PressureIdleMinimum >= pressureWindow {
+			return fmt.Errorf("pressure_idle_minimum must be shorter than pressure_idle_window")
+		}
+		if p.PressureIdleMinimumAtFreePercent <= 0 || p.PressureIdleMinimumAtFreePercent >= p.EvictBelowFreePercent {
+			return fmt.Errorf("pressure_idle_minimum_at_free_percent must be positive and below evict_below_free_percent")
+		}
+	}
 	return nil
 }
 
 const (
-	ModelApprovalOperator  = "operator"
-	ModelApprovalAutomatic = "automatic"
+	ModelApprovalOperator   = "operator"
+	ModelApprovalAutomatic  = "automatic"
+	ModelApprovalReportOnly = "report_only"
 )
+
+// EffectivePressureIdleWindow preserves the normal idle window when no shorter
+// pressure window is configured.
+func (p ModelRetentionPolicy) EffectivePressureIdleWindow() time.Duration {
+	if p.PressureIdleWindow > 0 {
+		return p.PressureIdleWindow
+	}
+	return p.IdleWindow
+}
+
+func (p ModelRetentionPolicy) pressureIdleWindow(freePercent float64) (time.Duration, bool) {
+	if freePercent >= p.EvictBelowFreePercent {
+		return 0, false
+	}
+	window := p.EffectivePressureIdleWindow()
+	if p.PressureIdleMinimum <= 0 || p.PressureIdleMinimumAtFreePercent <= 0 {
+		return window, true
+	}
+	if freePercent <= p.PressureIdleMinimumAtFreePercent {
+		return p.PressureIdleMinimum, true
+	}
+	ratio := (freePercent - p.PressureIdleMinimumAtFreePercent) / (p.EvictBelowFreePercent - p.PressureIdleMinimumAtFreePercent)
+	span := float64(window - p.PressureIdleMinimum)
+	return p.PressureIdleMinimum + time.Duration(span*ratio), true
+}
 
 // ModelBand is where a filesystem's free space sits against the policy.
 type ModelBand string
@@ -149,11 +227,13 @@ type ModelStoreObservation struct {
 // ModelCandidate is one installed model in the ranking.
 type ModelCandidate struct {
 	Resource       string        `json:"resource"`
+	ModelRoot      string        `json:"model_root,omitempty"`
 	Name           string        `json:"name"`
 	Digest         string        `json:"digest"`
 	Bytes          int64         `json:"bytes"`
 	UniqueBytes    int64         `json:"unique_bytes"`
 	LastActivity   time.Time     `json:"last_activity"`
+	InstalledAt    time.Time     `json:"installed_at,omitzero"`
 	IdleFor        time.Duration `json:"idle_for_ns"`
 	Eligible       bool          `json:"eligible"`
 	Held           string        `json:"held,omitempty"`
@@ -166,6 +246,7 @@ type ModelCandidate struct {
 // ModelStoreSummary is one store's footprint against its budget.
 type ModelStoreSummary struct {
 	Resource        string `json:"resource"`
+	ModelRoot       string `json:"model_root,omitempty"`
 	StoreBytes      int64  `json:"store_bytes"`
 	BudgetBytes     int64  `json:"budget_bytes"`
 	OverBudgetBytes int64  `json:"over_budget_bytes"`
@@ -177,10 +258,11 @@ type ModelStoreSummary struct {
 // ModelFilesystemSummary is one filesystem's band.
 type ModelFilesystemSummary struct {
 	FilesystemSpace
-	FreePercent          float64   `json:"free_percent"`
-	Band                 ModelBand `json:"band"`
-	ProjectedFreePercent float64   `json:"projected_free_percent"`
-	Shortfall            string    `json:"shortfall,omitempty"`
+	FreePercent               float64   `json:"free_percent"`
+	Band                      ModelBand `json:"band"`
+	PressureIdleWindowSeconds *int64    `json:"pressure_idle_window_seconds,omitempty"`
+	ProjectedFreePercent      float64   `json:"projected_free_percent"`
+	Shortfall                 string    `json:"shortfall,omitempty"`
 }
 
 // ModelEvictionDecision is storage-manager's verdict at one moment.
@@ -237,7 +319,7 @@ func DecideModelEvictions(policy ModelRetentionPolicy, stores []ModelStoreObserv
 	spaces := map[string]FilesystemSpace{}
 	var fsOrder []string
 	for _, store := range stores {
-		summary := ModelStoreSummary{Resource: store.Resource, BudgetBytes: store.BudgetBytes, Filesystem: store.Space.ID, UsageTracked: !store.Usage.TrackingSince.IsZero()}
+		summary := ModelStoreSummary{Resource: store.Resource, ModelRoot: store.Inventory.ModelRoot, BudgetBytes: store.BudgetBytes, Filesystem: store.Space.ID, UsageTracked: !store.Usage.TrackingSince.IsZero()}
 		if store.Err != nil {
 			summary.Error = store.Err.Error()
 			d.Stores = append(d.Stores, summary)
@@ -279,18 +361,20 @@ func DecideModelEvictions(policy ModelRetentionPolicy, stores []ModelStoreObserv
 		freed[storeFS[d.Candidates[i].Resource]] += d.Candidates[i].UniqueBytes
 		d.SelectedBytes += d.Candidates[i].UniqueBytes
 	}
-	for _, s := range d.Stores {
-		need := s.OverBudgetBytes
-		for i := range d.Candidates {
-			c := d.Candidates[i]
-			if need <= 0 {
-				break
+	if !policy.DisableBudgetEviction {
+		for _, s := range d.Stores {
+			need := s.OverBudgetBytes
+			for i := range d.Candidates {
+				c := d.Candidates[i]
+				if need <= 0 {
+					break
+				}
+				if c.Resource != s.Resource || !c.Eligible || c.SelectedFor != "" || c.UniqueBytes <= 0 {
+					continue
+				}
+				selectFor(i, "budget")
+				need -= c.UniqueBytes
 			}
-			if c.Resource != s.Resource || !c.Eligible || c.SelectedFor != "" || c.UniqueBytes <= 0 {
-				continue
-			}
-			selectFor(i, "budget")
-			need -= c.UniqueBytes
 		}
 	}
 	for _, id := range fsOrder {
@@ -301,6 +385,10 @@ func DecideModelEvictions(policy ModelRetentionPolicy, stores []ModelStoreObserv
 			summary.Band = ModelBandEvict
 		case summary.FreePercent < policy.NotifyBelowFreePercent:
 			summary.Band = ModelBandNotify
+		}
+		if pressureWindow, pressured := policy.pressureIdleWindow(summary.FreePercent); pressured {
+			seconds := int64(pressureWindow / time.Second)
+			summary.PressureIdleWindowSeconds = &seconds
 		}
 		if summary.Band == ModelBandEvict {
 			target := int64(policy.EvictUntilFreePercent / 100 * float64(space.TotalBytes))
@@ -336,8 +424,9 @@ func DecideModelEvictions(policy ModelRetentionPolicy, stores []ModelStoreObserv
 
 func rankModel(policy ModelRetentionPolicy, store ModelStoreObservation, m modelretention.InventoryModel, now time.Time) ModelCandidate {
 	c := ModelCandidate{
-		Resource: store.Resource, Name: m.Name, Digest: m.Digest, Bytes: m.Bytes, UniqueBytes: m.UniqueBytes,
-		Reacquire: m.Reacquire, ReacquireExact: m.ReacquireExact,
+		Resource: store.Resource, ModelRoot: store.Inventory.ModelRoot, Name: m.Name, Digest: m.Digest, Bytes: m.Bytes, UniqueBytes: m.UniqueBytes,
+		InstalledAt: m.ModifiedAt,
+		Reacquire:   m.Reacquire, ReacquireExact: m.ReacquireExact,
 	}
 	last := store.Usage.LastActivity(m.Name)
 	if m.ModifiedAt.After(last) {
@@ -352,6 +441,12 @@ func rankModel(policy ModelRetentionPolicy, store ModelStoreObservation, m model
 		penalty = policy.RegistryTagRefetchPenalty
 	}
 	c.Score = float64(m.UniqueBytes) / penalty
+	idleWindow := policy.IdleWindow
+	if store.Space.ID != "" && store.Space.TotalBytes > 0 {
+		if pressuredWindow, pressured := policy.pressureIdleWindow(store.Space.freePercent()); pressured {
+			idleWindow = pressuredWindow
+		}
+	}
 	switch {
 	case m.Required:
 		c.Held = "required: " + m.RequiredReason
@@ -363,10 +458,10 @@ func rankModel(policy ModelRetentionPolicy, store ModelStoreObservation, m model
 		c.Held = "no digest reported"
 	case store.Usage.TrackingSince.IsZero():
 		c.Held = "usage unknown: the store's activity edge has not recorded traffic yet"
-	case c.IdleFor < policy.IdleWindow && last.Equal(store.Usage.TrackingSince):
-		c.Held = fmt.Sprintf("usage tracked for only %s; idle window is %s", roundDays(c.IdleFor), roundDays(policy.IdleWindow))
-	case c.IdleFor < policy.IdleWindow:
-		c.Held = fmt.Sprintf("used or pulled %s ago; idle window is %s", roundDays(c.IdleFor), roundDays(policy.IdleWindow))
+	case c.IdleFor < idleWindow && last.Equal(store.Usage.TrackingSince):
+		c.Held = fmt.Sprintf("usage tracked for only %s; idle window is %s", roundDays(c.IdleFor), roundDays(idleWindow))
+	case c.IdleFor < idleWindow:
+		c.Held = fmt.Sprintf("used or pulled %s ago; idle window is %s", roundDays(c.IdleFor), roundDays(idleWindow))
 	case m.UniqueBytes <= 0:
 		c.Held = "frees no bytes: every blob is shared with another tag"
 	default:

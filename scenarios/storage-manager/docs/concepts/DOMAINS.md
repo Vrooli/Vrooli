@@ -32,6 +32,7 @@ belong in [`DATA.md`](DATA.md).
 
 - Purpose: orchestrate cleanup without letting providers mutate host state
   outside preview, policy, approval, idempotency, and audit contracts.
+- Stopped-instance moves and expired quarantine removals have separate preview items. Each requires explicit selection or whole-plan approval.
 - Primary archetype: service / orchestration.
 - Secondary traits: policy enforcement, safety tiers, idempotent mutation,
   provider registry, audit trail.

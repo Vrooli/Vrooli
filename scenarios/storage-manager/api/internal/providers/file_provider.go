@@ -2,6 +2,7 @@ package providers
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -332,6 +333,11 @@ func (p *FileProvider) Apply(ctx context.Context, req cleanup.ApplyRequest) (cle
 	if reason := p.reclaimBlockedReason(); reason != "" {
 		return cleanup.ApplyResult{ProviderID: p.meta.ID, SkippedItems: previewItemIDs(req.Preview.Items), Warnings: []string{reason}}, nil
 	}
+	if p.leaseCheck == "temporary" {
+		if capability, ok := p.files.(temporaryBoundaryCapability); ok && !capability.TemporaryBoundaryVerified() {
+			return cleanup.ApplyResult{ProviderID: p.meta.ID, SkippedItems: previewItemIDs(req.Preview.Items), Warnings: []string{"strict temporary filesystem boundary is unavailable on this platform"}}, nil
+		}
+	}
 	if req.ApprovalMode == cleanup.ApprovalModeDisabled {
 		return cleanup.ApplyResult{ProviderID: p.meta.ID, Applied: false, SkippedItems: previewItemIDs(req.Preview.Items), Warnings: []string{"provider disabled by policy"}}, nil
 	}
@@ -349,6 +355,13 @@ func (p *FileProvider) Apply(ctx context.Context, req cleanup.ApplyRequest) (cle
 		if !p.withinConfiguredRoot(item.Path) {
 			skipped = append(skipped, item.ID)
 			continue
+		}
+		if p.leaseCheck == "temporary" {
+			if p.temporaryUnitRoot(item.Path) == "" || temporaryOwnerPath(item.Path) || temporaryQuarantinePath(item.Path) {
+				skipped = append(skipped, item.ID)
+				warnings = append(warnings, fmt.Sprintf("%s: path is not an eligible temporary unit", item.ID))
+				continue
+			}
 		}
 		if p.isConfiguredRoot(item.Path) {
 			skipped = append(skipped, item.ID)
@@ -393,21 +406,36 @@ func (p *FileProvider) Apply(ctx context.Context, req cleanup.ApplyRequest) (cle
 			// Invalidate acceleration after every apply attempt, including a
 			// safety refusal, so one changed entry cannot starve later entries.
 			p.forgetRecoveryCandidate(item.Path)
-			if err := p.validateTemporaryApply(ctx, item, req.Preview.MinAge); err != nil {
+			if err := p.validateTemporaryApplyAt(ctx, item, req.Preview.MinAge, req.Preview.TemporaryDisposableMinAge, p.temporaryUnitRoot(item.Path), item.Path); err != nil {
 				skipped = append(skipped, item.ID)
 				warnings = append(warnings, fmt.Sprintf("%s: %s", item.ID, cleanup.Redact(err.Error())))
-				p.rememberFailedCandidate(item.Path, info.Identity)
 				continue
 			}
 			current, statErr := p.files.Stat(ctx, item.Path)
 			if statErr != nil || (info.Identity != "" && current.Identity != info.Identity) || !current.ModTime.Equal(info.ModTime) {
 				skipped = append(skipped, item.ID)
 				warnings = append(warnings, fmt.Sprintf("%s: temporary entry changed during revalidation", item.ID))
-				p.rememberFailedCandidate(item.Path, info.Identity)
 				continue
 			}
 		}
-		if err := p.files.RemoveAll(ctx, item.Path); err != nil {
+		removed, reclaimedItem := false, item.Bytes
+		remove := func() (bool, int64, error) {
+			if p.leaseCheck == "temporary" {
+				if strict, ok := p.files.(temporaryRemoveFileSystem); ok {
+					root := p.temporaryUnitRoot(item.Path)
+					return strict.RemoveTemporary(ctx, root, info, item.Bytes, func(checkCtx context.Context, parked string) error {
+						return p.validateTemporaryApplyAt(checkCtx, item, req.Preview.MinAge, req.Preview.TemporaryDisposableMinAge, root, parked)
+					})
+				}
+			}
+			return true, item.Bytes, p.files.RemoveAll(ctx, item.Path)
+		}
+		removed, reclaimedItem, err = remove()
+		if err == nil && !removed {
+			skipped = append(skipped, item.ID)
+			continue
+		}
+		if err != nil {
 			if !repairAttempted && p.repairer != nil && p.repairClass != "" && isPermissionError(err) {
 				repairAttempted = true
 				repairAttempts++
@@ -425,10 +453,13 @@ func (p *FileProvider) Apply(ctx context.Context, req cleanup.ApplyRequest) (cle
 				} else {
 					repairs += repair.Repaired
 					retryAttempts++
-					if retryErr := p.files.RemoveAll(ctx, item.Path); retryErr == nil {
-						reclaimed += item.Bytes
+					retryRemoved, retryBytes, retryErr := remove()
+					if retryErr == nil && retryRemoved {
+						reclaimed += retryBytes
 						appliedItems = append(appliedItems, item.ID)
 						continue
+					} else if retryErr == nil {
+						warnings = append(warnings, fmt.Sprintf("cleanup retry did not remove %s", item.ID))
 					} else {
 						warnings = append(warnings, fmt.Sprintf("cleanup retry failed for %s: %s", item.ID, cleanup.Redact(retryErr.Error())))
 					}
@@ -450,7 +481,7 @@ func (p *FileProvider) Apply(ctx context.Context, req cleanup.ApplyRequest) (cle
 			p.rememberFailedCandidate(item.Path, info.Identity)
 			continue
 		}
-		reclaimed += item.Bytes
+		reclaimed += reclaimedItem
 		appliedItems = append(appliedItems, item.ID)
 	}
 	return cleanup.ApplyResult{
@@ -545,9 +576,9 @@ func (p *FileProvider) preview(ctx context.Context, scope cleanup.ObservationSco
 
 // memoKey identifies a measurement by everything that changes its result.
 func memoKey(scope cleanup.ObservationScope, policy cleanup.ProviderPolicy) string {
-	return fmt.Sprintf("%v|%v|%v|%v|%v|%v|%v|%v|%v",
+	return fmt.Sprintf("%v|%v|%v|%v|%v|%v|%v|%v|%v|%v",
 		scope.Now.UnixNano(), scope.RootPaths, scope.CompleteCensus, scope.Recovery,
-		policy.Enabled, policy.MinAge, policy.MaxBytes, policy.ApprovalMode, policy.AllowFreshReclaim)
+		policy.Enabled, policy.MinAge, policy.TemporaryDisposableMinAge, policy.MaxBytes, policy.ApprovalMode, policy.AllowFreshReclaim)
 }
 
 func (p *FileProvider) measure(ctx context.Context, scope cleanup.ObservationScope, policy cleanup.ProviderPolicy) (cleanup.Preview, error) {
@@ -573,16 +604,19 @@ func (p *FileProvider) measure(ctx context.Context, scope cleanup.ObservationSco
 		out.BlockedReason = "filesystem seam unavailable"
 		return out, nil
 	}
+	if p.leaseCheck == "temporary" {
+		if capability, ok := p.files.(temporaryBoundaryCapability); ok && !capability.TemporaryBoundaryVerified() {
+			out.BlockedReason = "strict temporary filesystem boundary is unavailable on this platform"
+			return out, nil
+		}
+	}
 	if p.topLevelEntries && p.meta.SafetyTier == cleanup.SafetyTierSafe && !scope.CompleteCensus {
 		if resumable, ok := p.files.(cleanup.ResumableFileSystem); ok {
 			return p.measureTemporaryRecovery(ctx, resumable, scope, policy)
 		}
 	}
 
-	roots := p.roots
-	if len(scope.RootPaths) > 0 {
-		roots = intersectRoots(p.roots, cleanRoots(scope.RootPaths))
-	}
+	roots := p.measurementRoots(cleanRoots(scope.RootPaths))
 	now := p.now(scope)
 	measureCtx := ctx
 	var cancel context.CancelFunc
@@ -601,7 +635,7 @@ func (p *FileProvider) measure(ctx context.Context, scope cleanup.ObservationSco
 	for _, root := range roots {
 		var err error
 		if p.topLevelEntries || (scope.Recovery && p.recoveryTopLevel) {
-			err = p.collectTopLevelEntries(measureCtx, root, now, deadline, policy, &out)
+			err = p.collectTopLevelEntries(measureCtx, root, now, deadline, policy, cleanRoots(scope.RootPaths), &out)
 		} else {
 			err = p.collectFiles(measureCtx, root, now, policy, &out)
 		}
@@ -628,6 +662,7 @@ func (p *FileProvider) measure(ctx context.Context, scope cleanup.ObservationSco
 		sort.Slice(out.Items, func(i, j int) bool { return out.Items[i].Path < out.Items[j].Path })
 	}
 	out.MinAge = policy.MinAge
+	out.TemporaryDisposableMinAge = policy.TemporaryDisposableMinAge
 	return out, nil
 }
 
@@ -641,13 +676,10 @@ func (p *FileProvider) isConfiguredRoot(path string) bool {
 }
 
 func (p *FileProvider) validateTemporaryApply(ctx context.Context, item cleanup.PreviewItem, minAge time.Duration) error {
-	root := ""
-	for _, configured := range p.roots {
-		if pathContains(configured, item.Path) {
-			root = configured
-			break
-		}
-	}
+	return p.validateTemporaryApplyAt(ctx, item, minAge, 0, p.temporaryUnitRoot(item.Path), item.Path)
+}
+
+func (p *FileProvider) validateTemporaryApplyAt(ctx context.Context, item cleanup.PreviewItem, minAge, disposableMinAge time.Duration, root, candidate string) error {
 	var active func(string) bool
 	if p.leaseCheck == "temporary" {
 		verified, err := p.temporaryActivityFilter(ctx, root)
@@ -658,10 +690,23 @@ func (p *FileProvider) validateTemporaryApply(ctx context.Context, item cleanup.
 	} else {
 		active = p.activePredicate(root)
 	}
-	if active(item.Path) {
+	if active(candidate) {
 		return fmt.Errorf("temporary entry is active")
 	}
-	cutoff := p.observedNow(time.Time{}).Add(-minAge)
+	effectiveMinAge := minAge
+	if p.leaseCheck == "temporary" && disposableMinAge > 0 {
+		info, err := p.files.Stat(ctx, candidate)
+		if err != nil {
+			return err
+		}
+		if coreRetention.IsBuildSnapshotTemporaryName(item.Path) && info.IsDir {
+			marker, err := p.files.Stat(ctx, filepath.Join(candidate, coreRetention.BuildSnapshotTemporaryMarker))
+			if err == nil && marker.Mode.IsRegular() && marker.Mode.Perm() == 0o600 && marker.Size == 0 && !marker.IsDir {
+				effectiveMinAge = disposableMinAge
+			}
+		}
+	}
+	cutoff := p.observedNow(time.Time{}).Add(-effectiveMinAge)
 	check := func(info cleanup.FileInfo) error {
 		if info.Mode&(fs.ModeSocket|fs.ModeNamedPipe|fs.ModeDevice|fs.ModeCharDevice) != 0 {
 			return fmt.Errorf("temporary entry contains a protected special file")
@@ -669,16 +714,19 @@ func (p *FileProvider) validateTemporaryApply(ctx context.Context, item cleanup.
 		// The enclosing entry's process snapshot protects every held descendant.
 		// Walking already visits every lease marker; probing ancestor markers for
 		// each file would turn a large tree into millions of redundant stat calls.
-		if info.Path != item.Path && (p.temporaryDescendantActive(info.Path) || p.isProtectedPath(info.Path)) {
+		if info.Path != candidate && (p.temporaryDescendantActive(info.Path) || p.isProtectedPath(info.Path)) {
 			return fmt.Errorf("temporary descendant is active or protected")
 		}
-		if minAge > 0 && info.ModTime.After(cutoff) {
+		if p.leaseCheck == "temporary" && p.protectedTemporaryEntry(info) {
+			return fmt.Errorf("temporary entry contains protected work or metadata")
+		}
+		if effectiveMinAge > 0 && info.ModTime.After(cutoff) {
 			return fmt.Errorf("temporary descendant is newer than retention")
 		}
 		return nil
 	}
 	if resumable, ok := p.files.(cleanup.ResumableFileSystem); ok {
-		walk, err := resumable.OpenWalk(ctx, item.Path)
+		walk, err := p.openEntryWalkWithRoot(ctx, resumable, root, candidate)
 		if err != nil {
 			return err
 		}
@@ -687,11 +735,14 @@ func (p *FileProvider) validateTemporaryApply(ctx context.Context, item cleanup.
 			info, err := walk.Next(ctx)
 			if errors.Is(err, io.EOF) {
 				if p.leaseCheck == "temporary" {
+					if _, strict := p.files.(temporaryRemoveFileSystem); strict {
+						return nil
+					}
 					current, observeErr := p.temporaryActivityFilter(ctx, root)
 					if observeErr != nil {
 						return observeErr
 					}
-					if current(item.Path) {
+					if current(candidate) {
 						return fmt.Errorf("temporary entry became active during revalidation")
 					}
 				}
@@ -705,7 +756,7 @@ func (p *FileProvider) validateTemporaryApply(ctx context.Context, item cleanup.
 			}
 		}
 	}
-	return p.files.Walk(ctx, item.Path, check)
+	return p.files.Walk(ctx, candidate, check)
 }
 
 // collectFiles adds one candidate per individual file beneath root.
@@ -807,7 +858,7 @@ type entryAggregate struct {
 // entry that cannot be measured within the budget is DROPPED rather than
 // estimated, so a partially-traversed subtree is never judged stale on the
 // strength of whichever files the walk happened to reach first.
-func (p *FileProvider) collectTopLevelEntries(ctx context.Context, root string, now time.Time, deadline time.Time, policy cleanup.ProviderPolicy, out *cleanup.Preview) error {
+func (p *FileProvider) collectTopLevelEntries(ctx context.Context, root string, now time.Time, deadline time.Time, policy cleanup.ProviderPolicy, paths []string, out *cleanup.Preview) error {
 	isActive := p.activePredicate(root)
 	if p.leaseCheck == "temporary" {
 		verified, err := p.temporaryActivityFilter(ctx, root)
@@ -818,7 +869,7 @@ func (p *FileProvider) collectTopLevelEntries(ctx context.Context, root string, 
 		}
 		isActive = verified
 	}
-	entries, err := p.files.ReadDir(ctx, root)
+	entries, err := p.readMeasurementEntries(ctx, root, paths)
 	if err != nil {
 		var partial *cleanup.PartialDirectoryError
 		if !errors.As(err, &partial) {
@@ -826,7 +877,7 @@ func (p *FileProvider) collectTopLevelEntries(ctx context.Context, root string, 
 		}
 		out.Warnings = append(out.Warnings, cleanup.Redact(partial.Error()))
 	}
-	entries, err = p.expandGovernedUnits(ctx, entries)
+	entries, err = p.measurementEntries(ctx, entries, paths)
 	if err != nil {
 		return err
 	}
@@ -887,7 +938,8 @@ func (p *FileProvider) collectTopLevelEntries(ctx context.Context, root string, 
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if !p.withinConfiguredRoot(entry.Path) || isActive(entry.Path) || p.isProtectedPath(entry.Path) {
+		if !p.withinConfiguredRoot(entry.Path) || isActive(entry.Path) || p.isProtectedPath(entry.Path) ||
+			(p.leaseCheck == "temporary" && (temporaryOwnerPath(entry.Path) || temporaryQuarantinePath(entry.Path) || p.protectedTemporaryEntry(entry))) {
 			continue
 		}
 		if p.recentlyFailed(entry.Path, entry.Identity) {
@@ -899,7 +951,8 @@ func (p *FileProvider) collectTopLevelEntries(ctx context.Context, root string, 
 		// stale subtree and may be skipped without walking it. The converse is
 		// unsound: an old directory may contain a fresh descendant, so old
 		// entries still receive the full newest-mtime walk below.
-		if policy.MinAge > 0 && entry.ModTime.After(now.Add(-policy.MinAge)) {
+		entryMinAge := p.temporaryEntryMinAge(ctx, entry, policy.MinAge, policy.TemporaryDisposableMinAge)
+		if entryMinAge > 0 && entry.ModTime.After(now.Add(-entryMinAge)) {
 			continue
 		}
 		// Checked per entry rather than per file, so an entry is always either
@@ -935,7 +988,7 @@ func (p *FileProvider) collectTopLevelEntries(ctx context.Context, root string, 
 			// beneath it protects the whole unit.
 			continue
 		}
-		if policy.MinAge > 0 && now.Sub(agg.newest) < policy.MinAge {
+		if entryMinAge > 0 && now.Sub(agg.newest) < entryMinAge {
 			continue
 		}
 		item := p.previewItem(entry.Path, agg.bytes)
@@ -967,12 +1020,14 @@ var errMeasurementBudgetExhausted = errors.New("measurement budget exhausted")
 // then look safe to delete while holding a file the walk never reached.
 func (p *FileProvider) aggregateEntry(ctx context.Context, entry cleanup.FileInfo, deadline time.Time) (entryAggregate, error) {
 	agg := entryAggregate{bytes: entry.Size, newest: entry.ModTime}
-	if !entry.IsDir {
+	if p.leaseCheck == "temporary" {
+		agg.bytes = 0
+	} else if !entry.IsDir {
 		return agg, nil
 	}
 
 	var checked int
-	err := p.files.Walk(ctx, entry.Path, func(info cleanup.FileInfo) error {
+	visit := func(info cleanup.FileInfo) error {
 		// Sampling the clock rather than reading it per file: a stat-bound
 		// walk visits millions of entries and a time syscall each is real
 		// overhead, while 1024 files is a small enough stride that overshoot
@@ -982,6 +1037,12 @@ func (p *FileProvider) aggregateEntry(ctx context.Context, entry cleanup.FileInf
 			return errMeasurementBudgetExhausted
 		}
 		if info.Path == entry.Path {
+			if p.leaseCheck == "temporary" {
+				agg.bytes += info.Size
+				if info.ModTime.After(agg.newest) {
+					agg.newest = info.ModTime
+				}
+			}
 			return nil
 		}
 		// Directories contribute their own inode size and, more importantly,
@@ -994,8 +1055,17 @@ func (p *FileProvider) aggregateEntry(ctx context.Context, entry cleanup.FileInf
 		if p.isProtectedPath(info.Path) {
 			agg.protected = true
 		}
+		if p.leaseCheck == "temporary" && p.protectedTemporaryEntry(info) {
+			agg.protected = true
+		}
 		return nil
-	})
+	}
+	var err error
+	if p.leaseCheck == "temporary" {
+		err = p.walkTemporaryEntry(ctx, entry.Path, visit)
+	} else {
+		err = p.files.Walk(ctx, entry.Path, visit)
+	}
 	if err != nil {
 		return entryAggregate{}, err
 	}
@@ -1361,8 +1431,10 @@ func isPermissionError(err error) bool {
 }
 
 func stableItemID(providerID, path string) string {
-	id := strings.NewReplacer(string(filepath.Separator), "-", " ", "-", ".", "-").Replace(strings.Trim(filepath.Clean(path), string(filepath.Separator)))
-	return providerID + ":" + id
+	clean := filepath.Clean(path)
+	id := strings.NewReplacer(string(filepath.Separator), "-", " ", "-", ".", "-").Replace(strings.Trim(clean, string(filepath.Separator)))
+	digest := sha256.Sum256([]byte(clean))
+	return fmt.Sprintf("%s:%s:%x", providerID, id, digest[:6])
 }
 
 func sumPreviewBytes(items []cleanup.PreviewItem) int64 {

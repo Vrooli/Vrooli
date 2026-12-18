@@ -15,7 +15,6 @@ import (
 	"storage-manager/internal/cleanup"
 )
 
-
 var decisionNow = time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
 
 func testModelRetentionPolicy() ModelRetentionPolicy {
@@ -191,6 +190,53 @@ func TestModelEvictionRanksDigestPinnedAheadOfRegistryTagsOfSimilarSize(t *testi
 	}
 }
 
+func TestPressureIdleWindowRampsWithFilesystemPressure(t *testing.T) {
+	policy := testModelRetentionPolicy()
+	policy.PressureIdleWindow = 7 * 24 * time.Hour
+	policy.PressureIdleMinimum = 24 * time.Hour
+	policy.PressureIdleMinimumAtFreePercent = 2
+	model := idleModel("recent:1b", gib, true)
+	model.ModifiedAt = decisionNow.Add(-3 * 24 * time.Hour)
+
+	windowAtNine := DecideModelEvictions(policy, []ModelStoreObservation{ollamaStore(9, model)}, decisionNow).Filesystems[0].PressureIdleWindowSeconds
+	windowAtSix := DecideModelEvictions(policy, []ModelStoreObservation{ollamaStore(6, model)}, decisionNow).Filesystems[0].PressureIdleWindowSeconds
+	windowAtOne := DecideModelEvictions(policy, []ModelStoreObservation{ollamaStore(1, model)}, decisionNow).Filesystems[0].PressureIdleWindowSeconds
+	if windowAtNine == nil || *windowAtNine != int64((25*24*time.Hour/4)/time.Second) {
+		t.Fatalf("9%% free pressure window = %v, want 6.25 days", windowAtNine)
+	}
+	if windowAtSix == nil || *windowAtSix != int64(4*24*time.Hour/time.Second) {
+		t.Fatalf("6%% free pressure window = %v, want 4 days", windowAtSix)
+	}
+	if windowAtOne == nil || *windowAtOne != int64(24*time.Hour/time.Second) {
+		t.Fatalf("1%% free pressure window = %v, want 1 day", windowAtOne)
+	}
+	if policy.Validate() != nil {
+		t.Fatalf("valid pressure policy rejected: %v", policy.Validate())
+	}
+}
+
+func TestDisableBudgetEvictionLeavesFilesystemPressureActive(t *testing.T) {
+	policy := testModelRetentionPolicy()
+	policy.DisableBudgetEviction = true
+	store := ollayaBudgetTestStore()
+	d := DecideModelEvictions(policy, []ModelStoreObservation{store}, decisionNow)
+	if len(d.Selected) != 0 {
+		t.Fatalf("budget overage selected models while budget eviction was disabled: %+v", d.Selected)
+	}
+	store.Space = space(5)
+	d = DecideModelEvictions(policy, []ModelStoreObservation{store}, decisionNow)
+	if d.Band != ModelBandEvict || len(d.Selected) == 0 || d.Selected[0].SelectedFor != "free-space" {
+		t.Fatalf("filesystem pressure should still select models: band=%s selected=%+v", d.Band, d.Selected)
+	}
+}
+
+func ollayaBudgetTestStore() ModelStoreObservation {
+	return ModelStoreObservation{
+		Resource: "ollaya", Space: space(40), Usage: usageTracked(nil), BudgetBytes: 20 * gib,
+		Inventory: modelretention.Inventory{Resource: "ollaya", ModelRoot: "/models", StoreBytes: 30 * gib, Models: []modelretention.InventoryModel{idleModel("budget:1b", 15*gib, true)}},
+	}
+}
+
 func TestModelEvictionReportsUnobservedStoresWithoutGuessing(t *testing.T) {
 	broken := ModelStoreObservation{Resource: "ollaya", Err: errors.New("resource-ollaya: connection refused")}
 	d := DecideModelEvictions(testModelRetentionPolicy(), []ModelStoreObservation{broken, ollamaStore(20)}, decisionNow)
@@ -216,6 +262,25 @@ func TestShippedModelRetentionPolicyLoads(t *testing.T) {
 	bad.EvictBelowFreePercent = 20
 	if bad.Validate() == nil {
 		t.Fatal("an evict band above the notify band must be rejected")
+	}
+}
+
+func TestModelRetentionPolicyParsesOptionalPressureAndReportOnly(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "policy.json")
+	data := []byte(`{"check_interval":"1m","notify_below_free_percent":20,"evict_below_free_percent":10,"evict_until_free_percent":15,"idle_window":"14d","pressure_idle_window":"7d","pressure_idle_minimum":"1d","pressure_idle_minimum_at_free_percent":2,"disable_budget_eviction":true,"registry_tag_refetch_penalty":2,"approval":"report_only","stores":[{"resource":"ollama","command":"resource-ollama"}]}`)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	policy, err := LoadModelRetentionPolicy(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if policy.Approval != ModelApprovalReportOnly || !policy.DisableBudgetEviction || policy.PressureIdleWindow != 7*24*time.Hour || policy.PressureIdleMinimum != 24*time.Hour {
+		t.Fatalf("loaded policy = %+v", policy)
+	}
+	policy.PressureIdleMinimum = 7 * 24 * time.Hour
+	if err := policy.Validate(); err == nil {
+		t.Fatal("minimum pressure idle window equal to the pressure window must be rejected")
 	}
 }
 
@@ -309,6 +374,28 @@ func TestProviderReportsAnOwnerRefusal(t *testing.T) {
 	}
 }
 
+func TestReportOnlyPolicySkipsApprovedCleanupApply(t *testing.T) {
+	store := &fakeModelStore{name: "ollama", inventory: modelretention.Inventory{Schema: modelretention.InventorySchema, ModelRoot: "/models", Models: []modelretention.InventoryModel{idleModel("llava:7b", 5*gib, true)}}}
+	provider := newTestProvider(t, 9, store, usageTracked(nil))
+	provider.policy.Approval = ModelApprovalReportOnly
+	preview, err := provider.Preview(context.Background(), cleanup.PreviewRequest{
+		Scope: cleanup.ObservationScope{Now: decisionNow}, Policy: cleanup.ProviderPolicy{Enabled: true},
+	})
+	if err != nil || len(preview.Items) != 1 {
+		t.Fatalf("report-only preview = %+v err=%v", preview, err)
+	}
+	result, err := provider.Apply(context.Background(), cleanup.ApplyRequest{
+		ProviderVersion: "v1", IdempotencyKey: "report-only", ApprovalMode: cleanup.ApprovalModeOperator,
+		PlanID: "report-only", Preview: preview,
+	})
+	if err != nil || result.Applied || len(result.AppliedItems) != 0 || len(result.SkippedItems) != 1 || len(store.evicted) != 0 {
+		t.Fatalf("report-only apply = %+v owner calls=%+v err=%v", result, store.evicted, err)
+	}
+	if len(result.Warnings) == 0 || !strings.Contains(result.Warnings[0], "report-only") {
+		t.Fatalf("report-only apply must explain the skip: %+v", result.Warnings)
+	}
+}
+
 func TestCommandModelStoreParsesOwnerDocuments(t *testing.T) {
 	var calls []string
 	store := CommandModelStore{Name: "ollama", Command: "resource-ollama", Run: func(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -322,11 +409,38 @@ func TestCommandModelStoreParsesOwnerDocuments(t *testing.T) {
 	if err != nil || len(inv.Models) != 1 {
 		t.Fatalf("inventory = %+v err=%v", inv, err)
 	}
-	result, err := store.Evict(context.Background(), ModelEvictionRequest{Name: "llava:7b", Digest: "abc", Size: 5, RequestedBy: "storage-manager"})
+	installedAt := decisionNow.Add(-time.Hour)
+	result, err := store.Evict(context.Background(), ModelEvictionRequest{Name: "llava:7b", Digest: "abc", Size: 5, ModelRoot: "/models", InstalledAt: installedAt, RequestedBy: "storage-manager"})
 	if err != nil || result.Refused != "model is loaded in memory" {
 		t.Fatalf("a refusal is a result, not an error: %+v err=%v", result, err)
 	}
-	if calls[1] != "resource-ollama models evict llava:7b --digest abc --size 5 --json --requested-by storage-manager" {
+	if calls[1] != "resource-ollama models evict llava:7b --digest abc --size 5 --json --model-root /models --installed-at 2026-11-21T11:00:00Z --requested-by storage-manager" {
 		t.Fatalf("evict argv = %q", calls[1])
+	}
+}
+
+func TestApplyApprovedRefusesMovedOrReinstalledModel(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		mutate func(*modelretention.Inventory)
+		want   string
+	}{
+		{"moved", func(inv *modelretention.Inventory) { inv.ModelRoot = "/new-root" }, "model store root changed since approval"},
+		{"reinstalled", func(inv *modelretention.Inventory) { inv.Models[0].ModifiedAt = decisionNow.Add(-20 * 24 * time.Hour) }, "model installation changed since approval"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			model := idleModel("pinned:1b", 5*gib, true)
+			store := &fakeModelStore{name: "ollama", inventory: modelretention.Inventory{Schema: modelretention.InventorySchema, ModelRoot: "/models", Models: []modelretention.InventoryModel{model}}}
+			provider := newTestProvider(t, 9, store, usageTracked(nil))
+			approved := provider.Decide(context.Background()).Selected
+			if len(approved) != 1 {
+				t.Fatalf("approved selection = %+v", approved)
+			}
+			tc.mutate(&store.inventory)
+			outcomes := provider.ApplyApproved(context.Background(), approved, "test", "test")
+			if len(outcomes) != 1 || outcomes[0].Refused != tc.want || len(store.evicted) != 0 {
+				t.Fatalf("outcomes=%+v owner calls=%+v", outcomes, store.evicted)
+			}
+		})
 	}
 }

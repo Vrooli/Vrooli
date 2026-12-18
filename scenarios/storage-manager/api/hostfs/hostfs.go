@@ -21,6 +21,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	coreRetention "github.com/vrooli/api-core/retention"
@@ -56,6 +57,12 @@ type Options struct {
 func New(opts Options) *FS {
 	return &FS{restrictToOwner: !opts.AllowForeignOwnership, scope: opts.Scope}
 }
+
+// TemporaryBoundaryVerified reports whether this host adapter has a native
+// mount-bounded walk and parked removal implementation for temporary units.
+// Non-Linux hosts fail closed until their filesystem adapter provides the same
+// boundary guarantees.
+func (f *FS) TemporaryBoundaryVerified() bool { return runtime.GOOS == "linux" }
 
 // OpenWalk exposes the shared cursor with strict ownership and device checks.
 // An unverifiable descendant invalidates the whole temporary cleanup unit.

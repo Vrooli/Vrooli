@@ -40,13 +40,14 @@ type Entry struct {
 }
 
 type Finding struct {
-	Code        string      `json:"code"`
-	Severity    string      `json:"severity"`
-	Owner       string      `json:"owner,omitempty"`
-	Kind        string      `json:"kind,omitempty"`
-	Path        string      `json:"path,omitempty"`
-	Message     string      `json:"message"`
-	Disposition Disposition `json:"disposition"`
+	Code          string      `json:"code"`
+	Severity      string      `json:"severity"`
+	Owner         string      `json:"owner,omitempty"`
+	Kind          string      `json:"kind,omitempty"`
+	Path          string      `json:"path,omitempty"`
+	ObservedBytes *int64      `json:"observed_bytes,omitempty"`
+	Message       string      `json:"message"`
+	Disposition   Disposition `json:"disposition"`
 }
 
 // Disposition is the accounting state of bytes or an observation. Unknown
@@ -89,6 +90,7 @@ type Report struct {
 	DispositionBytes         map[Disposition]int64 `json:"disposition_bytes,omitempty"`
 	FrameworkRoots           []string              `json:"framework_roots,omitempty"`
 	ScanPolicy               ScanPolicy            `json:"scan_policy"`
+	ModelStorage             *ModelStorageSample   `json:"model_storage,omitempty"`
 	SnapshotAgeSeconds       *float64              `json:"snapshot_age_seconds,omitempty"`
 	StalenessVerdict         string                `json:"staleness_verdict,omitempty"`
 	// ReportCompacted marks a retained historical report whose per-path

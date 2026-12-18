@@ -363,10 +363,20 @@ func TestDefaultRegistryWiresContractResolvedScenarioBinaryRoot(t *testing.T) {
 	}
 }
 
+func TestAutohealLiveDatabasePathRejectsInvalidStorageRoot(t *testing.T) {
+	t.Setenv("VROOLI_STORAGE_ROOT", "relative")
+	if path, err := autohealLiveDatabasePath(); err == nil || path != "" {
+		t.Fatalf("invalid root returned path %q, err %v", path, err)
+	}
+}
+
 func TestAutohealLiveDatabasePathIgnoresCallerStorageNamespace(t *testing.T) {
 	t.Setenv(corestorage.EnvStorageNamespace, "storage-manager")
 
-	got := autohealLiveDatabasePath("/home/matthalloran8")
+	got, err := autohealLiveDatabasePath()
+	if err != nil {
+		t.Fatal(err)
+	}
 	resolver, err := corestorage.NewResolver(corestorage.ResolverConfig{AppID: "vrooli", Profile: corestorage.ProfileAuto})
 	if err != nil {
 		t.Fatalf("NewResolver() error = %v", err)

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -88,8 +87,11 @@ func (p *FileProvider) needsElevation(path, identity string) bool {
 func (p *FileProvider) forgetRecoveryCandidate(path string) {
 	p.recoveryMu.Lock()
 	defer p.recoveryMu.Unlock()
-	for _, state := range p.recoveryWalks {
+	for key, state := range p.recoveryWalks {
 		delete(state.ready, path)
+		if len(state.ready) == 0 && state.walk == nil && state.index >= len(state.entries) {
+			delete(p.recoveryWalks, key)
+		}
 	}
 }
 
@@ -111,21 +113,17 @@ func (p *FileProvider) CloseRecoveryWalks() {
 func (p *FileProvider) measureTemporaryRecovery(ctx context.Context, fsys cleanup.ResumableFileSystem, scope cleanup.ObservationScope, policy cleanup.ProviderPolicy) (cleanup.Preview, error) {
 	p.recoveryMu.Lock()
 	defer p.recoveryMu.Unlock()
-	out := cleanup.Preview{ProviderID: p.meta.ID, ProviderVersion: p.meta.Version, MinAge: policy.MinAge, AllowSingleOvershoot: true}
+	out := cleanup.Preview{ProviderID: p.meta.ID, ProviderVersion: p.meta.Version, MinAge: policy.MinAge, TemporaryDisposableMinAge: policy.TemporaryDisposableMinAge, AllowSingleOvershoot: true}
 	if p.recoveryWalks == nil {
 		p.recoveryWalks = make(map[string]*recoveryWalkState)
 	}
-	roots := p.roots
-	if len(scope.RootPaths) > 0 {
-		roots = intersectRoots(roots, cleanRoots(scope.RootPaths))
-	}
+	roots := p.measurementRoots(cleanRoots(scope.RootPaths))
 	measuring, cancel := context.WithTimeout(ctx, p.budget())
 	defer cancel()
 	deadline := p.observedNow(scope.Now).Add(p.budget())
-	cutoff := p.now(scope).Add(-policy.MinAge)
 	var elevationNotes []string
 	for _, root := range roots {
-		key := fmt.Sprintf("%s|%s", root, policy.MinAge)
+		key := fmt.Sprintf("%s|%s|%s", root, policy.MinAge, policy.TemporaryDisposableMinAge)
 		state := p.recoveryWalks[key]
 		if state == nil {
 			// Keep namespace-scoped rate reports from retaining unbounded handles.
@@ -133,14 +131,14 @@ func (p *FileProvider) measureTemporaryRecovery(ctx context.Context, fsys cleanu
 				out.Warnings = append(out.Warnings, "temporary measurement capacity reached; existing walks are retained")
 				continue
 			}
-			entries, err := p.files.ReadDir(measuring, root)
+			entries, err := p.readMeasurementEntries(measuring, root, cleanRoots(scope.RootPaths))
 			var partial *cleanup.PartialDirectoryError
 			if errors.As(err, &partial) && measuring.Err() == nil {
 				out.Warnings = append(out.Warnings, cleanup.Redact(partial.Error()))
 				err = nil
 			}
 			if err == nil {
-				entries, err = p.expandGovernedUnits(measuring, entries)
+				entries, err = p.measurementEntries(measuring, entries, cleanRoots(scope.RootPaths))
 			}
 			if err != nil {
 				out.Warnings = append(out.Warnings, cleanup.Redact(err.Error()))
@@ -186,7 +184,8 @@ func (p *FileProvider) measureTemporaryRecovery(ctx context.Context, fsys cleanu
 			}
 			entry := state.entries[state.index]
 			if state.walk == nil {
-				if !p.withinConfiguredRoot(entry.Path) || p.isProtectedPath(entry.Path) || active(entry.Path) || (policy.MinAge > 0 && entry.ModTime.After(cutoff)) {
+				entryMinAge := p.temporaryEntryMinAge(measuring, entry, policy.MinAge, policy.TemporaryDisposableMinAge)
+				if !p.withinConfiguredRoot(entry.Path) || p.isProtectedPath(entry.Path) || temporaryOwnerPath(entry.Path) || temporaryQuarantinePath(entry.Path) || p.protectedTemporaryEntry(entry) || active(entry.Path) || (entryMinAge > 0 && entry.ModTime.After(p.now(scope).Add(-entryMinAge))) {
 					state.index++
 					continue
 				}
@@ -199,7 +198,7 @@ func (p *FileProvider) measureTemporaryRecovery(ctx context.Context, fsys cleanu
 					state.index++
 					continue
 				}
-				walk, err := fsys.OpenWalk(measuring, entry.Path)
+				walk, err := p.openEntryWalk(measuring, fsys, entry.Path)
 				if err != nil {
 					if isPermissionError(err) {
 						if p.rememberNeedsElevation(entry.Path, entry.Identity) {
@@ -225,7 +224,8 @@ func (p *FileProvider) measureTemporaryRecovery(ctx context.Context, fsys cleanu
 				if statErr != nil || (entry.Identity != "" && current.Identity != entry.Identity) || !current.ModTime.Equal(entry.ModTime) {
 					continue
 				}
-				if state.protected || (policy.MinAge > 0 && state.aggregate.newest.After(cutoff)) {
+				entryMinAge := p.temporaryEntryMinAge(measuring, entry, policy.MinAge, policy.TemporaryDisposableMinAge)
+				if state.protected || (entryMinAge > 0 && state.aggregate.newest.After(p.now(scope).Add(-entryMinAge))) {
 					continue
 				}
 				// Recovery uses positive bytes to decide whether it can advance.
@@ -269,7 +269,7 @@ func (p *FileProvider) measureTemporaryRecovery(ctx context.Context, fsys cleanu
 			if info.ModTime.After(state.aggregate.newest) {
 				state.aggregate.newest = info.ModTime
 			}
-			if p.isProtectedPath(info.Path) || p.temporaryDescendantActive(info.Path) || info.Mode&(fs.ModeSocket|fs.ModeNamedPipe|fs.ModeDevice|fs.ModeCharDevice) != 0 {
+			if p.isProtectedPath(info.Path) || p.temporaryDescendantActive(info.Path) || p.protectedTemporaryEntry(info) {
 				state.protected = true
 			}
 		}

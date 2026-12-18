@@ -111,8 +111,18 @@ refuses without either. It re-reads the registry and re-derives attribution from
 the path before acting, so an instance that restarted between plan and apply is
 skipped. Reclamation is a move into
 `~/.vrooli/state/storage-manager/quarantine/instances`, and bytes are counted as
-reclaimed only when a quarantined entry expires after 7 days. Only entries this
-provider could have created are expired.
+reclaimed only when an expired entry is removed. Provider v2 lists each
+permanent removal separately as `instance-storage-expire`. Both the quarantine
+timestamp and the newest observed modification must be at least 7 days old
+(longer if the policy minimum age requires it). A returned instance, unknown
+class, missing identity or changed size, newest modification or identity
+prevents expiry. Applying a move alone never expires any prior entry.
+
+Create a fresh plan after upgrading. To release only expired storage, approve
+the specific expiry item IDs using the CLI's repeatable `--item-id` option.
+Omitting item selection applies the entire plan, including any new moves
+and actions from other providers. A move's preview size measures storage
+entering quarantine. Only a verified expiry contributes reclaimed bytes.
 
 The provider declares Linux and macOS support. Tests substitute a fake
 filesystem and a fake instance registry.

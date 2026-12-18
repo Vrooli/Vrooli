@@ -62,12 +62,18 @@ func Module(logger *log.Logger, db *database.RoutedDB, fileRoots *filerouting.Ro
 // lifetime. Request contexts still control how long callers wait, but do not
 // detach recovery work from orderly service shutdown.
 func ModuleWithContext(serviceContext context.Context, logger *log.Logger, db *database.RoutedDB, fileRoots *filerouting.RoutedRoots) module.Module {
-	m, _ := ModuleWithLifecycle(serviceContext, logger, db, fileRoots, nil)
+	m, _, err := ModuleWithLifecycle(serviceContext, logger, db, fileRoots, nil)
+	if err != nil {
+		if logger != nil {
+			logger.Printf("cleanup recovery initialization failed: %v", err)
+		}
+		return module.Module{}
+	}
 	return m
 }
 
 // ModuleWithLifecycle exposes the detached-work owner to the API lifecycle.
-func ModuleWithLifecycle(serviceContext context.Context, logger *log.Logger, db *database.RoutedDB, fileRoots *filerouting.RoutedRoots, gate *workgate.Gate) (module.Module, *orchestrator.Service) {
+func ModuleWithLifecycle(serviceContext context.Context, logger *log.Logger, db *database.RoutedDB, fileRoots *filerouting.RoutedRoots, gate *workgate.Gate) (module.Module, *orchestrator.Service, error) {
 	if logger == nil {
 		logger = log.New(io.Discard, "", 0)
 	}
@@ -112,8 +118,8 @@ func ModuleWithLifecycle(serviceContext context.Context, logger *log.Logger, db 
 			service.SetRecoveryLockPath(filepath.Join(stateRoot.StateDir, "recovery.lock"))
 		}
 	}
-	if err := service.ReconcileInterruptedRecoveryRuns(context.Background()); err != nil && logger != nil {
-		logger.Printf("recovery ledger reconciliation failed: %v", err)
+	if err := service.ReconcileInterruptedRecoveryRuns(context.Background()); err != nil {
+		return module.Module{}, service, fmt.Errorf("reconcile interrupted recovery runs: %w", err)
 	}
 	// Resolve vrooli-events lazily only after startup reconciliation. Recovery
 	// reconciliation can publish records; resolving a peer during that path
@@ -140,12 +146,12 @@ func ModuleWithLifecycle(serviceContext context.Context, logger *log.Logger, db 
 				return nil
 			}
 			if gate != nil {
-				return gate.Run(runCycle)
+				return gate.RunNamed("cleanup.temporary-retention", runCycle)
 			}
 			return runCycle()
 		}).Start(serviceContext)
 	}
-	return ModuleWithService(service), service
+	return ModuleWithService(service), service, nil
 }
 
 func wireWarningPressure(service *orchestrator.Service, db *database.RoutedDB) {
@@ -361,13 +367,22 @@ func defaultRegistry(fileRoots *filerouting.RoutedRoots) (*providers.Registry, e
 	if err != nil {
 		return nil, err
 	}
+	state, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyState)
+	if err != nil {
+		return nil, fmt.Errorf("resolve cleanup quarantine: %w", err)
+	}
+	quarantine := filepath.Join(state, "storage-manager", "quarantine")
+	liveDatabase, err := autohealLiveDatabasePath()
+	if err != nil {
+		return nil, fmt.Errorf("resolve live autoheal database: %w", err)
+	}
 	builtIns, err := providers.ConservativeBuiltIns(providers.BuiltInDeps{
-		FileSystem:        files,
-		TemporaryActivity: hostfs.NewTemporaryActivityObserver(),
-		ProcessLiveness:   hostfs.NewProcessLiveness(),
-		ProcessRunner:     hostfs.NewProcessRunner(),
-		Clock:             schedule.System(),
-		DockerImageLedger: ledger,
+		FileSystem:         files,
+		TemporaryActivity:  hostfs.NewTemporaryActivityObserver(),
+		ProcessLiveness:    hostfs.NewProcessLiveness(),
+		ProcessRunner:      hostfs.NewProcessRunner(),
+		Clock:              schedule.System(),
+		DockerImageLedger:  ledger,
 		ModelStoreProvider: modelStore,
 
 		TrashRoots:               roots.Trash,
@@ -381,7 +396,7 @@ func defaultRegistry(fileRoots *filerouting.RoutedRoots) (*providers.Registry, e
 		ToolPruneSpecs:           toolPrune,
 		OwnerReclaimSpecs:        ownerReclaim,
 		GovernedRoots:            declaredGovernedRoots(repoRoot),
-		OrphanedDatabaseProvider: providers.NewOrphanedDatabaseProviderWithVerifier(files, hostfs.NewProcessLiveness(), schedule.System(), filepath.Join(home, ".local", "share", "vrooli", "vrooli-autoheal", "autoheal.sqlite"), autohealLiveDatabasePath(home), 30*24*time.Hour, providers.VerifySQLiteQuickCheck, filepath.Join(home, ".vrooli", "state", "storage-manager", "quarantine")),
+		OrphanedDatabaseProvider: providers.NewOrphanedDatabaseProviderWithVerifier(files, hostfs.NewProcessLiveness(), schedule.System(), filepath.Join(home, ".local", "share", "vrooli", "vrooli-autoheal", "autoheal.sqlite"), liveDatabase, 30*24*time.Hour, providers.VerifySQLiteQuickCheck, quarantine),
 		Saturated:                autohealSaturationProbe(http.DefaultClient),
 		OwnerScenarioClient: &cleanupcore.HTTPScenarioProviderClient{
 			ResolveURL: discovery.ResolveScenarioURLDefault,
@@ -394,7 +409,7 @@ func defaultRegistry(fileRoots *filerouting.RoutedRoots) (*providers.Registry, e
 		InstanceNamespaceRoots:    instanceNamespaceRoots(),
 		KnownScenarios:            knownScenarioSlugs(repoRoot),
 		HarnessResourceRoot:       repoRoot,
-		InstanceStorageQuarantine: filepath.Join(home, ".vrooli", "state", "storage-manager", "quarantine", "instances"),
+		InstanceStorageQuarantine: filepath.Join(quarantine, "instances"),
 	})
 	if err != nil {
 		return nil, err
@@ -468,18 +483,14 @@ func scenarioProcessRecordsRoot(home string) string {
 	return filepath.Join(root, "scenarios")
 }
 
-func autohealLiveDatabasePath(home string) string {
+func autohealLiveDatabasePath() (string, error) {
 	resolver, err := corestorage.NewResolver(corestorage.ResolverConfig{AppID: "vrooli", Profile: corestorage.ProfileAuto})
-	if err == nil {
-		// This control-plane process has its own lifecycle-injected storage
-		// namespace (storage-manager). Do not let that namespace redirect the
-		// path of the separate autoheal scenario; the explicit scenario ID is the
-		// authority for this cross-scenario diagnostic.
-		if path, pathErr := resolver.Path(corestorage.Options{ScenarioID: "vrooli-autoheal"}, corestorage.ClassData, "autoheal.sqlite"); pathErr == nil {
-			return path
-		}
+	if err != nil {
+		return "", err
 	}
-	return filepath.Join(home, ".vrooli", "data", "vrooli", "vrooli-autoheal", "autoheal.sqlite")
+	// An explicit scenario ID keeps the caller's storage namespace from
+	// redirecting this check. Never guess the live path when evaluating orphans.
+	return resolver.Path(corestorage.Options{ScenarioID: "vrooli-autoheal"}, corestorage.ClassData, "autoheal.sqlite")
 }
 
 // declaredGovernedRoots is every storage location some owner has declared:

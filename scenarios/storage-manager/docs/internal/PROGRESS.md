@@ -59,3 +59,13 @@ updated through their owners. Negative-before-positive regressions pass;
 Test Genie contracts/unit passed as `20261017-030800-d792a6b0`. Canonical
 lifecycle rollout completed; operator-authorized cleanup receipts are in
 `~/.vrooli/plan-artifacts/disk-investigation-20261016/`.
+
+### 2026-12-11 — Explicit instance quarantine expiry
+
+Provider v2 separates new moves from permanent expiry. Apply rechecks
+attribution, registry liveness, retention, identity, size and newest mtime.
+An approved move can no longer implicitly remove other quarantined data.
+Provider, orchestrator and cleanup handler packages passed. Live preview
+plan-cf3854006f93ccc58e6d30b3 listed 98 expiry items separately from 21 moves.
+No live expiry applied. Receipts are in the local storage hygiene record
+20261211-recovery.

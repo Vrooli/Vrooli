@@ -196,6 +196,9 @@ func (h *connectHandler) StartRecovery(ctx context.Context, req *connect.Request
 	}
 	run, err := svc.StartRecovery(ctx, req.Msg.GetTrigger().String(), req.Msg.GetPartition(), req.Msg.GetUsedPercent(), req.Msg.GetAvailableBytes(), req.Msg.GetTargetFreePercent(), req.Msg.GetDryRun())
 	if err != nil {
+		if errors.Is(err, orchestrator.ErrRecoveryLedgerWrite) {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	return connect.NewResponse(recoveryRunToProto(run)), nil
@@ -208,7 +211,18 @@ func (h *connectHandler) WaitRecovery(ctx context.Context, req *connect.Request[
 	}
 	run, err := svc.WaitRecovery(ctx, req.Msg.GetRunId())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeNotFound, err)
+		switch {
+		case errors.Is(err, orchestrator.ErrRecoveryLedgerWrite):
+			return nil, connect.NewError(connect.CodeInternal, err)
+		case errors.Is(err, context.Canceled):
+			return nil, connect.NewError(connect.CodeCanceled, err)
+		case errors.Is(err, context.DeadlineExceeded):
+			return nil, connect.NewError(connect.CodeDeadlineExceeded, err)
+		case errors.Is(err, orchestrator.ErrRecoveryNotFound):
+			return nil, connect.NewError(connect.CodeNotFound, err)
+		default:
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
 	}
 	return connect.NewResponse(recoveryRunToProto(run)), nil
 }

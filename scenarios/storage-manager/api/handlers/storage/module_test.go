@@ -66,6 +66,28 @@ func TestInventoryEndpointReturnsTypedOwnerRecords(t *testing.T) {
 	}
 }
 
+func TestDeclarationInspectIsIncompleteWhenAnyEntryCannotBeMeasured(t *testing.T) {
+	root := t.TempDir()
+	owner := corestorage.OwnerManifest{
+		Kind:         corestorage.OwnerScenario,
+		ID:           "demo",
+		ManifestPath: filepath.Join(root, "scenarios", "demo", ".vrooli", "service.json"),
+		StorageEntries: []corestorage.StorageEntry{
+			{Name: "logs", Rung: corestorage.RungOwned, Kind: "dir", Class: corestorage.ClassLogs},
+			{Name: "windows-only", Rung: corestorage.RungOwned, Kind: "dir", Class: corestorage.ClassData, Path: corestorage.PortablePath{ByOS: map[corestorage.Platform]*string{
+				corestorage.PlatformWindows: stringPointer("C:/scenario-data"),
+			}}},
+		},
+	}
+
+	got := inspectOwner(owner, root)
+	if got.Complete {
+		t.Fatalf("inspect result = %+v, want incomplete when one declared location is not measurable on this platform", got)
+	}
+}
+
+func stringPointer(value string) *string { return &value }
+
 func ownerByID(owners []corestorage.OwnerManifest, id string) *corestorage.OwnerManifest {
 	for i := range owners {
 		if owners[i].ID == id {

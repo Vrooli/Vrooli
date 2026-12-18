@@ -23,7 +23,7 @@ type scriptedDecider struct {
 }
 
 func (s *scriptedDecider) Decide(context.Context) providers.ModelEvictionDecision { return s.decision }
-func (s *scriptedDecider) Policy() providers.ModelRetentionPolicy            { return s.policy }
+func (s *scriptedDecider) Policy() providers.ModelRetentionPolicy                 { return s.policy }
 func (s *scriptedDecider) ApplyApproved(_ context.Context, approved []providers.ModelCandidate, _, _ string) []providers.ModelEvictionOutcome {
 	s.applied = append(s.applied, approved)
 	var out []providers.ModelEvictionOutcome
@@ -144,6 +144,28 @@ func TestSelectionBecomesOneHubDecisionThatTracksTheSelection(t *testing.T) {
 	res3, err := c.TickResult(context.Background())
 	if err != nil || res3.Withdrawn != 1 || events.events[2].EventType != "storage-manager.model-eviction.decision_withdrawn.v1" {
 		t.Fatalf("withdraw: res=%+v events=%v err=%v", res3, events.types(), err)
+	}
+}
+
+func TestReportOnlyWithdrawsPendingAskAndReportsNoDecisionIsWaiting(t *testing.T) {
+	c, decider, notices, events := newController(t, overBudgetDecision("kev:4b"))
+	initial, err := c.TickResult(context.Background())
+	if err != nil || !initial.Raised {
+		t.Fatalf("initial operator decision = %+v err=%v", initial, err)
+	}
+	decider.policy.Approval = providers.ModelApprovalReportOnly
+	res, err := c.TickResult(context.Background())
+	if err != nil || res.Withdrawn != 1 || res.Raised || len(decider.applied) != 0 {
+		t.Fatalf("report-only tick = %+v applied=%v err=%v", res, decider.applied, err)
+	}
+	if len(events.events) != 2 || events.events[1].EventType != "storage-manager.model-eviction.decision_withdrawn.v1" {
+		t.Fatalf("report-only mode must withdraw the open Hub decision: %v", events.types())
+	}
+	if len(notices.sent) != 2 || !strings.Contains(notices.sent[1].Body, "report-only policy") || strings.Contains(notices.sent[1].Body, "waiting for you") {
+		t.Fatalf("report-only notice = %+v", notices.sent)
+	}
+	if !strings.Contains(notices.sent[1].Body, "no models will be changed") {
+		t.Fatalf("report-only notice should say models remain unchanged: %s", notices.sent[1].Body)
 	}
 }
 

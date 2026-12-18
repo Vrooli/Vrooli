@@ -282,9 +282,12 @@ type Preview struct {
 	Notices []string
 	// OwnerPolicy preserves the exact policy the owner used to produce the
 	// preview so Apply can revalidate against the same bounds.
-	MinAge    time.Duration
-	KeepCount int
-	MaxBytes  int64
+	MinAge time.Duration
+	// TemporaryDisposableMinAge is the pressure-only freshness horizon for
+	// explicitly marked disposable build snapshots. Apply rechecks the marker.
+	TemporaryDisposableMinAge time.Duration
+	KeepCount                 int
+	MaxBytes                  int64
 	// AllowSingleOvershoot permits one indivisible, provider-owned item to
 	// exceed the controller batch cap. It is for atomic operations such as a
 	// same-filesystem quarantine rename, a tool's own prune command, a whole
@@ -325,10 +328,13 @@ type VerifyResult struct {
 }
 
 type ProviderPolicy struct {
-	Enabled      bool
-	MinAge       time.Duration
-	MaxBytes     int64
-	ApprovalMode ApprovalMode
+	Enabled bool
+	MinAge  time.Duration
+	// TemporaryDisposableMinAge is controller supplied and only applies to
+	// exact producer-marked temporary build snapshots under pressure.
+	TemporaryDisposableMinAge time.Duration `json:"-"`
+	MaxBytes                  int64
+	ApprovalMode              ApprovalMode
 	// AllowFreshReclaim is an internal controller capability used only for a
 	// named hot child of the governed temporary root. It is never operator
 	// configurable and is not part of any wire contract.

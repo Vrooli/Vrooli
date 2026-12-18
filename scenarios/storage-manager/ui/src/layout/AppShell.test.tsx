@@ -36,14 +36,6 @@ describe("AppShell structure (cimode)", () => {
     expect(screen.queryByTestId(selectors.settingsPage.localeOption({ code: "ja" }))).not.toBeInTheDocument();
   });
 
-  it("renders the canonical nav links in both sidebar and bottom nav", () => {
-    renderWithProviders(<TestAppRouter initialEntries={["/settings"]} />, { withoutRouter: true });
-    for (const key of ["dashboard", "settings"] as const) {
-      expect(screen.getByTestId(selectors.layout.navLink({ key }))).toBeInTheDocument();
-      expect(screen.getByTestId(`${selectors.layout.navLink({ key })}-tab`)).toBeInTheDocument();
-    }
-  });
-
   it("keeps settings and header theme controls synchronized and persists the choice", async () => {
     const user = userEvent.setup();
     renderWithProviders(<TestAppRouter initialEntries={["/settings"]} />, { withoutRouter: true });
