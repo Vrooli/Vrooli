@@ -1,35 +1,47 @@
 import {
   createBrowserRouter,
   MemoryRouter,
+  Navigate,
   RouterProvider,
   type RouteObject,
   useRoutes,
 } from "react-router-dom";
 
-import { AppShell } from "../layout/AppShell";
-import { DashboardPage } from "../pages/DashboardPage";
+import { ConceptsPage } from "../pages/ConceptsPage";
+import { BookshelfPage } from "../pages/BookshelfPage";
+import { HomeRedirect } from "../pages/HomeRedirect";
 import { NotesPage } from "../pages/NotesPage"; // EXAMPLE-DOMAIN:notes
-import { ProofsPage } from "../pages/ProofsPage";
-import { QualityPage } from "../pages/QualityPage";
+import { ReviewPage } from "../pages/ReviewPage";
+import { RevisionsPage } from "../pages/RevisionsPage";
 import { SettingsPage } from "../pages/SettingsPage";
+import { StudioShell } from "../layout/StudioShell";
 import { ThemeProvider } from "../theme/ThemeProvider";
 
 /**
  * Canonical route table. Exported so tests can construct an in-memory router
  * from the same config the production app uses.
  *
- * Add new pages by appending to the `children` array.
+ * Three sections share one shell: Concepts and Review open the same concept
+ * view, and Bookshelf holds the concepts that were marked complete.
  */
 export const routes: RouteObject[] = [
   {
     path: "/",
-    element: <AppShell />,
+    element: <StudioShell />,
     children: [
-      { index: true, element: <DashboardPage /> },
-      { path: "notes", element: <NotesPage /> }, // EXAMPLE-DOMAIN:notes
-      { path: "proofs", element: <ProofsPage /> },
-      { path: "review", element: <QualityPage /> },
+      { index: true, element: <HomeRedirect /> },
+      { path: "concepts", element: <ConceptsPage /> },
+      { path: "concepts/:key", element: <ConceptsPage /> },
+      { path: "review", element: <ReviewPage /> },
+      { path: "review/ledger", element: <ReviewPage ledger /> },
+      { path: "review/:key", element: <ReviewPage /> },
+      { path: "bookshelf", element: <BookshelfPage /> },
+      { path: "bookshelf/:key", element: <BookshelfPage /> },
+      { path: "revisions", element: <RevisionsPage /> },
       { path: "settings", element: <SettingsPage /> },
+      { path: "notes", element: <NotesPage /> }, // EXAMPLE-DOMAIN:notes
+      // The proof library became Concepts; keep old links working.
+      { path: "proofs", element: <Navigate to="/concepts" replace /> },
     ],
   },
 ];

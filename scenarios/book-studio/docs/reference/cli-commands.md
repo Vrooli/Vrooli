@@ -76,10 +76,10 @@ For environment-variable precedence and CLI config-file shape, see
 - `book-studio quality config [--json]` — shows the data-driven facets, statuses, root cause classes and guidance postures from `config/quality.json`.
 - `book-studio quality snapshots [--json]` — lists production snapshots from `GET /api/quality/snapshots`.
 - `book-studio quality snapshot <edition-id> [--json]` — shows one exact production snapshot.
-- `book-studio quality findings [--edition <id>] [--facet <facet>] [--status <status>] [--severity <severity>] [--kind <kind>] [--json]` — lists structured findings.
+- `book-studio quality findings [--edition <id>] [--facet <facet>] [--status <status>] [--severity <severity>] [--kind <kind>] [--json]` — lists findings with their facets, ratings, verdict and mark/attachment counts; `--facet` matches any of a finding's facets.
 - `book-studio quality show <finding-id> [--json]` — shows one finding with history and root cause.
-- `book-studio quality add <edition-id> <statement> --facet <facet> [--kind <kind>] [--severity <severity>] [--title <title>] [--desired-outcome <text>] [--rating 0-10] [--decision <decision>] [--root-cause <class>] [--shared-entity <key>] [--root-cause-owner <owner>] [--tags a,b]` — creates a finding.
-- `book-studio quality update <finding-id> [--status <status>] [--decision <decision>] [--rating 0-10] [--resolution-note <text>] [--fix-edition <edition-id>] [--linked-editions <id,id>] [--root-cause <class>] [--shared-entity <key>] [--root-cause-owner <owner>] [--title <title>]` — updates a finding, including confirmed affected editions (`linked_editions`).
+- `book-studio quality add <edition-id> [<statement>] [--facet <facet,facet>] [--ratings overall=6,cover=4] [--rating 0-10] [--marks '<json list>'] [--attachments <id,id>] [--decision <decision>] [--kind <kind>] [--severity <severity>] [--title <title>] [--desired-outcome <text>] [--root-cause <class>] [--shared-entity <key>] [--root-cause-owner <owner>] [--tags a,b]` — sends a feedback message; any one of statement, verdict, ratings, marks or attachments is enough. Facets, title and triage defaults are derived when omitted ([feedback-api.md](feedback-api.md)). Upload attachment files first with `POST /api/quality/attachments?edition=<id>` (the CLI has no upload command because cli-core uploads only under the versioned API base).
+- `book-studio quality update <finding-id> [--status <status>] [--statement <text>] [--decision <decision>] [--rating 0-10] [--facet <facet,facet>] [--ratings a=n,b=n] [--marks '<json list>'] [--attachments <id,id>] [--resolution-note <text>] [--fix-edition <edition-id>] [--linked-editions <id,id>] [--root-cause <class>] [--shared-entity <key>] [--root-cause-owner <owner>] [--title <title>]` — updates a finding, including confirmed affected editions (`linked_editions`); `--facet`, `--ratings`, `--marks` and `--attachments` replace that whole field, `--rating` changes only the overall rating.
 - `book-studio quality propagate <finding-id> [--json]` — lists related editions sharing production features with an explanation and whether each is already linked.
 - `book-studio quality check <edition-id> [--json]` — reports the edition's own and shared open findings (features, shared entities, linked editions) and provenance warnings with `pass`/`warn`/`blocked`.
 - `book-studio quality causes [--json]` — groups all open findings by shared root cause/owner and lists affected editions.
@@ -91,6 +91,22 @@ For environment-variable precedence and CLI config-file shape, see
 - `book-studio quality trust [--json]` — returns evidence/open-finding/rating summaries by template, cover style, illustration style, route, model, skill and posture with policy reasons.
 - `book-studio quality import-verdicts [--json]` — imports exact operator/critic deliverable verdicts with notes or revision decisions into structured findings idempotently.
 - `book-studio quality sync [--json]` — rebuilds production snapshots from retained editions and imports exact verdicts into findings.
+
+### Concept and book commands
+
+These call the [concepts and books API](concepts-and-books-api.md).
+
+- `book-studio concepts list [--queue] [--json]` — concepts with featured version, review state, cover and reasons; `--queue` keeps awaiting/attention concepts, highest priority first.
+- `book-studio concepts show <key> [--json]` — one concept with every version and its book record.
+- `book-studio concepts prefer-cover <key> (--edition <id> --cover <slug> | --clear)` — choose or clear the preferred cover.
+- `book-studio concepts complete <key> --edition <id> [--note <text>]` — complete at an exact edition; release readiness then reports it production ready.
+- `book-studio concepts reopen <key> [--note <text>]` — withdraw the completion; the book leaves the shelf.
+- `book-studio books config [--json]` — lifecycle states, channels, source kinds, event kinds and shelf groupings.
+- `book-studio books list [--json]` · `book-studio books show <key> [--json]` — shelf and book detail.
+- `book-studio books set <key> [--lifecycle <id>] [--category <text> | --clear-category] [--note <text>]` — `published` needs a listing with a URL.
+- `book-studio books add-listing <key> --channel <id> --url <url> [--label <text>] [--published-at <date>]` · `book-studio books remove-listing <key> <listing-id>`.
+- `book-studio books add-source <key> --kind <id> --label <text> [--channel <id>] [--url <url>]` · `book-studio books remove-source <key> <source-id>` — only `manual` is implemented.
+- `book-studio books record-event <key> --kind <id> [--at <time>] [--channel <id>] [--quantity <n>] [--amount <n> --currency <code>] [--note <text>] [--evidence <ref>] [--url <url>]` — stored as operator-recorded.
 
 ## Global flags (provided by cli-core)
 

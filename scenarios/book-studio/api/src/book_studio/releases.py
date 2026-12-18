@@ -4,27 +4,46 @@ An edition becomes production-ready only through an exact-version operator
 verdict in its owner `.deliverables` record (`publish_as_is: true`, or an
 explicit operator approval). This module reads that verdict, prepares a
 private release packet for one approved edition at a time, and appends
-sale/marketing events with evidence. It never publishes, contacts anyone or
-charges money.
+sale/marketing events. Event kinds and origins are data in
+`config/portfolio.json`: agent- and import-written sale, royalty and listing
+events need an evidence reference; operator-entered events may omit it and are
+always labelled as recorded, never as imported. It never publishes, contacts
+anyone or charges money.
 """
 from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 import re
 import sys
 import tempfile
 from typing import Any
+from uuid import uuid4
 
 from .library import build_catalog, default_store
 from .quality import QualityLedger
 
 EDITION_ID = re.compile(r"^[0-9a-f]{64}$")
-EVENT_KINDS = {"note", "review", "marketing_post", "listing_opened", "sale", "royalty"}
-EVIDENCE_KINDS = {"listing_opened", "sale", "royalty"}
+CURRENCY = re.compile(r"^[A-Z]{3}$")
 PROJECT_CONFIG = Path(__file__).resolve().parents[3] / "config" / "project.json"
+PORTFOLIO_CONFIG = Path(__file__).resolve().parents[3] / "config" / "portfolio.json"
+
+
+def _event_vocabulary() -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    config = json.loads(PORTFOLIO_CONFIG.read_text(encoding="utf-8"))
+    kinds = {str(row["id"]): row for row in config.get("event_kinds") or [] if isinstance(row, dict) and row.get("id")}
+    origins = {str(row["id"]): row for row in config.get("event_origins") or [] if isinstance(row, dict) and row.get("id")}
+    if not kinds or not origins:
+        raise RuntimeError(f"{PORTFOLIO_CONFIG} must define event_kinds and event_origins")
+    return kinds, origins
+
+
+EVENT_KIND_CONFIG, EVENT_ORIGIN_CONFIG = _event_vocabulary()
+EVENT_KINDS = set(EVENT_KIND_CONFIG)
+EVIDENCE_KINDS = {kind for kind, row in EVENT_KIND_CONFIG.items() if row.get("requires_evidence")}
 
 
 def _now() -> str:
@@ -167,6 +186,23 @@ def readiness(store_dir: Path) -> dict[str, Any]:
             ),
         },
         "books": books,
+    }
+
+
+def edition_release_state(store_dir: Path, edition_id: str, catalog: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Production readiness, packet and quality status for one exact edition; null when unknown."""
+    store_dir = store_dir.expanduser().resolve()
+    catalog = catalog if catalog is not None else build_catalog(store_dir)
+    try:
+        _book, edition = _edition(catalog, edition_id)
+        ready: bool | None = bool(edition.get("production_ready"))
+    except ValueError:
+        ready = None
+    quality = _quality_check(store_dir, edition_id)
+    return {
+        "production_ready": ready,
+        "packet_prepared": (_release_path(store_dir, edition_id) / "release.json").is_file(),
+        "quality_status": quality.get("status") if quality else None,
     }
 
 
@@ -352,22 +388,61 @@ def _event_path(store_dir: Path, edition_id: str) -> Path:
     return _release_path(store_dir, edition_id) / "events.jsonl"
 
 
-def record_event(store_dir: Path, edition_id: str, event: dict[str, Any]) -> dict[str, Any]:
-    """Append one truthful sale/marketing event to a prepared release ledger."""
+def _amount(value: Any) -> float | None:
+    if value in (None, ""):
+        return None
+    if isinstance(value, bool):
+        raise ValueError("amount must be a number")
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError("amount must be a number") from None
+    if number != number or number in (float("inf"), float("-inf")):
+        raise ValueError("amount must be a finite number")
+    return number
+
+
+def record_event(store_dir: Path, edition_id: str, event: dict[str, Any], *, origin: str = "agent") -> dict[str, Any]:
+    """Append one truthful sale/marketing event to a prepared release ledger.
+
+    `origin` names who wrote the event (config `event_origins`). Only an
+    origin whose `evidence_optional` is true may omit evidence on a kind that
+    requires it; such rows are stored with that origin and labelled recorded.
+    """
     store_dir = store_dir.expanduser().resolve()
     directory = _release_path(store_dir, edition_id)
     if not (directory / "release.json").is_file():
         raise ValueError("prepare the release packet before recording events")
     if not isinstance(event, dict):
         raise ValueError("event must be an object")
+    if origin not in EVENT_ORIGIN_CONFIG:
+        raise ValueError(f"origin must be one of {', '.join(sorted(EVENT_ORIGIN_CONFIG))}")
     kind = event.get("kind")
     if kind not in EVENT_KINDS:
         raise ValueError(f"kind must be one of {', '.join(sorted(EVENT_KINDS))}")
     evidence = str(event.get("evidence") or "").strip()
-    if kind in EVIDENCE_KINDS and not evidence:
+    if kind in EVIDENCE_KINDS and not evidence and not EVENT_ORIGIN_CONFIG[origin].get("evidence_optional"):
         raise ValueError(f"{kind} requires an evidence reference or receipt path")
-    row = {key: event[key] for key in ("kind", "at", "note", "evidence", "channel", "url", "amount", "currency", "reference")
+    row: dict[str, Any] = {key: event[key] for key in ("kind", "at", "note", "evidence", "channel", "url", "amount", "currency", "reference", "quantity")
            if key in event and event[key] not in (None, "")}
+    if "amount" in row:
+        row["amount"] = _amount(row["amount"])
+    if "currency" in row:
+        currency = str(row["currency"]).strip().upper()
+        if not CURRENCY.fullmatch(currency):
+            raise ValueError("currency must be a three-letter ISO 4217 code")
+        row["currency"] = currency
+    if "quantity" not in row and EVENT_KIND_CONFIG[kind].get("default_quantity") is not None:
+        row["quantity"] = EVENT_KIND_CONFIG[kind]["default_quantity"]
+    if "quantity" in row:
+        quantity = row["quantity"]
+        if isinstance(quantity, str) and quantity.strip().isdigit():
+            quantity = int(quantity.strip())
+        if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 0:
+            raise ValueError("quantity must be a non-negative integer")
+        row["quantity"] = quantity
+    row["id"] = uuid4().hex
+    row["origin"] = origin
     at = str(row.get("at") or _now())
     try:
         parsed = datetime.fromisoformat(at.replace("Z", "+00:00"))
@@ -385,8 +460,9 @@ def record_event(store_dir: Path, edition_id: str, event: dict[str, Any]) -> dic
     return row
 
 
-def _events(store_dir: Path, edition_id: str) -> list[dict[str, Any]]:
-    path = _event_path(store_dir, edition_id)
+def edition_events(store_dir: Path, edition_id: str) -> list[dict[str, Any]]:
+    """Release-ledger events for one edition, oldest first, each with an id and evidence label."""
+    path = _event_path(store_dir.expanduser().resolve(), edition_id)
     if not path.is_file():
         return []
     rows = []
@@ -398,6 +474,10 @@ def _events(store_dir: Path, edition_id: str) -> list[dict[str, Any]]:
         except json.JSONDecodeError:
             continue
         if isinstance(row, dict):
+            row.setdefault("id", hashlib.sha256(line.strip().encode("utf-8")).hexdigest()[:32])
+            row.setdefault("origin", "agent")
+            origin = EVENT_ORIGIN_CONFIG.get(str(row["origin"])) or {}
+            row["evidence_label"] = origin.get("evidence_label", "recorded")
             rows.append(row)
     rows.sort(key=lambda row: (_stamp(row.get("at")), str(row.get("recorded_at") or "")))
     return rows
@@ -410,7 +490,7 @@ def status(store_dir: Path, edition_id: str) -> dict[str, Any]:
     if not release_path.is_file():
         raise ValueError("no release packet for this edition; prepare it first")
     packet = _read_json(release_path)
-    events = _events(store_dir, edition_id)
+    events = edition_events(store_dir, edition_id)
     kinds = {row.get("kind") for row in events}
     derived = "selling" if kinds & {"sale", "royalty"} else "listed" if "listing_opened" in kinds else packet.get("status", "prepared")
     return {**packet, "events": events, "derived_status": derived}
@@ -428,7 +508,7 @@ def list_releases(store_dir: Path) -> dict[str, Any]:
                 continue
             try:
                 packet = _read_json(directory / "release.json")
-                events = _events(store_dir, directory.name)
+                events = edition_events(store_dir, directory.name)
             except (OSError, json.JSONDecodeError):
                 continue
             kinds = {row.get("kind") for row in events}
@@ -466,6 +546,7 @@ def main(argv: list[str] | None = None) -> int:
     record_parser.add_argument("--url")
     record_parser.add_argument("--amount")
     record_parser.add_argument("--currency")
+    record_parser.add_argument("--quantity", type=int)
     record_parser.add_argument("--reference")
     record_parser.add_argument("--at")
     record_parser.add_argument("--json", action="store_true")
@@ -491,7 +572,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"{row['edition_id']}  {row['title']} {row['version']}  {row['derived_status']}  ({row['events']} events)")
             return 0
         if args.command == "record":
-            event = {key: getattr(args, key) for key in ("kind", "note", "evidence", "channel", "url", "amount", "currency", "reference", "at") if getattr(args, key) is not None}
+            event = {key: getattr(args, key) for key in ("kind", "note", "evidence", "channel", "url", "amount", "currency", "reference", "at", "quantity") if getattr(args, key) is not None}
             row = record_event(args.store_dir, args.edition_id, event)
             print(json.dumps(row, indent=2, sort_keys=True) if args.json else f"recorded {row['kind']} at {row['at']}")
             return 0

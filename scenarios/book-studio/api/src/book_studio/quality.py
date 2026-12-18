@@ -18,9 +18,11 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sys
 import tempfile
 from typing import Any, Iterator
+import unicodedata
 from uuid import uuid4
 
 from .editions import digest
@@ -37,13 +39,34 @@ from .snapshot import (
 
 FINDING_ID = re.compile(r"^[0-9a-f]{32}$")
 FLAG_ID = FINDING_ID
+ATTACHMENT_ID = FINDING_ID
+MARK_ID = re.compile(r"^[0-9a-f]{8}$")
 FINDING_SCHEMA = "book-studio.quality-finding.v1"
 FLAG_SCHEMA = "book-studio.quality-flag.v1"
 TRUST_SCHEMA = "book-studio.quality-trust.v1"
+ATTACHMENT_SCHEMA = "book-studio.quality-attachment.v1"
+OVERALL = "overall"
+# Who made an assessment. The operator's outranks an AI's wherever both exist.
+ASSESSOR_OPERATOR = "operator"
+ASSESSOR_AI = "ai"
+VERDICT_SOURCE_KIND = "book-studio.quality-verdict"
+FALLBACK_FACET = "other"
+# Mark fields that locate a part of the book; `scope` keeps these for older readers.
+SCOPE_FIELDS = ("type", "cover", "spread", "page", "asset", "note")
+# Worker exit statuses the HTTP layer maps to response codes.
+EXIT_INVALID, EXIT_NOT_FOUND, EXIT_CONFLICT = 2, 3, 4
 
 
 class QualityError(ValueError):
     """Invalid review/provenance request."""
+
+
+class QualityNotFound(QualityError):
+    """The named finding, flag or attachment does not exist."""
+
+
+class QualityConflict(QualityError):
+    """The request conflicts with ledger state (for example deleting a referenced attachment)."""
 
 
 def _now() -> str:
@@ -96,6 +119,135 @@ def _normalise_evidence(value: Any) -> list[Any]:
     return [value]
 
 
+def _legacy_mark_id(finding_id: Any, index: int) -> str:
+    return hashlib.sha256(f"{finding_id}|mark|{index}".encode("utf-8")).hexdigest()[:8]
+
+
+def scope_of(marks: list[Any]) -> dict[str, Any]:
+    """The pre-marks `scope` view: the first mark without its region, or the whole edition."""
+    first = next((mark for mark in marks if isinstance(mark, dict) and mark.get("type")), None)
+    if first is None:
+        return {"type": "edition"}
+    return {key: first[key] for key in SCOPE_FIELDS if first.get(key) not in (None, "")}
+
+
+def normal_finding(raw: dict[str, Any]) -> dict[str, Any]:
+    """Read any stored finding in the current normal form.
+
+    Findings written before feedback messages carried one `facet`, one `rating`
+    and one `scope`. They are normalised on read so no migration step exists:
+    `facets`/`facet`, `ratings`/`rating`, `marks`/`scope` and `attachments` are
+    always present and consistent.
+    """
+    item = dict(raw)
+    facets = [str(value) for value in _list(item.get("facets")) if isinstance(value, str) and value]
+    if not facets:
+        facet = item.get("facet")
+        facets = [facet] if isinstance(facet, str) and facet else [FALLBACK_FACET]
+    item["facets"] = list(dict.fromkeys(facets))
+    item["facet"] = item["facets"][0]
+    ratings = item.get("ratings")
+    if not isinstance(ratings, dict):
+        rating = item.get("rating")
+        ratings = {OVERALL: rating} if isinstance(rating, int) and not isinstance(rating, bool) else {}
+    item["ratings"] = {str(key): value for key, value in ratings.items()
+                       if isinstance(value, int) and not isinstance(value, bool)}
+    item["rating"] = item["ratings"].get(OVERALL)
+    marks = item.get("marks")
+    if not isinstance(marks, list):
+        scope = _dict(item.get("scope"))
+        marks = []
+        if scope.get("type") not in (None, "", "edition"):
+            marks = [{"id": _legacy_mark_id(item.get("id"), 0),
+                      **{key: scope[key] for key in SCOPE_FIELDS if scope.get(key) not in (None, "")}}]
+    item["marks"] = [mark for mark in marks if isinstance(mark, dict)]
+    item["scope"] = scope_of(item["marks"])
+    item["attachments"] = [entry for entry in _list(item.get("attachments")) if isinstance(entry, dict) and entry.get("id")]
+    item.setdefault("statement", "")
+    return item
+
+
+def normal_flag(raw: dict[str, Any]) -> dict[str, Any]:
+    """Flags written before multi-facet findings carry only `finding_facet`."""
+    item = dict(raw)
+    facets = [str(value) for value in _list(item.get("finding_facets")) if isinstance(value, str) and value]
+    if not facets and isinstance(item.get("finding_facet"), str) and item["finding_facet"]:
+        facets = [item["finding_facet"]]
+    item["finding_facets"] = facets
+    if facets:
+        item["finding_facet"] = facets[0]
+    return item
+
+
+def sanitize_attachment_name(value: Any, *, limit: int = 200) -> str:
+    """Base name only, no control or format characters, at most `limit` characters."""
+    text = str(value or "").replace("\\", "/").rsplit("/", 1)[-1]
+    text = "".join(char for char in text if unicodedata.category(char)[0] != "C")
+    text = " ".join(text.split()).strip(" .")
+    if len(text) > limit:
+        stem, dot, ext = text.rpartition(".")
+        if dot and 0 < len(ext) <= 16 and stem:
+            text = stem[: limit - len(ext) - 1].rstrip() + "." + ext
+        else:
+            text = text[:limit]
+    return text or "attachment"
+
+
+_SIGNATURES: tuple[tuple[int, bytes, str], ...] = (
+    (0, b"\x89PNG\r\n\x1a\n", "image/png"),
+    (0, b"\xff\xd8\xff", "image/jpeg"),
+    (0, b"GIF87a", "image/gif"),
+    (0, b"GIF89a", "image/gif"),
+    (0, b"%PDF-", "application/pdf"),
+    (0, b"ID3", "audio/mpeg"),
+    (0, b"OggS", "audio/ogg"),
+    (0, b"fLaC", "audio/flac"),
+    (0, b"\x1a\x45\xdf\xa3", "video/webm"),
+    (0, b"BM", "image/bmp"),
+)
+
+
+def sniff_media_type(data: bytes, hint: str | None, text_types: set[str]) -> str:
+    """Media type from the bytes; the client's claim is only used to name a text flavour.
+
+    Script-capable markup (HTML, SVG, XML) is identified so it can be served as a
+    download, never trusted from the client as something harmless.
+    """
+    claimed = str(hint or "").split(";", 1)[0].strip().casefold()
+    head = data[:64]
+    if head[:4] == b"RIFF" and len(head) >= 12:
+        return {b"WEBP": "image/webp", b"WAVE": "audio/wav", b"AVI ": "video/x-msvideo"}.get(head[8:12], "application/octet-stream")
+    if head[4:8] == b"ftyp":
+        brand = head[8:12]
+        if brand in {b"M4A ", b"M4B "}:
+            return "audio/mp4"
+        return "video/quicktime" if brand == b"qt  " else "video/mp4"
+    if len(head) >= 2 and head[0] == 0xFF and head[1] & 0xE0 == 0xE0 and head[1] & 0x06:
+        return "audio/mpeg"
+    for offset, signature, media in _SIGNATURES:
+        if head[offset:offset + len(signature)] == signature:
+            return media
+    if head[:4] == b"PK\x03\x04":
+        return claimed if claimed.startswith("application/vnd.") or claimed.endswith("+zip") else "application/zip"
+    sample = data[:8192]
+    if b"\x00" in sample:
+        return "application/octet-stream"
+    try:
+        text = sample.decode("utf-8")
+    except UnicodeDecodeError as error:
+        if error.start < len(sample) - 3:
+            return "application/octet-stream"
+        text = sample[: error.start].decode("utf-8")
+    lowered = text.lstrip("\ufeff \t\r\n").casefold()
+    if "<svg" in lowered[:4096]:
+        return "image/svg+xml"
+    if lowered.startswith(("<!doctype html", "<html", "<head", "<body", "<script", "<iframe")) or "<script" in lowered[:4096]:
+        return "text/html"
+    if lowered.startswith("<?xml"):
+        return "application/xml"
+    return claimed if claimed in text_types else "text/plain"
+
+
 class QualityLedger:
     def __init__(self, root: Path, store_dir: Path | None = None, config_path: Path | None = None):
         self.root = Path(root).expanduser().resolve()
@@ -113,6 +265,10 @@ class QualityLedger:
         self.flag_statuses = _id_set(_list(self.config.get("flag_statuses"))) or {
             "open", "acknowledged", "investigating", "resolved", "dismissed",
         }
+        self.closed_flag_statuses = {
+            str(item.get("id")) for item in _list(self.config.get("flag_statuses"))
+            if isinstance(item, dict) and item.get("id") and item.get("closed") is True
+        } or {"resolved", "dismissed"}
         self.propagation_config = _dict(self.config.get("propagation"))
         self.shared_entity_prefixes = _dict(self.config.get("shared_entity_prefixes"))
         self.closed_statuses = set(_list(self.trust_policy.get("closed_statuses"))) or {
@@ -120,31 +276,94 @@ class QualityLedger:
         }
         self.high_severities = set(_list(self.trust_policy.get("high_severities"))) or {"blocker", "high"}
         self.calibrated_scales = set(_list(self.trust_policy.get("calibrated_scales"))) or {"operator-0-10"}
+        # Feedback-message vocabulary and policy (config/quality.json).
+        self.facet_order = [str(item["id"]) for item in _list(self.config.get("facets"))
+                            if isinstance(item, dict) and item.get("id")]
+        self.labels = {
+            "facets": {str(item["id"]): str(item.get("short_label") or item.get("label") or item["id"])
+                       for item in _list(self.config.get("facets")) if isinstance(item, dict) and item.get("id")},
+            "decisions": {str(item["id"]): str(item.get("label") or item["id"])
+                          for item in _list(self.config.get("decisions")) if isinstance(item, dict) and item.get("id")},
+            "marks": {str(item["id"]): str(item.get("label") or item["id"])
+                      for item in _list(self.config.get("mark_types")) if isinstance(item, dict) and item.get("id")},
+        }
+        aspects = _dict(self.config.get("rating_aspects"))
+        overall = _dict(aspects.get("overall"))
+        self.overall_label = str(overall.get("label") or "Overall")
+        self.rating_range = (int(aspects.get("min", 0)), int(aspects.get("max", 10)))
+        self.decision_defaults = {
+            str(item["id"]): _dict(item.get("defaults"))
+            for item in _list(self.config.get("decisions")) if isinstance(item, dict) and item.get("id")
+        }
+        self.finding_defaults = _dict(self.config.get("finding_defaults")) or {
+            "kind": "defect", "severity": "medium", "status": "open",
+        }
+        self.mark_types = {
+            str(item["id"]): [str(field) for field in _list(item.get("requires")) if field]
+            for item in _list(self.config.get("mark_types")) if isinstance(item, dict) and item.get("id")
+        }
+        self.mark_facets = {str(key): str(value) for key, value in _dict(self.config.get("mark_facets")).items()
+                            if isinstance(value, str) and value in self.facets}
+        clear = self.auto_flag.get("clear_rating")
+        self.clear_rating = clear if isinstance(clear, (int, float)) and not isinstance(clear, bool) else None
+        feedback = _dict(self.config.get("feedback"))
+        self.max_statement = int(feedback.get("max_statement", 6000))
+        self.max_marks = int(feedback.get("max_marks", 24))
+        self.max_attachments = int(feedback.get("max_attachments", 12))
+        self.max_mark_note = int(feedback.get("max_mark_note", 200))
+        self.operator_actors = {str(item) for item in _list(feedback.get("operator_actors")) if item}
+        self.attachment_policy = _dict(self.config.get("attachments"))
+        self.max_attachment_bytes = int(self.attachment_policy.get("max_bytes", 25 << 20))
+        self.max_attachment_name = int(self.attachment_policy.get("max_name_length", 200))
         self._snapshots_cache: list[dict[str, Any]] | None = None
         self._findings_cache: list[dict[str, Any]] | None = None
         self._flags_cache: list[dict[str, Any]] | None = None
 
-    def _infer_facet(self, text: str) -> str:
+    def _infer_facets(self, text: str) -> list[str]:
+        """Every facet whose inference keywords appear in `text`, in order of first appearance."""
         lowered = text.casefold()
-        best_facet, best_pos = "other", None
+        first_seen: dict[str, int] = {}
         for rule in _list(self.config.get("facet_inference")):
             if not isinstance(rule, dict):
                 continue
             facet = rule.get("facet")
             keywords = [str(item).casefold() for item in _list(rule.get("keywords")) if item]
-            if not facet or not keywords:
+            if not facet or facet not in self.facets or not keywords:
                 continue
-            positions = [lowered.find(keyword) for keyword in keywords]
-            hits = [position for position in positions if position >= 0]
-            if not hits:
-                continue
-            position = min(hits)
-            if best_pos is None or position < best_pos:
-                best_facet, best_pos = str(facet), position
-        return best_facet
+            hits = [position for position in (lowered.find(keyword) for keyword in keywords) if position >= 0]
+            if hits and (facet not in first_seen or min(hits) < first_seen[facet]):
+                first_seen[str(facet)] = min(hits)
+        return sorted(first_seen, key=lambda facet: (first_seen[facet], self.facet_order.index(facet)
+                                                       if facet in self.facet_order else len(self.facet_order)))
+
+    def _derive_facets(self, marks: list[dict[str, Any]], ratings: dict[str, Any], statement: str) -> list[str]:
+        """Facets implied by marks, then rated aspects in config order, then the text, then the fallback."""
+        derived: list[str] = []
+        for mark in marks:
+            facet = self.mark_facets.get(str(mark.get("type")))
+            if facet and facet not in derived:
+                derived.append(facet)
+        for facet in self.facet_order:
+            if facet in ratings and facet not in derived:
+                derived.append(facet)
+        if not derived:
+            derived = self._infer_facets(statement)
+        return derived or [FALLBACK_FACET]
+
+    def concern_facets(self, finding: dict[str, Any]) -> list[str]:
+        """Facets that still carry concern: not rated at or above auto_flag.clear_rating."""
+        ratings = _dict(finding.get("ratings"))
+        facets = _list(finding.get("facets")) or [finding.get("facet") or FALLBACK_FACET]
+        if self.clear_rating is None:
+            return [str(facet) for facet in facets]
+        return [str(facet) for facet in facets
+                if not (isinstance(ratings.get(facet), int) and ratings[facet] >= self.clear_rating)]
 
     def is_closed(self, finding: dict[str, Any]) -> bool:
         return str(finding.get("status") or "open") in self.closed_statuses
+
+    def is_flag_closed(self, flag: dict[str, Any]) -> bool:
+        return str(flag.get("status") or "open") in self.closed_flag_statuses
 
     # ----- storage helpers -----
     def _snapshot_path(self, edition_id: str) -> Path:
@@ -209,9 +428,11 @@ class QualityLedger:
         self._snapshots_cache = None
         verdicts = self.import_verdicts(actor="operator-sync")
         flags = self.sync_auto_flags(actor="operator-sync")
+        pruned = self.prune_attachments()
         return {"schema_version": 1, "store_dir": str(self.store_dir), "count": len(rows),
                 "updated": updated, "snapshots": rows, "verdicts": verdicts,
-                "flags": len(flags), "flagged_editions": sorted({item.get("edition_id") for item in flags})}
+                "flags": len(flags), "flagged_editions": sorted({item.get("edition_id") for item in flags}),
+                "attachments_pruned": pruned}
 
     def snapshot(self, edition_id: str) -> dict[str, Any]:
         if self._snapshots_cache is not None:
@@ -262,32 +483,139 @@ class QualityLedger:
         rows.sort(key=lambda row: (str(row.get("title") or "").casefold(), str(row.get("version") or ""), row.get("edition_id") or ""))
         return {"schema_version": 1, "count": len(rows), "snapshots": rows}
 
-    # ----- findings -----
-    def _validate_scope(self, scope: Any, snapshot: dict[str, Any]) -> dict[str, Any]:
-        if scope in (None, {}):
-            return {"type": "edition"}
-        if not isinstance(scope, dict):
-            raise QualityError("scope must be an object")
-        allowed = {"type", "page", "spread", "asset", "cover", "note"}
-        unknown = set(scope) - allowed
+    # ----- findings (feedback messages) -----
+    PAYLOAD_FIELDS = frozenset({
+        "edition_id", "facet", "facets", "kind", "severity", "status", "scope", "marks", "title", "statement",
+        "desired_outcome", "evidence", "decision", "rating", "ratings", "attachments", "root_cause", "tags",
+        "actor", "source", "fix_edition_id", "resolution_note", "linked_editions",
+    })
+    STORED_FIELDS = (
+        "schema_version", "id", "created_at", "actor", "edition_id", "edition_title", "edition_version",
+        "snapshot_id", "facets", "facet", "kind", "severity", "status", "marks", "scope", "title", "statement",
+        "desired_outcome", "evidence", "decision", "ratings", "rating", "attachments", "root_cause", "tags",
+        "fix_edition_id", "resolution_note", "linked_editions", "source", "history",
+    )
+    DERIVED_FIELDS = ("facets", "title", "kind", "severity", "status")
+
+    def _rating_value(self, value: Any, label: str) -> int | None:
+        if value in (None, ""):
+            return None
+        low, high = self.rating_range
+        if isinstance(value, str) and value.strip().isdigit():
+            value = int(value.strip())
+        if isinstance(value, bool) or not (type(value) is int or (isinstance(value, float) and value.is_integer())):
+            raise QualityError(f"{label} must be an integer from {low} to {high}")
+        value = int(value)
+        if not low <= value <= high:
+            raise QualityError(f"{label} must be an integer from {low} to {high}")
+        return value
+
+    @staticmethod
+    def _fraction(value: Any, label: str) -> float:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+            raise QualityError(f"{label} must be a number from 0 to 1")
+        return round(float(value), 6)
+
+    @staticmethod
+    def _validate_asset_path(value: Any, label: str) -> str:
+        if not isinstance(value, str) or not value.strip() or len(value) > 500:
+            raise QualityError(f"{label} must be a relative path of 1-500 characters")
+        path = value.strip()
+        segments = path.split("/")
+        if (path.startswith("/") or "\\" in path or ":" in segments[0]
+                or any(segment in ("", ".", "..") for segment in segments)
+                or any(unicodedata.category(char)[0] == "C" for char in path)):
+            raise QualityError(f"{label} must be a relative path without '..' segments")
+        return path
+
+    def _validate_mark(self, raw: Any, label: str, snapshot: dict[str, Any], edition_id: str) -> dict[str, Any]:
+        if not isinstance(raw, dict):
+            raise QualityError(f"{label} must be an object")
+        allowed = {"id", "type", "cover", "spread", "page", "asset", "region", "point", "crop_attachment_id", "note"}
+        unknown = set(raw) - allowed
         if unknown:
-            raise QualityError(f"scope has unknown field(s): {', '.join(sorted(unknown))}")
-        result = dict(scope)
-        result.setdefault("type", "edition")
-        if result["type"] not in {"edition", "page", "spread", "asset", "cover"}:
-            raise QualityError("scope.type must be edition, page, spread, asset or cover")
-        if "page" in result:
-            page = result["page"]
+            raise QualityError(f"{label} has unknown field(s): {', '.join(sorted(unknown))}")
+        kind = raw.get("type")
+        if kind not in self.mark_types:
+            raise QualityError(f"{label}.type must be one of: {', '.join(self.mark_types)}")
+        for field in self.mark_types[kind]:
+            if raw.get(field) in (None, ""):
+                raise QualityError(f"{label}.{field} is required for a {kind} mark")
+        mark: dict[str, Any] = {"type": kind}
+        if raw.get("cover") is not None:
+            cover = raw["cover"]
+            if not isinstance(cover, str) or not cover.strip() or len(cover) > 200:
+                raise QualityError(f"{label}.cover must be a non-empty string")
+            mark["cover"] = cover.strip()
+        if raw.get("spread") is not None:
+            if type(raw["spread"]) is not int or raw["spread"] < 1:
+                raise QualityError(f"{label}.spread must be a positive integer")
+            mark["spread"] = raw["spread"]
+        if raw.get("page") is not None:
+            page = raw["page"]
             if type(page) is not int or page < 1:
-                raise QualityError("scope.page must be a positive integer")
+                raise QualityError(f"{label}.page must be a positive integer")
             page_count = _dict(snapshot.get("book")).get("page_count")
             if isinstance(page_count, int) and page > page_count:
-                raise QualityError(f"scope.page {page} exceeds the edition page count {page_count}")
-        if "spread" in result and (type(result["spread"]) is not int or result["spread"] < 1):
-            raise QualityError("scope.spread must be a positive integer")
-        for key in ("asset", "cover", "note"):
-            if key in result and (not isinstance(result[key], str) or not result[key].strip()):
-                raise QualityError(f"scope.{key} must be a non-empty string")
+                raise QualityError(f"{label}.page {page} exceeds the edition page count {page_count}")
+            mark["page"] = page
+        if raw.get("asset") is not None:
+            mark["asset"] = self._validate_asset_path(raw["asset"], f"{label}.asset")
+        region, point = raw.get("region"), raw.get("point")
+        if region is not None and point is not None:
+            raise QualityError(f"{label} carries a region or a point, not both")
+        if region is not None:
+            if not isinstance(region, dict) or set(region) != {"x", "y", "width", "height"}:
+                raise QualityError(f"{label}.region must be an object with x, y, width and height")
+            box = {key: self._fraction(region[key], f"{label}.region.{key}") for key in ("x", "y", "width", "height")}
+            if box["width"] <= 0 or box["height"] <= 0:
+                raise QualityError(f"{label}.region must have a positive width and height")
+            if box["x"] + box["width"] > 1.000001 or box["y"] + box["height"] > 1.000001:
+                raise QualityError(f"{label}.region must stay inside the image")
+            mark["region"] = box
+        if point is not None:
+            if not isinstance(point, dict) or set(point) != {"x", "y"}:
+                raise QualityError(f"{label}.point must be an object with x and y")
+            mark["point"] = {key: self._fraction(point[key], f"{label}.point.{key}") for key in ("x", "y")}
+        if raw.get("crop_attachment_id") not in (None, ""):
+            mark["crop_attachment_id"] = self._edition_attachment(raw["crop_attachment_id"], edition_id,
+                                                                  f"{label}.crop_attachment_id")["id"]
+        if raw.get("note") is not None:
+            note = raw["note"]
+            if not isinstance(note, str) or len(note) > self.max_mark_note:
+                raise QualityError(f"{label}.note must be a string of at most {self.max_mark_note} characters")
+            if note.strip():
+                mark["note"] = note.strip()
+        mark_id = raw.get("id")
+        if mark_id in (None, ""):
+            mark_id = uuid4().hex[:8]
+        elif not isinstance(mark_id, str) or not MARK_ID.fullmatch(mark_id):
+            raise QualityError(f"{label}.id must be 8 hexadecimal characters")
+        return {"id": mark_id, **mark}
+
+    def _validate_marks(self, payload: dict[str, Any], snapshot: dict[str, Any], edition_id: str) -> list[dict[str, Any]]:
+        marks = payload.get("marks")
+        if marks is None:
+            marks = []
+        if not isinstance(marks, list):
+            raise QualityError("marks must be a list")
+        labelled = [(f"marks[{index}]", mark) for index, mark in enumerate(marks)]
+        scope = payload.get("scope")
+        if scope not in (None, {}):
+            if not isinstance(scope, dict):
+                raise QualityError("scope must be an object")
+            if scope.get("type", "edition") != "edition":
+                if marks:
+                    raise QualityError("send marks or a non-edition scope, not both")
+                labelled = [("scope", scope)]
+        if len(labelled) > self.max_marks:
+            raise QualityError(f"a message carries at most {self.max_marks} marks")
+        result: list[dict[str, Any]] = []
+        for label, raw in labelled:
+            mark = self._validate_mark(raw, label, snapshot, edition_id)
+            if any(existing["id"] == mark["id"] for existing in result):
+                raise QualityError(f"{label}.id {mark['id']} is used twice")
+            result.append(mark)
         return result
 
     def _validate_root_cause(self, value: Any) -> dict[str, Any] | None:
@@ -311,68 +639,90 @@ class QualityLedger:
                     row[key] = value[key]
         return row
 
-    def _validate_payload(self, payload: Any, snapshot: dict[str, Any], *, creating: bool) -> dict[str, Any]:
+    def _validate_payload(self, payload: Any, snapshot: dict[str, Any], *, creating: bool,
+                          edition_id: str) -> dict[str, Any]:
         if not isinstance(payload, dict):
             raise QualityError("finding payload must be an object")
-        allowed = {
-            "edition_id", "facet", "kind", "severity", "status", "scope", "title", "statement",
-            "desired_outcome", "evidence", "decision", "rating", "root_cause", "tags", "actor",
-            "source", "fix_edition_id", "resolution_note", "linked_editions",
-        }
-        unknown = set(payload) - allowed
+        unknown = set(payload) - self.PAYLOAD_FIELDS
         if unknown:
             raise QualityError(f"finding has unknown field(s): {', '.join(sorted(unknown))}")
-        if creating:
-            for required in ("edition_id", "facet", "statement"):
-                if required not in payload or payload[required] in (None, ""):
-                    raise QualityError(f"finding requires {required}")
+        if creating and payload.get("edition_id") in (None, ""):
+            raise QualityError("finding requires edition_id")
         result: dict[str, Any] = {}
-        if "facet" in payload:
-            if payload["facet"] not in self.facets:
-                raise QualityError(f"facet must be one of: {', '.join(sorted(self.facets))}")
-            result["facet"] = payload["facet"]
-        if "kind" in payload:
-            if payload["kind"] not in self.kinds:
-                raise QualityError(f"kind must be one of: {', '.join(sorted(self.kinds))}")
-            result["kind"] = payload["kind"]
-        elif creating:
-            result["kind"] = "defect"
-        if "severity" in payload:
-            if payload["severity"] not in self.severities:
-                raise QualityError(f"severity must be one of: {', '.join(sorted(self.severities))}")
-            result["severity"] = payload["severity"]
-        elif creating:
-            result["severity"] = "medium"
-        if "status" in payload:
-            if payload["status"] not in self.statuses:
-                raise QualityError(f"status must be one of: {', '.join(sorted(self.statuses))}")
-            result["status"] = payload["status"]
-        elif creating:
-            result["status"] = "open"
-        if "scope" in payload:
-            result["scope"] = self._validate_scope(payload["scope"], snapshot)
-        elif creating:
-            result["scope"] = {"type": "edition"}
+        if "facets" in payload or "facet" in payload:
+            facets: list[str] = []
+            if payload.get("facets") is not None:
+                raw = payload["facets"]
+                if not isinstance(raw, list) or any(item not in self.facets for item in raw):
+                    raise QualityError(f"facets must be a list of: {', '.join(self.facet_order)}")
+                facets = list(dict.fromkeys(raw))
+            facet = payload.get("facet")
+            if facet not in (None, ""):
+                if facet not in self.facets:
+                    raise QualityError(f"facet must be one of: {', '.join(self.facet_order)}")
+                if facets and facets[0] != facet:
+                    raise QualityError("facet must equal facets[0] when both are sent")
+                facets = facets or [facet]
+            result["facets"] = facets  # empty means "derive"
+        for key, vocabulary in (("kind", self.kinds), ("severity", self.severities), ("status", self.statuses)):
+            if key in payload and payload[key] is not None:
+                if payload[key] not in vocabulary:
+                    raise QualityError(f"{key} must be one of: {', '.join(sorted(vocabulary))}")
+                result[key] = payload[key]
+        if "ratings" in payload or "rating" in payload:
+            ratings: dict[str, int] = {}
+            raw_ratings = payload.get("ratings")
+            if raw_ratings is not None:
+                if not isinstance(raw_ratings, dict):
+                    raise QualityError("ratings must be an object of aspect id to integer")
+                for key, value in raw_ratings.items():
+                    if key != OVERALL and key not in self.facets:
+                        raise QualityError(f"ratings has unknown aspect {key!r}; use {OVERALL} or a facet id")
+                    score = self._rating_value(value, f"ratings.{key}")
+                    if score is not None:
+                        ratings[key] = score
+            if "rating" in payload:
+                score = self._rating_value(payload["rating"], "rating")
+                if score is not None:
+                    if OVERALL in ratings and ratings[OVERALL] != score:
+                        raise QualityError("rating must equal ratings.overall when both are sent")
+                    ratings[OVERALL] = score
+            result["ratings"] = {key: ratings[key] for key in (OVERALL, *self.facet_order) if key in ratings}
+        if "marks" in payload or "scope" in payload:
+            result["marks"] = self._validate_marks(payload, snapshot, edition_id)
+        if "attachments" in payload:
+            raw_attachments = payload["attachments"] if payload["attachments"] is not None else []
+            if not isinstance(raw_attachments, list):
+                raise QualityError("attachments must be a list of attachment ids")
+            if len(raw_attachments) > self.max_attachments:
+                raise QualityError(f"a message carries at most {self.max_attachments} attachments")
+            records: dict[str, dict[str, Any]] = {}
+            for index, item in enumerate(raw_attachments):
+                attachment_id = item.get("id") if isinstance(item, dict) else item
+                record = self._edition_attachment(attachment_id, edition_id, f"attachments[{index}]")
+                records.setdefault(record["id"], self._attachment_record(record))
+            result["attachments"] = list(records.values())
         if "title" in payload:
-            if not isinstance(payload["title"], str) or not payload["title"].strip() or len(payload["title"]) > 200:
+            title = payload["title"]
+            if title in (None, ""):
+                result["title"] = None  # derive
+            elif not isinstance(title, str) or not title.strip() or len(title) > 200:
                 raise QualityError("title must be 1–200 characters")
-            result["title"] = payload["title"].strip()
+            else:
+                result["title"] = title.strip()
         if "statement" in payload:
-            if not isinstance(payload["statement"], str) or len(payload["statement"].strip()) < 3:
-                raise QualityError("statement must be at least 3 characters")
-            if len(payload["statement"]) > 6000:
-                raise QualityError("statement must be at most 6000 characters")
-            result["statement"] = payload["statement"].strip()
+            statement = payload["statement"] if payload["statement"] is not None else ""
+            if not isinstance(statement, str):
+                raise QualityError("statement must be a string")
+            if len(statement) > self.max_statement:
+                raise QualityError(f"statement must be at most {self.max_statement} characters")
+            result["statement"] = statement.strip()
         if "desired_outcome" in payload:
             if payload["desired_outcome"] is not None and (not isinstance(payload["desired_outcome"], str) or len(payload["desired_outcome"]) > 3000):
                 raise QualityError("desired_outcome must be a string up to 3000 characters")
             result["desired_outcome"] = (payload["desired_outcome"] or "").strip()
-        elif creating:
-            result["desired_outcome"] = ""
         if "evidence" in payload:
             result["evidence"] = _normalise_evidence(payload["evidence"])
-        elif creating:
-            result["evidence"] = []
         if "decision" in payload:
             if payload["decision"] in (None, ""):
                 result["decision"] = None
@@ -380,27 +730,8 @@ class QualityLedger:
                 raise QualityError(f"decision must be one of: {', '.join(sorted(self.decisions))}")
             else:
                 result["decision"] = payload["decision"]
-        elif creating:
-            result["decision"] = None
-        if "rating" in payload:
-            rating = payload["rating"]
-            if rating in (None, ""):
-                result["rating"] = None
-            else:
-                if isinstance(rating, str) and rating.strip().isdigit():
-                    rating = int(rating.strip())
-                if type(rating) is not int and not (isinstance(rating, float) and rating.is_integer()):
-                    raise QualityError("rating must be an integer from 0 to 10")
-                rating = int(rating)
-                if not 0 <= rating <= 10:
-                    raise QualityError("rating must be an integer from 0 to 10")
-                result["rating"] = rating
-        elif creating:
-            result["rating"] = None
         if "root_cause" in payload:
             result["root_cause"] = self._validate_root_cause(payload["root_cause"])
-        elif creating:
-            result["root_cause"] = None
         if "tags" in payload:
             tags = payload["tags"]
             if tags is None:
@@ -408,8 +739,6 @@ class QualityLedger:
             if not isinstance(tags, list) or any(not isinstance(tag, str) or not tag.strip() for tag in tags):
                 raise QualityError("tags must be a list of non-empty strings")
             result["tags"] = sorted({tag.strip() for tag in tags})
-        elif creating:
-            result["tags"] = []
         if "fix_edition_id" in payload:
             fix = payload["fix_edition_id"]
             if fix in (None, ""):
@@ -418,15 +747,11 @@ class QualityLedger:
                 raise QualityError("fix_edition_id must be a 64-character edition id")
             else:
                 result["fix_edition_id"] = fix
-        elif creating:
-            result["fix_edition_id"] = None
         if "resolution_note" in payload:
             note = payload["resolution_note"]
             if note is not None and not isinstance(note, str):
                 raise QualityError("resolution_note must be a string")
             result["resolution_note"] = (note or "").strip()
-        elif creating:
-            result["resolution_note"] = ""
         if "linked_editions" in payload:
             links = payload["linked_editions"]
             if links is None:
@@ -434,22 +759,108 @@ class QualityLedger:
             if not isinstance(links, list) or any(not isinstance(item, str) or not EDITION_ID.fullmatch(item) for item in links):
                 raise QualityError("linked_editions must be a list of 64-character edition ids")
             result["linked_editions"] = sorted(set(links))
-        elif creating:
-            result["linked_editions"] = []
         return result
+
+    # ----- derived fields and agent-facing descriptions -----
+    def _triage_defaults(self, decision: Any) -> dict[str, Any]:
+        defaults = dict(self.finding_defaults)
+        defaults.update({key: value for key, value in self.decision_defaults.get(str(decision or ""), {}).items()
+                         if key in ("kind", "severity", "status")})
+        return defaults
+
+    def _ratings_text(self, ratings: dict[str, Any]) -> str:
+        high = self.rating_range[1]
+        parts = []
+        for key in (OVERALL, *self.facet_order):
+            if isinstance(ratings.get(key), int):
+                label = self.overall_label if key == OVERALL else self.labels["facets"].get(key, key)
+                parts.append(f"{label} {ratings[key]}/{high}")
+        return ", ".join(parts)
+
+    def describe_mark(self, mark: dict[str, Any], *, detailed: bool = True) -> str:
+        """Compact words for one mark, e.g. `spread 2, page 7, box 12–42% across, 20–38% down of spreads/spread-02.png`."""
+        kind = str(mark.get("type") or "")
+        noun = self.labels["marks"].get(kind, kind).lower()
+        if kind == "cover":
+            text = f"{noun} {mark.get('cover')}"
+        elif kind == "spread":
+            text = f"{noun} {mark.get('spread')}" + (f", page {mark['page']}" if mark.get("page") else "")
+        elif kind == "page":
+            text = f"{noun} {mark.get('page')}"
+        else:
+            text = f"{noun} {mark.get('asset')}"
+        if not detailed:
+            return text
+        region, point = _dict(mark.get("region")), _dict(mark.get("point"))
+        if region:
+            x0, x1 = round(region["x"] * 100), round((region["x"] + region["width"]) * 100)
+            y0, y1 = round(region["y"] * 100), round((region["y"] + region["height"]) * 100)
+            text += f", box {x0}–{x1}% across, {y0}–{y1}% down"
+        elif point:
+            text += f", pin at {round(point['x'] * 100)}% across, {round(point['y'] * 100)}% down"
+        if mark.get("asset") and kind != "asset":
+            text += f" of {mark['asset']}"
+        if mark.get("note"):
+            text += f" “{mark['note']}”"
+        if mark.get("crop_attachment_id"):
+            text += f" (crop attachment {mark['crop_attachment_id']})"
+        return text
+
+    def _derive_title(self, finding: dict[str, Any]) -> str:
+        statement = " ".join(str(finding.get("statement") or "").split())
+        if statement:
+            return statement[:90]
+        parts: list[str] = []
+        if finding.get("decision"):
+            parts.append(self.labels["decisions"].get(str(finding["decision"]), str(finding["decision"])))
+        if _dict(finding.get("ratings")):
+            parts.append(self._ratings_text(finding["ratings"]))
+        marks = _list(finding.get("marks"))
+        if len(marks) == 1:
+            parts.append(self.describe_mark(marks[0], detailed=False))
+        elif marks:
+            parts.append(f"{len(marks)} marks")
+        attachments = _list(finding.get("attachments"))
+        if attachments:
+            parts.append(f"{len(attachments)} attachment{'s' if len(attachments) != 1 else ''}")
+        return " · ".join(parts)[:200] or "Feedback"
+
+    def _derivations(self, finding: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "facets": self._derive_facets(_list(finding.get("marks")), _dict(finding.get("ratings")),
+                                          str(finding.get("statement") or "")),
+            "title": self._derive_title(finding),
+            **self._triage_defaults(finding.get("decision")),
+        }
+
+    @staticmethod
+    def _require_content(finding: dict[str, Any]) -> None:
+        if not (finding.get("statement") or finding.get("decision") or finding.get("ratings")
+                or finding.get("marks") or finding.get("attachments")):
+            raise QualityError("feedback needs a statement, verdict, rating, mark or attachment")
+
+    def finding_digest(self, finding: dict[str, Any]) -> dict[str, Any]:
+        """Facets, ratings and marks in words, for check rows and agent prompts."""
+        return {
+            "facets": list(_list(finding.get("facets"))),
+            "ratings": dict(_dict(finding.get("ratings"))),
+            "ratings_text": self._ratings_text(_dict(finding.get("ratings"))),
+            "marks": list(_list(finding.get("marks"))),
+            "mark_descriptions": [self.describe_mark(mark) for mark in _list(finding.get("marks"))],
+            "attachments": [{key: item.get(key) for key in ("id", "name", "media_type")}
+                            for item in _list(finding.get("attachments"))],
+            "decision": finding.get("decision"),
+        }
 
     def create_finding(self, payload: dict[str, Any], *, actor: str | None = None) -> dict[str, Any]:
         if not isinstance(payload, dict) or not isinstance(payload.get("edition_id"), str):
             raise QualityError("finding requires edition_id")
         edition_id = payload["edition_id"]
         snapshot = self.snapshot(edition_id)
-        clean = self._validate_payload(payload, snapshot, creating=True)
-        title = clean.get("title") or " ".join(clean["statement"].split())[:90]
-        if len(title) > 200:
-            title = title[:197] + "..."
+        clean = self._validate_payload(payload, snapshot, creating=True, edition_id=edition_id)
         now = _now()
         actor_name = actor or payload.get("actor") or "operator"
-        finding = {
+        finding: dict[str, Any] = {
             "schema_version": FINDING_SCHEMA,
             "id": uuid4().hex,
             "created_at": now,
@@ -459,17 +870,13 @@ class QualityLedger:
             "edition_title": _dict(snapshot.get("book")).get("title"),
             "edition_version": _dict(snapshot.get("book")).get("version"),
             "snapshot_id": snapshot.get("snapshot_id"),
-            "facet": clean["facet"],
-            "kind": clean.get("kind", "defect"),
-            "severity": clean.get("severity", "medium"),
-            "status": clean.get("status", "open"),
-            "scope": clean.get("scope", {"type": "edition"}),
-            "title": title,
-            "statement": clean["statement"],
+            "statement": clean.get("statement", ""),
+            "decision": clean.get("decision"),
+            "ratings": clean.get("ratings", {}),
+            "marks": clean.get("marks", []),
+            "attachments": clean.get("attachments", []),
             "desired_outcome": clean.get("desired_outcome", ""),
             "evidence": clean.get("evidence", []),
-            "decision": clean.get("decision"),
-            "rating": clean.get("rating"),
             "root_cause": clean.get("root_cause"),
             "tags": clean.get("tags", []),
             "fix_edition_id": clean.get("fix_edition_id"),
@@ -478,11 +885,16 @@ class QualityLedger:
             "source": payload.get("source"),
             "history": [{"at": now, "actor": actor_name, "action": "created"}],
         }
+        self._require_content(finding)
+        derived = self._derivations(finding)
+        for key in self.DERIVED_FIELDS:
+            finding[key] = clean.get(key) or derived[key]
+        finding = self._normal(finding)
         with self._write_lock():
             path = self._finding_path(finding["id"])
             if path.exists():
                 raise QualityError("finding id collision")
-            _atomic_write(path, finding)
+            _atomic_write(path, {key: finding.get(key) for key in self.STORED_FIELDS} | {"updated_at": now})
         self._findings_cache = None
         flagged = self.apply_auto_flags(finding, actor=actor_name)
         if flagged:
@@ -490,11 +902,31 @@ class QualityLedger:
             finding["auto_flagged_edition_ids"] = sorted({str(item.get("edition_id")) for item in flagged if item.get("edition_id")})
         return finding
 
+    def assessor(self, finding: dict[str, Any]) -> str:
+        """Who made this assessment: the operator, or an AI.
+
+        A message written through the UI or CLI is the operator's when its actor
+        is one of `feedback.operator_actors`. An imported deliverable verdict is
+        the operator's unless it names a judge other than the operator. Anything
+        else was written by an agent.
+        """
+        source = _dict(finding.get("source"))
+        if source.get("kind") == VERDICT_SOURCE_KIND:
+            judge = str(source.get("judge") or ASSESSOR_OPERATOR)
+            return ASSESSOR_OPERATOR if judge == ASSESSOR_OPERATOR else ASSESSOR_AI
+        return ASSESSOR_OPERATOR if finding.get("actor") in self.operator_actors else ASSESSOR_AI
+
+    def _normal(self, raw: dict[str, Any]) -> dict[str, Any]:
+        """The normal form plus `assessor`, which is derived on every read and never stored."""
+        finding = normal_finding(raw)
+        finding["assessor"] = self.assessor(finding)
+        return finding
+
     def get_finding(self, finding_id: str) -> dict[str, Any]:
         finding = _read_json(self._finding_path(finding_id))
         if not isinstance(finding, dict):
-            raise QualityError("finding not found")
-        return finding
+            raise QualityNotFound("finding not found")
+        return self._normal(finding)
 
     def _all_findings(self) -> list[dict[str, Any]]:
         if self._findings_cache is not None:
@@ -507,7 +939,7 @@ class QualityLedger:
         for path in sorted(directory.glob("*.json")):
             finding = _read_json(path)
             if isinstance(finding, dict):
-                rows.append(finding)
+                rows.append(self._normal(finding))
         rows.sort(key=lambda item: (str(item.get("created_at") or ""), item.get("id") or ""), reverse=True)
         self._findings_cache = rows
         return rows
@@ -519,7 +951,7 @@ class QualityLedger:
         for finding in self._all_findings():
             if edition_id and finding.get("edition_id") != edition_id:
                 continue
-            if facet and finding.get("facet") != facet:
+            if facet and facet not in finding["facets"]:
                 continue
             if status and finding.get("status") != status:
                 continue
@@ -529,6 +961,145 @@ class QualityLedger:
                 continue
             rows.append(finding)
         return rows
+
+    # ----- attachments -----
+    def _attachments_dir(self) -> Path:
+        return self.root / "attachments"
+
+    def _attachment_dir(self, attachment_id: Any) -> Path:
+        if not isinstance(attachment_id, str) or not ATTACHMENT_ID.fullmatch(attachment_id):
+            raise QualityError("attachment id must be 32-character hexadecimal")
+        return self._attachments_dir() / attachment_id
+
+    @staticmethod
+    def _attachment_record(meta: dict[str, Any]) -> dict[str, Any]:
+        return {key: meta.get(key) for key in ("id", "name", "media_type", "size", "sha256")}
+
+    def _attachment_disposition(self, media_type: str) -> str:
+        inline_types = {str(item) for item in _list(self.attachment_policy.get("inline_media_types"))}
+        prefixes = tuple(str(item) for item in _list(self.attachment_policy.get("inline_media_prefixes")) if item)
+        return "inline" if media_type in inline_types or (prefixes and media_type.startswith(prefixes)) else "attachment"
+
+    def attachment(self, attachment_id: Any) -> dict[str, Any]:
+        """Metadata for one attachment, with the absolute content path and the serving disposition."""
+        directory = self._attachment_dir(attachment_id)
+        meta = _read_json(directory / "meta.json")
+        content = directory / "content"
+        if not isinstance(meta, dict) or not content.is_file() or content.is_symlink():
+            raise QualityNotFound("attachment not found")
+        media_type = str(meta.get("media_type") or "application/octet-stream")
+        return {**meta, "path": str(content.resolve()), "disposition": self._attachment_disposition(media_type)}
+
+    def _edition_attachment(self, attachment_id: Any, edition_id: str, label: str) -> dict[str, Any]:
+        try:
+            meta = self.attachment(attachment_id)
+        except QualityError as error:
+            raise QualityError(f"{label}: {error}") from error
+        if meta.get("edition_id") != edition_id:
+            raise QualityError(f"{label}: attachment {attachment_id} was uploaded for another edition")
+        return meta
+
+    def attach(self, edition_id: str, data: bytes, *, name: Any, media_type: Any = None,
+               sha256: str | None = None, actor: str | None = None) -> dict[str, Any]:
+        """Store uploaded bytes for a feedback message on one edition."""
+        if not isinstance(edition_id, str) or not EDITION_ID.fullmatch(edition_id):
+            raise QualityError("edition id must be 64-character hexadecimal")
+        self.snapshot(edition_id)
+        if not data:
+            raise QualityError("attachment is empty")
+        if len(data) > self.max_attachment_bytes:
+            raise QualityError(f"attachment exceeds {self.max_attachment_bytes} bytes")
+        digest_hex = hashlib.sha256(data).hexdigest()
+        if sha256 and sha256 != digest_hex:
+            raise QualityError("attachment bytes do not match the declared sha256")
+        text_types = {str(item) for item in _list(self.attachment_policy.get("text_media_types"))}
+        meta = {
+            "schema_version": ATTACHMENT_SCHEMA,
+            "id": uuid4().hex,
+            "edition_id": edition_id,
+            "name": sanitize_attachment_name(name, limit=self.max_attachment_name),
+            "media_type": sniff_media_type(data, str(media_type or ""), text_types),
+            "size": len(data),
+            "sha256": digest_hex,
+            "created_at": _now(),
+            "actor": actor or "operator",
+        }
+        with self._write_lock():
+            parent = self._attachments_dir()
+            parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            staging = Path(tempfile.mkdtemp(prefix=".tmp-", dir=parent))
+            try:
+                with (staging / "content").open("wb") as stream:
+                    stream.write(data)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                _atomic_write(staging / "meta.json", meta)
+                os.replace(staging, self._attachment_dir(meta["id"]))
+            finally:
+                if staging.exists():
+                    shutil.rmtree(staging)
+        return {key: meta[key] for key in ("id", "edition_id", "name", "media_type", "size", "sha256", "created_at")}
+
+    @staticmethod
+    def _referenced_ids(finding: dict[str, Any]) -> set[str]:
+        ids = {str(item.get("id")) for item in _list(finding.get("attachments")) if isinstance(item, dict)}
+        return ids | {str(mark["crop_attachment_id"]) for mark in _list(finding.get("marks"))
+                      if isinstance(mark, dict) and mark.get("crop_attachment_id")}
+
+    def _release_attachments(self, attachment_ids: set[str], at: str) -> None:
+        """Stamp when a finding stopped referring to attachments; retention counts from then."""
+        for attachment_id in attachment_ids:
+            path = self._attachment_dir(attachment_id) / "meta.json"
+            meta = _read_json(path)
+            if isinstance(meta, dict):
+                _atomic_write(path, {**meta, "released_at": at})
+
+    def _attachment_references(self) -> dict[str, list[str]]:
+        """Attachment id -> finding ids that name it as an attachment or a mark crop."""
+        references: dict[str, list[str]] = {}
+        for finding in self._all_findings():
+            for attachment_id in self._referenced_ids(finding):
+                references.setdefault(attachment_id, []).append(str(finding.get("id")))
+        return references
+
+    def detach(self, attachment_id: Any) -> dict[str, Any]:
+        """Delete an attachment that no finding refers to."""
+        self.attachment(attachment_id)
+        with self._write_lock():
+            self._findings_cache = None
+            referenced = self._attachment_references().get(str(attachment_id))
+            if referenced:
+                raise QualityConflict(f"attachment is referenced by finding(s): {', '.join(sorted(referenced))}")
+            shutil.rmtree(self._attachment_dir(attachment_id))
+        return {"schema_version": 1, "id": attachment_id, "deleted": True}
+
+    def prune_attachments(self, *, now: datetime | None = None) -> list[str]:
+        """Remove attachments no finding has referred to for the retention period.
+
+        The period counts from upload, or from the last time a finding stopped referring to it.
+        """
+        directory = self._attachments_dir()
+        if not directory.is_dir():
+            return []
+        days = float(self.attachment_policy.get("orphan_retention_days", 7))
+        current = now or datetime.now(timezone.utc)
+        removed: list[str] = []
+        with self._write_lock():
+            self._findings_cache = None
+            references = self._attachment_references()
+            for child in sorted(directory.iterdir()):
+                if not child.is_dir() or not ATTACHMENT_ID.fullmatch(child.name) or child.name in references:
+                    continue
+                meta = _dict(_read_json(child / "meta.json"))
+                try:
+                    since = datetime.fromisoformat(
+                        str(meta.get("released_at") or meta.get("created_at")).replace("Z", "+00:00"))
+                except ValueError:
+                    since = datetime.fromtimestamp(child.stat().st_mtime, timezone.utc)
+                if (current - since).total_seconds() >= days * 86400:
+                    shutil.rmtree(child)
+                    removed.append(child.name)
+        return removed
 
     # ----- investigation flags (automatic propagation to related books) -----
     @staticmethod
@@ -546,7 +1117,7 @@ class QualityLedger:
         for path in sorted(directory.glob("*.json")):
             flag = _read_json(path)
             if isinstance(flag, dict):
-                rows.append(flag)
+                rows.append(normal_flag(flag))
         rows.sort(key=lambda item: (str(item.get("created_at") or ""), item.get("id") or ""), reverse=True)
         self._flags_cache = rows
         return rows
@@ -554,8 +1125,8 @@ class QualityLedger:
     def get_flag(self, flag_id: str) -> dict[str, Any]:
         flag = _read_json(self._flag_path(flag_id))
         if not isinstance(flag, dict):
-            raise QualityError("flag not found")
-        return flag
+            raise QualityNotFound("flag not found")
+        return normal_flag(flag)
 
     def list_flags(self, *, status: str | None = None, edition_id: str | None = None,
                    finding_id: str | None = None) -> list[dict[str, Any]]:
@@ -621,7 +1192,12 @@ class QualityLedger:
         return {str(item) for item in _list(self.auto_flag.get("flag_decisions")) if item}
 
     def _flag_related_edition(self, finding: dict[str, Any], edition_id: str,
-                              matched: list[dict[str, Any]], score: float, actor: str) -> dict[str, Any] | None:
+                              matched: list[dict[str, Any]], score: float, actor: str,
+                              facets: list[str] | None = None) -> dict[str, Any] | None:
+        """Create the flag once per (finding, edition); `facets` are the facets that qualified.
+
+        Flags raised through linked editions carry the finding's full facet list.
+        """
         flag_id = self._flag_id(str(finding["id"]), edition_id)
         path = self._flag_path(flag_id)
         existing = _read_json(path)
@@ -633,6 +1209,7 @@ class QualityLedger:
             return None
         book = _dict(snapshot.get("book"))
         now = _now()
+        flag_facets = list(facets or finding.get("facets") or [FALLBACK_FACET])
         flag = {
             "schema_version": FLAG_SCHEMA,
             "id": flag_id,
@@ -642,7 +1219,8 @@ class QualityLedger:
             "finding_id": finding.get("id"),
             "finding_title": finding.get("title"),
             "finding_statement": finding.get("statement"),
-            "finding_facet": finding.get("facet"),
+            "finding_facet": flag_facets[0],
+            "finding_facets": flag_facets,
             "finding_severity": finding.get("severity"),
             "finding_status": finding.get("status"),
             "source_edition_id": finding.get("edition_id"),
@@ -690,6 +1268,7 @@ class QualityLedger:
             flag = self._flag_related_edition(
                 finding, edition_id, list(candidate.get("matched") or []),
                 float(candidate.get("score") or 0.0), actor or "system",
+                facets=list(candidate.get("facets") or []),
             )
             if flag:
                 rows.append(flag)
@@ -714,6 +1293,12 @@ class QualityLedger:
         return created
 
     def update_finding(self, finding_id: str, patch: dict[str, Any], *, actor: str | None = None) -> dict[str, Any]:
+        """Patch a finding. `ratings`, `marks`, `attachments` and `facets` replace the whole field.
+
+        Derived fields (facets, title, kind, severity, status) follow the new
+        content when the writer never set them, i.e. when the stored value still
+        equals what the server derived from the old content.
+        """
         if not isinstance(patch, dict):
             raise QualityError("finding patch must be an object")
         disallowed = {"id", "created_at", "updated_at", "edition_id", "snapshot_id", "history", "schema_version"}
@@ -721,41 +1306,51 @@ class QualityLedger:
             raise QualityError("patch cannot change immutable finding fields: " + ", ".join(sorted(disallowed & set(patch))))
         current = self.get_finding(finding_id)
         snapshot = self.snapshot(current["edition_id"])
-        clean = self._validate_payload(patch, snapshot, creating=False)
+        if "rating" in patch and "ratings" not in patch:
+            # The `rating` alias patches only the overall rating and keeps the per-facet ratings.
+            ratings = {key: value for key, value in current["ratings"].items() if key != OVERALL}
+            score = self._rating_value(patch["rating"], "rating")
+            if score is not None:
+                ratings[OVERALL] = score
+            patch = {key: value for key, value in patch.items() if key != "rating"} | {"ratings": ratings}
+        clean = self._validate_payload(patch, snapshot, creating=False, edition_id=current["edition_id"])
         now = _now()
         actor_name = actor or patch.get("actor") or "operator"
-        updated = {key: value for key, value in current.items() if key in {
-            "schema_version", "id", "created_at", "actor", "edition_id", "edition_title", "edition_version",
-            "snapshot_id", "facet", "kind", "severity", "status", "scope", "title", "statement",
-            "desired_outcome", "evidence", "decision", "rating", "root_cause", "tags", "fix_edition_id",
-            "resolution_note", "linked_editions", "source", "history",
-        }}
-        changed = []
+        updated = {key: current.get(key) for key in self.STORED_FIELDS if key in current}
         for key, value in clean.items():
-            if updated.get(key) != value:
+            if key not in self.DERIVED_FIELDS:
                 updated[key] = value
-                changed.append(key)
-        if "status" in changed and "resolution_note" not in changed and patch.get("resolution_note") is None:
-            pass
+        self._require_content(updated)
+        before, after = self._derivations(current), self._derivations(updated)
+        for key in self.DERIVED_FIELDS:
+            if clean.get(key):
+                updated[key] = clean[key]
+            elif key in clean or current.get(key) == before[key]:
+                updated[key] = after[key]
+        updated = self._normal(updated)
+        changed = [key for key in self.STORED_FIELDS
+                   if key not in {"history", "facet", "rating", "scope"} and updated.get(key) != current.get(key)]
         updated["updated_at"] = now
         history = list(_list(updated.get("history")))
         history.append({"at": now, "actor": actor_name, "action": "updated",
                         "changed": changed, **({"note": updated.get("resolution_note")} if updated.get("resolution_note") and "resolution_note" in changed else {})})
         updated["history"] = history
         with self._write_lock():
-            _atomic_write(self._finding_path(finding_id), updated)
+            _atomic_write(self._finding_path(finding_id),
+                          {key: updated.get(key) for key in self.STORED_FIELDS} | {"updated_at": now})
+            self._release_attachments(self._referenced_ids(current) - self._referenced_ids(updated), now)
         self._findings_cache = None
         if self.is_closed(updated) and "status" in changed:
             self._resolve_flags_for_finding(finding_id, actor_name,
                                             "Source finding closed; reopen if the issue recurs.")
-        elif {"severity", "status", "root_cause", "linked_editions"} & set(changed):
+        elif {"severity", "status", "root_cause", "linked_editions", "facets", "ratings", "decision"} & set(changed):
             self.apply_auto_flags(updated, actor=actor_name)
         return updated
 
     def _resolve_flags_for_finding(self, finding_id: str, actor: str, note: str) -> list[dict[str, Any]]:
         resolved: list[dict[str, Any]] = []
         for flag in self.list_flags(finding_id=finding_id):
-            if flag.get("status") in {"resolved", "dismissed"}:
+            if self.is_flag_closed(flag):
                 continue
             updated = self.update_flag(str(flag["id"]), {
                 "status": "resolved", "resolution_note": note,
@@ -764,24 +1359,70 @@ class QualityLedger:
         return resolved
 
     # ----- propagation & risk checks -----
-    def _feature_rules(self, facet: str) -> tuple[list[tuple[str, str, float]], set[str]]:
+    def _feature_rules(self, facets: list[str]) -> tuple[list[tuple[str, str, float]], set[str]]:
+        """Rules and anchors of the facets' groups merged (max weight per feature, union of anchors).
+
+        Used for one facet at a time by propagation, and for the relevant anchors of a fix in `verify`.
+        """
         groups = [group for group in _list(self.propagation_config.get("groups")) if isinstance(group, dict)]
-        group = next((item for item in groups if facet in _list(item.get("facets"))), None)
-        if group is None:
-            group = next((item for item in groups if item.get("id") == "other"), {})
+        fallback = next((item for item in groups if item.get("id") == FALLBACK_FACET), {})
+        selected: list[dict[str, Any]] = []
+        for facet in facets:
+            group = next((item for item in groups if facet in _list(item.get("facets"))), fallback)
+            if group and all(group is not existing for existing in selected):
+                selected.append(group)
         merged: dict[str, tuple[str, str, float]] = {}
-        rules = list(_list(group.get("rules")))
-        if group.get("include_common"):
-            rules += list(_list(self.propagation_config.get("common")))
-        for row in rules:
-            if not isinstance(row, dict) or not row.get("feature"):
+        anchors: set[str] = set()
+        for group in selected:
+            rules = list(_list(group.get("rules")))
+            if group.get("include_common"):
+                rules += list(_list(self.propagation_config.get("common")))
+            for row in rules:
+                if not isinstance(row, dict) or not row.get("feature"):
+                    continue
+                key = str(row["feature"])
+                weight = float(row.get("weight", 1.0))
+                label = str(row.get("label") or key)
+                if key not in merged or weight > merged[key][2]:
+                    merged[key] = (key, label, weight)
+            anchors |= {str(item) for item in _list(group.get("anchors")) if item}
+        return list(merged.values()), anchors
+
+    def _related_by_facet(self, finding: dict[str, Any], features: dict[str, Any],
+                          source_features: dict[str, Any]) -> dict[str, Any] | None:
+        """Evaluate each concern facet on its own rules, anchors and min_score.
+
+        A book is related when at least one concern facet qualifies. The score is
+        the best qualifying facet's score, `matched` merges the qualifying facets'
+        matches (max weight per feature) and `facets` lists the qualifying facets
+        in the finding's order, so one facet's anchor never vouches for another
+        facet's features.
+        """
+        min_score = float(self.propagation_config.get("min_score", 2.5))
+        qualifying: list[str] = []
+        best = 0.0
+        merged: dict[str, dict[str, Any]] = {}
+        for facet in self.concern_facets(finding):
+            rules, anchors = self._feature_rules([facet])
+            matched: list[dict[str, Any]] = []
+            score = 0.0
+            for key, label, weight in rules:
+                shared = self._matches(key, features.get(key), source_features.get(key))
+                if not shared:
+                    continue
+                matched.append({"feature": key, "label": label, "value": shared, "weight": weight})
+                score += weight * (1 + min(2, len(shared) - 1) * 0.25)
+            if not matched or score < min_score or not any(item["feature"] in anchors for item in matched):
                 continue
-            key = str(row["feature"])
-            weight = float(row.get("weight", 1.0))
-            label = str(row.get("label") or key)
-            if key not in merged or weight > merged[key][2]:
-                merged[key] = (key, label, weight)
-        return list(merged.values()), {str(item) for item in _list(group.get("anchors")) if item}
+            qualifying.append(facet)
+            best = max(best, score)
+            for item in matched:
+                if item["feature"] not in merged or item["weight"] > merged[item["feature"]]["weight"]:
+                    merged[item["feature"]] = item
+        if not qualifying:
+            return None
+        return {"facets": qualifying, "score": best,
+                "matched": sorted(merged.values(), key=lambda item: -float(item["weight"]))}
 
     @staticmethod
     def _matches(feature: str, a: Any, b: Any) -> list[str]:
@@ -827,8 +1468,7 @@ class QualityLedger:
         finding = self.get_finding(finding_id)
         target = self.snapshot(finding["edition_id"])
         target_features = _dict(target.get("features"))
-        rules, anchors = self._feature_rules(str(finding.get("facet") or "other"))
-        min_score = float(self.propagation_config.get("min_score", 2.5))
+        concern = self.concern_facets(finding)
         linked = set(_list(finding.get("linked_editions")))
         candidates = []
         findings_by_edition: dict[str, list[dict[str, Any]]] = {}
@@ -840,18 +1480,8 @@ class QualityLedger:
             edition_id = snapshot.get("edition_id")
             if edition_id == finding["edition_id"]:
                 continue
-            features = _dict(snapshot.get("features"))
-            matched: list[dict[str, Any]] = []
-            score = 0.0
-            for key, label, weight in rules:
-                shared = self._matches(key, features.get(key), target_features.get(key))
-                if not shared:
-                    continue
-                matched.append({"feature": key, "label": label, "value": shared, "weight": weight})
-                score += weight * (1 + min(2, len(shared) - 1) * 0.25)
-            if not matched or score < min_score:
-                continue
-            if not any(item["feature"] in anchors for item in matched):
+            related = self._related_by_facet(finding, _dict(snapshot.get("features")), target_features)
+            if related is None:
                 continue
             book = _dict(snapshot.get("book"))
             candidate_findings = findings_by_edition.get(str(edition_id), [])
@@ -866,9 +1496,10 @@ class QualityLedger:
                 "open_findings": len(candidate_findings),
                 "open_blockers": sum(1 for item in candidate_findings if item.get("severity") in self.high_severities),
                 "already_linked": edition_id in linked,
-                "score": round(score, 2),
-                "matched": sorted(matched, key=lambda item: -float(item["weight"])),
-                "why": self._why(matched),
+                "facets": related["facets"],
+                "score": round(related["score"], 2),
+                "matched": related["matched"],
+                "why": self._why(related["matched"]),
             })
         candidates.sort(key=lambda item: (-float(item["score"]), item.get("title") or ""))
         return {
@@ -876,6 +1507,8 @@ class QualityLedger:
             "finding_id": finding_id,
             "edition_id": finding["edition_id"],
             "facet": finding.get("facet"),
+            "facets": finding.get("facets"),
+            "concern_facets": concern,
             "target_snapshot_id": target.get("snapshot_id"),
             "linked_editions": sorted(linked),
             "count": len(candidates),
@@ -890,59 +1523,16 @@ class QualityLedger:
                             snapshots_by_edition: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
         edition_id = target.get("edition_id")
         target_features = _dict(target.get("features"))
-        min_score = float(self.propagation_config.get("min_score", 2.5))
         severity_rank = {"blocker": 0, "high": 1, "medium": 2, "low": 3, "note": 4}
         rows: list[dict[str, Any]] = []
-        for finding in findings:
-            if finding.get("edition_id") == edition_id:
-                rows.append({
-                    "id": finding.get("id"),
-                    "title": finding.get("title"),
-                    "statement": finding.get("statement"),
-                    "facet": finding.get("facet"),
-                    "kind": finding.get("kind"),
-                    "severity": finding.get("severity"),
-                    "status": finding.get("status"),
-                    "edition_id": finding.get("edition_id"),
-                    "edition_title": finding.get("edition_title"),
-                    "edition_version": finding.get("edition_version"),
-                    "root_cause": finding.get("root_cause"),
-                    "scope": "own",
-                    "matched": [],
-                    "score": None,
-                    "why": "recorded on this exact edition",
-                })
-                continue
-            linked = edition_id in _list(finding.get("linked_editions"))
-            matched: list[dict[str, Any]] = []
-            score = 0.0
-            entity = self._shared_entity_match(finding, target_features)
-            if entity:
-                matched.append(entity)
-            source = snapshots_by_edition.get(str(finding.get("edition_id")))
-            if source:
-                source_features = _dict(source.get("features"))
-                rules, anchors = self._feature_rules(str(finding.get("facet") or "other"))
-                feature_matches: list[dict[str, Any]] = []
-                feature_score = 0.0
-                for key, label, weight in rules:
-                    shared = self._matches(key, target_features.get(key), source_features.get(key))
-                    if not shared:
-                        continue
-                    feature_matches.append({"feature": key, "label": label, "value": shared, "weight": weight})
-                    feature_score += weight * (1 + min(2, len(shared) - 1) * 0.25)
-                if feature_matches and feature_score >= min_score and any(item["feature"] in anchors for item in feature_matches):
-                    matched.extend(feature_matches)
-                    score = feature_score
-            if linked:
-                matched.insert(0, {"feature": "linked", "label": "linked affected edition", "value": [edition_id], "weight": 0.0})
-            if not matched:
-                continue
-            rows.append({
+
+        def row(finding: dict[str, Any], **extra: Any) -> dict[str, Any]:
+            return {
                 "id": finding.get("id"),
                 "title": finding.get("title"),
                 "statement": finding.get("statement"),
                 "facet": finding.get("facet"),
+                **self.finding_digest(finding),
                 "kind": finding.get("kind"),
                 "severity": finding.get("severity"),
                 "status": finding.get("status"),
@@ -950,11 +1540,34 @@ class QualityLedger:
                 "edition_title": finding.get("edition_title"),
                 "edition_version": finding.get("edition_version"),
                 "root_cause": finding.get("root_cause"),
-                "scope": "shared",
-                "matched": sorted(matched, key=lambda item: -float(item.get("weight") or 0.0)),
-                "score": round(score, 2) if score else None,
-                "why": self._why(matched),
-            })
+                **extra,
+            }
+
+        for finding in findings:
+            if finding.get("edition_id") == edition_id:
+                rows.append(row(finding, scope="own", matched=[], score=None, why="recorded on this exact edition"))
+                continue
+            linked = edition_id in _list(finding.get("linked_editions"))
+            matched: list[dict[str, Any]] = []
+            score = 0.0
+            facets = list(finding["facets"])  # linked or shared-entity matches keep the full list
+            entity = self._shared_entity_match(finding, target_features)
+            if entity:
+                matched.append(entity)
+            source = snapshots_by_edition.get(str(finding.get("edition_id")))
+            related = self._related_by_facet(finding, target_features, _dict(source.get("features"))) if source else None
+            if related:
+                matched.extend(related["matched"])
+                score = related["score"]
+                if not entity and not linked:
+                    facets = related["facets"]
+            if linked:
+                matched.insert(0, {"feature": "linked", "label": "linked affected edition", "value": [edition_id], "weight": 0.0})
+            if not matched:
+                continue
+            rows.append(row(finding, scope="shared", facets=facets,
+                            matched=sorted(matched, key=lambda item: -float(item.get("weight") or 0.0)),
+                            score=round(score, 2) if score else None, why=self._why(matched)))
         rows.sort(key=lambda item: (
             severity_rank.get(str(item.get("severity")), 9),
             -(float(item.get("score") or 0.0)),
@@ -974,7 +1587,7 @@ class QualityLedger:
         shared = [item for item in matched if item["scope"] == "shared"]
         open_finding_ids = {str(item.get("id")) for item in open_findings}
         flags = [item for item in self.list_flags(edition_id=edition_id)
-                 if item.get("status") not in {"resolved", "dismissed"}
+                 if not self.is_flag_closed(item)
                  and str(item.get("finding_id")) in open_finding_ids]
         warnings: list[str] = []
         audit = _dict(_dict(target.get("evidence")).get("audit"))
@@ -991,7 +1604,7 @@ class QualityLedger:
                 warnings.append(f"Provenance unknown: {unknown}")
         for flag in flags:
             warnings.append(
-                f"Investigation flag from {flag.get('finding_facet')}/{flag.get('finding_severity')} finding "
+                f"Investigation flag from {'+'.join(flag.get('finding_facets') or [])}/{flag.get('finding_severity')} finding "
                 f"\u201c{flag.get('finding_title')}\u201d ({flag.get('finding_id')}): {flag.get('why')}"
             )
         blocked_severities = set(_list(self.check_policy.get("blocked_severities"))) or {"blocker"}
@@ -1068,12 +1681,13 @@ class QualityLedger:
             })
             group["classes"].add(cls)
             group["owners"].add(owner)
-            group["facets"].add(str(finding.get("facet") or "other"))
+            group["facets"].update(finding["facets"])
             group["findings"].append({
                 "id": finding.get("id"),
                 "title": finding.get("title"),
                 "statement": finding.get("statement"),
                 "facet": finding.get("facet"),
+                "facets": finding.get("facets"),
                 "kind": finding.get("kind"),
                 "severity": finding.get("severity"),
                 "status": finding.get("status"),
@@ -1308,7 +1922,7 @@ class QualityLedger:
         fix_check = self.check(str(fix_id))
         root = _dict(finding.get("root_cause"))
         shared = root.get("shared_entity")
-        rules, anchors = self._feature_rules(str(finding.get("facet") or "other"))
+        _rules, anchors = self._feature_rules(finding["facets"])
         relevant = set(anchors)
         if isinstance(shared, str) and ":" in shared:
             prefix = shared.split(":", 1)[0]
@@ -1576,7 +2190,7 @@ class QualityLedger:
                 f"Review verdict: {decision or 'rate_only'}"
                 + (f" ({score:g}/10)" if score is not None else "")
             )
-            facet = self._infer_facet(statement)
+            facets = self._infer_facets(statement) or [FALLBACK_FACET]
             if decision in {"revise", "reject"} or (score is not None and score <= 4):
                 kind, severity = "defect", "high"
             elif decision == "approve":
@@ -1601,13 +2215,12 @@ class QualityLedger:
             }
             payload = {
                 "edition_id": record.get("edition_id"),
-                "facet": facet,
+                "facets": facets,
                 "kind": kind,
                 "severity": severity,
                 "status": "open",
-                "scope": {"type": "edition"},
                 "statement": statement,
-                "rating": rating,
+                "ratings": {OVERALL: rating} if rating is not None else {},
                 "root_cause": {"class": "unknown", "note": "Imported review evidence; root cause not triaged."},
                 "tags": [
                     "imported-verdict",
@@ -1635,6 +2248,23 @@ class QualityLedger:
         }
 
     # ----- resolved agent guidance prompt -----
+    @staticmethod
+    def evidence_line(item: dict[str, Any]) -> str:
+        """One agent-readable line for a check row: facets, triage, ratings, marks and attachments."""
+        facets = "+".join(_list(item.get("facets"))) or str(item.get("facet") or FALLBACK_FACET)
+        line = (f"- [{item.get('scope')}/{facets}/{item.get('severity')}/{item.get('status')}"
+                + (f"/{item['decision']}" if item.get("decision") else "") + f"] {item.get('title')}")
+        if item.get("statement") and item.get("statement") != item.get("title"):
+            line += f": {item.get('statement')}"
+        if item.get("ratings_text"):
+            line += f" | ratings: {item['ratings_text']}"
+        if _list(item.get("mark_descriptions")):
+            line += " | marks: " + "; ".join(_list(item["mark_descriptions"]))
+        if _list(item.get("attachments")):
+            line += " | attachments: " + ", ".join(
+                f"{entry.get('name')} ({entry.get('id')})" for entry in item["attachments"])
+        return line
+
     def resolve_prompt(self, *, posture: str | None = None, template_id: str | None = None,
                        book_type: str | None = None, skills: list[str] | None = None,
                        edition_id: str | None = None, deviations: list[dict[str, Any]] | None = None,
@@ -1738,8 +2368,7 @@ class QualityLedger:
                 lines.append("")
                 lines.append("Current review evidence to resolve (do not ignore or duplicate):")
                 for item in open_items:
-                    lines.append(f"- [{item.get('scope')}/{item.get('facet')}/{item.get('severity')}/{item.get('status')}] "
-                                 f"{item.get('title')}: {item.get('statement')}")
+                    lines.append(self.evidence_line(item))
                 for flag in flags:
                     lines.append(f"- [flag/{flag.get('status')}] {flag.get('finding_title')} — {flag.get('why')}")
         lines.append("")
@@ -1928,7 +2557,7 @@ class QualityLedger:
         skipped: list[dict[str, str]] = []
         snapshot_ids = {str(item.get("edition_id")) for item in self.snapshots()}
 
-        def import_item(source_key: str, edition_id: str, title: str | None, item: dict[str, Any], *, facet: str = "other",
+        def import_item(source_key: str, edition_id: str, title: str | None, item: dict[str, Any], *,
                         interactive: bool = False) -> None:
             if not EDITION_ID.fullmatch(edition_id) or edition_id not in snapshot_ids:
                 skipped.append({"source": source_key, "edition_id": edition_id, "reason": "edition not in snapshot store"})
@@ -1947,19 +2576,17 @@ class QualityLedger:
             best_cover = str(item.get("bestCover") or "").strip()
             if not notes and not decision and rating is None and not best_cover:
                 return
-            if facet == "other" and notes:
-                facet = self._infer_facet(notes)
-            if interactive:
-                facet = "interactive"
+            facets = ["interactive"] if interactive else (self._infer_facets(notes) or [FALLBACK_FACET])
+            ratings = {OVERALL: rating} if rating is not None else {}
             if notes:
                 finding = self.create_finding({
                     "edition_id": edition_id,
-                    "facet": facet,
+                    "facets": facets,
                     "kind": "defect" if decision in {"revise", "reject"} or not decision else "decision",
                     "severity": "high" if decision in {"revise", "reject"} else "medium",
                     "statement": notes,
                     "decision": decision,
-                    "rating": rating,
+                    "ratings": ratings,
                     "title": f"{title or edition_id[:12]} — review note",
                     "tags": ["imported-review", f"source:{source_key}"],
                     "source": {"kind": "book-review-feedback/v1", "export_sha256": export_sha, "item": source_key},
@@ -1968,12 +2595,12 @@ class QualityLedger:
             elif decision or rating is not None:
                 finding = self.create_finding({
                     "edition_id": edition_id,
-                    "facet": facet,
+                    "facets": facets,
                     "kind": "decision",
                     "severity": "medium",
                     "statement": f"Operator decision: {decision or 'no decision'}{f' ({rating}/10)' if rating is not None else ''}",
                     "decision": decision,
-                    "rating": rating,
+                    "ratings": ratings,
                     "title": f"{title or edition_id[:12]} — review decision",
                     "tags": ["imported-review", f"source:{source_key}"],
                     "source": {"kind": "book-review-feedback/v1", "export_sha256": export_sha, "item": source_key},
@@ -1982,10 +2609,10 @@ class QualityLedger:
             if best_cover:
                 finding = self.create_finding({
                     "edition_id": edition_id,
-                    "facet": "cover",
+                    "facets": ["cover"],
                     "kind": "preference",
                     "severity": "note",
-                    "scope": {"type": "cover", "cover": best_cover},
+                    "marks": [{"type": "cover", "cover": best_cover}],
                     "statement": f"Preferred cover direction: {best_cover}",
                     "decision": "keep",
                     "tags": ["imported-review", "best-cover", f"source:{source_key}"],
@@ -1999,10 +2626,10 @@ class QualityLedger:
                         continue
                     finding = self.create_finding({
                         "edition_id": edition_id,
-                        "facet": "cover",
+                        "facets": ["cover"],
                         "kind": "preference",
                         "severity": "note",
-                        "scope": {"type": "cover", "cover": str(cover_key)},
+                        "marks": [{"type": "cover", "cover": str(cover_key)}],
                         "statement": f"Cover direction {cover_key}: {vote}",
                         "tags": ["imported-review", "cover-vote", f"source:{source_key}"],
                         "source": {"kind": "book-review-feedback/v1", "export_sha256": export_sha, "item": f"{source_key}:cover:{cover_key}"},
@@ -2017,7 +2644,7 @@ class QualityLedger:
             if not isinstance(item, dict):
                 continue
             import_item(f"interactive:{interactive_id}", str(item.get("interactive_id") or interactive_id),
-                        item.get("title"), item, facet="interactive", interactive=True)
+                        item.get("title"), item, interactive=True)
         for group_key, item in sorted(_dict(payload.get("catalog_groups")).items()):
             if not isinstance(item, dict):
                 continue
@@ -2074,10 +2701,12 @@ def catalog_quality_summary(store_dir: Path) -> dict[str, Any]:
             finding = _read_json(path)
             if not isinstance(finding, dict) or finding.get("status") in closed:
                 continue
+            finding = normal_finding(finding)
             edition_id = str(finding.get("edition_id") or "")
             result["open_findings"].setdefault(edition_id, []).append({
                 "id": finding.get("id"),
                 "facet": finding.get("facet"),
+                "facets": finding.get("facets"),
                 "severity": finding.get("severity"),
                 "status": finding.get("status"),
                 "title": finding.get("title"),
@@ -2142,6 +2771,16 @@ def main(argv: list[str] | None = None) -> int:
     import_cmd.add_argument("--actor", default="operator-import")
     import_verdicts_cmd = commands.add_parser("import-verdicts", help="import exact operator/critic deliverable verdicts as findings")
     import_verdicts_cmd.add_argument("--actor", default="operator-verdict-import")
+    attach_cmd = commands.add_parser("attach", help="store an attachment for one edition from bytes on stdin")
+    attach_cmd.add_argument("--edition", required=True)
+    attach_cmd.add_argument("--name", required=True)
+    attach_cmd.add_argument("--media-type", default="")
+    attach_cmd.add_argument("--sha256")
+    attach_cmd.add_argument("--actor")
+    attachment_cmd = commands.add_parser("attachment", help="show one attachment's metadata, content path and disposition")
+    attachment_cmd.add_argument("attachment_id")
+    detach_cmd = commands.add_parser("detach", help="delete an attachment no finding refers to")
+    detach_cmd.add_argument("attachment_id")
     args = parser.parse_args(argv)
     ledger = QualityLedger(args.quality_dir, args.store_dir, args.config)
     try:
@@ -2191,11 +2830,23 @@ def main(argv: list[str] | None = None) -> int:
             result = ledger.import_review(preset_json_text(sys.stdin.read()), actor=args.actor)
         elif args.command == "import-verdicts":
             result = ledger.import_verdicts(actor=args.actor)
+        elif args.command == "attach":
+            data = sys.stdin.buffer.read(ledger.max_attachment_bytes + 1)
+            result = ledger.attach(args.edition, data, name=args.name, media_type=args.media_type,
+                                   sha256=args.sha256, actor=args.actor)
+        elif args.command == "attachment":
+            result = ledger.attachment(args.attachment_id)
+        elif args.command == "detach":
+            result = ledger.detach(args.attachment_id)
         else:
             raise QualityError("unknown command")
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(f"quality failed: {error}", file=sys.stderr)
-        return 2
+        if isinstance(error, QualityNotFound):
+            return EXIT_NOT_FOUND
+        if isinstance(error, QualityConflict):
+            return EXIT_CONFLICT
+        return EXIT_INVALID
     print(json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False))
     return 0
 

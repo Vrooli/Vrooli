@@ -49,8 +49,9 @@ Or check the URL directly:
 vrooli scenario port book-studio UI_PORT
 ```
 
-You should see the example UI rendering live `/health` data and a
-worked example feature pane backed by the local SQLite store.
+You should see Book Studio open on Review when anything is waiting and on
+Concepts otherwise, with the section tabs (Concepts, Review, Bookshelf) in the
+sidebar. The health card, which renders live `/health` data, is on Settings.
 
 ## 4 — Talk to the API
 

@@ -109,29 +109,25 @@
       "testId": "notes-measure-error",
       "selector": "[data-testid=\"notes-measure-error\"]"
     },
-    "layout.shell": {
-      "testId": "layout-shell",
-      "selector": "[data-testid=\"layout-shell\"]"
+    "studio.shell": {
+      "testId": "studio-shell",
+      "selector": "[data-testid=\"studio-shell\"]"
     },
-    "layout.navigation": {
-      "testId": "layout-shell-navigation",
-      "selector": "[data-testid=\"layout-shell-navigation\"]"
+    "studio.skip": {
+      "testId": "studio-skip",
+      "selector": "[data-testid=\"studio-skip\"]"
     },
-    "layout.tabs": {
-      "testId": "layout-shell-tabs",
-      "selector": "[data-testid=\"layout-shell-tabs\"]"
+    "studio.sidebar": {
+      "testId": "studio-sidebar",
+      "selector": "[data-testid=\"studio-sidebar\"]"
     },
-    "layout.main": {
-      "testId": "layout-shell-main",
-      "selector": "[data-testid=\"layout-shell-main\"]"
+    "studio.main": {
+      "testId": "studio-main",
+      "selector": "[data-testid=\"studio-main\"]"
     },
-    "layout.brand": {
-      "testId": "layout-shell-brand",
-      "selector": "[data-testid=\"layout-shell-brand\"]"
-    },
-    "layout.skip": {
-      "testId": "layout-shell-skip",
-      "selector": "[data-testid=\"layout-shell-skip\"]"
+    "studio.settingsLink": {
+      "testId": "studio-settings-link",
+      "selector": "[data-testid=\"studio-settings-link\"]"
     },
     "settingsPage.themeSelect": {
       "testId": "page-settings-theme",
@@ -141,33 +137,25 @@
       "testId": "page-settings-locale",
       "selector": "[data-testid=\"page-settings-locale\"]"
     },
-    "pages.dashboard": {
-      "testId": "page-dashboard",
-      "selector": "[data-testid=\"page-dashboard\"]"
+    "settingsPage.motionSelect": {
+      "testId": "page-settings-motion",
+      "selector": "[data-testid=\"page-settings-motion\"]"
     },
-    "pages.dashboardHeader": {
-      "testId": "page-dashboard-header",
-      "selector": "[data-testid=\"page-dashboard-header\"]"
-    },
-    "pages.dashboardPlaceholder": {
-      "testId": "page-dashboard-placeholder",
-      "selector": "[data-testid=\"page-dashboard-placeholder\"]"
-    },
-    "pages.proofs": {
-      "testId": "page-proofs",
-      "selector": "[data-testid=\"page-proofs\"]"
-    },
-    "pages.proofsHeader": {
-      "testId": "page-proofs-header",
-      "selector": "[data-testid=\"page-proofs-header\"]"
+    "pages.concepts": {
+      "testId": "page-concepts",
+      "selector": "[data-testid=\"page-concepts\"]"
     },
     "pages.review": {
       "testId": "page-review",
       "selector": "[data-testid=\"page-review\"]"
     },
-    "pages.reviewHeader": {
-      "testId": "page-review-header",
-      "selector": "[data-testid=\"page-review-header\"]"
+    "pages.bookshelf": {
+      "testId": "page-bookshelf",
+      "selector": "[data-testid=\"page-bookshelf\"]"
+    },
+    "pages.revisions": {
+      "testId": "page-revisions",
+      "selector": "[data-testid=\"page-revisions\"]"
     },
     "pages.notes": {
       "testId": "page-notes",
@@ -177,137 +165,221 @@
       "testId": "page-settings",
       "selector": "[data-testid=\"page-settings\"]"
     },
-    "quality.surface": {
-      "testId": "quality-review-surface",
-      "selector": "[data-testid=\"quality-review-surface\"]"
+    "concepts.list": {
+      "testId": "concepts-list",
+      "selector": "[data-testid=\"concepts-list\"]"
     },
-    "quality.sidebar": {
-      "testId": "quality-review-sidebar",
-      "selector": "[data-testid=\"quality-review-sidebar\"]"
+    "concepts.row": {
+      "testId": "concepts-row",
+      "selector": "[data-testid=\"concepts-row\"]"
     },
-    "quality.list": {
-      "testId": "quality-review-list",
-      "selector": "[data-testid=\"quality-review-list\"]"
+    "concepts.wall": {
+      "testId": "concepts-wall",
+      "selector": "[data-testid=\"concepts-wall\"]"
     },
-    "quality.card": {
-      "testId": "quality-review-card",
-      "selector": "[data-testid=\"quality-review-card\"]"
+    "concepts.detail": {
+      "testId": "concepts-detail",
+      "selector": "[data-testid=\"concepts-detail\"]"
     },
-    "quality.detail": {
-      "testId": "quality-review-detail",
-      "selector": "[data-testid=\"quality-review-detail\"]"
+    "concepts.versions": {
+      "testId": "concepts-versions",
+      "selector": "[data-testid=\"concepts-versions\"]"
     },
-    "quality.snapshot": {
-      "testId": "quality-review-snapshot",
-      "selector": "[data-testid=\"quality-review-snapshot\"]"
+    "concepts.covers": {
+      "testId": "concepts-covers",
+      "selector": "[data-testid=\"concepts-covers\"]"
     },
-    "quality.check": {
-      "testId": "quality-review-check",
-      "selector": "[data-testid=\"quality-review-check\"]"
+    "concepts.cover": {
+      "testId": "concepts-cover",
+      "selector": "[data-testid=\"concepts-cover\"]"
     },
-    "quality.causes": {
-      "testId": "quality-review-causes",
-      "selector": "[data-testid=\"quality-review-causes\"]"
+    "concepts.coverPrefer": {
+      "testId": "concepts-cover-prefer",
+      "selector": "[data-testid=\"concepts-cover-prefer\"]"
     },
-    "quality.causeCard": {
-      "testId": "quality-review-cause-card",
-      "selector": "[data-testid=\"quality-review-cause-card\"]"
+    "concepts.reader": {
+      "testId": "concepts-reader",
+      "selector": "[data-testid=\"concepts-reader\"]"
     },
-    "quality.verification": {
-      "testId": "quality-review-verification",
-      "selector": "[data-testid=\"quality-review-verification\"]"
+    "concepts.coverMark": {
+      "testId": "concepts-cover-mark",
+      "selector": "[data-testid=\"concepts-cover-mark\"]"
     },
-    "quality.forms": {
-      "testId": "quality-review-forms",
-      "selector": "[data-testid=\"quality-review-forms\"]"
+    "concepts.completeButton": {
+      "testId": "concepts-complete-button",
+      "selector": "[data-testid=\"concepts-complete-button\"]"
     },
-    "quality.supplyChain": {
-      "testId": "quality-review-supply-chain",
-      "selector": "[data-testid=\"quality-review-supply-chain\"]"
+    "concepts.completeConfirm": {
+      "testId": "concepts-complete-confirm",
+      "selector": "[data-testid=\"concepts-complete-confirm\"]"
     },
-    "quality.unknowns": {
-      "testId": "quality-review-unknowns",
-      "selector": "[data-testid=\"quality-review-unknowns\"]"
+    "feedback.section": {
+      "testId": "feedback-section",
+      "selector": "[data-testid=\"feedback-section\"]"
     },
-    "quality.evidence": {
-      "testId": "quality-review-evidence",
-      "selector": "[data-testid=\"quality-review-evidence\"]"
+    "feedback.sheet": {
+      "testId": "feedback-sheet",
+      "selector": "[data-testid=\"feedback-sheet\"]"
     },
-    "quality.reader": {
-      "testId": "quality-review-reader",
-      "selector": "[data-testid=\"quality-review-reader\"]"
+    "feedback.tabs": {
+      "testId": "feedback-tabs",
+      "selector": "[data-testid=\"feedback-tabs\"]"
     },
-    "quality.covers": {
-      "testId": "quality-review-covers",
-      "selector": "[data-testid=\"quality-review-covers\"]"
+    "feedback.dock": {
+      "testId": "feedback-dock",
+      "selector": "[data-testid=\"feedback-dock\"]"
     },
-    "quality.flagsQueue": {
-      "testId": "quality-review-flags-queue",
-      "selector": "[data-testid=\"quality-review-flags-queue\"]"
+    "feedback.dockMark": {
+      "testId": "feedback-dock-mark",
+      "selector": "[data-testid=\"feedback-dock-mark\"]"
     },
-    "quality.findings": {
-      "testId": "quality-review-findings",
-      "selector": "[data-testid=\"quality-review-findings\"]"
+    "feedback.dockOpen": {
+      "testId": "feedback-dock-open",
+      "selector": "[data-testid=\"feedback-dock-open\"]"
     },
-    "quality.findingCard": {
-      "testId": "quality-review-finding-card",
-      "selector": "[data-testid=\"quality-review-finding-card\"]"
+    "feedback.facets": {
+      "testId": "feedback-facets",
+      "selector": "[data-testid=\"feedback-facets\"]"
     },
-    "quality.findingForm": {
-      "testId": "quality-review-finding-form",
-      "selector": "[data-testid=\"quality-review-finding-form\"]"
+    "feedback.composer": {
+      "testId": "feedback-composer",
+      "selector": "[data-testid=\"feedback-composer\"]"
     },
-    "quality.propagation": {
-      "testId": "quality-review-propagation",
-      "selector": "[data-testid=\"quality-review-propagation\"]"
+    "feedback.text": {
+      "testId": "feedback-text",
+      "selector": "[data-testid=\"feedback-text\"]"
     },
-    "quality.trust": {
-      "testId": "quality-review-trust",
-      "selector": "[data-testid=\"quality-review-trust\"]"
+    "feedback.tray": {
+      "testId": "feedback-tray",
+      "selector": "[data-testid=\"feedback-tray\"]"
     },
-    "proofs.surface": {
-      "testId": "proofs-surface",
-      "selector": "[data-testid=\"proofs-surface\"]"
+    "feedback.trayMark": {
+      "testId": "feedback-tray-mark",
+      "selector": "[data-testid=\"feedback-tray-mark\"]"
     },
-    "proofs.list": {
-      "testId": "proofs-list",
-      "selector": "[data-testid=\"proofs-list\"]"
+    "feedback.composerMark": {
+      "testId": "feedback-composer-mark",
+      "selector": "[data-testid=\"feedback-composer-mark\"]"
     },
-    "proofs.card": {
-      "testId": "proofs-card",
-      "selector": "[data-testid=\"proofs-card\"]"
+    "feedback.filePicker": {
+      "testId": "feedback-file-picker",
+      "selector": "[data-testid=\"feedback-file-picker\"]"
     },
-    "proofs.detail": {
-      "testId": "proofs-detail",
-      "selector": "[data-testid=\"proofs-detail\"]"
+    "feedback.verdict": {
+      "testId": "feedback-verdict",
+      "selector": "[data-testid=\"feedback-verdict\"]"
     },
-    "proofs.audit": {
-      "testId": "proofs-audit",
-      "selector": "[data-testid=\"proofs-audit\"]"
+    "feedback.ratingsToggle": {
+      "testId": "feedback-ratings-toggle",
+      "selector": "[data-testid=\"feedback-ratings-toggle\"]"
     },
-    "proofs.gates": {
-      "testId": "proofs-gates",
-      "selector": "[data-testid=\"proofs-gates\"]"
+    "feedback.ratingsPanel": {
+      "testId": "feedback-ratings-panel",
+      "selector": "[data-testid=\"feedback-ratings-panel\"]"
     },
-    "proofs.covers": {
-      "testId": "proofs-covers",
-      "selector": "[data-testid=\"proofs-covers\"]"
+    "feedback.send": {
+      "testId": "feedback-send",
+      "selector": "[data-testid=\"feedback-send\"]"
     },
-    "proofs.coverCard": {
-      "testId": "proofs-cover-card",
-      "selector": "[data-testid=\"proofs-cover-card\"]"
+    "feedback.status": {
+      "testId": "feedback-status",
+      "selector": "[data-testid=\"feedback-status\"]"
     },
-    "proofs.interior": {
-      "testId": "proofs-interior",
-      "selector": "[data-testid=\"proofs-interior\"]"
+    "feedback.markToggle": {
+      "testId": "feedback-mark-toggle",
+      "selector": "[data-testid=\"feedback-mark-toggle\"]"
     },
-    "proofs.scenes": {
-      "testId": "proofs-scenes",
-      "selector": "[data-testid=\"proofs-scenes\"]"
+    "feedback.attachLeaf": {
+      "testId": "feedback-attach-leaf",
+      "selector": "[data-testid=\"feedback-attach-leaf\"]"
     },
-    "proofs.sceneCard": {
-      "testId": "proofs-scene-card",
-      "selector": "[data-testid=\"proofs-scene-card\"]"
+    "feedback.thread": {
+      "testId": "feedback-thread",
+      "selector": "[data-testid=\"feedback-thread\"]"
+    },
+    "feedback.finding": {
+      "testId": "feedback-finding",
+      "selector": "[data-testid=\"feedback-finding\"]"
+    },
+    "feedback.flag": {
+      "testId": "feedback-flag",
+      "selector": "[data-testid=\"feedback-flag\"]"
+    },
+    "feedback.flags": {
+      "testId": "feedback-flags",
+      "selector": "[data-testid=\"feedback-flags\"]"
+    },
+    "feedback.related": {
+      "testId": "feedback-related",
+      "selector": "[data-testid=\"feedback-related\"]"
+    },
+    "production.record": {
+      "testId": "production-record",
+      "selector": "[data-testid=\"production-record\"]"
+    },
+    "production.check": {
+      "testId": "production-check",
+      "selector": "[data-testid=\"production-check\"]"
+    },
+    "ledger.surface": {
+      "testId": "ledger-surface",
+      "selector": "[data-testid=\"ledger-surface\"]"
+    },
+    "ledger.flags": {
+      "testId": "ledger-flags",
+      "selector": "[data-testid=\"ledger-flags\"]"
+    },
+    "ledger.causes": {
+      "testId": "ledger-causes",
+      "selector": "[data-testid=\"ledger-causes\"]"
+    },
+    "ledger.cause": {
+      "testId": "ledger-cause",
+      "selector": "[data-testid=\"ledger-cause\"]"
+    },
+    "ledger.trust": {
+      "testId": "ledger-trust",
+      "selector": "[data-testid=\"ledger-trust\"]"
+    },
+    "shelf.surface": {
+      "testId": "shelf-surface",
+      "selector": "[data-testid=\"shelf-surface\"]"
+    },
+    "shelf.index": {
+      "testId": "shelf-index",
+      "selector": "[data-testid=\"shelf-index\"]"
+    },
+    "shelf.shelf": {
+      "testId": "shelf-shelf",
+      "selector": "[data-testid=\"shelf-shelf\"]"
+    },
+    "shelf.group": {
+      "testId": "shelf-group",
+      "selector": "[data-testid=\"shelf-group\"]"
+    },
+    "shelf.book": {
+      "testId": "shelf-book",
+      "selector": "[data-testid=\"shelf-book\"]"
+    },
+    "book.detail": {
+      "testId": "book-detail",
+      "selector": "[data-testid=\"book-detail\"]"
+    },
+    "book.listings": {
+      "testId": "book-listings",
+      "selector": "[data-testid=\"book-listings\"]"
+    },
+    "book.analytics": {
+      "testId": "book-analytics",
+      "selector": "[data-testid=\"book-analytics\"]"
+    },
+    "book.events": {
+      "testId": "book-events",
+      "selector": "[data-testid=\"book-events\"]"
+    },
+    "book.reopen": {
+      "testId": "book-reopen",
+      "selector": "[data-testid=\"book-reopen\"]"
     },
     "errorBoundary.root": {
       "testId": "error-boundary-root",
@@ -319,45 +391,97 @@
     }
   },
   "dynamicSelectors": {
-    "layout.navLink": {
-      "description": "Primary navigation link by canonical nav key; the phone tab derives `-tab` from the same id",
-      "selectorPattern": "[data-testid=\"layout-nav-${key}\"]",
-      "testIdPattern": "layout-nav-${key}",
+    "studio.sectionTab": {
+      "description": "Sidebar section tab by section id",
+      "selectorPattern": "[data-testid=\"studio-section-${section}\"]",
+      "testIdPattern": "studio-section-${section}",
       "params": [
         {
-          "name": "key",
+          "name": "section",
           "type": "enum",
           "values": [
-            "dashboard",
-            "proofs",
+            "concepts",
             "review",
-            "notes",
+            "bookshelf"
+          ]
+        }
+      ]
+    },
+    "studio.phoneTab": {
+      "description": "Phone tab-bar item by destination",
+      "selectorPattern": "[data-testid=\"studio-phone-${section}\"]",
+      "testIdPattern": "studio-phone-${section}",
+      "params": [
+        {
+          "name": "section",
+          "type": "enum",
+          "values": [
+            "concepts",
+            "review",
+            "bookshelf",
             "settings"
           ]
         }
       ]
     },
-    "layout.navTab": {
-      "description": "Phone tab-bar item by canonical nav key",
-      "selectorPattern": "[data-testid=\"layout-nav-${key}-tab\"]",
-      "testIdPattern": "layout-nav-${key}-tab",
+    "feedback.tab": {
+      "description": "Review panel tab by id",
+      "selectorPattern": "[data-testid=\"feedback-tab-${tab}\"]",
+      "testIdPattern": "feedback-tab-${tab}",
       "params": [
         {
-          "name": "key",
-          "type": "enum",
-          "values": [
-            "dashboard",
-            "proofs",
-            "review",
-            "notes",
-            "settings"
-          ]
+          "name": "tab",
+          "type": "string"
+        }
+      ]
+    },
+    "feedback.ratingSlider": {
+      "description": "Rating slider by aspect id (overall or a facet id from config/quality.json)",
+      "selectorPattern": "[data-testid=\"feedback-rating-${aspect}\"]",
+      "testIdPattern": "feedback-rating-${aspect}",
+      "params": [
+        {
+          "name": "aspect",
+          "type": "string"
+        }
+      ]
+    },
+    "feedback.ratingReference": {
+      "description": "What an aspect scored on the earlier version, shown under its rating slider",
+      "selectorPattern": "[data-testid=\"feedback-rating-reference-${aspect}\"]",
+      "testIdPattern": "feedback-rating-reference-${aspect}",
+      "params": [
+        {
+          "name": "aspect",
+          "type": "string"
+        }
+      ]
+    },
+    "shelf.grouping": {
+      "description": "Bookshelf arrangement choice by grouping id from config/portfolio.json",
+      "selectorPattern": "[data-testid=\"shelf-grouping-${id}\"]",
+      "testIdPattern": "shelf-grouping-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    },
+    "book.lifecycle": {
+      "description": "Book lifecycle choice by lifecycle id from config/portfolio.json",
+      "selectorPattern": "[data-testid=\"book-lifecycle-${id}\"]",
+      "testIdPattern": "book-lifecycle-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
         }
       ]
     }
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "b59c9936b32366ad576ac2f7b9f9690194df4834f034ef71efa4836e71883eda",
-    "ui/src/consts/selectors.ts": "d24364dbc435006fb8bdfdba2c5408207c5a6141d105cf090500f5ecaa64d84d"
+    "ui/src/consts/selectors.ts": "ccf860cbfbad3521349b32a6d4bf7990033b942ac29cd79445844ccfb336fefc"
   }
 }

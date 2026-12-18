@@ -51,6 +51,16 @@ export async function decodeApiError(res: Response): Promise<ApiError> {
   return new ApiError(envelope, res.status);
 }
 
+/**
+ * The one place the REST base is resolved. Every feature builds URLs for the
+ * Book Studio `/api` routes through this.
+ */
+const BOOK_STUDIO_API_BASE = resolveApiBase({ appendSuffix: true, apiSuffix: "/api" });
+
+export function restUrl(path: string): string {
+  return buildApiUrl(path, { baseUrl: BOOK_STUDIO_API_BASE });
+}
+
 export async function uploadFile(path: string, formData: FormData): Promise<Response> {
   return fetch(buildApiUrl(path, { baseUrl: REST_API_BASE }), {
     method: "POST",

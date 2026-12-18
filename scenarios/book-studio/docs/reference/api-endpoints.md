@@ -196,6 +196,8 @@ Serve a contained proof preview or cover artifact from `<proofs>/<proof>/assets/
 
 All quality routes are open on the local scenario API (no scenario authentication, matching Video Studio); write routes record the local actor as `local`.
 
+A finding is one feedback message: text, verdict, per-aspect ratings, marks on covers, spreads or pages, and attachments, each optional as long as one carries content. The message contract (fields, aliases, derived facets and triage defaults, marks, attachments, review state) is [feedback-api.md](feedback-api.md). Failed writes return the worker's reason after the status text, for example `422 Could not create finding: marks[0].region must stay inside the image`.
+
 - `GET /api/quality/config` — data-driven quality vocabulary and guidance posture definitions.
 - `GET /api/quality/snapshots` — production snapshot summaries.
 - `GET /api/quality/snapshots/{edition}` — exact `book-studio.production-snapshot.v1` record.
@@ -203,17 +205,37 @@ All quality routes are open on the local scenario API (no scenario authenticatio
 - `GET /api/quality/causes` — open findings grouped by shared root cause/owner with affected editions.
 - `GET /api/quality/compare/{from}/{to}` — structured diff of two exact production snapshots.
 - `GET /api/quality/verify/{finding}` — review evidence for a finding's recorded fix edition.
-- `GET /api/quality/findings?edition=&facet=&status=&severity=&kind=` — structured findings.
-- `POST /api/quality/findings` — create a finding (JSON body; operation `book-studio.quality.finding.create` on the edition).
+- `GET /api/quality/findings?edition=&facet=&status=&severity=&kind=` — structured findings in the normal form (`facets`, `ratings`, `marks`, `attachments` plus the older `facet`, `rating`, `scope`); `facet=` matches any of a finding's facets.
+- `POST /api/quality/findings` — send a feedback message (JSON body up to 128 KiB; operation `book-studio.quality.finding.create` on the edition). See [feedback-api.md](feedback-api.md).
 - `GET /api/quality/findings/{finding}` — one finding with history.
-- `PATCH /api/quality/findings/{finding}` — update status/decision/rating/root cause/linked affected editions (operation `book-studio.quality.finding.update` on the finding).
+- `PATCH /api/quality/findings/{finding}` — update any message or triage field except `edition_id`; `ratings`, `marks`, `attachments` and `facets` replace the whole field (operation `book-studio.quality.finding.update` on the finding). 404 when the finding does not exist.
+- `POST /api/quality/attachments?edition={edition}` — upload one `multipart/form-data` `file` part (25 MB limit, 413 above it) for a later message on that edition; returns 201 with `{id, edition_id, name, media_type, size, sha256, created_at}`. The media type is sniffed from the bytes and the name is reduced to a safe base name (operation `book-studio.quality.attachment.create`).
+- `GET /api/quality/attachments/{attachment}` — the bytes, with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox; default-src 'none'`. Images, PDF, plain text, audio and video are `inline`; everything else, and always HTML, SVG and XML, is a download. Supports range requests.
+- `DELETE /api/quality/attachments/{attachment}` — 204 when no finding refers to it, 409 when one does (operation `book-studio.quality.attachment.delete`).
 - `GET /api/quality/findings/{finding}/propagation` — related editions sharing production features, with matched reasons.
-- `GET /api/quality/flags?status=&edition=&finding=` — automatic investigation flags on related editions created from blocker/high findings.
+- `GET /api/quality/flags?status=&edition=&finding=` — automatic investigation flags on related editions created from blocker/high findings or revise/reject verdicts; each facet is judged on its own rules and anchors, and a flag records the facets that qualified for that book in `finding_facets`.
 - `PATCH /api/quality/flags/{flag}` — update a flag status/note/resolution note (operation `book-studio.quality.flag.update`).
 - `GET /api/quality/prompt?posture=&template=&book_type=&edition=&skills=&deviations=&ambition=` — resolved agent guidance prompt for a posture and context, including current review evidence.
 - `GET /api/quality/trust` — evidence/open-finding trust summary across production dimensions.
-- `POST /api/quality/sync` — rebuild production snapshots and import exact verdicts from the retained edition store (operation `book-studio.quality.sync`).
+- `POST /api/quality/sync` — rebuild production snapshots, import exact verdicts from the retained edition store and remove attachments no finding has referred to for `attachments.orphan_retention_days` (operation `book-studio.quality.sync`).
 - `POST /api/quality/import-verdicts` — import exact operator/critic deliverable verdicts into findings idempotently (operation `book-studio.quality.import_verdicts`).
+
+## Concepts and books endpoints
+
+The full contract (shapes, grouping, cover and review rules) is
+[concepts-and-books-api.md](concepts-and-books-api.md). Routes are open on the
+local scenario API; writes record the local actor as `local` and log
+`book-studio.portfolio.<command>`. Errors return plain text: 400 invalid body,
+404 unknown key or item, 415 non-JSON body, 422 rejected by
+`config/portfolio.json` or a lifecycle rule.
+
+- `GET /api/portfolio/config` — lifecycle states, channels, analytics source kinds, event kinds, shelf groupings.
+- `GET /api/concepts` · `GET /api/concepts/{key}` — concept summaries with counts; one concept with versions and its book.
+- `PUT /api/concepts/{key}/preferred-cover` — choose or clear the preferred cover.
+- `POST /api/concepts/{key}/complete` · `POST /api/concepts/{key}/reopen` — complete at an exact edition (counts as operator approval for release readiness) or withdraw it.
+- `GET /api/books` · `GET /api/books/{key}` · `PATCH /api/books/{key}` — shelf, book detail, lifecycle/category/note.
+- `POST|DELETE /api/books/{key}/listings[/{id}]` · `POST|DELETE /api/books/{key}/analytics-sources[/{id}]` — listings and analytics sources.
+- `POST /api/books/{key}/events` — append an operator-entered event to the release ledger.
 
 ## Adding a new endpoint
 

@@ -1,8 +1,8 @@
 ---
-id: vrooli-default
-version: 0.2.0
-name: Vrooli Operational Console
-description: Dense, responsive, customizable operational UI for generated Vrooli scenarios.
+id: book-studio-proof-desk
+version: 1.0.0
+name: Book Studio Proof Desk
+description: A neutral proofing desk where book covers supply the colour; ink, an editor's blue pencil and one stamp red; Literata for titles and Archivo for the interface.
 components:
   button-primary:
     tokenSource: design-tokens.css
@@ -30,17 +30,18 @@ constraints:
   defaultMode: "light"
   supportedModes: ["light", "dark", "system"]
   responsiveBaseline: "mobile-first"
-  dominantPalette: "neutral-operational-with-blue-cyan-and-semantic-status"
+  dominantPalette: "neutral-viewing-booth-ink-blue-pencil-stamp-red"
 ---
 
-# Vrooli Operational Console Design
+# Book Studio Proof Desk Design
 
 `DESIGN.md` is the source of truth for scenario UI decisions. Stack-specific adapters may translate these tokens into CSS, Tailwind, egui, native mobile themes, or future targets, but adapters must not redefine the design language.
 
-> ORIENTATION-TODO: scenario-design-adaptation — Replace this marker with a
-> short note explaining why this design language fits the generated scenario's
-> users, density, workflow, and accessibility needs. Keep the token contract
-> intact unless the scenario intentionally adopts another design kit.
+Book Studio is where one operator judges books that agents made, usually on a
+phone: which cover, what is wrong, is it finished. The interface is a proofing
+desk. Its surfaces are neutral, like a printer's viewing booth, so nothing on
+screen tints how a cover or a spread looks. The few marks it adds come from
+print production and each has one meaning (see "Proof Desk expression").
 
 ## How To Read This Document
 
@@ -53,35 +54,94 @@ Concrete rule of thumb: this design tells you *how* a control should look, behav
 
 ## Intent
 
-Vrooli Operational Console is the default design language for scenario applications. It is built for operators, agents, reviewers, maintainers, and builders who need to understand system state quickly and act repeatedly without friction.
+Book Studio has three places and one object. Concepts lists every book in
+proof. Review lists the ones waiting for the operator. Bookshelf holds the
+concepts that were marked complete. Concepts and Review open the same concept
+view, because browsing a book and reviewing it are the same act; feedback is
+available on every version, always.
 
-The interface should feel calm, technical, dense, legible, and durable. It should borrow the strongest patterns from Swarm Manager and Git Control Tower: dark operational chrome, precise status color, compact information surfaces, resizable desktop panels, mobile-first navigation adaptations, and strong support for long-running workflows. It should not feel like a marketing site, decorative dashboard, consumer social app, or generic purple-gradient AI product.
+The interface should feel like a well-lit desk with the proofs laid out:
+quiet, exact, unhurried. Covers and spreads are the only pictures and the only
+strong colour. It must not feel like an operations console, a marketing page
+or a generic dashboard, and it must not decorate itself with book clip-art.
 
 ## Layout
 
-Use full-width application surfaces. Prefer navigation, toolbars, tables, forms, split panes, file/code viewers, graph canvases, command bars, and compact panels over oversized hero sections or decorative cards.
+Desktop is two panes. The sidebar holds the brand, three section tabs
+(Concepts, Review, Bookshelf) and the active section's own list. The working
+surface beside it shows one concept, one book, the shelf, or every cover laid
+out when nothing is chosen.
 
-Desktop layouts should maximize screen space. Sidebars and inspector panels sit beside the main content and reduce the main content width when opened. Resizable sidebars and split panes are preferred for work surfaces where users compare lists, details, diffs, logs, previews, or execution output. Preserve enough adjacent content width that opening a panel never makes the workspace unusable.
+A phone shows one pane at a time. A section opens on its list; choosing an
+item opens it full screen with a way back. The bookshelf opens on the shelf
+itself, because the shelf is its list. The section tabs become a bottom tab
+bar. Nothing is removed on a phone; it is put in sequence.
 
-Mobile layouts are not shrunken desktop layouts. Sidebars become full-width drawers or route-level panels. Main route navigation may become bottom navigation when it replaces desktop sidebar or header navigation. Complex dialogs become full-screen panels or bottom sheets, especially when they contain forms, review steps, filters, file actions, or multi-step decisions. Mobile primary actions should live near the bottom edge, respect safe-area insets, and support optional left-handed or right-handed placement when the action is frequent.
+The concept view is a review workspace: the book on one side, the
+conversation about it on the other. The book side keeps a fixed order: cover
+directions, then the whole book in a reader. The review panel has two tabs.
+**Feedback** is the thread for this exact version with the text box pinned
+under it. **Inputs** is what went into the version: guidance, styles, fonts,
+models, checks and inherited feedback. On a wide screen the panel sits beside
+the book and only the thread scrolls. Below 70rem the panel becomes a sheet
+raised from a bar docked under the book, so the page stays visible while a
+spot is being marked.
 
-Use cards only for repeated records, focused tools, modals, and intentionally framed objects. Do not wrap whole page sections in floating cards. Keep page-level structure unframed unless the content is a true object or tool.
+Feedback is a text box. A verdict, ratings for any aspects, marks on a cover
+or a page, and files ride on the same message, and any one of them is enough
+to send. What is attached shows above the box as small pictures and chips.
+Never turn the composer back into a form: triage fields (severity, cause,
+related books) live on the sent message, behind "More".
+
+Marking happens on the page itself. Mark mode turns the reader's page into a
+drawing surface: a drag is a box, a press is a pin. A mark carries a picture
+of the marked spot, and that picture is the way back to the page from the
+thread. Saved marks are drawn only when asked for; the page is never left
+covered in old marks.
+
+Page-level structure is unframed. Use a raised surface only for the thing
+being written into (the feedback composer, a small form) and for a message in
+the thread, and hairline rules or a one-pixel grid for groups of facts. Never
+put a card inside a card.
 
 ## Color
 
-Default presentation is light mode with a neutral work surface and optional dark shell chrome. Dark mode is first-class and should preserve the deep slate operational feel of existing Vrooli tools. System mode should follow the platform preference.
+Light mode is the viewing booth: a neutral warm-grey ground (`#ECEBE7`), paper
+surfaces a step lighter, near-black ink. Dark mode is the same desk with the
+lights down: a warm black ground with covers still shown on paper.
 
-Use neutral slate surfaces as the dominant base. Use blue for primary commands and selected navigation, cyan for technical emphasis, green for success or completed work, amber for warnings or pending attention, and red for destructive, failed, or blocked states. Do not rely on color alone for status; pair it with labels, icons, position, or shape.
+Three colours carry meaning and nothing else uses them:
 
-Avoid one-note palettes dominated by a single hue family. Avoid decorative gradient blobs, bokeh, and atmospheric backgrounds. Gradients may be used sparingly for product-specific hero metrics or specialized visualizations, but not as the default application background.
+- **Ink** (`--color-foreground`): structure, selection, anything already decided.
+- **Blue pencil** (`--color-primary`, `--studio-pencil`): the operator's own
+  words and what is waiting for them: feedback, the composer's target, the
+  "awaiting review" state, links.
+- **Stamp red** (`--color-accent`, `--studio-stamp`): the operator's decisions
+  and what needs action: the preferred-cover seal, the completion stamp,
+  feedback that is open.
+
+Success, warning and danger keep their usual roles for system outcomes and are
+always paired with a word. Do not add gradients, glows, tinted panels or a
+second accent. A cover's own palette may appear only as small swatches beside
+that cover.
 
 ## Typography
 
-Use Inter or the platform sans stack for application UI. Use a monospace stack for code, diffs, hashes, paths, identifiers, logs, tabular metrics, and command output.
+Two bundled families, both under the SIL Open Font License and both already in
+the project's font registry:
 
-Base body text is 16px for mobile input safety and accessibility. Dense desktop panels may use 14px body text when the interaction benefits from scanning, but controls must remain legible and targets must remain usable. Support user font-size scaling. Letter spacing is zero by default except for rare compact labels where local implementation has a clear reason.
+- **Literata** (`--font-book`) for book titles, the page title, feedback text
+  and large numbers. It is a typeface drawn for reading books on screens, and
+  it is used here because the subject is books, not as a general editorial
+  flourish. Use its optical-size axis at display sizes.
+- **Archivo** (`--font-sans`) for everything else: labels, controls, lists.
+  Small uppercase labels use its narrower width (88%).
 
-Reserve hero-scale type for true landing or product-identity screens. Scenario applications should usually use compact page titles, section headers, labels, and status text sized to their container.
+Mechanical facts about an exact edition (version, short hash, date, page
+count) are set as a **slug line**: small monospace capitals separated by
+slashes, the way a printer's slug identifies a sheet. Body text is 15px, and
+16px or more wherever the operator reads or writes sentences. Letter spacing
+is zero except on the small uppercase labels and the slug.
 
 ## Components
 
@@ -194,3 +254,46 @@ Respect reduced-motion preferences. Animations should clarify spatial change, su
 - Introduce a new product theme without updating the scenario's root `DESIGN.md`.
 - Leave users without visible feedback after they submit, save, generate, refresh, or delete something.
 - Use silent failure, blank panels, disabled controls without explanation, or toasts as the only record of a blocking error.
+
+## Proof Desk expression
+
+These devices are the product's signature. Each one does a job; none is
+decoration, and none may be used for anything else.
+
+| Device | Where | What it means |
+|---|---|---|
+| Crop marks | Eight hairlines just outside the corners of a cover | This is the preferred cover. It replaces a coloured selection ring. |
+| Seal | A registration-style stamp on a cover or a book | The operator decided: preferred (star) or complete (check). |
+| Slug line | Above a title, in feedback entries, on the ledger | The exact edition or record these facts belong to. |
+| Scorecard | One patch per aspect with something to say, at the top of the thread | The newest rating for the aspect (the operator's outranks an AI's; an AI's carries the robot mark), and whether it has open feedback or a flag from another book. |
+| Earlier score | A notch on a rating slider and a line under it ("v0.3 was 4") | What the nearest earlier version of the same kind of book scored on that aspect. An unset slider rests there and still sends nothing until it is moved. |
+| Mark | A blue box or pin on a page, and its picture above the text box or in a message | The exact spot a piece of feedback points at. |
+| Blue rule | A two-pixel blue edge on feedback and notices | The operator wrote this, or it is waiting for them. |
+| Cover as object | Hard edge, small corner radius on the fore-edge only, grounded shadow | A cover or spread is a printed thing under even light, never a rounded thumbnail. |
+
+Review state is one dot and a word. Do not turn every status into a pill.
+
+### Motion
+
+Motion comes from authored Rive scenes where it shows a physical event, and
+from the token durations everywhere else.
+
+- **Stage scenes** (class `stage`): the bookshelf. Books are drawn as objects
+  on boards; when the arrangement changes each book lifts, travels on an arc,
+  grows slightly mid-air with a wider shadow and settles without bouncing.
+- **Micro scenes** (class `micro`): the seal's press.
+
+Every scene has a complete non-Rive equivalent drawn from the same layout
+data, used for reduced motion, forced colours, a failed load, and for micro
+scenes whenever the export still carries the Rive splash screen (see
+`ui/motion/README.md`). The DOM always owns text, links, focus and semantics;
+a scene never decides anything.
+
+Interface transitions stay under 300 ms on an ease-out, never scale from
+zero, and do not run on hover for touch input. Nothing loops at rest.
+
+### Stop using
+
+Blue selection rings on covers, rounded-corner cover thumbnails, a badge per
+status, cards wrapping page sections, a coloured header band, decorative book
+or quill icons, gradients behind covers, and any second accent colour.

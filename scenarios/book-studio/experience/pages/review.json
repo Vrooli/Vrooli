@@ -6,34 +6,35 @@
     "id": "review",
     "title": "Review",
     "routes": [
-      "/review"
+      "/review",
+      "/review/:key",
+      "/review/ledger"
     ],
-    "purpose": "Review the portfolio by book concept: see the featured proof cover and newest review-ready edition per title, choose any earlier/alternative edition from the version rail (legacy and publisher copies collapsed), read the whole book and visual proof in Read & art, inspect exact configuration/guidance in Production, record facet-tagged feedback with propagation and fix verification in Review, and manage investigation flags/shared causes/trust in a separate Quality ledger.",
+    "purpose": "Work through the concepts waiting for the operator, most urgent first, in the same concept view; see across all books which feedback already flagged related books.",
     "prd_refs": [
-      "OT-P0-001",
-      "OT-P0-002"
+      "OT-P0-001"
     ]
   },
   "states": [
     {
       "id": "default",
-      "description": "A searchable, scope-filtered (All book concepts / Awaiting review / Needs attention) sidebar lists review-ready book concepts with featured cover thumbnails and rating/flag badges, followed by a collapsed Legacy concepts section; selecting a concept selects its featured proof edition and shows a version rail (other/legacy/publisher copies collapsed behind a toggle), detail tabs Read & art (whole-book reader, cover directions, contact sheet/spreads), Production (snapshot, supply-chain panel with set/random/default/unrecorded form sources, evidence, resolved guidance prompt), and Review (quality check, edition flags, findings form/list, propagation, fix verification); the Quality ledger top tab presents the investigation flags queue, shared causes/owners and evidence-backed trust summary."
-    },
-    {
-      "id": "loading",
-      "description": "The quality ledger, snapshot detail or proof preview is loading."
+      "description": "The sidebar lists concepts awaiting review or with open feedback, ordered by priority, each with the reason it is in the queue."
     },
     {
       "id": "empty",
-      "description": "No retained editions have production snapshots yet."
+      "description": "Nothing is waiting; the queue says so."
     },
     {
-      "id": "forbidden",
-      "description": "The local Book Studio API is unavailable or denied the request."
+      "id": "success",
+      "description": "Feedback was sent; the composer reports how many related books were flagged and the message lists them under More."
     },
     {
-      "id": "error",
-      "description": "The selected snapshot or quality ledger could not be loaded."
+      "id": "loading",
+      "description": "The list or the selected item is loading; skeletons hold the layout."
+    },
+    {
+      "id": "request-error",
+      "description": "A request failed; the pane says what could not load and offers Try again."
     }
   ]
 }

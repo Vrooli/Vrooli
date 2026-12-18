@@ -40,8 +40,8 @@
     "content_sha": "5d48d0ac341f7d4433589b3012737004803ef6ca0c4854ca7b890053019a02ff",
     "design": {
       "adapter": "react-vite-tailwind",
-      "id": "vrooli-default",
-      "version": "0.2.0"
+      "id": "book-studio-proof-desk",
+      "version": "1.0.0"
     },
     "generated_at": "2026-12-01T06:13:56Z",
     "manifest_sha": "667fbb127ceb4af1571c132d83d42fda67096b913828aab3f4cd8f8786cd54b7",
@@ -167,7 +167,7 @@
     ]
   },
   "storage": {
-    "rationale": "Book Studio owns immutable retained book editions, derived proof-library presentation cache assets, the durable production-snapshot and review quality ledger, and its local renderer toolchain under storage classes resolved by api-core/storage.",
+    "rationale": "Book Studio owns immutable retained book editions, derived proof-library presentation cache assets, the durable production-snapshot and review quality ledger, the operator portfolio of concepts and completed books, and its local renderer toolchain under storage classes resolved by api-core/storage.",
     "entries": {
       "editions": {
         "rung": "owned",
@@ -204,6 +204,18 @@
           "rationale": "Production snapshots and structured review findings are small JSON records owned by Book Studio; a generous cap leaves room for years of review history."
         },
         "rationale": "Durable Book Studio quality ledger: immutable production snapshots per retained edition, structured review findings with facets/root causes, offline review imports and propagation evidence."
+      },
+      "portfolio": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "portfolio",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "256MiB",
+          "rationale": "One small JSON record per concept and per completed book (preferred cover, completion approvals, lifecycle, listings, analytics sources, history); the cap leaves room for a large catalogue and years of history."
+        },
+        "rationale": "Durable operator portfolio decisions above the edition store: preferred covers, exact-edition completion approvals that release readiness counts, book lifecycle, publishing listings and analytics sources. Operator-entered, not derivable; never auto-pruned."
       },
       "renderer_config": {
         "rung": "owned",

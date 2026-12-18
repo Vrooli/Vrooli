@@ -4,7 +4,7 @@ import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
  *
  * `App` is a tiny composition of `<Providers>` + `<AppRouter>`. Per-route
  * behaviour lives in `app/routes.test.tsx`, shell wiring in
- * `layout/AppShell.test.tsx`, theme persistence in
+ * `layout/StudioFrame.test.tsx`, theme persistence in
  * `theme/ThemeProvider.test.tsx`. This file uses `TestAppRouter` directly
  * because `<App>` mounts `createBrowserRouter`, which doesn't play with the
  * memory-router wrapper inside `renderWithProviders`.
@@ -16,6 +16,7 @@ import { renderWithProviders } from "./test-utils";
 import { Providers } from "./app/providers";
 import { TestAppRouter } from "./app/routes";
 import { selectors } from "./consts/selectors";
+import { makeConcept, stubStudioApi } from "./test-utils/studioFixtures";
 
 vi.mock("./features/review/ReviewWorkspace", () => ({ ReviewWorkspace: () => null }));
 
@@ -24,14 +25,16 @@ describe("App composition", () => {
     cleanup();
   });
 
-  it("renders the shell title (smoke: providers + routes wire up)", () => {
+  it("renders the shell title (smoke: providers + routes wire up)", async () => {
+    stubStudioApi({ concepts: [makeConcept("fixture-book")] });
     renderWithProviders(
       <Providers>
         <TestAppRouter initialEntries={["/"]} />
       </Providers>,
       { withoutRouter: true },
     );
-    expect(screen.getByTestId(selectors.app.title)).toBeInTheDocument();
+    expect(await screen.findByTestId(selectors.app.title)).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 });
 
@@ -45,6 +48,7 @@ it("changes the theme when the focused setting receives gamepad Select", async (
       buttons: [{ pressed: true, touched: true, value: 1 }],
     } as Gamepad],
   });
+  stubStudioApi({ concepts: [] });
   const view = renderWithProviders(
     <Providers><TestAppRouter initialEntries={["/settings"]} /></Providers>,
     { withoutRouter: true },
@@ -62,5 +66,6 @@ it("changes the theme when the focused setting receives gamepad Select", async (
   } finally {
     view.unmount();
     controller.dispose();
+    vi.unstubAllGlobals();
   }
 });

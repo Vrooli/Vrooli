@@ -51,7 +51,7 @@ func qualityReviewHandler(t *testing.T) (http.Handler, *[]string, *[]string) {
 		t.Fatalf("unexpected quality worker args %q", args)
 		return nil, nil
 	}
-	handler := reviewHandlerWithQuality(worker, rendererConfig{}, &qualitySupport{worker: worker})
+	handler := reviewHandlerWithQuality(worker, rendererConfig{}, &qualitySupport{worker: worker}, nil)
 	return handler, &calls, &inputs
 }
 

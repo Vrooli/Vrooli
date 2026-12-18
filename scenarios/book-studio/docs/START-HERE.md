@@ -36,10 +36,15 @@ durable infrastructure below. In particular:
   a concrete reason, and the exact scenario-relative `ui/src/` files that own
   the exception. Pre-1.0 availability alone does not justify forced adoption.
   The check reports the reason and limits the exception to those files.
-- The home page is a placeholder that the "Design decision" orientation gate
-  (step id `design-language`) fails until you replace it. It is marked `PLACEHOLDER:home-surface` in
-  `ui/src/pages/DashboardPage.tsx`. The health card beside it is real and is
-  the example of a scenario-owned feature built from library parts.
+  Book Studio uses its own frame (`ui/src/layout/StudioShell.tsx`,
+  `StudioFrame.tsx`) instead of `AppShell`; see
+  [`UI-ARCHITECTURE.md`](concepts/UI-ARCHITECTURE.md).
+- The scaffold's home page is a placeholder that the "Design decision"
+  orientation gate (step id `design-language`) fails until you replace it. It
+  is marked `PLACEHOLDER:home-surface` in `ui/src/pages/DashboardPage.tsx`.
+  Book Studio has replaced it: that file no longer exists and `/` redirects
+  to Review or Concepts. The health card is real and now sits in Settings; it
+  is the example of a scenario-owned feature built from library parts.
 - Durable seams you should keep: i18n wiring (`SUPPORTED_LOCALES`,
   `useTranslation`, Settings-owned locale switching), accessibility
   primitives (`role`, `aria-*`, `data-testid` selectors), the
@@ -305,7 +310,8 @@ surface and the page templates is `docs/guides/choosing-ui.md`.
       cannot carry the product, record the scoped `shell-ejection` above.
 - [ ] **Configure.** For a navigated console, set the three shell constants in
       `ui/src/layout/AppShell.tsx` (`density`, `mobileNav`, `mainMode`) and
-      the destinations in `ui/src/layout/navItems.tsx`. Replace the mark in
+      the destinations in `ui/src/layout/navItems.tsx` (Book Studio: the
+      section list in `ui/src/layout/sections.tsx`). Replace the mark in
       `ui/src/layout/BrandMark.tsx` when branding exists.
 - [ ] **Adopt.** Before writing any shared UI, ask the library what it has
       for your route list and link it:

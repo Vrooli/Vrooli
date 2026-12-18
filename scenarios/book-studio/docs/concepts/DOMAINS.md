@@ -27,6 +27,7 @@ belong in [`DATA.md`](DATA.md).
 | Domain | Responsibility | Purpose | Owns Data | Primary Archetype | Secondary Traits | Glossary | Source Paths |
 |---|---|---|---|---|---|---|---|
 | health | Report runtime readiness and dependency reachability. | Expose API/database readiness and show the UI can read live backend state. | No product data. | reporting | query | HealthHandler | `api/handlers/health/`, `ui/src/features/health/`, `packages/proto/schemas/book-studio/v1/shared/health.proto` |
+| portfolio | Group editions into concepts, complete concepts as books and track each book's lifecycle, listings, analytics sources and events. | Give the operator one place to review concepts and run each finished book's publishing. | `portfolio` store (`concepts/`, `books/`); events in the release ledger. | workflow | projection, record | Concept, Book, Lifecycle, Listing | `api/src/book_studio/portfolio.py`, `api/portfolio.go`, `cli/domains/concepts/`, `cli/domains/books/`, `config/portfolio.json`, `docs/reference/concepts-and-books-api.md` |
 | _(your domain)_ | What product capability it owns. | Why the capability exists for users or operators. | Its tables, if any. | service | — | DomainVocabulary | `api/internal/<domain>/` |
 
 <!-- EXAMPLE-DOMAIN:notes START -->

@@ -77,6 +77,8 @@ type proofSupport struct {
 
 type qualitySupport struct {
 	worker reviewWorker
+	// dir is the quality ledger root; attachment content is served only from dir/attachments.
+	dir string
 }
 
 var proofAssetPath = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*)*$`)
@@ -134,11 +136,13 @@ func (renderer rendererConfig) ready() bool {
 }
 
 func reviewHandler(worker reviewWorker, renderer rendererConfig, proofSupports ...proofSupport) http.Handler {
-	return reviewHandlerWithQuality(worker, renderer, nil, proofSupports...)
+	return reviewHandlerWithQuality(worker, renderer, nil, nil, proofSupports...)
 }
 
-func reviewHandlerWithQuality(worker reviewWorker, renderer rendererConfig, quality *qualitySupport, proofSupports ...proofSupport) http.Handler {
+func reviewHandlerWithQuality(worker reviewWorker, renderer rendererConfig, quality *qualitySupport, portfolio *portfolioSupport, proofSupports ...proofSupport) http.Handler {
 	mux := http.NewServeMux()
+	registerPortfolioRoutes(mux, portfolio)
+	registerQualityAttachmentRoutes(mux, quality)
 	var proofs *proofSupport
 	if len(proofSupports) > 0 {
 		proofs = &proofSupports[0]
@@ -291,7 +295,7 @@ func reviewHandlerWithQuality(worker reviewWorker, renderer rendererConfig, qual
 		log.Printf("book-studio.quality.finding.create source=%q actor=%q edition=%s success=%t",
 			localActor, localActor, probe.EditionID, err == nil && json.Valid(data))
 		if err != nil || !json.Valid(data) {
-			http.Error(w, "Could not create finding", http.StatusUnprocessableEntity)
+			writeQualityFailure(w, err, http.StatusUnprocessableEntity, "Could not create finding")
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
@@ -332,7 +336,7 @@ func reviewHandlerWithQuality(worker reviewWorker, renderer rendererConfig, qual
 		log.Printf("book-studio.quality.finding.update source=%q actor=%q finding=%s success=%t",
 			localActor, localActor, id, err == nil && json.Valid(data))
 		if err != nil || !json.Valid(data) {
-			http.Error(w, "Could not update finding", http.StatusUnprocessableEntity)
+			writeQualityFailure(w, err, http.StatusUnprocessableEntity, "Could not update finding")
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
@@ -392,7 +396,7 @@ func reviewHandlerWithQuality(worker reviewWorker, renderer rendererConfig, qual
 		log.Printf("book-studio.quality.flag.update source=%q actor=%q flag=%s success=%t",
 			localActor, localActor, id, err == nil && json.Valid(data))
 		if err != nil || !json.Valid(data) {
-			http.Error(w, "Could not update flag", http.StatusUnprocessableEntity)
+			writeQualityFailure(w, err, http.StatusUnprocessableEntity, "Could not update flag")
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
@@ -868,6 +872,7 @@ func main() {
 	store := filepath.Join(paths.DataDir, "editions")
 	proofsDir := filepath.Join(paths.CacheDir, "proofs")
 	qualityDir := filepath.Join(paths.DataDir, "quality")
+	portfolioDir := filepath.Join(paths.DataDir, "portfolio")
 	renderer := rendererFromEnv()
 	if renderer == (rendererConfig{}) {
 		raw, err := os.ReadFile(filepath.Join(paths.DataDir, "renderer.json"))
@@ -883,7 +888,8 @@ func main() {
 	log.Printf("Book Studio revision renderer available=%t", renderer.ready())
 	if err := server.Run(server.Config{Handler: reviewHandlerWithQuality(
 		pythonReviewWorker(store, renderer), renderer,
-		&qualitySupport{worker: pythonQualityWorker(qualityDir, store, renderer)},
+		&qualitySupport{worker: pythonQualityWorker(qualityDir, store, renderer), dir: qualityDir},
+		&portfolioSupport{worker: pythonPortfolioWorker(portfolioDir, store, qualityDir, proofsDir, renderer)},
 		proofSupport{worker: pythonProofWorker(proofsDir, renderer), dir: proofsDir},
 	)}); err != nil {
 		log.Fatal(err)
@@ -900,7 +906,7 @@ func pythonQualityWorker(qualityDir, store string, renderer rendererConfig) revi
 			executable = renderer.Python
 			base = []string{"-m", "book_studio.quality", "--quality-dir", qualityDir, "--store-dir", store}
 		}
-		if len(args) > 0 && args[0] == "sync" {
+		if len(args) > 0 && (args[0] == "sync" || args[0] == "attach") {
 			timeout = 2 * time.Minute
 		}
 		ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -908,7 +914,11 @@ func pythonQualityWorker(qualityDir, store string, renderer rendererConfig) revi
 		command := exec.CommandContext(ctx, executable, append(base, args...)...)
 		command.Stdin = input
 		command.Env = append(os.Environ(), "PYTHONPATH=src")
-		return command.Output()
+		data, err := command.Output()
+		if err != nil {
+			return data, qualityWorkerFailure(err)
+		}
+		return data, nil
 	}
 }
 

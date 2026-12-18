@@ -36,8 +36,14 @@ that down. The gate checks that the question was asked.
 
 ## 2. Configure
 
-The shell is `AppShell` from the component library. `ui/src/layout/AppShell.tsx`
-sets three constants and plugs in the router; it draws nothing.
+The template's shell is `AppShell` from the component library, configured by
+`ui/src/layout/AppShell.tsx`, which sets three constants and plugs in the
+router; it draws nothing. Book Studio does not use it: its sidebar holds the
+active section's own list and its phone shows list and detail as separate
+screens, which `AppShell` has no slot for. It composes library `Tabs` and
+`BottomNav` in `ui/src/layout/StudioShell.tsx` and `StudioFrame.tsx` instead
+(see [`component-library-gaps.md`](../reference/component-library-gaps.md)).
+The settings below describe the library shell.
 
 | Setting | Options | Choose |
 |---|---|---|
@@ -45,9 +51,9 @@ sets three constants and plugs in the router; it draws nothing.
 | `mobileNav` | `tabs` · `drawer` | `tabs` for three to five destinations. `drawer` when there are more, or when the phone needs the same nav labels as the desktop. |
 | `mainMode` | `scroll` · `fill` | `scroll` pads and scrolls every page for you. `fill` hands the page the whole pane so it can pin its own header and composer and scroll only its transcript. |
 
-Destinations live in `ui/src/layout/navItems.tsx`: key, path, label key,
-icon. The shell renders the same list as the desktop column and the phone tab
-bar, so the two cannot drift. The mark in `ui/src/layout/BrandMark.tsx` is
+Destinations live in `ui/src/layout/navItems.tsx` in the template; in Book
+Studio the list is `ui/src/layout/sections.tsx`. Either way, one list renders
+both the desktop navigation and the phone tab bar, so the two cannot drift. The mark in `ui/src/layout/BrandMark.tsx` is
 yours to replace.
 
 The shell also gives you, without asking: a skip link, one primary navigation

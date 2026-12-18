@@ -4,10 +4,12 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+import re
 
 import pytest
 
-from book_studio.quality import QualityError, QualityLedger
+from book_studio.quality import QualityConflict, QualityError, QualityLedger, QualityNotFound
+from book_studio.quality import main as quality_main
 from book_studio.snapshot import build_snapshot, load_quality_config
 
 
@@ -755,12 +757,17 @@ def test_sync_imports_exact_verdicts_idempotently_without_double_rating(tmp_path
     assert len(ledger.findings()) == 2
 
 
-def test_facet_inference_prefers_earliest_keyword(tmp_path):
+def test_facet_inference_returns_every_facet_in_order_of_first_appearance(tmp_path):
     store, first, _second, _third = _fixture(tmp_path)
     ledger = QualityLedger(tmp_path / "quality", store)
-    assert ledger._infer_facet("Illustrations lead the page, and the cover follows later.") == "illustration"
-    assert ledger._infer_facet("The cover title is too small and the interior spreads are sparse.") == "cover"
-    assert ledger._infer_facet("The answer key is missing from the interactive lesson.") == "interactive"
+    assert ledger._infer_facets("Illustrations lead the page, and the cover follows later.") == [
+        "illustration", "interior", "cover",
+    ]
+    assert ledger._infer_facets("The cover title is too small and the interior spreads are sparse.") == [
+        "cover", "interior",
+    ]
+    assert ledger._infer_facets("The answer key is missing from the interactive lesson.") == ["interactive"]
+    assert ledger._infer_facets("Lovely.") == []
 
 
 def test_engine_proof_configs_declare_explicit_guidance():
@@ -791,3 +798,359 @@ def test_quality_config_declares_data_driven_vocabulary():
     assert any(rule["facet"] == "cover" for rule in config["facet_inference"])
     assert config["trust_policy"]["min_verified_editions"] >= 2
     assert config["guidance_defaults"]["skills_by_template"]["default"]
+
+
+# ----- feedback messages (docs/reference/feedback-api.md) -----
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+SPREAD_MARK = {
+    "type": "spread", "spread": 2, "page": 7,
+    "region": {"x": 0.12, "y": 0.20, "width": 0.30, "height": 0.18},
+    "asset": "spreads/spread-02.png", "note": "the duck",
+}
+
+
+def _synced(tmp_path):
+    store, first, second, third = _fixture(tmp_path)
+    ledger = QualityLedger(tmp_path / "quality", store)
+    ledger.sync()
+    return ledger, first, second, third
+
+
+def _send(ledger, edition_id, **fields):
+    return ledger.create_finding({"edition_id": edition_id, **fields}, actor="local")
+
+
+def test_message_with_only_a_verdict_takes_triage_from_the_verdict(tmp_path):
+    ledger, first, _second, _third = _synced(tmp_path)
+    keep = _send(ledger, first, decision="keep")
+    assert (keep["kind"], keep["severity"], keep["status"]) == ("decision", "note", "accepted")
+    assert (keep["statement"], keep["title"], keep["facets"], keep["facet"]) == ("", "Keep", ["other"], "other")
+    assert (keep["ratings"], keep["rating"], keep["marks"], keep["scope"], keep["attachments"]) == (
+        {}, None, [], {"type": "edition"}, [])
+    discuss = _send(ledger, first, decision="discuss")
+    assert (discuss["kind"], discuss["severity"], discuss["status"]) == ("decision", "medium", "open")
+    revise = _send(ledger, first, decision="revise", severity="high")
+    assert (revise["kind"], revise["severity"], revise["status"]) == ("defect", "high", "open")
+    with pytest.raises(QualityError, match="statement, verdict, rating, mark or attachment"):
+        _send(ledger, first, statement="   ")
+
+
+def test_message_with_only_ratings_files_under_rated_facets(tmp_path):
+    ledger, first, _second, _third = _synced(tmp_path)
+    finding = _send(ledger, first, ratings={"prose": 5, "overall": 6, "cover": 8})
+    assert finding["facets"] == ["cover", "prose"]  # config order, not payload order
+    assert finding["ratings"] == {"overall": 6, "cover": 8, "prose": 5}
+    assert finding["rating"] == 6
+    assert finding["title"] == "Overall 6/10, Cover 8/10, Prose 5/10"
+    with pytest.raises(QualityError, match="unknown aspect"):
+        _send(ledger, first, ratings={"vibes": 4})
+    with pytest.raises(QualityError, match="ratings.cover"):
+        _send(ledger, first, ratings={"cover": 11})
+
+
+def test_message_with_only_a_mark_derives_facet_scope_and_mark_id(tmp_path):
+    ledger, first, _second, _third = _synced(tmp_path)
+    finding = _send(ledger, first, marks=[{"type": "cover", "cover": "v1", "point": {"x": 0.5, "y": 0.25}}])
+    mark = finding["marks"][0]
+    assert re.fullmatch(r"[0-9a-f]{8}", mark["id"])
+    assert finding["facets"] == ["cover"]
+    assert finding["scope"] == {"type": "cover", "cover": "v1"}
+    assert finding["title"] == "cover v1"
+    stored = ledger.get_finding(finding["id"])
+    assert stored["marks"] == finding["marks"]
+
+
+def test_facet_derivation_order_marks_then_ratings_then_text(tmp_path):
+    ledger, first, _second, _third = _synced(tmp_path)
+    assert _send(ledger, first, statement="The page gutter is tight.",
+                 marks=[{"type": "cover", "cover": "v1"}],
+                 ratings={"typography": 4, "illustration": 5})["facets"] == ["cover", "illustration", "typography"]
+    # Spread marks imply no facet; ratings come next, and text is only used when both are silent.
+    assert _send(ledger, first, statement="Cover font", marks=[SPREAD_MARK],
+                 ratings={"prose": 4})["facets"] == ["prose"]
+    assert _send(ledger, first, statement="The spine is crooked and the illustration bleeds.")["facets"] == [
+        "cover", "illustration", "print",
+    ]
+    explicit = _send(ledger, first, statement="Cover is fine", facets=["metadata", "cover"])
+    assert (explicit["facets"], explicit["facet"]) == (["metadata", "cover"], "metadata")
+
+
+def test_legacy_aliases_and_conflicts(tmp_path):
+    ledger, first, _second, _third = _synced(tmp_path)
+    finding = _send(ledger, first, facet="interior", rating=3, statement="Spread is crowded.",
+                    scope={"type": "spread", "spread": 3})
+    assert (finding["facets"], finding["ratings"]) == (["interior"], {"overall": 3})
+    assert finding["marks"][0]["spread"] == 3 and finding["scope"] == {"type": "spread", "spread": 3}
+    with pytest.raises(QualityError, match="facets\\[0\\]"):
+        _send(ledger, first, facet="cover", facets=["prose"], statement="x")
+    with pytest.raises(QualityError, match="ratings.overall"):
+        _send(ledger, first, rating=3, ratings={"overall": 4})
+    with pytest.raises(QualityError, match="not both"):
+        _send(ledger, first, scope={"type": "page", "page": 2}, marks=[{"type": "page", "page": 3}])
+
+
+@pytest.mark.parametrize("mark, message", [
+    ({"type": "margin"}, "type must be one of"),
+    ({"type": "cover"}, "cover is required"),
+    ({"type": "spread", "page": 2}, "spread is required"),
+    ({"type": "page", "page": 0}, "page must be a positive integer"),
+    ({"type": "page", "page": 99}, "exceeds the edition page count"),
+    ({"type": "asset", "asset": "../secrets.png"}, "relative path"),
+    ({"type": "asset", "asset": "/etc/passwd"}, "relative path"),
+    ({"type": "cover", "cover": "v1", "region": {"x": 0.1, "y": 0.1, "width": 0.2, "height": 0.2},
+      "point": {"x": 0.1, "y": 0.1}}, "not both"),
+    ({"type": "cover", "cover": "v1", "region": {"x": 0.9, "y": 0.1, "width": 0.2, "height": 0.2}}, "inside the image"),
+    ({"type": "cover", "cover": "v1", "region": {"x": 0.1, "y": 0.1, "width": 0, "height": 0.2}}, "positive width"),
+    ({"type": "cover", "cover": "v1", "point": {"x": 1.5, "y": 0.1}}, "point.x must be a number from 0 to 1"),
+    ({"type": "cover", "cover": "v1", "id": "XYZ"}, "8 hexadecimal"),
+    ({"type": "cover", "cover": "v1", "crop_attachment_id": "0" * 32}, "attachment not found"),
+    ({"type": "cover", "cover": "v1", "colour": "red"}, "unknown field"),
+])
+def test_mark_validation_rejects_malformed_marks(tmp_path, mark, message):
+    ledger, first, _second, _third = _synced(tmp_path)
+    with pytest.raises(QualityError, match=message):
+        _send(ledger, first, marks=[mark])
+
+
+def test_mark_limits_and_duplicate_ids(tmp_path):
+    ledger, first, _second, _third = _synced(tmp_path)
+    with pytest.raises(QualityError, match="at most 24 marks"):
+        _send(ledger, first, marks=[{"type": "page", "page": 1}] * 25)
+    with pytest.raises(QualityError, match="used twice"):
+        _send(ledger, first, marks=[{"type": "page", "page": 1, "id": "aaaaaaaa"},
+                                    {"type": "page", "page": 2, "id": "aaaaaaaa"}])
+
+
+def test_multi_facet_propagation_skips_facets_cleared_by_a_high_rating(tmp_path):
+    ledger, first, second, third = _synced(tmp_path)
+    # Cover concerns flag the edition sharing the cover style; illustration concerns flag every
+    # edition sharing the illustration style. A facet rated >= auto_flag.clear_rating brings no rules.
+    cover_only = _send(ledger, first, decision="revise", statement="Fix it.",
+                       facets=["cover", "illustration"], ratings={"illustration": 9})
+    assert cover_only["auto_flagged_edition_ids"] == [second]
+    flag = ledger.list_flags(finding_id=cover_only["id"])[0]
+    assert (flag["finding_facets"], flag["finding_facet"]) == (["cover"], "cover")
+    illustration_only = _send(ledger, first, decision="revise", statement="Fix it.",
+                              facets=["cover", "illustration"], ratings={"cover": 7})
+    assert illustration_only["auto_flagged_edition_ids"] == sorted([second, third])
+    # Each facet is judged on its own rules and anchor; a flag records the facets that qualified.
+    both = _send(ledger, first, decision="revise", statement="Fix it.", facets=["cover", "illustration"])
+    assert both["auto_flagged_edition_ids"] == sorted([second, third])
+    flags = {flag["edition_id"]: flag for flag in ledger.list_flags(finding_id=both["id"])}
+    assert flags[second]["finding_facets"] == ["cover", "illustration"]
+    assert (flags[third]["finding_facets"], flags[third]["finding_facet"]) == (["illustration"], "illustration")
+    propagation = ledger.propagation(both["id"])
+    assert propagation["concern_facets"] == ["cover", "illustration"]
+    candidates = {row["edition_id"]: row for row in propagation["candidates"]}
+    assert candidates[second]["facets"] == ["cover", "illustration"]
+    assert candidates[third]["facets"] == ["illustration"]
+    assert {"cover_styles", "illustration_styles"} <= {item["feature"] for item in candidates[second]["matched"]}
+    assert "cover_styles" not in {item["feature"] for item in candidates[third]["matched"]}
+    shared = {row["id"]: row for row in ledger.check(third)["shared_findings"]}
+    assert set(shared) == {illustration_only["id"], both["id"]}
+    assert all(row["facets"] == ["illustration"] for row in shared.values())
+    # Linked editions keep the finding's full facet list.
+    ledger.update_finding(cover_only["id"], {"linked_editions": [third]})
+    linked = next(flag for flag in ledger.list_flags(finding_id=cover_only["id"]) if flag["edition_id"] == third)
+    assert linked["finding_facets"] == ["cover", "illustration"]
+    assert next(row for row in ledger.check(third)["shared_findings"] if row["id"] == cover_only["id"])["facets"] == [
+        "cover", "illustration"]
+
+
+def test_one_facets_anchor_never_vouches_for_another_facets_features(tmp_path):
+    ledger, first, second, _third = _synced(tmp_path)
+    # Facet A has a heavy feature but no anchor present; facet B has the anchor but too little weight.
+    # A union of their rules would relate the books; per-facet evaluation must not.
+    ledger.propagation_config = {**ledger.propagation_config, "min_score": 2.5, "groups": [
+        {"id": "a", "facets": ["cover"], "anchors": ["routes"], "include_common": False,
+         "rules": [{"feature": "cover_styles", "label": "shared cover style", "weight": 4.0}]},
+        {"id": "b", "facets": ["typography"], "anchors": ["fonts"], "include_common": False,
+         "rules": [{"feature": "fonts", "label": "shared fonts", "weight": 0.5}]},
+        {"id": "other", "facets": ["other"], "anchors": [], "rules": []},
+    ]}
+    finding = _send(ledger, first, decision="revise", statement="Fix.", facets=["cover", "typography"])
+    assert "auto_flagged_edition_ids" not in finding
+    assert ledger.propagation(finding["id"])["candidates"] == []
+    assert ledger.check(second)["shared_findings"] == []
+
+
+def test_verdict_descriptions_match_the_flag_and_triage_policy():
+    config = load_quality_config()
+    flagging = set(config["auto_flag"]["flag_decisions"])
+    closed = set(config["trust_policy"]["closed_statuses"])
+    for decision in config["decisions"]:
+        assert decision["description"], decision["id"]
+        assert ("flagged" in decision["description"]) == (decision["id"] in flagging), decision["id"]
+        assert ("settled." in decision["description"].split(". ", 1)[-1] and decision["defaults"]["status"] in closed) or (
+            decision["defaults"]["status"] not in closed), decision["id"]
+
+
+def test_patching_ratings_reapplies_auto_flags_and_rederives_untouched_fields(tmp_path):
+    ledger, first, second, third = _synced(tmp_path)
+    cleared = _send(ledger, first, decision="revise", ratings={"cover": 9, "illustration": 9})
+    assert cleared["facets"] == ["cover", "illustration"]
+    assert ledger.list_flags(finding_id=cleared["id"]) == []
+    assert cleared["title"] == "Revise · Cover 9/10, Illustrations 9/10"
+    lowered = ledger.update_finding(cleared["id"], {"ratings": {"cover": 9, "illustration": 3}})
+    assert sorted(flag["edition_id"] for flag in ledger.list_flags(finding_id=cleared["id"])) == sorted([second, third])
+    assert lowered["title"] == "Revise · Cover 9/10, Illustrations 3/10"
+    assert "ratings" in lowered["history"][-1]["changed"]
+    # `rating` patches only the overall rating.
+    overall = ledger.update_finding(cleared["id"], {"rating": 5})
+    assert overall["ratings"] == {"overall": 5, "cover": 9, "illustration": 3}
+    # A verdict change moves triage fields the writer never set; explicit values stay.
+    kept = ledger.update_finding(cleared["id"], {"decision": "keep", "title": "Settled"})
+    assert (kept["kind"], kept["severity"], kept["status"], kept["title"]) == ("decision", "note", "accepted", "Settled")
+    assert all(flag["status"] == "resolved" for flag in ledger.list_flags(finding_id=cleared["id"]))
+    triaged = _send(ledger, first, decision="discuss", severity="high", statement="Hmm.")
+    patched = ledger.update_finding(triaged["id"], {"decision": "keep"})
+    assert (patched["severity"], patched["status"]) == ("high", "accepted")
+    with pytest.raises(QualityError, match="statement, verdict"):
+        ledger.update_finding(kept["id"], {"decision": None, "ratings": None})
+
+
+def test_legacy_finding_reads_back_in_the_normal_form(tmp_path):
+    ledger, first, _second, _third = _synced(tmp_path)
+    legacy_id = "1" * 32
+    _write(tmp_path / "quality" / "findings" / f"{legacy_id}.json", {
+        "schema_version": "book-studio.quality-finding.v1", "id": legacy_id, "edition_id": first,
+        "created_at": "2026-12-01T00:00:00Z", "updated_at": "2026-12-01T00:00:00Z", "actor": "operator-sync",
+        "facet": "illustration", "rating": 3, "scope": {"type": "cover", "cover": "v1"}, "decision": "revise",
+        "kind": "defect", "severity": "high", "status": "open", "title": "Muddy art",
+        "statement": "Muddy art.", "history": [],
+    })
+    ledger._findings_cache = None
+    finding = ledger.get_finding(legacy_id)
+    assert (finding["facets"], finding["facet"]) == (["illustration"], "illustration")
+    assert (finding["ratings"], finding["rating"]) == ({"overall": 3}, 3)
+    assert finding["marks"] == [{"id": finding["marks"][0]["id"], "type": "cover", "cover": "v1"}]
+    assert finding["marks"][0]["id"] == ledger.get_finding(legacy_id)["marks"][0]["id"]  # stable across reads
+    assert (finding["scope"], finding["attachments"]) == ({"type": "cover", "cover": "v1"}, [])
+    assert ledger.findings(facet="illustration")[0]["id"] == legacy_id
+    patched = ledger.update_finding(legacy_id, {"status": "investigating"})
+    stored = json.loads((tmp_path / "quality" / "findings" / f"{legacy_id}.json").read_text())
+    assert stored["facets"] == ["illustration"] and stored["ratings"] == {"overall": 3}
+    assert (patched["title"], patched["status"]) == ("Muddy art", "investigating")
+
+
+def test_imported_verdicts_are_written_in_the_new_form(tmp_path):
+    store, first, _second, _third = _fixture(tmp_path)
+    deliverable = store / ".deliverables" / "book-one" / "v0.1.0"
+    _write(deliverable / "manifest.json", {"deliverable_id": "book-one", "version": "v0.1.0",
+                                           "path": f"{first}/interior.pdf"})
+    _write(deliverable / "verdicts" / "revise.json", {
+        "deliverable_id": "book-one", "decision": "revise", "score": 4, "at": "2026-12-16T00:00:00Z",
+        "note": "The cover and illustrations feel generic.",
+    })
+    ledger = QualityLedger(tmp_path / "quality", store)
+    ledger.sync()
+    stored = json.loads(next((tmp_path / "quality" / "findings").glob("*.json")).read_text())
+    assert stored["facets"] == ["cover", "illustration"]
+    assert stored["ratings"] == {"overall": 4} and stored["rating"] == 4
+    assert stored["marks"] == [] and stored["attachments"] == []
+
+
+def test_every_finding_says_whether_the_operator_or_an_ai_assessed_it(tmp_path):
+    store, first, _second, _third = _fixture(tmp_path)
+    for name, judge in (("mine", None), ("critic", "critic:cover-critic-v2")):
+        deliverable = store / ".deliverables" / f"book-{name}" / "v0.1.0"
+        _write(deliverable / "manifest.json", {"deliverable_id": f"book-{name}", "version": "v0.1.0",
+                                               "path": f"{first}/interior.pdf"})
+        _write(deliverable / "verdicts" / "revise.json", {
+            "deliverable_id": f"book-{name}", "decision": "revise", "score": 4, "at": "2026-12-16T00:00:00Z",
+            "note": f"The cover feels generic ({name}).", **({"judge": judge} if judge else {}),
+        })
+    ledger = QualityLedger(tmp_path / "quality", store)
+    ledger.sync()
+    imported = {item["source"]["deliverable_id"]: item["assessor"] for item in ledger.findings()}
+    assert imported == {"book-mine": "operator", "book-critic": "ai"}
+    assert _send(ledger, first, statement="Too dark.")["assessor"] == "operator"
+    agent = ledger.create_finding({"edition_id": first, "statement": "Type is small.", "ratings": {"typography": 5}},
+                                  actor="cover-critic")
+    assert agent["assessor"] == "ai" and ledger.get_finding(agent["id"])["assessor"] == "ai"
+    stored = json.loads((tmp_path / "quality" / "findings" / f"{agent['id']}.json").read_text())
+    assert "assessor" not in stored
+
+
+def test_attachments_are_sniffed_named_safely_referenced_and_pruned(tmp_path):
+    ledger, first, second, _third = _synced(tmp_path)
+    image = ledger.attach(first, PNG, name="..\\../shots/cro\x07p‮.png", media_type="text/html")
+    assert re.fullmatch(r"[0-9a-f]{32}", image["id"])
+    assert (image["name"], image["media_type"], image["size"]) == ("crop.png", "image/png", len(PNG))
+    meta = ledger.attachment(image["id"])
+    assert meta["disposition"] == "inline"
+    assert Path(meta["path"]).read_bytes() == PNG
+    assert Path(meta["path"]).parent == (tmp_path / "quality" / "attachments" / image["id"]).resolve()
+    html = ledger.attach(first, b"<!DOCTYPE html><script>alert(1)</script>", name="page.png", media_type="image/png")
+    svg = ledger.attach(first, b"<?xml version='1.0'?><svg xmlns='http://www.w3.org/2000/svg'/>", name="a.svg")
+    notes = ledger.attach(first, "# Notes\nPlain words.".encode(), name="notes.md", media_type="text/markdown")
+    blob = ledger.attach(first, b"\x00\x01binary", name="data.bin", media_type="image/png")
+    assert [ledger.attachment(item["id"])["media_type"] for item in (html, svg, notes, blob)] == [
+        "text/html", "image/svg+xml", "text/markdown", "application/octet-stream"]
+    assert {ledger.attachment(item["id"])["disposition"] for item in (html, svg, notes, blob)} == {"attachment"}
+    with pytest.raises(QualityError, match="sha256"):
+        ledger.attach(first, PNG, name="x.png", sha256="0" * 64)
+    with pytest.raises(QualityError, match="empty"):
+        ledger.attach(first, b"", name="x.png")
+    limit, ledger.max_attachment_bytes = ledger.max_attachment_bytes, 8
+    with pytest.raises(QualityError, match="exceeds"):
+        ledger.attach(first, PNG, name="x.png")
+    ledger.max_attachment_bytes = limit
+
+    other = ledger.attach(second, PNG, name="other.png")
+    with pytest.raises(QualityError, match="another edition"):
+        _send(ledger, first, attachments=[other["id"]])
+    finding = _send(ledger, first, attachments=[notes["id"]],
+                    marks=[{"type": "cover", "cover": "v1", "crop_attachment_id": image["id"]}])
+    assert finding["attachments"] == [{key: notes[key] for key in ("id", "name", "media_type", "size", "sha256")}]
+    assert finding["title"] == "cover v1 · 1 attachment"
+    for referenced in (image["id"], notes["id"]):
+        with pytest.raises(QualityConflict):
+            ledger.detach(referenced)
+    assert ledger.detach(html["id"])["deleted"] is True
+    with pytest.raises(QualityNotFound):
+        ledger.attachment(html["id"])
+
+    from datetime import datetime, timedelta, timezone
+    later = datetime.now(timezone.utc) + timedelta(days=8)
+    assert ledger.prune_attachments(now=datetime.now(timezone.utc)) == []
+    assert sorted(ledger.prune_attachments(now=later)) == sorted([svg["id"], blob["id"], other["id"]])
+    assert ledger.attachment(image["id"]) and ledger.attachment(notes["id"])
+    # Retention counts from when a patch stops referring to an attachment, not from its upload.
+    ledger.update_finding(finding["id"], {"attachments": [], "statement": "Cover crop only."})
+    released = datetime.now(timezone.utc)
+    assert ledger.prune_attachments(now=released + timedelta(days=3)) == []
+    assert ledger.prune_attachments(now=released + timedelta(days=8)) == [notes["id"]]
+
+
+def test_check_and_prompt_describe_facets_ratings_and_marks_for_agents(tmp_path):
+    ledger, first, _second, _third = _synced(tmp_path)
+    crop = ledger.attach(first, PNG, name="duck.png")
+    finding = _send(ledger, first, statement="The duck is muddy.", ratings={"overall": 4, "illustration": 3},
+                    marks=[{**SPREAD_MARK, "crop_attachment_id": crop["id"]}, {"type": "cover", "cover": "puddle-v2"}])
+    row = ledger.check(first)["own_findings"][0]
+    assert row["facets"] == ["cover", "illustration"] and row["ratings"] == {"overall": 4, "illustration": 3}
+    assert row["mark_descriptions"] == [
+        f"spread 2, page 7, box 12–42% across, 20–38% down of spreads/spread-02.png “the duck” "
+        f"(crop attachment {crop['id']})",
+        "cover puddle-v2",
+    ]
+    prompt = ledger.resolve_prompt(edition_id=first)["prompt"]
+    line = next(item for item in prompt.splitlines() if "The duck is muddy." in item)
+    assert line.startswith("- [own/cover+illustration/medium/open] The duck is muddy.")
+    assert "ratings: Overall 4/10, Illustrations 3/10" in line
+    assert "marks: spread 2, page 7, box 12–42% across" in line and "cover puddle-v2" in line
+    assert finding["id"] == row["id"]
+
+
+def test_worker_exit_codes_distinguish_missing_and_conflicting_attachments(tmp_path, capsys):
+    ledger, first, _second, _third = _synced(tmp_path)
+    attachment = ledger.attach(first, PNG, name="a.png")
+    _send(ledger, first, attachments=[attachment["id"]])
+    base = ["--quality-dir", str(tmp_path / "quality"), "--store-dir", str(tmp_path / "editions")]
+    assert quality_main([*base, "detach", attachment["id"]]) == 4
+    assert quality_main([*base, "attachment", "0" * 32]) == 3
+    assert quality_main([*base, "attachment", "nope"]) == 2
+    assert quality_main([*base, "attachment", attachment["id"]]) == 0
+    shown = json.loads(capsys.readouterr().out)
+    assert shown["disposition"] == "inline" and shown["path"].endswith("/content")

@@ -123,7 +123,7 @@ def collect_editions(store_dir: Path) -> list[dict[str, Any]]:
 
 
 def _walk_verdicts(root: Path) -> list[Path]:
-    found = []
+    found: list[Path] = []
     if not root.is_dir():
         return found
     for path in root.rglob("*.json"):
@@ -312,6 +312,71 @@ def _deliverable_records(store_dir: Path, known: set[str]) -> dict[str, list[dic
     return matched
 
 
+def portfolio_root(store_dir: Path) -> Path:
+    """The portfolio store sits beside the edition store, like the quality ledger."""
+    return store_dir.expanduser().resolve().parent / "portfolio"
+
+
+def _portfolio_approvals(store_dir: Path, known: set[str]) -> dict[str, list[dict[str, Any]]]:
+    """Active in-app completions as exact-version operator approvals.
+
+    Completing a concept in Book Studio (portfolio.py) appends an approval to
+    the book record; reopening withdraws it. Each active approval is the
+    operator's own production-ready verdict for that exact edition, so it is
+    indexed beside imported `.deliverables` records rather than written into
+    them.
+    """
+    books_dir = portfolio_root(store_dir) / "books"
+    if not books_dir.is_dir():
+        return {}
+    matched: dict[str, list[dict[str, Any]]] = {}
+    for path in sorted(books_dir.glob("*.json")):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        for approval in record.get("approvals") or []:
+            if not isinstance(approval, dict) or approval.get("withdrawn_at"):
+                continue
+            edition_id = approval.get("edition_id")
+            if edition_id not in known:
+                continue
+            ref = f"portfolio:{record.get('key')}:{approval.get('id')}"
+            verdict = {
+                "decision": "approve",
+                "publish_as_is": True,
+                "judge": "operator",
+                "source": "book-studio-completion",
+                "ref": ref,
+                "at": approval.get("at"),
+                "note": approval.get("note") or None,
+                "actor": approval.get("actor"),
+            }
+            matched.setdefault(str(edition_id), []).append({
+                "deliverable_id": f"portfolio:{record.get('key')}",
+                "version": approval.get("version"),
+                "title": approval.get("title"),
+                "kind": "book-completion",
+                "summary": None,
+                "weekly_outcome": None,
+                "partner_summary": None,
+                "at": approval.get("at"),
+                "path": None,
+                "parts": [],
+                "made_with": [],
+                "review_requested": False,
+                "manifest_path": str(path),
+                "manifest_sha256": None,
+                "verdicts": [verdict],
+                "latest_verdict": verdict,
+                "production_ready": True,
+                "review_state": "production_ready",
+            })
+    return matched
+
+
 def _book_from_rating(row: dict[str, Any]) -> str:
     deliverable = str(row.get("deliverable_id") or "")
     mapping = {
@@ -336,7 +401,12 @@ def _book_from_rating(row: dict[str, Any]) -> str:
 def build_catalog(store_dir: Path) -> dict[str, Any]:
     store_dir = store_dir.expanduser().resolve()
     editions = collect_editions(store_dir)
-    deliverables = _deliverable_records(store_dir, {row["edition_id"] for row in editions})
+    known = {row["edition_id"] for row in editions}
+    deliverables = _deliverable_records(store_dir, known)
+    for edition_id, rows in _portfolio_approvals(store_dir, known).items():
+        merged = deliverables.setdefault(edition_id, [])
+        merged.extend(rows)
+        merged.sort(key=lambda row: (_stamp(row.get("at")), str(row.get("version") or ""), str(row.get("manifest_sha256") or "")))
     quality = catalog_quality_summary(store_dir)
     reviews = _load_reviews(store_dir)
     books: dict[str, dict[str, Any]] = {}

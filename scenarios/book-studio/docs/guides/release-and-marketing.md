@@ -14,6 +14,12 @@ operator source. The verdict for an exact edition is `publish_as_is: true` (or
 an explicit operator `approve` decision); an agent score or proof audit alone is
 never approval.
 
+The operator can also approve in the app: completing a concept at an exact
+edition (`POST /api/concepts/{key}/complete`, `book-studio concepts complete`)
+appends an approval to the book record in the `portfolio` store, which the
+catalog counts as an exact-version operator approval. Reopening the concept
+withdraws it. See [concepts and books](../reference/concepts-and-books-api.md).
+
 A version that was reviewed and marked `revise` or `publish_as_is: false` stays
 `needs_revision`; an unreviewed edition stays `unreviewed`. Book Studio reads the
 exact manifest digest and edition ID, so a later proof or cover does not silently
@@ -78,7 +84,10 @@ PYTHONPATH=api/src python3 -m book_studio.releases record <edition_id> \
 ```
 
 Event kinds: `note`, `review`, `marketing_post`, `listing_opened`, `sale`,
-`royalty`. `listing_opened`, `sale` and `royalty` require an evidence reference.
+`royalty`, defined in `config/portfolio.json`. `listing_opened`, `sale` and
+`royalty` written by an agent require an evidence reference. Events the operator
+enters on a book (`POST /api/books/{key}/events`, `book-studio books record-event`)
+may omit it and are stored with `origin: operator` and labelled recorded.
 Derived status is `prepared` → `listed` (after a listing event) → `selling`
 (after a sale/royalty event). The ledger records claims; it does not verify bank
 settlement.

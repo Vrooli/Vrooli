@@ -5,7 +5,7 @@ Generated 2026-12-16 from the project edition store (`~/.vrooli/data/vrooli/book
 - **18 book concepts / 80 retained editions / 10 imported exact rating records / 158 partial project assets / 28 owner `.deliverables` records**
 - Exact ratings are copied into the store under `reviews/verdicts/` with SHA-256 provenance in `reviews/manifest.json`; exact owner `.deliverables` records/verdicts are joined for production-readiness state (`production_ready`, `review_state`, `primary_deliverable`, and factual `weekly_outcome`). Retained proof and interactive editions register automatically through `book_studio.deliverables` so they appear in the portfolio weekly report.
 - **0 production-ready editions/books so far** — the operator threshold is `publish_as_is: true` on an exact edition (or explicit operator approval); no single title is picked in advance.
-- Proof library view: Book Studio `/proofs` (API `/api/proofs`; 24 proofs; derived cache store `~/.vrooli/cache/vrooli/book-studio/proofs`). Review view: `/review` (book-concept cards with covers, version rail, Read & art / Production / Review tabs, separate Quality ledger). Audit context: `/home/matthalloran8/Vrooli/artifacts/book-audit-2026-12-15/index.html`.
+- Proof library: API `/api/proofs` (24 proofs; derived cache store `~/.vrooli/cache/vrooli/book-studio/proofs`), shown in the concept view of the Concepts (`/concepts`) and Review (`/review`) sections (cover directions, reader, feedback, collapsed production record), with the cross-book quality ledger at `/review/ledger`. Audit context: `/home/matthalloran8/Vrooli/artifacts/book-audit-2026-12-15/index.html`.
 
 ## Groups
 

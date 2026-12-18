@@ -1,0 +1,225 @@
+/*
+ * Book Studio shell and shared vocabulary. Colour, type and radius come from
+ * the Proof Desk design kit (design-tokens.css); this file owns geometry and
+ * the few devices that make the product recognisable: the slug line, crop
+ * marks around a chosen cover, and covers drawn as printed objects.
+ */
+
+.studio-shell {
+  display: flex;
+  flex-direction: column;
+  block-size: var(--rcl-viewport-height, 100dvh);
+  min-block-size: 0;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font: var(--text-body);
+  font-family: var(--font-sans);
+}
+
+.studio-shell-body { display: flex; flex: 1; min-block-size: 0; min-inline-size: 0; }
+
+.studio-skip {
+  position: absolute;
+  inset-block-start: var(--space-2xs);
+  inset-inline-start: var(--space-2xs);
+  z-index: var(--layer-modal);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-block-size: var(--tap-target-min);
+  padding: var(--space-2xs) var(--space-sm);
+  border-radius: var(--radius-control);
+  background: var(--color-foreground);
+  color: var(--color-background);
+  font: var(--text-label);
+  text-decoration: none;
+  /* Present but unseen until the keyboard reaches it: it never sits outside the viewport and never takes a tap. */
+  opacity: 0;
+  pointer-events: none;
+}
+.studio-skip:focus-visible { opacity: 1; pointer-events: auto; }
+
+.studio-frame {
+  display: grid;
+  flex: 1;
+  /* The floor is the width three section tabs and their counts need. */
+  grid-template-columns: clamp(20.5rem, 25vw, 23rem) minmax(0, 1fr);
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+.studio-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  border-inline-end: var(--border-hairline) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.studio-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: var(--space-2xs) var(--space-sm) var(--space-3xs);
+}
+.studio-brand-link { display: inline-flex; align-items: center; gap: var(--space-2xs); min-block-size: var(--tap-target-min); color: inherit; text-decoration: none; min-inline-size: 0; }
+.studio-brand-mark { display: grid; place-items: center; flex: none; }
+.studio-brand-name { font: 600 1.0625rem/1.2 var(--font-book); letter-spacing: -0.005em; white-space: nowrap; }
+
+.studio-icon-link {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--control-height-sm);
+  block-size: var(--control-height-sm);
+  border-radius: var(--radius-control);
+  color: var(--color-muted-foreground);
+}
+.studio-icon-link svg { inline-size: 1.125rem; block-size: 1.125rem; }
+.studio-icon-link:hover { background: var(--color-surface-muted); color: var(--color-foreground); }
+@media (pointer: coarse) { .studio-icon-link { inline-size: var(--tap-target-min); block-size: var(--tap-target-min); } }
+
+.studio-section-tabs { padding: 0 var(--space-sm) var(--space-xs); }
+.studio-section-tabs [role="tablist"] { box-sizing: border-box; inline-size: 100%; }
+/* Three tabs and their counts must fit the narrowest sidebar, so a tab may give up padding before it clips. */
+.studio-section-tabs [role="tablist"] [role="tab"] { flex: 1 1 auto; justify-content: center; min-inline-size: 0; padding-inline: clamp(var(--space-2xs), 0.7vw, var(--space-sm)); }
+.studio-tab-count { font: 500 0.6875rem/1 var(--font-mono); color: var(--color-muted-foreground); font-variant-numeric: tabular-nums; }
+.studio-tab-count[data-attention="true"] { color: var(--studio-stamp-text); }
+
+.studio-sidebar-body { display: flex; flex: 1; flex-direction: column; min-block-size: 0; overflow: hidden; }
+
+.studio-main { position: relative; min-block-size: 0; min-inline-size: 0; overflow: auto; outline: none; scroll-padding-block-start: var(--space-lg); }
+
+.studio-phone-nav { display: none; flex: none; }
+
+@media (max-width: 47.999rem) {
+  .studio-frame { grid-template-columns: minmax(0, 1fr); }
+  .studio-frame[data-phone-pane="main"] > .studio-sidebar { display: none; }
+  .studio-frame[data-phone-pane="list"] > .studio-main { display: none; }
+  .studio-sidebar { border-inline-end: 0; background: var(--color-background); }
+  .studio-section-tabs { display: none; }
+  .studio-phone-nav { display: block; }
+  .studio-brand { padding-block-start: calc(var(--space-sm) + var(--rcl-safe-top, env(safe-area-inset-top, 0px))); }
+}
+
+/* ── Shared vocabulary ──────────────────────────────────────────────── */
+
+/* The printer's slug: small, mechanical facts about an exact edition. */
+.slug {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-xs);
+  margin: 0;
+  font: 500 0.6875rem/1.6 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.slug > * + *::before { content: "/"; margin-inline-end: var(--space-xs); opacity: 0.45; }
+
+.studio-eyebrow {
+  margin: 0;
+  font: 600 0.6875rem/1.4 var(--font-sans);
+  font-stretch: 88%;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--color-muted-foreground);
+}
+
+.studio-muted { color: var(--color-muted-foreground); }
+.studio-mono { font-family: var(--font-mono); font-size: 0.8125em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.studio-visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* A cover is a printed object under even light: hard edge, grounded shadow. */
+.cover-object {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  border-radius: 1px 3px 3px 1px;
+  background: var(--studio-paper);
+  box-shadow: var(--studio-cover-shadow);
+}
+.cover-blank {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 4;
+  border-radius: 1px 3px 3px 1px;
+  background: var(--color-surface-muted);
+  color: var(--color-muted-foreground);
+  font: 600 1.125rem/1 var(--font-book);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--color-border);
+}
+
+/* Crop marks: the selection device. Eight hairlines just outside the corners. */
+.crop { position: relative; }
+.crop[data-cropped="true"]::after {
+  --m: 0.625rem;
+  --g: 0.3125rem;
+  --c: var(--studio-mark);
+  content: "";
+  position: absolute;
+  inset: calc(-1 * (var(--m) + var(--g)));
+  pointer-events: none;
+  background:
+    linear-gradient(var(--c), var(--c)) left 0 top calc(var(--m) + var(--g)) / var(--m) 1px,
+    linear-gradient(var(--c), var(--c)) left calc(var(--m) + var(--g)) top 0 / 1px var(--m),
+    linear-gradient(var(--c), var(--c)) right 0 top calc(var(--m) + var(--g)) / var(--m) 1px,
+    linear-gradient(var(--c), var(--c)) right calc(var(--m) + var(--g)) top 0 / 1px var(--m),
+    linear-gradient(var(--c), var(--c)) left 0 bottom calc(var(--m) + var(--g)) / var(--m) 1px,
+    linear-gradient(var(--c), var(--c)) left calc(var(--m) + var(--g)) bottom 0 / 1px var(--m),
+    linear-gradient(var(--c), var(--c)) right 0 bottom calc(var(--m) + var(--g)) / var(--m) 1px,
+    linear-gradient(var(--c), var(--c)) right calc(var(--m) + var(--g)) bottom 0 / 1px var(--m);
+  background-repeat: no-repeat;
+}
+
+/* Review state: one dot and a word, never a pill per status. */
+.state-line { display: inline-flex; align-items: center; gap: 0.375rem; font: 500 0.75rem/1.3 var(--font-sans); color: var(--color-muted-foreground); white-space: nowrap; }
+.state-dot { flex: none; inline-size: 0.4375rem; block-size: 0.4375rem; border-radius: 50%; background: var(--color-border-strong); }
+.state-line[data-state="awaiting"] { color: var(--color-primary-text); }
+.state-line[data-state="awaiting"] .state-dot { background: var(--studio-pencil); }
+.state-line[data-state="attention"] { color: var(--studio-stamp-text); }
+.state-line[data-state="attention"] .state-dot { background: var(--studio-stamp); }
+.state-line[data-state="reviewed"] .state-dot { background: var(--color-success); }
+.state-line[data-state="book"] { color: var(--color-foreground); }
+.state-line[data-state="book"] .state-dot { background: var(--color-foreground); border-radius: 1px; }
+
+.studio-notice {
+  margin: 0;
+  padding: var(--space-xs) var(--space-sm);
+  border-inline-start: 2px solid var(--studio-pencil);
+  background: var(--studio-pencil-wash);
+  font: var(--text-body-sm);
+}
+.studio-notice[data-tone="error"] { border-inline-start-color: var(--color-danger); background: var(--color-danger-subtle); }
+
+.studio-page { display: grid; gap: var(--space-lg); inline-size: 100%; max-inline-size: 76rem; margin-inline: auto; padding: clamp(var(--space-sm), 3vw, var(--space-xl)); padding-block-end: var(--space-4xl); }
+.studio-centered { display: grid; place-items: center; min-block-size: 60%; padding: var(--space-lg); }
+
+.studio-back {
+  display: none;
+  align-items: center;
+  gap: var(--space-3xs);
+  min-block-size: var(--tap-target-min);
+  margin-block-end: calc(-1 * var(--space-sm));
+  color: var(--color-muted-foreground);
+  font: var(--text-label);
+  text-decoration: none;
+}
+.studio-back svg { inline-size: 1rem; block-size: 1rem; }
+[dir="rtl"] .studio-back svg { transform: scaleX(-1); }
+@media (max-width: 47.999rem) { .studio-back { display: inline-flex; } }
+
+.studio-section { display: grid; gap: var(--space-sm); min-inline-size: 0; }
+.studio-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2xs) var(--space-sm); }
+.studio-section-head h3 { margin: 0; font: 600 1.0625rem/1.3 var(--font-sans); letter-spacing: -0.005em; }
+.studio-rule { block-size: var(--border-hairline); border: 0; margin: 0; background: var(--color-border); }
+
+.studio-text-link { color: var(--color-primary-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+.studio-text-link:hover { text-decoration-thickness: 2px; }
+
+.studio-field { display: grid; gap: var(--space-3xs); min-inline-size: 0; font: var(--text-label); color: var(--color-muted-foreground); }
+.studio-field > :is(input, select, textarea) { color: var(--color-foreground); }
+.studio-route { display: flex; flex: 1; min-block-size: 0; min-inline-size: 0; }

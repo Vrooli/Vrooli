@@ -12,6 +12,7 @@ import (
 func TestQualityCommandsUseAuthenticatedRoutes(t *testing.T) {
 	edition := strings.Repeat("a", 64)
 	finding := strings.Repeat("b", 32)
+	var posted []map[string]any
 	t.Setenv("BOOK_STUDIO_API_TOKEN", "fixture")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/health" {
@@ -48,10 +49,11 @@ func TestQualityCommandsUseAuthenticatedRoutes(t *testing.T) {
 			_, _ = io.WriteString(w, `{"id":"`+finding+`"}`)
 		case r.URL.Path == "/api/quality/findings" && r.Method == http.MethodPost:
 			var body map[string]any
-			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body["edition_id"] != edition || body["facet"] != "cover" {
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body["edition_id"] != edition {
 				http.Error(w, "bad finding", http.StatusBadRequest)
 				return
 			}
+			posted = append(posted, body)
 			w.WriteHeader(http.StatusCreated)
 			_, _ = io.WriteString(w, `{"id":"`+finding+`"}`)
 		case r.URL.Path == "/api/quality/findings/"+finding+"/propagation" && r.Method == http.MethodGet:
@@ -79,6 +81,28 @@ func TestQualityCommandsUseAuthenticatedRoutes(t *testing.T) {
 	}
 	if err := run("add", edition, "Cover title is too small.", "--facet", "cover", "--severity", "high"); err != nil {
 		t.Fatal(err)
+	}
+	// A message may carry only ratings and marks; facets keep their order.
+	if err := run("add", edition, "--facet", "cover,typography", "--ratings", "overall=6, cover=4",
+		"--marks", `[{"type":"cover","cover":"v1","point":{"x":0.5,"y":0.25}}]`); err != nil {
+		t.Fatal(err)
+	}
+	if err := run("add", edition, "--ratings", "cover"); err == nil || !strings.Contains(err.Error(), "aspect=score") {
+		t.Fatalf("malformed --ratings error = %v", err)
+	}
+	if len(posted) != 2 {
+		t.Fatalf("posted %d findings, want 2: %v", len(posted), posted)
+	}
+	if facets, _ := posted[0]["facets"].([]any); len(facets) != 1 || facets[0] != "cover" || posted[0]["statement"] != "Cover title is too small." {
+		t.Fatalf("text finding body = %v", posted[0])
+	}
+	message := posted[1]
+	facets, _ := message["facets"].([]any)
+	ratings, _ := message["ratings"].(map[string]any)
+	marks, _ := message["marks"].([]any)
+	if _, hasStatement := message["statement"]; hasStatement || len(facets) != 2 || facets[1] != "typography" ||
+		ratings["overall"] != float64(6) || ratings["cover"] != float64(4) || len(marks) != 1 {
+		t.Fatalf("message body = %v", message)
 	}
 	if err := run("update", finding, "--linked-editions", strings.Repeat("c", 64)); err != nil {
 		t.Fatal(err)

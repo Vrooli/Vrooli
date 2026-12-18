@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { buildApiUrl, resolveApiBase } from "@vrooli/api-base";
+import { restUrl } from "../../api/client";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import "./review.css";
@@ -15,8 +15,7 @@ type Anchor = { page: number; pdf_pages: number[]; blocks: {
 type RevisionPage = { id: string; base_page: number | null; base_pdf_pages: number[]; candidate_page: number | null; copy?: { before: string[]; after: string[] } };
 type Note = { id: string; page: number; block_id: string | null; text: string; kind?: "human" | "machine" };
 
-const keys = strings.pages.review;
-const api = (path: string) => buildApiUrl(path, { baseUrl: resolveApiBase({ appendSuffix: true, apiSuffix: "/api" }) });
+const api = restUrl;
 
 class ReviewError extends Error {
   constructor(readonly status: number) { super(String(status)); }
@@ -79,33 +78,33 @@ export function ReviewWorkspace() {
     retry(value => value + 1);
   }
   if (error) return <div className="review-panel">
-    <p role="alert">{t(error === 403 ? keys.forbidden : keys.loadError)}</p>
-    <RclButton type="submit" className="review-control" onClick={reloadCatalog}>{t(keys.retry)}</RclButton>
+    <p role="alert">{t(error === 403 ? strings.pages.review.forbidden : strings.pages.review.loadError)}</p>
+    <RclButton type="submit" className="review-control" onClick={reloadCatalog}>{t(strings.pages.review.retry)}</RclButton>
   </div>;
-  if (!editions) return <p role="status">{t(keys.loading)}</p>;
+  if (!editions) return <p role="status">{t(strings.pages.review.loading)}</p>;
   const selected = editions.find(edition => edition.edition_id === editionID);
   const missingEdition = !!editionID && !selected;
-  if (!editions.length && !missingEdition) return <p className="review-panel" role="status">{t(keys.empty)}</p>;
+  if (!editions.length && !missingEdition) return <p className="review-panel" role="status">{t(strings.pages.review.empty)}</p>;
   const base = editions.find(edition => edition.edition_id === selected?.base_edition_id);
   return <>
-    {missingEdition && <p className="review-panel" role="alert">{t(keys.editionUnavailable)}</p>}
+    {missingEdition && <p className="review-panel" role="alert">{t(strings.pages.review.editionUnavailable)}</p>}
     {!!editions.length && <label className="review-label">
-      <span>{t(keys.edition)}</span>
+      <span>{t(strings.pages.review.edition)}</span>
       <RclSelect
         className="review-control"
         value={selected?.edition_id ?? ""}
         onChange={event => openEdition(event.target.value)}
         options={[
-          ...(!selected ? [{ value: "", label: t(keys.chooseEdition), disabled: true }] : []),
+          ...(!selected ? [{ value: "", label: t(strings.pages.review.chooseEdition), disabled: true }] : []),
           ...editions.map(edition => ({
             value: edition.edition_id,
-            label: `${edition.title || edition.label || edition.edition_id.slice(0, 12)}${edition.version ? ` · ${edition.version}` : ""}${edition.selected ? ` · ${t(keys.current)}` : ""}`,
+            label: `${edition.title || edition.label || edition.edition_id.slice(0, 12)}${edition.version ? ` · ${edition.version}` : ""}${edition.selected ? ` · ${t(strings.pages.review.current)}` : ""}`,
           })),
         ]}
       />
     </label>}
     {base && <RclButton type="submit" className="review-control" onClick={() => openEdition(base.edition_id)}>
-      {t(keys.openBase)} · {base.title || base.label}{base.version ? ` · ${base.version}` : ""}
+      {t(strings.pages.review.openBase)} · {base.title || base.label}{base.version ? ` · ${base.version}` : ""}
     </RclButton>}
     {selected && !selected.selected && base?.selected &&
       <PromoteRevision key={`promote-${selected.edition_id}`} edition={selected} base={base} onSuccess={reloadCatalog} />}
@@ -143,14 +142,14 @@ function PromoteRevision({ edition, base, onSuccess }: { edition: Edition; base:
 
   return <div className="review-panel">
     {!confirming ? <RclButton type="submit" className="review-control" onClick={() => setConfirming(true)}>
-      {t(keys.setCurrent)}
+      {t(strings.pages.review.setCurrent)}
     </RclButton> : <>
-      <p>{t(keys.confirmCurrent)} <strong>{edition.title || edition.label} {edition.version}</strong></p>
-      <RclButton type="submit" className="review-control" disabled={busy} onClick={() => void promote()}>{t(keys.confirmPromotion)}</RclButton>
+      <p>{t(strings.pages.review.confirmCurrent)} <strong>{edition.title || edition.label} {edition.version}</strong></p>
+      <RclButton type="submit" className="review-control" disabled={busy} onClick={() => void promote()}>{t(strings.pages.review.confirmPromotion)}</RclButton>
       <RclButton type="submit" className="review-control" disabled={busy} onClick={() => { setConfirming(false); setError(null); }}>
-        {t(keys.cancelPromotion)}
+        {t(strings.pages.review.cancelPromotion)}
       </RclButton>
-      {error && <p role="alert">{t(error === 403 ? keys.forbidden : keys.promotionError)}</p>}
+      {error && <p role="alert">{t(error === 403 ? strings.pages.review.forbidden : strings.pages.review.promotionError)}</p>}
     </>}
   </div>;
 }
@@ -168,25 +167,25 @@ function RevisionPages({ route, baseID, onOpen }: { route: string; baseID: strin
     return () => controller.abort();
   }, [route]);
 
-  return <section aria-label={t(keys.revisionPages)}>
-    <h2>{t(keys.revisionPages)}</h2>
-    {failed ? <p role="status">{t(keys.revisionPagesUnavailable)}</p> :
-      pages === null ? <p role="status">{t(keys.loading)}</p> :
-      pages.length === 0 ? <p>{t(keys.noPageChanges)}</p> :
+  return <section aria-label={t(strings.pages.review.revisionPages)}>
+    <h2>{t(strings.pages.review.revisionPages)}</h2>
+    {failed ? <p role="status">{t(strings.pages.review.revisionPagesUnavailable)}</p> :
+      pages === null ? <p role="status">{t(strings.pages.review.loading)}</p> :
+      pages.length === 0 ? <p>{t(strings.pages.review.noPageChanges)}</p> :
       <ul>{pages.map(change => <li key={change.id}>
-        {change.candidate_page === null ? <span>{t(keys.removedPage)} {change.base_page}</span> :
+        {change.candidate_page === null ? <span>{t(strings.pages.review.removedPage)} {change.base_page}</span> :
           <RclButton type="submit" className="review-control" onClick={() => { if (change.candidate_page !== null) onOpen(change.candidate_page); }}>
-            {t(change.base_page === null ? keys.addedPage : keys.page)} {change.candidate_page}
+            {t(change.base_page === null ? strings.pages.review.addedPage : strings.pages.review.page)} {change.candidate_page}
           </RclButton>}
         {change.base_pdf_pages.length > 0 &&
           <a className="review-control review-secondary"
             href={api(`/editions/${baseID}/proof/pdf`) + `?view=inline#page=${change.base_pdf_pages[0]}`}
-            target="_blank" rel="noreferrer">{t(keys.openBasePage)} {change.base_page}</a>}
+            target="_blank" rel="noreferrer">{t(strings.pages.review.openBasePage)} {change.base_page}</a>}
         {change.copy && <details>
-          <summary>{t(keys.compareCopy)}</summary>
-          <strong>{t(keys.beforeCopy)}</strong>
+          <summary>{t(strings.pages.review.compareCopy)}</summary>
+          <strong>{t(strings.pages.review.beforeCopy)}</strong>
           {change.copy.before.map((line, index) => <p key={index}>{line}</p>)}
-          <strong>{t(keys.afterCopy)}</strong>
+          <strong>{t(strings.pages.review.afterCopy)}</strong>
           {change.copy.after.map((line, index) => <p key={index}>{line}</p>)}
         </details>}
       </li>)}</ul>}
@@ -240,27 +239,27 @@ function DraftFromNote({ route, noteID, separateEpubText, rendererAvailable, onB
   }
 
   return <details>
-    <summary>{t(keys.draftFromNote)}</summary>
-    <form className="review-form" onSubmit={download}>
-      <label className="review-label"><span>{t(keys.replacementText)}</span>
+    <summary>{t(strings.pages.review.draftFromNote)}</summary>
+    <form className="review-form" onSubmit={(event) => { void download(event); }}>
+      <label className="review-label"><span>{t(strings.pages.review.replacementText)}</span>
         <RclTextarea className="review-control" value={replacement} onChange={event => setReplacement(event.target.value)}
           aria-describedby={separateEpubText ? formatHint : undefined} rows={3} maxLength={4000} required />
       </label>
-      {separateEpubText && <p id={formatHint}>{t(keys.separateEpubText)}</p>}
-      <RclButton type="submit" className="review-control" disabled={busy || !replacement.trim()}>{t(keys.downloadDraft)}</RclButton>
-      {status === "downloaded" && <p role="status">{t(keys.draftDownloaded)}</p>}
-      {status === "failed" && <p role="alert">{t(keys.draftFailed)}</p>}
-      {rendererAvailable === false && <p role="status">{t(keys.rendererUnavailable)}</p>}
+      {separateEpubText && <p id={formatHint}>{t(strings.pages.review.separateEpubText)}</p>}
+      <RclButton type="submit" className="review-control" disabled={busy || !replacement.trim()}>{t(strings.pages.review.downloadDraft)}</RclButton>
+      {status === "downloaded" && <p role="status">{t(strings.pages.review.draftDownloaded)}</p>}
+      {status === "failed" && <p role="alert">{t(strings.pages.review.draftFailed)}</p>}
+      {rendererAvailable === false && <p role="status">{t(strings.pages.review.rendererUnavailable)}</p>}
       {rendererAvailable && <>
-        <label className="review-label"><span>{t(keys.revisionVersion)}</span>
+        <label className="review-label"><span>{t(strings.pages.review.revisionVersion)}</span>
           <RclInput className="review-control" value={version} onChange={event => setVersion(event.target.value)}
             placeholder="0.1.2" maxLength={38} />
         </label>
         <RclButton type="button" className="review-control" disabled={busy || !validVersion || !replacement.trim()}
-          onClick={() => void build()}>{t(keys.buildProof)}</RclButton>
-        {status === "building" && <p role="status">{t(keys.buildingProof)}</p>}
-        {status === "buildFailed" && <p role="alert">{t(keys.buildProofFailed)}</p>}
-        {status === "rendererUnavailable" && <p role="alert">{t(keys.rendererUnavailable)}</p>}
+          onClick={() => void build()}>{t(strings.pages.review.buildProof)}</RclButton>
+        {status === "building" && <p role="status">{t(strings.pages.review.buildingProof)}</p>}
+        {status === "buildFailed" && <p role="alert">{t(strings.pages.review.buildProofFailed)}</p>}
+        {status === "rendererUnavailable" && <p role="alert">{t(strings.pages.review.rendererUnavailable)}</p>}
       </>}
     </form>
   </details>;
@@ -284,10 +283,10 @@ function PageReviewLink({ editionID, page, printPage }: { editionID: string; pag
   }
 
   return <>
-    <RclButton type="submit" className="review-control review-secondary" onClick={() => void copy()}>{t(keys.copyPageLink)}</RclButton>
-    {result === "copied" && <span role="status">{t(keys.pageLinkCopied)}</span>}
+    <RclButton type="submit" className="review-control review-secondary" onClick={() => void copy()}>{t(strings.pages.review.copyPageLink)}</RclButton>
+    {result === "copied" && <span role="status">{t(strings.pages.review.pageLinkCopied)}</span>}
     {result === "failed" && <a className="review-control review-secondary" href={link.href}>
-      {t(keys.openPageLink)}
+      {t(strings.pages.review.openPageLink)}
     </a>}
   </>;
 }
@@ -348,67 +347,67 @@ function EditionReview({ edition, rendererAvailable, initialPage, initialPrintPa
   }
 
   if (failed) return <div className="review-panel">
-    <p role="alert">{t(keys.loadError)}</p>
-    <RclButton type="submit" className="review-control" onClick={() => { setFailed(false); retry(value => value + 1); }}>{t(keys.retry)}</RclButton>
+    <p role="alert">{t(strings.pages.review.loadError)}</p>
+    <RclButton type="submit" className="review-control" onClick={() => { setFailed(false); retry(value => value + 1); }}>{t(strings.pages.review.retry)}</RclButton>
   </div>;
-  if (!anchors) return <p role="status">{t(keys.loading)}</p>;
-  if (!anchors.length) return <p role="status">{t(keys.noAnchors)}</p>;
+  if (!anchors) return <p role="status">{t(strings.pages.review.loading)}</p>;
+  if (!anchors.length) return <p role="status">{t(strings.pages.review.noAnchors)}</p>;
 
   return <div className="review-grid">
-    <section className="review-panel review-proof" aria-label={t(keys.proof)}>
+    <section className="review-panel review-proof" aria-label={t(strings.pages.review.proof)}>
       <div className="review-actions">
-        <label className="review-label"><span>{t(keys.page)}</span>
+        <label className="review-label"><span>{t(strings.pages.review.page)}</span>
           <RclSelect options={[...anchors.map((anchor) => ({ value: String(anchor.page), label: String(anchor.page) }))]} className="review-control" value={page} onValueChange={selectedValue => openLogicalPage(Number(selectedValue))}></RclSelect>
         </label>
-        {active && active.pdf_pages.length > 1 && <label className="review-label"><span>{t(keys.printPage)}</span>
+        {active && active.pdf_pages.length > 1 && <label className="review-label"><span>{t(strings.pages.review.printPage)}</span>
           <RclSelect options={[...active.pdf_pages.map((number) => ({ value: String(number), label: String(number) }))]} className="review-control" value={pdfPage} onValueChange={selectedValue => setPrintPage(Number(selectedValue))}></RclSelect>
         </label>}
-        <a className="review-control" href={preview} target="_blank" rel="noreferrer">{t(keys.open)}</a>
+        <a className="review-control" href={preview} target="_blank" rel="noreferrer">{t(strings.pages.review.open)}</a>
         <PageReviewLink key={`${page}-${pdfPage}`} editionID={edition.edition_id} page={page}
           printPage={pdfPage === active?.pdf_pages[0] ? undefined : pdfPage} />
-        <a className="review-control review-secondary" href={proof}>{t(keys.pdf)}</a>
-        {edition.epub_available !== false && <a className="review-control review-secondary" href={api(route + "/proof/epub")}>{t(keys.epub)}</a>}
+        <a className="review-control review-secondary" href={proof}>{t(strings.pages.review.pdf)}</a>
+        {edition.epub_available !== false && <a className="review-control review-secondary" href={api(route + "/proof/epub")}>{t(strings.pages.review.epub)}</a>}
         {edition.publisher_epub && <a className="review-control review-secondary"
-          href={api(route + "/proof/publisher-epub")}>{t(keys.publisherEpub)}</a>}
+          href={api(route + "/proof/publisher-epub")}>{t(strings.pages.review.publisherEpub)}</a>}
         {edition.publisher_listing && <a className="review-control review-secondary"
-          href={api(route + "/proof/publisher-listing")}>{t(keys.publisherListing)}</a>}
+          href={api(route + "/proof/publisher-listing")}>{t(strings.pages.review.publisherListing)}</a>}
         {edition.reader_sample && <a className="review-control review-secondary"
-          href={api(route + "/proof/reader-sample")}>{t(keys.readerSample)}</a>}
+          href={api(route + "/proof/reader-sample")}>{t(strings.pages.review.readerSample)}</a>}
         {edition.publisher_listing && edition.publisher_epub && <a className="review-control review-secondary"
-          href={api(route + "/proof/publisher-packet")}>{t(keys.publisherPacket)}</a>}
+          href={api(route + "/proof/publisher-packet")}>{t(strings.pages.review.publisherPacket)}</a>}
       </div>
       {edition.base_edition_id && <RevisionPages route={route} baseID={edition.base_edition_id} onOpen={openLogicalPage} />}
-      {!pdfPage && <p role="status">{t(keys.unmapped)}</p>}
-      <iframe className="review-preview" title={t(keys.proof)} src={preview} loading="lazy" />
+      {!pdfPage && <p role="status">{t(strings.pages.review.unmapped)}</p>}
+      <iframe className="review-preview" title={t(strings.pages.review.proof)} src={preview} loading="lazy" />
     </section>
-    <section className="review-panel" aria-label={t(keys.notes)}>
-      <h2>{t(keys.notes)}</h2>
-      <form className="review-form" onSubmit={save}>
+    <section className="review-panel" aria-label={t(strings.pages.review.notes)}>
+      <h2>{t(strings.pages.review.notes)}</h2>
+      <form className="review-form" onSubmit={(event) => { void save(event); }}>
         {(edition.kind === "editable" || !!active?.blocks.length) && <label className="review-label">
-          <span>{t(edition.kind === "editable" ? keys.block : keys.panel)}</span>
-          <RclSelect options={[{ value: "", label: String(t(edition.kind === "editable" ? keys.chooseBlock : keys.wholePage)) }, ...(active?.blocks ?? []).map((block) => ({ value: String(block.id), label: String(block.label) }))]} className="review-control" required={edition.kind === "editable"} value={blockID} onValueChange={selectedValue => setBlockID(selectedValue)}></RclSelect>
+          <span>{t(edition.kind === "editable" ? strings.pages.review.block : strings.pages.review.panel)}</span>
+          <RclSelect options={[{ value: "", label: t(edition.kind === "editable" ? strings.pages.review.chooseBlock : strings.pages.review.wholePage) }, ...(active?.blocks ?? []).map((block) => ({ value: block.id, label: block.label }))]} className="review-control" required={edition.kind === "editable"} value={blockID} onValueChange={selectedValue => setBlockID(selectedValue)}></RclSelect>
         </label>}
-        <label className="review-label"><span>{t(keys.note)}</span>
+        <label className="review-label"><span>{t(strings.pages.review.note)}</span>
           <RclTextarea className="review-control" value={text} onChange={event => setText(event.target.value)}
             readOnly={status === "saving"} rows={3} maxLength={2000} required />
         </label>
-        <RclButton type="submit" className="review-control review-primary" disabled={status === "saving" || !text.trim() || (edition.kind === "editable" && !blockID)}>{t(keys.save)}</RclButton>
-        {status === "saved" && <p role="status">{t(keys.saved)}</p>}
-        {status === "failed" && <p role="alert">{t(keys.saveError)}</p>}
+        <RclButton type="submit" className="review-control review-primary" disabled={status === "saving" || !text.trim() || (edition.kind === "editable" && !blockID)}>{t(strings.pages.review.save)}</RclButton>
+        {status === "saved" && <p role="status">{t(strings.pages.review.saved)}</p>}
+        {status === "failed" && <p role="alert">{t(strings.pages.review.saveError)}</p>}
       </form>
       {notes.length ? <ul className="review-history">{notes.map(note => {
         const block = anchors.find(anchor => anchor.page === note.page)?.blocks.find(item => item.id === note.block_id);
         const canDraft = edition.kind === "editable" && note.block_id &&
           (block?.replacement_supported ?? /^chapter-[1-9][0-9]*\/section-[1-9][0-9]*$/.test(note.block_id));
         return <li key={note.id}>
-          <strong>{t(keys.page)} {note.page}
-            {edition.kind === "fixed-layout" && note.block_id && ` · ${t(keys.panel)} ${note.block_id.split("-").at(-1)}`}
-          </strong>{note.kind === "machine" && <small>Automated preflight</small>}<p>{note.text}</p>
+          <strong>{t(strings.pages.review.page)} {note.page}
+            {edition.kind === "fixed-layout" && note.block_id && ` · ${t(strings.pages.review.panel)} ${note.block_id.split("-").at(-1)}`}
+          </strong>{note.kind === "machine" && <small>{t(strings.pages.review.automatedNote)}</small>}<p>{note.text}</p>
           {canDraft &&
             <DraftFromNote route={route} noteID={note.id} rendererAvailable={rendererAvailable} onBuilt={onBuilt}
               separateEpubText={block?.separate_epub_text} />}
         </li>;
-      })}</ul> : <p>{t(keys.noNotes)}</p>}
+      })}</ul> : <p>{t(strings.pages.review.noNotes)}</p>}
     </section>
   </div>;
 }

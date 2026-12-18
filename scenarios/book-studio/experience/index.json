@@ -7,30 +7,36 @@
   },
   "schemaVersion": "1.0.0",
   "scenario": "book-studio",
-  "description": "Generated L0 experience contract for Book Studio. Replace these route identities with product-specific priorities, claims, bindings, states, and journeys as the UI becomes real.",
+  "description": "Experience contract for Book Studio: three sections (Concepts, Review, Bookshelf) that share one concept view, the revision bench behind it, and settings.",
   "pages": [
     {
-      "id": "dashboard",
-      "path": "pages/dashboard.json",
-      "title": "Home",
-      "status": "active"
-    },
-    {
-      "id": "notes",
-      "path": "pages/notes.json",
-      "title": "Notes",
-      "status": "active"
-    },
-    {
-      "id": "proofs",
-      "path": "pages/proofs.json",
-      "title": "Proof library",
+      "id": "concepts",
+      "path": "pages/concepts.json",
+      "title": "Concepts",
       "status": "active"
     },
     {
       "id": "review",
       "path": "pages/review.json",
       "title": "Review",
+      "status": "active"
+    },
+    {
+      "id": "bookshelf",
+      "path": "pages/bookshelf.json",
+      "title": "Bookshelf",
+      "status": "active"
+    },
+    {
+      "id": "revisions",
+      "path": "pages/revisions.json",
+      "title": "Page notes and revisions",
+      "status": "active"
+    },
+    {
+      "id": "notes",
+      "path": "pages/notes.json",
+      "title": "Notes",
       "status": "active"
     },
     {

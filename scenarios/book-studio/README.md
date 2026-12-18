@@ -75,7 +75,7 @@ the [`book-studio-release`](skills/book-studio-release/SKILL.md) skill.
 
 ## Proof library
 
-Generated proof editions are presented in Book Studio itself at `/proofs` (served by `GET /api/proofs` and `GET /api/proofs/{proof}` with contained preview assets at `/api/proofs/{proof}/asset/...`). The view shows proof summaries, automated audit gates, cover directions with wrap receipts, interior contact sheets/spreads, scene provenance and PDF/EPUB links.
+Generated proof editions are served by `GET /api/proofs` and `GET /api/proofs/{proof}` with contained preview assets at `/api/proofs/{proof}/asset/...`. The web UI reads them through the concept view (Concepts and Review sections, `/concepts/:key` and `/review/:key`): cover directions with wrap receipts, the page-by-page reader, automated audit gates, scene provenance and PDF/EPUB links. The old `/proofs` page no longer exists; the route redirects to `/concepts`.
 
 Proof storage is split by durability and declared in `.vrooli/service.json` `storage.entries`:
 
@@ -92,7 +92,7 @@ PYTHONPATH=api/src python3 -m book_studio.proofs \
 
 The proof library currently holds 24 generated proofs across picture book, board book, early reader, illustrated nonfiction, exercise workbook, interactive lesson, novel, chapter book and prompt journal categories. Latest open-posture hillclimbs (2026-12-16) are *A Place Out of the Rain* v0.9.0 (`4f0a4f03…`, 32 pp, rewritten read-aloud story, 24pt story-page type with an arch spot on every text page, 12 unique collage scenes, three consistent-cast covers) and *A Place Out of the Rain — Board Book* v0.3.1 (`ae5062ab…`, 28 pp, cut-paper collage interior set, three 7×7 cover directions). The new early-reader category proof is *The Very Best Puddle* v0.1.0 (`e02b6e2a…`, 32 pp, 12 unique gouache scenes, 40pt early-reader text pages with oval balloon wash, three cover directions, read-together/word-list/talk-about-it matter). Earlier cross-category proofs include *The Lantern Hour*, *The Map in the Margins*, *How a Street Works*, *The Small Weather Book* v0.3.0, *Clear Notes at Work* v0.3.0 (plus two interactive variants) and *The Keeper of Small Rooms* v0.2.1.
 
-The review surface `/review` uses a cover-first whole-book view: `GET /api/editions/{id}/proof/whole-book` serves a retained `whole-book.pdf` when present or prepends the first retained cover wrap to the interior PDF live, falling back to the interior for editions with no retained cover. The `/proofs` view links the same whole-book proof alongside the interior PDF/EPUB.
+The concept view uses a cover-first whole-book view: `GET /api/editions/{id}/proof/whole-book` serves a retained `whole-book.pdf` when present or prepends the first retained cover wrap to the interior PDF live, falling back to the interior for editions with no retained cover. The reader links the same whole-book proof alongside the interior PDF/EPUB.
 
 Every retained proof/interactive edition is also registered as an owner `.deliverables` record so its evidence appears in the portfolio weekly report. `book_studio.proof_builder` and `book_studio.interactive_builder` register new editions automatically; backfill or verify with:
 
@@ -112,7 +112,7 @@ book-studio proofs show <proof-id> --json
 ## Production snapshots, structured review and quality ledger
 
 Book Studio owns a durable quality ledger under the `quality` data store
-(`~/.vrooli/data/vrooli/book-studio/quality`), served natively at `/review`,
+(`~/.vrooli/data/vrooli/book-studio/quality`), shown in the Review section of the UI,
 through `/api/quality/*` and the `book-studio quality` CLI. It replaces ad-hoc
 feedback files and the offline review page's browser-only storage as the source
 of truth; offline review JSON can still be imported.
@@ -135,25 +135,30 @@ of truth; offline review JSON can still be imported.
   `revise`/`reject` decisions auto-create investigation flags on related
   retained editions (`config/quality.json` `auto_flag.flag_decisions`; `quality
   flags`, `quality flag-update`). Open blocker/high flags block those related
-  editions in `quality check` until resolved or dismissed. The `/review` view
-  groups editions by book with Latest badges and a review queue of editions
-  needing investigation, so one structured finding on a cover/illustration/
-  prose facet propagates to related books without duplicating feedback.
-- **Review workspace**: `/review` organizes the portfolio by **book concept**:
-  each card carries its featured proof cover, type/version, rating, review-requested,
-  proof/audited or legacy badge and issue counts; legacy flow concepts stay in a
-  collapsed section. Selecting a book opens its featured proof edition with a
-  **version rail** (other/legacy/publisher copies collapsed), detail tabs
-  **Read & art** (whole-book reader with page controls and interior fallback, cover
-  directions, contact sheet, spread previews), **Production** (snapshot, supply-chain
-  panel with set/random/default/unrecorded form sources, evidence, resolved prompt),
-  and **Review** (quality check, edition flags, structured finding form/list with
-  propagation and fix verification); a separate **Quality ledger** top tab holds
-  the investigation-flags queue, shared causes/owners and trust summary. Scopes are
-  All book concepts / Awaiting review / Needs attention; provenance-gap and
-  related-edition flag propagation remain visible. The old offline
+  editions in `quality check` until resolved or dismissed. The Review section
+  lists the concepts that are waiting or carry open feedback, so one structured
+  finding on a cover/illustration/prose facet propagates to related books
+  without duplicating feedback.
+- **Review and the concept view**: the web UI has three sections that share one
+  shell: **Concepts** (`/concepts`), **Review** (`/review`) and **Bookshelf**
+  (`/bookshelf`). Concepts and Review open the same concept view
+  (`/concepts/:key`, `/review/:key`); the Review sidebar lists the concepts that
+  are awaiting review or have open feedback, each with the reason it is queued.
+  The concept view shows cover directions with a one-press preferred cover, a
+  page-by-page reader of the whole book, and a review panel with two tabs.
+  **Feedback** is the thread for the exact version with a text box under it;
+  one message can carry text, a verdict, ratings for any aspects, marks drawn
+  on a cover or a page, and files, and any one of them is enough to send
+  (`docs/reference/feedback-api.md`). **Inputs** shows what went into the
+  version (snapshot, form sources, models, routes, fonts, gates, unknowns and
+  the resolved prompt). Structured findings and investigation flags are
+  written and listed from the Feedback tab. The
+  cross-book **quality ledger** at `/review/ledger` holds the investigation-flag
+  queue, shared causes/owners and the trust summary. Marking a concept complete
+  moves it to the Bookshelf. The old offline
   `api/tools/build_deliverables_review.py` HTML page is retained only as a legacy
-  export helper; `/review` is the live review surface.
+  export helper; the Review section is the live review surface. See
+  [`docs/concepts/UI-ARCHITECTURE.md`](docs/concepts/UI-ARCHITECTURE.md).
 - **Shared causes and owners**: `quality causes` groups all open findings by
   `shared_entity` or root-cause class, computes affected editions and exposes
   owner work queues for fixing shared generators/styles/skills instead of
@@ -273,8 +278,8 @@ book-studio editions download "$PUBLISHER_EDITION_ID" publisher-packet "$PACKET"
 book-studio editions verify-packet "$PUBLISHER_EDITION_ID" "$PACKET" --sha256 "$ZIP_SHA256"
 ```
 
-For a facilitator handout, use **Download reader sample** in the review workspace
-or download just the PDF through the CLI. Book Studio checks the sample receipt
+For a facilitator handout, use **Download reader sample** on the revision bench
+(`/revisions`) or download just the PDF through the CLI. Book Studio checks the sample receipt
 against both the retained print interior and the sample before serving it.
 
 ```bash
@@ -301,15 +306,16 @@ book-studio editions download "$PUBLISHER_EDITION_ID" reader-sample reader-sampl
   standalone-mode mobile tags, proxy-safe relative install asset URLs,
   a minimal app-shell service worker, safe-area CSS tokens, and generic
   placeholder icons ready for scenario-specific replacement.
-- The application shell, page headers, settings rows, empty states, cards,
+- Page headers, settings rows, tabs, bottom navigation, empty states,
   buttons, badges and async regions come from `react-component-library` as
-  linked package imports. `ui/src/layout/` holds only this scenario's
-  navigation data, mark, and three shell settings; nothing in the tree
-  redraws chrome.
-- Root-level `DESIGN.md` plus generated UI token assets from the
-  selected design kit.
-- Generated `experience/` L0 specs for the starter routes. These are UX
-  intent placeholders, not finished claims; grow them as routes become real.
+  linked package imports. The two-pane frame (`ui/src/layout/StudioShell.tsx`
+  and `StudioFrame.tsx`) is local because `AppShell` has no slot for a
+  section's own list; the reason is recorded in
+  [`docs/reference/component-library-gaps.md`](docs/reference/component-library-gaps.md).
+- Root-level `DESIGN.md` plus UI token assets from the selected design kit,
+  `templates/design/book-studio-proof-desk` (Literata and Archivo fonts).
+- `experience/` specs for the routes the UI serves: Concepts, Review,
+  Bookshelf, the revision bench, Notes and Settings.
 - A documentation contract in `docs/manifest.json`, with stubs for
   domains, flows, data, integrations, monetization, deployment,
   runbooks, observability, security, performance, and durable
@@ -322,7 +328,6 @@ the real UX, treat these as **placeholders** to replace:
 
 - The `notes` domain (proto, API, CLI, UI feature) — a worked vertical
   slice meant to be copied once and then deleted.
-- Starter page content such as the dashboard metric placeholders.
 - The bare-minimum settings surface once your scenario needs more than
   theme and locale.
 
@@ -335,8 +340,8 @@ visual layout:
 - Library components linked through `react-component-library adoptions link`;
   inspect `react-component-library components list` and run `adoptions preflight`
   before hand-rolling anything generic.
-- The shell as a library import, configured in `ui/src/layout/AppShell.tsx`
-  and never redrawn locally; Settings owns every preference.
+- The shell in `ui/src/layout/StudioShell.tsx` and `StudioFrame.tsx`, built
+  from library `Tabs` and `BottomNav`; Settings owns every preference.
 - The feature-folder pattern under `ui/src/features/<name>/`.
 - The proto → API → CLI → UI vertical-slice shape.
 

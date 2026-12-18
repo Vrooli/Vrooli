@@ -46,66 +46,91 @@ const literalSelectors = {
     },
   },
   // EXAMPLE-DOMAIN:notes END
-  layout: {
-    // The library AppShell derives every part id from the root id it is given.
-    shell: "layout-shell",
-    navigation: "layout-shell-navigation",
-    tabs: "layout-shell-tabs",
-    main: "layout-shell-main",
-    brand: "layout-shell-brand",
-    skip: "layout-shell-skip",
+  studio: {
+    shell: "studio-shell",
+    skip: "studio-skip",
+    sidebar: "studio-sidebar",
+    main: "studio-main",
+    settingsLink: "studio-settings-link",
   },
   settingsPage: {
     themeSelect: "page-settings-theme",
     localeSelect: "page-settings-locale",
+    motionSelect: "page-settings-motion",
   },
   pages: {
-    dashboard: "page-dashboard",
-    dashboardHeader: "page-dashboard-header",
-    dashboardPlaceholder: "page-dashboard-placeholder",
-    proofs: "page-proofs",
-    proofsHeader: "page-proofs-header",
+    concepts: "page-concepts",
     review: "page-review",
-    reviewHeader: "page-review-header",
+    bookshelf: "page-bookshelf",
+    revisions: "page-revisions",
     notes: "page-notes", // EXAMPLE-DOMAIN:notes
     settings: "page-settings",
   },
-  quality: {
-    surface: "quality-review-surface",
-    sidebar: "quality-review-sidebar",
-    list: "quality-review-list",
-    card: "quality-review-card",
-    detail: "quality-review-detail",
-    snapshot: "quality-review-snapshot",
-    check: "quality-review-check",
-    causes: "quality-review-causes",
-    causeCard: "quality-review-cause-card",
-    verification: "quality-review-verification",
-    forms: "quality-review-forms",
-    supplyChain: "quality-review-supply-chain",
-    unknowns: "quality-review-unknowns",
-    evidence: "quality-review-evidence",
-    reader: "quality-review-reader",
-    covers: "quality-review-covers",
-    flagsQueue: "quality-review-flags-queue",
-    findings: "quality-review-findings",
-    findingCard: "quality-review-finding-card",
-    findingForm: "quality-review-finding-form",
-    propagation: "quality-review-propagation",
-    trust: "quality-review-trust",
+  concepts: {
+    list: "concepts-list",
+    row: "concepts-row",
+    wall: "concepts-wall",
+    detail: "concepts-detail",
+    versions: "concepts-versions",
+    covers: "concepts-covers",
+    cover: "concepts-cover",
+    coverPrefer: "concepts-cover-prefer",
+    reader: "concepts-reader",
+    coverMark: "concepts-cover-mark",
+    completeButton: "concepts-complete-button",
+    completeConfirm: "concepts-complete-confirm",
   },
-  proofs: {
-    surface: "proofs-surface",
-    list: "proofs-list",
-    card: "proofs-card",
-    detail: "proofs-detail",
-    audit: "proofs-audit",
-    gates: "proofs-gates",
-    covers: "proofs-covers",
-    coverCard: "proofs-cover-card",
-    interior: "proofs-interior",
-    scenes: "proofs-scenes",
-    sceneCard: "proofs-scene-card",
+  feedback: {
+    section: "feedback-section",
+    sheet: "feedback-sheet",
+    tabs: "feedback-tabs",
+    dock: "feedback-dock",
+    dockMark: "feedback-dock-mark",
+    dockOpen: "feedback-dock-open",
+    facets: "feedback-facets",
+    composer: "feedback-composer",
+    text: "feedback-text",
+    tray: "feedback-tray",
+    trayMark: "feedback-tray-mark",
+    composerMark: "feedback-composer-mark",
+    filePicker: "feedback-file-picker",
+    verdict: "feedback-verdict",
+    ratingsToggle: "feedback-ratings-toggle",
+    ratingsPanel: "feedback-ratings-panel",
+    send: "feedback-send",
+    status: "feedback-status",
+    markToggle: "feedback-mark-toggle",
+    attachLeaf: "feedback-attach-leaf",
+    thread: "feedback-thread",
+    finding: "feedback-finding",
+    flag: "feedback-flag",
+    flags: "feedback-flags",
+    related: "feedback-related",
+  },
+  production: {
+    record: "production-record",
+    check: "production-check",
+  },
+  ledger: {
+    surface: "ledger-surface",
+    flags: "ledger-flags",
+    causes: "ledger-causes",
+    cause: "ledger-cause",
+    trust: "ledger-trust",
+  },
+  shelf: {
+    surface: "shelf-surface",
+    index: "shelf-index",
+    shelf: "shelf-shelf",
+    group: "shelf-group",
+    book: "shelf-book",
+  },
+  book: {
+    detail: "book-detail",
+    listings: "book-listings",
+    analytics: "book-analytics",
+    events: "book-events",
+    reopen: "book-reopen",
   },
   errorBoundary: {
     root: "error-boundary-root",
@@ -114,38 +139,47 @@ const literalSelectors = {
 } satisfies LiteralSelectorTree;
 
 const dynamicSelectorDefinitions = {
-  layout: {
-    navLink: defineDynamicSelector({
-      description: "Primary navigation link by canonical nav key; the phone tab derives `-tab` from the same id",
-      testIdPattern: "layout-nav-${key}",
-      params: {
-        key: {
-          type: "enum",
-          values: [
-            "dashboard",
-            "proofs",
-            "review",
-            "notes", // EXAMPLE-DOMAIN:notes
-            "settings",
-          ] as const,
-        },
-      },
+  studio: {
+    sectionTab: defineDynamicSelector({
+      description: "Sidebar section tab by section id",
+      testIdPattern: "studio-section-${section}",
+      params: { section: { type: "enum", values: ["concepts", "review", "bookshelf"] as const } },
     }),
-    navTab: defineDynamicSelector({
-      description: "Phone tab-bar item by canonical nav key",
-      testIdPattern: "layout-nav-${key}-tab",
-      params: {
-        key: {
-          type: "enum",
-          values: [
-            "dashboard",
-            "proofs",
-            "review",
-            "notes", // EXAMPLE-DOMAIN:notes
-            "settings",
-          ] as const,
-        },
-      },
+    phoneTab: defineDynamicSelector({
+      description: "Phone tab-bar item by destination",
+      testIdPattern: "studio-phone-${section}",
+      params: { section: { type: "enum", values: ["concepts", "review", "bookshelf", "settings"] as const } },
+    }),
+  },
+  feedback: {
+    tab: defineDynamicSelector({
+      description: "Review panel tab by id",
+      testIdPattern: "feedback-tab-${tab}",
+      params: { tab: { type: "string" } },
+    }),
+    ratingSlider: defineDynamicSelector({
+      description: "Rating slider by aspect id (overall or a facet id from config/quality.json)",
+      testIdPattern: "feedback-rating-${aspect}",
+      params: { aspect: { type: "string" } },
+    }),
+    ratingReference: defineDynamicSelector({
+      description: "What an aspect scored on the earlier version, shown under its rating slider",
+      testIdPattern: "feedback-rating-reference-${aspect}",
+      params: { aspect: { type: "string" } },
+    }),
+  },
+  shelf: {
+    grouping: defineDynamicSelector({
+      description: "Bookshelf arrangement choice by grouping id from config/portfolio.json",
+      testIdPattern: "shelf-grouping-${id}",
+      params: { id: { type: "string" } },
+    }),
+  },
+  book: {
+    lifecycle: defineDynamicSelector({
+      description: "Book lifecycle choice by lifecycle id from config/portfolio.json",
+      testIdPattern: "book-lifecycle-${id}",
+      params: { id: { type: "string" } },
     }),
   },
 } satisfies DynamicSelectorTree;

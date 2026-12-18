@@ -5,6 +5,7 @@
   "schemaVersion": "2.0.0",
   "targets": ["python-uv-react-vite"],
   "idiom": "react-typescript",
+  "shell": {"archetype": "navigated-console", "asset": "AppShell", "entry": "ui/src/layout/StudioShell.tsx", "export": "StudioShell"},
   "provides": ["design-tokens", "ui-provider"],
   "files": {
     "designTokens": {"path": "ui/src/design-tokens.css", "managedRegion": {"begin": "/* rcl:tokens:begin */", "end": "/* rcl:tokens:end */"}},

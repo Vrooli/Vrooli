@@ -1,7 +1,7 @@
 {
   "metadata": {
     "name": "experience-dashboard-spec-smoke",
-    "description": "Generated observer smoke for active experience page dashboard.",
+    "description": "Open Book Studio and wait for the concept wall in Review or Concepts.",
     "requirement": "OT-P0-001",
     "version": "1",
     "labels": {
@@ -27,7 +27,7 @@
           "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
           "timeout_ms": 30000
         },
-        "metadata": { "label": "Open Dashboard" }
+        "metadata": { "label": "Open Book Studio" }
       }
     },
     {
@@ -35,11 +35,11 @@
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
-          "selector": "@selector/pages.dashboard",
+          "selector": "@selector/concepts.wall",
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 15000
         },
-        "metadata": { "label": "Dashboard page visible" }
+        "metadata": { "label": "Concept wall visible in Review or Concepts" }
       }
     }
   ]

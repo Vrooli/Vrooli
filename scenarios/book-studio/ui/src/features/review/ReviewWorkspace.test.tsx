@@ -1,3 +1,4 @@
+import { strings } from "../../consts/strings";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
@@ -31,8 +32,8 @@ it("shows PDF-only preflight findings by page beside human notes", async () => {
   const bleed = screen.getByText("No bleed: BleedBox matches TrimBox.");
   const art = screen.getByText("Art area share: 25.4% raster placement area.");
   expect(human.closest("li")).toBeInTheDocument();
-  expect(bleed.closest("li")).toHaveTextContent("Automated preflight");
-  expect(art.closest("li")).toHaveTextContent("Automated preflight");
+  expect(bleed.closest("li")).toHaveTextContent(strings.pages.review.automatedNote);
+  expect(art.closest("li")).toHaveTextContent(strings.pages.review.automatedNote);
   expect(screen.queryByRole("link", { name: "pages.review.epub" })).not.toBeInTheDocument();
 });
 
@@ -67,7 +68,7 @@ it("describes print-only replacement text for notes on paragraphs with separate 
   const sample = await screen.findByRole<HTMLAnchorElement>("link", { name: "pages.review.readerSample" });
   expect(new URL(sample.href).pathname).toBe(`/api${route}/proof/reader-sample`);
   const printNote = (await screen.findByText("Clarify the return instructions")).closest("li")!;
-  expect(within(screen.getByText("No bleed: BleedBox matches TrimBox.").closest("li")!).getByText("Automated preflight")).toBeInTheDocument();
+  expect(within(screen.getByText("No bleed: BleedBox matches TrimBox.").closest("li")!).getByText(strings.pages.review.automatedNote)).toBeInTheDocument();
   const sharedNote = screen.getByText("Clarify the shared paragraph").closest("li")!;
   for (const note of [printNote, sharedNote]) {
     await user.click(within(note).getByText("pages.review.draftFromNote"));

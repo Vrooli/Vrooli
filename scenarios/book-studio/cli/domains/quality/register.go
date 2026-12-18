@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -38,18 +39,21 @@ func Register() cliapp.SubcommandGroup {
 			{Name: "show", Description: "Show one finding", RunCtx: show, Args: cliapp.ArgSchema{
 				Positionals: []cliapp.Positional{{Name: "finding", Required: true, Description: "Exact 32-character finding ID"}},
 			}},
-			{Name: "add", Description: "Create a structured finding on an exact edition", RunCtx: add, Args: cliapp.ArgSchema{
+			{Name: "add", Description: "Send a feedback message (a finding) on an exact edition: text, verdict, ratings, marks or attachments", RunCtx: add, Args: cliapp.ArgSchema{
 				Positionals: []cliapp.Positional{
 					{Name: "edition", Required: true, Description: "Exact 64-character edition ID"},
-					{Name: "statement", Required: true, Description: "Finding statement"},
+					{Name: "statement", Description: "Message text; optional when a verdict, rating, mark or attachment carries the message"},
 				},
 				Flags: []cliapp.Flag{
-					{Name: "facet", Required: true, Description: "Quality facet from quality config"},
-					{Name: "kind", Description: "defect, preference, decision or idea"},
-					{Name: "severity", Description: "blocker, high, medium, low or note"},
-					{Name: "title", Description: "Short finding title"},
+					{Name: "facet", Description: "Facet id or comma-separated facet ids in order; derived from marks, ratings and text when omitted"},
+					{Name: "kind", Description: "defect, preference, decision or idea (defaults follow the verdict)"},
+					{Name: "severity", Description: "blocker, high, medium, low or note (defaults follow the verdict)"},
+					{Name: "title", Description: "Short finding title (derived when omitted)"},
 					{Name: "desired-outcome", Description: "What should be true after the fix"},
-					{Name: "rating", Description: "Operator score 0-10"},
+					{Name: "rating", Description: "Overall score 0-10 (same as --ratings overall=N)"},
+					{Name: "ratings", Description: "Comma-separated aspect=score pairs, e.g. overall=6,cover=4"},
+					{Name: "marks", Description: `JSON list of marks, e.g. '[{"type":"spread","spread":2,"region":{"x":0.1,"y":0.2,"width":0.3,"height":0.2}}]'`},
+					{Name: "attachments", Description: "Comma-separated attachment ids uploaded with POST /api/quality/attachments?edition=<id>"},
 					{Name: "decision", Description: "keep, revise, reject or discuss"},
 					{Name: "root-cause", Description: "Root cause class from quality config"},
 					{Name: "shared-entity", Description: "Shared entity key such as cover-style:<id> or template:<id>"},
@@ -57,12 +61,17 @@ func Register() cliapp.SubcommandGroup {
 					{Name: "tags", Description: "Comma-separated tags"},
 				},
 			}},
-			{Name: "update", Description: "Update a finding status or root cause", RunCtx: update, Args: cliapp.ArgSchema{
+			{Name: "update", Description: "Update a finding; --facet, --ratings, --marks and --attachments replace that whole field", RunCtx: update, Args: cliapp.ArgSchema{
 				Positionals: []cliapp.Positional{{Name: "finding", Required: true, Description: "Exact 32-character finding ID"}},
 				Flags: []cliapp.Flag{
 					{Name: "status", Description: "New finding status"},
+					{Name: "statement", Description: "Replacement message text"},
 					{Name: "decision", Description: "keep, revise, reject or discuss"},
-					{Name: "rating", Description: "Operator score 0-10"},
+					{Name: "rating", Description: "Overall score 0-10; keeps per-facet ratings"},
+					{Name: "facet", Description: "Comma-separated facet ids replacing the finding's facets"},
+					{Name: "ratings", Description: "Comma-separated aspect=score pairs replacing all ratings"},
+					{Name: "marks", Description: "JSON list of marks replacing all marks"},
+					{Name: "attachments", Description: "Comma-separated attachment ids replacing all attachments"},
 					{Name: "resolution-note", Description: "What changed"},
 					{Name: "fix-edition", Description: "Exact edition ID containing the fix"},
 					{Name: "linked-editions", Description: "Comma-separated exact edition IDs confirmed affected by this finding"},
@@ -133,6 +142,79 @@ func checkFinding(id string) error {
 		return fmt.Errorf("finding must be an exact 32-character hexadecimal ID")
 	}
 	return nil
+}
+
+// addMessageFields copies the feedback-message flags (facets, ratings, marks,
+// attachments) into a create payload or patch. The server validates them against
+// config/quality.json; the CLI only parses their shape.
+func addMessageFields(ctx cliapp.RunContext, payload map[string]any) error {
+	if facets := splitList(ctx.Flag("facet")); len(facets) > 0 {
+		payload["facets"] = facets
+	}
+	if value := strings.TrimSpace(ctx.Flag("ratings")); value != "" {
+		ratings := map[string]int{}
+		for _, pair := range splitList(value) {
+			aspect, score, ok := strings.Cut(pair, "=")
+			number, err := strconv.Atoi(strings.TrimSpace(score))
+			if !ok || strings.TrimSpace(aspect) == "" || err != nil {
+				return fmt.Errorf("ratings must be aspect=score pairs such as overall=6,cover=4")
+			}
+			ratings[strings.TrimSpace(aspect)] = number
+		}
+		payload["ratings"] = ratings
+	}
+	if value := strings.TrimSpace(ctx.Flag("rating")); value != "" {
+		rating, err := strconv.Atoi(value)
+		if err != nil {
+			return fmt.Errorf("rating must be an integer from 0 to 10")
+		}
+		payload["rating"] = rating
+	}
+	if value := strings.TrimSpace(ctx.Flag("marks")); value != "" {
+		var marks []map[string]any
+		if err := json.Unmarshal([]byte(value), &marks); err != nil {
+			return fmt.Errorf("marks must be a JSON list of mark objects: %w", err)
+		}
+		payload["marks"] = marks
+	}
+	if ids := splitList(ctx.Flag("attachments")); len(ids) > 0 {
+		for _, id := range ids {
+			if !findingID.MatchString(id) {
+				return fmt.Errorf("attachment ids must be 32-character hexadecimal")
+			}
+		}
+		payload["attachments"] = ids
+	}
+	return nil
+}
+
+func splitList(value string) []string {
+	var items []string
+	for _, item := range strings.Split(value, ",") {
+		if trimmed := strings.TrimSpace(item); trimmed != "" {
+			items = append(items, trimmed)
+		}
+	}
+	return items
+}
+
+// ratingsText renders ratings with overall first, e.g. "overall 6/10, cover 4/10".
+func ratingsText(ratings map[string]int) string {
+	keys := make([]string, 0, len(ratings))
+	for key := range ratings {
+		if key != "overall" {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	if _, ok := ratings["overall"]; ok {
+		keys = append([]string{"overall"}, keys...)
+	}
+	parts := make([]string, 0, len(keys))
+	for _, key := range keys {
+		parts = append(parts, fmt.Sprintf("%s %d/10", key, ratings[key]))
+	}
+	return strings.Join(parts, ", ")
 }
 
 func printData(ctx cliapp.RunContext, data []byte, listResult func(json.RawMessage) (cliapp.ListReport, error)) error {
@@ -240,14 +322,16 @@ func findings(ctx cliapp.RunContext) error {
 		var payload struct {
 			Count    int `json:"count"`
 			Findings []struct {
-				ID        string  `json:"id"`
-				EditionID string  `json:"edition_id"`
-				Facet     string  `json:"facet"`
-				Severity  string  `json:"severity"`
-				Status    string  `json:"status"`
-				Title     string  `json:"title"`
-				Rating    *int    `json:"rating"`
-				Decision  *string `json:"decision"`
+				ID          string            `json:"id"`
+				EditionID   string            `json:"edition_id"`
+				Facets      []string          `json:"facets"`
+				Severity    string            `json:"severity"`
+				Status      string            `json:"status"`
+				Title       string            `json:"title"`
+				Ratings     map[string]int    `json:"ratings"`
+				Decision    *string           `json:"decision"`
+				Marks       []json.RawMessage `json:"marks"`
+				Attachments []json.RawMessage `json:"attachments"`
 			} `json:"findings"`
 		}
 		if err := json.Unmarshal(raw, &payload); err != nil {
@@ -256,14 +340,20 @@ func findings(ctx cliapp.RunContext) error {
 		results := make([]string, 0, len(payload.Findings))
 		for _, row := range payload.Findings {
 			extra := ""
-			if row.Rating != nil {
-				extra += fmt.Sprintf(" · %d/10", *row.Rating)
+			if text := ratingsText(row.Ratings); text != "" {
+				extra += " · " + text
 			}
 			if row.Decision != nil && *row.Decision != "" {
 				extra += " · " + *row.Decision
 			}
+			if len(row.Marks) > 0 {
+				extra += fmt.Sprintf(" · %d mark(s)", len(row.Marks))
+			}
+			if len(row.Attachments) > 0 {
+				extra += fmt.Sprintf(" · %d attachment(s)", len(row.Attachments))
+			}
 			results = append(results, fmt.Sprintf("%s  [%s/%s/%s] %s — %s%s",
-				row.ID, row.Facet, row.Severity, row.Status, row.Title, row.EditionID[:12], extra))
+				row.ID, strings.Join(row.Facets, "+"), row.Severity, row.Status, row.Title, row.EditionID[:12], extra))
 		}
 		return cliapp.ListReport{Summary: []string{fmt.Sprintf("%d finding(s)", payload.Count)},
 			Results: results, ListShaped: true, ResultCount: len(results)}, nil
@@ -287,10 +377,9 @@ func add(ctx cliapp.RunContext) error {
 	if err := checkEdition(edition); err != nil {
 		return err
 	}
-	payload := map[string]any{
-		"edition_id": edition,
-		"facet":      ctx.Flag("facet"),
-		"statement":  ctx.Positional("statement"),
+	payload := map[string]any{"edition_id": edition}
+	if statement := strings.TrimSpace(ctx.Positional("statement")); statement != "" {
+		payload["statement"] = statement
 	}
 	for flag, key := range map[string]string{
 		"kind": "kind", "severity": "severity", "title": "title", "decision": "decision",
@@ -302,12 +391,8 @@ func add(ctx cliapp.RunContext) error {
 	if value := strings.TrimSpace(ctx.Flag("desired-outcome")); value != "" {
 		payload["desired_outcome"] = value
 	}
-	if value := strings.TrimSpace(ctx.Flag("rating")); value != "" {
-		rating, err := strconv.Atoi(value)
-		if err != nil {
-			return fmt.Errorf("rating must be an integer from 0 to 10")
-		}
-		payload["rating"] = rating
+	if err := addMessageFields(ctx, payload); err != nil {
+		return err
 	}
 	if value := strings.TrimSpace(ctx.Flag("tags")); value != "" {
 		var tags []string
@@ -358,7 +443,7 @@ func update(ctx cliapp.RunContext) error {
 	patch := map[string]any{}
 	for flag, key := range map[string]string{
 		"status": "status", "decision": "decision", "resolution-note": "resolution_note",
-		"fix-edition": "fix_edition_id", "title": "title",
+		"fix-edition": "fix_edition_id", "title": "title", "statement": "statement",
 	} {
 		if value := strings.TrimSpace(ctx.Flag(flag)); value != "" {
 			if key == "fix_edition_id" {
@@ -369,12 +454,8 @@ func update(ctx cliapp.RunContext) error {
 			patch[key] = value
 		}
 	}
-	if value := strings.TrimSpace(ctx.Flag("rating")); value != "" {
-		rating, err := strconv.Atoi(value)
-		if err != nil {
-			return fmt.Errorf("rating must be an integer from 0 to 10")
-		}
-		patch["rating"] = rating
+	if err := addMessageFields(ctx, patch); err != nil {
+		return err
 	}
 	if value := strings.TrimSpace(ctx.Flag("linked-editions")); value != "" {
 		var links []string
@@ -486,7 +567,7 @@ func flags(ctx cliapp.RunContext) error {
 				EditionID string   `json:"edition_id"`
 				Title     string   `json:"edition_title"`
 				Version   string   `json:"edition_version"`
-				Facet     string   `json:"finding_facet"`
+				Facets    []string `json:"finding_facets"`
 				Severity  string   `json:"finding_severity"`
 				Status    string   `json:"status"`
 				Score     *float64 `json:"score"`
@@ -499,7 +580,7 @@ func flags(ctx cliapp.RunContext) error {
 		results := make([]string, 0, len(payload.Flags))
 		for _, row := range payload.Flags {
 			results = append(results, fmt.Sprintf("%s  [%s] %s %s — %s %s\n  %s\n  finding %s",
-				row.ID, row.Status, row.Title, row.Version, row.Facet, row.Severity, row.Why, row.FindingID))
+				row.ID, row.Status, row.Title, row.Version, strings.Join(row.Facets, "+"), row.Severity, row.Why, row.FindingID))
 		}
 		return cliapp.ListReport{Summary: []string{fmt.Sprintf("%d investigation flag(s)", payload.Count)},
 			Results: results, ListShaped: true, ResultCount: len(results)}, nil
