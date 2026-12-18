@@ -7,8 +7,6 @@ package host
 #cgo LDFLAGS: -framework ApplicationServices -framework ScreenCaptureKit -framework CoreGraphics -framework CoreMedia -framework CoreVideo -framework Foundation
 #import <CoreGraphics/CoreGraphics.h>
 #import <ApplicationServices/ApplicationServices.h>
-#include <sys/stat.h>
-#include <unistd.h>
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
 #import <Foundation/Foundation.h>
@@ -21,8 +19,6 @@ package host
 // window list, screenshot, input event or pasteboard read is made on discovery.
 static int vrooli_sck_display(unsigned int *display, int *width, int *height, int *screen, int *input) {
     @autoreleasepool {
-        struct stat console;
-        if (stat("/dev/console", &console) != 0 || console.st_uid != geteuid() || console.st_uid == 0) return 0;
         NSDictionary *session = CFBridgingRelease(CGSessionCopyCurrentDictionary());
         if (session == nil) return 0;
         if ([session[@"CGSSessionScreenIsLocked"] boolValue]) return 2;
@@ -140,6 +136,8 @@ import (
 	"os/user"
 	"time"
 	"unsafe"
+
+	"github.com/vrooli/platform-go/desktopowner"
 )
 
 func screenCaptureKitCapture(ctx context.Context) (*image.RGBA, error) {
@@ -178,24 +176,32 @@ func screenCaptureKitCapture(ctx context.Context) (*image.RGBA, error) {
 	return fromBGRA(data, display.width, display.height, int(frame.stride))
 }
 
-func screenCaptureKitDisplay(ctx context.Context) (darwinDisplay, error) {
+func screenCaptureKitDisplay(ctx context.Context) (desktopDisplay, error) {
 	if ctx.Err() != nil {
-		return darwinDisplay{}, ctx.Err()
+		return desktopDisplay{}, ctx.Err()
+	}
+	// Check ownership on every read, including both sides of frame capture.
+	// A LaunchAgent can remain loaded while the console is at loginwindow.
+	if issue := desktopowner.CheckMacConsole(); issue != "" {
+		return desktopDisplay{}, issue
 	}
 	var id C.uint
 	var width, height, screen, input C.int
 	switch C.vrooli_sck_display(&id, &width, &height, &screen, &input) {
 	case 1:
 	case 2:
-		return darwinDisplay{}, ErrScreenLocked
+		return desktopDisplay{}, ErrScreenLocked
 	case 3:
-		return darwinDisplay{}, ErrNoDisplay
+		return desktopDisplay{}, ErrNoDisplay
 	default:
-		return darwinDisplay{}, ErrUnavailable
+		return desktopDisplay{}, desktopowner.MacSessionUnverified
 	}
 	current, err := user.Current()
-	if err != nil || ctx.Err() != nil {
-		return darwinDisplay{}, ErrUnavailable
+	if ctx.Err() != nil {
+		return desktopDisplay{}, ctx.Err()
 	}
-	return darwinDisplay{user: current.Username, id: uint32(id), width: int(width), height: int(height), screen: screen != 0, input: input != 0}, nil
+	if err != nil || current.Username == "" || current.Username == "root" {
+		return desktopDisplay{}, desktopowner.MacConsoleUnverified
+	}
+	return desktopDisplay{user: current.Username, id: uint32(id), width: int(width), height: int(height), screen: screen != 0, input: input != 0}, nil
 }

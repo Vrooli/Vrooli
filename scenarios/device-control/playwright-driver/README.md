@@ -73,7 +73,7 @@ are covered under [Live](../ui/src/live/) and [Workbench](../ui/src/workbench/).
 - [Execution flow](docs/ARCHITECTURE.md) follows a request through the browser and back to Go.
 - [Handler defaults](src/handlers/defaults.ts) define the browser instruction set.
 - [Recording](src/recording/README.md) documents capture and timeline ownership.
-- [Control surface](CONTROL-SURFACE.md) lists deployment inputs.
+- [Driver settings](CONFIG-TIERS.md) covers tuning and diagnostics.
 
 ## Other checks
 

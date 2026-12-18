@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/agentaccess"
 	browser "github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/browsertargets"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/driver"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
@@ -60,6 +61,16 @@ func (s *service) viewport(_ http.ResponseWriter, q request) (any, error) {
 func (s *service) input(w http.ResponseWriter, q request) (any, error) {
 	if q.token == "" {
 		return nil, control.ErrDeviceTargetLease
+	}
+	if q.tab != nil {
+		var input agentaccess.TabInput
+		if decode(q, &input) != nil {
+			return nil, errInvalid
+		}
+		if err := q.tab.Input(q.Context(), q.token, input); err != nil {
+			return nil, err
+		}
+		return map[string]string{"status": "ok"}, nil
 	}
 	if q.browser() {
 		var in browser.InputEvent

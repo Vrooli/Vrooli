@@ -5,16 +5,14 @@ import {
   CircleUserRound,
   Cloud,
   Gamepad2,
-  Globe,
   HardDrive,
-  Layers,
   Monitor,
   Paintbrush,
   Plus,
   Radio,
   ShieldCheck,
 } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 
 import { getAuthProfile, listAuthProfiles } from "../api/authentication";
 import { listStrategies } from "../api/deviceControl";
@@ -33,9 +31,9 @@ import { CursorSetting } from "../components/CursorSetting";
 import { BrowserInstructions } from "../components/AgentInstructions";
 import ActivityLog from "../devices/ActivityLog";
 import { Connect } from "../devices/Connect";
-import { availability, browserUnavailable, nameOf, kinds, surfaceInfo, typeOf } from "../devices/identity";
+import { availability, nameOf, kinds, surfaceInfo, typeOf } from "../devices/identity";
 import Account from "./Account";
-import { BrowserbaseSettings } from "./BrowserbaseSettings";
+import { Compute } from "../devices/Compute";
 import "./settings.css";
 
 function Toggle({
@@ -360,75 +358,6 @@ function Connections() {
   );
 }
 
-function Compute() {
-  const { t } = useTranslation();
-  const [connect, setConnect] = useState<"browser" | "emulator" | "browserbase">();
-  const inventory = useSurfaces();
-  const ready = inventory.data?.surfaces.filter((item) => item.availability === "ready") ?? [];
-  const localBrowsers = ready.filter(
-    (item) => item.kind === "browser" && item.provider !== "browserbase",
-  ).length;
-  const virtual = ready.filter((item) => item.kind === "emulator").length;
-  return (
-    <div className="stack">
-      <div className="panel preference-list">
-        <h2>{t(strings.common.host)}</h2>
-        <p>{t(strings.settings.computeHint)}</p>
-        <Failure error={inventory.error} retry={() => void inventory.refetch()} />
-        {inventory.isLoading && <Loading />}
-        {inventory.data && (
-          <>
-            <div className="setting-row">
-              <span>
-                {t(strings.settings.browserCapacity)}
-                <small>
-                  {inventory.data.browser_available === false
-                    ? t(browserUnavailable(inventory.data))
-                    : t(strings.settings.active, { count: localBrowsers })}
-                </small>
-              </span>
-              <button
-                onClick={() => setConnect("browser")}
-                disabled={inventory.data.browser_available === false}
-              >
-                <Globe size={17} aria-hidden />
-                {t(strings.common.connect)}
-              </button>
-            </div>
-            <div className="setting-row">
-              <span>
-                {t(strings.settings.emulatorCapacity)}
-                <small>{t(strings.settings.active, { count: virtual })}</small>
-              </span>
-              <button onClick={() => setConnect("emulator")}>
-                <Layers size={17} aria-hidden />
-                {t(strings.common.connect)}
-              </button>
-            </div>
-            <Link className="button" to="/settings?section=connections">
-              <Radio size={17} aria-hidden />
-              {t(strings.settings.connection)}
-            </Link>
-          </>
-        )}
-      </div>
-      {inventory.data && (
-        <BrowserbaseSettings
-          view={inventory.data.browserbase}
-          connect={() => setConnect("browserbase")}
-        />
-      )}
-      {connect && (
-        <Connect
-          initial={connect === "browserbase" ? "browser" : connect}
-          initialProvider={connect === "browserbase" ? "browserbase" : "managed"}
-          close={() => setConnect(undefined)}
-        />
-      )}
-    </div>
-  );
-}
-
 function Diagnostics() {
   const { t } = useTranslation();
   const { data, isLoading, isFetching, error, refetch } = useQuery({
@@ -489,7 +418,9 @@ const groups = [
 export default function SettingsPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const [id, , , Page] = groups.find(([key]) => key === params.get("section")) ?? groups[0];
+  const { hash } = useLocation();
+  const section = params.get("section") ?? hash.slice(1);
+  const [id, , , Page] = groups.find(([key]) => key === section) ?? groups[0];
   return (
     <section data-testid={selectors.pages.settings}>
       <div className="headline">

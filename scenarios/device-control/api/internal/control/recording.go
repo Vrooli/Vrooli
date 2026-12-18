@@ -200,6 +200,16 @@ func (s *Service) capture(ctx context.Context, request CaptureRequest, allowWire
 	if err != nil {
 		return RunResult{}, err
 	}
+	// A device reachable only through a trusted node is captured there: the
+	// host node runs the capture under the lease and uploads the frame, which is
+	// persisted here as evidence. This is the operation-level routing a remote
+	// placement selects; a local device, or one without a stable cross-node
+	// identity, keeps the in-process path below.
+	if kind == "screenshot" || kind == "recording" {
+		if node, ok := s.routableRemoteNode(device.ID); ok {
+			return s.remoteCaptureRun(ctx, device, request, node, kind)
+		}
+	}
 	if kind == "console" || kind == "network" {
 		return RunResult{Disposition: "no_evidence", Binding: RunBinding{DeviceID: device.ID}, Chapters: []Chapter{{ID: "capture", Title: kind, Disposition: "unavailable", Message: "Direct device capture is unavailable; a debuggable WebView may be inspected through the WebView attachment and browser workflow. No conclusion about events is possible."}}}, nil
 	}

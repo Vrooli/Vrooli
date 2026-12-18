@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
-	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -87,7 +86,7 @@ func execGit(ctx context.Context, dir, name string, args ...string) ([]byte, err
 	return out, nil
 }
 
-func (g *gitWorkingTreeSource) Snapshot(ctx context.Context) (WorkingTreeSnapshot, error) {
+func (g *gitWorkingTreeSource) Snapshot(ctx context.Context, desktop *NodePlatform) (WorkingTreeSnapshot, error) {
 	// Resolve the repo root so the returned RepoDir is absolute and the file list
 	// is relative to a stable base (the SSHDriver tars from RepoDir).
 	rootOut, err := g.run(ctx, g.repoDir, "git", "rev-parse", "--show-toplevel")
@@ -111,35 +110,27 @@ func (g *gitWorkingTreeSource) Snapshot(ctx context.Context) (WorkingTreeSnapsho
 		}
 	}
 
-	// -z gives NUL-terminated paths so filenames with spaces/newlines survive; -c
-	// tracked, -o untracked, --exclude-standard honours .gitignore.
-	lsOut, err := g.run(ctx, root, "git", "ls-files", "-z", "-c", "-o", "--exclude-standard")
+	var files []string
+	if desktop != nil {
+		files, err = desktopSources(ctx, root, *desktop)
+	} else {
+		var listed []byte
+		listed, err = g.run(ctx, root, "git", "ls-files", "-z", "-c", "-o", "--exclude-standard")
+		files = splitNUL(listed)
+	}
 	if err != nil {
 		return WorkingTreeSnapshot{}, fmt.Errorf("enumerate working tree: %w", err)
 	}
-	files := splitNUL(lsOut)
-	// git ls-files can list the same path twice (once tracked, once as an "other")
-	// only in edge cases; dedupe + sort so the digest is deterministic regardless.
-	files = dedupeSorted(files)
-	// Keep the contract explicit even if a repository-local Git exclude or a
-	// future enumeration change would otherwise omit a tracked control-plane
-	// file. The validator below fails before SSH transfer if it is unavailable.
-	files = appendRequiredSourceFiles(root, files, bridgeSourceClosureFiles)
-	if err := validateWorkingTreeSourceClosure(root, files); err != nil {
-		return WorkingTreeSnapshot{}, err
+	files = appendRequiredSourceFiles(root, dedupeSorted(files), bridgeSourceClosureFiles)
+	if desktop == nil {
+		if err := validateWorkingTreeSourceClosure(root, files); err != nil {
+			return WorkingTreeSnapshot{}, err
+		}
 	}
-
 	digest, entries, err := digestFileEntries(root, files)
 	if err != nil {
 		return WorkingTreeSnapshot{}, err
 	}
-	for _, rel := range files {
-		if rel == "packages/proto/gen/go/cli/v1/runtime.pb.go" {
-			log.Printf("working-tree snapshot root=%s runtime.pb.go=%s", root, entries[rel])
-			break
-		}
-	}
-
 	return WorkingTreeSnapshot{
 		BaseHEAD:   base,
 		BaseBranch: branch,
@@ -150,17 +141,21 @@ func (g *gitWorkingTreeSource) Snapshot(ctx context.Context) (WorkingTreeSnapsho
 	}, nil
 }
 
-// Materialize checks out an exact local commit in a temporary Git worktree so
-// pinned onboarding can cross-build the same node bundle working-tree mode
-// ships, without mutating the control-plane checkout. A commit that is not
-// available in the local object database returns an error; callers treat that
-// as unavailable prebuilt artifacts and may fall back to node-side source build.
+// Materialize checks out an exact commit in a temporary Git worktree so pinned
+// onboarding can cross-build the same node bundle working-tree mode ships,
+// without mutating the control-plane checkout. If the commit is not yet in the
+// local object database, it is fetched from origin once before failing; callers
+// still treat a truly unavailable commit as unavailable prebuilt artifacts and
+// may fall back to a node-side source build.
 func (g *gitWorkingTreeSource) Materialize(ctx context.Context, revision string) (string, func(), error) {
 	g.materializes.Lock()
 	defer g.materializes.Unlock()
 	revision = strings.TrimSpace(revision)
 	if revision == "" {
 		return "", nil, fmt.Errorf("pinned tree revision is required")
+	}
+	if strings.HasPrefix(revision, "-") {
+		return "", nil, fmt.Errorf("pinned tree revision %q must not start with '-'", revision)
 	}
 	rootOut, err := g.run(ctx, g.repoDir, "git", "rev-parse", "--show-toplevel")
 	if err != nil {
@@ -171,7 +166,26 @@ func (g *gitWorkingTreeSource) Materialize(ctx context.Context, revision string)
 		return "", nil, fmt.Errorf("control-plane repo root is empty")
 	}
 	if _, err := g.run(ctx, root, "git", "cat-file", "-e", revision+"^{commit}"); err != nil {
-		return "", nil, fmt.Errorf("target commit %s is not available in the control-plane checkout: %w", revision, err)
+		// The revision resolver may have validated a commit against the remote
+		// that the local clone has not fetched yet. Fetch it into the object
+		// database (never touching the working tree) and retry before declaring
+		// pinned prebuilds unavailable.
+		fetchCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		_, fetchErr := g.run(fetchCtx, root, "git", "fetch", "--no-tags", "origin", revision)
+		if fetchErr != nil {
+			// Some remotes reject fetching an arbitrary SHA even when the commit
+			// is reachable from a branch. Fall back to the configured remote
+			// refspec once before declaring the commit unavailable.
+			_, fullFetchErr := g.run(fetchCtx, root, "git", "fetch", "--no-tags", "origin")
+			if fullFetchErr != nil {
+				cancel()
+				return "", nil, fmt.Errorf("target commit %s is not available in the control-plane checkout and could not be fetched from origin: %v (full refspec fetch: %v; local lookup: %v)", revision, fetchErr, fullFetchErr, err)
+			}
+		}
+		cancel()
+		if _, err = g.run(ctx, root, "git", "cat-file", "-e", revision+"^{commit}"); err != nil {
+			return "", nil, fmt.Errorf("target commit %s is still not available in the control-plane checkout after fetching from origin: %w", revision, err)
+		}
 	}
 	dir, err := os.MkdirTemp("", "vrooli-bridge-pinned-*")
 	if err != nil {

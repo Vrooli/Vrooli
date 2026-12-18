@@ -4,18 +4,22 @@ Use the extension to share a selected Chrome tab with a Web Console conversation
 
 ## Install or update
 
-1. In a Web Console conversation on this computer, open **Browser & devices** and choose **Connect Chrome**.
-2. Choose **Download extension ZIP**. Extract all files into a folder you can keep. **Save extension folder** is an alternative when Chrome supports saving a folder directly.
-3. Keep Web Console open. In another tab, open `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select the folder containing `manifest.json`. Pin **Vrooli Device Control**.
-4. Return to the conversation. Refresh it if the request has not appeared. Check the version Web Console offers and Chrome extension ID `offokopcpedbcbhcpgfclbhgnibkjeem`.
+1. For direct control, open **Devices → Connect → Browser → My Chrome** in local Device Control. For agent assistance, open **Browser & devices → Connect Chrome** in the Web Console conversation.
+2. Choose **Save extension folder**. Web Console also offers a ZIP. Extract it before loading the extension.
+3. In another tab, open `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select the folder containing `manifest.json`. Pin **Vrooli Device Control**.
+4. Return to the app. Check the offered version and Chrome extension ID `offokopcpedbcbhcpgfclbhgnibkjeem`.
 
 Chrome’s debugger permission enables input and screenshots on a shared tab. Installing the extension gives the agent no tab. You choose the tab, and any access across sites requires another permission.
 
-From a source checkout, **Use the local installation folder** shows `scenarios/device-control/extension`. Choose the extension directory itself if the file picker suggests its tests folder.
+From a source checkout, **Use the local installation folder** shows `scenarios/device-control/extension`.
 
 **Reload** reads Chrome's original folder. If that folder moved, use **Load unpacked** with the new folder. The public manifest key keeps the extension ID stable. End any share and save local steps before reloading.
 
-## Share a tab
+## Control your own tab in Studio
+
+Click **Choose a tab**. Within five minutes, open the extension on the intended page, check that the recipient is Device Control, and choose **Share this tab**. The local operator can view and control this tab for up to eight hours. **Release control** leaves viewing active. **Stop sharing** ends access. Direct sharing grants no agent access. End that share before switching to an agent.
+
+## Share a tab with an agent
 
 Agents can visit sites and test local apps in an isolated browser without
 this extension. When your signed-in Chrome session is needed, Web Console
@@ -67,7 +71,7 @@ inspection. Keep passwords, OAuth approvals and account decisions in your hands.
 
 ## Record locally
 
-Choose **Record this page**, perform the steps and choose **Stop recording**. **Save steps** downloads JSON. In Device Control, open **Library**, choose **Import recording**, supply a starting URL and replace text placeholders. Review targets and effects before running. Position-based selectors can change as the page changes.
+Choose **Record this page**, perform the steps and choose **Stop recording**. Open **Device Control → Library → New** on this computer and reopen the extension there. Verify the destination address, then choose **Send steps**. Only the open editor receives the draft. For a file transfer, choose **Save a copy as JSON** and open **Library → Import recording**. Supply a starting URL, replace text placeholders and review targets and effects before running. The recording identifies controls by element type and sibling position. A changed sibling count invalidates that match. Position-based selectors can change as the page changes.
 
 - Captures trusted clicks, a small set of named navigation keys, scrolls and text placeholders. The recording excludes URLs, screenshots, DOM text, field names, typed values and printable keys.
 - The recorder is limited to the current top-level document. Finish sign-in before recording. A sign-in code or token in the address prevents recording. Sensitive fields, navigation or a tab switch stop recording. A recording ends after five minutes or 250 events.
@@ -86,8 +90,8 @@ The optional tab group and HTTP/HTTPS site permissions enable dedicated tabs and
 Run these checks from the extension directory. The Chromium check uses a disposable profile, an isolated loopback fixture, and a synthetic grant. Set `CHROMIUM_BIN` to an executable that supports loading unpacked extensions.
 
 ```sh
-node --test tests/selected-tab-bridge.test.cjs
-CHROMIUM_BIN=/path/to/chromium node --test tests/selected-tab-chromium.test.cjs
+node --test ../extension-client/tests/selected-tab-bridge.test.cjs
+CHROMIUM_BIN=/path/to/chromium node --test ../extension-client/tests/selected-tab-chromium.test.cjs
 ```
 
 Web Console also checks the extension's identity, worker script graph, and safe folder installation in `ui/src/features/desktop/chromeBridgeFiles.test.ts`.

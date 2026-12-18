@@ -634,12 +634,14 @@ func adbDeviceKind(serial string) string {
 	return "physical"
 }
 
+// deviceKind resolves a target's class from the adapter's own classification.
+// An adapter that enumerates a non-serial target (an iOS simulator, a desktop
+// session) declares its Kind; only an adapter that has not classified a target
+// falls back to the Android serial heuristic. The control plane never branches
+// on a strategy id to decide a device class.
 func deviceKind(device strategy.Device) string {
-	if device.StrategyID == "ios-simctl" {
-		return "emulator"
-	}
-	if strings.EqualFold(strings.TrimSpace(device.StrategyID), "host-desktop") {
-		return "desktop"
+	if kind := strings.TrimSpace(device.Kind); kind != "" {
+		return kind
 	}
 	return adbDeviceKind(device.Serial)
 }

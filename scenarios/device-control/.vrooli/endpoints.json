@@ -1319,6 +1319,136 @@
       }
     },
     {
+      "id": "fleet_dispatch",
+      "path": "/api/v1/fleet/dispatch",
+      "method": "POST",
+      "summary": "Run a device-control verb on a trusted node",
+      "description": "",
+      "category": "fleet",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "fleet_nodes",
+      "path": "/api/v1/fleet/nodes",
+      "method": "GET",
+      "summary": "List fleet nodes and their execution substrates",
+      "description": "",
+      "category": "fleet",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "fleet_devices",
+      "path": "/api/v1/fleet/devices",
+      "method": "GET",
+      "summary": "List each node's device inventory",
+      "description": "",
+      "category": "fleet",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "fleet_device_state",
+      "path": "/api/v1/fleet/device-state",
+      "method": "POST",
+      "summary": "Read a device's live state from the node that hosts it",
+      "description": "",
+      "category": "fleet",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "fleet_artifact",
+      "path": "/api/v1/fleet/artifact",
+      "method": "GET",
+      "summary": "Fetch the bytes a dispatched run produced",
+      "description": "",
+      "category": "fleet",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "sessions_list",
       "path": "/api/v1/sessions",
       "method": "GET",
@@ -2339,6 +2469,32 @@
       }
     },
     {
+      "id": "surface_computers",
+      "path": "/api/v1/surfaces/desktop/computers",
+      "method": "GET",
+      "summary": "Find linked computers without starting a desktop session",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "surface_desktop_check",
       "path": "/api/v1/surfaces/desktop/setup",
       "method": "GET",
@@ -2378,6 +2534,110 @@
           "request": {
             "transport": "json",
             "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_chrome_setup",
+      "path": "/api/v1/surfaces/chrome",
+      "method": "GET",
+      "summary": "Check local Chrome pairing and find the bundled extension",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_chrome",
+      "path": "/api/v1/surfaces/chrome",
+      "method": "POST",
+      "summary": "Offer a short-lived request for the operator to share one Chrome tab",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_compute",
+      "path": "/api/v1/surfaces/compute",
+      "method": "GET",
+      "summary": "List compatible hosts and optionally read the caller’s rentals",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "surface_compute_price",
+      "path": "/api/v1/surfaces/compute/price",
+      "method": "GET",
+      "summary": "Check a current host estimate without ordering",
+      "description": "",
+      "category": "surfaces",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
           },
           "response": {
             "transport": "json",
@@ -2576,7 +2836,7 @@
       "id": "surface_close",
       "path": "/api/v1/surfaces/{id}/close",
       "method": "POST",
-      "summary": "Close this idle temporary guest and remove its data",
+      "summary": "End a Chrome share, idle temporary Android guest or reviewed idle hosted browser",
       "description": "",
       "category": "surfaces",
       "rest_exception": {

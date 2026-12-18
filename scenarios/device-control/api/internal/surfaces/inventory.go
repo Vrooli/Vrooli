@@ -18,18 +18,19 @@ import (
 
 type Surface struct {
 	control.DeviceTarget
-	Transports        map[string][]string         `json:"transports,omitempty"`
-	Isolated          bool                        `json:"isolated,omitempty"`
-	ExpiresAt         *time.Time                  `json:"expires_at,omitempty"`
-	Pending           *control.TurnRequest        `json:"pending_agent,omitempty"`
-	RestoreFailed     bool                        `json:"restore_failed,omitempty"`
-	Provider          string                      `json:"provider,omitempty"`
-	ControllerProfile *strategy.ControllerProfile `json:"controller_profile,omitempty"`
-	Capabilities      []string                    `json:"capabilities"`
-	LeaseID           string                      `json:"lease_id,omitempty"`
-	URL               string                      `json:"url,omitempty"`
-	Default           bool                        `json:"is_default,omitempty"`
-	Device            *control.Device             `json:"device,omitempty"`
+	Transports         map[string][]string         `json:"transports,omitempty"`
+	Isolated           bool                        `json:"isolated,omitempty"`
+	ExpiresAt          *time.Time                  `json:"expires_at,omitempty"`
+	Pending            *control.TurnRequest        `json:"pending_agent,omitempty"`
+	RestoreFailed      bool                        `json:"restore_failed,omitempty"`
+	Provider           string                      `json:"provider,omitempty"`
+	ControllerProfile  *strategy.ControllerProfile `json:"controller_profile,omitempty"`
+	SnapshotIntervalMS int                         `json:"snapshot_interval_ms,omitempty"`
+	Capabilities       []string                    `json:"capabilities"`
+	LeaseID            string                      `json:"lease_id,omitempty"`
+	URL                string                      `json:"url,omitempty"`
+	Default            bool                        `json:"is_default,omitempty"`
+	Device             *control.Device             `json:"device,omitempty"`
 }
 
 func browserView(t browser.Target) Surface {
@@ -43,6 +44,12 @@ func browserView(t browser.Target) Surface {
 			ControlID: t.ControlID, AgentRunID: t.AgentRunID, ReturnToRunID: t.ReturnToRunID, LeaseExpires: t.LeaseExpires,
 			CanObserve: ready, CanControl: ready},
 		RestoreFailed: t.RestoreFailed, Provider: t.Provider, LeaseID: t.LeaseID, Capabilities: capabilities, URL: t.URL, Default: t.IsDefault,
+	}
+	if t.HostedUntil != nil {
+		v.ExpiresAt = t.HostedUntil
+		if ready && t.Driver == "idle" {
+			v.Capabilities = append(v.Capabilities, "close")
+		}
 	}
 	v.handoff()
 	return v
@@ -106,7 +113,7 @@ func desktopView(t control.DeviceTarget) Surface {
 
 func desktopState(q request, t control.DeviceTarget) Surface {
 	v := desktopView(t)
-	if localDesktopRequest(q.Request) && q.desktop.CanRequestAgent(q.Context()) {
+	if localEnrollmentRequest(q.Request) && q.desktop.CanRequestAgent(q.Context()) {
 		v.Capabilities = append(v.Capabilities, "request-turn")
 		v.Pending = q.desktop.PendingAgent()
 		if v.Pending != nil && t.Driver == "human" && t.ControlID != "" && t.CanControl && t.CanObserve {
@@ -146,6 +153,9 @@ func (s *service) list(_ http.ResponseWriter, q request) (any, error) {
 		for _, t := range targets {
 			surfaces = append(surfaces, browserView(t))
 		}
+	}
+	for _, tab := range s.chrome.Targets(q.owner) {
+		surfaces = append(surfaces, chromeView(tab))
 	}
 	if q.desktop != nil {
 		surfaces = append(surfaces, desktopState(q, q.desktop.State(q.Context())))
@@ -216,6 +226,13 @@ func (s *service) open(_ http.ResponseWriter, q request) (any, error) {
 }
 
 func (s *service) state(_ http.ResponseWriter, q request) (any, error) {
+	if q.tab != nil {
+		t, ok := q.tab.State()
+		if !ok {
+			return nil, browser.ErrOffline
+		}
+		return chromeView(t), nil
+	}
 	if q.desktop != nil {
 		return desktopState(q, q.desktop.State(q.Context())), nil
 	}
@@ -308,6 +325,13 @@ func (s *service) claim(w http.ResponseWriter, q request) (any, error) {
 		return nil, err
 	}
 	var v Surface
+	if q.tab != nil {
+		target, err := q.tab.Claim(q.token)
+		if err != nil {
+			return nil, err
+		}
+		return chromeView(target), nil
+	}
 	if q.desktop != nil {
 		claim, err := q.desktop.Claim(q.Context(), q.token)
 		if err != nil {
@@ -373,7 +397,9 @@ func (s *service) release(w http.ResponseWriter, q request) (any, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(q.Context()), 5*time.Second)
 	defer cancel()
 	var err error
-	if q.desktop != nil {
+	if q.tab != nil {
+		err = q.tab.Release(q.token)
+	} else if q.desktop != nil {
 		err = q.desktop.Release(ctx, q.token)
 	} else if q.browser() {
 		err = s.browsers.Release(ctx, q.owner, q.browserID, q.token)
@@ -467,11 +493,14 @@ func (s *service) frame(w http.ResponseWriter, q request) (any, error) {
 	}
 	var frame strategy.Frame
 	var err error
-	if q.desktop != nil {
-		frame, err = q.desktop.Frame(q.Context())
-		if err == nil {
-			w.Header().Set("X-Surface-Frame-Revision", frame.Revision)
+	if q.tab != nil {
+		preview, e := q.tab.Frame(q.Context())
+		if e != nil {
+			return nil, e
 		}
+		frame = strategy.Frame{Bytes: preview.JPEG, MediaType: "image/jpeg", Width: preview.Width, Height: preview.Height, Revision: preview.Revision}
+	} else if q.desktop != nil {
+		frame, err = q.desktop.Frame(q.Context())
 	} else if s.native.IsIOSSimulator(q.id) {
 		frame, err = s.native.ObserveIOSSimulator(q.Context(), q.id)
 	} else {
@@ -480,6 +509,9 @@ func (s *service) frame(w http.ResponseWriter, q request) (any, error) {
 	}
 	if err != nil {
 		return nil, err
+	}
+	if frame.Revision != "" {
+		w.Header().Set("X-Surface-Frame-Revision", frame.Revision)
 	}
 	w.Header().Set("Content-Type", frame.MediaType)
 	w.Header().Set("X-Surface-Frame-Width", strconv.Itoa(frame.Width))

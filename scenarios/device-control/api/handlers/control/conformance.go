@@ -39,12 +39,15 @@ func (h *handler) runAndroidConformance(w http.ResponseWriter, r *http.Request) 
 
 func (h *handler) listStrategies(w http.ResponseWriter, r *http.Request) {
 	decls := h.service.Strategies(r.Context())
+	// Resolve the fleet inventory once for the whole list rather than once per
+	// strategy, so a large fleet is not read N times.
+	verdicts := h.service.PlacementVerdicts(r.Context(), decls)
 	out := make([]map[string]any, 0, len(decls))
 	for _, d := range decls {
 		// Tiers are derived from the declared capabilities. Some strategies
 		// intentionally leave Declaration.Tiers empty so the capability model
 		// remains the single source of truth.
-		out = append(out, map[string]any{"id": d.StrategyID, "description": d.Description, "status": d.Status, "reason": d.Reason, "supported_host_os": append([]string{}, d.SupportedHostOS...), "capabilities": d.Capabilities, "tiers": strategy.Tiers(d), "executable_step_kinds": h.service.ExecutableSteps(d), "next_actions": append([]string{}, d.NextActions...), "promotable": d.Promotable, "evidence_class": d.EvidenceClass, "minimum_useful_fps": d.MinimumUsefulFPS})
+		out = append(out, map[string]any{"id": d.StrategyID, "description": d.Description, "status": d.Status, "reason": d.Reason, "supported_host_os": append([]string{}, d.SupportedHostOS...), "substrates": append([]string{}, d.Substrates...), "placement": verdicts[d.StrategyID], "capabilities": d.Capabilities, "tiers": strategy.Tiers(d), "executable_step_kinds": h.service.ExecutableSteps(d), "next_actions": append([]string{}, d.NextActions...), "promotable": d.Promotable, "evidence_class": d.EvidenceClass, "minimum_useful_fps": d.MinimumUsefulFPS})
 	}
 	write(w, http.StatusOK, map[string]any{"strategies": out})
 }

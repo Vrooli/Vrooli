@@ -33,7 +33,7 @@ func preflight(ctx context.Context, w io.Writer, platform string, p desktopwebrt
 		case "linux":
 			result.Reason, result.Recovery = "binding_required", "select_the_exact_wayland_session_and_compositor"
 		case "windows":
-			result.Reason, result.Recovery = "windows_transport_unavailable", "use_the_isolated_ui_automation_fixture"
+			result.Reason, result.Recovery = "no_interactive_session", "open_from_the_approved_windows_login"
 		default:
 			result.Reason, result.Recovery = "unsupported_platform", "select_a_supported_companion"
 		}

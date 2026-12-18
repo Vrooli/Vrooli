@@ -22,14 +22,16 @@ export function useViewer(surface: Surface, quality: Quality, interval: Timing, 
   const scope = useOperatorScope();
   const desktop = surface.kind === "desktop";
   const blocked =
-    desktop && (!scope || surface.can_observe === false || surface.lock_state === "locked" || surface.screen_state === "off");
+    desktop &&
+    (!scope || surface.can_observe === false || surface.lock_state === "locked" || surface.screen_state === "off");
   const desktopTurn = desktop ? JSON.stringify([surface.driver, surface.control_id]) : "";
   // An approved desktop turn is already being watched. Keep the signed
   // stream alive until takeover, visibility loss or revocation.
   const sharing = desktop && surface.driver === "agent";
   const portal = desktop && surface.desktop_portal === true && !sharing;
   const request = useRef<string>();
-  const revisionRequired = desktop && capabilities.includes("input");
+  const cadence = quality === "still" ? interval : (surface.snapshot_interval_ms ?? interval);
+  const revisionRequired = (desktop && capabilities.includes("input")) || capabilities.includes("frame-revision");
   const counters = useRef({ bytes: 0, count: 0, fps: 0 });
   const reviewing = desktop && !!surface.pending_agent && capabilities.includes("request-turn");
   const supports = !sharing && !reviewing && capabilities.includes("frame");
@@ -87,7 +89,7 @@ export function useViewer(surface: Surface, quality: Quality, interval: Timing, 
       modes,
       {
         paint(mode, image, size, bytes, frameRevision, codec) {
-          if (revisionRequired && !frameRevision) throw new Error("Missing desktop frame revision.");
+          if (revisionRequired && !frameRevision) throw new Error("Missing frame revision.");
           const width = "displayWidth" in image ? image.displayWidth : image.width;
           const height = "displayHeight" in image ? image.displayHeight : image.height;
           if (target.width !== width) target.width = width;
@@ -119,7 +121,7 @@ export function useViewer(surface: Surface, quality: Quality, interval: Timing, 
           if (portal) setView({ needsSharing: true });
         },
       },
-      { interval, portal, desktop },
+      { interval: cadence, portal, desktop },
     );
     const retire = () => {
       painted.current = undefined;
@@ -127,12 +129,12 @@ export function useViewer(surface: Surface, quality: Quality, interval: Timing, 
       ctx.clearRect(0, 0, target.width, target.height);
     };
     // Invalidate the old pixels and input before React mounts a new workspace.
-    const unsubscribe = desktop ? onOperatorChange(retire) : undefined;
+    const unsubscribe = revisionRequired ? onOperatorChange(retire) : undefined;
     return () => {
       unsubscribe?.();
       retire();
     };
-  }, [id, modes, epoch, interval, desktop, desktopTurn, revisionRequired, portal]);
+  }, [id, modes, epoch, cadence, desktop, desktopTurn, revisionRequired, portal]);
 
   const observable = !blocked && (supports || jpeg || avc);
   const available = !paused && !blocked && availability === "ready";
@@ -140,9 +142,10 @@ export function useViewer(surface: Surface, quality: Quality, interval: Timing, 
   const driving =
     desktop && surface.driver === "human" && !!surface.control_id && surface.can_control !== false && revisionRequired;
   const canSend = useCallback(
-    () => available && !document.hidden && (
-      desktop ? driving && !!painted.current?.revision : !observable || !!painted.current
-    ),
+    () =>
+      available &&
+      !document.hidden &&
+      (desktop ? driving && !!painted.current?.revision : !observable || !!painted.current),
     [available, desktop, driving, observable],
   );
   return {

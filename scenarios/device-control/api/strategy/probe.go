@@ -47,6 +47,16 @@ func WithSupportedHostOS(d Declaration, supported ...string) Declaration {
 	return d
 }
 
+// WithSubstrates records the execution substrates that can host this adapter.
+// The values are canonical placement.SubstrateKind strings; the resolver
+// matches them against a fleet inventory and reports where the adapter can
+// run, including on a remote node. It complements, and does not replace, the
+// SupportedHostOS gate during migration.
+func WithSubstrates(d Declaration, kinds ...string) Declaration {
+	d.Substrates = append([]string{}, kinds...)
+	return d
+}
+
 func UnsupportedReason(supported []string) string {
 	ordered := append([]string{}, supported...)
 	sort.Strings(ordered)

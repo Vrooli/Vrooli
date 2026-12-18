@@ -4,6 +4,12 @@ Record the observable gap, its owner and what would close it. Keep secrets, capt
 
 ## Entries
 
+### 2026-12-17 — Placement inventory and remote transport
+
+Placement resolves a declared substrate requirement against a Bridge-backed inventory: `NodeRegistryService.ListNodes` supplies fleet nodes, and the projection maps the node's operating system, online state, and any substrate the node agent reported ready (`SubstrateObservations` in the Bridge agent, capability id `substrate`). The local host and the node agent probe the same facts through the shared `hostruntime` package, including `windows-whpx` (via `WHvGetCapability`) on Windows, `linux-kvm` / `android-container` / `wine` on Linux and `macos-host` on macOS.
+
+A non-desktop transport now runs over the lane. A device reachable only through a trusted node routes its state read and its screenshot/recording capture to the host node through the Bridge dispatch gate (D-033), fetching produced artifacts back from Bridge by reference. What remains: the Android isolated guest still gates on the virtualization provider's own `android_kvm_unavailable` reason rather than declaring `linux-kvm` / `windows-whpx` for placement to resolve (a `resource-android-sdk` change), and actuation/flow still run in-process against a remote device because the node's `device actuate` requires a lease valid on the node (D-034: the node verifies a dispatched lease against Bridge's reach record). Owner: Device Control with Bridge; closure needs a substrate-declared guest path and the node-verified lease path that unblocks remote actuation.
+
 ### 2026-12-17 — Commercial admission
 
 A local check and a synthetic purchase establish that the result can be delivered. They leave live-value reconciliation, deployment trust, provider billing and real public egress isolation unverified. Keep [hosted admission](../../verification/RELEASE.md) closed until Compute Manager, the worker, Commerce and Treasury agree on the approved deployment, exact limits and customer recovery path. A failed application can still be a delivered evaluation. A worker that never starts cannot.

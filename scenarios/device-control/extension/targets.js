@@ -1,7 +1,7 @@
 // This function runs entirely inside Chrome's isolated world. References are
 // random capabilities into a bounded, document-local set of weak node handles.
 // Neither the handles nor field values are sent to the extension worker.
-function inspectInput({ type, selector, ref, url, x, y, frame, policy, confirm, clearFirst }) {
+function inspectInput({ type, selector, ref, url, x, y, x2, y2, frame, policy, confirm, clearFirst }) {
   if (location.href !== url || (frame && (innerWidth !== frame.pageWidth || innerHeight !== frame.pageHeight))) return;
   const privateSelector = policy.markers + ',' + policy.selectors +
     ',iframe,frame,object,embed,[inert],[hidden],[aria-hidden="true"],input[type="hidden" i]';
@@ -184,12 +184,25 @@ function inspectInput({ type, selector, ref, url, x, y, frame, policy, confirm, 
     return focused() === element && !blocked(element) && location.href === url &&
       resolve()?.element === element ? { editable: true } : null;
   }
-  if (type === 'pointer_click' || type === 'scroll') {
+  if (type.startsWith('pointer_') || type === 'scroll') {
     if (frame) {
       x *= innerWidth / frame.width;
       y *= innerHeight / frame.height;
     }
-    return hit(x, y) ? { x, y, width: innerWidth, height: innerHeight } : null;
+    if (!hit(x, y)) return;
+    const point = { x, y, width: innerWidth, height: innerHeight, hidden: document.hidden === true };
+    if (type !== 'pointer_drag') return point;
+    const end = { x: x2 * innerWidth / frame.width, y: y2 * innerHeight / frame.height };
+    // The worker replays only this short, preflighted path. A private field,
+    // an embedded document or a disabled control interrupts the gesture.
+    const steps = Math.max(2, Math.min(24, Math.ceil(Math.hypot(end.x - x, end.y - y) / 18)));
+    const path = [];
+    for (let i = 1; i <= steps; i++) {
+      const next = { x: x + (end.x - x) * i / steps, y: y + (end.y - y) * i / steps };
+      if (!hit(next.x, next.y)) return;
+      path.push(next);
+    }
+    return { ...point, path };
   }
   const field = focused();
   if (blocked(field)) return;

@@ -10,6 +10,7 @@ import (
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/authn"
 	coredb "github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/operator"
 )
@@ -24,7 +25,7 @@ func localAuthority(authority string) bool {
 
 // The normal workspace may be reached through a tunnel. Enrollment is
 // narrower, with a direct local browser origin AND a separate native prompt.
-func localDesktopRequest(r *http.Request) bool {
+func localEnrollmentRequest(r *http.Request) bool {
 	if !operator.Local(r.Context()) || coredb.IsTestMode(r.Context()) {
 		return false
 	}
@@ -55,7 +56,7 @@ func localDesktopRequest(r *http.Request) bool {
 
 func (s *service) configureDesktop(w http.ResponseWriter, q request) (any, error) {
 	confirmed := q.Method == http.MethodPost
-	if !localDesktopRequest(q.Request) {
+	if !localEnrollmentRequest(q.Request) {
 		if confirmed {
 			fail(w, http.StatusForbidden, "desktop_local_only", "Connect from Device Control on this computer.")
 			return nil, nil
@@ -111,8 +112,42 @@ func (s *service) configureDesktop(w http.ResponseWriter, q request) (any, error
 // can keep its own explicitly approved desktop turn alive.
 func desktopTab(r *http.Request) string {
 	tabs := r.Header.Values("X-Surface-Viewer")
-	if len(tabs) != 1 || !validID(tabs[0]) || !localDesktopRequest(r) {
+	if len(tabs) != 1 || !validID(tabs[0]) || !localEnrollmentRequest(r) {
 		return ""
 	}
 	return tabs[0]
+}
+
+type linkedComputer struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	OS     string `json:"os"`
+	Online bool   `json:"online"`
+}
+
+// The Bridge roster has its own refresh cycle. A sleeping or unreachable
+// computer must not delay opening an isolated browser.
+func (s *service) computers(_ http.ResponseWriter, q request) (any, error) {
+	if q.URL.RawQuery != "" || q.ContentLength != 0 || q.token != "" {
+		return nil, errInvalid
+	}
+	if _, err := authn.RequireIndependentHuman(q.Context()); err != nil || coredb.IsTestMode(q.Context()) {
+		return nil, errUnsupported
+	}
+	ctx, cancel := context.WithTimeout(q.Context(), 3*time.Second)
+	defer cancel()
+	type roster struct {
+		Computers   []linkedComputer `json:"computers"`
+		Origin      string           `json:"origin,omitempty"`
+		Unavailable bool             `json:"unavailable,omitempty"`
+	}
+	nodes, err := s.native.LinkedNodes(ctx)
+	out := roster{Computers: make([]linkedComputer, 0, len(nodes)), Unavailable: err != nil}
+	for _, n := range nodes {
+		out.Computers = append(out.Computers, linkedComputer{ID: n.ID, Name: n.Name, OS: string(n.OS), Online: n.Reachable})
+	}
+	if port, err := discovery.DefaultResolver().ResolveScenarioPort(ctx, "web-console", discovery.UIPortKey); err == nil && port > 0 {
+		out.Origin = discovery.BrowserURLForHost(discovery.ExternalHost(q.Request), "web-console", port)
+	}
+	return out, nil
 }

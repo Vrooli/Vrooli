@@ -8,7 +8,7 @@ import (
 )
 
 func screenCaptureKitCapture(context.Context) (*image.RGBA, error) { return nil, ErrNativeBuild }
-func screenCaptureKitDisplay(context.Context) (darwinDisplay, error) {
-	return darwinDisplay{}, ErrNativeBuild
+func screenCaptureKitDisplay(context.Context) (desktopDisplay, error) {
+	return desktopDisplay{}, ErrNativeBuild
 }
 func postQuartzEvent(quartzEvent) error { return ErrNativeBuild }

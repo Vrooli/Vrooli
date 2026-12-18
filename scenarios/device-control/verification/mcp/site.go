@@ -21,13 +21,21 @@ type siteOffer struct {
 // Challenge and preflight share the exact same client-derived buyer as the
 // final order. Return only typed public grant data, never the private proof.
 func (a *adapter) checkSite(ctx context.Context, in contract.Input, key string, challenge bool) (object, error) {
-	if !a.service || a.readOnly || a.client == nil || in.Fixture() {
-		return nil, errors.New("site authorization requires a configured rehearsal service and an HTTPS check")
+	response, ready, err := a.site(ctx, in, key, challenge)
+	if err != nil {
+		return nil, err
+	}
+	return content(response, !ready), nil
+}
+
+func (a *adapter) site(ctx context.Context, in contract.Input, key string, challenge bool) (any, bool, error) {
+	if !a.service || a.readOnly || a.client == nil || in.Fixture() || !a.purchase.matches(in, key) {
+		return nil, false, errors.New("site authorization requires a matching HTTPS check and checkout plan")
 	}
 	proof := a.derive("buyer", key)
 	binding, err := contract.SiteBinding(contract.Digest([]byte(proof)), in)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	action := "/preflight"
 	if challenge {
@@ -36,9 +44,9 @@ func (a *adapter) checkSite(ctx context.Context, in contract.Input, key string, 
 	payload, _ := json.Marshal(object{"offer_id": tool, "offer_version": 1, "job_input": in})
 	raw, err := a.request(ctx, "POST", orderPath+action, payload, proof, jsonType, maxControlBytes)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	expected := siteOffer{tool, 1, sandboxMode}
+	expected := siteOffer{tool, 1, a.mode()}
 	if challenge {
 		var grant struct {
 			siteOffer
@@ -46,35 +54,40 @@ func (a *adapter) checkSite(ctx context.Context, in contract.Input, key string, 
 			Grant contract.SiteGrant `json:"grant"`
 		}
 		if strict(raw, &grant) != nil || grant.siteOffer != expected || !grant.Grant.ValidFor(binding, in, time.Now()) || grant.Path != grant.Grant.Path() {
-			return nil, errors.New("site challenge did not match this buyer and check")
+			return nil, false, errors.New("site challenge did not match this buyer and check")
 		}
-		return content(grant, false), nil
+		return grant, true, nil
 	}
 	var check struct {
 		siteOffer
 		contract.Preflight
 	}
 	if strict(raw, &check) != nil || check.siteOffer != expected || !check.Valid() {
-		return nil, errors.New("invalid site eligibility response")
+		return nil, false, errors.New("invalid site eligibility response")
 	}
-	return content(check, check.Status != contract.Ready), nil
+	return check, check.Status == contract.Ready, nil
 }
 
 // An opt-in private seed lets separate CI commands derive the same buyer.
-// It is bound to one direct TLS rehearsal origin and its pinned certificate.
+// Its origin and either its rehearsal certificate or host plan are fixed.
 // Neither the seed nor a proof enters command arguments, reports or stdout.
 func (a *adapter) resumeSession(path string) error {
-	if !a.service || a.readOnly || a.client == nil || a.sandboxPin == "" || !filepath.IsAbs(path) {
-		return errors.New("use an absolute session path and a configured HTTPS rehearsal with a positive budget")
+	if !a.service || a.readOnly || a.client == nil || (a.sandboxPin == "" && a.purchase == nil) || !filepath.IsAbs(path) {
+		return errors.New("use an absolute private session path and a configured service with a positive budget")
 	}
 	type state struct {
 		Origin      string `json:"origin"`
-		Certificate string `json:"certificate_sha256"`
+		Certificate string `json:"certificate_sha256,omitempty"`
+		Plan        string `json:"plan_sha256,omitempty"`
 		Seed        []byte `json:"seed"`
+	}
+	var plan string
+	if a.purchase != nil {
+		plan = a.purchase.digest
 	}
 	f, err := createPrivate(path)
 	if err == nil {
-		err = json.NewEncoder(f).Encode(state{a.base, a.sandboxPin, a.seed[:]})
+		err = json.NewEncoder(f).Encode(state{a.base, a.sandboxPin, plan, a.seed[:]})
 		return errors.Join(err, f.Close())
 	}
 	if !errors.Is(err, os.ErrExist) {
@@ -82,11 +95,11 @@ func (a *adapter) resumeSession(path string) error {
 	}
 	raw, err := readBounded(path, maxControlBytes, true)
 	if err != nil {
-		return errors.New("sandbox session requires a private regular file")
+		return errors.New("buyer session requires a private regular file")
 	}
 	var saved state
-	if strict(raw, &saved) != nil || saved.Origin != a.base || saved.Certificate != a.sandboxPin || len(saved.Seed) != len(a.seed) {
-		return errors.New("sandbox session does not match the configured authority")
+	if strict(raw, &saved) != nil || saved.Origin != a.base || saved.Certificate != a.sandboxPin || saved.Plan != plan || len(saved.Seed) != len(a.seed) {
+		return errors.New("buyer session does not match the configured authority")
 	}
 	copy(a.seed[:], saved.Seed)
 	return nil

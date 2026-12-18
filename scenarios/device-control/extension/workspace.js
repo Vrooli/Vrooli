@@ -85,7 +85,9 @@ function localPage(sender) {
 }
 
 chrome.runtime.onConnectExternal?.addListener(port => {
-  if (port.name !== 'vrooli-tab-share' || !localPage(port.sender)) return port.disconnect();
+  if (!localPage(port.sender) || port.sender.tab.incognito) return port.disconnect();
+  if (port.name === 'vrooli-recording-import') return registerLibrary(port);
+  if (port.name !== 'vrooli-tab-share') return port.disconnect();
   const source = port.sender.origin;
   const key = crypto.randomUUID();
   const remove = () => {
@@ -210,6 +212,16 @@ chrome.runtime.onMessageExternal.addListener((message, sender, respond) => {
       const same = preparedBy?.source === sender.origin && preparedBy.requestId === message.request_id;
       respond({ reset: idle && !preparedBy, failed: idle && same && Boolean(lastFailure) });
     }).catch(() => respond({}));
+    return true;
+  }
+  if (message?.type === 'VROOLI_BRIDGE_CANCEL' && !busy && !pairing && !active) {
+    busy = true;
+    pendingRequest().then(async pending => {
+      if (!pending?.code?.startsWith('studio-') || pending.source !== sender.origin ||
+          pending.requestId !== message.request_id || pending.fromHost) return false;
+      await clearPending();
+      return true;
+    }).catch(() => false).finally(() => { busy = false; }).then(ok => respond({ ok }));
     return true;
   }
   const offer = message?.type === 'VROOLI_BRIDGE_REGISTER';

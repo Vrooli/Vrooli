@@ -28,6 +28,7 @@ import (
 // clients. All session operations delegate to Broker; this handler has no
 // driver or browser lifecycle of its own.
 type HTTPHandler struct {
+	Studio                *StudioTabs
 	Broker                *Broker
 	Workflows             WorkflowCatalog
 	ProjectScopes         ProjectScopeAuthorizer
@@ -195,6 +196,11 @@ func (h *HTTPHandler) pairSelectedTab(w http.ResponseWriter, r *http.Request) {
 		writeError(w, errors.New("selected-tab bridge public origin is not configured"))
 		return
 	}
+	if strings.HasPrefix(request.PairingCode, "studio-") {
+		response, err := h.Studio.pair(request)
+		writeResponse(w, response, err)
+		return
+	}
 	response, err := h.Broker.PairSelectedTab(r.Context(), request, h.BridgeOrigin)
 	writeResponse(w, response, err)
 }
@@ -202,6 +208,10 @@ func (h *HTTPHandler) pairSelectedTab(w http.ResponseWriter, r *http.Request) {
 // This single-use ticket route is outside Agent Manager run-header middleware;
 // the browser extension cannot send those headers after authenticated pairing.
 func (h *HTTPHandler) selectedTabSocket(w http.ResponseWriter, r *http.Request) {
+	if ticket := r.URL.Query().Get("ticket"); strings.HasPrefix(ticket, "studio-") {
+		h.Studio.connect(w, r, ticket)
+		return
+	}
 	h.Broker.ConnectSelectedTab(w, r, h.BridgeExtensionOrigin)
 }
 

@@ -54,14 +54,14 @@ func NewWayland(sessionID string, peerPID int, compositor, version string) (*Way
 		}
 		return pin.accept(&facts, time.Now())
 	}
-	var restore wayland.RestoreGrant
+	var restore *wayland.RestoreGrant
 	var login string
 	provider, err := newWaylandProvider(version, guard, func(ctx context.Context) (waylandNative, error) {
 		if pin.bound != login {
-			restore = wayland.RestoreGrant{}
+			restore = wayland.CompanionGrant(compositor, sessionID == "active-user")
 			login = pin.bound
 		}
-		return wayland.NewForSharing(ctx, compositor, &restore)
+		return wayland.NewForSharing(ctx, compositor, restore)
 	})
 	if err == nil {
 		provider.portalDisplay = wayland.PortalDisplayID(compositor)

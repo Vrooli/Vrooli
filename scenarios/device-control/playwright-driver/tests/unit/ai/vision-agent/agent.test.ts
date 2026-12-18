@@ -17,21 +17,16 @@ import {
   type LoggerInterface,
   type NavigationConfig,
   type NavigationStep,
-  type VisionModelClientInterface,
-  type ScreenshotCaptureInterface,
-  type ElementAnnotatorInterface,
   type ActionExecutorInterface,
   type StepEmitterInterface,
-  type VisionAnalysisRequestInterface,
-  type VisionAnalysisResponseInterface,
-  type VisionModelSpecInterface,
   type ActionExecutionResult,
   type ActionExecutionContext,
   type ActionHistoryEntry,
 } from '../../../../src/ai/vision-agent';
+import { EventEmitter } from 'node:events';
 import { createHash } from 'node:crypto';
 import type { BrowserAction, ScrollAction } from '../../../../src/ai/action/types';
-import type { ElementLabel, TokenUsage } from '../../../../src/ai/vision-client/types';
+import type { ElementLabel, TokenUsage, VisionModelClient, VisionAnalysisRequest, VisionAnalysisResponse, VisionModelSpec } from '../../../../src/ai/vision-client/types';
 import type { Page } from 'playwright-core';
 import { createMockPage } from '../../../helpers';
 import { formatElementLabelsForPrompt } from '../../../../src/ai/screenshot/annotate';
@@ -46,8 +41,8 @@ import { formatElementLabelsForPrompt } from '../../../../src/ai/screenshot/anno
 function createMockDeps(overrides?: Partial<VisionAgentDeps>): VisionAgentDeps {
   return {
     visionClient: createMockVisionClient(),
-    screenshotCapture: createMockScreenshotCapture(),
-    annotator: createMockAnnotator(),
+    captureScreenshot: () => Promise.resolve(Buffer.from('mock-screenshot')),
+    admit: jest.fn(),
     actionExecutor: createMockActionExecutor(),
     stepEmitter: createMockStepEmitter(),
     logger: createNoopLogger(),
@@ -58,15 +53,15 @@ function createMockDeps(overrides?: Partial<VisionAgentDeps>): VisionAgentDeps {
 /**
  * Create a mock vision client with queueable responses.
  */
-function createMockVisionClient(): VisionModelClientInterface & {
-  queueResponse: (response: Partial<VisionAnalysisResponseInterface>) => void;
-  setDefaultResponse: (response: Partial<VisionAnalysisResponseInterface>) => void;
+function createMockVisionClient(): VisionModelClient & {
+  queueResponse: (response: Partial<VisionAnalysisResponse>) => void;
+  setDefaultResponse: (response: Partial<VisionAnalysisResponse>) => void;
   getCallCount: () => number;
   getOperationIDs: () => string[];
   setFailMode: (shouldFail: boolean, message?: string) => void;
 } {
-  const queue: Partial<VisionAnalysisResponseInterface>[] = [];
-  let defaultResponse: Partial<VisionAnalysisResponseInterface> | null = null;
+  const queue: Partial<VisionAnalysisResponse>[] = [];
+  let defaultResponse: Partial<VisionAnalysisResponse> | null = null;
   let callCount = 0;
   const operationIDs: string[] = [];
   let shouldFail = false;
@@ -79,7 +74,7 @@ function createMockVisionClient(): VisionModelClientInterface & {
   };
 
   return {
-    analyze(request: VisionAnalysisRequestInterface): Promise<VisionAnalysisResponseInterface> {
+    analyze(request: VisionAnalysisRequest): Promise<VisionAnalysisResponse> {
       callCount++;
       operationIDs.push(request.operationId);
 
@@ -101,11 +96,10 @@ function createMockVisionClient(): VisionModelClientInterface & {
         confidence: response.confidence ?? 0.9,
         tokensUsed: response.tokensUsed ?? defaultTokens,
         inferenceReceipt: response.inferenceReceipt,
-        rawResponse: JSON.stringify(response.action),
       });
     },
 
-    getModelSpec(): VisionModelSpecInterface {
+    getModelSpec(): VisionModelSpec {
       return {
         id: 'mock-model',
         displayName: 'Mock Model',
@@ -117,11 +111,11 @@ function createMockVisionClient(): VisionModelClientInterface & {
       };
     },
 
-    queueResponse(response: Partial<VisionAnalysisResponseInterface>): void {
+    queueResponse(response: Partial<VisionAnalysisResponse>): void {
       queue.push(response);
     },
 
-    setDefaultResponse(response: Partial<VisionAnalysisResponseInterface>): void {
+    setDefaultResponse(response: Partial<VisionAnalysisResponse>): void {
       defaultResponse = response;
     },
 
@@ -135,31 +129,6 @@ function createMockVisionClient(): VisionModelClientInterface & {
     setFailMode(fail: boolean, message?: string): void {
       shouldFail = fail;
       if (message) failMessage = message;
-    },
-  };
-}
-
-/**
- * Create a mock screenshot capture.
- */
-function createMockScreenshotCapture(): ScreenshotCaptureInterface {
-  return {
-    capture(_page: Page): Promise<Buffer> {
-      return Promise.resolve(Buffer.from('mock-screenshot'));
-    },
-  };
-}
-
-/**
- * Create a mock annotator.
- */
-function createMockAnnotator(): ElementAnnotatorInterface {
-  return {
-    annotate(
-      screenshot: Buffer,
-      elements: ElementLabel[]
-    ): Promise<{ image: Buffer; labels: ElementLabel[] }> {
-      return Promise.resolve({ image: screenshot, labels: elements });
     },
   };
 }
@@ -299,7 +268,7 @@ describe('VisionAgent', () => {
       };
       const visionClient = createMockVisionClient();
       visionClient.setDefaultResponse({
-        action: { type: 'done', success: true, result: 'Finished' },
+        action: { type: 'done', result: 'Finished' },
         goalAchieved: true,
       });
       const agent = createVisionAgent(createMockDeps({ visionClient, logger }));
@@ -322,7 +291,7 @@ describe('VisionAgent', () => {
         goalAchieved: false,
       });
       mockClient.queueResponse({
-        action: { type: 'done', success: true, result: 'Task completed' },
+        action: { type: 'done', result: 'Task completed' },
         reasoning: 'Goal achieved',
         goalAchieved: true,
       });
@@ -412,7 +381,7 @@ describe('VisionAgent', () => {
         });
       }
       mockClient.queueResponse({
-        action: { type: 'done', success: true, result: 'Found it' },
+        action: { type: 'done', result: 'Found it' },
         reasoning: 'Goal achieved',
         goalAchieved: true,
       });
@@ -494,7 +463,8 @@ describe('VisionAgent', () => {
         reasoning: 'Clicking button',
         goalAchieved: false,
       });
-      const deps = createMockDeps({ visionClient: mockClient });
+      const actionExecutor = createMockActionExecutor();
+      const deps = createMockDeps({ visionClient: mockClient, actionExecutor });
       const agent = createVisionAgent(deps, { stepDelayMs: 10_000, postActionSettleMs: 0 });
       const abortController = new AbortController();
       const config = createNavConfig({
@@ -510,7 +480,105 @@ describe('VisionAgent', () => {
 
       expect(result.status).toBe('aborted');
       expect(mockClient.getCallCount()).toBe(1);
-      expect(deps.actionExecutor.getCalls()).toHaveLength(1);
+      expect(actionExecutor.getCalls()).toHaveLength(1);
+    });
+
+    it('propagates a failed done verdict without crediting the task or dispatching input', async () => {
+      const visionClient = createMockVisionClient();
+      visionClient.queueResponse({
+        action: { type: 'done', result: 'No matching item' }, goalAchieved: false,
+      });
+      const actionExecutor = createMockActionExecutor();
+      const agent = createVisionAgent(createMockDeps({ visionClient, actionExecutor }));
+      const result = await agent.navigate(createNavConfig({}));
+      expect(result).toMatchObject({ status: 'failed', verifiedSuccess: false, error: 'No matching item' });
+      expect(actionExecutor.getCalls()).toHaveLength(0);
+    });
+
+    it('handles immediate resume and reacquires the page before observing on the final step', async () => {
+      const visionClient = createMockVisionClient();
+      visionClient.queueResponse({
+        action: { type: 'request_human', reason: 'Consent', interventionType: 'verification' },
+      });
+      visionClient.queueResponse({ action: { type: 'done', result: 'Ready' }, goalAchieved: true });
+      const deps = createMockDeps({ visionClient });
+      const agent = createVisionAgent(deps, { postActionSettleMs: 0 });
+      const paused: boolean[] = [];
+      const seen: NavigationStep[] = [];
+      const result = await agent.navigate(createNavConfig({
+        maxSteps: 2,
+        onStep: step => {
+          seen.push(step);
+          if (step.awaitingHuman) {
+            paused.push(agent.isPaused());
+            agent.resume();
+          }
+          return Promise.resolve();
+        },
+      }));
+      expect(paused).toEqual([true]);
+      expect(seen[0]?.screenshot.length).toBe(0);
+      expect(seen[0]?.elementLabels).toBeUndefined();
+      expect(agent.isPaused()).toBe(false);
+      expect(result).toMatchObject({ status: 'completed', summary: 'Ready', totalSteps: 2 });
+      expect(deps.admit).toHaveBeenCalled();
+    });
+
+    it('cancels a waiting handoff without another model call', async () => {
+      const visionClient = createMockVisionClient();
+      visionClient.queueResponse({
+        action: { type: 'request_human', reason: 'Consent', interventionType: 'verification' },
+      });
+      const agent = createVisionAgent(createMockDeps({ visionClient }));
+      const result = await agent.navigate(createNavConfig({
+        onStep: () => {
+          agent.abort();
+          return Promise.resolve();
+        },
+      }));
+      expect(result.status).toBe('aborted');
+      expect(agent.isPaused()).toBe(false);
+      expect(visionClient.getCallCount()).toBe(1);
+    });
+
+    it('stops if observation permission was withdrawn while the operator took control', async () => {
+      const visionClient = createMockVisionClient();
+      visionClient.queueResponse({
+        action: { type: 'request_human', reason: 'Consent', interventionType: 'verification' },
+      });
+      let active = true;
+      const captureScreenshot = jest.fn(() => Promise.resolve(Buffer.from('screenshot')));
+      const agent = createVisionAgent(createMockDeps({
+        visionClient, captureScreenshot,
+        admit: () => { if (!active) throw new Error('Owner released'); },
+      }));
+      const result = await agent.navigate(createNavConfig({
+        onStep: () => {
+          active = false;
+          agent.resume();
+          return Promise.resolve();
+        },
+      }));
+      expect(result).toMatchObject({ status: 'failed', error: 'Owner released' });
+      expect(captureScreenshot).toHaveBeenCalledTimes(1);
+      expect(visionClient.getCallCount()).toBe(1);
+    });
+
+    it('reports unavailable capture with no false human checkpoint or model charge', async () => {
+      const visionClient = createMockVisionClient();
+      const agent = createVisionAgent(createMockDeps({
+        visionClient,
+        captureScreenshot: () => Promise.reject(new Error('Protocol error')),
+      }));
+      const steps: NavigationStep[] = [];
+      const result = await agent.navigate(createNavConfig({
+        observationMode: 'image-only',
+        onStep: step => { steps.push(step); return Promise.resolve(); },
+      }));
+      expect(result.status).toBe('failed');
+      expect(steps[0]).toMatchObject({ observationReason: 'required_image_unavailable', inferenceAttempted: false });
+      expect(steps[0]?.awaitingHuman).toBeUndefined();
+      expect(visionClient.getCallCount()).toBe(0);
     });
 
     it('handles vision model errors', async () => {
@@ -539,7 +607,7 @@ describe('VisionAgent', () => {
         goalAchieved: false,
       });
       mockClient.queueResponse({
-        action: { type: 'done', success: true, result: 'Completed' },
+        action: { type: 'done', result: 'Completed' },
         reasoning: 'Done',
         goalAchieved: true,
       });
@@ -570,6 +638,60 @@ describe('VisionAgent', () => {
       expect(result.totalSteps).toBe(2);
     });
 
+    it.each(['click', 'done'] as const)('discards a stale %s after same-URL navigation and accounts once', async kind => {
+      const events = new EventEmitter();
+      const page = Object.assign(createMockPage({ url: () => 'https://example.com' }), {
+        on: events.on.bind(events),
+        off: events.off.bind(events),
+      });
+      const visionClient = createMockVisionClient();
+      const actionExecutor = createMockActionExecutor();
+      const stepEmitter = createMockStepEmitter();
+      const receipt: VisionAnalysisResponse['inferenceReceipt'] = {
+        rootOperationId: 'a'.repeat(64), source: 'vrooli-credits', provider: 'lpbs',
+        model: 'fixture', inputTokens: 1000, outputTokens: 50, accountingStatus: 'settled',
+      };
+      visionClient.queueResponse({
+        action: kind === 'click' ? { type: 'click', elementId: 1 } : { type: 'done', result: 'Old' },
+        goalAchieved: kind === 'done', inferenceReceipt: receipt,
+      });
+      visionClient.queueResponse({ action: { type: 'done', result: 'New' }, goalAchieved: true });
+      const analyze = visionClient.analyze;
+      visionClient.analyze = async request => {
+        const decision = await analyze(request);
+        if (decision.inferenceReceipt) events.emit('framenavigated', page.mainFrame());
+        return decision;
+      };
+      const agent = createVisionAgent(createMockDeps({ visionClient, actionExecutor, stepEmitter }));
+      const result = await agent.navigate(createNavConfig({ page, maxSteps: 2 }));
+      expect(result).toMatchObject({ status: 'completed', summary: 'New', totalTokens: 2100 });
+      expect(actionExecutor.getCalls()).toEqual([]);
+      expect(events.listenerCount('framenavigated')).toBe(0);
+      const steps = stepEmitter.getEmittedSteps();
+      expect(steps).toHaveLength(2);
+      expect(steps[0]).toMatchObject({ goalAchieved: false, inferenceReceipt: receipt });
+      expect(steps[0]?.error).toContain('page changed');
+      expect(steps[0]?.screenshot.length).toBe(0);
+    });
+
+    it('keeps one decision event with no preview when control is revoked during inference', async () => {
+      const visionClient = createMockVisionClient();
+      visionClient.queueResponse({ action: { type: 'click', elementId: 1 } });
+      const actionExecutor = createMockActionExecutor();
+      const stepEmitter = createMockStepEmitter();
+      const agent = createVisionAgent(createMockDeps({
+        visionClient, actionExecutor, stepEmitter,
+        admit: (_page, action) => { if (action) throw new Error('Lease ended'); },
+      }));
+      const result = await agent.navigate(createNavConfig());
+      expect(result).toMatchObject({ status: 'failed', error: 'Lease ended', totalTokens: 1050 });
+      expect(actionExecutor.getCalls()).toEqual([]);
+      const steps = stepEmitter.getEmittedSteps();
+      expect(steps).toHaveLength(1);
+      expect(steps[0]).toMatchObject({ goalAchieved: false, inferenceAttempted: true, error: 'Lease ended' });
+      expect(steps[0]?.screenshot.length).toBe(0);
+    });
+
     it('emits steps to callback and onStep handler', async () => {
       const mockClient = createMockVisionClient();
       mockClient.queueResponse({
@@ -587,7 +709,7 @@ describe('VisionAgent', () => {
         },
       });
       mockClient.queueResponse({
-        action: { type: 'done', success: true, result: 'Done' },
+        action: { type: 'done', result: 'Done' },
         reasoning: 'Complete',
         goalAchieved: true,
       });
@@ -651,7 +773,7 @@ describe('VisionAgent', () => {
         tokensUsed: { promptTokens: 1200, completionTokens: 80, totalTokens: 1280 },
       });
       mockClient.queueResponse({
-        action: { type: 'done', success: true, result: 'Done' },
+        action: { type: 'done', result: 'Done' },
         reasoning: 'Complete',
         goalAchieved: true,
         tokensUsed: { promptTokens: 1100, completionTokens: 50, totalTokens: 1150 },
@@ -733,7 +855,7 @@ describe('VisionAgent', () => {
         goalAchieved: false,
       });
       mockClient.queueResponse({
-        action: { type: 'done', success: true, result: 'Completed' },
+        action: { type: 'done', result: 'Completed' },
         reasoning: 'Done',
         goalAchieved: true,
       });
@@ -793,7 +915,7 @@ describe('VisionAgent', () => {
     it('returns correct state', async () => {
       const mockClient = createMockVisionClient();
       mockClient.queueResponse({
-        action: { type: 'done', success: true, result: 'Done' },
+        action: { type: 'done', result: 'Done' },
         reasoning: 'Complete',
         goalAchieved: true,
       });
@@ -1081,7 +1203,7 @@ describe('LoopDetector', () => {
 
       // Add 10 done actions (should never be a loop)
       for (let i = 1; i <= 10; i++) {
-        history.push(makeHistoryEntry({ type: 'done', success: true, result: 'done' }, i));
+        history.push(makeHistoryEntry({ type: 'done', result: 'done' }, i));
       }
 
       const result = detector.detect(history);
@@ -1153,11 +1275,11 @@ describe('serializeAction', () => {
 describe('independent task evidence', () => {
   const pageWithText = (text: string): Page => {
     const item = {
-      textContent: async () => text,
-      getAttribute: async () => 'https://example.test',
+      textContent: () => Promise.resolve(text),
+      getAttribute: () => Promise.resolve('https://example.test'),
     };
     return {
-      locator: () => ({ count: async () => 1, first: () => item, nth: () => item }),
+      locator: () => ({ count: () => Promise.resolve(1), first: () => item, nth: () => item }),
     } as unknown as Page;
   };
   it('does not treat model completion as verified success without postconditions', async () => {
@@ -1187,7 +1309,7 @@ describe('independent task evidence', () => {
   });
   it('blocks a model-proposed click before the executor under read_only', async () => {
     const visionClient = createMockVisionClient();
-    visionClient.queueResponse({ action: { type: 'click', x: 1, y: 1 }, goalAchieved: false });
+    visionClient.queueResponse({ action: { type: 'click', coordinates: { x: 1, y: 1 } }, goalAchieved: false });
     const actionExecutor = createMockActionExecutor();
     const execute = jest.spyOn(actionExecutor, 'execute');
     const agent = createVisionAgent(createMockDeps({ visionClient, actionExecutor }));

@@ -27,10 +27,17 @@ import (
 type companionRunner struct {
 	argv     [][]string
 	inactive bool
+	stopping int
 }
 
 func (r *companionRunner) Run(_ context.Context, argv []string, _ string, _ func(string)) (int, error) {
 	r.argv = append(r.argv, append([]string(nil), argv...))
+	if argv[1] == "print" && strings.HasSuffix(argv[2], "/"+companionLabel) {
+		if r.stopping == 0 {
+			return 113, errors.New("service absent")
+		}
+		r.stopping--
+	}
 	if r.inactive {
 		return 1, errors.New("service absent")
 	}
@@ -77,8 +84,8 @@ func TestLocalCompanionAdapterInstallsAndRemovesUserScopedFiles(t *testing.T) {
 	if err := os.WriteFile(paths.artifact, []byte("companion"), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	runner := &companionRunner{}
-	adapter := localCompanionLifecycleAdapter{homeDir: home, runner: runner, desktop: fixtureCompanion(t, desktopv1.ReadinessState_READINESS_STATE_READY)}
+	runner := &companionRunner{stopping: 1}
+	adapter := localCompanionLifecycleAdapter{homeDir: home, runner: runner, desktop: fixtureCompanion(t, "display-1", desktopv1.ReadinessState_READINESS_STATE_READY)}
 	response := adapter.install(context.Background(), &companionv1.CompanionResponse{}, paths, "display-1")
 	if response.GetState() != companionv1.CompanionState_COMPANION_STATE_READY || !response.GetUserLaunchAgent() {
 		t.Fatalf("install response=%+v", response)
@@ -89,7 +96,8 @@ func TestLocalCompanionAdapterInstallsAndRemovesUserScopedFiles(t *testing.T) {
 	if _, err := os.Stat(paths.plist); err != nil {
 		t.Fatalf("plist missing: %v", err)
 	}
-	if len(runner.argv) != 2 || runner.argv[1][0] != "launchctl" || runner.argv[1][1] != "bootstrap" {
+	if len(runner.argv) != 4 || runner.argv[0][1] != "bootout" || runner.argv[1][1] != "print" ||
+		runner.argv[2][1] != "print" || runner.argv[3][1] != "bootstrap" {
 		t.Fatalf("launchctl calls=%v", runner.argv)
 	}
 	runner.inactive = true
@@ -134,9 +142,9 @@ func TestRenderLaunchAgentEscapesUserPaths(t *testing.T) {
 	}
 }
 
-func fixtureCompanion(t *testing.T, state desktopv1.ReadinessState) localDeviceControlInteractiveAdapter {
+func fixtureCompanion(t *testing.T, display string, state desktopv1.ReadinessState) localDeviceControlInteractiveAdapter {
 	t.Helper()
-	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
 		t.Skip("requires native owner HTTP sockets")
 	}
 	ns := fmt.Sprintf("companion-qualification-%d-%s", os.Getpid(), t.Name())
@@ -146,7 +154,7 @@ func fixtureCompanion(t *testing.T, state desktopv1.ReadinessState) localDeviceC
 	}
 	rpc := connect.NewUnaryHandler(desktopconnect.DesktopSessionServiceGetReadinessProcedure,
 		func(ctx context.Context, req *connect.Request[desktopv1.GetReadinessRequest]) (*connect.Response[desktopv1.DesktopReadiness], error) {
-			if !localhttp.IsOwner(ctx) || req.Msg.GetDisplayId() != "display-1" {
+			if !localhttp.IsOwner(ctx) || req.Msg.GetDisplayId() != display {
 				return nil, connect.NewError(connect.CodePermissionDenied, errors.New("wrong peer or display"))
 			}
 			return connect.NewResponse(&desktopv1.DesktopReadiness{State: state, ReasonCode: "fixture", Recovery: "owner_action", CompanionVersion: "test-version"}), nil
@@ -166,7 +174,7 @@ func fixtureCompanion(t *testing.T, state desktopv1.ReadinessState) localDeviceC
 }
 
 func TestCompanionReportsLiveReadinessOnlyOverOwnerIPC(t *testing.T) {
-	a := localCompanionLifecycleAdapter{desktop: fixtureCompanion(t, desktopv1.ReadinessState_READINESS_STATE_UNSPECIFIED)}
+	a := localCompanionLifecycleAdapter{desktop: fixtureCompanion(t, "display-1", desktopv1.ReadinessState_READINESS_STATE_UNSPECIFIED)}
 	r := a.probe(t.Context(), &companionv1.CompanionResponse{}, "display-1", "inspect_user_launch_agent", false)
 	if r.GetState() != companionv1.CompanionState_COMPANION_STATE_DEGRADED || r.GetVersion() != "test-version" || r.GetReasonCode() != "fixture" || r.GetRecovery() != "owner_action" {
 		t.Fatalf("false ready: %v", r)
@@ -199,7 +207,7 @@ func TestCompanionArtifactIsBoundToCurrentAccount(t *testing.T) {
 }
 
 func TestCompanionSignedBridgeRequestRequiresOptInAndLiveOwner(t *testing.T) {
-	adapter := fixtureCompanion(t, desktopv1.ReadinessState_READINESS_STATE_READY)
+	adapter := fixtureCompanion(t, "display-1", desktopv1.ReadinessState_READINESS_STATE_READY)
 	client, key := signedClient(t)
 	client.cfg.NodeID = "test-peer"
 	client.cfg.PresenceOnly = true

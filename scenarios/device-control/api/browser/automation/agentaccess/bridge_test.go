@@ -1,9 +1,13 @@
 package agentaccess
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"image"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -90,7 +94,7 @@ func TestWebSocketSelectedTabBridgeBindsLeaseAndTypedOperations(t *testing.T) {
 			case "observe":
 				_ = client.WriteJSON(map[string]any{"type": "observed", "request_id": requestID, "selected_tab": map[string]any{
 					"url": "https://example.test/account", "title": "Account", "text": "signed in",
-					"screenshot": map[string]any{"data": "/9j/2Q==", "media_type": "image/jpeg", "width": 1, "height": 1, "captured_at": time.Now().UTC().Format(time.RFC3339Nano)},
+					"screenshot": map[string]any{"data": tabJPEG(1, 1), "media_type": "image/jpeg", "width": 1, "height": 1, "captured_at": time.Now().UTC().Format(time.RFC3339Nano)},
 				}})
 			case "act":
 				_ = client.WriteJSON(map[string]string{"type": "action_complete", "request_id": requestID})
@@ -117,14 +121,24 @@ func TestWebSocketSelectedTabBridgeBindsLeaseAndTypedOperations(t *testing.T) {
 	}
 }
 
+func tabJPEG(w, h int) string {
+	var b bytes.Buffer
+	if err := jpeg.Encode(&b, image.NewGray(image.Rect(0, 0, w, h)), nil); err != nil {
+		panic(err)
+	}
+	return base64.StdEncoding.EncodeToString(b.Bytes())
+}
+
 func TestValidateSelectedTabScreenshotRejectsInvalidImageMetadataAndBytes(t *testing.T) {
 	valid := &driver.CaptureScreenshotResponse{
-		Data: "/9j/2Q==", MediaType: "image/jpeg", Width: 1600, Height: 900,
+		Data: tabJPEG(1600, 900), MediaType: "image/jpeg", Width: 1600, Height: 900,
 		CapturedAt: time.Now().UTC().Format(time.RFC3339Nano),
 	}
 	cases := map[string]func(*driver.CaptureScreenshotResponse){
 		"unsupported media":    func(value *driver.CaptureScreenshotResponse) { value.MediaType = "image/png" },
 		"oversized dimensions": func(value *driver.CaptureScreenshotResponse) { value.Width = 1601 },
+		"false viewport":       func(value *driver.CaptureScreenshotResponse) { value.Width-- },
+		"empty jpeg envelope":  func(value *driver.CaptureScreenshotResponse) { value.Data = "/9j/2Q==" },
 		"invalid timestamp":    func(value *driver.CaptureScreenshotResponse) { value.CapturedAt = "yesterday" },
 		"invalid base64":       func(value *driver.CaptureScreenshotResponse) { value.Data = "not-base64" },
 		"non-jpeg bytes":       func(value *driver.CaptureScreenshotResponse) { value.Data = "aW1hZ2U=" },

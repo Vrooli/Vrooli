@@ -3,7 +3,6 @@ package agentaccess
 import (
 	"context"
 	"crypto/rand"
-	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
@@ -72,7 +71,7 @@ func (b *Broker) previewSelectedTab(e *entry, hub tabPreviewHub, cookie string, 
 	misses := 0
 	var firstMiss time.Time
 	captureOnly := true
-	ticker := time.NewTicker(500 * time.Millisecond)
+	ticker := time.NewTimer(0)
 	defer ticker.Stop()
 	for {
 		select {
@@ -84,6 +83,7 @@ func (b *Broker) previewSelectedTab(e *entry, hub tabPreviewHub, cookie string, 
 			return
 		}
 		if !hub.HasTabPreviewSubscriber(e.sessionID, cookie) {
+			ticker.Reset(250 * time.Millisecond)
 			continue
 		}
 		if b.lockStreamEntry(e) != nil {
@@ -101,9 +101,13 @@ func (b *Broker) previewSelectedTab(e *entry, hub tabPreviewHub, cookie string, 
 			if misses > 0 {
 				log.Printf("selected_tab_preview recovered missed_frames=%d", misses)
 			}
-			if misses > 0 {
-				ticker.Reset(500 * time.Millisecond)
+			// One capture at a time. Leave room for input even if capture
+			// took longer than the target interval.
+			cadence := 200 * time.Millisecond
+			if time.Now().Before(e.humanControlUntil) {
+				cadence = 80 * time.Millisecond
 			}
+			ticker.Reset(max(20*time.Millisecond, cadence-time.Since(started)))
 			misses = 0
 			captureOnly = true
 			b.addEvidenceBytes(e, len(frame))
@@ -177,7 +181,8 @@ func (b *Broker) captureTabFrame(ctx context.Context, e *entry) ([]byte, string)
 		return nil, "capture"
 	}
 	shot := tab.Screenshot
-	if len(tab.PreviewSource) > 256 || tab.URL != url || shot == nil || validateSelectedTabScreenshot(shot) != nil {
+	pixels, err := decodeSelectedTabScreenshot(shot)
+	if err != nil || len(tab.PreviewSource) > 256 || tab.URL != url {
 		return nil, "validation"
 	}
 	if !activeTabPreview(e) || b.verifySelectedTabObservationResult(ctx, e, url) != nil || !activeTabPreview(e) {
@@ -189,21 +194,30 @@ func (b *Broker) captureTabFrame(ctx context.Context, e *entry) ([]byte, string)
 		e.tabURL, e.tabTitle = url, tab.Title
 		b.mu.Unlock()
 	}
+	if e.bindViewport(tab) != nil {
+		return nil, "encoding"
+	}
+	header := mustJSON(map[string]any{"page_origin": safeOrigin(url), "input_source": e.tabInputSource, "version": 1, "session_id": e.sessionID, "captured_at": shot.CapturedAt, "viewport_width": shot.Width, "viewport_height": shot.Height})
+	frame := binary.BigEndian.AppendUint32(make([]byte, 0, 4+len(header)+len(pixels)), uint32(len(header)))
+	frame = append(frame, header...)
+	return append(frame, pixels...), "complete"
+}
+
+type tabViewport struct {
+	tabInputSource, tabInputURL, tabPreviewSource string
+	tabViewportWidth, tabViewportHeight           int
+}
+
+func (e *tabViewport) bindViewport(tab TabObservation) error {
+	shot, url := tab.Screenshot, tab.URL
 	if e.tabInputSource == "" || e.tabPreviewSource != tab.PreviewSource || e.tabInputURL != url || e.tabViewportWidth != shot.Width || e.tabViewportHeight != shot.Height {
 		var source [16]byte
 		if _, err := rand.Read(source[:]); err != nil {
-			return nil, "encoding"
+			return err
 		}
 		e.tabInputSource = hex.EncodeToString(source[:])
 		e.tabPreviewSource = tab.PreviewSource
 		e.tabInputURL, e.tabViewportWidth, e.tabViewportHeight = url, shot.Width, shot.Height
 	}
-	header := mustJSON(map[string]any{"page_origin": safeOrigin(url), "input_source": e.tabInputSource, "version": 1, "session_id": e.sessionID, "captured_at": shot.CapturedAt, "viewport_width": shot.Width, "viewport_height": shot.Height})
-	frame := binary.BigEndian.AppendUint32(nil, uint32(len(header)))
-	frame = append(frame, header...)
-	frame, err = base64.StdEncoding.AppendDecode(frame, []byte(shot.Data))
-	if err != nil {
-		return nil, "encoding"
-	}
-	return frame, "complete"
+	return nil
 }

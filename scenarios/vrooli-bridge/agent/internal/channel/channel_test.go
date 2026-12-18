@@ -213,7 +213,7 @@ func TestDial_HoldsChannelAndHeartbeats(t *testing.T) {
 		HeartbeatInterval: 10 * time.Millisecond,
 	}
 	client := NewClient(cfg,
-		WithHTTPClient(srv.Client()),
+		WithControlHTTPClient(srv.Client()),
 		WithSampler(health.Fixed{Snap: health.Snapshot{ToolchainPresent: true, DiskHeadroomBytes: 1 << 30}}),
 		WithBackoff(time.Millisecond, 5*time.Millisecond),
 	)
@@ -260,7 +260,7 @@ func TestDial_SignsWhenCredentialed(t *testing.T) {
 	}
 	cfg := config.Config{ControlPlaneURL: srv.URL, NodeID: "node-7", HeartbeatInterval: 10 * time.Millisecond}
 	client := NewClient(cfg,
-		WithHTTPClient(srv.Client()),
+		WithControlHTTPClient(srv.Client()),
 		WithSampler(health.Fixed{Snap: health.Snapshot{ToolchainPresent: true}}),
 		WithCredential(cred),
 		WithBackoff(time.Millisecond, 5*time.Millisecond),
@@ -302,7 +302,7 @@ func TestDial_ReconnectsAfterStreamDrop(t *testing.T) {
 		HeartbeatInterval: 10 * time.Millisecond,
 	}
 	client := NewClient(cfg,
-		WithHTTPClient(srv.Client()),
+		WithControlHTTPClient(srv.Client()),
 		WithSampler(health.Fixed{Snap: health.Snapshot{ToolchainPresent: true}}),
 		WithBackoff(time.Millisecond, 5*time.Millisecond),
 	)
@@ -334,7 +334,7 @@ func TestDial_VerifiesSignedFramesOverTheWire(t *testing.T) {
 
 	cfg := config.Config{ControlPlaneURL: srv.URL, NodeID: "node-int", HeartbeatInterval: 10 * time.Millisecond}
 	client := NewClient(cfg,
-		WithHTTPClient(srv.Client()),
+		WithControlHTTPClient(srv.Client()),
 		WithSampler(health.Fixed{Snap: health.Snapshot{ToolchainPresent: true}}),
 		WithCPVerifier(verifier),
 		WithBackoff(time.Millisecond, 5*time.Millisecond),

@@ -2,6 +2,7 @@ package machines
 
 import (
 	"context"
+	"encoding/hex"
 	"fmt"
 	"strconv"
 	"strings"
@@ -16,12 +17,16 @@ import (
 )
 
 type handlers struct {
-	client machinesconnect.MachineServiceClient
+	client, updateClient machinesconnect.MachineServiceClient
 }
 
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
 	httpClient, baseURL := session.NewConnectHTTPClient(core)
-	return &handlers{client: machinesconnect.NewMachineServiceClient(httpClient, baseURL)}
+	updateHTTP, updateBase := session.NewConnectHTTPClientWithTimeout(core, 8*time.Minute)
+	return &handlers{
+		client:       machinesconnect.NewMachineServiceClient(httpClient, baseURL),
+		updateClient: machinesconnect.NewMachineServiceClient(updateHTTP, updateBase),
+	}
 }
 
 func (h *handlers) create(ctx cliapp.RunContext) error {
@@ -176,13 +181,76 @@ func revocationTarget(id, node, generation string) (*machinesv1.RevokeMachineNod
 	if node == "" && generation == "" {
 		return &machinesv1.RevokeMachineNodeRequest{MachineId: id}, nil
 	}
+	scope, err := reviewedEnrollment(id, node, generation)
+	if err != nil {
+		return nil, err
+	}
+	return &machinesv1.RevokeMachineNodeRequest{ExpectedEnrollment: scope}, nil
+}
+
+func reviewedEnrollment(id, node, generation string) (*machinesv1.ReviewedEnrollment, error) {
 	n, err := strconv.ParseInt(generation, 10, 64)
-	if node == "" || strings.TrimSpace(node) != node || err != nil || n <= 0 || strconv.FormatInt(n, 10) != generation {
+	if id == "" || strings.TrimSpace(id) != id || node == "" || strings.TrimSpace(node) != node || err != nil || n <= 0 || strconv.FormatInt(n, 10) != generation {
 		return nil, fmt.Errorf("supply both --expected-node and --expected-generation with the exact reviewed id and positive generation")
 	}
-	// No machine_id on this request. Older Bridge servers must fail
-	// closed instead of resolving whichever enrollment is current.
-	return &machinesv1.RevokeMachineNodeRequest{ExpectedEnrollment: &machinesv1.ReviewedEnrollment{MachineId: id, NodeId: node, EnrollmentGeneration: n}}, nil
+	return &machinesv1.ReviewedEnrollment{MachineId: id, NodeId: node, EnrollmentGeneration: n}, nil
+}
+
+func (h *handlers) desktopLink(ctx cliapp.RunContext) error {
+	id := ctx.Positional("id")
+	target, err := reviewedEnrollment(id, ctx.Flag("expected-node"), ctx.Flag("expected-generation"))
+	if err != nil {
+		return err
+	}
+	mode := ctx.Flag("mode")
+	if mode != "on" && mode != "off" {
+		return fmt.Errorf("choose --mode on or --mode off")
+	}
+	resp, err := h.client.SetDesktopLink(context.Background(), connect.NewRequest(&machinesv1.SetDesktopLinkRequest{Enrollment: target, Enabled: mode == "on"}))
+	if err != nil {
+		return cliapp.WrapAPIError("change the paired desktop connection", err, nil)
+	}
+	if resp == nil || resp.Msg == nil || resp.Msg.GetEnrollment().GetNodeId() != target.NodeId {
+		return fmt.Errorf("no confirmation for this enrollment")
+	}
+	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{Result: []string{"Paired desktop connection " + mode + "."}, NextCommand: []string{"vrooli-bridge companion inspect " + target.NodeId}})
+}
+
+func (h *handlers) updateAgent(ctx cliapp.RunContext) error {
+	target, err := reviewedEnrollment(ctx.Positional("id"), ctx.Flag("expected-node"), ctx.Flag("expected-generation"))
+	if err != nil {
+		return err
+	}
+	resp, err := h.updateClient.UpdatePairedAgent(context.Background(), connect.NewRequest(&machinesv1.UpdatePairedAgentRequest{Enrollment: target}))
+	if err != nil {
+		return cliapp.WrapAPIError("update the paired Mac agent", err, nil)
+	}
+	if resp == nil || !confirmedUpdate(target, resp.Msg) {
+		return fmt.Errorf("missing agent update confirmation for this exact enrollment")
+	}
+	text := "The paired Mac is online and already running this build."
+	if resp.Msg.DryRun {
+		text = "The reviewed Mac is online and idle. No build or connection was started."
+	} else if resp.Msg.Changed {
+		text = "The Mac agent was updated and reconnected with its original pairing."
+	}
+	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{Result: []string{text}})
+}
+
+func confirmedUpdate(target *machinesv1.ReviewedEnrollment, msg *machinesv1.UpdatePairedAgentResponse) bool {
+	actual := msg.GetEnrollment()
+	if !msg.GetConnected() || actual.GetMachineId() != target.MachineId || actual.GetNodeId() != target.NodeId || actual.GetEnrollmentGeneration() != target.EnrollmentGeneration {
+		return false
+	}
+	if msg.DryRun {
+		return !msg.Changed && msg.BuildSha256 == "" && msg.InstalledSha256 == ""
+	}
+	for _, digest := range []string{msg.BuildSha256, msg.InstalledSha256} {
+		if raw, err := hex.DecodeString(digest); err != nil || len(raw) != 32 {
+			return false
+		}
+	}
+	return true
 }
 
 func (h *handlers) revokeNode(ctx cliapp.RunContext) error {

@@ -14,7 +14,7 @@ import type {
   BrowserStatusSummary,
   CleanupStatus,
 } from '../../../src/observability/types';
-import { getObservabilityConfigSummary } from '../../../src/config';
+import { loadConfig } from '../../../src/config';
 import { ObservabilityCache, getObservabilityCache, resetObservabilityCache } from '../../../src/observability/cache';
 import { handleObservability, aggregateRecordingStats } from '../../../src/observability/route';
 import type { IncomingMessage, ServerResponse } from 'http';
@@ -96,7 +96,8 @@ describe('ObservabilityCollector', () => {
     try {
       for (const depth of ['standard', 'deep'] as const) {
         const deps = createMockDeps();
-        deps.getConfigSummary = getObservabilityConfigSummary;
+        const startup = loadConfig({ ...process.env, PLAYWRIGHT_DRIVER_PORT: '39400' });
+        deps.getConfigSummary = () => startup.diagnostics;
         const response = new ObservabilityCollector(deps).collect(depth);
         const cache = new ObservabilityCache(1000);
         cache.set(depth, response);
@@ -134,7 +135,8 @@ describe('ObservabilityCollector', () => {
     try {
       for (const depth of ['standard', 'deep'] as const) {
         const deps = createMockDeps();
-        deps.getConfigSummary = getObservabilityConfigSummary;
+        const startup = loadConfig({ ...process.env, PLAYWRIGHT_DRIVER_PORT: '39400' });
+        deps.getConfigSummary = () => startup.diagnostics;
         getObservabilityCache().set(depth, new ObservabilityCollector(deps).collect(depth));
         let body = '';
         const res = {

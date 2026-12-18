@@ -19,8 +19,20 @@ interface Call {
 
 type Route = (call: Call) => Response | Promise<Response> | undefined;
 
+function onlyInventory(calls: Call[]) {
+  const allowed = new Set(["/surfaces", "/surfaces/desktop/computers", "/surfaces/compute"]);
+  expect(calls.some(({ path }) => path === "/surfaces")).toBe(true);
+  expect(
+    calls.filter(
+      ({ method, path }) =>
+        !(method === "HEAD" && path === "/surfaces") && (method !== "GET" || !allowed.has(path)),
+    ),
+  ).toEqual([]);
+}
+
 function visit(route: Route, url = "/devices") {
   const calls: Call[] = [];
+  let audience: string | null = null;
   vi.stubGlobal(
     "fetch",
     vi.fn((target: string, init: RequestInit = {}) => {
@@ -34,7 +46,17 @@ function visit(route: Route, url = "/devices") {
       };
       calls.push(call);
       const result = route(call);
+      if (path === "/surfaces" && result instanceof Response)
+        audience = result.headers.get("X-Surface-Scope");
       if (result) return Promise.resolve(result);
+      const headers = new Headers();
+      if (audience) headers.set("X-Surface-Scope", audience);
+      if (path === "/surfaces/desktop/computers")
+        return Promise.resolve(
+          Response.json({ computers: [], origin: "http://localhost:31007" }, { headers }),
+        );
+      if (path === "/surfaces/compute")
+        return Promise.resolve(Response.json({ online: false, offers: [] }, { headers }));
       if (path === "/surfaces")
         return Promise.resolve(
           Response.json({
@@ -87,7 +109,7 @@ describe("operator connections", () => {
     await screen.findByTestId(selectors.pages.welcome);
     await user.click(await button("Connect a device"));
     expect(await screen.findByTestId(selectors.pages.chooseBrowser)).toBeVisible();
-    expect(calls.every((call) => call.path === "/surfaces")).toBe(true);
+    onlyInventory(calls);
   });
 
   it("never asks for a terminal launch on a refused direct Live link", async () => {
@@ -122,7 +144,7 @@ describe("operator connections", () => {
     expect(await button("Remove favorite")).toBeEnabled();
     await user.click(await button("Reset"));
     expect(await button("Replay actions")).toBeDisabled();
-    expect(calls.map((call) => call.path)).toEqual(["/surfaces"]);
+    onlyInventory(calls);
   });
 
   it("opens /example directly without consulting a workspace or a device", async () => {
@@ -157,10 +179,10 @@ describe("operator connections", () => {
           })
         : undefined,
     );
-    await user.click(await screen.findByTestId(selectors.pages.connect));
+    await user.click(await button(i18n.t(strings.welcome.connect)));
     await user.click(await screen.findByTestId(selectors.pages.chooseBrowser));
     expect(await screen.findByText(i18n.t(strings.errors.credentialStore))).toBeVisible();
-    expect(calls.every((call) => call.path === "/surfaces")).toBe(true);
+    onlyInventory(calls);
   });
 
   it("keeps device setup available without promoting an unavailable browser", async () => {
@@ -169,9 +191,9 @@ describe("operator connections", () => {
     );
     await screen.findByTestId(selectors.pages.welcome);
     expect(screen.queryByRole("button", { name: i18n.t(strings.welcome.browser) })).toBeNull();
-    await user.click(await screen.findByTestId(selectors.pages.connect));
+    await user.click(await button(i18n.t(strings.welcome.connect)));
     expect(await screen.findByTestId(selectors.pages.chooseBrowser)).toBeVisible();
-    expect(calls.every((call) => call.path === "/surfaces")).toBe(true);
+    onlyInventory(calls);
   });
 
   function studioResponse(body: unknown, options: ResponseInit = {}) {
@@ -291,7 +313,7 @@ describe("operator connections", () => {
     await user.selectOptions(provider, "browserbase");
     expect(await screen.findByRole("checkbox")).not.toBeChecked();
     await user.click(await button("Close"));
-    expect(calls.every((call) => call.path === "/surfaces")).toBe(true);
+    onlyInventory(calls);
   });
 
   it("reuses a named creation key after a lost response and rotates it for a different profile", async () => {
@@ -437,6 +459,57 @@ describe("operator connections", () => {
     expect(calls.every((call) => call.method === "GET")).toBe(true);
   });
 
+  it("finds a paired computer before it offers a display and opens the exact linked desktop", async () => {
+    vi.stubGlobal("AbortController", transferableAbortController().constructor);
+    const { user, calls } = visit(
+      ({ path }) =>
+        path === "/surfaces/desktop/computers"
+          ? Response.json({
+              computers: [
+                { id: "office-mac", os: "macos", online: true, name: "Minimouse" },
+                { id: "living-room", os: "windows", online: true, name: "Shared PC" },
+              ],
+              origin: "http://localhost:31007",
+            })
+          : undefined,
+      "/devices?kind=desktop&q=mini",
+    );
+    const mac = await screen.findByRole("link", { name: "Minimouse" });
+    expect(screen.queryByText("Shared PC")).toBeNull();
+    expect(screen.getByText(i18n.t(strings.inventory.connected, { count: 1 }))).toBeVisible();
+    expect(screen.queryByTitle(i18n.t(strings.connect.desktopSetup.remote))).toBeNull();
+    await user.click(mac);
+    const frame = await screen.findByTitle<HTMLIFrameElement>(i18n.t(strings.connect.desktopSetup.remote));
+    expect(frame.src).toBe("http://localhost:31007/desktops#node=office-mac");
+    expect(frame).toHaveAttribute("hidden");
+    onlyInventory(calls);
+  });
+
+  it("opens the trusted desktop panel only after the exact Web Console answers", async () => {
+    const copy = strings.connect.desktopSetup;
+    const setup = "/surfaces/desktop/setup";
+    const { user, calls } = visit(() => undefined);
+    await user.click(await button(i18n.t(strings.welcome.connect)));
+    await user.click(await button(new RegExp(i18n.t(strings.connect.desktop))));
+    expect(calls.some((c) => c.path === setup)).toBe(false);
+    await user.click(await button(i18n.t(strings.computers.manage)));
+    const frame = await screen.findByTitle<HTMLIFrameElement>(i18n.t(copy.remote));
+    expect(new URL(frame.src).pathname).toBe("/desktops");
+    const ready = (origin: string) =>
+      window.dispatchEvent(
+        new MessageEvent("message", { origin, source: frame.contentWindow, data: "vrooli.desktop.ready" }),
+      );
+    act(() => {
+      ready("http://localhost:31008");
+    });
+    expect(frame).toHaveAttribute("hidden");
+    act(() => {
+      ready(new URL(frame.src).origin);
+    });
+    expect(frame).not.toHaveAttribute("hidden");
+    expect(calls.some((c) => c.path === setup)).toBe(false);
+    onlyInventory(calls);
+  });
   it("separates checking, confirming and viewing a local desktop", async () => {
     const copy = strings.connect.desktopSetup;
     const setup = "/surfaces/desktop/setup";
@@ -450,10 +523,10 @@ describe("operator connections", () => {
       }
       return Response.json({ state: "ready", surface_id: "local" });
     });
-    await user.click(await screen.findByTestId(selectors.pages.connect));
+    await user.click(await button(i18n.t(strings.welcome.connect)));
     await user.click(await button(new RegExp(i18n.t(strings.connect.desktop))));
     expect(calls.filter((c) => c.path === setup)).toHaveLength(0);
-    await user.click(await button(i18n.t(copy.check)));
+    await user.click(await button(new RegExp(i18n.t(strings.computers.here))));
     expect(await screen.findByText(i18n.t(copy.gnome))).toBeVisible();
     expect(screen.getByText(i18n.t(copy.waylandView))).toBeVisible();
     await user.click(await button(i18n.t(copy.connect)));
@@ -484,9 +557,9 @@ describe("operator connections", () => {
       if (method === "GET") return Response.json({ state: "configured", desktop: "x11" });
       return new Promise<Response>(() => {});
     });
-    await user.click(await screen.findByTestId(selectors.pages.connect));
+    await user.click(await button(i18n.t(strings.welcome.connect)));
     await user.click(await button(new RegExp(i18n.t(strings.connect.desktop))));
-    await user.click(await button(i18n.t(copy.check)));
+    await user.click(await button(new RegExp(i18n.t(strings.computers.here))));
     expect(await screen.findByText(i18n.t(copy.reasons.local))).toBeVisible();
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
     remote = false;
@@ -519,7 +592,7 @@ describe("operator connections", () => {
         });
     });
     await user.click(await button("Connect a device"));
-    await user.click(await button(/^Android phone/));
+    await user.click(await screen.findByTestId(selectors.pages.chooseAndroid));
     await user.click(await button("Check connection"));
     expect(await screen.findByText(i18n.t(strings.checks.debugging))).toBeVisible();
     expect(
@@ -559,7 +632,7 @@ describe("operator connections", () => {
     });
     await user.click(await button("Connect a device"));
     await user.click(await button(/^TV or media player/));
-    expect(calls.map((c) => c.path)).toEqual(["/surfaces"]);
+    onlyInventory(calls);
     await user.click(await button("Search local network"));
     expect(await screen.findByTestId(selectors.pages.discoveryList)).toHaveTextContent("Nest Mini");
     expect(await screen.findByText(i18n.t(strings.connect.castHint))).toBeVisible();
@@ -807,7 +880,7 @@ describe("temporary Android", () => {
     await user.click(await button(/^Try an emulator/));
     expect(await screen.findByText(i18n.t(strings.guest.kvm))).toBeVisible();
     expect(screen.queryByTestId(selectors.pages.launchGuest)).toBeNull();
-    expect(calls.every(({ path }) => path === "/surfaces")).toBe(true);
+    onlyInventory(calls);
   });
 
   it("retries the same launch after losing a response and opens only the ready target", async () => {

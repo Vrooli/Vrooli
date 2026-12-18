@@ -162,6 +162,8 @@ func (h *handlers) preflightConnect(ctx cliapp.RunContext) error {
 		Capabilities: splitCSV(ctx.Flag("capabilities")),
 		SkipSetup:    ctx.BoolFlag("skip-setup"), SkipPrereqs: ctx.BoolFlag("skip-prereqs"), ProvisionSudo: resolveProvisionSudo(ctx),
 		SetupPreset:          strings.TrimSpace(ctx.Flag("preset")),
+		DesktopCompanion:     ctx.BoolFlag("desktop-companion") || ctx.BoolFlag("desktop-link"),
+		DesktopLink:          ctx.BoolFlag("desktop-link"),
 		ProvisionServiceUser: strings.TrimSpace(ctx.Flag("provision-service-user")), SourceMode: sourceMode,
 	}))
 	if err != nil {
@@ -550,6 +552,7 @@ func (h *handlers) start(ctx cliapp.RunContext) error {
 		SkipPrereqs:          ctx.BoolFlag("skip-prereqs"),
 		ProvisionSudo:        resolveProvisionSudo(ctx),
 		SetupPreset:          strings.TrimSpace(ctx.Flag("preset")),
+		DesktopCompanion:     ctx.BoolFlag("desktop-companion"),
 		Selection:            selection,
 		ProvisionServiceUser: strings.TrimSpace(ctx.Flag("provision-service-user")),
 		SourceMode:           sourceMode,

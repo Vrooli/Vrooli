@@ -14,6 +14,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/targetmodel"
+	"github.com/vrooli/platform-go/desktopowner"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -26,9 +27,9 @@ func framePNG(t *testing.T) []byte {
 	return out.Bytes()
 }
 
-func darwinFixture(t *testing.T) (*Backend, *darwinDisplay) {
+func darwinFixture(t *testing.T) (*Backend, *desktopDisplay) {
 	t.Helper()
-	v := &darwinDisplay{user: "fixture", width: 64, height: 48, screen: true, input: true, id: 7}
+	v := &desktopDisplay{user: "fixture", width: 64, height: 48, screen: true, input: true, id: 7}
 	b := newBackendForPlatform("darwin", func(_ context.Context, name string, args ...string) ([]byte, error) {
 		if name != "ffmpeg" {
 			t.Fatalf("unexpected readiness or session command %q", name)
@@ -36,7 +37,7 @@ func darwinFixture(t *testing.T) (*Backend, *darwinDisplay) {
 		return []byte(" V....D libvpx               libvpx VP8 (codec vp8)\n"), nil
 	}, func(context.Context, string, ...string) error { return nil })
 	b.lookPath = func(binary string) (string, error) { return "/fixture/" + binary, nil }
-	b.displayFacts = func(context.Context) (darwinDisplay, error) { return *v, nil }
+	b.displayFacts = func(context.Context) (desktopDisplay, error) { return *v, nil }
 	b.nativeCapture = func(context.Context) (*image.RGBA, error) {
 		t.Fatal("unexpected pixel capture")
 		return nil, ErrUnavailable
@@ -373,26 +374,30 @@ func TestDarwinProbeChecksPermissionsWithoutScreenOrClipboard(t *testing.T) {
 	v.user = ""
 	ready, err = b.Probe(t.Context())
 	require.NoError(t, err)
-	require.Empty(t, ready)
+	require.Equal(t, NativeProbe{PermissionCode: "mac_session_unverified"}, ready)
 	require.ErrorIs(t, b.CheckSession(t.Context()), ErrUnavailable)
 }
 
-func TestDarwinProbeRequiresVP8AndRejectsVP9Only(t *testing.T) {
+func TestDarwinProbeRejectsVP9ForWebRTCButRetainsJPEG(t *testing.T) {
 	b, _ := darwinFixture(t)
 	b.command = func(context.Context, string, ...string) ([]byte, error) {
 		return []byte(" V....D libvpx-vp9 libvpx VP9 (codec vp9)\n"), nil
 	}
 	ready, err := b.Probe(t.Context())
 	require.NoError(t, err)
-	require.Equal(t, "vp8_encoder_unavailable", ready.PermissionCode)
+	require.Empty(t, ready.PermissionCode)
+	require.False(t, ready.VP8EncoderAvailable)
+	require.NotEmpty(t, ready.GeometryRevision)
 }
 
-func TestDarwinProbeRefusesMissingVP8EncoderBeforeReportingReady(t *testing.T) {
+func TestDarwinProbeRetainsJPEGWhenVP8IsUnavailable(t *testing.T) {
 	b, _ := darwinFixture(t)
 	b.lookPath = func(string) (string, error) { return "", errors.New("ffmpeg missing") }
 	ready, err := b.Probe(t.Context())
 	require.NoError(t, err)
-	require.Equal(t, "vp8_encoder_unavailable", ready.PermissionCode)
+	require.Empty(t, ready.PermissionCode)
+	require.False(t, ready.VP8EncoderAvailable)
+	require.NotEmpty(t, ready.GeometryRevision)
 	require.False(t, ready.VP8EncoderAvailable)
 }
 
@@ -814,8 +819,8 @@ func TestMacOSAccessibilityEnumeratesResolvesAndSetsText(t *testing.T) {
 		return nil
 	}
 	b.nativeCapture = func(context.Context) (*image.RGBA, error) { return frame, nil }
-	b.displayFacts = func(context.Context) (darwinDisplay, error) {
-		return darwinDisplay{user: "fixture", id: 7, width: 4, height: 5, screen: true, input: true}, nil
+	b.displayFacts = func(context.Context) (desktopDisplay, error) {
+		return desktopDisplay{user: "fixture", id: 7, width: 4, height: 5, screen: true, input: true}, nil
 	}
 	catalog, err := b.Applications(context.Background(), "lease-mac")
 	require.NoError(t, err)
@@ -865,8 +870,8 @@ func TestMacOSSemanticInvokeRefusesReplacedElement(t *testing.T) {
 		return nil
 	})
 	b.nativeCapture = func(context.Context) (*image.RGBA, error) { return frame, nil }
-	b.displayFacts = func(context.Context) (darwinDisplay, error) {
-		return darwinDisplay{user: "fixture", id: 7, width: 4, height: 5, screen: true, input: true}, nil
+	b.displayFacts = func(context.Context) (desktopDisplay, error) {
+		return desktopDisplay{user: "fixture", id: 7, width: 4, height: 5, screen: true, input: true}, nil
 	}
 	catalog, err := b.Applications(context.Background(), "lease-mac")
 	require.NoError(t, err)
@@ -928,13 +933,85 @@ func TestDarwinPixelsDropPaddingAndReleaseNativeBuffer(t *testing.T) {
 }
 
 func TestDarwinProbeReportsOnlyObservedConditions(t *testing.T) {
-	b, _ := darwinFixture(t)
-	for err, code := range map[error]string{ErrNoDisplay: "no_display", ErrScreenLocked: "screen_locked", ErrNativeBuild: "native_build_required", ErrUnavailable: ""} {
-		b.displayFacts = func(context.Context) (darwinDisplay, error) { return darwinDisplay{}, err }
+	b, v := darwinFixture(t)
+	v.width, v.height = 7680, 4320
+	ready, err := b.Probe(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, NativeProbe{PermissionCode: "display_size_unsupported"}, ready)
+	v.width = 0
+	ready, err = b.Probe(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, NativeProbe{PermissionCode: "no_display"}, ready)
+	for err, code := range map[error]string{
+		ErrNoDisplay:                      "no_display",
+		ErrScreenLocked:                   "screen_locked",
+		ErrNativeBuild:                    "native_build_required",
+		ErrUnavailable:                    "mac_session_unverified",
+		desktopowner.MacConsoleInactive:   "mac_console_inactive",
+		desktopowner.MacConsoleMismatch:   "mac_console_mismatch",
+		desktopowner.MacConsoleUnverified: "mac_console_unverified",
+		desktopowner.MacSessionUnverified: "mac_session_unverified",
+	} {
+		b.displayFacts = func(context.Context) (desktopDisplay, error) { return desktopDisplay{}, err }
 		p, e := b.Probe(t.Context())
 		require.NoError(t, e)
 		require.Equal(t, code, p.PermissionCode)
+		require.Empty(t, p.ActiveUser)
 		require.Empty(t, p.GeometryRevision)
 		require.False(t, p.ClipboardAllowed)
+		require.Error(t, b.CheckSession(t.Context()))
 	}
+}
+
+type windowsRecorder struct{ calls int }
+
+func (s *windowsRecorder) mouse(context.Context, *desktopv1.Action) error { s.calls++; return nil }
+func (s *windowsRecorder) key(context.Context, uint16, bool) error        { s.calls++; return nil }
+func (s *windowsRecorder) character(context.Context, rune) error          { s.calls++; return nil }
+func (s *windowsRecorder) buttonUp(context.Context, desktopv1.PointerAction_Button) error {
+	s.calls++
+	return nil
+}
+
+func TestWindowsCompanionRequiresAnObservedUnlockedLogin(t *testing.T) {
+	events := new(windowsRecorder)
+	b := newBackendForPlatform("windows", nil, nil)
+	b.win, b.display = events, "main"
+	b.lookPath = func(string) (string, error) { return "", exec.ErrNotFound }
+	facts := desktopDisplay{user: "test", width: 100, height: 80, screen: true, input: true, id: 8}
+	var lost error
+	b.displayFacts = func(context.Context) (desktopDisplay, error) { return facts, lost }
+	captures := 0
+	b.nativeCapture = func(context.Context) (*image.RGBA, error) {
+		captures++
+		return image.NewRGBA(image.Rect(0, 0, 100, 80)), nil
+	}
+	ready, err := b.Probe(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, "Windows", ready.SessionType)
+	require.False(t, ready.ClipboardAllowed)
+	require.False(t, ready.VP8EncoderAvailable)
+	require.Zero(t, captures)
+	click := sessions.DesktopCommand{GeometryRevision: ready.GeometryRevision, Payload: actionPayload(t, &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: &desktopv1.PointerAction{Kind: desktopv1.PointerAction_KIND_CLICK, DisplayId: "main", Button: desktopv1.PointerAction_BUTTON_PRIMARY, X: 10, Y: 30}}})}
+	require.Error(t, b.Apply(t.Context(), click))
+	data, err := b.CaptureJPEG(t.Context(), ready.GeometryRevision, 1<<20)
+	require.NoError(t, err)
+	_, err = jpeg.Decode(bytes.NewReader(data))
+	require.NoError(t, err)
+	require.NoError(t, b.Apply(t.Context(), click))
+	key := sessions.DesktopCommand{GeometryRevision: ready.GeometryRevision, Payload: actionPayload(t, &desktopv1.Action{Action: &desktopv1.Action_Key{Key: &desktopv1.KeyAction{Kind: desktopv1.KeyAction_KIND_PRESS, Key: "Enter"}}})}
+	require.NoError(t, b.Apply(t.Context(), key))
+	require.Equal(t, 3, events.calls)
+	lost = ErrScreenLocked
+	_, err = b.CaptureJPEG(t.Context(), ready.GeometryRevision, 1<<20)
+	require.Error(t, err)
+	require.Error(t, b.Apply(t.Context(), key))
+	state, err := b.Probe(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, "screen_locked", state.PermissionCode)
+	lost = nil
+	facts.id++
+	require.Error(t, b.Apply(t.Context(), click))
+	require.Equal(t, 1, captures)
+	require.Equal(t, 3, events.calls)
 }

@@ -1,16 +1,37 @@
-# Connect a Linux desktop to Studio or Portal
+# Connect a desktop
+
+## Open a linked computer
+
+Choose a computer in **Devices → Desktops** or open **Desktop** on the same machine in Web Console. The first screen checks readiness without opening your display. **Online** means Bridge can reach the computer. Someone may still need to sign in.
+
+- **Waiting for sign-in** — sign in or unlock the linked account on the computer. Leave the panel open. It checks every 12 seconds while visible and when you return. **Check now** inside the monitor checks immediately.
+- **Screen access needed** — on a Mac, allow the companion under **Privacy & Security → Screen & System Audio Recording**. **Accessibility** controls input separately. Your Mac may ask you to reopen the companion.
+- **Setup needed** — start the companion for the linked login. See the [desktop companion guide](../../ops/desktop-companion/README.md) for platform checks and how to stop sharing.
+- **Reachable** — choose **View only** or **Open with control**. You can release control and continue watching.
+
+To add a computer, choose **Connect → Desktop display → Another computer**. Pair by code if you are at both machines. Use **SSH** for a supported computer you already administer. Review the machine and account before linking. The [Bridge guide](../../../vrooli-bridge/docs/operations/RUNBOOK.md#macos-desktop-activation) covers managed connections and upgrades.
+
+### When a screen locks
+
+Use **Wake and unlock** on an Android phone when available and configured. A linked Mac, Windows or Linux computer needs its own signed-in, unlocked desktop. **Check now** only checks readiness. An enrollment key can update the companion but cannot sign a person into a desktop. For jobs that must continue unattended, choose an isolated browser or emulator.
 
 ## Connect this computer in Studio
 
 Use Device Control on the Linux computer whose desktop you want to share. The standard local service supports GNOME or KDE Plasma on Wayland and local X11. No terminal, account or password is needed for Studio.
 
 1. Open the local Device Control address in a browser on the computer. Open **Devices**, choose **Connect** or **Connect a device**, then **Desktop display**.
-2. Choose **Check this computer**. The check verifies the active, unlocked login and the display server. It does not read the screen, send input, create a grant or link an account.
+2. Choose **This computer**. The automatic check verifies the active, unlocked login and the display server. It does not read the screen, send input, create a grant or link an account.
 3. Review the detected desktop. Choose **Connect this desktop** or **Resume setup**. Confirm the native **Device Control** question on that computer within 30 seconds. Cancel any request you did not initiate.
-4. Choose **Open desktop** when ready. X11 starts viewing when opened. On Wayland choose **Request screen sharing** and select a screen in the system dialog. To send input, choose **Take control**. Wayland can require you to select the screen again and allow remote interaction.
+4. Choose **Open desktop** when ready. X11 starts viewing when opened. On Wayland choose **Request screen sharing**. If Linux asks, select a monitor. For control in GNOME, turn on **Allow Remote Interaction**. If **Remember This Selection** appears above it, leave it checked for repeat use. Choose **Share**. Select **Take control** in Studio to send input.
 5. Release control and close the view when finished. Cancelling the chooser, switching away or changing turns clears the live view. Studio requires a new frame before accepting input.
 
 The local helper waits for setup, then connects during the same service lifetime. A private file at `$XDG_RUNTIME_DIR/vrooli-desktop-owner/owner.json` binds the current Linux login. Setup will never overwrite a different login, a Portal account pin or another deployment. The check and confirmation must come from the local Studio browser. A remote connection, agent, test instance or standalone package without this helper cannot enroll a desktop.
+
+### Skip the next Linux chooser
+
+The local Studio helper and the Bridge companion ask the desktop to remember your choice separately. Grant each only the access you want. GNOME can remember a monitor when you allow interaction and keep **Remember This Selection** checked. The local user and a linked Portal account have separate choices, even when they use the same Linux login. Closing a turn still releases the keyboard and mouse.
+
+If the checkbox is missing, you can share for this turn. Enabling account linking in Portal should not hide the option. If Linux asks again, check that you are using the same account and that the desktop credential store is available. A view-only answer, a new Studio owner, an unavailable store, a revoked grant or a portal without persistent permission support can require another choice. Revoke the choice in the desktop’s permission settings. Running setup as root cannot answer the desktop chooser.
 
 ### Share one short desktop turn with a Web Console run
 

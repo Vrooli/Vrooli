@@ -77,6 +77,7 @@
   "browserIntro": "ページを開き、操作結果を確認します。",
   "deviceIntro": "接続中のデバイスの操作と検証を組み立てます。",
   "importRecording": "記録を読み込む",
+  "importFromChrome": "このタブで Device Control 拡張機能を開き、停止した記録を送信してください。JSON ファイルも選択できます。実行前に下書きを確認してください。",
   "importIntro": "Device Control の記録 JSON を選択します。入力文字は変数に置き換わります。読み込み時に実行はされません。",
   "openProgram": "プログラムを開く",
   "emptyLibrary": "保存済みのプログラムはありません",

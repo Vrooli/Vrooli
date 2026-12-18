@@ -23,6 +23,7 @@ import (
 	"vrooli-bridge/internal/cpkeys"
 	"vrooli-bridge/internal/cprev"
 	internalcredentialgrant "vrooli-bridge/internal/credentialgrant"
+	"vrooli-bridge/internal/desktoplink"
 	"vrooli-bridge/internal/hostbroker"
 	internalinteractive "vrooli-bridge/internal/interactive"
 	internalmachines "vrooli-bridge/internal/machines"
@@ -883,13 +884,29 @@ func main() {
 		fallbackMode = "tunnel"
 	}
 	endpointStore := internalreadiness.NewStore(db, internalreadiness.Endpoint{URL: readinessEndpoint, Mode: fallbackMode, Source: readinessSource})
+	controllerRoot := controlPlaneRepoDir()
+	interactiveAdmission := internalinteractive.NewAdmission()
+	updates := desktoplink.AgentUpdates{
+		Build: internalonboard.NewPairedAgentBuilder(controllerRoot),
+		Idle: func(ctx context.Context, node string) bool {
+			if sessionManager.HasOpenSession(node) || interactiveAdmission.HasOpenChannel(node) {
+				return false
+			}
+			active, err := runsSvc.List(ctx, internalruns.ListFilter{NodeID: node, Limit: 1, Statuses: []internalruns.RunStatus{
+				internalruns.StatusQueued, internalruns.StatusPushed, internalruns.StatusAcked, internalruns.StatusRunning, internalruns.StatusCancelRequested,
+			}})
+			return err == nil && len(active) == 0
+		},
+	}
+	desktopLinks := desktoplink.New(db, internalmachines.NewService(internalmachines.NewSQLiteRepository(db, clk)), registrySvc, sshSvc, cpKeypair, presenceHub.IsOnline, logger, updates)
 	onboardOpts := []internalonboard.Option{
+		internalonboard.WithDesktopLink(desktopLinks.ConnectPaired),
 		internalonboard.WithRevisionResolver(revResolver),
 		internalonboard.WithProtectionProvisioner(onboardH.NewProtectionProvisioner(cleanupSvc)),
 		internalonboard.WithCredentialStoreEscrow(onboardH.NewCredentialStoreEscrow()),
 		internalonboard.WithNodeStoreGrant(onboardH.NewNodeStoreGrantEnsurer(grantSvc, grantHandler.SyncNode)),
 		internalonboard.WithDefaultScopes(postureDefaults.NodeExecutionScopes),
-		internalonboard.WithWorkingTreeSource(internalonboard.NewWorkingTreeSource(controlPlaneRepoDir())),
+		internalonboard.WithWorkingTreeSource(internalonboard.NewWorkingTreeSource(controllerRoot)),
 		internalonboard.WithArtifactBuilder(internalonboard.NewArtifactBuilder(sshStateDir)),
 		internalonboard.WithNodeRevisionRecorder(onboardH.NewNodeRevisionRecorder(registrySvc)),
 		internalonboard.WithEndpointResolver(func(ctx context.Context) (string, string, error) {
@@ -961,7 +978,6 @@ func main() {
 		registrySvc, presenceHub,
 		queueH.NewChannelScenarioPusher(presenceHub, cpKeypair), scenarioBroker,
 	)
-	interactiveAdmission := internalinteractive.NewAdmission()
 	interactiveAdmission.SetRoutes(func() []*interactivev1.RouteCandidate {
 		// TURN values are deployment-injected and short-lived. They are returned
 		// only in the open response and are never written to Bridge state/logs.
@@ -1020,7 +1036,7 @@ func main() {
 		companionH.Module(companionManager),
 		// machines: operator-intent identity and lifecycle. It references Node
 		// lineage rather than copying Registry or live Presence state.
-		machinesH.Module(db, clk, sshSvc, registrySvc, pairingSvc, presenceHub, onboardSvc, logger, interactiveNodeRevoker),
+		machinesH.Module(db, clk, sshSvc, registrySvc, pairingSvc, presenceHub, onboardSvc, logger, interactiveNodeRevoker, desktopLinks),
 		// registry RevokeNode performs atomic revocation: durable revoke +
 		// credential destruction (pairingSvc) + live-channel drop (presenceHub).
 		registryH.Module(registrySvc, presenceHub, pairingSvc, presenceHub, watchdogConfig.PresenceStaleAfter, logger, interactiveNodeRevoker),
@@ -1154,6 +1170,9 @@ func main() {
 		innerHandler.ServeHTTP(w, r)
 	})
 
+	if err := desktopLinks.Start(context.Background(), rootMux); err != nil {
+		log.Fatalf("start managed desktop links: %v", err)
+	}
 	if err := apiserver.Run(apiserver.Config{
 		Handler: handler,
 		// The dial-out SSE channel and interactive WebSocket sessions are
@@ -1164,6 +1183,7 @@ func main() {
 		// lifetime limits remain authoritative.
 		WriteTimeout: 24 * time.Hour,
 		Cleanup: func(ctx context.Context) error {
+			desktopLinks.Close()
 			_ = mdnsResponder.Close()
 			if retentionManager != nil {
 				retentionManager.Stop()

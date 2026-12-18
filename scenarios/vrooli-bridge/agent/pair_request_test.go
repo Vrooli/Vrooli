@@ -92,6 +92,11 @@ func TestRunPairRequestSurfacesApprovalDetailsAndPersistsIdentity(t *testing.T) 
 	require.NoError(t, err)
 	require.Equal(t, "CPKEY=", string(pin))
 	require.GreaterOrEqual(t, int(polls.Load()), 2)
+	status, err := os.ReadFile(filepath.Join(stateDir, "node-status.json"))
+	require.NoError(t, err)
+	require.Contains(t, string(status), `"state":"starting"`)
+	require.Contains(t, string(status), `"node_id":"node-42"`)
+	require.Contains(t, string(status), "pairing approved")
 }
 
 func TestRunPairRequestRequiresControlPlaneURL(t *testing.T) {

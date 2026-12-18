@@ -54,10 +54,10 @@ echo '{"sessionId":"42","peerPid":"%[1]d","uid":%[2]d,"peerUid":%[2]d,"type":"x1
 	config := desktophelper.Config{
 		Version: 1, Surface: surface, SessionID: "42", Display: display, XAuthorityFile: os.Getenv("XAUTHORITY"), StateDirectory: filepath.Join(dir, "state"), GrantStatusFile: filepath.Join(dir, "grants.json"),
 	}
-	return serveDesktopAgentFixture(t, svc, dir, config, confirm), lock
+	return serveDesktopAgentFixture(t, svc, dir, "", config, confirm), lock
 }
 
-func serveDesktopAgentFixture(t *testing.T, svc *Service, dir string, config desktophelper.Config, confirm func(context.Context, uuid.UUID) error) *DesktopViewer {
+func serveDesktopAgentFixture(t *testing.T, svc *Service, dir, ownerPath string, config desktophelper.Config, confirm func(context.Context, uuid.UUID) error) *DesktopViewer {
 	t.Helper()
 	public, private, err := ed25519.GenerateKey(rand.Reader)
 	require.NoError(t, err)
@@ -74,7 +74,7 @@ func serveDesktopAgentFixture(t *testing.T, svc *Service, dir string, config des
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 2)
 	go func() { done <- owner.serveDesktopOwner(ctx, listener, config) }()
-	go func() { done <- desktophelper.Run(ctx, path, desktophelper.SessionEnvironment{}) }()
+	go func() { done <- desktophelper.RunBound(ctx, path, ownerPath, desktophelper.SessionEnvironment{}) }()
 	t.Cleanup(func() {
 		cancel()
 		defer closeListener()

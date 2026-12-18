@@ -15,6 +15,25 @@ function fakePage() {
 }
 
 describe('observeAccessibilityTree', () => {
+  test('spends the observation budget on controls and distinct text, not Chromium line fragments', async () => {
+    const node = (nodeId: string, role: string, name: string, ...childIds: string[]) =>
+      ({ nodeId, role: { value: role }, name: { value: name }, childIds });
+    const nodes = [
+      node('root', 'RootWebArea', 'Order', 'save', 'status'),
+      node('save', 'button', 'Save', 'duplicate'),
+      node('duplicate', 'StaticText', 'Save', 'line'),
+      node('line', 'InlineTextBox', 'Save'),
+      node('status', 'status', 'Result', 'result'),
+      node('result', 'StaticText', 'Complete', 'part'),
+      node('part', 'InlineTextBox', 'Complete'),
+    ];
+    const cdp = { send: async () => ({ nodes }), detach: async () => undefined };
+    const result = await observeAccessibilityTree(fakePage(), async () => cdp as never);
+    expect(result.node_count).toBe(4);
+    expect(result.root.children[0]).toMatchObject({ role: 'button', name: 'Save', children: [] });
+    expect(result.root.children[1].children).toMatchObject([{ name: 'Complete', children: [] }]);
+  });
+
   test('returns a bounded, normalized current tree without values or node handles', async () => {
     const childIds = Array.from({ length: 3_100 }, (_, index) => `node-${index}`);
     const nodes = [

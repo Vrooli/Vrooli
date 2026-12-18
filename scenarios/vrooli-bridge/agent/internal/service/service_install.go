@@ -233,19 +233,55 @@ func atoiSafe(s string) int {
 // covered by argv-level unit tests here and awaits the real mac run in phase 8;
 // no mac evidence is fabricated.
 type launchdManager struct {
-	agentDir func() (string, error)
-	uid      func() int
-	domain   func() string
-	runner   commandRunner
+	agentDir        func() (string, error)
+	uid             func() int
+	domain          func() string
+	installedDaemon func(Definition) bool
+	runner          commandRunner
 }
 
 func newLaunchdManager() launchdManager {
-	return launchdManager{agentDir: launchdAgentDir, uid: os.Getuid, domain: func() string { return resolveLaunchdDomain(os.Getuid()) }, runner: execRunner{}}
+	return launchdManager{agentDir: launchdAgentDir, uid: os.Getuid, domain: func() string { return resolveLaunchdDomain(os.Getuid()) },
+		installedDaemon: func(d Definition) bool {
+			info, err := os.Lstat(launchdSystemPath(d))
+			return err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0022 == 0
+		}, runner: execRunner{}}
 }
 
 func (launchdManager) Kind() platform.ServiceManagerKind { return platform.ServiceManagerLaunchd }
 
-func (launchdManager) Render(d Definition) (string, error) { return LaunchdPlist(d) }
+func (m launchdManager) Render(d Definition) (string, error) {
+	d, err := m.launchDefinition(d)
+	if err != nil {
+		return "", err
+	}
+	return LaunchdPlist(d)
+}
+
+// A graphical login appearing after enrollment must not move a paired
+// machine daemon into the GUI domain and leave two Bridge processes running.
+func (m launchdManager) machineScope(d Definition, domain string) bool {
+	return d.System || strings.HasPrefix(domain, "user/") ||
+		(m.installedDaemon != nil && m.installedDaemon(d))
+}
+
+func (m launchdManager) launchDefinition(d Definition) (Definition, error) {
+	if d.System || !m.machineScope(d, m.domainTarget()) {
+		return d, nil
+	}
+	d.System = true
+	if strings.TrimSpace(d.User) == "" {
+		u, err := user.Current()
+		if err != nil {
+			return d, fmt.Errorf("resolve paired launchd account: %w", err)
+		}
+		if u.Username == "" || u.Uid == "0" || !filepath.IsAbs(u.HomeDir) {
+			return d, errors.New("a paired user account is required for the Bridge daemon")
+		}
+		d.User, d.Home = u.Username, u.HomeDir
+	}
+	return d, nil
+}
 
 func (m launchdManager) domainTarget() string {
 	if m.domain != nil {
@@ -288,42 +324,20 @@ func runSudo(ctx context.Context, runner commandRunner, argv ...string) (string,
 	return runner.run(ctx, append([]string{"sudo", "-n"}, argv...)...)
 }
 
-func currentLaunchdUser() (string, error) {
-	u, err := user.Current()
-	if err != nil {
-		return "", fmt.Errorf("resolve launchd service user: %w", err)
-	}
-	if strings.TrimSpace(u.Username) == "" {
-		return "", errors.New("resolve launchd service user: empty username")
-	}
-	return u.Username, nil
-}
-
 func (m launchdManager) Install(ctx context.Context, d Definition) (InstallResult, error) {
+	d, err := m.launchDefinition(d)
+	if err != nil {
+		return InstallResult{}, err
+	}
 	plist, err := validatedLaunchdPlist(d)
 	if err != nil {
 		return InstallResult{}, err
 	}
 	domain := m.domainTarget()
-	systemScope := d.System || strings.HasPrefix(domain, "user/")
+	systemScope := d.System
 	plistPath := ""
 	stagedPath := ""
 	if systemScope {
-		// SSH-only macOS sessions have no gui/<uid> bootstrap. A LaunchAgent
-		// cannot be loaded into the background user domain, so use a
-		// LaunchDaemon and explicitly retain the unprivileged agent identity.
-		// The definition becomes system-scope so the plist carries UserName.
-		d.System = true
-		if strings.TrimSpace(d.User) == "" {
-			d.User, err = currentLaunchdUser()
-			if err != nil {
-				return InstallResult{}, err
-			}
-		}
-		plist, err = validatedLaunchdPlist(d)
-		if err != nil {
-			return InstallResult{}, err
-		}
 		stagedFile, createErr := os.CreateTemp("", "vrooli-bridge-agent-*.plist")
 		if createErr != nil {
 			return InstallResult{}, fmt.Errorf("stage launchd daemon plist: %w", createErr)
@@ -393,9 +407,9 @@ func (m launchdManager) Install(ctx context.Context, d Definition) (InstallResul
 	if _, err := run(ctx, "launchctl", "enable", target); err != nil {
 		return InstallResult{}, err
 	}
-	// kickstart -k restarts the service if it was already running so a re-install
-	// always ends with the current plist's process live.
-	if _, err := run(ctx, "launchctl", "kickstart", "-k", target); err != nil {
+	// Bootout above already retired the prior process. Keep RunAtLoad's new
+	// process alive while macOS attributes its first local network request.
+	if _, err := run(ctx, "launchctl", "kickstart", target); err != nil {
 		return InstallResult{}, err
 	}
 	return InstallResult{
@@ -410,7 +424,7 @@ func (m launchdManager) Install(ctx context.Context, d Definition) (InstallResul
 
 func (m launchdManager) Status(ctx context.Context, d Definition) (StatusResult, error) {
 	domain := m.domainTarget()
-	systemScope := d.System || strings.HasPrefix(domain, "user/")
+	systemScope := m.machineScope(d, domain)
 	plistPath, err := m.plistPath(d)
 	if err != nil {
 		return StatusResult{}, err
@@ -441,13 +455,13 @@ func (m launchdManager) Status(ctx context.Context, d Definition) (StatusResult,
 	}
 	res.Running = strings.Contains(out, "state = running")
 	res.PID = parseLaunchctlPID(out)
-	res.Detail = launchctlStateDetail(out)
+	res.Detail = serviceDomain + " " + launchctlStateDetail(out)
 	return res, nil
 }
 
 func (m launchdManager) Uninstall(ctx context.Context, d Definition) (UninstallResult, error) {
 	domain := m.domainTarget()
-	systemScope := d.System || strings.HasPrefix(domain, "user/")
+	systemScope := m.machineScope(d, domain)
 	plistPath, err := m.plistPath(d)
 	if err != nil {
 		return UninstallResult{}, err
@@ -515,15 +529,32 @@ func parseLaunchctlPID(out string) int {
 	return 0
 }
 
-// launchctlStateDetail extracts the `state = …` line from `launchctl print`.
+// Keep diagnostics to supervisor facts. The full launchctl record can
+// include inherited environment variables, command arguments and paths.
 func launchctlStateDetail(out string) string {
+	var facts []string
+	seen := make(map[string]bool)
 	for _, line := range strings.Split(out, "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "state = ") {
-			return line
+		key, value, ok := strings.Cut(strings.TrimSpace(line), " = ")
+		if !ok || seen[key] {
+			continue
 		}
+		switch key {
+		case "state":
+			if len(value) > 40 || strings.ContainsAny(value, "/\\:=") {
+				continue
+			}
+		case "runs", "last exit code", "last terminating signal":
+			if _, err := strconv.Atoi(value); err != nil {
+				continue
+			}
+		default:
+			continue
+		}
+		seen[key] = true
+		facts = append(facts, key+" = "+value)
 	}
-	return ""
+	return strings.Join(facts, ", ")
 }
 
 // ---------------------------------------------------------------------------

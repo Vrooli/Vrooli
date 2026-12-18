@@ -27,7 +27,7 @@ func (t *previewTestTab) Act(_ context.Context, a TabAction) error {
 }
 
 func (t *previewTestTab) Preview(ctx context.Context) (TabObservation, error) {
-	return TabObservation{URL: t.observedURL, PreviewSource: t.previewSource, Screenshot: &driver.CaptureScreenshotResponse{Data: "/9j/2Q==", MediaType: "image/jpeg", Width: 100, Height: 80, CapturedAt: time.Now().UTC().Format(time.RFC3339Nano)}}, nil
+	return TabObservation{URL: t.observedURL, PreviewSource: t.previewSource, Screenshot: &driver.CaptureScreenshotResponse{Data: tabJPEG(100, 80), MediaType: "image/jpeg", Width: 100, Height: 80, CapturedAt: time.Now().UTC().Format(time.RFC3339Nano)}}, nil
 }
 func TestAttachedTabPreviewConsentAndPaneBinding(t *testing.T) {
 	run := uuid.New()
@@ -64,7 +64,7 @@ func TestAttachedTabPreviewConsentAndPaneBinding(t *testing.T) {
 		t.Fatalf("unbound receipt %v %v", expiry, err)
 	}
 	frame := b.selectedTabFrame(ctx, e)
-	if len(frame) < 8 || int(binary.BigEndian.Uint32(frame))+8 != len(frame) || !bytes.HasSuffix(frame, []byte{255, 216, 255, 217}) {
+	if len(frame) < 8 || int(binary.BigEndian.Uint32(frame))+8 >= len(frame) || !bytes.HasPrefix(frame[4+binary.BigEndian.Uint32(frame):], []byte{255, 216}) || !bytes.HasSuffix(frame, []byte{255, 217}) {
 		t.Fatal("missing or malformed frame")
 	}
 	e.identityToken = "identity"
@@ -218,5 +218,26 @@ func TestPreviewRecoveryBound(t *testing.T) {
 		if delay != tc.delay || stop != tc.stop {
 			t.Errorf("%+v: delay=%v stop=%t", tc, delay, stop)
 		}
+	}
+}
+
+func TestSharedPointerBindsBothEndsBeforeDispatch(t *testing.T) {
+	v := &tabViewport{tabInputSource: "frame", tabInputURL: "https://example.test", tabViewportWidth: 100, tabViewportHeight: 60}
+	start, edge, outside := int32(20), int32(0), int32(100)
+	in := TabInput{Type: "pointer", Button: "left", Action: "drag", X: &start, Y: &start, X2: &edge, Y2: &edge, Width: 100, Height: 60, Source: "frame"}
+	for _, change := range []func(*TabInput){
+		func(d *TabInput) { d.X2 = &outside }, func(d *TabInput) { d.Y2 = nil },
+		func(d *TabInput) { d.Source = "stale" }, func(d *TabInput) { d.Action = "down" },
+		func(d *TabInput) { d.Button = "right" }, func(d *TabInput) { d.Action = "click" },
+	} {
+		bad := in
+		change(&bad)
+		if _, err := bad.action(v, nil); err == nil {
+			t.Fatalf("unbound gesture was accepted: %+v", bad)
+		}
+	}
+	got, err := in.action(v, nil)
+	if err != nil || got.Type != "pointer_drag" || got.X2 == nil || *got.X2 != 0 || got.Y2 == nil || *got.Y2 != 0 {
+		t.Fatal(got, err)
 	}
 }

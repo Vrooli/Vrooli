@@ -264,7 +264,7 @@ export async function handleSessionStart(
         quality: frameStreaming.quality,
         fps: frameStreaming.fps,
         scale: session.spec.frame_scale,
-      });
+      }, config);
     }
 
     const current = sessionManager.getSessionForLease(sessionId, spec.execution_id, leaseId);

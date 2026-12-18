@@ -29,7 +29,11 @@ type manifestArtifact struct {
 	// commands are known to Allow, while a node still needs the matching effect
 	// scope to execute one.
 	DefaultGrants []string `json:"default_grants"`
-	Outputs       []struct {
+	// NodeScoped lists the device-control verbs that read a node's device
+	// inventory without targeting one device. They are exempt from the
+	// device-lease gate; every other device-control verb is device-scoped.
+	NodeScoped []string `json:"node_scoped"`
+	Outputs    []struct {
 		Verb    string `json:"verb"`
 		Entries []struct {
 			Name       string `json:"name"`
@@ -61,6 +65,35 @@ func BuildManifest() ([]string, map[string][]ArtifactOutput, error) {
 		defaultManifestCache.entries, defaultManifestCache.outputs, defaultManifestCache.err = buildManifest()
 	})
 	return append([]string(nil), defaultManifestCache.entries...), cloneOutputs(defaultManifestCache.outputs), defaultManifestCache.err
+}
+
+var defaultNodeScopedCache struct {
+	sync.Once
+	verbs map[string]bool
+	err   error
+}
+
+// BuildNodeScoped resolves the node-scoped device-control verbs declared in the
+// checked-in dispatch artifact. These verbs read a node's device inventory
+// without targeting one device, so they are exempt from the device-lease gate.
+// A malformed artifact yields an empty set (every device-control verb is then
+// device-scoped — the safe default) rather than a panic.
+func BuildNodeScoped() map[string]bool {
+	defaultNodeScopedCache.Do(func() {
+		var artifact manifestArtifact
+		if err := json.Unmarshal(dispatchManifestJSON, &artifact); err != nil {
+			defaultNodeScopedCache.err = err
+			return
+		}
+		verbs := make(map[string]bool, len(artifact.NodeScoped))
+		for _, verb := range artifact.NodeScoped {
+			if trimmed := strings.TrimSpace(verb); trimmed != "" {
+				verbs[trimmed] = true
+			}
+		}
+		defaultNodeScopedCache.verbs = verbs
+	})
+	return defaultNodeScopedCache.verbs
 }
 
 func buildManifest() ([]string, map[string][]ArtifactOutput, error) {

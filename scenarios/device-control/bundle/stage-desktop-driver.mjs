@@ -17,11 +17,31 @@ export function verifyDesktop(root) {
   return stage(resolve(root), '--verify-only')
 }
 
+// Only the scenario-owned staging path is replaceable. A custom destination
+// is an immutable release and may contain operator files.
+function publish(temp, target) {
+  if (!existsSync(target)) return renameSync(temp, target)
+  const files = readdirSync(target).sort()
+  if (realpathSync(target) !== target || files.join('/') !== 'driver/release.json/runtime') {
+    throw new Error('Unexpected files or symlinks in the managed browser package')
+  }
+  verifyDesktop(target)
+  const previous = temp + '.previous'
+  renameSync(target, previous)
+  try {
+    renameSync(temp, target)
+  } catch (err) {
+    renameSync(previous, target)
+    throw err
+  }
+  rmSync(previous, { recursive: true })
+}
+
 // Build beside the destination so incomplete releases cannot be selected.
 // The canonical runtime contains the Playwright library, Node and Chrome.
-export function stageDesktopDriver(destination = join(scenario, 'resources/managed-browser')) {
-  const target = resolve(destination)
-  if (existsSync(target)) throw new Error('Use a new desktop package directory for each build')
+export function stageDesktopDriver(destination) {
+  const target = destination === undefined ? join(scenario, 'resources/managed-browser') : resolve(destination)
+  if (destination !== undefined && existsSync(target)) throw new Error('Use a new desktop package directory for each build')
   mkdirSync(dirname(target), { recursive: true })
   const temp = mkdtempSync(join(dirname(target), '.build-driver-'))
   try {
@@ -42,7 +62,8 @@ export function stageDesktopDriver(destination = join(scenario, 'resources/manag
     if (dependencies['playwright-core'] !== release.runtime_identity.driver_version) {
       throw new Error('Playwright pin differs from the compiled release')
     }
-    renameSync(temp, target)
+    if (destination === undefined) publish(temp, target)
+    else renameSync(temp, target)
     return join(target, 'driver')
   } finally {
     rmSync(temp, { recursive: true, force: true })

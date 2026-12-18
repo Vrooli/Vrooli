@@ -1,3 +1,4 @@
+import type { VisionAnalysisRequest } from '../../src/ai/vision-client/types';
 /**
  * The vision agent drives a real Chromium page through a stubbed model. This is a
  * driver-level check; the BAS-RH-J11 journey (API route with a stubbed model) is pending
@@ -5,12 +6,11 @@
  */
 import { itWithBrowser } from './support/browser-fixture';
 import { createActionExecutor } from '../../src/ai/action';
-import { createElementAnnotator, createScreenshotCapture } from '../../src/ai/screenshot';
+import { captureScreenshot } from '../../src/ai/screenshot';
 import {
   createNoopLogger,
   createVisionAgent,
   type VisionAgentDeps,
-  type VisionAnalysisRequestInterface,
 } from '../../src/ai/vision-agent';
 const PAGE =
   '<button id="counter" onclick="document.querySelector(\'#count\').textContent=String(Number(document.querySelector(\'#count\').textContent)+1)">Click fixture</button><span id="count">0</span>';
@@ -22,13 +22,13 @@ describe('vision agent with a stubbed model on a real browser', () => {
     async (browser) => {
       const page = await browser.newPage();
       await page.goto(`data:text/html,${encodeURIComponent(PAGE)}`, { waitUntil: 'load' });
-      const requests: VisionAnalysisRequestInterface[] = [];
+      const requests: VisionAnalysisRequest[] = [];
       const visionClient: VisionAgentDeps['visionClient'] = {
         analyze(request) {
           requests.push(request);
           if (requests.length > 1)
             return Promise.resolve({
-              action: { type: 'done', success: true, result: 'clicked' },
+              action: { type: 'done', result: 'clicked' },
               reasoning: 'done',
               goalAchieved: true,
               confidence: 1,
@@ -58,8 +58,8 @@ describe('vision agent with a stubbed model on a real browser', () => {
       const agent = createVisionAgent(
         {
           visionClient,
-          screenshotCapture: createScreenshotCapture(),
-          annotator: createElementAnnotator(),
+          captureScreenshot,
+          admit: jest.fn(),
           actionExecutor: createActionExecutor({ actionTimeout: 5000 }),
           stepEmitter: { emit: () => Promise.resolve() },
           logger: createNoopLogger(),
@@ -81,9 +81,10 @@ describe('vision agent with a stubbed model on a real browser', () => {
 
       expect(result.status).toBe('completed');
       expect(requests[0]?.goal).toContain('authorized action');
-      expect(
-        requests[0]?.conversationHistory.some(({ content }) => content.includes('Goal:'))
-      ).toBe(true);
+      expect(requests[0]?.recentActions).toEqual([]);
+      expect(requests[1]?.recentActions).toEqual([
+        { step: 1, type: 'click', success: true, pageChanged: false },
+      ]);
       expect(await page.locator('#count').textContent()).toBe('1');
     },
     30000

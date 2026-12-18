@@ -121,6 +121,7 @@ func (s *StudioPrograms) ReserveAdhocExecution(ctx context.Context, id uuid.UUID
 // Runtime owns browser transports and workers for the lifetime of Device Control.
 // Storage, ingress, workspace IPC and process shutdown belong to the host.
 type Runtime struct {
+	Chrome   *agentaccess.StudioTabs
 	WebViews *engine.AndroidWebViewEngine
 	*StudioPrograms
 	Targets   *browsertargets.Service
@@ -287,7 +288,7 @@ func Mount(mux *http.ServeMux, pool *coredb.RoutedDB, roots *filerouting.RoutedR
 		RecordingsRoot:          browserRoots,
 		ProjectRoot:             browserRoots.ProjectsRoot,
 	})
-	// Construct the navigator only after BAS has composed its session broker so
+	// Construct the navigator after composing the session broker so
 	// every driver request is bound to the canonical owner from first use.
 	playwrightNav := vision.NewPlaywrightVisionNavigator(log,
 		vision.WithPlaywrightHub(hub),
@@ -380,7 +381,7 @@ func Mount(mux *http.ServeMux, pool *coredb.RoutedDB, roots *filerouting.RoutedR
 	r.Use(middleware.SecurityHeaders)
 
 	// CORS middleware - secure by default, configurable via environment
-	bridgeOrigin, extensionOrigin := os.Getenv("DEVICE_CONTROL_BROWSER_BROWSER_BRIDGE_ORIGIN"), os.Getenv("DEVICE_CONTROL_BROWSER_BROWSER_BRIDGE_EXTENSION_ORIGIN")
+	bridgeOrigin, extensionOrigin := os.Getenv("DEVICE_CONTROL_BROWSER_BRIDGE_ORIGIN"), os.Getenv("DEVICE_CONTROL_BROWSER_BRIDGE_EXTENSION_ORIGIN")
 	if workspaceipc.PrivateEnabled() && bridgeOrigin == "" && extensionOrigin == "" {
 		if port, err := strconv.ParseUint(os.Getenv("API_PORT"), 10, 16); err == nil && port > 0 {
 			bridgeOrigin = fmt.Sprintf("http://127.0.0.1:%d", port)
@@ -414,12 +415,13 @@ func Mount(mux *http.ServeMux, pool *coredb.RoutedDB, roots *filerouting.RoutedR
 	retentionPlanner := retention.NewService(repo, retention.OSFileSystem{}, browserRoots.Recordings, log).
 		WithCaptureRoot(browserRoots.Captures).
 		WithRecoveryLockPath(sharedRecoveryLockPath())
+	var chrome *agentaccess.StudioTabs
 	var accessBroker *agentaccess.Broker
 	var agentManagerRunContext *agentaccess.AgentManagerRunContext
 	var paneStreamReceipts *agentaccess.PaneStreamReceiptAuthority
 	var agentAccessHarnesses *harness.Registry
 	if deps.SessionBroker == nil {
-		log.Warn("Agent browser access services disabled: BAS session owner unavailable")
+		log.Warn("Agent browser access services disabled: session owner unavailable")
 	} else {
 		agentManagerURL := strings.TrimSpace(os.Getenv("AGENT_MANAGER_API_URL"))
 		if agentManagerURL == "" {
@@ -585,11 +587,11 @@ func Mount(mux *http.ServeMux, pool *coredb.RoutedDB, roots *filerouting.RoutedR
 	}
 	basMeasuresMount, basMeasuresErr := basmeasuresconnect.ServeMount(db.Routed, time.Now)
 	if basMeasuresErr != nil {
-		return nil, fmt.Errorf("failed to initialize BAS measures: %w", basMeasuresErr)
+		return nil, fmt.Errorf("failed to initialize browser measures: %w", basMeasuresErr)
 	}
 	connectMounts = append(connectMounts, basMeasuresMount)
 	if err := basmeasuresconnect.MountHTTP(r.With(privateOwner), db.Routed, time.Now); err != nil {
-		return nil, fmt.Errorf("failed to mount BAS measures registry: %w", err)
+		return nil, fmt.Errorf("failed to mount browser measures registry: %w", err)
 	}
 	programVerifier := agentaccess.ProgramRuntimeRole.NewVerifier()
 	for i := range connectMounts {
@@ -696,13 +698,13 @@ func Mount(mux *http.ServeMux, pool *coredb.RoutedDB, roots *filerouting.RoutedR
 		// the driver-bound browser live transport with binary JPEG frames.
 		// RESTReason: third_party_shape (Playwright input and frame protocol).
 		browsertargets.Register(r, managedTargets, browsertargets.GatewayRole.NewVerifier())
-		// Agent CLI/MCP and program clients share the established BAS session
+		// Agent CLI/MCP and program clients share the same browser session
 		// manager. Optional authority wiring is resolved from Agent Manager;
 		// every browser mode remains unqualified until an owner supplies live
 		// qualification receipts, and every operation fails closed on missing
 		// run context or profile authority.
 		if accessBroker == nil {
-			log.Warn("Agent browser access routes disabled: BAS session owner unavailable")
+			log.Warn("Agent browser access routes disabled: session owner unavailable")
 		} else if agentAccessHarnesses == nil {
 			log.Warn("Agent browser REST routes disabled: harness registry unavailable; typed Connect service remains mounted")
 		} else {
@@ -718,7 +720,9 @@ func Mount(mux *http.ServeMux, pool *coredb.RoutedDB, roots *filerouting.RoutedR
 				}
 				return fallbackInputForwarder(sessionID, input)
 			})
+			chrome = agentaccess.NewStudioTabs(bridgeOrigin, extensionOrigin)
 			(&agentaccess.HTTPHandler{
+				Studio: chrome,
 				Broker: accessBroker, Harnesses: agentAccessHarnesses, HarnessDriver: driverClient, Workflows: deps.CatalogService,
 				ProjectScopes:         projectScopes,
 				EvidenceTokenVerifier: agentaccess.NewBrowserEvidenceTokenVerifier(),
@@ -816,11 +820,13 @@ func Mount(mux *http.ServeMux, pool *coredb.RoutedDB, roots *filerouting.RoutedR
 	// remote object store or a hybrid fallback cannot join this path.
 	screenshots, _ := deps.Storage.(*browserstorage.FileStorage)
 	return &Runtime{
+		Chrome:         chrome,
 		StudioPrograms: &StudioPrograms{agentBroker: accessBroker, screenshots: screenshots, frameIndex: repo, Clock: clock, WorkflowResolver: deps.CatalogService, Validator: workflowValidator, ExecutionService: deps.ExecutionService},
 		Targets:        managedTargets,
 		WebViews:       deps.WebViews,
 		Workspace:      browsertargets.PrivateHandler(managedTargets),
 		Close: func(ctx context.Context) error {
+			chrome.Close()
 			if stopPaneReceipts != nil {
 				stopPaneReceipts()
 			}

@@ -444,11 +444,9 @@ func inputEvidenceCategory(raw []byte) string {
 }
 
 type entry struct {
-	tabInputSource, tabInputURL, tabPreviewSource                      string // guarded by opMu
+	tabViewport
+	tabHandshake
 	tabInputSequence                                                   uint64
-	tabViewportWidth, tabViewportHeight                                int
-	challengeDocument                                                  string
-	continuityVerified                                                 bool
 	session                                                            *session.Session
 	runtimeEvidence                                                    *browserclosure.Evidence
 	permissionRef                                                      string
@@ -1956,7 +1954,7 @@ func (b *Broker) Act(ctx context.Context, sessionID string, req ActRequest) (Act
 	} else {
 		parameters = nil
 	}
-	traceOutcome := contracts.StepOutcome{SchemaVersion: outcome.SchemaVersion, PayloadVersion: outcome.PayloadVersion, StepIndex: outcome.StepIndex, Attempt: outcome.Attempt, NodeID: outcome.NodeID, StepType: outcome.StepType, Success: outcome.Success, DurationMs: outcome.DurationMs}
+	traceOutcome := actionReceipt(outcome)
 	result := ActionResult{SessionID: sessionID, Outcome: outcome}
 	b.addEvidenceBytes(e, evidencePayloadSize(req)+evidencePayloadSize(result))
 	traceTargetOrigin := ""

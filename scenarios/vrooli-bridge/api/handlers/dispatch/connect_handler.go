@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	dispatchv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/dispatch"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // dryRunHeader is the canonical header cli-core sets on `--dry-run`
@@ -90,6 +91,48 @@ func (h *connectHandler) DispatchJob(ctx context.Context, req *connect.Request[d
 		Queued:   decision.Queued,
 		Replayed: decision.Replayed,
 	}), nil
+}
+
+// HoldDeviceLease records the short-lived reach record a device-scoped dispatch
+// is checked against. Device-control owns the lease's lifecycle; Bridge stores
+// only the token and its expiry. Owner-gated.
+func (h *connectHandler) HoldDeviceLease(ctx context.Context, req *connect.Request[dispatchv1.HoldDeviceLeaseRequest]) (*connect.Response[dispatchv1.DeviceLeaseResponse], error) {
+	if _, err := auth.RequireDispatchCaller(ctx); err != nil {
+		return nil, auth.ToConnectError(err)
+	}
+	lease, err := h.deps.Service.HoldDeviceLease(ctx, dispatch.HoldDeviceLeaseInput{
+		DeviceID:   req.Msg.GetDeviceId(),
+		LeaseToken: req.Msg.GetLeaseToken(),
+		Actor:      req.Msg.GetActor(),
+		TTLSeconds: req.Msg.GetTtlSeconds(),
+	})
+	if err != nil {
+		return nil, dispatch.ToConnectError(err)
+	}
+	return connect.NewResponse(deviceLeaseResponse(lease)), nil
+}
+
+// ReleaseDeviceLease drops a device's reach record. Idempotent; owner-gated.
+func (h *connectHandler) ReleaseDeviceLease(ctx context.Context, req *connect.Request[dispatchv1.ReleaseDeviceLeaseRequest]) (*connect.Response[dispatchv1.DeviceLeaseResponse], error) {
+	if _, err := auth.RequireDispatchCaller(ctx); err != nil {
+		return nil, auth.ToConnectError(err)
+	}
+	lease, err := h.deps.Service.ReleaseDeviceLease(ctx, dispatch.ReleaseDeviceLeaseInput{
+		DeviceID:   req.Msg.GetDeviceId(),
+		LeaseToken: req.Msg.GetLeaseToken(),
+	})
+	if err != nil {
+		return nil, dispatch.ToConnectError(err)
+	}
+	return connect.NewResponse(deviceLeaseResponse(lease)), nil
+}
+
+func deviceLeaseResponse(lease dispatch.DeviceLease) *dispatchv1.DeviceLeaseResponse {
+	out := &dispatchv1.DeviceLeaseResponse{DeviceId: lease.DeviceID, Held: lease.Held}
+	if !lease.ExpiresAt.IsZero() {
+		out.ExpiresAt = timestamppb.New(lease.ExpiresAt.UTC())
+	}
+	return out
 }
 
 func credentialInjections(in []*dispatchv1.CredentialInjection) []dispatch.CredentialInjection {

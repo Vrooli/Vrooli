@@ -27,7 +27,10 @@ func TestSoftwareSimulationBridgeAdmissionAndRevocation(t *testing.T) {
 	if _, err := a.Signal(&interactivev1.SignalRequest{Grant: opened.GetGrant(), Kind: interactivev1.SignalKind_SIGNAL_KIND_OFFER, RequestId: "request-1", Generation: "generation-1", Payload: []byte("offer")}); err != nil {
 		t.Fatal(err)
 	}
-	if a.RevokeNode("node-1") != 1 {
+	if !a.HasOpenChannel("node-1") || a.HasOpenChannel("other") {
+		t.Fatal("active channel was attributed to the wrong node")
+	}
+	if a.RevokeNode("node-1") != 1 || a.HasOpenChannel("node-1") {
 		t.Fatal("expected node revoke to remove channel")
 	}
 	if _, err := a.Signal(&interactivev1.SignalRequest{Grant: opened.GetGrant(), Kind: interactivev1.SignalKind_SIGNAL_KIND_ICE, RequestId: "late-ice", Generation: "generation-1", Payload: []byte("late")}); err != ErrStale {

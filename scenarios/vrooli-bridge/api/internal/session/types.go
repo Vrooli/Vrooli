@@ -428,6 +428,18 @@ func (m *Manager) RevokeByLease(ctx context.Context, leaseID string, leaseEpoch 
 	return len(ids)
 }
 
+// HasOpenSession reports whether a node restart would close an active session.
+func (m *Manager) HasOpenSession(nodeID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, session := range m.sessions {
+		if session.NodeID == nodeID && !session.Closed {
+			return true
+		}
+	}
+	return false
+}
+
 // CloseByNode terminates every live session owned by a node whose channel has
 // disappeared. An interactive session cannot safely remain open after its
 // remote PTY transport is gone; closing it promptly gives the owner a typed,

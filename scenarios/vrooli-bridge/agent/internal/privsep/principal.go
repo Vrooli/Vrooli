@@ -4,6 +4,8 @@ import (
 	"context"
 	"path/filepath"
 	"strings"
+
+	nodestate "github.com/vrooli/platform-go/nodestate"
 )
 
 // The helper runs as root so that the runner cannot forge or widen a
@@ -33,8 +35,8 @@ func ownerEnv(home, name string, base []string) []string {
 		out = append(out, kv)
 	}
 	path := []string{
-		filepath.Join(home, ".vrooli", "bin"),
-		filepath.Join(home, ".local", "bin"),
+		nodestate.RuntimeBinDir(home),
+		nodestate.LocalBinDir(home),
 		filepath.Join(home, "go", "bin"),
 		"/usr/local/go/bin", "/opt/homebrew/bin", "/usr/local/bin",
 		"/usr/bin", "/bin", "/usr/sbin", "/sbin",

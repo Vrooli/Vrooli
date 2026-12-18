@@ -97,6 +97,10 @@
       "testId": "fleet-pairing-name",
       "selector": "[data-testid=\"fleet-pairing-name\"]"
     },
+    "fleet.pairing.profile": {
+      "testId": "fleet-pairing-profile",
+      "selector": "[data-testid=\"fleet-pairing-profile\"]"
+    },
     "fleet.pairing.submit": {
       "testId": "fleet-pairing-submit",
       "selector": "[data-testid=\"fleet-pairing-submit\"]"
@@ -116,6 +120,22 @@
     "fleet.pairing.copy": {
       "testId": "fleet-pairing-copy",
       "selector": "[data-testid=\"fleet-pairing-copy\"]"
+    },
+    "fleet.pairing.unixCommand": {
+      "testId": "fleet-pairing-unix-command",
+      "selector": "[data-testid=\"fleet-pairing-unix-command\"]"
+    },
+    "fleet.pairing.windowsCommand": {
+      "testId": "fleet-pairing-windows-command",
+      "selector": "[data-testid=\"fleet-pairing-windows-command\"]"
+    },
+    "fleet.pairing.copyUnixCommand": {
+      "testId": "fleet-pairing-copy-unix-command",
+      "selector": "[data-testid=\"fleet-pairing-copy-unix-command\"]"
+    },
+    "fleet.pairing.copyWindowsCommand": {
+      "testId": "fleet-pairing-copy-windows-command",
+      "selector": "[data-testid=\"fleet-pairing-copy-windows-command\"]"
     },
     "fleet.pairingRequests.panel": {
       "testId": "fleet-pairing-requests",
@@ -152,6 +172,10 @@
     "fleet.join.nodeName": {
       "testId": "fleet-join-node-name",
       "selector": "[data-testid=\"fleet-join-node-name\"]"
+    },
+    "fleet.join.profile": {
+      "testId": "fleet-join-profile",
+      "selector": "[data-testid=\"fleet-join-profile\"]"
     },
     "fleet.join.controlPlaneUrl": {
       "testId": "fleet-join-control-plane-url",
@@ -244,18 +268,6 @@
     "fleet.onboard.copyCliCommand": {
       "testId": "fleet-onboard-copy-cli-command",
       "selector": "[data-testid=\"fleet-onboard-copy-cli-command\"]"
-    },
-    "fleet.onboard.setupResources": {
-      "testId": "fleet-onboard-setup-resources",
-      "selector": "[data-testid=\"fleet-onboard-setup-resources\"]"
-    },
-    "fleet.onboard.setupScenarios": {
-      "testId": "fleet-onboard-setup-scenarios",
-      "selector": "[data-testid=\"fleet-onboard-setup-scenarios\"]"
-    },
-    "fleet.onboard.includeOptional": {
-      "testId": "fleet-onboard-include-optional",
-      "selector": "[data-testid=\"fleet-onboard-include-optional\"]"
     },
     "fleet.onboard.sourceWorkingTree": {
       "testId": "fleet-onboard-source-working-tree",
@@ -582,6 +594,17 @@
         }
       ]
     },
+    "fleet.pairingRequests.id": {
+      "description": "Pairing request id by request id",
+      "selectorPattern": "[data-testid=\"fleet-pairing-request-id-${id}\"]",
+      "testIdPattern": "fleet-pairing-request-id-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    },
     "fleet.pairingRequests.words": {
       "description": "Pairing request words by id",
       "selectorPattern": "[data-testid=\"fleet-pairing-request-words-${id}\"]",
@@ -767,7 +790,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "11bd40692d6bcc12a17d5d226a3a398211e7fe994f86443929a8bd1e54a3bd80",
-    "ui/src/consts/selectors.ts": "f9e92ebbd676da5f46a92c2c0ba8d63d0eed658027817dfd4e53f2840160fbcc",
+    "ui/src/consts/selectors.ts": "312042b0fa6bada3a8192998cfd5428bfd634e1320e66892fd01a0143616d2ea",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

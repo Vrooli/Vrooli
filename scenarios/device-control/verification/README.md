@@ -7,8 +7,9 @@ MCP owner socket share this installation's reports. A website in another
 tab cannot claim that access through a cross-site request.
 
 Device Control can also check one approved anonymous HTTPS page. LPBS owns
-buyer authorization, private delivery and acceptance. The checkout route
-currently supports local sandbox orders only. Use its
+buyer authorization, private delivery and acceptance. Checkout defaults to
+closed. A host can configure [one approved x402 check](INSTALL.md#buy-one-verification-with-x402)
+when a seller is released. Use the
 [dedicated worker](DEDICATED.md) to isolate buyer work from the desktop.
 Use the [standalone installation and CI guide](INSTALL.md) to connect an
 agent without a checkout. The [verification skill](../skills/verify-website/SKILL.md)

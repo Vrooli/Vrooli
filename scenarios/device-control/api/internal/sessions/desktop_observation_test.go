@@ -797,7 +797,7 @@ type portalNative struct {
 }
 
 func (p *portalNative) NeedsSharing(bool) bool { return true }
-func (p *portalNative) PrepareObservation(ctx context.Context, control bool) error {
+func (p *portalNative) PrepareObservation(ctx context.Context, lease DesktopLease) error {
 	p.prepares++
 	if p.blocked != nil {
 		close(p.blocked)

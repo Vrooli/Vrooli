@@ -172,7 +172,7 @@ type pinnedTreeStub struct {
 	err            error
 }
 
-func (p *pinnedTreeStub) Snapshot(context.Context) (onboard.WorkingTreeSnapshot, error) {
+func (p *pinnedTreeStub) Snapshot(context.Context, *onboard.NodePlatform) (onboard.WorkingTreeSnapshot, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.snapshotCalls++

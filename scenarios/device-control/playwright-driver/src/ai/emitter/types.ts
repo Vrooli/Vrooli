@@ -24,7 +24,6 @@ export interface NavigationStepEvent {
   /** Base64-encoded screenshot */
   screenshot: string;
   /** Base64-encoded annotated screenshot (optional) */
-  annotatedScreenshot?: string;
   /** Current URL after action */
   currentUrl: string;
   /** Token usage for this step */

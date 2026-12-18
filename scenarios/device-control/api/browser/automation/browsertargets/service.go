@@ -47,6 +47,7 @@ var (
 )
 
 type Target struct {
+	HostedUntil        *time.Time `json:"-"`
 	RestoreFailed      bool       `json:"restore_failed,omitempty"`
 	Provider           string     `json:"provider"`
 	ID                 uuid.UUID  `json:"id"`
@@ -217,6 +218,10 @@ func profileTarget(owner string, id uuid.UUID, profile *profiles.SessionProfile)
 
 func (t *runtimeTarget) describe(view Target, now time.Time) Target {
 	view.Availability, view.Driver = "offline", "idle"
+	if t.allocation != nil {
+		until := t.allocation.until
+		view.HostedUntil = &until
+	}
 	if t.browser != nil && t.restoreURL == "" && !t.inputUnready {
 		view.Availability = "ready"
 		view.URL = t.currentURL

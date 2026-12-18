@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"vrooli-bridge/internal/desktoplink"
 	internalmachines "vrooli-bridge/internal/machines"
 	"vrooli-bridge/internal/module"
 	internalonboard "vrooli-bridge/internal/onboard"
@@ -25,12 +26,12 @@ import (
 	machinesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/machines/machines_v1connect"
 )
 
-func Module(db *database.RoutedDB, clk schedule.Clock, sshSvc *ssh.Service, registrySvc registry.Service, pairingSvc *pairing.Service, presenceHub *presence.Hub, onboardSvc internalonboard.Service, logger *log.Logger, closeInteractive func(context.Context, string) error) module.Module {
+func Module(db *database.RoutedDB, clk schedule.Clock, sshSvc *ssh.Service, registrySvc registry.Service, pairingSvc *pairing.Service, presenceHub *presence.Hub, onboardSvc internalonboard.Service, logger *log.Logger, closeInteractive func(context.Context, string) error, links *desktoplink.Manager) module.Module {
 	repo := internalmachines.NewSQLiteRepository(db, clk)
 	svc := internalmachines.NewService(repo)
 	audit, _ := repo.(auditAppender)
 	attempts, _ := internalonboard.NewSQLiteRepository(db, clk).(attemptReader)
-	path, handler := machinesconnect.NewMachineServiceHandler(NewConnectHandler(Deps{Service: svc, Attempts: attempts, Projection: composedProjection{registry: registrySvc, presence: presenceHub}, Audit: audit, HostKeyResetter: sshSvc, NodeRevoker: nodeRevoker{registry: registrySvc, pairing: pairingSvc, presence: presenceHub, interactive: closeInteractive}, Repairer: machineRepairer{service: onboardSvc, trust: svc, registry: registrySvc}, StoreRotator: newStoreRotator(onboardSvc, svc, registrySvc, sshSvc), Logger: logger}))
+	path, handler := machinesconnect.NewMachineServiceHandler(NewConnectHandler(Deps{Service: svc, DesktopLinks: links, Attempts: attempts, Projection: composedProjection{registry: registrySvc, presence: presenceHub}, Audit: audit, HostKeyResetter: sshSvc, NodeRevoker: nodeRevoker{registry: registrySvc, pairing: pairingSvc, presence: presenceHub, interactive: closeInteractive}, Repairer: machineRepairer{service: onboardSvc, trust: svc, registry: registrySvc}, StoreRotator: newStoreRotator(onboardSvc, svc, registrySvc, sshSvc), Logger: logger}))
 	return module.Module{
 		Name:      "machines",
 		Mount:     func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler}) },

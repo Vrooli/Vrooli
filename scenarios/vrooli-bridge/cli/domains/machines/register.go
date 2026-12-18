@@ -21,6 +21,8 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		"MachineService.RequestMachineSSHCleanup":     h.requestSSHCleanup,
 		"MachineService.UpdateMachineCleanup":         h.updateCleanup,
 		"MachineService.ApplyMachinePolicy":           h.applyPolicy,
+		"MachineService.SetDesktopLink":               h.desktopLink,
+		"MachineService.UpdatePairedAgent":            h.updateAgent,
 		"MachineService.RevokeMachineNode":            h.revokeNode,
 		"MachineService.RepairMachine":                h.repair,
 		"MachineService.MergeMachines":                h.merge,
@@ -29,6 +31,11 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	group, err := cliapp.LoadFromManifest(manifest, GroupName, bindings)
 	if err != nil {
 		return cliapp.SubcommandGroup{}, fmt.Errorf("machines: load from manifest: %w", err)
+	}
+	for i := range group.Subcommands {
+		if group.Subcommands[i].Name == "update-agent" {
+			group.Subcommands[i].DryRun = cliapp.DryRunHeader
+		}
 	}
 	return group, nil
 }

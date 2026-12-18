@@ -64,12 +64,20 @@ const STEP_STATUS_LABEL = {
 const FAILURE_KEY = {
   ssh_setup_failed: strings.fleet.onboard.failure.ssh_setup_failed,
   script_push_failed: strings.fleet.onboard.failure.script_push_failed,
+  control_plane_unreachable: strings.fleet.onboard.failure.control_plane_unreachable,
+  endpoint_name_unresolvable: strings.fleet.onboard.failure.endpoint_name_unresolvable,
+  endpoint_invalid: strings.fleet.onboard.failure.endpoint_invalid,
+  control_plane_unhealthy: strings.fleet.onboard.failure.control_plane_unhealthy,
+  dependency_unavailable: strings.fleet.onboard.failure.dependency_unavailable,
+  working_tree_sync_failed: strings.fleet.onboard.failure.working_tree_sync_failed,
+  prebuilt_artifacts_failed: strings.fleet.onboard.failure.prebuilt_artifacts_failed,
   pairing_issue_failed: strings.fleet.onboard.failure.pairing_issue_failed,
   bootstrap_usage_error: strings.fleet.onboard.failure.bootstrap_usage_error,
   unsupported_platform: strings.fleet.onboard.failure.unsupported_platform,
   pairing_failed: strings.fleet.onboard.failure.pairing_failed,
   bootstrap_failed: strings.fleet.onboard.failure.bootstrap_failed,
   verify_online_failed: strings.fleet.onboard.failure.verify_online_failed,
+  onboarding_apply_failed: strings.fleet.onboard.failure.onboarding_apply_failed,
   interrupted_by_restart: strings.fleet.onboard.failure.interrupted_by_restart,
   internal_error: strings.fleet.onboard.failure.internal_error,
 } as const;
@@ -434,7 +442,7 @@ export function OnboardNodeForm({ retryTarget, embedded = false }: { retryTarget
   const [reachabilityMode, setReachabilityMode] = useState("lan");
   // Default to the canonical low-resource presence posture. Operators may
   // change it (for example, "production" or "development") or clear it to use
-  // the node's own `vrooli setup` defaults. includeOptional defaults off.
+  // the node's own `vrooli setup` defaults.
   const [setupPreset, setSetupPreset] = useState("presence");
   // Source mode: default working-tree — ship THIS computer's current files
   // (uncommitted work included) over SSH, so onboarding your own machines needs no

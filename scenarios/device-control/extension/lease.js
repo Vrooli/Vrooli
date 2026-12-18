@@ -98,7 +98,9 @@ async function pairSelectedTab(message, onLeaseCreated = () => {}, groupId) {
   // Notify only after the socket and document proof succeeded. A lost
   // notification leaves the confirmed share and normal discovery intact.
   if (address) void notifyReturn(address, 'connected').catch(() => {});
-  if (message.prepared && localOrigin(message.source)) chrome.storage.local.set({ lastConsole: message.source }).catch(() => {});
+  if (message.prepared && !pairingCode.startsWith('studio-') && localOrigin(message.source)) {
+    chrome.storage.local.set({ lastConsole: message.source }).catch(() => {});
+  }
   lease.heartbeat = setInterval(() => {
     if (!leaseIsLive(lease)) return;
     send({ type: 'heartbeat', session_id: lease.sessionId });

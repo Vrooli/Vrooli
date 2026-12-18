@@ -12,8 +12,31 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/vrooli/platform-go/nodestate"
 	channelv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/channel"
 )
+
+func TestPairedAgentUpdateRequiresCurrentPinBuildChallengeAndNode(t *testing.T) {
+	pub, key, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifier, err := Load(writePin(t, t.TempDir(), pub))
+	if err != nil {
+		t.Fatal(err)
+	}
+	build, nonce := [32]byte{1}, [32]byte{2}
+	sig := ed25519.Sign(key, nodestate.AgentUpdateProof("node", build, nonce))
+	link := ed25519.Sign(key, nodestate.DesktopLinkProof("node", nonce))
+	if !verifier.VerifyAgentUpdate("node", build, nonce, sig) ||
+		verifier.VerifyAgentUpdate("other", build, nonce, sig) ||
+		verifier.VerifyAgentUpdate("node", [32]byte{3}, nonce, sig) ||
+		verifier.VerifyAgentUpdate("node", build, [32]byte{4}, sig) ||
+		verifier.VerifyAgentUpdate("node", build, nonce, link) ||
+		verifier.VerifyDesktopLink("node", nonce, sig) {
+		t.Fatal("paired update authorization was not bound exclusively to the reviewed install")
+	}
+}
 
 func writePin(t *testing.T, dir string, pub ed25519.PublicKey) string {
 	t.Helper()
@@ -118,5 +141,18 @@ func TestOpen_RejectsBareServerFrame(t *testing.T) {
 	}
 	if _, err := v.Open(bare); err == nil {
 		t.Fatal("Open accepted a bare unsigned ServerFrame")
+	}
+}
+
+func TestPairingIDTracksNodeAndPin(t *testing.T) {
+	a := &Verifier{pub: make(ed25519.PublicKey, ed25519.PublicKeySize)}
+	b := &Verifier{pub: make(ed25519.PublicKey, ed25519.PublicKeySize)}
+	b.pub[0] = 1
+	id := a.PairingID("node")
+	if len(id) != 64 || id != a.PairingID("node") || id == b.PairingID("node") || id == a.PairingID("other") {
+		t.Fatal("sharing preference must match the node and the pinned controller")
+	}
+	if a.PairingID("") != "" || (*Verifier)(nil).PairingID("node") != "" {
+		t.Fatal("unpaired agent got an identity")
 	}
 }

@@ -21,7 +21,15 @@ import {
 } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getSurface, lockDevice, lockable, surfaceKey, temporaryAndroid, type Recording, type Surface } from "../api/surfaces";
+import {
+  getSurface,
+  lockDevice,
+  lockable,
+  surfaceKey,
+  temporaryAndroid,
+  type Recording,
+  type Surface,
+} from "../api/surfaces";
 import { DeviceControlApiError } from "../api/client";
 import { forgetPreview, savePreview, usePreview } from "../app/previews";
 import { useOperatorScope } from "../app/operator";
@@ -33,6 +41,7 @@ import { usePreferences } from "../app/preferences";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { StopChrome } from "../devices/ChromeSetup";
 import { useViewer, type Viewer } from "./useViewer";
 import { canCaptureClip, useClip } from "./useClip";
 import { useControl, type Control } from "./useControl";
@@ -85,7 +94,7 @@ function PreviewSettings({ id, viewer }: { id: string; viewer: Viewer }) {
   );
 }
 
-function LiveStats({ viewer, control, id }: { viewer: Viewer; control: Control; id: string }) {
+function LiveStats({ viewer, control, surface }: { viewer: Viewer; control: Control; surface: Surface }) {
   const { t } = useTranslation();
   const { size, mode, codec } = viewer.view;
   const [stats, setStats] = useState({ ...viewer.counters.current });
@@ -124,7 +133,7 @@ function LiveStats({ viewer, control, id }: { viewer: Viewer; control: Control; 
         {t(strings.live.refresh)}
       </button>
       <CursorSetting />
-      <PreviewSettings id={id} viewer={viewer} />
+      {!surface.capabilities.includes("private-view") && <PreviewSettings id={surface.id} viewer={viewer} />}
       <Link className="button" to="/settings?section=display">
         <Settings2 size={17} aria-hidden />
         {t(strings.settings.display)}
@@ -196,9 +205,7 @@ function Session({ surface, back }: { surface: Surface; back: string }) {
   // user's selected controls when the panel returns, without retaining text.
   const [inputMode, setInputMode] = useState(surface.kind === "tv" ? "tv" : "");
   const expandButton = useRef<HTMLButtonElement>(null);
-  const [folded, setCollapsed] = useState(
-    () => !viewer.observable && window.matchMedia("(max-width: 700px)").matches,
-  );
+  const [folded, setCollapsed] = useState(() => !viewer.observable && window.matchMedia("(max-width: 700px)").matches);
   // A locked or sleeping device shows its lock screen, which holds the way
   // back to its picture, so that picture is never folded away.
   const locked = surface.lock_state === "locked";
@@ -225,7 +232,9 @@ function Session({ surface, back }: { surface: Surface; back: string }) {
   const touchScreen = !!viewer.view.size && navigator.maxTouchPoints > 0 && isPhoneViewport(viewer.view.size);
   const screenDescription = t(screenHint(surface, mine, touchScreen));
   const scope = useOperatorScope();
+  const privateView = surface.capabilities.includes("private-view");
   const canCapture =
+    !privateView &&
     viewer.observable &&
     !!scope &&
     canCaptureClip() &&
@@ -478,6 +487,7 @@ function Session({ surface, back }: { surface: Surface; back: string }) {
                 </small>
                 <Failure error={lockError} />
               </div>
+              {can("close") && surface.kind === "browser" && <StopChrome id={surface.id} />}
               {surface.can_lock && lockable(surface) && (
                 <button
                   data-testid={selectors.pages.lock}
@@ -498,19 +508,17 @@ function Session({ surface, back }: { surface: Surface; back: string }) {
                   {t(strings.live.unlockMethod)}
                 </button>
               )}
-              <button onClick={() => setDialog("history")}>
-                <Clock3 size={17} aria-hidden />
-                {t(strings.detail.history)}
-              </button>
+              {!privateView && (
+                <button onClick={() => setDialog("history")}>
+                  <Clock3 size={17} aria-hidden />
+                  {t(strings.detail.history)}
+                </button>
+              )}
             </div>
             {recording && requested && (
               <small role="status">
                 {t(
-                  clip?.failed
-                    ? strings.replay.failed
-                    : clip?.limited
-                      ? strings.replay.limited
-                      : strings.replay.active,
+                  clip?.failed ? strings.replay.failed : clip?.limited ? strings.replay.limited : strings.replay.active,
                 )}
               </small>
             )}
@@ -545,7 +553,7 @@ function Session({ surface, back }: { surface: Surface; back: string }) {
       {dialog === "history" && <History surface={surface} initial={review} close={close} clip={clip} />}
       {dialog === "stats" && (
         <Sheet title={t(strings.live.stats)} close={close}>
-          <LiveStats viewer={viewer} control={control} id={surface.id} />
+          <LiveStats viewer={viewer} control={control} surface={surface} />
         </Sheet>
       )}
       {dialog === "record" && (
@@ -555,11 +563,7 @@ function Session({ surface, back }: { surface: Surface; back: string }) {
             <small>{t(strings.settings.release)}</small>
             {canCapture && (
               <label className="clip-consent row">
-                <input
-                  type="checkbox"
-                  checked={requested}
-                  onChange={(event) => setOptIn(event.target.checked)}
-                />
+                <input type="checkbox" checked={requested} onChange={(event) => setOptIn(event.target.checked)} />
                 <span>
                   {t(strings.replay.video)}
                   <small>{t(strings.replay.risk)}</small>
@@ -599,8 +603,7 @@ export default function Live() {
   const authority = useOperatorScope();
   const [newGuest, setNewGuest] = useState(false);
   const { state } = useLocation() as { state: { from?: unknown } | null };
-  const back =
-    typeof state?.from === "string" && /^\/(devices|live)?(\?|$)/.test(state.from) ? state.from : "/";
+  const back = typeof state?.from === "string" && /^\/(devices|live)?(\?|$)/.test(state.from) ? state.from : "/";
   const detail = useQuery({
     queryKey: surfaceKey(deviceId),
     queryFn: ({ signal }) => getSurface(deviceId, signal),

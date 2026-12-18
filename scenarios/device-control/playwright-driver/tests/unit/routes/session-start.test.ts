@@ -18,6 +18,14 @@ beforeEach(() => {
 });
 afterEach(() => launchSpy.mockRestore());
 
+function readSession(response: ReturnType<typeof createMockHttpResponse>): Record<string, unknown> & { session_id: string; lease_id: string } {
+  const { session_id, lease_id, ...rest } = response.getJSON();
+  if (typeof session_id !== 'string' || !session_id || typeof lease_id !== 'string' || !lease_id) {
+    throw new Error('Session start did not supply both session and lease identities');
+  }
+  return { ...rest, session_id, lease_id };
+}
+
 describe('Session Start Route', () => {
   let sessionManager: SessionManager;
   let config: ReturnType<typeof createTestConfig>;
@@ -50,7 +58,7 @@ describe('Session Start Route', () => {
     await handleSessionStart(mockReq, mockRes, sessionManager, config);
 
     expect(mockRes.statusCode).toBe(200);
-    const json = mockRes.getJSON();
+    const json = readSession(mockRes);
     expect(json.session_id).toBeDefined();
     expect(typeof json.session_id).toBe('string');
     expect(typeof json.lease_id).toBe('string');
@@ -82,7 +90,9 @@ describe('Session Start Route', () => {
       },
     }), response, sessionManager, config);
     expect(response.statusCode).toBe(400);
-    expect(response.getJSON().error.message).toContain('driver configuration');
+    expect(response.getJSON()).toMatchObject({
+      error: { message: expect.stringContaining('driver configuration') },
+    });
     expect(startSession).not.toHaveBeenCalled();
   });
 
@@ -98,14 +108,14 @@ describe('Session Start Route', () => {
     };
     const first = createMockHttpResponse();
     await handleSessionStart(createMockHttpRequest({ body }), first, sessionManager, config);
-    const session = sessionManager.peekSession(first.getJSON().session_id);
+    const session = sessionManager.peekSession(readSession(first).session_id);
     session.lastInstructionSequence = 27;
     const repeated = createMockHttpResponse();
     await handleSessionStart(createMockHttpRequest({ body }), repeated, sessionManager, config);
     expect(repeated.statusCode).toBe(200);
     expect(repeated.getJSON().last_instruction_sequence).toBe(27);
-    expect(repeated.getJSON().lease_id).toBe(first.getJSON().lease_id);
-    expect(repeated.getJSON().active_page_id).toBe(first.getJSON().active_page_id);
+    expect(repeated.getJSON().lease_id).toBe(readSession(first).lease_id);
+    expect(repeated.getJSON().active_page_id).toBe(readSession(first).active_page_id);
   });
 
   it('closes the admitted lease when the response disconnects during session creation', async () => {
@@ -169,7 +179,7 @@ describe('Session Start Route', () => {
     };
     const initial = createMockHttpResponse();
     await handleSessionStart(createMockHttpRequest({ body }), initial, sessionManager, config);
-    const sessionId = initial.getJSON().session_id;
+    const sessionId = readSession(initial).session_id;
     const start = sessionManager.startSession.bind(sessionManager);
     const response = createMockHttpResponse();
     Object.defineProperty(response, 'writableFinished', { value: false, configurable: true });
@@ -231,7 +241,7 @@ describe('Session Start Route', () => {
         const response = createMockHttpResponse();
         await handleSessionStart(createMockHttpRequest({ body }), response, sessionManager, config);
         expect(response.statusCode).toBe(200);
-        const id = response.getJSON().session_id;
+        const id = readSession(response).session_id;
         expect(sessionManager.peekSession(id).spec.frame_scale).toBe(scale ?? 'css');
         expect(startPreview.mock.calls[0]?.[2]).toMatchObject({ scale: scale ?? 'css' });
       }
@@ -265,11 +275,11 @@ describe('Session Start Route', () => {
       );
       await new Promise((resolve) => setImmediate(resolve));
       expect(retry.statusCode).toBe(200);
-      expect(retry.getJSON().lease_id).toBe(first.getJSON().lease_id);
+      expect(retry.getJSON().lease_id).toBe(readSession(first).lease_id);
       expect(startPreview.mock.calls.at(-1)?.[2]).toMatchObject({ scale: 'device' });
-      const id = first.getJSON().session_id;
+      const id = readSession(first).session_id;
       expect(
-        await sessionManager.releaseExecutionLease(id, body.execution_id, first.getJSON().lease_id)
+        await sessionManager.releaseExecutionLease(id, body.execution_id, readSession(first).lease_id)
       ).toBe(true);
       const next = createMockHttpResponse();
       await handleSessionStart(
@@ -281,7 +291,7 @@ describe('Session Start Route', () => {
       await new Promise((resolve) => setImmediate(resolve));
       expect(next.statusCode).toBe(200);
       expect(next.getJSON().session_id).toBe(id);
-      expect(next.getJSON().lease_id).not.toBe(first.getJSON().lease_id);
+      expect(next.getJSON().lease_id).not.toBe(readSession(first).lease_id);
       expect(startPreview.mock.calls.at(-1)?.[2]).toMatchObject({ scale: 'css' });
     });
 
@@ -303,7 +313,7 @@ describe('Session Start Route', () => {
         await handleSessionStart(createMockHttpRequest({ body }), response, sessionManager, config);
         expect(response.statusCode).toBe(200);
         expect(startPreview).toHaveBeenCalledTimes(1);
-        const { session_id: id, lease_id: lease } = response.getJSON();
+        const { session_id: id, lease_id: lease } = readSession(response);
         if (state === 'closed') await sessionManager.closeSession(id);
         if (state === 'closing') sessionManager.peekSession(id).phase = 'closing';
         if (state === 'released' || state === 'reassigned') {
@@ -347,7 +357,7 @@ describe('Session Start Route', () => {
 
   it('should handle resource limit errors', async () => {
     const limitedConfig = createTestConfig({
-      session: { maxConcurrent: 1, idleTimeoutMs: 300000, poolSize: 5, cleanupIntervalMs: 60000 },
+      session: { maxConcurrent: 1, idleTimeoutMs: 300000, cleanupIntervalMs: 60000 },
     });
     const limitedManager = new SessionManager(limitedConfig);
 

@@ -24,7 +24,7 @@ var contracts = []capabilityContract{
 	{CapOrientation, "InputActuator, StateReader and StateRestorer", func(s Strategy) bool {
 		return implements[InputActuator](s) && implements[StateReader](s) && implements[StateRestorer](s)
 	}, ""},
-	{CapScreenControl, "screen control and StateReader", func(s Strategy) bool {
+	{CapScreenControl, "ScreenController or InputActuator, and StateReader", func(s Strategy) bool {
 		return implements[StateReader](s) && (implements[ScreenController](s) || implements[InputActuator](s))
 	}, ""},
 	{CapSemanticTree, "SemanticObserver or SemanticResolver", func(s Strategy) bool { return implements[SemanticObserver](s) || implements[SemanticResolver](s) }, ""},

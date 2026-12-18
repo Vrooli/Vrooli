@@ -25,9 +25,8 @@ import type {
   WebSocketProvider,
   FrameStatsReporter,
   PageProvider,
-  CdpStreamingConfig,
 } from './interface';
-import { DEFAULT_CDP_CONFIG } from './interface';
+import { cdpDefaults } from '../../config';
 import { MAX_QUEUED_FRAME_BYTES } from '../types';
 
 /** Frame event from CDP */
@@ -48,25 +47,6 @@ interface ScreencastFrameEvent {
   sessionId: number;
 }
 
-/**
- * Resolve CDP config by merging provided values with defaults.
- *
- * DECISION: Merge strategy uses spread with defaults first.
- * This ensures all values are present while allowing partial overrides.
- */
-function resolveCdpConfig(partial?: Partial<CdpStreamingConfig>): CdpStreamingConfig {
-  return {
-    ...DEFAULT_CDP_CONFIG,
-    ...partial,
-  };
-}
-
-/**
- * CDP Screencast streaming strategy.
- *
- * Uses Chrome's native screencast API for efficient frame capture.
- * Frames are pushed from the compositor and must be acknowledged.
- */
 export class CdpScreencastStrategy implements FrameStreamingStrategy {
   readonly name = 'cdp-screencast';
 
@@ -88,7 +68,7 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
   ): Promise<StreamingHandle> {
     if (config.scale === 'device')
       throw new Error('CDP screencast does not support device scale; use SDK polling');
-    const cdpConfig = resolveCdpConfig(config.cdp);
+    const cdpConfig = { ...cdpDefaults, ...config.cdp };
     const { sessionId } = config;
     type Capture = {
       started: boolean;

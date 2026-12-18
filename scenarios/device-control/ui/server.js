@@ -44,6 +44,7 @@ startScenarioServer({
     // Only a direct connection to this UI can vouch for a single peer.
     app.all([
       '/api/v1/surfaces',
+      '/api/v1/surfaces/chrome',
       '/api/v1/surfaces/desktop/setup',
       '/api/v1/surfaces/host-desktop',
       // Claims replace the cached detail. They need the same local scope

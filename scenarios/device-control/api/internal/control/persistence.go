@@ -52,8 +52,8 @@ func (s *Service) loadTransportStates() error {
 			s.transportStates[state.DeviceID] = state
 		}
 		if state.DeviceID != "" {
-			kind := deviceKind(strategy.Device{StrategyID: state.StrategyID, Serial: state.Serial})
 			saved := restoredTransportProfile(state)
+			kind := firstNonEmpty(saved.Kind, deviceKind(strategy.Device{StrategyID: state.StrategyID, Serial: state.Serial}))
 			s.devices.UpsertIdentity(devicedomain.Record{
 				ID: state.DeviceID, IdentityKey: persistedIdentityKey(state), IdentityKind: persistedIdentityKind(state),
 				BridgeID: saved.BridgeID, BridgeKind: saved.BridgeKind, HostNodeID: saved.HostNodeID,
@@ -98,6 +98,9 @@ type savedTransportProfile struct {
 	HostNodeID  string `json:"host_node_id,omitempty"`
 	DisplayName string `json:"display_name,omitempty"`
 	Model       string `json:"model,omitempty"`
+	// Kind carries the adapter's device classification across a restart so a
+	// restored record does not need a strategy-id branch to recover it.
+	Kind string `json:"kind,omitempty"`
 }
 
 func restoredTransportProfile(state transportState) savedTransportProfile {
@@ -340,6 +343,7 @@ func writeDevice(ctx context.Context, tx *sql.Tx, record devicedomain.Record) er
 		profileJSON, err := json.Marshal(savedTransportProfile{
 			BridgeID: record.BridgeID, BridgeKind: record.BridgeKind, HostNodeID: record.HostNodeID,
 			DeviceTransport: profile, DisplayName: targetName(record, ""), Model: safeDeviceLabel(record, record.Model),
+			Kind: record.Kind,
 		})
 		if err != nil {
 			return fmt.Errorf("encode observed device transport: %w", err)

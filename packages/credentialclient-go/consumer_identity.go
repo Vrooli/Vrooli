@@ -22,7 +22,7 @@ func ResolveConsumerIdentity(ctx context.Context, baseURL, accessToken string, c
 	if strings.TrimSpace(accessToken) == "" {
 		return "", ErrSubscriptionUnauthorized
 	}
-	if err := validateSubscriptionAuthority(base); err != nil {
+	if err := ValidateSubscriptionAuthority(base); err != nil {
 		return "", err
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/v1/auth/me", nil)
@@ -71,9 +71,11 @@ func ResolveConsumerIdentity(ctx context.Context, baseURL, accessToken string, c
 	return identity, nil
 }
 
-func validateSubscriptionAuthority(raw string) error {
+// ValidateSubscriptionAuthority requires TLS or a local development authority.
+// Callers must also disable redirects before sending credentials.
+func ValidateSubscriptionAuthority(raw string) error {
 	parsed, err := url.Parse(raw)
-	if err != nil || parsed == nil || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+	if err != nil || parsed == nil || parsed.Hostname() == "" || parsed.ForceQuery || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return fmt.Errorf("consumer identity authority URL is invalid")
 	}
 	if strings.EqualFold(parsed.Scheme, "https") {

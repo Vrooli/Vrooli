@@ -54,6 +54,7 @@ export function Display({
   const [width, height] = [size?.width ?? 16, size?.height ?? 9];
   const supports = (kind: string) => surface.capabilities.includes(kind);
   const pointing = supports("pointer");
+  const atomic = supports("atomic-pointer");
   const scrolling = supports("wheel");
   const interactive = enabled && !!size && (pointing || supports("tap") || supports("swipe"));
   const keyboard = enabled && (supports("keyboard") || supports("key") || supports("text"));
@@ -68,12 +69,8 @@ export function Display({
     if (!interactive || gesture.current || !event.isPrimary) return;
     // A secondary or auxiliary click must not turn into a primary tap.
     if ((!pointing && event.button !== 0) || event.button < 0 || event.button > 2) return;
-    const point = logicalPoint(
-      event.currentTarget.getBoundingClientRect(),
-      size,
-      event.clientX,
-      event.clientY,
-    );
+    if (atomic && (event.button === 1 || modifiers(event).length > 0)) return;
+    const point = logicalPoint(event.currentTarget.getBoundingClientRect(), size, event.clientX, event.clientY);
     event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
     const button = event.button === 2 ? "right" : event.button === 1 ? "middle" : "left";
@@ -86,7 +83,7 @@ export function Display({
       at: performance.now(),
       dragged: false,
       touch: event.pointerType === "touch",
-      nativeTouch: surface.kind === "browser" && event.pointerType === "touch" && isPhoneViewport(size),
+      nativeTouch: !atomic && surface.kind === "browser" && event.pointerType === "touch" && isPhoneViewport(size),
       revision: viewer.painted.current?.revision,
     };
     mark(point, "press");
@@ -94,26 +91,19 @@ export function Display({
 
   function move(event: PointerEvent<HTMLCanvasElement>) {
     if (!interactive || !event.isPrimary) return;
-    const point = logicalPoint(
-      event.currentTarget.getBoundingClientRect(),
-      size,
-      event.clientX,
-      event.clientY,
-    );
+    const point = logicalPoint(event.currentTarget.getBoundingClientRect(), size, event.clientX, event.clientY);
     const press = gesture.current;
     if (press && press.id !== event.pointerId) return;
     mark(point, press ? "press" : "hover");
     if (!press) {
-      if (pointing && !event.buttons && event.pointerType !== "touch")
+      if (pointing && !event.buttons && event.pointerType !== "touch" && (!atomic || !modifiers(event).length))
         send(pointer("move", point, size, "left", modifiers(event)));
       return;
     }
     const touchScroll = press.touch && scrolling;
-    if (
-      !press.dragged &&
-      Math.hypot(point.x - press.start.x, point.y - press.start.y) > (press.touch ? 8 : 3)
-    ) {
-      if (pointing && !touchScroll && !press.nativeTouch) send(pointer("down", press.start, size, press.button, modifiers(event)));
+    if (!press.dragged && Math.hypot(point.x - press.start.x, point.y - press.start.y) > (press.touch ? 8 : 3)) {
+      if (pointing && !atomic && !touchScroll && !press.nativeTouch)
+        send(pointer("down", press.start, size, press.button, modifiers(event)));
       press.dragged = true;
     }
     if (!press.dragged || press.nativeTouch) return;
@@ -125,7 +115,7 @@ export function Display({
         delta_x: press.last.x - point.x,
         delta_y: press.last.y - point.y,
       });
-    } else if (pointing) send(pointer("move", point, size, press.button, modifiers(event)));
+    } else if (pointing && !atomic) send(pointer("move", point, size, press.button, modifiers(event)));
     press.last = point;
   }
 
@@ -137,12 +127,7 @@ export function Display({
       mark();
       return;
     }
-    const point = logicalPoint(
-      event.currentTarget.getBoundingClientRect(),
-      size,
-      event.clientX,
-      event.clientY,
-    );
+    const point = logicalPoint(event.currentTarget.getBoundingClientRect(), size, event.clientX, event.clientY);
     if (press.dragged || !(pointing || supports("tap"))) mark(press.touch ? undefined : point);
     else mark(point, press.touch ? "tap" : "click");
     if (pointing) {
@@ -152,12 +137,22 @@ export function Display({
         return;
       }
       if (press.dragged && press.touch && scrolling) return;
-      send(pointer(press.dragged ? "up" : "click", point, size, press.button, modifiers(event), press.clickCount));
-    } else if (
-      press.dragged &&
-      supports("swipe") &&
-      (point.x !== press.start.x || point.y !== press.start.y)
-    ) {
+      if (press.dragged && atomic) {
+        if (press.button === "left" && (point.x !== press.start.x || point.y !== press.start.y))
+          send({ type: "pointer", action: "drag", button: "left", ...press.start, ...viewport(size), x2: point.x, y2: point.y });
+        return;
+      }
+      send(
+        pointer(
+          press.dragged ? "up" : "click",
+          point,
+          size,
+          press.button,
+          atomic ? [] : modifiers(event),
+          atomic && press.button !== "left" ? undefined : press.clickCount,
+        ),
+      );
+    } else if (press.dragged && supports("swipe") && (point.x !== press.start.x || point.y !== press.start.y)) {
       send({
         type: "swipe",
         ...press.start,
@@ -188,7 +183,7 @@ export function Display({
     const end = () => {
       const press = gesture.current;
       gesture.current = undefined;
-      if (pointing && press?.dragged && !press.nativeTouch && !(press.touch && scrolling))
+      if (pointing && !atomic && press?.dragged && !press.nativeTouch && !(press.touch && scrolling))
         send(pointer("up", press.last, press.size, press.button));
       mark();
     };
@@ -200,8 +195,7 @@ export function Display({
       event.preventDefault();
       const point = logicalPoint(el.getBoundingClientRect(), size, event.clientX, event.clientY);
       const unit =
-        (prefs.invertScroll ? -1 : 1) *
-        (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? size.height : 1);
+        (prefs.invertScroll ? -1 : 1) * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? size.height : 1);
       send({
         type: "wheel",
         ...point,
@@ -221,11 +215,10 @@ export function Display({
       el.removeEventListener("pointercancel", end);
       el.removeEventListener("lostpointercapture", release);
     };
-  }, [canvas, interactive, size, pointing, scrolling, send, mark, prefs.invertScroll]);
+  }, [canvas, interactive, size, pointing, atomic, scrolling, send, mark, prefs.invertScroll]);
 
   // Only a device that is asleep or locked has state to show on its picture.
-  const idle =
-    surface.availability === "ready" && (surface.lock_state === "locked" || surface.screen_state === "off");
+  const idle = surface.availability === "ready" && (surface.lock_state === "locked" || surface.screen_state === "off");
   if (!viewer.observable)
     return (
       <div className="remote-cover">
@@ -261,8 +254,14 @@ export function Display({
             // PointerEvent.detail is zero. Only the paired trusted mouse
             // event supplies the browser's multi-click ordinal.
             const press = gesture.current;
-            if (surface.kind === "browser" && press && !press.touch && event.nativeEvent.isTrusted &&
-                event.button === 0 && (event.detail === 2 || event.detail === 3))
+            if (
+              surface.kind === "browser" &&
+              press &&
+              !press.touch &&
+              event.nativeEvent.isTrusted &&
+              event.button === 0 &&
+              (event.detail === 2 || event.detail === 3)
+            )
               press.clickCount = event.detail;
           }}
           onPointerMove={move}

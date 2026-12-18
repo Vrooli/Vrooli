@@ -2,7 +2,7 @@
 
 The local client can run free private checks from the owner's socket.
 The hosted checkout owner is Landing Page Business Suite (LPBS). Its
-current order listener is a direct loopback rehearsal. No public seller,
+ordinary build keeps hosted checkout disabled by default. No public seller,
 production signature, live payment route or hosted capacity is implied by
 a green qualification.
 
@@ -212,9 +212,11 @@ of an enrolled machine.
    through reconciliation, loss recovery and [worker erasure](DEDICATED.md#release-the-worker-copy).
    Confirm the buyer's expiry, recover a lost deletion reply and verify
    the order, result and recovery key no longer return private data.
-   Replace the sandbox-only service
-   contract through its owner. A proxy in front of the test route would
-   violate the direct-loopback boundary.
+   Qualify the [approved seller route](../../landing-page-business-suite/docs/reference/WEBSITE_VERIFICATION.md#release-the-agent-checkout)
+   and the [host wallet handoff](INSTALL.md#buy-one-verification-with-x402)
+   separately. Require rejection of underfunded caps and altered terms,
+   one settlement after a lost reply, and successful retrieval after
+   removal of the private wallet response. Never proxy the test route.
 2. Confirm isolated worker capacity, egress restrictions, resource limits
    and the operator-approved HTTPS origin list. Verify a healthy page,
    real defect, blocked target, exhausted pool and expired grant at the

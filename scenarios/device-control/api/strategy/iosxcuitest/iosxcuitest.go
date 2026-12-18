@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/placement"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
@@ -11,7 +12,19 @@ type Adapter struct{}
 
 func New() *Adapter           { return &Adapter{} }
 func (a *Adapter) ID() string { return "ios-xcuitest" }
-func (a *Adapter) Describe(context.Context) (strategy.Declaration, error) {
+
+// Describe stamps the macOS host substrate requirement. devicectl and
+// WebDriverAgent require a native macOS host with the Apple toolchain, so a
+// Linux or Windows control plane can reach it only through a trusted macOS node.
+func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
+	declaration, err := a.describe(ctx)
+	if err != nil {
+		return declaration, err
+	}
+	return strategy.WithSubstrates(declaration, string(placement.MacOSHost)), nil
+}
+
+func (a *Adapter) describe(context.Context) (strategy.Declaration, error) {
 	if unsupported, ok := strategy.ResolveHostSupport(a.ID(), "Physical iPhones through devicectl and WebDriverAgent", []string{"darwin"}); ok {
 		return unsupported, nil
 	}

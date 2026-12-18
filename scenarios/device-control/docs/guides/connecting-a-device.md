@@ -1,15 +1,15 @@
 # Connecting a device
 
-Device Control is designed so the owner can follow this guide without opening
-source code. Run the commands through the installed CLI after starting the
-scenario with `vrooli scenario start device-control`.
+Start in **Devices**. Open a saved device or a linked computer directly. Choose **Connect** to add one.
+
+- **Desktop display** — choose [this computer or a linked desktop](portal-desktop-owner.md).
+- **Browser** — start a clean browser, [share one Chrome tab](../QUICKSTART.md#share-a-tab-from-your-own-chrome) or [review hosted browser access](browserbase.md).
+- **Android** — plug in the phone, [enable USB debugging](https://developer.android.com/studio/debug/dev-options) and approve the computer on the phone. The unlock control appears in the device frame when supported.
+- **iPhone** — unlock it and [trust the connected computer](https://support.apple.com/en-us/109054). Check [the iPhone requirements](#physical-iphone) before enabling control.
 
 ## Choosing what to discover
 
-**Devices** shows saved connections. Opening it, reloading it or opening
-**Connect** leaves hardware and the local network untouched. Choose a type
-and use **Check connection** to refresh that kind of target. An Android
-check includes attached devices and saved wireless routes. After restart,
+The list includes saved devices and computers paired through Bridge. A linked computer can be online while its screen is locked. Opening the list does not capture the desktop. To discover nearby devices, choose the relevant type in **Connect**. An Android check includes attached devices and saved wireless routes. After restart,
 choose **Reconnect** on one saved device to check just that route.
 
 To find a TV or speaker, choose **TV or media player** and **Search local

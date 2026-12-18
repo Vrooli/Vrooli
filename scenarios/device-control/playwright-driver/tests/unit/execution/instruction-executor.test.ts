@@ -126,6 +126,17 @@ describe('Instruction executor', () => {
   });
 
   describe('executeInstruction', () => {
+    it('acknowledges live input without starting page evidence collectors', async () => {
+      const run = jest.fn().mockResolvedValue({ success: true });
+      const result = await executeInstruction({
+        index: 0, nodeId: 'live', action: typedAction,
+        telemetry: create(StepTelemetryDirectiveSchema, { receiptOnly: true }),
+      }, baseContext, createTestRegistry(run));
+      expect(result.success).toBe(true);
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(TelemetryOrchestrator).not.toHaveBeenCalled();
+    });
+
     it('keeps a private Android step inside one app page without collecting page content', async () => {
       let origin = 'https://app.test';
       const page = { url: () => origin + '/private?account=hidden' } as Page;

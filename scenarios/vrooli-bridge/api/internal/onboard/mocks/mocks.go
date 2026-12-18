@@ -434,7 +434,7 @@ type FakeWorkingTreeSource struct {
 
 var _ onboard.WorkingTreeSource = (*FakeWorkingTreeSource)(nil)
 
-func (f *FakeWorkingTreeSource) Snapshot(_ context.Context) (onboard.WorkingTreeSnapshot, error) {
+func (f *FakeWorkingTreeSource) Snapshot(_ context.Context, _ *onboard.NodePlatform) (onboard.WorkingTreeSnapshot, error) {
 	f.Calls++
 	if f.Err != nil {
 		return onboard.WorkingTreeSnapshot{}, f.Err

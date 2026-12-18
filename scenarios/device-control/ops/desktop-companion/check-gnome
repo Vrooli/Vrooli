@@ -7,16 +7,18 @@ case "$#:${1-}" in
   0:) ;;
   1:--setup) mode=desktophelper ;;
   1:--handoff) mode=control ;;
-  *) printf 'Usage: %s [--setup|--handoff]\n' "$0" >&2; exit 2 ;;
+  1:--owner) mode=owner ;;
+  *) printf 'Usage: %s [--setup|--handoff|--owner]\n' "$0" >&2; exit 2 ;;
 esac
 base=$(cd "$(dirname "$0")"; pwd)
+root=$(cd "$base/../../../.."; pwd)
 bind=$(mktemp -d /tmp/dc-wayland-fixture.XXXXXXXX)
 trap 'rm -f "$bind"/{passwd,group,machine-id,hosts,desktop.test,launch,app.py}; rmdir "$bind"' EXIT
 printf 'fixture:x:%s:%s:Test desktop:/home/fixture:/bin/sh\n' "$(id -u)" "$(id -g)" > "$bind/passwd"
 printf 'fixture:x:%s:\n' "$(id -g)" > "$bind/group"
 printf '127.0.0.1 localhost\n' > "$bind/hosts"
 dbus-uuidgen > "$bind/machine-id"
-(cd "$base/../../api" && go test -mod=readonly -c -o "$bind/desktop.test" "./internal/$mode")
+(cd "$base/../../api" && go test -mod=readonly -c -o "$bind/desktop.test" "./internal/${mode/owner/control}")
 cp "$base/gnome-fixture.py" "$bind/app.py"
 cat >"$bind/launch" <<'NESTED'
 set -eu
@@ -31,6 +33,13 @@ mkdir -p /run/dbus
 export WAYLAND_DISPLAY=wayland-0 XDG_SESSION_DESKTOP=gnome
 dbus-daemon --session --address "$DBUS_SESSION_BUS_ADDRESS" --fork --nopidfile --nosyslog 2>/tmp/bus.log
 dbus-daemon --session --address unix:path=/run/dbus/system_bus_socket --fork --nopidfile --nosyslog 2>/tmp/system.log
+if [[ "$DC_GNOME_TEST" = owner ]]; then
+  # Initialize only this disposable login's Secret Service, before the shell.
+  export VROOLI_CREDENTIAL_BACKEND=native GNOME_KEYRING_CONTROL="$XDG_RUNTIME_DIR/keyring"
+  mkdir -m700 -p "$GNOME_KEYRING_CONTROL" "$HOME/.local/share/keyrings"
+  printf %s "$(dbus-uuidgen)" | gnome-keyring-daemon --login --control-directory="$GNOME_KEYRING_CONTROL" >/tmp/fixture-keyring.log
+  gnome-keyring-daemon --start --components=secrets --control-directory="$GNOME_KEYRING_CONTROL" >>/tmp/fixture-keyring.log
+fi
 pipewire >/tmp/pipewire.log 2>&1 &
 mkdir -p /run/systemd/{sessions,seats,machines,users}
 wireplumber >/tmp/wire.log 2>&1 &
@@ -74,6 +83,17 @@ fi
 GDK_BACKEND=wayland /usr/bin/python3 -I /fixture/app.py > /tmp/app.log 2>&1 &
 app=$!
 sleep 1
+if [[ "$DC_GNOME_TEST" = owner ]]; then
+  DEVICE_CONTROL_NESTED_GNOME=owner /fixture/desktop.test -test.v -test.run '^TestPrivateGNOMEPairableOwner$' &
+  probe=$!
+  wait_phase chooser
+  xdotool mousemove 655 224 click 1
+  sleep .25
+  xdotool mousemove 685 89 click 1
+  # No input on the second turn. It must reuse the desktop's decision.
+  wait "$probe"
+  exit
+fi
 if [[ "$DC_GNOME_TEST" = control ]]; then
   DEVICE_CONTROL_NESTED_GNOME=handoff /fixture/desktop.test -test.v -test.run '^TestPrivateGNOMEAgentHandoff$' &
   probe=$!
@@ -102,7 +122,8 @@ for phase in cancel observer mismatch control helper; do
     cancel) xdotool mousemove 120 89 click 1 ;;
     observer|mismatch) xdotool mousemove 685 89 click 1 ;;
     control|helper)
-      xdotool mousemove 655 170 click 1
+      # Remember adds a row above the control toggle for persistent requests.
+      xdotool mousemove 655 224 click 1
       sleep .25
       xdotool mousemove 685 89 click 1 ;;
   esac
@@ -116,7 +137,9 @@ env -i PATH=/usr/bin:/bin /usr/bin/bwrap --unshare-all --new-session --die-with-
  --dir /etc --ro-bind /etc/alternatives /etc/alternatives --ro-bind /etc/fonts /etc/fonts --ro-bind /etc/ld.so.cache /etc/ld.so.cache --ro-bind /etc/xdg /etc/xdg \
  --ro-bind "$bind/passwd" /etc/passwd --ro-bind "$bind/group" /etc/group --ro-bind "$bind/machine-id" /etc/machine-id --ro-bind "$bind/hosts" /etc/hosts \
  --proc /proc --dev /dev --tmpfs /dev/shm --tmpfs /tmp --dir /run --dir /var --dir /home/fixture --dir "/run/user/$(id -u)" \
- --ro-bind "$bind" /fixture --chdir /home/fixture \
+ --ro-bind "$bind" /fixture --dir /repo --dir /repo/.vrooli --ro-bind "$root/.vrooli/repo-contract.json" /repo/.vrooli/repo-contract.json \
+ --dir /repo/templates --dir /repo/scenarios --dir /repo/resources --dir /repo/packages --dir /repo/cmd --dir /repo/internal \
+ --ro-bind "$root/go.mod" /repo/go.mod --setenv VROOLI_ROOT /repo --chdir /repo \
  --setenv DC_GNOME_TEST "$mode" --setenv HOME /home/fixture --setenv USER fixture --setenv PATH /usr/bin:/bin --setenv LANG C.UTF-8 \
  --setenv XDG_SESSION_TYPE wayland --setenv XDG_CURRENT_DESKTOP GNOME --setenv XDG_RUNTIME_DIR "/run/user/$(id -u)" \
  --setenv GSETTINGS_BACKEND memory --setenv LIBGL_ALWAYS_SOFTWARE 1 --setenv MUTTER_DEBUG_DUMMY_MODE_SPECS 800x600@30 \

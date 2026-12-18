@@ -93,6 +93,7 @@ function destination() {
   return destinations.length === 1 ? destinations[0] : destinations.find(item => item.key === picker.value);
 }
 function updateApproval() {
+  const studio = prepared?.code?.startsWith('studio-');
   const enteringCode = !prepared && manual.open;
   const target = destination();
   const agentSource = rememberedSource || (prepared?.registrationCode ? prepared.source : target?.source);
@@ -112,6 +113,7 @@ function updateApproval() {
   $('scope').hidden = !available || $('pair').hidden;
   $('debug-notice').hidden = $('scope').hidden;
   $('scope').textContent = follow.checked ? 'View and control across sites' : 'View and control on this site';
+  if (studio) $('scope').textContent += ' · up to 8 hours · people with operator access';
   const canReturn = Boolean(lastTab && !prepared && !$('pair').hidden && !enteringCode);
   $('forget-tab').hidden = !canReturn;
   $('return-notice').hidden = !canReturn && ($('scope').hidden || enteringCode || (!target && !prepared?.returnAddress));
@@ -124,7 +126,7 @@ function updateApproval() {
   const conversation = prepared?.code && !prepared.fromHost
     ? destinations.find(item => item.source === prepared.source && item.id && item.id === prepared.requestId)
     : target;
-  if (!$('pair').hidden) $('title').textContent = conversation?.label || (available ? 'Share with Web Console' : prepared ? 'Receive tab requests' : 'Share this tab');
+  if (!$('pair').hidden) $('title').textContent = studio ? 'Share with Device Control' : conversation?.label || (available ? 'Share with Web Console' : prepared ? 'Receive tab requests' : 'Share this tab');
 }
 picker.onchange = updateApproval;
 
@@ -260,6 +262,11 @@ async function refreshShare() {
   if (!state) return setStatus('Chrome stopped responding. Reopen the extension.');
   const { pending, localRecording, retained } = await chrome.storage.session.get(['pending', 'localRecording', 'retained']);
   const { host, lastConsole } = await chrome.storage.local.get(['host', 'lastConsole']);
+  let library;
+  if (state.libraries?.length && localRecording?.recording?.state === 'stopped') {
+    const [tab] = await bounded(chrome.tabs.query({active:true, currentWindow:true}), 3000, []);
+    library = state.libraries.find(item => item.tabId === tab?.id && tab.url?.startsWith(item.source + '/'));
+  }
   const local = host?.source || lastConsole;
   workspaceURL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(local) ? local : undefined;
   if (current !== revision) return;
@@ -281,7 +288,7 @@ async function refreshShare() {
       new Option([item.label, item.source].filter(Boolean).join(' · '), item.key)));
     picker.value = previousKey;
   }
-  $('waiting').textContent = expired ? 'Request expired' : 'Open a local Web Console conversation, then return to this tab to share it.';
+  $('waiting').textContent = expired ? 'Request expired' : 'Choose My Chrome in Device Control or open a local Web Console conversation, then return to this tab.';
   if (!prepared && !state.sharing && !state.pairing && !destinations.length && !manual.open) {
     refreshTimer = setTimeout(refreshShare, 2000);
   }
@@ -302,7 +309,8 @@ async function refreshShare() {
   if (prepared && !state.sharing) refreshTimer = setTimeout(refreshShare, prepared.expiresAt - Date.now() + 1);
   const recording = localRecording?.recording;
   const capturing = recording?.state === 'recording';
-  $('pair').hidden = Boolean(state.sharing || state.pairing || capturing);
+  const importing = Boolean(library && recording?.events.length && !capturing && !prepared && !state.sharing && !state.pairing && !registering && !state.enablingAgentTabs);
+  $('pair').hidden = Boolean(state.sharing || state.pairing || capturing || importing);
   $('take-over').hidden = !state.agentTab;
   $('close-option').hidden = !agentTabs.checked;
   $('recorder').hidden = Boolean(state.sharing || state.pairing || state.enablingAgentTabs || registering || (!recording && prepared));
@@ -310,6 +318,18 @@ async function refreshShare() {
   $('start-steps').hidden = Boolean(recording);
   $('stop-steps').hidden = !capturing;
   $('save-steps').hidden = !recording || capturing || !recording.events.length;
+  const sendSteps = $('send-steps');
+  sendSteps.hidden = !library || $('save-steps').hidden;
+  if (!sendSteps.hidden) {
+    sendSteps.textContent = 'Send steps to ' + library.source;
+    sendSteps.onclick = async () => {
+      sendSteps.disabled = true;
+      const result = await chrome.runtime.sendMessage({ type: 'RECORDING_SEND', key: library.key, id: recording.id }).catch(() => null);
+      sendSteps.disabled = false;
+      if (result?.ok) window.close();
+      else setStatus('Open Library → New on this tab and try again. Your draft is still here.');
+    };
+  }
   $('discard-steps').hidden = !recording;
   $('record-title').textContent = capturing ? 'Recording this page' : recording ? 'Recording stopped' : 'Record steps';
   const count = recording?.events.length || 0;
@@ -317,7 +337,7 @@ async function refreshShare() {
   $('record-info').textContent = capturing
     ? steps + ' · Stops on a sensitive field, page change or tab switch, or after 5 minutes.'
     : recording ? steps + ' · Draft expires at ' + new Date(localRecording.expiresAt).toLocaleTimeString() +
-        (count ? '. Import your file in the Device Control Library.' : '. Discard this draft to record again.')
+        (count ? (library ? '. Review the destination before sending.' : '. Open Device Control → Library → New, then open this popup there. Or save a file.') : '. Discard this draft to record again.')
     : 'Keep clicks, scrolls and text placeholders on this device. No field values, URLs or screenshots.';
   $('registration').hidden ||= Boolean(state.pairing);
   $('settings').hidden = Boolean(capturing || state.pairing || (state.sharing && !state.agentTab));
@@ -329,8 +349,8 @@ async function refreshShare() {
   $('main').dataset.state = state.sharing && state.connected ? 'live' : state.pairing ? 'busy' : 'idle';
   updateApproval();
   const saving = Boolean(state.enablingAgentTabs || registering);
-  if (!capturing && statusNode.dataset.recording === 'true') setStatus('');
-  statusNode.dataset.recording = String(capturing);
+  if (!capturing && !importing && statusNode.dataset.recording === 'true') setStatus('');
+  statusNode.dataset.recording = String(capturing || importing);
   if (capturing) {
     $('title').textContent = 'Local only';
     setStatus('This extension is not sharing the tab.');
@@ -349,6 +369,9 @@ async function refreshShare() {
     refreshTimer = setTimeout(refreshShare, 500);
   } else if (state.error) {
     setStatus(state.error);
+  } else if (importing) {
+    $('title').textContent = 'Create a program';
+    setStatus('Send a draft to Device Control for review. It won’t run until you start it.');
   } else if (state.agentTabError) {
     setStatus($('options').hidden ? 'Check agent access in Sharing settings.' : '');
   } else if (statusNode.dataset.saving === 'true') {

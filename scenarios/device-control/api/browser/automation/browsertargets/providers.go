@@ -62,6 +62,21 @@ func (s *Service) CreateBrowserbase(ctx context.Context, owner, name, requestID 
 	return s.createTarget(ctx, owner, createRequest{Name: name}, requestID, &hostedProvider{generation: consent.ApprovalID, current: current, purchase: p.allocate})
 }
 
+// EndBrowserbase closes only the idle session reviewed by the operator.
+// Taking control and even releasing it again changes controlID, invalidating
+// an old confirmation. Other sessions and the project grant stay in place.
+func (s *Service) EndBrowserbase(ctx context.Context, owner string, id uuid.UUID, generation, controlID string) error {
+	return s.withReady(ctx, owner, id, func(t *runtimeTarget) error {
+		if t.allocation == nil || generation == "" || t.allocation.generation != generation || controlID == "" || t.controlID != controlID {
+			return ErrLease
+		}
+		if t.claim != nil || t.returnTo != nil {
+			return ErrClaimed
+		}
+		return t.closeBrowser(ctx)
+	})
+}
+
 // DisconnectBrowserbase ends only sessions bought under the revoked profile.
 // Remove the grant before calling so a concurrent launch also fails closed.
 func (s *Service) DisconnectBrowserbase(ctx context.Context, owner, generation string) error {

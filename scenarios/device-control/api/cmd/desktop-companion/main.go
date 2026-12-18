@@ -25,12 +25,12 @@ import (
 	"github.com/vrooli/vrooli/scenarios/device-control/api/handlers/desktop"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopcompanion"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopwebrtc"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/macos"
 )
 
 var companionVersion = "0.1.0"
 
 func main() {
+	managed := flag.Bool("bridge-pipe", false, "stop when the paired Windows Bridge process closes its lifetime pipe")
 	check := flag.Bool("preflight", false, "report readiness as JSON without creating a session, opening a socket or requesting permission")
 	configPath := flag.String("config", "", "user-scoped companion configuration path")
 	sessionID := flag.String("x11-session", "", "exact local logind session ID or active-user")
@@ -39,11 +39,15 @@ func main() {
 	waylandSession := flag.String("wayland-session", "", "exact local Wayland logind session ID")
 	waylandPeer := flag.Int("wayland-peer-pid", 0, "optional exact login process; zero discovers a user-owned peer in the session scope")
 	waylandCompositor := flag.String("wayland-compositor", "", "Wayland compositor: gnome or kde")
+	checkPreferences := sharingPreferences()
 	flag.Parse()
 	if flag.NArg() != 0 {
 		log.Fatal("unexpected positional argument")
 	}
 	x11, wayland := false, false
+	if checkPreferences() {
+		return
+	}
 	flag.Visit(func(f *flag.Flag) {
 		switch f.Name {
 		case "x11-session", "x11-display", "x11-authority":
@@ -57,6 +61,16 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if *managed {
+		if runtime.GOOS != "windows" || *check || *configPath != "" {
+			log.Fatal("unexpected Bridge session binding")
+		}
+		info, err := os.Stdin.Stat()
+		if err != nil || info.Mode()&os.ModeNamedPipe == 0 {
+			log.Fatal("missing Bridge lifetime pipe")
+		}
+		go func() { var b [1]byte; _, _ = os.Stdin.Read(b[:]); stop() }()
+	}
 	var selectedDisplay string
 	if *configPath != "" {
 		var err error
@@ -67,12 +81,18 @@ func main() {
 	}
 
 	var provider desktopwebrtc.Provider
-	if runtime.GOOS == "darwin" {
-		backend, err := macos.NewHostBackend("")
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		backend, err := desktopcompanion.NewHostBackend("")
 		if err != nil {
+			if *check && runtime.GOOS == "windows" {
+				if err := preflight(ctx, os.Stdout, runtime.GOOS, nil, selectedDisplay); err != nil {
+					log.Fatal(err)
+				}
+				return
+			}
 			log.Fatalf("desktop companion native backend failed: %v", err)
 		}
-		provider = macos.Provider{Backend: backend, CompanionVersion: companionVersion, DisplayID: selectedDisplay}
+		provider = desktopcompanion.HostProvider{Backend: backend, CompanionVersion: companionVersion, DisplayID: selectedDisplay}
 	}
 
 	var listener net.Listener
@@ -116,7 +136,10 @@ func main() {
 		}
 		return
 	}
-	if runtime.GOOS == "darwin" {
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		if err := approveSession(ctx, *managed); err != nil {
+			log.Fatal(err)
+		}
 		var err error
 		listener, err = localhttp.Listen(desktopowner.Service)
 		if err != nil {
@@ -147,8 +170,12 @@ func main() {
 		}
 	}()
 	var err error
-	log.Printf("device-control companion listening on owner socket")
-	if runtime.GOOS == "darwin" {
+	if runtime.GOOS == "windows" {
+		fmt.Fprintln(os.Stdout, "Bridge desktop sharing is available. Press Ctrl+C to stop.")
+	} else {
+		log.Printf("device-control companion listening on owner socket")
+	}
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
 		err = localhttp.Serve(httpServer, listener)
 	} else {
 		err = httpServer.Serve(listener)

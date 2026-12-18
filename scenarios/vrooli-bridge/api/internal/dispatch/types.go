@@ -158,6 +158,9 @@ type DeviceLeaseStore interface {
 	Hold(deviceID, token, actor string, expiresAt time.Time) error
 	Release(deviceID, token string)
 	Held(deviceID, token string, now time.Time) bool
+	// Expiry reports the held lease's expiry for a device, if any, so a hold or
+	// release can echo the reach record's state. A token is not required.
+	Expiry(deviceID string, now time.Time) (time.Time, bool)
 }
 
 // trimAll trims each element and drops empties.
@@ -274,4 +277,43 @@ func (e ErrDeviceLeaseNotHeld) Error() string {
 		return "device-scoped dispatch requires a held lease"
 	}
 	return fmt.Sprintf("device-scoped dispatch for device %q requires a held lease", e.DeviceID)
+}
+
+// ErrDeviceLeaseInvalid — a hold request that cannot be recorded (missing
+// device_id/token, or a non-future expiry).
+type ErrDeviceLeaseInvalid struct {
+	DeviceID string
+	Reason   string
+}
+
+func (e ErrDeviceLeaseInvalid) Error() string {
+	if e.DeviceID == "" {
+		return fmt.Sprintf("invalid device lease: %s", e.Reason)
+	}
+	return fmt.Sprintf("invalid device lease for %q: %s", e.DeviceID, e.Reason)
+}
+
+// HoldDeviceLeaseInput is the reach-record request for a device-scoped
+// dispatch. Device-control owns the lease's lifecycle; Bridge records only the
+// token and its expiry.
+type HoldDeviceLeaseInput struct {
+	DeviceID   string
+	LeaseToken string
+	Actor      string
+	TTLSeconds int64
+}
+
+// ReleaseDeviceLeaseInput drops a device's reach record. An empty LeaseToken
+// releases whatever record exists (teardown); a set token only releases a
+// matching record.
+type ReleaseDeviceLeaseInput struct {
+	DeviceID   string
+	LeaseToken string
+}
+
+// DeviceLease is the reach-record state after a hold or release.
+type DeviceLease struct {
+	DeviceID  string
+	Held      bool
+	ExpiresAt time.Time
 }

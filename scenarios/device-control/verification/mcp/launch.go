@@ -35,6 +35,10 @@ func main() {
 	output := flag.String("out", "", "new private CI output directory")
 	against := flag.String("against", "", "previous CI output directory to compare with the same input")
 	ready := flag.Bool("ready", false, "check service discovery or run an isolated owner fixture")
+	plan := flag.String("x402-plan", "", "private host JSON for one approved HTTPS check, price, payer and recipient")
+	limit := flag.Int64("max-x402-usd-minor", 0, "hard USD minor-unit limit for the one x402 plan")
+	wallet := flag.String("x402-authorization", "", "private response file from the caller's wallet for this exact plan")
+	walletReview := flag.Bool("x402-challenge", false, "request the exact unsigned x402 challenge and exit")
 	flag.Parse()
 	if *service {
 		if *remote == "" {
@@ -51,13 +55,34 @@ func main() {
 		}
 	}
 	site := *challenge != "" || *preflight != ""
+	var paid *purchase
+	if *plan != "" || *wallet != "" || *limit != 0 || *walletReview {
+		if !*service || *plan == "" || *remote != "" || *order != "" || *origin != "" || *ca != "" || *cap != 0 || *session != "" ||
+			(*walletReview && (*ready || site || *ci != "" || *key != "")) {
+			fmt.Fprintln(os.Stderr, "x402 requires --service, a private --x402-plan and a positive --max-x402-usd-minor only")
+			os.Exit(exitIncomplete)
+		}
+		var err error
+		paid, err = readPlan(*plan, *wallet, *limit)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(exitIncomplete)
+		}
+		*remote = paid.Origin
+		if (site || *ci != "") && *key == "" {
+			*key = paid.Key
+		}
+	}
 	if flag.NArg() != 0 || (!site && *ci == "" && *key != "") || (*ci == "" && (*output != "" || *against != "")) ||
-		(*ci != "" && *ready) || (site && (*ready || *ci != "" || *session == "" || (*challenge != "" && *preflight != ""))) {
+		(*ci != "" && *ready) || (site && (*ready || *ci != "" || (*session == "" && paid == nil) || (*challenge != "" && *preflight != ""))) {
 		fmt.Fprintln(os.Stderr, "use --help to see supported client options")
 		os.Exit(exitIncomplete)
 	}
 	ctx := context.Background()
 	a, err := configure(ctx, *service, *remote, *origin, *ca, *order, *cap)
+	if err == nil && paid != nil {
+		err = a.bindPurchase(paid, *plan, *limit)
+	}
 	if err == nil && *session != "" {
 		err = a.resumeSession(*session)
 		a.resumable = err == nil
@@ -65,6 +90,12 @@ func main() {
 	code := 0
 	if err == nil {
 		switch {
+		case *walletReview:
+			var review walletRequest
+			review, err = a.walletChallenge(ctx)
+			if err == nil {
+				err = json.NewEncoder(os.Stdout).Encode(review)
+			}
 		case *challenge != "":
 			err = a.siteCommand(ctx, *challenge, *key, true, os.Stdout)
 		case *preflight != "":
@@ -105,7 +136,7 @@ func configure(ctx context.Context, service bool, remote, origin, ca, file strin
 		if err != nil {
 			return nil, errors.New("service requires a publicly routable HTTPS origin")
 		}
-		a.base, a.readOnly = remote, true
+		a.base, a.readOnly, a.remote = remote, true, true
 	case origin != "":
 		transport, err := a.sandboxTransport(origin, ca)
 		if err != nil || cap < 0 {

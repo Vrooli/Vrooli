@@ -4,7 +4,7 @@ Device Control opens an isolated browser on this computer by default. Use Browse
 
 ## Set up a project
 
-1. Open Device Control. Go to **Settings → Compute → Browserbase** and choose **Open Web Console integrations**. If the link is unavailable, open Web Console on the same computer and choose **Settings → Integrations**.
+1. Open Device Control. Go to **Settings → Compute → Cloud browser** and choose **Open Web Console integrations**. If the link is unavailable, open Web Console on the same computer and choose **Settings → Integrations**.
 2. Sign in to Web Console. For a new connection, select **Add API key → Browserbase** if the form is closed. Use a dedicated project and key from [Browserbase settings](https://www.browserbase.com/settings). Give it a unique connection ID such as `cloud-work`. Enter the key only in the Web Console key field. Leave chat, task descriptions and shell history free of secrets.
 3. Open that connection under **Accounts** and choose **Allow local Device Control**. This grants the operator of this installation access to that key. Saving the key alone grants no access.
 4. Return to Studio and enter the connection ID, the Browserbase project ID and the maximum duration in seconds. Choose **Test and save project**. The test calls [Get a Project](https://docs.browserbase.com/reference/api/get-a-project) and checks the exact project ID. It creates no session. Use **Test connection** to repeat it.
@@ -16,6 +16,10 @@ Studio accepts 60 to 3,600 seconds per session. The initial suggestion is 300 se
 Choose **Review paid session**. Check the account and time limit, name the browser, then approve the charge and choose **Start paid session**. The same option appears in **Open a browser → Browser provider** after setup. An agent, a retry of that request or a saved offline target cannot purchase a replacement session.
 
 Browserbase receives the pages and input used in the remote browser. Keep sensitive work in the appropriate local or explicitly shared browser. Device Control starts a fresh session without local cookies or a saved identity. It requests disabled provider recording, session logging and CAPTCHA solving, sets the explicit [session timeout](https://docs.browserbase.com/reference/api/create-a-session) and leaves keep-alive off. Closing a viewer or putting a phone to sleep is not a release confirmation.
+
+## End one paid session
+
+Open **Settings → Compute → Cloud browser**. Under **Open cloud browsers**, check the browser name and time limit. If someone is driving it, release control in Live first. Choose **End session**, check the name again, then confirm. The project and other browsers stay connected. Browserbase handles the release request and confirms final charges.
 
 ## Disconnect or change access
 

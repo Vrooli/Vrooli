@@ -1,6 +1,6 @@
 // Command mcp exposes one anonymous page check over stdio. By default it is a
 // client of the Device Control private OS socket. Explicit service mode
-// reads an LPBS delivery or rehearses checkout on numeric loopback.
+// supports retrieval, local rehearsal or one caller-authorized x402 check.
 package main
 
 import (
@@ -30,6 +30,7 @@ const (
 	repeatTool    = tool + "-repeat"
 	orderTool     = tool + "-order"
 	challengeTool = tool + "-site-challenge"
+	walletTool    = tool + "-x402-challenge"
 	preflightTool = tool + "-preflight"
 )
 
@@ -38,6 +39,8 @@ type adapter struct {
 	base       string
 	client     *http.Client
 	service    bool
+	remote     bool
+	purchase   *purchase
 	readOnly   bool
 	sandboxPin string
 	resumable  bool
@@ -75,30 +78,41 @@ func (a *adapter) tools() []object {
 	if a.service {
 		summary = "Simulate one LPBS checkout and collect the verified report. No live payment. " + summary
 	}
+	if a.purchase != nil {
+		summary = "Submit or recover the exact host-approved x402 check. Fresh checkout spends the wallet authorization. No other input or order is allowed."
+		input["properties"].(object)["url"].(object)["description"] = "The exact HTTPS URL in the host plan."
+	}
 	views := []string{"desktop", "mobile"}
 	if a.service {
 		views = append(views, "archive")
 	}
 	get := object{"name": readTool, "description": "Read a report by id. Add viewport for its verified JPEG.", "inputSchema": schema(object{"id": id, "viewport": object{"type": "string", "enum": views}}, "id")}
-	quote := object{"name": quoteTool, "description": "Read the current test price and browser slots. This does not reserve capacity or place an order.", "inputSchema": schema(object{})}
+	quote := object{"name": quoteTool, "description": "Read the current price and browser slots. This does not reserve capacity or place an order.", "inputSchema": schema(object{})}
 	if a.readOnly {
 		if a.imported == nil {
 			return []object{quote}
 		}
 		return []object{quote, {"name": orderTool, "description": "Retrieve the previously authorized order configured by this client host.", "inputSchema": schema(object{})}, get}
 	}
-	tools := []object{
-		{"name": tool, "description": summary, "inputSchema": input},
-		get,
-		{"name": repeatTool, "description": "Repeat one completed check with the same input and a fresh request key. Compare checks and screenshots.", "inputSchema": schema(object{"previous_id": id, "input": input}, "previous_id", "input")},
+	action := object{"name": tool, "description": summary, "inputSchema": input}
+	repeat := object{"name": repeatTool, "description": "Repeat one completed check with the same input and a fresh request key. Compare checks and screenshots.", "inputSchema": schema(object{"previous_id": id, "input": input}, "previous_id", "input")}
+	tools := []object{action, get, repeat}
+	if !a.service {
+		return tools
 	}
-	if a.service {
-		tools = append(tools, quote,
-			object{"name": challengeTool, "description": "Request an expiring public site grant for one HTTPS check. Use the same host-supplied idempotency key through preflight and checkout. No order.", "inputSchema": input},
-			object{"name": preflightTool, "description": "Check the operator allowlist, available worker and site-published buyer grant. No browser job, order or reservation.", "inputSchema": input},
-			object{"name": acceptTool, "description": "Acknowledge a reviewed sandbox ZIP by report id and digest.", "inputSchema": schema(object{
-				"id": id, "result_sha256": object{"type": "string", "pattern": "^[a-f0-9]{64}$"},
-			}, "id", "result_sha256")})
+	challenge := object{"name": challengeTool, "description": "Request an expiring public site grant for one HTTPS check. Keep the same host key through preflight and checkout. No order.", "inputSchema": input}
+	preflight := object{"name": preflightTool, "description": "Check the operator allowlist, available worker and site-published buyer grant. No browser job, order or reservation.", "inputSchema": input}
+	accept := object{"name": acceptTool, "description": "Acknowledge a reviewed ZIP by report ID and digest.", "inputSchema": schema(object{
+		"id": id, "result_sha256": object{"type": "string", "pattern": "^[a-f0-9]{64}$"},
+	}, "id", "result_sha256")}
+	if a.purchase == nil {
+		return append(tools, quote, challenge, preflight, accept)
+	}
+	wallet := object{"name": walletTool, "description": "Prepare the exact challenge for the host wallet without submitting payment. Never take wallet data in chat.", "inputSchema": schema(object{})}
+	recover := object{"name": orderTool, "description": "Recover this plan's existing settlement and report without submitting a payment.", "inputSchema": schema(object{})}
+	tools = []object{quote, challenge, preflight, wallet, recover, get, accept}
+	if a.purchase.wallet != "" {
+		tools = append(tools, action)
 	}
 	return tools
 }
@@ -123,7 +137,21 @@ func (a *adapter) call(ctx context.Context, q mcpstdio.Call) (object, error) {
 	}
 	args := q.Arguments
 	switch q.Name {
+	case walletTool:
+		if a.purchase != nil && strict(args, &struct{}{}) == nil {
+			review, err := a.walletChallenge(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return content(review, false), nil
+		}
 	case tool, repeatTool, challengeTool, preflightTool:
+		if q.Name == tool && a.purchase != nil && a.purchase.wallet == "" {
+			return nil, errWalletRequired
+		}
+		if q.Name == repeatTool && a.purchase != nil {
+			return nil, errors.New("a fresh paid check requires a separate host plan")
+		}
 		var repeat struct {
 			PreviousID string          `json:"previous_id"`
 			Input      json.RawMessage `json:"input"`
@@ -141,6 +169,14 @@ func (a *adapter) call(ctx context.Context, q mcpstdio.Call) (object, error) {
 		key, err := q.MetadataString("io.vrooli/idempotencyKey")
 		if err != nil {
 			return nil, err
+		}
+		if a.purchase != nil {
+			if key == "" {
+				key = a.purchase.Key
+			}
+			if !a.purchase.matches(in, key) {
+				return nil, errors.New("check does not match the host plan")
+			}
 		}
 		if a.service && !in.Fixture() && key == "" {
 			return nil, errors.New("use the same host-supplied io.vrooli/idempotencyKey through site authorization and checkout")
@@ -186,6 +222,13 @@ func (a *adapter) call(ctx context.Context, q mcpstdio.Call) (object, error) {
 		}
 		return r.response(nil), nil
 	case orderTool:
+		if p := a.purchase; p != nil && strict(args, &struct{}{}) == nil {
+			r, err := a.serviceOrder(ctx, p.Input, p.Key, false)
+			if err != nil {
+				return nil, err
+			}
+			return r.response(nil), nil
+		}
 		if a.imported != nil && strict(args, &struct{}{}) == nil {
 			r, err := a.recoverOrder(ctx)
 			if err != nil {

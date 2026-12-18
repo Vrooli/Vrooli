@@ -187,3 +187,22 @@ func TestDisconnectSupersedesPendingAuthorization(t *testing.T) {
 		t.Fatalf("late authorization must not reconnect the session, err=%v", err)
 	}
 }
+
+func TestConsumerSessionResolverRefusesRefreshRedirect(t *testing.T) {
+	destination := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("refresh credential followed an issuer redirect")
+	}))
+	defer destination.Close()
+	issuer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, destination.URL, http.StatusTemporaryRedirect)
+	}))
+	defer issuer.Close()
+	resolver := &ConsumerSessionResolver{
+		Credentials: &subscriptionCredentialClient{configured: true, refresh: "fixture"},
+		LPBSBaseURL: issuer.URL,
+		HTTPClient:  issuer.Client(),
+	}
+	if _, err := resolver.Resolve(context.Background()); !errors.Is(err, ErrSubscriptionUnavailable) {
+		t.Fatalf("redirect = %v", err)
+	}
+}

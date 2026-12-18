@@ -6,10 +6,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/google/uuid"
 	"github.com/vrooli/api-core/browserinteraction"
 	basactions "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/actions"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/contracts"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/driver"
 )
 
@@ -78,7 +76,7 @@ func runFieldTask(ctx context.Context, b fieldBroker, session string, req browse
 	if err := ctx.Err(); err != nil {
 		return receipt, err
 	}
-	result, err := b.Act(ctx, session, ActRequest{Instruction: contracts.CompiledInstruction{NodeID: uuid.NewString(), Action: action}})
+	result, err := b.Act(ctx, session, ActRequest{Instruction: liveInstruction(action)})
 	if err != nil {
 		return receipt, err
 	}

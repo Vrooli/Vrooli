@@ -3,12 +3,14 @@ package health
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/vrooli/platform-go/hostruntime"
 	"github.com/vrooli/vrooli/packages/capabilityprobe"
 )
 
@@ -80,4 +82,41 @@ func TestSystemSampler_ReportsProvisioningOnlyWhenConfigured(t *testing.T) {
 func TestFixed_ReturnsConfiguredSnapshot(t *testing.T) {
 	want := Snapshot{ToolchainPresent: true, DiskHeadroomBytes: 42}
 	require.Equal(t, want, Fixed{Snap: want}.Sample())
+}
+
+func TestSubstrateObservationsReportNativeAndHostSubstrates(t *testing.T) {
+	observations := SubstrateObservations(time.Unix(0, 0))
+	byID := make(map[string]capabilityprobe.Observation, len(observations))
+	for _, observation := range observations {
+		require.Equal(t, hostruntime.Capability, observation.Capability, "every substrate observation shares one capability id")
+		require.Equal(t, observation.ID != "", true)
+		byID[observation.ID] = observation
+	}
+	native, ok := byID["host-native"]
+	require.True(t, ok, "every node reports a native substrate")
+	require.Equal(t, capabilityprobe.Ready, native.State)
+	switch runtime.GOOS {
+	case "windows":
+		_, ok := byID["windows-whpx"]
+		require.True(t, ok)
+	case "linux":
+		_, ok := byID["linux-kvm"]
+		require.True(t, ok, "a Linux node reports whether it can host a KVM guest")
+	case "darwin":
+		mac, ok := byID["macos-host"]
+		require.True(t, ok, "a macOS node reports the toolchain host substrate")
+		require.Equal(t, capabilityprobe.Ready, mac.State)
+	}
+}
+
+func TestSystemSamplerHeartbeatCarriesSubstrates(t *testing.T) {
+	s := NewSystemSampler(t.TempDir())
+	s.refresh()
+	found := false
+	for _, item := range s.Sample().Capabilities {
+		if item.Capability == hostruntime.Capability {
+			found = true
+		}
+	}
+	require.True(t, found, "the capability inventory carries substrate observations")
 }

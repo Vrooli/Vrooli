@@ -29,10 +29,10 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cd "$here/../../api"
 stage=$(mktemp -d)
 trap 'rm -f -- "$stage/companion"; rmdir "$stage"' EXIT
-export GOOS=darwin CGO_ENABLED=1
+export GOOS=darwin CGO_ENABLED=1 GOWORK=off
 GOARCH=$(go env GOHOSTARCH)
 export GOARCH
-go test -mod=readonly -count=1 ./cmd/desktop-companion ./internal/native/{host,macos} \
+go test -mod=readonly -count=1 ./cmd/desktop-companion ./internal/native/host ./internal/desktopcompanion \
     -run '^Test(Preflight|Classify|Darwin|MacOS|Quartz|DesktopNative|CompanionHonors|AcceptanceNAT04)'
 go build -mod=readonly -trimpath -o "$stage/companion" ./cmd/desktop-companion
 verify_native "$stage/companion"

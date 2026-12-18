@@ -100,41 +100,11 @@ func (b *controlPlaneArtifactBuilder) Build(ctx context.Context, p ArtifactBuild
 		return PrebuiltArtifacts{}, fmt.Errorf("cross-build node artifacts: %w", err)
 	}
 
-	vrooliName, bridgeName, agentName, watchdogName, loopName, loopManifestName := localArtifactNames(p.Target)
-	vrooliPath := filepath.Join(dir, vrooliName)
-	bridgePath := filepath.Join(dir, bridgeName)
-	agentPath := filepath.Join(dir, agentName)
-	watchdogPath := filepath.Join(dir, watchdogName)
-	loopPath := filepath.Join(dir, loopName)
-	loopManifestPath := filepath.Join(dir, loopManifestName)
-	vrooliSidecar := vrooliPath + nodebundle.SidecarSuffix
-	bridgeSidecar := bridgePath + nodebundle.SidecarSuffix
-	agentSidecar := agentPath + nodebundle.SidecarSuffix
-	for _, name := range localBundleFileNames(p.Target) {
-		path := filepath.Join(dir, name)
-		info, statErr := os.Stat(path)
-		if statErr != nil || info.IsDir() || info.Size() == 0 {
-			return PrebuiltArtifacts{}, fmt.Errorf("node bundle artifact %s is missing or empty", name)
-		}
-	}
-	fingerprintBytes, err := os.ReadFile(vrooliSidecar)
+	result, err := readLocalArtifacts(dir, p.Target)
 	if err != nil {
-		return PrebuiltArtifacts{}, fmt.Errorf("read shared Vrooli freshness sidecar: %w", err)
+		return PrebuiltArtifacts{}, err
 	}
-	fingerprint := strings.TrimSpace(string(fingerprintBytes))
-	if fingerprint == "" {
-		return PrebuiltArtifacts{}, fmt.Errorf("shared Vrooli freshness sidecar is empty")
-	}
-
 	keep = true
-	result := PrebuiltArtifacts{
-		Directory: dir, Vrooli: vrooliPath, VrooliSidecar: vrooliSidecar,
-		BridgeCLI: bridgePath, BridgeSidecar: bridgeSidecar,
-		Agent: agentPath, AgentSidecar: agentSidecar,
-		Watchdog: watchdogPath, AutohealLoop: loopPath, AutohealLoopManifest: loopManifestPath,
-		Fingerprint: fingerprint, Target: p.Target,
-		VrooliBootstrapOnly: p.Target.OS == "darwin",
-	}
 	if strings.TrimSpace(p.CacheKey) != "" && b.cacheRoot != "" {
 		b.saveCache(p.CacheKey, p.Target, result)
 	}
@@ -147,40 +117,26 @@ func (b *controlPlaneArtifactBuilder) cacheDir(key string, target NodePlatform) 
 
 func (b *controlPlaneArtifactBuilder) loadCache(key string, target NodePlatform) (PrebuiltArtifacts, bool) {
 	dir := b.cacheDir(key, target)
-	names := localBundleFileNames(target)
-	for _, name := range names {
-		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
-			return PrebuiltArtifacts{}, false
-		}
+	cached, err := readLocalArtifacts(dir, target)
+	if err != nil {
+		return PrebuiltArtifacts{}, false
 	}
 	tmp, err := os.MkdirTemp("", "vrooli-bridge-cached-artifacts-*")
 	if err != nil {
 		return PrebuiltArtifacts{}, false
 	}
-	for _, name := range names {
-		if err := copyArtifact(filepath.Join(dir, name), filepath.Join(tmp, name)); err != nil {
+	for _, path := range cached.files() {
+		if err := copyArtifact(path, filepath.Join(tmp, filepath.Base(path))); err != nil {
 			_ = os.RemoveAll(tmp)
 			return PrebuiltArtifacts{}, false
 		}
 	}
-	vrooliName, bridgeName, agentName, watchdogName, loopName, loopManifestName := localArtifactNames(target)
-	vrooliPath := filepath.Join(tmp, vrooliName)
-	bridgePath := filepath.Join(tmp, bridgeName)
-	agentPath := filepath.Join(tmp, agentName)
-	watchdogPath := filepath.Join(tmp, watchdogName)
-	loopPath := filepath.Join(tmp, loopName)
-	loopManifestPath := filepath.Join(tmp, loopManifestName)
-	fingerprint, err := os.ReadFile(vrooliPath + nodebundle.SidecarSuffix)
-	if err != nil || strings.TrimSpace(string(fingerprint)) == "" {
+	copied, err := readLocalArtifacts(tmp, target)
+	if err != nil || copied.Fingerprint != cached.Fingerprint {
 		_ = os.RemoveAll(tmp)
 		return PrebuiltArtifacts{}, false
 	}
-	return PrebuiltArtifacts{
-		Directory: tmp, Vrooli: vrooliPath, VrooliSidecar: vrooliPath + nodebundle.SidecarSuffix,
-		BridgeCLI: bridgePath, BridgeSidecar: bridgePath + nodebundle.SidecarSuffix, Agent: agentPath, AgentSidecar: agentPath + nodebundle.SidecarSuffix,
-		Watchdog: watchdogPath, AutohealLoop: loopPath, AutohealLoopManifest: loopManifestPath,
-		Fingerprint: strings.TrimSpace(string(fingerprint)), Target: target, VrooliBootstrapOnly: target.OS == "darwin",
-	}, true
+	return copied, true
 }
 
 func (b *controlPlaneArtifactBuilder) saveCache(key string, target NodePlatform, artifacts PrebuiltArtifacts) {
@@ -229,16 +185,33 @@ func supportedBridgeTarget(target NodePlatform) bool {
 	return nodebundle.Supported(nodeBundleTarget(target))
 }
 
-func localArtifactNames(target NodePlatform) (string, string, string, string, string, string) {
+// Build, cache and transfer share the same inventory. Partial caches from a
+// previous version must be rebuilt before the remote host receives a bundle.
+func readLocalArtifacts(dir string, target NodePlatform) (PrebuiltArtifacts, error) {
 	cli, bridge, agent := nodebundle.Paths(nodeBundleTarget(target), false)
-	watchdog, loop, loopManifest := nodebundle.SupportPaths(nodeBundleTarget(target), false)
-	return cli, bridge, agent, watchdog, loop, loopManifest
-}
-
-func localBundleFileNames(target NodePlatform) []string {
-	cli, bridge, agent, watchdog, loop, loopManifest := localArtifactNames(target)
-	suffix := nodebundle.SidecarSuffix
-	return []string{cli, cli + suffix, bridge, bridge + suffix, agent, agent + suffix, watchdog, loop, loopManifest}
+	watchdog, loop, manifest := nodebundle.SupportPaths(nodeBundleTarget(target), false)
+	path := func(name string) string { return filepath.Join(dir, name) }
+	a := PrebuiltArtifacts{Directory: dir, Target: target, VrooliBootstrapOnly: target.OS == "darwin",
+		Vrooli: path(cli), VrooliSidecar: path(cli + nodebundle.SidecarSuffix), BridgeCLI: path(bridge), BridgeSidecar: path(bridge + nodebundle.SidecarSuffix), Agent: path(agent), AgentSidecar: path(agent + nodebundle.SidecarSuffix),
+		Watchdog: path(watchdog), AutohealLoop: path(loop), AutohealLoopManifest: path(manifest)}
+	if target.OS == "windows" {
+		a.WindowsCompanion = path(nodebundle.WindowsCompanion)
+	}
+	for _, file := range a.files() {
+		info, err := os.Lstat(file)
+		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+			return PrebuiltArtifacts{}, fmt.Errorf("node bundle artifact %s is missing or empty", filepath.Base(file))
+		}
+		if strings.HasSuffix(file, nodebundle.SidecarSuffix) {
+			raw, err := os.ReadFile(file)
+			fp := strings.TrimSpace(string(raw))
+			if err != nil || fp == "" || a.Fingerprint != "" && fp != a.Fingerprint {
+				return PrebuiltArtifacts{}, fmt.Errorf("node bundle sidecar %s is missing or inconsistent", filepath.Base(file))
+			}
+			a.Fingerprint = fp
+		}
+	}
+	return a, nil
 }
 
 func runArtifactCommand(ctx context.Context, dir string, args []string, name string, env []string) error {

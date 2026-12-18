@@ -97,6 +97,7 @@ func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 		Name:         "Local desktop",
 		Serial:       node + ":" + session,
 		Model:        "Local desktop",
+		Kind:         "desktop",
 		StrategyID:   a.ID(),
 		Transport:    "local",
 		Health:       strategy.StatusAvailable,

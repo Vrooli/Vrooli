@@ -71,31 +71,63 @@ function inspectPage(expectedURL, policy, text = false) {
   return { origin: location.origin, pageWidth: innerWidth, pageHeight: innerHeight };
 }
 
+const maxJPEGLength = 1398100;
+
+// CDP already gives us the final encoded frame. Read the JPEG dimensions
+// from the first few segments so the ordinary path never allocates a bitmap.
+// Unfamiliar headers and oversize images use Chrome's native decoder below.
+function previewSize(data) {
+  if (data.length > maxJPEGLength) return;
+  const header = atob(data.slice(0, 4096));
+  const word = i => header.charCodeAt(i) * 256 + header.charCodeAt(i + 1);
+  if (word(0) !== 0xffd8) return;
+  for (let i = 2; i + 9 < header.length;) {
+    const marker = word(i);
+    const length = word(i + 2);
+    if (marker < 0xffc0 || marker === 0xffda || length < 2) return;
+    if (marker === 0xffc0 || marker === 0xffc2) {
+      const components = header.charCodeAt(i + 9);
+      if (!components || length !== 8 + 3 * components || i + 2 + length > header.length) return;
+      const width = word(i + 7), height = word(i + 5);
+      if (width && height && Math.max(width, height) <= 1600) return { width, height };
+      return;
+    }
+    i += 2 + length;
+  }
+}
+
 async function captureFrame(lease, target) {
   const ready = lease.debuggerReady;
   const { data } = await chrome.debugger.sendCommand(target, 'Page.captureScreenshot', {
     format: 'jpeg', quality: 85, captureBeyondViewport: false,
   });
   if (!leaseIsLive(lease) || ready !== lease.debuggerReady || !data) return;
+  const metadata = { media_type: 'image/jpeg', captured_at: new Date().toISOString() };
+  const size = previewSize(data);
+  if (size) return { data, ...size, ...metadata };
   const bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(data) : Uint8Array.from(atob(data), c => c.charCodeAt(0));
   const frame = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
   try {
-    const scale = Math.min(1, 1280 / Math.max(frame.width, frame.height));
+    const scale = Math.min(1, 1600 / Math.max(frame.width, frame.height));
     const width = Math.round(frame.width * scale);
     const height = Math.round(frame.height * scale);
     if (width < 1 || height < 1) return;
     let encoded = data;
-    if (scale < 1 || data.length > 1398100) {
+    if (scale < 1 || data.length > maxJPEGLength) {
       const canvas = new OffscreenCanvas(width, height);
       canvas.getContext('2d').drawImage(frame, 0, 0, width, height);
       const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.72 });
       const jpeg = new Uint8Array(await blob.arrayBuffer());
-      let binary = '';
-      for (let i = 0; i < jpeg.length; i += 32768) binary += String.fromCharCode(...jpeg.subarray(i, i + 32768));
-      encoded = btoa(binary);
+      if (jpeg.toBase64) {
+        encoded = jpeg.toBase64();
+      } else {
+        let binary = '';
+        for (let i = 0; i < jpeg.length; i += 32768) binary += String.fromCharCode(...jpeg.subarray(i, i + 32768));
+        encoded = btoa(binary);
+      }
     }
-    if (encoded.length > 1398100) return;
-    return { data: encoded, width, height, media_type: 'image/jpeg', captured_at: new Date().toISOString() };
+    if (encoded.length > maxJPEGLength) return;
+    return { data: encoded, width, height, ...metadata };
   } finally {
     frame.close();
   }

@@ -345,6 +345,8 @@ type StartInput struct {
 	VerifyTimeoutSeconds int32
 	SkipSetup            bool
 	SkipPrereqs          bool
+	DesktopCompanion     bool
+	DesktopLink          bool
 
 	// ProvisionSudo installs a scoped passwordless-sudo drop-in for User at first
 	// touch (while the password is still held) so later privileged steps work over

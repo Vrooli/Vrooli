@@ -3,8 +3,9 @@
 The plugin contains one command, its stdio configuration and the
 [verification skill](../skills/verify-website/SKILL.md). Chromium runs on
 the service. A standalone agent needs no Vrooli installation, Go, Node
-or local browser. This release path supports private checkout rehearsals
-and read-only retrieval. There is no public seller or production signature.
+or local browser. The client supports private rehearsals, read-only
+retrieval and one host-approved x402 order. No public seller, wallet
+or production signature ships with it.
 
 ## Install from a trusted archive
 
@@ -76,7 +77,7 @@ No endpoint, secret, shell script or price ceiling belongs in tool arguments.
 
 Without an endpoint, the installed command supports offline discovery.
 It can list all seven rehearsal tools, but it cannot start a job. Choose
-the local rehearsal or existing order setup below. Run
+local rehearsal, an existing order or [one approved plan](#buy-one-verification-with-x402). Run
 `"$client" --service --ready` with those settings and restart the agent's
 stdio process after changing them. The available tools reflect the
 configured access. Increasing a budget cannot connect a missing endpoint.
@@ -135,8 +136,109 @@ one existing LPBS order. Keep this file outside the project, model context
 and CI artifacts. The origin must match exactly. The client checks TLS
 certificates, pins public DNS, refuses redirects and limits this connection
 to GET. Use `website-verification-order` to recover a reconciled delivery.
-The service contract currently accepts sandbox receipts only. No payment
-tools are available in retrieval mode.
+Public HTTPS retrieval checks the production settlement receipt. A
+rehearsal listener requires a sandbox receipt. Retrieval cannot pay.
+
+## Buy one verification with x402
+
+The distributed command starts with no payment authority. A host can
+enable exactly one approved order for a released seller. The client never
+opens a wallet or signs a payment. There is no active seller configured in
+this package. Do not use a rehearsal build or test grant for a purchase.
+
+Create an owner-only plan in a private directory outside the project and
+CI artifacts. Use the same file protections as for an order file. Obtain
+the HTTPS seller, recipient, price and buyer address independently from
+your approved commercial terms and wallet. The example has placeholders,
+so it cannot pay anyone.
+
+```json
+{
+  "origin": "https://seller.example",
+  "pay_to": "<approved recipient address>",
+  "payer": "<authorized wallet address>",
+  "amount_minor": 100,
+  "idempotency_key": "homepage-release-42",
+  "job_input": {"url": "https://site.example/release", "profile": "standard"}
+}
+```
+
+The plan covers `website-verification` v1. The client accepts only exact
+Base USDC on `eip155:8453`. The separately configured
+`--max-x402-usd-minor` limits the entire plan to a single check. The
+example ceiling of 100 permits one USD. A complete report can contain
+failed checks and still count as delivery.
+
+Use absolute paths for `plan` and `approval`. Save just the `job_input`
+object as `check.json`. Leave all rehearsal, read-only endpoint and order
+file settings unset. Keep the plan unchanged. The client writes a private
+`.buyer` file next to it for recovery and later records the submitted
+authorization digest in `.submitted`. Never upload those files.
+
+```sh
+"$client" --service --x402-plan "$plan" --max-x402-usd-minor 100 --ready
+"$client" --service --x402-plan "$plan" --max-x402-usd-minor 100 --site-challenge check.json
+```
+
+Have the authorized site owner review and serve only the
+[temporary site grant](#authorize-a-hosted-https-check). Check readiness
+again and request the unsigned challenge.
+
+```sh
+"$client" --service --x402-plan "$plan" --max-x402-usd-minor 100 --preflight check.json
+"$client" --service --x402-plan "$plan" --max-x402-usd-minor 100 --x402-challenge
+```
+
+Give this review to the authorized caller's wallet through a trusted
+local channel. Check the exact page, site binding, seller resource, price,
+network, asset, recipient and payer. The wallet must independently enforce
+the budget. `payment_required` is the original Base64 x402 v2 challenge.
+The wallet's approved EIP-3009 response must have at least 61 seconds
+remaining and fit the advertised timeout. The wallet returns an owner-only
+JSON file at `$approval` with both fields below.
+
+```json
+{
+  "request_sha256": "<exact request_sha256 from the reviewed challenge>",
+  "payment_signature": "<Base64 Payment-Signature from the authorized wallet>"
+}
+```
+
+The request digest binds the handoff to this buyer and job. It does not
+grant signing authority. Treasury's facilitator verifies the payment
+signature. Never send it in chat, environment variables, command arguments
+or tool inputs. The next command can submit the approved payment.
+
+```sh
+"$client" --service --x402-plan "$plan" --max-x402-usd-minor 100 \
+  --x402-authorization "$approval" --ci check.json --out first-delivery
+```
+
+A completed delivery includes `receipt.json`, the transaction reference
+and exact ZIP digest. Save the evidence privately. If a reply is lost or
+the seller posting is pending, first recover without the authorization file.
+
+```sh
+"$client" --service --x402-plan "$plan" --max-x402-usd-minor 100 \
+  --ci check.json --out recovered-delivery
+```
+
+For an unfinished authorization, retry only with the original wallet
+response and a new output directory. Never replace a signature after a
+timeout. A new paid check needs its own plan, key, grant and wallet decision.
+
+### Use the same plan in MCP
+
+Keep the signed plugin files intact. Register the installed executable
+in the host with `--service --x402-plan <absolute-plan> --max-x402-usd-minor 100`.
+Use the exact input for site challenge and preflight. Call
+`website-verification-x402-challenge` with no arguments to prepare the
+wallet request. Only a host launch with the additional
+`--x402-authorization <absolute-approval>` can submit a payment through
+`website-verification`. The key comes from the plan. An explicit key must
+match. Use `website-verification-order` to recover without payment,
+`website-verification-result` for evidence and `website-verification-accept`
+only after reviewing the ZIP. The repeat tool is unavailable for paid orders.
 
 ## Authorize a hosted HTTPS check
 
@@ -155,12 +257,12 @@ test grants onto a real site.
    A ready response lasts only for that observation. A busy response is
    retryable. For a denial, verify the exact origin, file and expiration.
    Neither operation creates an order.
-4. In the same MCP session, run `website-verification` with the same check
+4. For rehearsal in the same MCP session, run `website-verification` with the same check
    and key. The verifier rechecks authorization before launching. Remove
    the public grant after the run. For a new comparison, use a fresh key
    and obtain a new grant before calling `website-verification-repeat`.
 
-For CI across processes, use `--sandbox-session` with an absolute path
+For rehearsal CI across processes, use `--sandbox-session` with an absolute path
 in a private directory and a positive host-approved test cap. The first
 command creates an owner-only file bound to the HTTPS rehearsal certificate
 and endpoint. The client derives a buyer proof from that session and

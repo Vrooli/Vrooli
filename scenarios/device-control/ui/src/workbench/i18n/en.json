@@ -77,6 +77,7 @@
   "browserIntro": "Open a page, interact with it and check what changed.",
   "deviceIntro": "Compose actions and checks for a connected device.",
   "importRecording": "Import recording",
+  "importFromChrome": "Open the Device Control extension on this tab and send your stopped recording. You can also choose a JSON file. Review the draft before running it.",
   "importIntro": "Choose a Device Control recording in JSON. Typed text is replaced with inputs. Nothing runs on import.",
   "openProgram": "Open program",
   "emptyLibrary": "No saved programs yet",

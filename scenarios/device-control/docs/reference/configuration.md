@@ -69,8 +69,13 @@ neither receipt. Personal access still requires the operator's decision.
 
 See [browser process settings](../../api/browser/config/config.go),
 [local retention](../../api/browser/config/retention.go) and
-[driver settings](../../playwright-driver/CONFIG-TIERS.md). Object store
-lifecycle rules, if used, must be configured on the bucket separately.
+[driver settings](../../playwright-driver/CONFIG-TIERS.md).
+
+### Screenshot and artifact storage
+
+`DEVICE_CONTROL_BROWSER_SCREENSHOT_STORAGE` selects one [store](../../api/browser/storage/selector.go) at startup. The default `local` keeps files under the resolved recordings root. With `minio`, supply `MINIO_ENDPOINT` including the HTTPS scheme, `MINIO_BUCKET_NAME` and credentials through the existing secret provider (`MINIO_ACCESS_KEY` and `MINIO_SECRET_KEY`). Create the bucket first or grant permission to create it. An invalid choice or inaccessible bucket stops startup.
+
+Back up the previous store and inventory before switching. Changing the backend does not move existing artifacts. Records remain bound to the store that published them. Local cleanup retains records with unresolved external artifacts. Set expiration on the bucket separately and verify access and removal with a disposable capture before changing production retention.
 
 ### Optional online account
 

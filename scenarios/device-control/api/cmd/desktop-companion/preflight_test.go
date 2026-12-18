@@ -57,7 +57,7 @@ func TestPreflightRevealsOnlyCapabilityFacts(t *testing.T) {
 }
 
 func TestPreflightNeverGuessesADisplayOrWindowsTransport(t *testing.T) {
-	for platform, reason := range map[string]string{"linux": "binding_required", "windows": "windows_transport_unavailable", "other": "unsupported_platform"} {
+	for platform, reason := range map[string]string{"linux": "binding_required", "windows": "no_interactive_session", "other": "unsupported_platform"} {
 		var buf bytes.Buffer
 		require.NoError(t, preflight(t.Context(), &buf, platform, nil, ""))
 		var report preflightReport

@@ -31,6 +31,10 @@ type Service struct {
 	db         routedDB
 	fileRoots  *filerouting.RoutedRoots
 	attached   AttachedReader
+	fleet      FleetReader
+	dispatch   FleetDispatch
+	leases     BridgeDeviceLeases
+	artifacts  BridgeArtifacts
 	hostNodeID string
 	mu         sync.Mutex
 	// Inventory and identity mutations remain ordered while probes run unlocked.
@@ -288,10 +292,31 @@ func NewWithDB(registry *strategyregistry.Registry, db routedDB, roots ...*filer
 func (s *Service) Anchors() *internalflows.AnchorStore { return s.anchors }
 
 func NewWithDBAndAttached(registry *strategyregistry.Registry, db routedDB, reader AttachedReader, roots ...*filerouting.RoutedRoots) (*Service, error) {
+	return NewWithDBAndAttachedAndFleet(registry, db, reader, nil, roots...)
+}
+
+// NewWithDBAndAttachedAndFleet assembles the service with both the Bridge
+// attached-device reader (device reach) and the fleet reader (placement
+// inventory across trusted nodes).
+func NewWithDBAndAttachedAndFleet(registry *strategyregistry.Registry, db routedDB, reader AttachedReader, fleet FleetReader, roots ...*filerouting.RoutedRoots) (*Service, error) {
 	s, err := NewWithDB(registry, db, roots...)
 	if err != nil {
 		return nil, err
 	}
 	s.attached = reader
+	s.fleet = fleet
 	return s, nil
 }
+
+// SetFleetDispatch wires the Bridge dispatch client used to run a typed device
+// verb on a trusted node. It is optional: without it, only local execution
+// exists and a remote request is refused rather than silently run locally.
+func (s *Service) SetFleetDispatch(dispatch FleetDispatch) { s.dispatch = dispatch }
+
+// SetBridgeDeviceLeases wires the Bridge client that records the short-lived
+// reach record a device-scoped dispatch is checked against.
+func (s *Service) SetBridgeDeviceLeases(leases BridgeDeviceLeases) { s.leases = leases }
+
+// SetBridgeArtifacts wires the Bridge client that fetches a dispatched run's
+// produced artifact bytes.
+func (s *Service) SetBridgeArtifacts(artifacts BridgeArtifacts) { s.artifacts = artifacts }

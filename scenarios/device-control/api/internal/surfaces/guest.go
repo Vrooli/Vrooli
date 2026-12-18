@@ -99,9 +99,31 @@ func (s *service) guestStatus(_ http.ResponseWriter, q request) (any, error) {
 	return guestReceipt(q.Context(), q.owner, boot)
 }
 
-func (s *service) closeGuest(w http.ResponseWriter, q request) (any, error) {
+func (s *service) closeSurface(w http.ResponseWriter, q request) (any, error) {
+	if q.browser() {
+		if !localBrowserOperator(q.Context(), q.owner) {
+			return nil, errUnsupported
+		}
+		var in struct {
+			Approval string `json:"approval_id"`
+			Control  string `json:"control_id"`
+		}
+		if q.token != "" || decode(q, &in) != nil || !validID(in.Control) || in.Approval == "" {
+			return nil, errInvalid
+		}
+		if err := s.browsers.EndBrowserbase(q.Context(), q.owner, q.browserID, in.Approval, in.Control); err != nil {
+			return nil, err
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return nil, nil
+	}
 	if empty(q) != nil || q.token != "" {
 		return nil, errInvalid
+	}
+	if q.tab != nil {
+		s.chrome.End(q.tab)
+		w.WriteHeader(http.StatusNoContent)
+		return nil, nil
 	}
 	if s.guest == nil {
 		return nil, control.ErrDeviceTargetUnknown

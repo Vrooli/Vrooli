@@ -16,8 +16,13 @@ import { cleanupClient } from "../../api/cleanup";
 
 export const BRIDGE_READINESS_QUERY_KEY = ["fleet", "bridge-readiness"] as const;
 
-export function useBridgeReadinessQuery() {
-  return useQuery({ queryKey: BRIDGE_READINESS_QUERY_KEY, queryFn: fetchBridgeReadiness, staleTime: 15_000 });
+export function useBridgeReadinessQuery(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: BRIDGE_READINESS_QUERY_KEY,
+    queryFn: fetchBridgeReadiness,
+    staleTime: 15_000,
+    enabled: options?.enabled ?? true,
+  });
 }
 
 export function useBridgeFirewallActionMutation() {

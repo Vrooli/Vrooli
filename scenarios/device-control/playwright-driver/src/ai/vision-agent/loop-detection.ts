@@ -678,7 +678,7 @@ export function serializeAction(action: BrowserAction): string {
     case 'keypress':
       return `keypress:${action.key}`;
     case 'done':
-      return `done:${action.success}`;
+      return 'done';
     default:
       return `unknown:${JSON.stringify(action)}`;
   }

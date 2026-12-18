@@ -12,7 +12,7 @@ metadata:
   requires:
     scenarios: []
     commands: []
-  revision: 5
+  revision: 6
   createdAt: "2026-12-17T00:00:00Z"
   updatedAt: "2026-12-17T00:00:00Z"
   origin:
@@ -35,8 +35,18 @@ configuration. The local operator can use Device Control directly.
 | --- | --- |
 | An existing order | Call `website-verification-order` with no arguments. Keep the buyer proof in the host's private file. |
 | Price or capacity | Call `website-verification-quote`. A quote reserves no slot. Stop if only retrieval is authorized. |
-| A fresh check | Use `website-verification` with a new host key. Service checkout requires an approved sandbox budget. |
+| A fresh check | Use `website-verification` with a new host key. A service requires a rehearsal budget or one approved wallet handoff. |
 | A release gate | Run the [CI check](../../verification/INSTALL.md#gate-a-build). Keep evidence for exit 1. Treat exit 2 as inconclusive. |
+
+[S0] When the host advertises `website-verification-x402-challenge`,
+use only the [host-approved check](../../verification/INSTALL.md#buy-one-verification-with-x402).
+After site preflight, this tool prepares a wallet request with no payment.
+The host handles wallet approval outside MCP. Only an explicitly configured
+`website-verification` call can spend it. Never accept a signature, payer,
+recipient, cap or file path through chat. Recover an interrupted purchase
+with `website-verification-order` before any retry. Every new paid check
+needs its own plan and approval. A failed page can still incur the price
+of a complete report.
 
 [S1] Try this fixture on the isolated worker. Standard checks desktop
 and mobile emulation. Quick checks desktop alone.

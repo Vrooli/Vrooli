@@ -13,6 +13,9 @@ The first join requires `--control-plane-url`; non-secret join intent is saved a
 to converge or repair the node, while explicit flags/env values still win and
 `--ignore-config` resets the saved intent for a fresh join.
 
+`bootstrap.sh`, `bridge-node.sh`, and `install/install.sh` are POSIX `sh`
+scripts (they require no Bash); `bootstrap.ps1`, `bridge-node.ps1`, and
+`install/install.ps1` are their native Windows equivalents.
 `bootstrap.sh` and `bootstrap.ps1` are **thin launchers**: they use an explicit
 `--vrooli-bin` when supplied, otherwise the signed release CLI at
 `~/.vrooli/bin/vrooli` (or `$VROOLI_INSTALL_DIR/vrooli`). When that CLI is
@@ -49,61 +52,72 @@ support. One run:
    mutation with the `bridge-node.ps1` self-elevation remediation; Windows host
    package installs refresh persisted machine/user PATH into the setup process
    so newly installed tools resolve without opening a new shell.
-2. **prebuilt-artifacts** — verify the three main prebuilt executables and their
+2. **control-plane** — probe `<control-plane-url>/health` (bounded HTTP GET)
+   before any local mutation. A wrong URL or blocked firewall fails early with
+   the exact endpoint and remediation instead of after setup.
+3. **prebuilt-artifacts** — verify the three main prebuilt executables and their
    shared source fingerprint; a minimal profile also requires the sibling
    watchdog, autoheal loop, and loop freshness manifest.
-3. **prereqs** — skipped for a pre-synced tree with a complete prebuilt bundle;
+4. **prereqs** — skipped for a pre-synced tree with a complete prebuilt bundle;
    the pinned/manual path ensures its clone prerequisites.
-4. **clone** — verify the pre-synced live tree, or clone/converge a pinned
+5. **clone** — verify the pre-synced live tree, or clone/converge a pinned
    revision in the pinned/manual path.
-5. **setup** — run `vrooli setup` directly with `VROOLI_SOURCE_ROOT` set to the
+6. **setup** — run `vrooli setup` directly with `VROOLI_SOURCE_ROOT` set to the
    shipped tree. The matching sidecar keeps it fresh before setup installs its
    selected tools. The sentinel is keyed by profile, target, and exact source
    identity (working-tree digest, release source digest, pinned commit, or
-   prebuilt fingerprint).
-6. **toolchain** — verifies Go after setup when a source build is required; the
+   prebuilt fingerprint). A content-addressed release source tree is never
+   mutated with git metadata; only working-tree ships with a requested revision
+   or base branch receive a git base. On an interactive Linux terminal without
+   passwordless sudo, the join opts into one native sudo prompt so a fresh
+   machine can install its bootstrap tools; unattended transports keep the safe
+   non-interactive default. Setup output streams live to stderr and onboarding
+   is always disabled (`--onboarding none`).
+7. **toolchain** — verifies Go after setup when a source build is required; the
    Darwin path needs Go on the target because native desktop code must compile
    against the Apple SDK, and a pinned/manual node without a transferred
    prebuilt bundle also builds the agent and Bridge CLI from source. The
    complete prebuilt path on Linux/Windows skips this requirement; the
    pinned/manual path retains off-PATH recovery.
-7. **proto-refresh / native-vrooli / native-companion** — on Darwin, refresh the
+8. **proto-refresh / native-vrooli / native-companion** — on Darwin, refresh the
    selected protobuf Go contract view and build the host-native CGO-enabled
    Vrooli CLI from the exact shipped tree. Development/production profiles also
    build `~/.vrooli/bin/device-control-companion` locally with `CGO_ENABLED=1`
    and verify Mach-O ScreenCaptureKit/CoreGraphics linkage; the `minimal`
    connected-node profile skips that desktop companion build.
-8. **setup-finalize** — on Darwin, apply the remaining setup with the native CLI
+9. **setup-finalize** — on Darwin, apply the remaining setup with the native CLI
    (resources/scenarios default to `none` unless explicitly selected, and
    `--onboarding none` prevents a handoff).
-9. **build-agent / stable-agent / build-cli** — report received prebuilt
-   binaries and skip compilation, or build them from source in the manual
-   fallback; Unix installs the stable agent launcher under `~/.local/bin`.
-10. **node-key** — load-or-generate the node's Ed25519 keypair; print its public
+10. **build-agent / stable-agent / build-cli** — report received prebuilt
+    binaries and skip compilation, or build them from source in the manual
+    fallback; Unix installs the stable agent launcher under `~/.local/bin`.
+11. **node-key** — load-or-generate the node's Ed25519 keypair; print its public
     key.
-11. **pair-redeem** — pair with the control plane and **pin its key**
+12. **pair-redeem** — pair with the control plane and **pin its key**
     (`control_plane.pub`, `0600`) before any code is burned. With a
     `BRIDGE_PAIRING_CODE` it redeems that single-use code; without one the agent
     starts the no-code request/approve flow, prints the request id, key
     fingerprint, three confirmation words, and the exact owner approval command,
     then waits for approval and persists the node identity. The agent verifies
     every server push against the pinned key (`SECURITY.md` boundary 2).
-12. **pin-verify** — assert the pinned key and recorded node id are present.
-13. **provisioner-install** — optionally install the privileged provisioning
+13. **pin-verify** — assert the pinned key and recorded node id are present.
+14. **provisioner-install** — optionally install the privileged provisioning
     helper as a separate OS principal.
-14. **service-install** — install + start the platform-native background service
+15. **service-install** — install + start the platform-native background service
     (systemd `--user` unit on Linux; launchd on macOS; passwordless Task
-    Scheduler S4U task on Windows).
-15. **autostart** — enable headless auto-start (`loginctl enable-linger` on
+    Scheduler S4U task on Windows). On Windows the agent writes a bounded
+    `agent.stdout.log` in the state directory because Task Scheduler does not
+    capture stdout/stderr.
+16. **autostart** — enable headless auto-start (`loginctl enable-linger` on
     Linux; launchd `KeepAlive` on macOS; Task Scheduler boot trigger on Windows).
     SSH-only macOS sessions select a machine-wide LaunchDaemon and need no GUI
     login; a GUI-domain LaunchAgent retains macOS's auto-login prerequisite.
-16. **install-record** — merge bootstrap-owned artifacts into the durable
+17. **install-record** — merge bootstrap-owned artifacts into the durable
     uninstall inventory using the shared `cliinstall` ledger.
-17. **verify-online** — wait (bounded) for the agent to publish a fresh
+18. **verify-online** — wait (bounded) for the agent to publish a fresh
     `connected` node-status record. The agent owns this cross-platform status
     contract; a running service or stale status file is never treated as ONLINE.
-18. **project-binaries / restart-stale / prune-artifacts** — post-online
+19. **project-binaries / restart-stale / prune-artifacts** — post-online
     maintenance: build project binaries when a native runtime CLI exists and the
     setup profile is not `minimal`, optionally restart stale scenarios within an
     explicit budget, and remove earlier onboarding artifact directories while
@@ -149,7 +163,7 @@ installed `vrooli node join` engine directly:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Vrooli/Vrooli/main/install/bridge-node.sh \
-  | bash -s -- --control-plane-url http://swarminator:18767 --node-name my-linux-node
+  | sh -s -- --control-plane-url http://swarminator:18767 --node-name my-linux-node
 ```
 
 Native Windows has the matching `bridge-node.ps1` entrypoint (it self-elevates
@@ -160,6 +174,15 @@ join`):
 irm https://raw.githubusercontent.com/Vrooli/Vrooli/main/install/bridge-node.ps1 -OutFile "$env:TEMP\vrooli-bridge-node.ps1"
 & "$env:TEMP\vrooli-bridge-node.ps1" -ControlPlaneUrl http://swarminator:18767 -NodeName my-windows-node
 ```
+
+Both entrypoints pass the selected setup profile to the installer as well as to
+`node join`. With the default `minimal` profile the signed installer skips
+managed-service resource artifacts, so a presence-only node downloads and
+stages only the CLI, matching source tree, node bundle, and host-safeguard
+support binaries. Set `BRIDGE_SETUP_PROFILE` (or `--profile`) to
+`development`/`production`, or pass `--no-resources` (also accepted by the
+`bridge-node` wrappers) to `install.sh`/`install.ps1` or
+`vrooli node install-release`, to change that footprint later.
 
 If the control plane's host firewall blocks the new machine from reaching port
 18767, the join cannot submit its pairing request. On the control plane, allow
@@ -211,7 +234,7 @@ builds the agent and Bridge CLI from the target revision.
 | `--capabilities` | `BRIDGE_CAPABILITIES` | *(none)* | Comma-separated verb namespaces to self-report. When supplied by Bridge onboarding, it also opts the agent into typed control frames; the registry's approved execution scopes remain the authorization source. |
 | `--verify-timeout` | `BRIDGE_VERIFY_TIMEOUT` | `120` | Dial-out verification budget (seconds). |
 | `--ignore-config` | *(none — flag)* | off | Ignore saved join intent for this run and replace it with the new explicit choices. |
-| `--setup-profile` | `BRIDGE_SETUP_PROFILE` | *(node default)* | Canonical node setup profile: `development`, `production`, or `minimal` (aliases `presence`, `bridge-node`, `managed-connection` map to `minimal`). |
+| `--setup-profile` (alias `--profile`) | `BRIDGE_SETUP_PROFILE` | *(node default)* | Canonical node setup profile: `development`, `production`, or `minimal` (aliases `presence`, `bridge-node`, `managed-connection` map to `minimal`). Naming a profile for a run does not inherit stale saved environment/resource/scenario selectors from an earlier posture. |
 | `--setup-environment` | `BRIDGE_SETUP_ENVIRONMENT` | *(node default)* | Node-side `vrooli setup --environment`: `development` \| `production` \| `minimal`. |
 | `--setup-resources` | `BRIDGE_SETUP_RESOURCES` | *(node default)* | Node-side `vrooli setup --resources`: `enabled` \| `none` \| `<comma-list>`. |
 | `--setup-scenarios` | `BRIDGE_SETUP_SCENARIOS` | *(node default)* | Node-side `vrooli setup --scenarios`: `none` \| `all` \| `<comma-list>`. |
@@ -246,10 +269,15 @@ machine-provisioning authority** on the node:
   runs unprivileged and the **skipped** root-required requirements are named
   **loudly** in the step detail (`… N root-required requirement(s) skipped for
   privilege: …`) — a warning surfaced in the op step events / CLI watch / UI, not
-  a failure. `prereqs` and `autostart` likewise use non-interactive `sudo -n`
-  only, so a headless run degrades loudly instead of hanging on a password
-  prompt. macOS setup stays under the SSH user because Homebrew refuses root;
-  individual requirements use the provisioned sudo capability when needed.
+  a failure. In headless runs `prereqs` and `autostart` likewise use
+  non-interactive `sudo -n` only, so they degrade loudly instead of hanging on a
+  password prompt. An interactive one-command join on an operator terminal may
+  use one native sudo prompt (`--sudo-mode ask` for setup, plus bounded
+  prompts for prereqs/linger); SSH and other unattended onboarding stays
+  non-interactive. `VROOLI_NONINTERACTIVE=1` forces that unattended posture even
+  inside a terminal. macOS setup stays under the SSH user because Homebrew
+  refuses root; individual requirements use the provisioned sudo capability
+  when needed.
 - **Profile.** The setup-profile flags above are threaded into the `vrooli
   setup` invocation for every path (the engine invokes the CLI directly as argv,
   never through a shell). The Bridge boundary validates the onboarding preset
@@ -309,7 +337,8 @@ remains a lazy demand of enabled container-backed resources.
 
 The launcher never installs clone/build toolchains or builds a bootstrap CLI.
 For a pinned/manual node without a prebuilt bundle, the engine's **prereqs**
-step installs only `git`/`curl` and its **toolchain** guard retains off-PATH
+step installs only `git`/`curl` (and on Windows installs Git through the
+detected supported package manager) and its **toolchain** guard retains off-PATH
 `go` recovery before source builds (Go is the only tool the agent and Bridge
 CLI builds consume). Bootstrap deliberately does not create a second tool
 installer.
@@ -318,6 +347,11 @@ installer.
   (package name == command name), gated on passwordless sudo like every other
   privileged action — a headless run degrades loudly rather than hanging on a
   password prompt.
+- **Windows.** With no prebuilt bundle, the elevated node bootstrap installs
+  `git` through `winget` (`Git.Git`), `choco`, or `scoop` and refreshes the
+  persisted PATH for the running process. Without a package manager it fails
+  with the exact `winget install --id Git.Git` remediation; the machine-side
+  `bridge-node.ps1` release join still needs no Git.
 - **macOS manual fallback.** macOS always ships `curl`, and `git` arrives with
   the **Xcode Command Line Tools**. When the pinned/manual clone path lacks git,
   bootstrap directs the operator to **`xcode-select --install`**. In the
@@ -359,6 +393,21 @@ phase-5 orchestrator, which may stage the checkout itself):
 | `--agent-bin PATH` | Use a prebuilt node-agent instead of building one. |
 | `--bridge-cli PATH` | Use a prebuilt `vrooli-bridge` CLI instead of building one. |
 
+## Preview the plan
+
+```sh
+vrooli node plan --control-plane-url https://cp.example.com --setup-profile minimal
+vrooli node plan --json --control-plane-url https://cp.example.com --setup-profile minimal
+```
+
+`vrooli node plan` accepts the same flags, environment defaults, and saved join
+intent as `vrooli node join`. It reports the resolved platform, canonical setup
+profile and low-resource posture, source mode (release bundle, working tree,
+pinned checkout, or clone), pairing mode, native service manager, the ordered
+bootstrap steps with static skip reasons, prerequisites, expected artifacts, and
+warnings. It runs no commands, writes no files, and never exposes the pairing
+code. `--json` is the schema-versioned (`v1`) machine-readable form.
+
 ## Inspect local node state
 
 ```sh
@@ -368,11 +417,14 @@ vrooli node status --json
 ```
 
 This combines `node-status.json`, `node_id`, `control_plane.pub`, saved join
-intent, the shared install ledger, the native service manager, setup sentinels,
-and canonical runtime/safeguard artifacts. It prints a health verdict, per-check
-details, and exact next commands (`--check` exits non-zero when unhealthy). It
-never treats a running service as ONLINE and never contacts the control plane:
-online evidence remains the agent-owned fresh connected record.
+intent, the last `bootstrap-report.json` join outcome, the shared install ledger,
+the native service manager, setup sentinels, and canonical runtime/safeguard
+artifacts. It prints a health verdict, per-check details, and exact next commands
+(`--check` exits non-zero when unhealthy). It never treats a running service as
+ONLINE and never contacts the control plane: online evidence remains the
+agent-owned fresh connected record. The non-secret bootstrap report is written
+atomically after each join step, so an interrupted or failed run leaves the
+exact failed step and detail queryable without re-reading console markers.
 
 ## Security — the pairing code never touches argv
 
@@ -470,7 +522,7 @@ on stdout (there is nothing else). The node id appears in the `detail` of
 |------|---------|
 | `0` | Success — node paired, online, auto-start enabled. |
 | `2` | Usage/config error (missing `--control-plane-url` on first join or invalid saved config). |
-| `3` | Unsupported platform, incl. a darwin host whose `vrooli` still refuses setup. |
+| `3` | Unsupported OS/architecture, or a platform that `vrooli setup` reports unsupported. |
 | `4` | Pairing failed (code invalid/expired/already used) — reissue and re-run. Nothing was spent. |
 | `1` | Any other failure. |
 

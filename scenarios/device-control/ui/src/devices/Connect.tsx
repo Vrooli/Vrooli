@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Globe, Layers, Monitor, ShieldCheck, Smartphone, Tv } from "lucide-react";
+import { Globe } from "lucide-react";
+import { ConnectionArt } from "./ConnectionArt";
+import { CapacityOffers } from "./Capacity";
+import { hostedLimit } from "../api/compute";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -24,7 +27,8 @@ import {
 import { HostChecks, HostStatus } from "./HostChecks";
 import { PairTV } from "./PairTV";
 import { browserUnavailable, connectionName, discoveryTarget, displayLabel } from "./identity";
-import { DesktopSetup } from "./DesktopSetup";
+import { ChromeSetup } from "./ChromeSetup";
+import { DesktopSetup, LocalDesktop } from "./DesktopSetup";
 import { GuestSetup } from "./Guest";
 import { Failure, Loading, Sheet } from "../components/Feedback";
 import { useTranslation } from "../i18n";
@@ -32,19 +36,39 @@ import { strings } from "../consts/strings";
 import { selectors } from "../consts/selectors";
 import { useOperatorScope } from "../app/operator";
 
-const choices = [
-  ["browser", Globe, strings.connect.browserHint],
-  ["desktop", Monitor, strings.connect.desktopHint],
-  ["android", Smartphone, strings.connect.androidHint],
-  ["ios", Smartphone, strings.connect.iosHint],
-  ["tv", Tv, strings.connect.tvHint],
-  ["emulator", Layers, strings.connect.emulatorHint],
-] as const;
-export type ConnectionKind = (typeof choices)[number][0];
+const choices = ["browser", "desktop", "android", "ios", "tv", "emulator"] as const;
+export type ConnectionKind = (typeof choices)[number];
+type Step = ConnectionKind | "choose" | "local";
 
 type Open = (id: string) => void;
 
-function BrowserSetup({ open, initialProvider }: { open: Open; initialProvider: BrowserProvider }) {
+function BrowserSetup({
+  open,
+  initialProvider,
+  chrome,
+}: {
+  open: Open;
+  initialProvider: BrowserProvider;
+  chrome: boolean;
+}) {
+  const { t } = useTranslation();
+  const [personal, setPersonal] = useState(chrome);
+  return (
+    <div className="stack">
+      <div role="group" aria-label={t(strings.connect.provider)} className="connection-options">
+        <button type="button" aria-pressed={!personal} onClick={() => setPersonal(false)}>
+          {t(strings.chrome.separate)}
+        </button>
+        <button type="button" aria-pressed={personal} onClick={() => setPersonal(true)}>
+          {t(strings.chrome.mine)}
+        </button>
+      </div>
+      {personal ? <ChromeSetup open={open} /> : <NewBrowser open={open} initialProvider={initialProvider} />}
+    </div>
+  );
+}
+
+function NewBrowser({ open, initialProvider }: { open: Open; initialProvider: BrowserProvider }) {
   const { t } = useTranslation();
   const { data, refetch } = useSurfaces();
   const query = useQueryClient();
@@ -54,13 +78,7 @@ function BrowserSetup({ open, initialProvider }: { open: Open; initialProvider: 
   const offer = data?.browserbase;
   const generation = offer?.approval_id;
   const seconds = offer?.max_seconds;
-  const available =
-    data?.browser_providers?.includes("browserbase") &&
-    offer?.ready &&
-    generation &&
-    seconds &&
-    seconds >= 60 &&
-    seconds <= 3600;
+  const available = !!hostedLimit(data);
   const cloud = provider === "browserbase";
   const review = available ? generation + "/" + String(seconds) : undefined;
   const disabled = cloud && (!name.trim() || !review || approved !== review);
@@ -102,6 +120,7 @@ function BrowserSetup({ open, initialProvider }: { open: Open; initialProvider: 
           create.mutate(undefined, { onSuccess: (surface) => open(surface.id) });
       }}
     >
+      <ConnectionArt kind="browser" />
       {(available || cloud) && (
         <label className="field">
           {t(strings.connect.provider)}
@@ -133,7 +152,7 @@ function BrowserSetup({ open, initialProvider }: { open: Open; initialProvider: 
       {cloud && available && (
         <strong>
           {t(strings.settings.hostedBudget, {
-            account: offer.connection_id ?? t(strings.settings.hostedDeployment),
+            account: offer?.connection_id ?? t(strings.settings.hostedDeployment),
             seconds,
           })}
         </strong>
@@ -193,6 +212,7 @@ function EmulatorSetup({ open }: { open: Open }) {
   const [inspectSaved, setInspectSaved] = useState(false);
   return (
     <div className="stack">
+      <ConnectionArt kind="emulator" />
       <GuestSetup open={open} />
       <details
         onToggle={(event) => {
@@ -346,8 +366,8 @@ function Discovery({ open, owner }: { open: Open; owner: string }) {
   const { services = [], reason, report } = scan.data ?? {};
   return (
     <section className="stack" data-testid={selectors.pages.discovery}>
+      {!scan.isSuccess && <ConnectionArt kind="tv" />}
       <p>{t(strings.connect.tvSteps)}</p>
-      <p>{t(strings.connect.networkScope)}</p>
       <button
         className="primary"
         onClick={() => {
@@ -486,26 +506,53 @@ function DeviceSetup({
   });
   return (
     <div className="stack">
-      {choice === "ios" ? (
-        <div className="stack tight">
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={simulator}
+      {choice === "ios" && (
+        <div role="group" aria-label={t(strings.connect.ios)} className="connection-options">
+          {[false, true].map((isSimulator) => (
+            <button
+              key={String(isSimulator)}
+              type="button"
+              aria-pressed={simulator === isSimulator}
               disabled={probe.isPending}
-              onChange={(event) => {
-                setSimulator(event.target.checked);
+              onClick={() => {
+                if (isSimulator === simulator) return;
+                setSimulator(isSimulator);
                 probe.reset();
               }}
-            />
-            {t(strings.connect.iosSimulator)}
-          </label>
-          <p>{t(simulator ? strings.connect.simulatorSteps : strings.connect.iosSteps)}</p>
+            >
+              {t(isSimulator ? strings.connect.iosSimulator : strings.connect.ios)}
+            </button>
+          ))}
         </div>
-      ) : (
-        <p>{t(strings.connect.androidSteps)}</p>
       )}
-      {choice === "android" && <small>{t(strings.connect.androidScope)}</small>}
+      {!probe.data && <ConnectionArt kind={choice} />}
+      {choice === "android" ? (
+        <>
+          <ol className="setup-steps">
+            <li>{t(strings.connect.androidUSB)}</li>
+            <li>{t(strings.connect.androidSteps)}</li>
+            <li>{t(strings.connect.androidApprove)}</li>
+          </ol>
+          <details className="setup-hint">
+            <summary>{t(strings.connect.developerHelp)}</summary>
+            <p>{t(strings.connect.developerSteps)}</p>
+          </details>
+          <small>{t(strings.connect.androidScope)}</small>
+        </>
+      ) : simulator ? (
+        <p>{t(strings.connect.simulatorSteps)}</p>
+      ) : (
+        <>
+          <ol className="setup-steps">
+            <li>{t(strings.connect.appleCable)}</li>
+            <li>{t(strings.connect.appleTrust)}</li>
+          </ol>
+          <details className="setup-hint">
+            <summary>{t(strings.connect.appleTools)}</summary>
+            <p>{t(strings.connect.iosSteps)}</p>
+          </details>
+        </>
+      )}
       {choice === "android" && <NetworkSetup open={open} />}
       <button
         className="primary"
@@ -532,14 +579,16 @@ export function Connect({
   close,
   initialSimulator = false,
   initialProvider = "managed",
+  chrome = false,
 }: {
   initial: ConnectionKind | "choose";
   close: () => void;
   initialSimulator?: boolean;
   initialProvider?: BrowserProvider;
+  chrome?: boolean;
 }) {
   const { t } = useTranslation();
-  const [choice, setChoice] = useState(initial);
+  const [choice, setChoice] = useState<Step>(initial);
   const owner = useOperatorScope();
   const query = useQueryClient();
   const navigate = useNavigate();
@@ -549,49 +598,49 @@ export function Connect({
   };
   return (
     <Sheet
-      title={t(strings.connect[choice])}
+      title={t(choice === "local" ? strings.computers.here : strings.connect[choice])}
       close={close}
-      back={choice === "choose" ? undefined : () => setChoice("choose")}
+      back={choice === "choose" ? undefined : () => setChoice(choice === "local" ? "desktop" : "choose")}
     >
       {choice === "choose" ? (
-        <div className="stack tight">
-          <p>{t(strings.connect.discoveryPrivacy)}</p>
-          {choices.map(([id, Icon, hint]) => (
-            <button
-              key={id}
-              className="menurow"
-              data-testid={
-                id === "android"
-                  ? selectors.pages.chooseAndroid
-                  : id === "browser"
-                    ? selectors.pages.chooseBrowser
-                    : id === "emulator"
-                      ? selectors.pages.chooseEmulator
-                      : undefined
-              }
-              onClick={() => setChoice(id)}
-            >
-              <Icon size={22} aria-hidden />
-              <span className="grow">
-                <strong>{t(strings.connect[id])}</strong>
-                <small>{t(hint)}</small>
-              </span>
-              <ChevronRight size={17} aria-hidden className="back-arrow" />
-            </button>
-          ))}
-          <div className="row item">
-            <ShieldCheck size={19} aria-hidden />
-            <small>{t(strings.connect.permission)}</small>
+        <div className="stack">
+          <div className="connect-grid">
+            {choices.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className="choice"
+                data-testid={
+                  id === "android"
+                    ? selectors.pages.chooseAndroid
+                    : id === "browser"
+                      ? selectors.pages.chooseBrowser
+                      : id === "emulator"
+                        ? selectors.pages.chooseEmulator
+                        : undefined
+                }
+                onClick={() => setChoice(id)}
+              >
+                <ConnectionArt kind={id} compact />
+                <span>
+                  <strong>{t(strings.connect[id])}</strong>
+                  <small>{t(strings.connect[`${id}Hint` as const])}</small>
+                </span>
+              </button>
+            ))}
           </div>
+          <CapacityOffers close={close} />
         </div>
       ) : choice === "browser" ? (
-        <BrowserSetup open={open} initialProvider={initialProvider} />
+        <BrowserSetup open={open} initialProvider={initialProvider} chrome={chrome} />
       ) : choice === "emulator" ? (
         <EmulatorSetup open={open} />
       ) : choice === "tv" ? (
         <Discovery key={owner} owner={owner} open={open} />
       ) : choice === "desktop" ? (
-        <DesktopSetup key={owner} open={open} />
+        <DesktopSetup key={owner} local={() => setChoice("local")} />
+      ) : choice === "local" ? (
+        <LocalDesktop open={open} />
       ) : (
         <DeviceSetup key={choice} choice={choice} open={open} initialSimulator={initialSimulator} />
       )}

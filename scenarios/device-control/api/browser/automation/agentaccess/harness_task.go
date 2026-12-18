@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/browserinteraction"
 	basactions "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/actions"
+	execution "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/execution"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/contracts"
 )
 
@@ -44,8 +45,24 @@ func (b *Broker) runTask(ctx context.Context, sessionID string, request browseri
 		if err != nil {
 			return nil, err
 		}
-		return b.Act(ctx, sessionID, ActRequest{Instruction: instruction, TargetURL: targetURL})
+		result, err := b.Act(ctx, sessionID, ActRequest{Instruction: instruction, TargetURL: targetURL})
+		if err != nil {
+			return nil, err
+		}
+		result.Outcome = actionReceipt(result.Outcome)
+		return result, nil
 	}
+}
+
+// Observation is explicit. A live input never implicitly collects an image or DOM.
+func liveInstruction(action *basactions.ActionDefinition) contracts.CompiledInstruction {
+	return contracts.CompiledInstruction{NodeID: uuid.NewString(), Action: action, Telemetry: &execution.StepTelemetryDirective{ReceiptOnly: true}}
+}
+
+// Both traces and live tools publish only execution metadata, including when
+// a third-party provider returns a richer outcome.
+func actionReceipt(o contracts.StepOutcome) contracts.StepOutcome {
+	return contracts.StepOutcome{SchemaVersion: o.SchemaVersion, PayloadVersion: o.PayloadVersion, StepIndex: o.StepIndex, Attempt: o.Attempt, NodeID: o.NodeID, StepType: o.StepType, Success: o.Success, DurationMs: o.DurationMs}
 }
 
 func harnessTaskInstruction(request browserinteraction.Task) (contracts.CompiledInstruction, string, error) {
@@ -59,7 +76,7 @@ func harnessTaskInstruction(request browserinteraction.Task) (contracts.Compiled
 	switch request.Operation {
 	case "navigate":
 		action = &basactions.ActionDefinition{Type: basactions.ActionType_ACTION_TYPE_NAVIGATE, Params: &basactions.ActionDefinition_Navigate{Navigate: &basactions.NavigateParams{Url: request.URL}}}
-		return contracts.CompiledInstruction{NodeID: uuid.NewString(), Action: action}, request.URL, nil
+		return liveInstruction(action), request.URL, nil
 	case "click":
 		action = &basactions.ActionDefinition{Type: basactions.ActionType_ACTION_TYPE_CLICK, Params: &basactions.ActionDefinition_Click{Click: &basactions.ClickParams{Selector: selector}}}
 	case "hover":
@@ -93,5 +110,5 @@ func harnessTaskInstruction(request browserinteraction.Task) (contracts.Compiled
 	default:
 		return contracts.CompiledInstruction{}, "", errors.New("operation is not an action")
 	}
-	return contracts.CompiledInstruction{NodeID: uuid.NewString(), Action: action}, "", nil
+	return liveInstruction(action), "", nil
 }

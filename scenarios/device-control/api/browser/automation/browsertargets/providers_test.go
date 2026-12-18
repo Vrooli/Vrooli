@@ -128,7 +128,7 @@ func TestHostedFailureReturnsCapacityWithoutCredentialLeak(t *testing.T) {
 }
 
 func TestHostedGrantExpiryAndExplicitDisconnectEndAccess(t *testing.T) {
-	for _, mode := range []string{"revoke", "timeout", "disconnect", "during-purchase"} {
+	for _, mode := range []string{"revoke", "timeout", "disconnect", "individual", "during-purchase"} {
 		t.Run(mode, func(t *testing.T) {
 			s, browsers := newTestService(t, t.TempDir())
 			valid := true
@@ -165,6 +165,24 @@ func TestHostedGrantExpiryAndExplicitDisconnectEndAccess(t *testing.T) {
 				now = now.Add(time.Minute)
 			case "revoke":
 				valid = false
+			case "individual":
+				require.NotNil(t, target.HostedUntil)
+				require.True(t, target.HostedUntil.Equal(now.Add(time.Minute)))
+				end := func(owner, grant, control string) error {
+					return s.EndBrowserbase(t.Context(), owner, target.ID, grant, control)
+				}
+				require.ErrorIs(t, end("other-owner", "generation", target.ControlID), ErrOffline)
+				require.ErrorIs(t, end(ownerA, "other-generation", target.ControlID), ErrLease)
+				held, err := s.Claim(t.Context(), ownerA, target.ID, "")
+				require.NoError(t, err)
+				require.ErrorIs(t, end(ownerA, "generation", held.ControlID), ErrClaimed)
+				require.NoError(t, s.Release(t.Context(), ownerA, target.ID, held.LeaseID))
+				require.ErrorIs(t, end(ownerA, "generation", target.ControlID), ErrLease)
+				review, err := s.Open(t.Context(), ownerA, target.ID)
+				require.NoError(t, err)
+				require.Zero(t, released)
+				require.NoError(t, end(ownerA, "generation", review.ControlID))
+				require.ErrorIs(t, end(ownerA, "generation", review.ControlID), ErrOffline)
 			case "disconnect":
 				require.NoError(t, s.DisconnectBrowserbase(t.Context(), ownerA, "generation"))
 				require.Equal(t, 1, released)

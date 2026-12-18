@@ -10,9 +10,12 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 
 	nodebundle "github.com/vrooli/vrooli/packages/node-bundle"
 	"vrooli-bridge/internal/onboard/ssh"
@@ -246,7 +249,7 @@ func windowsAdmissionProbeCommand(endpoint, marker string) (string, error) {
 		`& $curl.Source -fsS --connect-timeout 5 --max-time 12 -o NUL '` + literalHealth + `'; ` +
 		`$rc=$LASTEXITCODE; switch($rc){ 0 {$cat='passed'} 6 {$cat='dns'} 7 {$cat='tcp'} 28 {$cat='timeout'} 35 {$cat='tls'} 51 {$cat='tls'} 60 {$cat='tls'} 22 {$cat='http'} default {$cat='unreachable'} }; ` +
 		`Write-Output ($marker+$cat+'|'+$src+'|curl-exit-'+$rc)`
-	return `powershell.exe -NoProfile -NonInteractive -Command "` + strings.ReplaceAll(script, `"`, `"`) + `"`, nil
+	return `powershell.exe -NoProfile -NonInteractive -Command "` + strings.ReplaceAll(script, `"`, `\"`) + `"`, nil
 }
 
 func admissionRunOptions() ssh.RunOptions {
@@ -702,6 +705,25 @@ func windowsPowerShellLiteral(value string) string {
 // rather than aborting the whole onboarding.
 func writeTarStream(w io.Writer, repoDir string, files []string) error {
 	tw := tar.NewWriter(w)
+	// A native-only checkout may have no assets under a required source
+	// root. Materialize those roots without uploading unrelated content.
+	if slices.Contains(files, ".vrooli/repo-contract.json") {
+		contract, err := repocontract.LoadDefault(repoDir)
+		if err != nil {
+			return err
+		}
+		for _, dir := range contract.RootMarkers().RequiredDirs {
+			if !filepath.IsLocal(dir) {
+				return fmt.Errorf("invalid source root marker %q", dir)
+			}
+			prefix := filepath.ToSlash(dir) + "/"
+			if !slices.ContainsFunc(files, func(f string) bool { return strings.HasPrefix(f, prefix) }) {
+				if err = tw.WriteHeader(&tar.Header{Name: prefix, Typeflag: tar.TypeDir, Mode: 0o755}); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	for _, rel := range files {
 		abs := filepath.Join(repoDir, rel)
 		info, err := os.Lstat(abs)
@@ -770,17 +792,7 @@ func (d *sshDriver) RunBootstrap(ctx context.Context, p RunParams, onMarker func
 	cfg := d.config(p.Conn)
 	var nodeID string
 
-	// The pairing code rides stdin (env-only, never argv/logs). POSIX hosts use
-	// a shell prelude to export it; the PowerShell bootstrap reads the first
-	// stdin line itself so no Windows shell variable expansion is involved.
-	remoteCmd := ""
-	if p.Platform.OS == "windows" {
-		remoteCmd = "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File " +
-			windowsPowerShellQuote(p.RemotePath) + " " + windowsPowerShellArgs(p.Args)
-	} else {
-		remoteCmd = "IFS= read -r __vb_code; export BRIDGE_PAIRING_CODE=\"$__vb_code\"; unset __vb_code; exec bash " +
-			shellQuote(p.RemotePath) + " " + quoteArgs(p.Args)
-	}
+	remoteCmd := bootstrapRemoteCommand(p.Platform, p.RemotePath, p.Args)
 
 	// stdin = code + newline. Built here and zeroed on return so the only lasting
 	// copy of the secret is the caller's, which the orchestrator wipes too.
@@ -809,6 +821,20 @@ func (d *sshDriver) RunBootstrap(ctx context.Context, p RunParams, onMarker func
 		return BootstrapResult{ExitCode: res.ExitCode, Diagnostics: diagnosticsTail(res.Stderr), NodeID: nodeID}, err
 	}
 	return BootstrapResult{ExitCode: res.ExitCode, Diagnostics: diagnosticsTail(res.Stderr), NodeID: nodeID}, nil
+}
+
+// bootstrapRemoteCommand builds the remote invocation for the staged launcher.
+// The pairing code rides stdin (env-only, never argv/logs). POSIX hosts use a
+// POSIX-sh prelude to export it and exec the POSIX launcher; the PowerShell
+// launcher reads the first stdin line itself so no Windows shell variable
+// expansion is involved.
+func bootstrapRemoteCommand(platform NodePlatform, remotePath string, args []string) string {
+	if strings.EqualFold(strings.TrimSpace(platform.OS), "windows") {
+		return "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File " +
+			windowsPowerShellQuote(remotePath) + " " + windowsPowerShellArgs(args)
+	}
+	return "IFS= read -r __vb_code; export BRIDGE_PAIRING_CODE=\"$__vb_code\"; unset __vb_code; exec sh " +
+		shellQuote(remotePath) + " " + quoteArgs(args)
 }
 
 // RunNodeCLI runs the node's installed vrooli CLI by its fixed install path. A
@@ -851,7 +877,7 @@ func windowsNodeCLICommand(args []string) string {
 		invoke += " " + strings.Join(quoted, " ")
 	}
 	script := "$ErrorActionPreference='Stop'; $vrooli=Join-Path $env:USERPROFILE '.vrooli\\bin\\vrooli.exe'; " + invoke + "; exit $LASTEXITCODE"
-	return `powershell.exe -NoProfile -NonInteractive -Command "` + script + `"`
+	return `powershell.exe -NoProfile -NonInteractive -Command "` + strings.ReplaceAll(script, `"`, `\"`) + `"`
 }
 
 // diagnosticsTailMaxBytes bounds the node-side diagnostic tail carried on a
@@ -941,8 +967,37 @@ func quoteArgs(args []string) string {
 	return strings.Join(out, " ")
 }
 
+// windowsCommandLineQuote applies standard Windows CreateProcess quoting so
+// embedded quotes and trailing backslashes survive PowerShell's argument parser.
+func windowsCommandLineQuote(value string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	backslashes := 0
+	for _, r := range value {
+		switch r {
+		case '\\':
+			backslashes++
+		case '"':
+			b.WriteString(strings.Repeat(`\`, backslashes*2+1))
+			b.WriteRune('"')
+			backslashes = 0
+		default:
+			if backslashes > 0 {
+				b.WriteString(strings.Repeat(`\`, backslashes))
+				backslashes = 0
+			}
+			b.WriteRune(r)
+		}
+	}
+	if backslashes > 0 {
+		b.WriteString(strings.Repeat(`\`, backslashes*2))
+	}
+	b.WriteByte('"')
+	return b.String()
+}
+
 func windowsPowerShellQuote(value string) string {
-	return `"` + strings.ReplaceAll(value, `"`, `\"`) + `"`
+	return windowsCommandLineQuote(value)
 }
 
 func windowsPowerShellArgs(args []string) string {

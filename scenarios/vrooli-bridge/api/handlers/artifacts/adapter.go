@@ -300,13 +300,24 @@ func (p channelArtifactPusher) PushClosureShipment(_ context.Context, nodeID str
 	return p.hub.PushFrame(nodeID, frame.GetFrameId(), payload), nil
 }
 
+// Classify the target OS path, independent of the control plane's OS.
+// The receiving agent separately enforces its exact approved user directory.
+func companionDestination(path string) bool {
+	if strings.HasPrefix(path, "/") {
+		return strings.HasSuffix(path, "/.vrooli/bin/device-control-companion")
+	}
+	path = strings.ReplaceAll(path, `\`, "/")
+	const suffix = "/.vrooli/bin/device-control-companion.exe"
+	return len(path) > len(suffix)+3 && ((path[0] >= 'A' && path[0] <= 'Z') || (path[0] >= 'a' && path[0] <= 'z')) && path[1:3] == ":/" && strings.EqualFold(path[len(path)-len(suffix):], suffix)
+}
+
 func (p channelArtifactPusher) pushArtifact(nodeID, distributionID, itemID, name, destinationPath, endpoint string) (int, error) {
-	companionArtifact := strings.HasSuffix(filepath.ToSlash(strings.TrimSpace(destinationPath)), "/.vrooli/bin/device-control-companion")
+	companionArtifact := companionDestination(destinationPath)
 	frame := &channelv1.ServerFrame{
 		FrameId: uuid.NewString(),
 		Payload: &channelv1.ServerFrame_ArtifactDelivery{ArtifactDelivery: &channelv1.ArtifactDelivery{
 			DistributionId: distributionID, ItemId: itemID, Name: name, DestinationPath: destinationPath, DeviceSyncUrl: endpoint,
-			Executable: strings.Contains(destinationPath, "/.vrooli/bin/"), CompanionArtifact: companionArtifact,
+			Executable: companionArtifact || strings.Contains(destinationPath, "/.vrooli/bin/"), CompanionArtifact: companionArtifact,
 		}},
 	}
 	payload, err := channelsign.Marshal(p.signer, frame)

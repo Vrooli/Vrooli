@@ -122,7 +122,7 @@ async function act(command, lease = active) {
       if (leaseIsLive(lease)) send({ type: 'denied', request_id: command.request_id, reason: 'navigation_unavailable' });
       return;
     }
-  } else if (['click', 'type', 'hover', 'focus', 'pointer_click', 'insert_text', 'press_key', 'scroll'].includes(kind)) {
+  } else if (['click', 'type', 'hover', 'focus', 'pointer_click', 'pointer_context', 'pointer_move', 'pointer_drag', 'insert_text', 'press_key', 'scroll'].includes(kind)) {
     let reason;
     try {
       reason = await nativeInput(lease, tab, action, present);

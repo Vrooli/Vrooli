@@ -9,37 +9,9 @@ import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { useBridgeReadinessQuery } from "./queries";
 import { FirewallAdmissionActions } from "./FirewallAdmissionActions";
+import { buildJoinCommand, DEFAULT_INSTALL_BASE } from "./commands";
 
-export const DEFAULT_INSTALL_BASE = "https://raw.githubusercontent.com/Vrooli/Vrooli/main/install";
-
-function posixArg(value: string): string {
-  return `'${value.replace(/'/g, `'\\''`)}'`;
-}
-
-function powershellArg(value: string): string {
-  return `'${value.replace(/'/g, "''")}'`;
-}
-
-/** Exact copyable machine-side command for the selected OS. */
-export function buildJoinCommand(
-  target: "unix" | "windows",
-  controlPlaneUrl: string,
-  nodeName: string,
-  installBase = DEFAULT_INSTALL_BASE,
-): string {
-  const url = controlPlaneUrl.trim() || "<CONTROL_PLANE_URL>";
-  const name = nodeName.trim();
-  const base = installBase.trim().replace(/\/$/, "") || DEFAULT_INSTALL_BASE;
-  if (target === "windows") {
-    const script = `${base}/bridge-node.ps1`;
-    return [
-      `irm ${script} -OutFile "$env:TEMP\\vrooli-bridge-node.ps1"`,
-      `& "$env:TEMP\\vrooli-bridge-node.ps1" -ControlPlaneUrl ${powershellArg(url)}${name ? ` -NodeName ${powershellArg(name)}` : ""}`,
-    ].join("; ");
-  }
-  const script = `${base}/bridge-node.sh`;
-  return `curl -fsSL ${script} | bash -s -- --control-plane-url ${posixArg(url)}${name ? ` --node-name ${posixArg(name)}` : ""}`;
-}
+export { buildJoinCommand, DEFAULT_INSTALL_BASE };
 
 /**
  * Machine-initiated join surface. Unlike the SSH onboarding wizard, this asks
@@ -53,6 +25,7 @@ export function JoinFromMachinePanel({ embedded = false }: { embedded?: boolean 
   const [controlPlaneUrl, setControlPlaneUrl] = useState("");
   const [urlTouched, setUrlTouched] = useState(false);
   const [nodeName, setNodeName] = useState("");
+  const [profile, setProfile] = useState<"minimal" | "production" | "development">("minimal");
   const [copied, setCopied] = useState(false);
   const [firewallIP, setFirewallIP] = useState("");
   const [firewallTouched, setFirewallTouched] = useState(false);
@@ -73,6 +46,7 @@ export function JoinFromMachinePanel({ embedded = false }: { embedded?: boolean 
     controlPlaneUrl,
     nodeName,
     readiness.data?.install_base_url ?? DEFAULT_INSTALL_BASE,
+    profile,
   );
   const copyCommand = () => {
     const clipboard = navigator.clipboard as Clipboard | undefined;
@@ -120,6 +94,25 @@ export function JoinFromMachinePanel({ embedded = false }: { embedded?: boolean 
             placeholder={t(strings.fleet.join.nodeNamePlaceholder)}
           />
         </div>
+      </div>
+
+      <div className="mt-3 flex min-w-0 flex-col gap-1">
+        <label htmlFor="fleet-join-profile" className="text-xs font-medium text-app-foreground">
+          {t(strings.fleet.join.profileLabel)}
+        </label>
+        <RclSelect
+          id="fleet-join-profile"
+          data-testid={selectors.fleet.join.profile}
+          className="h-9 rounded-control border border-app-border bg-app-background px-2 text-sm text-app-foreground"
+          value={profile}
+          onValueChange={(value) => setProfile(value === "production" ? "production" : value === "development" ? "development" : "minimal")}
+          options={[
+            { value: "minimal", label: String(t(strings.fleet.join.profileMinimal)) },
+            { value: "production", label: String(t(strings.fleet.join.profileProduction)) },
+            { value: "development", label: String(t(strings.fleet.join.profileDevelopment)) },
+          ]}
+        />
+        <p className="text-[0.65rem] text-app-muted-foreground">{t(strings.fleet.join.profileHelp)}</p>
       </div>
 
       <div className="mt-3 flex min-w-0 flex-col gap-1">

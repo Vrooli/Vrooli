@@ -4,7 +4,7 @@ import { TabHandler } from '../../src/handlers/tab';
 import type { HandlerContext } from '../../src/handlers/base';
 import type { SessionSpec } from '../../src/types';
 import { ResourceLimitError } from '../../src/utils/errors';
-import { logger, metrics } from '../../src/utils';
+import { logger } from '../../src/utils';
 import { createTestConfig, createTypedInstruction } from '../helpers';
 
 describe('session capacity admission with Chromium', () => {
@@ -43,7 +43,6 @@ describe('session capacity admission with Chromium', () => {
         tabStack: session.context.pages(),
         config: createTestConfig(),
         logger,
-        metrics,
         sessionId,
         frameStack: session.frameStack,
       };
@@ -81,7 +80,7 @@ describe('session capacity admission with Chromium', () => {
       await session.page.evaluate(() => window.open('about:blank'));
       const popup = await popupPromise;
 
-      expect(session.pipelineManager.isRecording()).toBe(false);
+      expect(session.pipelineManager?.isRecording() ?? false).toBe(false);
       expect(session.context.pages()).toContain(popup);
       expect(session.context.pages().filter((page) => page === popup)).toHaveLength(1);
 
@@ -98,7 +97,7 @@ describe('session capacity admission with Chromium', () => {
   it('coalesces a same-owner retry and rejects a distinct start at the configured limit', async () => {
     const manager = new SessionManager(
       createTestConfig({
-        session: { maxConcurrent: 1, idleTimeoutMs: 300000, poolSize: 5, cleanupIntervalMs: 60000 },
+        session: { maxConcurrent: 1, idleTimeoutMs: 300000, cleanupIntervalMs: 60000 },
       })
     );
     const sameOwnerSpec: SessionSpec = {

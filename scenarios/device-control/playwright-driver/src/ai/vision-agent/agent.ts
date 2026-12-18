@@ -1,40 +1,19 @@
-/**
- * Vision Agent
- *
- * STABILITY: STABLE CORE
- *
- * This module implements the vision-based AI navigation agent.
- * It orchestrates the observe-decide-act loop:
- *
- * 1. OBSERVE: Capture screenshot and extract interactive elements
- * 2. DECIDE: Send to vision model to determine next action
- * 3. ACT: Execute the action via Playwright
- * 4. EMIT: Send step event to callback URL
- * 5. REPEAT: Until goal achieved, max steps, or abort
- *
- * DESIGN PRINCIPLES:
- * - Dependency injection for all external services (testing seams)
- * - Clear separation between orchestration and execution
- * - Graceful handling of abort signals
- * - Comprehensive step tracking and emission
- */
-
-import type { Page } from 'playwright-core';
+import type { Frame } from 'playwright-core';
 import { createHash } from 'node:crypto';
 import type {
   VisionAgent,
   VisionAgentDeps,
   NavigationConfig,
   NavigationStep,
+  ActionExecutionResult,
   NavigationResult,
   NavigationStatus,
   LoggerInterface,
-  ConversationMessageInterface,
 } from './types';
-import type { BrowserAction, DoneAction, RequestHumanAction } from '../action/types';
+import type { BrowserAction, RequestHumanAction } from '../action/types';
 import { detectCaptcha } from '../detection/captcha-detector';
-import type { InferenceReceipt, TokenUsage, ElementLabel } from '../vision-client/types';
-import { extractInteractiveElements, formatElementLabelsForPrompt } from '../screenshot/annotate';
+import type { VisionAnalysisResponse } from '../vision-client/types';
+import { observe } from './observation';
 import { logger } from '../../utils';
 import {
   createLoopDetector,
@@ -42,22 +21,12 @@ import {
   createScrollContext,
   createHistoryEntry,
   type LoopDetectionConfig,
-  type ActionHistoryEntry,
   type ActionContext,
 } from './loop-detection';
 
-import { AI_DEFAULTS } from '../config';
-import { trimConversationHistory } from './conversation-history';
-import {
-  isScreenshotBlockedByCaptcha,
-  isGoalAchieved,
-  isHumanInterventionRequested,
-} from './decisions';
-
+import { recentActions, type ExecutedAction } from './recent-actions';
 /**
  * Configuration for VisionAgent behavior.
- *
- * CONTROL SURFACE: See ai/config.ts for default values and tradeoff documentation.
  */
 export interface VisionAgentConfig {
   /** Default max steps if not specified in NavigationConfig */
@@ -68,8 +37,8 @@ export interface VisionAgentConfig {
   screenshotQuality?: number;
   /** Whether to capture full page screenshots */
   fullPageScreenshot?: boolean;
-  /** Maximum conversation history messages to retain (for memory/context efficiency) */
-  maxHistoryMessages?: number;
+  /** Maximum number of prior outcomes to include with an observation */
+  maxRecentActions?: number;
   /** Maximum element labels to include in context (for token efficiency) */
   maxElementLabels?: number;
   /** Delay after action execution to let page settle (ms) */
@@ -95,22 +64,38 @@ export function createVisionAgent(
   deps: VisionAgentDeps,
   config: VisionAgentConfig = {}
 ): VisionAgent {
-  // Merge config with defaults from centralized AI config
-  // See ai/config.ts for default values and tradeoff documentation
+  // A caller may request zero pacing or a viewport-only screenshot.
   const cfg = {
-    defaultMaxSteps: config.defaultMaxSteps ?? AI_DEFAULTS.visionAgent.maxSteps,
-    stepDelayMs: config.stepDelayMs ?? AI_DEFAULTS.visionAgent.stepDelayMs,
-    screenshotQuality: config.screenshotQuality ?? AI_DEFAULTS.screenshot.quality,
-    fullPageScreenshot: config.fullPageScreenshot ?? AI_DEFAULTS.screenshot.fullPage,
-    maxHistoryMessages: config.maxHistoryMessages ?? AI_DEFAULTS.visionAgent.maxHistoryMessages,
-    maxElementLabels: config.maxElementLabels ?? AI_DEFAULTS.visionAgent.maxElementLabels,
-    postActionSettleMs: config.postActionSettleMs ?? AI_DEFAULTS.visionAgent.postActionSettleMs,
+    defaultMaxSteps: config.defaultMaxSteps ?? 20,
+    stepDelayMs: config.stepDelayMs ?? 0,
+    screenshotQuality: config.screenshotQuality ?? 80,
+    fullPageScreenshot: config.fullPageScreenshot ?? false,
+    maxRecentActions: config.maxRecentActions ?? 10,
+    maxElementLabels: config.maxElementLabels ?? 50,
+    postActionSettleMs: config.postActionSettleMs ?? 100,
   };
   const loopDetector = createLoopDetector(config.loopDetection);
   let abortController: AbortController | null = null;
   let isNavigating = false;
-  let isPausedState = false;
   let resumeResolver: (() => void) | null = null;
+
+  async function requestHuman(
+    nav: NavigationConfig,
+    signal: AbortSignal,
+    step: NavigationStep & { action: RequestHumanAction },
+    trigger: 'programmatic' | 'ai_requested'
+  ): Promise<PauseResult> {
+    // Install the receiver first. The callback can synchronously resume or
+    // abort. Avoid retaining screenshots of an authentication checkpoint.
+    const pending = waitForHumanIntervention(signal, resolver => { resumeResolver = resolver; });
+    const { reason, instructions, interventionType } = step.action;
+    await safeEmit(deps, {
+      ...step,
+      awaitingHuman: true,
+      humanIntervention: { reason, instructions, interventionType, trigger },
+    }, nav.callbackUrl, nav.onStep);
+    return pending;
+  }
 
   return {
     async navigate(navConfig: NavigationConfig): Promise<NavigationResult> {
@@ -132,17 +117,14 @@ export function createVisionAgent(
       const startTime = Date.now();
       let totalTokens = 0;
       let stepNumber = 0;
-      let status: NavigationStatus = 'completed';
+      let status: NavigationStatus = 'max_steps_reached';
       let error: string | undefined;
       let summary: string | undefined;
 
-      // Merge abort signals if external one provided
       const signal = navConfig.abortSignal
-        ? mergeAbortSignals(navConfig.abortSignal, abortController.signal)
+        ? AbortSignal.any([navConfig.abortSignal, abortController.signal])
         : abortController.signal;
-
-      const conversationHistory: ConversationMessageInterface[] = [];
-      const actionHistory: ActionHistoryEntry[] = []; // Track actions with context for intelligent loop detection
+      const actionHistory: ExecutedAction[] = [];
       const maxSteps = navConfig.maxSteps ?? cfg.defaultMaxSteps;
 
       deps.logger.info('Vision navigation started', {
@@ -152,7 +134,16 @@ export function createVisionAgent(
         maxSteps,
       });
 
-      // Helper to check abort status
+      // The URL alone misses a refresh, a redirect back to the same path, or
+      // history traversal. Decisions only apply to the document we observed.
+      let revision = 0;
+      const onNavigation = (frame: Frame): void => {
+        if (frame === navConfig.page.mainFrame()) revision++;
+      };
+      let verifiedSuccess = false;
+      let extractedData: Record<string, string[]> = {};
+      let verificationError: string | undefined;
+
       const checkAbort = (): boolean => {
         if (signal.aborted) {
           deps.logger.info('Abort signal detected', { navigationId: navConfig.navigationId });
@@ -162,7 +153,7 @@ export function createVisionAgent(
       };
 
       try {
-        // Main navigation loop
+        navConfig.page.on('framenavigated', onNavigation);
         while (stepNumber < maxSteps) {
           // Check for abort at start of iteration
           if (checkAbort()) {
@@ -189,330 +180,78 @@ export function createVisionAgent(
             }
           }
 
-          // Get current URL (before any operations that might fail)
+          deps.admit(navConfig.page);
           const currentUrl = navConfig.page.url();
-
-          // CAPTCHA DETECTION: Check for verification challenges BEFORE taking screenshot
-          // This is critical because CAPTCHAs (especially in iframes) can cause screenshot failures
-          const captchaResult = await detectCaptcha(navConfig.page);
-          if (captchaResult.detected) {
-            deps.logger.info('CAPTCHA detected programmatically', {
-              navigationId: navConfig.navigationId,
-              type: captchaResult.type,
-              confidence: captchaResult.confidence,
-            });
-
-            // A strict accessibility-only policy excludes image capture even
-            // from human-intervention evidence. Other modes may attach a frame
-            // to help the operator resolve the detected challenge.
-            const observationMode = navConfig.observationMode ?? 'hybrid';
-            let captchaScreenshot: Buffer = Buffer.alloc(0);
-            let observationMs = 0;
-            if (observationMode !== 'accessibility-only') {
-              const observationStarted = Date.now();
-              try {
-                captchaScreenshot = await deps.screenshotCapture.capture(navConfig.page, {
-                  quality: cfg.screenshotQuality,
-                  fullPage: cfg.fullPageScreenshot,
-                });
-              } catch (screenshotErr) {
-                deps.logger.warn(
-                  'Screenshot failed during CAPTCHA detection (expected for some CAPTCHAs)',
-                  {
-                    navigationId: navConfig.navigationId,
-                    error:
-                      screenshotErr instanceof Error ? screenshotErr.message : String(screenshotErr),
-                  }
-                );
-              }
-              observationMs = Date.now() - observationStarted;
-            }
-
-            // Emit awaiting_human step
-            const humanStep: NavigationStep = {
+          const observedRevision = revision;
+          const stale = (): boolean => observedRevision !== revision || navConfig.page.url() !== currentUrl;
+          const challenge = await detectCaptcha(navConfig.page);
+          if (checkAbort()) {
+            status = 'aborted';
+            error = 'Navigation aborted by user';
+            break;
+          }
+          if (stale()) continue;
+          if (challenge.detected) {
+            const outcome = await requestHuman(navConfig, signal, {
               navigationId: navConfig.navigationId,
               stepNumber,
               action: {
                 type: 'request_human',
-                reason: captchaResult.reason,
-                instructions: captchaResult.instructions,
-                interventionType: captchaResult.type || 'captcha',
-              } as RequestHumanAction,
-              reasoning: `Detected ${captchaResult.type}: ${captchaResult.reason}`,
-              screenshot: captchaScreenshot,
-              observationMode,
-              observationSelection: captchaScreenshot.length > 0 ? 'human_intervention_image' : 'none',
-              observationReason: 'captcha_detected_before_model_inference',
-              observationMs,
-              inferenceMs: 0,
+                reason: challenge.reason,
+                instructions: challenge.instructions,
+                interventionType: 'captcha',
+              },
+              reasoning: challenge.reason,
+              screenshot: Buffer.alloc(0),
               currentUrl,
               tokensUsed: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
               inferenceAttempted: false,
               durationMs: Date.now() - stepStartTime,
               goalAchieved: false,
-              awaitingHuman: true,
-              humanIntervention: {
-                reason: captchaResult.reason,
-                instructions: captchaResult.instructions,
-                interventionType: captchaResult.type || 'captcha',
-                trigger: 'programmatic',
-              },
-              elementLabels: [],
-            };
-
-            await safeEmit(deps, humanStep, navConfig.callbackUrl, navConfig.onStep);
-
-            // Pause and wait for resume or abort
-            isPausedState = true;
-            deps.logger.info('Pausing for human intervention', {
-              navigationId: navConfig.navigationId,
-            });
-            const pauseResult = await waitForHumanIntervention(signal, (r) => {
-              resumeResolver = r;
-            });
-            isPausedState = false;
-
-            if (pauseResult === 'aborted') {
-              deps.logger.info('Navigation aborted during human intervention', {
-                navigationId: navConfig.navigationId,
-              });
+              ...observationEvidence(navConfig, 'none', 'captcha_detected_before_model_inference', Date.now() - stepStartTime, 0),
+            }, 'programmatic');
+            if (outcome === 'aborted') {
               status = 'aborted';
               error = 'Navigation aborted by user';
               break;
             }
-
-            deps.logger.info('Resumed from human intervention', {
-              navigationId: navConfig.navigationId,
-            });
-
-            // After resume, continue loop (will take new screenshot)
             continue;
           }
 
-          // OBSERVE: Capture screenshot and extract elements (only if no CAPTCHA detected)
-          let screenshot: Buffer;
-          let elementLabels: ElementLabel[] = [];
-          let observationMs = 0;
-          let observationSelection = '';
-          let observationReason = '';
-          let includeImage = true;
-          let observationStarted = Date.now();
-          const observationMode = navConfig.observationMode ?? 'hybrid';
-
-          try {
-            observationStarted = Date.now();
-            const observeResult = await observePhase(
-              navConfig.page,
-              deps,
-              cfg,
-              observationMode
-            );
-            observationMs = Date.now() - observationStarted;
-            screenshot = observeResult.screenshot;
-            elementLabels = observeResult.elementLabels.slice(0, cfg.maxElementLabels);
-
-            const hasImage = screenshot.length > 0;
-            const hasAccessibility = elementLabels.length > 0;
-            includeImage = hasImage;
-            switch (observationMode) {
-              case 'hybrid':
-                if (hasAccessibility && hasImage) {
-                  observationSelection = 'accessibility+image';
-                  observationReason = 'policy_selected_all_available';
-                } else if (hasAccessibility) {
-                  observationSelection = 'accessibility';
-                  observationReason = 'image_unavailable_accessibility_fallback';
-                } else if (hasImage) {
-                  observationSelection = 'image';
-                  observationReason = 'accessibility_unavailable_image_fallback';
-                } else {
-                  observationReason = 'no_observation_modality_available';
-                  throw new Error('hybrid observation requires a non-empty accessibility snapshot or screenshot');
-                }
-                break;
-              case 'accessibility-first':
-                if (hasAccessibility) {
-                  includeImage = false;
-                  observationSelection = 'accessibility';
-                  observationReason = 'accessibility_available_image_suppressed';
-                } else if (hasImage) {
-                  observationSelection = 'image_fallback';
-                  observationReason = 'no_interactive_accessibility_elements';
-                } else {
-                  observationReason = 'accessibility_and_image_unavailable';
-                  throw new Error('accessibility-first observation requires accessible elements or a non-empty screenshot fallback');
-                }
-                break;
-              case 'accessibility-only':
-                includeImage = false;
-                if (!hasAccessibility) {
-                  observationSelection = 'none';
-                  observationReason = 'required_accessibility_unavailable';
-                  throw new Error('accessibility-only policy requires interactive accessibility elements');
-                }
-                observationSelection = 'accessibility';
-                observationReason = 'policy_requires_accessibility';
-                break;
-              case 'image-only':
-                if (!hasImage) {
-                  observationSelection = 'none';
-                  observationReason = 'required_image_unavailable';
-                  throw new Error('image-only policy requires a non-empty screenshot');
-                }
-                elementLabels = [];
-                observationSelection = 'image';
-                observationReason = 'policy_requires_image';
-                break;
-            }
-
-            // Check for abort after screenshot capture
-            if (checkAbort()) {
-              status = 'aborted';
-              error = 'Navigation aborted by user';
-              break;
-            }
-          } catch (observeErr) {
-            observationMs = Date.now() - observationStarted;
-            if (!observationReason) observationReason = 'observation_capture_failed';
-            // Screenshot failed - this often happens with CAPTCHAs that block page capture
-            const errMsg = observeErr instanceof Error ? observeErr.message : String(observeErr);
-            observationReason = 'screenshot_capture_failed';
-            deps.logger.warn('Observe phase failed (screenshot error)', {
-              navigationId: navConfig.navigationId,
-              stepNumber,
-              error: errMsg,
-            });
-
-            // DECISION: Check if screenshot failure indicates CAPTCHA/verification
-            // See decisions.ts for the patterns that trigger this
-            if (isScreenshotBlockedByCaptcha(errMsg)) {
-              observationReason = 'screenshot_capture_blocked_possible_captcha';
-              deps.logger.info('Screenshot blocked - treating as potential CAPTCHA/verification', {
-                navigationId: navConfig.navigationId,
-              });
-
-              // Emit human intervention step (screenshot blocked could indicate CAPTCHA)
-              const blockedStep: NavigationStep = {
-                navigationId: navConfig.navigationId,
-                stepNumber,
-                action: {
-                  type: 'request_human',
-                  reason: 'Screenshot capture blocked - possible CAPTCHA or verification',
-                  instructions:
-                    'Please check the browser for any verification challenges (CAPTCHA, "verify you\'re human", etc.). Complete them and click "I\'m Done".',
-                  interventionType: 'captcha',
-                } as RequestHumanAction,
-                reasoning: `Screenshot capture failed: ${errMsg}. This often indicates a CAPTCHA or iframe-based verification blocking page capture.`,
-                screenshot: Buffer.alloc(0),
-                ...observationEvidence(
-                  navConfig,
-                  elementLabels.length > 0 ? 'accessibility' : 'none',
-                  observationReason,
-                  observationMs,
-                  0
-                ),
-                currentUrl,
-                tokensUsed: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
-                inferenceAttempted: false,
-                durationMs: Date.now() - stepStartTime,
-                goalAchieved: false,
-                awaitingHuman: true,
-                humanIntervention: {
-                  reason: 'Screenshot capture blocked - possible CAPTCHA or verification challenge',
-                  instructions:
-                    'Please check the browser for any verification challenges. Complete them and click "I\'m Done".',
-                  interventionType: 'captcha',
-                  trigger: 'programmatic',
-                },
-                elementLabels: [],
-              };
-
-              await safeEmit(deps, blockedStep, navConfig.callbackUrl, navConfig.onStep);
-
-              // Pause and wait for resume or abort
-              isPausedState = true;
-              deps.logger.info('Pausing for human intervention (screenshot blocked)', {
-                navigationId: navConfig.navigationId,
-              });
-              const pauseResult = await waitForHumanIntervention(signal, (r) => {
-                resumeResolver = r;
-              });
-              isPausedState = false;
-
-              if (pauseResult === 'aborted') {
-                deps.logger.info('Navigation aborted during human intervention', {
-                  navigationId: navConfig.navigationId,
-                });
-                status = 'aborted';
-                error = 'Navigation aborted by user';
-                break;
-              }
-
-              deps.logger.info('Resumed from human intervention', {
-                navigationId: navConfig.navigationId,
-              });
-
-              // After resume, continue loop (will try again)
-              continue;
-            }
-
-            if (observationMode === 'hybrid' && elementLabels.length > 0) {
-              screenshot = Buffer.alloc(0);
-              includeImage = false;
-              observationSelection = 'accessibility';
-              observationReason = 'image_capture_failed_accessibility_fallback';
-            } else {
-
-              // A strict image policy or missing accessibility fallback cannot
-              // proceed without the observation its contract requires.
-              const errorStep = createErrorStep(
-                navConfig.navigationId,
-                stepNumber,
-                Buffer.alloc(0),
-                currentUrl,
-                `Observation failed: ${errMsg}`,
-                Date.now() - stepStartTime
-              );
-              Object.assign(errorStep, observationEvidence(navConfig, observationSelection || 'none', observationReason, observationMs, 0));
-              await safeEmit(deps, errorStep, navConfig.callbackUrl, navConfig.onStep);
-              status = 'failed';
-              error = `Observation failed: ${errMsg}`;
-              break;
-            }
+          const observationStarted = Date.now();
+          const observation = await observe(navConfig, deps, cfg, signal);
+          const observationMs = Date.now() - observationStarted;
+          if (checkAbort()) {
+            status = 'aborted';
+            error = 'Navigation aborted by user';
+            break;
+          }
+          const { screenshot, elementLabels, selection: observationSelection, reason: observationReason } = observation;
+          if (observation.error) {
+            status = 'failed';
+            error = 'Observation failed: ' + observation.error;
+            const failure = createErrorStep(navConfig.navigationId, stepNumber, screenshot,
+              currentUrl, error, Date.now() - stepStartTime);
+            await safeEmit(deps, {
+              ...failure,
+              ...observationEvidence(navConfig, observationSelection, observationReason, observationMs, 0),
+            }, navConfig.callbackUrl, navConfig.onStep);
+            break;
           }
 
-          // Build conversation history for context
-          updateConversationHistory(
-            conversationHistory,
-            stepNumber,
-            navConfig.prompt,
-            navConfig.observationMode === 'image-only' ? [] : elementLabels,
-            includeImage ? screenshot : undefined
-          );
-
-          // PERFORMANCE: Trim old conversation history to prevent context overflow
-          trimConversationHistory(conversationHistory, cfg.maxHistoryMessages);
-
-          // DECIDE: Get action from vision model
-          let analysisResult: {
-            action: BrowserAction;
-            reasoning: string;
-            goalAchieved: boolean;
-            confidence: number;
-            tokensUsed: TokenUsage;
-            inferenceReceipt?: InferenceReceipt;
-          };
-
+          deps.admit(navConfig.page);
+          if (stale()) continue;
+          let analysisResult: VisionAnalysisResponse;
           let inferenceMs = 0;
           const inferenceStarted = Date.now();
           try {
             analysisResult = await deps.visionClient.analyze({
-              screenshot: includeImage ? screenshot : undefined,
-              elementLabels: navConfig.observationMode === 'image-only' ? [] : elementLabels,
+              screenshot: screenshot.length ? screenshot : undefined,
+              elementLabels,
               goal: navConfig.prompt,
-              conversationHistory,
+              recentActions: recentActions(actionHistory, cfg.maxRecentActions),
               currentUrl,
-              includeHistoryImages: includeImage,
+              signal,
               operationId: createHash('sha256')
                 .update(`${navConfig.rootOperationId}:${stepNumber}`)
                 .digest('hex'),
@@ -520,6 +259,11 @@ export function createVisionAgent(
             inferenceMs = Date.now() - inferenceStarted;
           } catch (e) {
             inferenceMs = Date.now() - inferenceStarted;
+            if (signal.aborted) {
+              status = 'aborted';
+              error = 'Navigation aborted by user';
+              break;
+            }
             const errMsg = e instanceof Error ? e.message : String(e);
             deps.logger.error('Vision model analysis failed', {
               navigationId: navConfig.navigationId,
@@ -545,284 +289,114 @@ export function createVisionAgent(
             break;
           }
 
-          const stepObservationEvidence = observationEvidence(
-            navConfig, observationSelection, observationReason, observationMs, inferenceMs
-          );
-
-          totalTokens += analysisResult.tokensUsed.totalTokens;
-
-          // Check for abort after vision API call (before executing action)
+          const { action, goalAchieved, reasoning, tokensUsed, inferenceReceipt } = analysisResult;
+          totalTokens += tokensUsed.totalTokens;
+          // Every returned decision has one receipt path, including handoff,
+          // stale observations and revoked leases. Suppress private page data
+          // whenever it is no longer appropriate to send a preview.
+          const step = (message?: string, preview = true): NavigationStep => ({
+            navigationId: navConfig.navigationId,
+            stepNumber,
+            action,
+            reasoning,
+            screenshot: preview ? screenshot : Buffer.alloc(0),
+            elementLabels: preview ? elementLabels : undefined,
+            currentUrl,
+            tokensUsed,
+            inferenceReceipt,
+            inferenceAttempted: true,
+            ...observationEvidence(navConfig, observationSelection, observationReason, observationMs, inferenceMs),
+            durationMs: Date.now() - stepStartTime,
+            goalAchieved: !message && action.type === 'done' && goalAchieved,
+            error: message,
+          });
+          const emit = (event: NavigationStep): Promise<void> =>
+            safeEmit(deps, event, navConfig.callbackUrl, navConfig.onStep);
           if (checkAbort()) {
-            const abortedStep: NavigationStep = {
-              navigationId: navConfig.navigationId,
-              stepNumber,
-              action: analysisResult.action,
-              reasoning: analysisResult.reasoning,
-              screenshot,
-              currentUrl,
-              tokensUsed: analysisResult.tokensUsed,
-              inferenceReceipt: analysisResult.inferenceReceipt,
-              inferenceAttempted: true,
-              ...stepObservationEvidence,
-              durationMs: Date.now() - stepStartTime,
-              goalAchieved: false,
-              error: 'Navigation aborted after inference',
-              elementLabels,
-            };
-            await safeEmit(deps, abortedStep, navConfig.callbackUrl, navConfig.onStep);
+            await emit(step('Navigation aborted after inference', false));
             status = 'aborted';
             error = 'Navigation aborted by user';
             break;
           }
-
-          // Add assistant response to history
-          conversationHistory.push({
-            role: 'assistant',
-            content: `Action: ${JSON.stringify(analysisResult.action)}\nReasoning: ${analysisResult.reasoning}`,
-          });
-
-          deps.logger.debug('Vision model decision', {
-            navigationId: navConfig.navigationId,
-            stepNumber,
-            action: analysisResult.action.type,
-            goalAchieved: analysisResult.goalAchieved,
-            confidence: analysisResult.confidence,
-          });
-
-          // DECISION: Check if goal achieved (done action) - no execution needed
-          // See decisions.ts for goal achievement conditions
-          if (isGoalAchieved(analysisResult.goalAchieved, analysisResult.action.type)) {
-            const doneAction = analysisResult.action as DoneAction;
-            summary = doneAction.type === 'done' ? doneAction.result : analysisResult.reasoning;
-
-            // Emit final step
-            const finalStep: NavigationStep = {
-              navigationId: navConfig.navigationId,
-              stepNumber,
-              action: analysisResult.action,
-              reasoning: analysisResult.reasoning,
-              screenshot,
-              currentUrl,
-              tokensUsed: analysisResult.tokensUsed,
-              inferenceReceipt: analysisResult.inferenceReceipt,
-              inferenceAttempted: true,
-              ...stepObservationEvidence,
-              durationMs: Date.now() - stepStartTime,
-              goalAchieved: true,
-              elementLabels,
-            };
-
-            await safeEmit(deps, finalStep, navConfig.callbackUrl, navConfig.onStep);
-
-            status = 'completed';
-            deps.logger.info('Goal achieved', {
-              navigationId: navConfig.navigationId,
-              totalSteps: stepNumber,
-              summary,
-            });
-            break;
-          }
-
-          // DECISION: Check if AI wants human help
-          // See decisions.ts for intervention request handling
-          if (isHumanInterventionRequested(analysisResult.action.type)) {
-            const humanAction = analysisResult.action as RequestHumanAction;
-
-            deps.logger.info('AI requested human intervention', {
-              navigationId: navConfig.navigationId,
-              reason: humanAction.reason,
-              interventionType: humanAction.interventionType,
-            });
-
-            // Emit awaiting_human step
-            const humanStep: NavigationStep = {
-              navigationId: navConfig.navigationId,
-              stepNumber,
-              action: humanAction,
-              reasoning: analysisResult.reasoning,
-              screenshot,
-              currentUrl,
-              tokensUsed: analysisResult.tokensUsed,
-              inferenceReceipt: analysisResult.inferenceReceipt,
-              inferenceAttempted: true,
-              ...stepObservationEvidence,
-              durationMs: Date.now() - stepStartTime,
-              goalAchieved: false,
-              awaitingHuman: true,
-              humanIntervention: {
-                reason: humanAction.reason,
-                instructions: humanAction.instructions,
-                interventionType: humanAction.interventionType,
-                trigger: 'ai_requested',
-              },
-              elementLabels,
-            };
-
-            await safeEmit(deps, humanStep, navConfig.callbackUrl, navConfig.onStep);
-
-            // Pause and wait for resume or abort
-            isPausedState = true;
-            deps.logger.info('Pausing for human intervention (AI requested)', {
-              navigationId: navConfig.navigationId,
-            });
-            const pauseResult = await waitForHumanIntervention(signal, (r) => {
-              resumeResolver = r;
-            });
-            isPausedState = false;
-
-            if (pauseResult === 'aborted') {
-              deps.logger.info('Navigation aborted during human intervention', {
-                navigationId: navConfig.navigationId,
-              });
-              status = 'aborted';
-              error = 'Navigation aborted by user';
-              break;
-            }
-
-            deps.logger.info('Resumed from human intervention', {
-              navigationId: navConfig.navigationId,
-            });
-
-            // After resume, continue loop
+          if (stale()) {
+            await emit(step('The observed page changed during inference', false));
             continue;
           }
 
-          // Enforce at the executor boundary, never by trusting the model prompt.
-          if (navConfig.effectPolicy === 'read_only' && analysisResult.action.type !== 'wait') {
-            const rejectedStep: NavigationStep = {
-              navigationId: navConfig.navigationId,
-              stepNumber,
-              action: analysisResult.action,
-              reasoning: analysisResult.reasoning,
-              screenshot,
-              currentUrl,
-              tokensUsed: analysisResult.tokensUsed,
-              inferenceReceipt: analysisResult.inferenceReceipt,
-              inferenceAttempted: true,
-              ...stepObservationEvidence,
-              durationMs: Date.now() - stepStartTime,
-              goalAchieved: false,
-              error: `effect_policy: ${analysisResult.action.type} is not observational`,
-              elementLabels,
-            };
-            await safeEmit(deps, rejectedStep, navConfig.callbackUrl, navConfig.onStep);
-            status = 'failed';
-            error = `effect_policy: ${analysisResult.action.type} is not observational`;
+          let executionResult: ActionExecutionResult;
+          try {
+            if (action.type === 'done') {
+              deps.admit(navConfig.page);
+              summary = action.result || reasoning;
+              if (goalAchieved) {
+                try {
+                  const observed = await observeTaskResult(navConfig);
+                  deps.admit(navConfig.page);
+                  if (stale()) throw new Error('Page changed during verification');
+                  if (!signal.aborted) {
+                    verifiedSuccess = observed.verifiedSuccess;
+                    extractedData = observed.extractedData;
+                  }
+                } catch (e) {
+                  verificationError = e instanceof Error ? e.message : String(e);
+                }
+              }
+              if (checkAbort()) {
+                status = 'aborted';
+                error = 'Navigation aborted by user';
+              } else if (!goalAchieved) {
+                status = 'failed';
+                error = summary || 'The agent could not complete the task';
+              } else {
+                status = 'completed';
+              }
+              await emit(step(error, !verificationError && !signal.aborted));
+              break;
+            }
+            if (action.type === 'request_human') {
+              deps.admit(navConfig.page);
+              const outcome = await requestHuman(navConfig, signal, {
+                ...step(undefined, false), action,
+              }, 'ai_requested');
+              if (outcome === 'aborted') {
+                status = 'aborted';
+                error = 'Navigation aborted by user';
+                break;
+              }
+              continue;
+            }
+
+            if (navConfig.effectPolicy === 'read_only' && action.type !== 'wait') {
+              throw new Error(`effect_policy: ${action.type} is not observational`);
+            }
+            deps.admit(navConfig.page, action);
+            executionResult = await deps.actionExecutor.execute(navConfig.page, action, elementLabels);
+          } catch (e) {
+            status = signal.aborted ? 'aborted' : 'failed';
+            error = e instanceof Error ? e.message : String(e);
+            await emit(step(error, false));
             break;
           }
-          // ACT: Execute the action
-          const executionResult = await deps.actionExecutor.execute(
-            navConfig.page,
-            analysisResult.action,
-            elementLabels
-          );
-
-          // Check for abort after action execution (before next iteration)
           if (checkAbort()) {
-            // Emit the step that was just completed before aborting
-            const abortedStep: NavigationStep = {
-              navigationId: navConfig.navigationId,
-              stepNumber,
-              action: analysisResult.action,
-              reasoning: analysisResult.reasoning,
-              screenshot,
-              currentUrl,
-              tokensUsed: analysisResult.tokensUsed,
-              inferenceReceipt: analysisResult.inferenceReceipt,
-              inferenceAttempted: true,
-              ...stepObservationEvidence,
-              durationMs: Date.now() - stepStartTime,
-              goalAchieved: false,
-              elementLabels,
-            };
-            await safeEmit(deps, abortedStep, navConfig.callbackUrl, navConfig.onStep);
-
             status = 'aborted';
             error = 'Navigation aborted by user';
+            await emit(step(error, false));
             break;
           }
 
-          // LOOP DETECTION: Build context and check for loops
-          // We do this AFTER execution so we have context (e.g., scroll position change)
-          const urlAfterAction = navConfig.page.url();
-          const actionContext = buildActionContext(
-            analysisResult.action,
-            currentUrl,
-            urlAfterAction,
-            executionResult.context
-          );
-          const historyEntry = createHistoryEntry(analysisResult.action, actionContext, stepNumber);
-          actionHistory.push(historyEntry);
-
-          const loopCheck = loopDetector.detect(actionHistory);
-          if (loopCheck.isLoop) {
-            deps.logger.warn('Loop detected', {
-              navigationId: navConfig.navigationId,
-              stepNumber,
-              reason: loopCheck.reason,
-              repeatedAction: loopCheck.repeatedAction,
-              strategy: loopCheck.detectionStrategy,
-            });
-
-            // Emit a step indicating the loop
-            const loopStep: NavigationStep = {
-              navigationId: navConfig.navigationId,
-              stepNumber,
-              action: analysisResult.action,
-              reasoning: `Loop detected: ${loopCheck.reason}`,
-              screenshot,
-              currentUrl,
-              tokensUsed: analysisResult.tokensUsed,
-              inferenceReceipt: analysisResult.inferenceReceipt,
-              inferenceAttempted: true,
-              ...stepObservationEvidence,
-              durationMs: Date.now() - stepStartTime,
-              goalAchieved: false,
-              error: loopCheck.reason,
-              elementLabels,
-            };
-
-            await safeEmit(deps, loopStep, navConfig.callbackUrl, navConfig.onStep);
-
+          const context = buildActionContext(action, currentUrl, navConfig.page.url(), executionResult.context);
+          actionHistory.push({
+            ...createHistoryEntry(action, context, stepNumber),
+            success: executionResult.success,
+          });
+          const loop = loopDetector.detect(actionHistory);
+          if (loop.isLoop) {
             status = 'loop_detected';
-            error = loopCheck.reason;
+            error = loop.reason;
+            await emit({ ...step(error), reasoning: `Loop detected: ${error}` });
             break;
           }
-
-          if (!executionResult.success) {
-            deps.logger.warn('Action execution failed', {
-              navigationId: navConfig.navigationId,
-              stepNumber,
-              action: analysisResult.action.type,
-              error: executionResult.error,
-            });
-
-            // Add failure to conversation for retry context
-            conversationHistory.push({
-              role: 'user',
-              content: `The action failed with error: ${executionResult.error}. Please try a different approach.`,
-            });
-          }
-
-          // EMIT: Send step event
-          const step: NavigationStep = {
-            navigationId: navConfig.navigationId,
-            stepNumber,
-            action: analysisResult.action,
-            reasoning: analysisResult.reasoning,
-            screenshot,
-            currentUrl,
-            tokensUsed: analysisResult.tokensUsed,
-            inferenceReceipt: analysisResult.inferenceReceipt,
-            inferenceAttempted: true,
-            ...stepObservationEvidence,
-            durationMs: Date.now() - stepStartTime,
-            goalAchieved: false,
-            error: executionResult.error,
-            elementLabels,
-          };
-
-          await safeEmit(deps, step, navConfig.callbackUrl, navConfig.onStep);
+          await emit(step(executionResult.error));
 
           // Delay after action to let page settle (configurable via postActionSettleMs)
           if (cfg.postActionSettleMs > 0) {
@@ -836,8 +410,7 @@ export function createVisionAgent(
         }
 
         // Check if we hit max steps
-        if (stepNumber >= maxSteps && status === 'completed') {
-          status = 'max_steps_reached';
+        if (status === 'max_steps_reached') {
           error = `Maximum steps (${maxSteps}) reached without achieving goal`;
           deps.logger.warn('Max steps reached', {
             navigationId: navConfig.navigationId,
@@ -853,22 +426,11 @@ export function createVisionAgent(
         status = 'failed';
         error = errMsg;
       } finally {
+        navConfig.page.off('framenavigated', onNavigation);
         isNavigating = false;
         abortController = null;
       }
 
-      let verifiedSuccess = false;
-      let extractedData: Record<string, string[]> = {};
-      let verificationError: string | undefined;
-      if (status === 'completed') {
-        try {
-          const observed = await observeTaskResult(navConfig);
-          verifiedSuccess = observed.verifiedSuccess;
-          extractedData = observed.extractedData;
-        } catch (e) {
-          verificationError = e instanceof Error ? e.message : String(e);
-        }
-      }
       const result: NavigationResult = {
         verifiedSuccess,
         extractedData,
@@ -914,122 +476,9 @@ export function createVisionAgent(
     },
 
     isPaused(): boolean {
-      return isPausedState;
+      return resumeResolver !== null;
     },
   };
-}
-
-/**
- * OBSERVE phase: Capture screenshot and extract interactive elements.
- */
-async function observePhase(
-  page: Page,
-  deps: VisionAgentDeps,
-  cfg: { screenshotQuality: number; fullPageScreenshot: boolean },
-  observationMode: NonNullable<NavigationConfig['observationMode']>
-): Promise<{ screenshot: Buffer; elementLabels: ElementLabel[] }> {
-  let screenshot: Buffer = Buffer.alloc(0);
-  let elementLabels: ElementLabel[] = [];
-
-  if (observationMode !== 'image-only') {
-    try {
-      elementLabels = await extractInteractiveElements(page);
-    } catch {
-      // The mode selector below will fall back to a screenshot when allowed,
-      // or fail closed when accessibility is the required observation.
-    }
-  }
-
-  const needsImage = observationMode === 'hybrid' || observationMode === 'image-only' ||
-    (observationMode === 'accessibility-first' && elementLabels.length === 0);
-  if (needsImage) {
-    try {
-      screenshot = await deps.screenshotCapture.capture(page, {
-        quality: cfg.screenshotQuality,
-        fullPage: cfg.fullPageScreenshot,
-      });
-    } catch {
-      // The caller applies the configured mode against the modalities that
-      // were actually captured and records a bounded fallback reason.
-    }
-  }
-
-  return { screenshot, elementLabels };
-}
-
-/**
- * Update conversation history with current step context.
- */
-function updateConversationHistory(
-  history: ConversationMessageInterface[],
-  stepNumber: number,
-  prompt: string,
-  elementLabels: ElementLabel[],
-  screenshot?: Buffer
-): void {
-  // Add system prompt on first step
-  if (stepNumber === 1) {
-    history.push({
-      role: 'system',
-      content: buildSystemPrompt(),
-    });
-
-    // Add user goal
-    history.push({
-      role: 'user',
-      content: `Goal: ${prompt}`,
-    });
-  }
-
-  // Add current state as user message
-  const elementContext = formatElementLabelsForPrompt(elementLabels);
-  history.push({
-    role: 'user',
-    content: `Current state (step ${stepNumber}):\n\n${elementContext}\n\nWhat action should I take next to achieve the goal?`,
-    ...(screenshot ? { screenshot } : {}),
-  });
-}
-
-/**
- * Build system prompt for the vision model.
- */
-function buildSystemPrompt(): string {
-  return `You are a browser automation agent. Your task is to navigate a web page to achieve the user's goal.
-
-You may receive a screenshot, a list of interactive elements with numbered labels, or both. Use only observations present in the current state; do not assume that a screenshot or element list was sent.
-
-For each step, analyze the page and decide on ONE action to take. Respond with:
-1. Your reasoning (what you observe and why you're taking this action)
-2. The action to take
-
-Available actions:
-- click(elementId) - Click on element with given ID
-- click(x, y) - Click at coordinates
-- type(elementId, "text") - Type text into an input element
-- type("text") - Type into the currently focused element
-- scroll(direction) - Scroll up/down/left/right
-- navigate("url") - Go to a specific URL
-- hover(elementId) - Hover over an element
-- select(elementId, "value") - Select option in dropdown
-- wait(ms) - Wait for specified milliseconds
-- keypress("key") - Press a keyboard key
-- done(success, "result") - Task is complete
-
-Respond in this format:
-REASONING: [Your analysis of what you see and why you're taking this action]
-ACTION: [action_name](parameters)
-
-Example:
-REASONING: I can see a login form with email and password fields. The email field is labeled [3]. I'll click on it to focus and then enter the email.
-ACTION: click(3)
-
-Important guidelines:
-- Always analyze what you see before acting
-- When interactive labels are absent, use coordinates only for visible targets; never invent element IDs
-- Take one step at a time
-- If you encounter an error, try a different approach
-- Use done(true, "result") when the goal is achieved
-- Use done(false, "reason") if the goal cannot be achieved`;
 }
 
 function observationEvidence(
@@ -1116,13 +565,12 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
       resolve();
       return;
     }
-    let timer: ReturnType<typeof setTimeout>;
-    const finish = () => {
+    const finish = (): void => {
       clearTimeout(timer);
       signal?.removeEventListener('abort', finish);
       resolve();
     };
-    timer = setTimeout(finish, ms);
+    const timer = setTimeout(finish, ms);
     signal?.addEventListener('abort', finish, { once: true });
     if (signal?.aborted) finish();
   });
@@ -1162,26 +610,6 @@ function waitForHumanIntervention(
       resolve('resumed');
     });
   });
-}
-
-/**
- * Merge two abort signals into one.
- */
-function mergeAbortSignals(signal1: AbortSignal, signal2: AbortSignal): AbortSignal {
-  const controller = new AbortController();
-
-  function onAbort(): void {
-    controller.abort();
-  }
-
-  if (signal1.aborted || signal2.aborted) {
-    controller.abort();
-  } else {
-    signal1.addEventListener('abort', onAbort, { once: true });
-    signal2.addEventListener('abort', onAbort, { once: true });
-  }
-
-  return controller.signal;
 }
 
 /**
@@ -1272,7 +700,7 @@ export async function observeTaskResult(
     }
     if (!valid) throw new Error(`postcondition_failed: ${condition.selector}`);
   }
-  const extractedData: Record<string, string[]> = Object.create(null);
+  const extractedData = Object.create(null) as Record<string, string[]>;
   let bytes = 0;
   for (const spec of extraction) {
     if (!spec.name || Object.hasOwn(extractedData, spec.name))

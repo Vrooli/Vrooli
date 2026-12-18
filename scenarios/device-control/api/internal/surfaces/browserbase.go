@@ -24,7 +24,7 @@ type browserbaseSettings struct {
 	db           Database
 	resolve      func(context.Context, string) (browserbase.Grant, error)
 	authority    func() (*credentialauthority.Authority, error)
-	integrations func(context.Context) string
+	integrations func(*http.Request) string
 	transport    http.RoundTripper
 	deployment   *browser.Browserbase
 	deployed     bool
@@ -147,19 +147,19 @@ func (s *service) browserbaseSetup(_ http.ResponseWriter, q request) (any, error
 		return nil, errUnsupported
 	}
 	if !view.Deployment && s.cloud.integrations != nil {
-		view.Integrations = s.cloud.integrations(q.Context())
+		view.Integrations = s.cloud.integrations(q.Request)
 	}
 	return view, nil
 }
 
-func webConsoleIntegrations(ctx context.Context) string {
-	ctx, cancel := context.WithTimeout(ctx, time.Second)
+func webConsoleIntegrations(r *http.Request) string {
+	ctx, cancel := context.WithTimeout(r.Context(), time.Second)
 	defer cancel()
-	port, err := discovery.DefaultResolver().ResolveScenarioPort(ctx, "web-console", discovery.UIPortKey)
+	origin, err := discovery.ResolveExternalURL(ctx, "web-console", discovery.ExternalHost(r))
 	if err != nil {
 		return ""
 	}
-	return discovery.BrowserURLForHost("", "web-console", port) + "/settings/integrations?setup=browserbase"
+	return origin + "/settings/integrations?setup=browserbase"
 }
 
 func localBrowserOperator(ctx context.Context, owner string) bool {

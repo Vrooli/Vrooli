@@ -15,6 +15,21 @@ function Write-Log([string]$Message) {
     [Console]::Error.WriteLine($Message)
 }
 
+function Invoke-DownloadWithRetry([string]$Uri, [string]$OutFile) {
+    $lastError = $null
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri $Uri -OutFile $OutFile
+            return
+        }
+        catch {
+            $lastError = $_
+            if ($attempt -lt 3) { Start-Sleep -Seconds $attempt }
+        }
+    }
+    throw $lastError
+}
+
 function Write-Marker([string]$Event, [string]$Step = '', [string]$Detail = '') {
     $line = "VBOOTSTRAP v=$MarkerVersion event=$Event"
     if ($Step) { $line += " step=$Step" }
@@ -46,8 +61,8 @@ function Import-PairingCodeFromStdin {
     }
 }
 
-function Show-Usage {
-    Write-Output @'
+function Show-Usage([switch]$ToError) {
+    $text = @'
 Usage: bootstrap.ps1 --control-plane-url URL [options]
 
 Thin launcher for `vrooli node join`. It uses an explicit --vrooli-bin or the
@@ -57,6 +72,7 @@ Task Scheduler service, and verification step to the shared Go engine.
 
 Run `vrooli node join --help` for the complete flag surface.
 '@
+    if ($ToError) { [Console]::Error.WriteLine($text) } else { Write-Output $text }
 }
 
 $arch = ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture).ToString().ToLowerInvariant()
@@ -73,12 +89,35 @@ for ($i = 0; $i -lt $BootstrapArgs.Count; $i++) {
     $arg = [string]$BootstrapArgs[$i]
     if ($arg -eq '-h' -or $arg -eq '--help') { $help = $true; continue }
     if ($arg -eq '--control-plane-url') {
-        if ($i + 1 -lt $BootstrapArgs.Count) { $i++; $controlPlaneUrl = [string]$BootstrapArgs[$i] }
+        if ($i + 1 -ge $BootstrapArgs.Count) {
+            Write-Log 'error: --control-plane-url requires a value'
+            Show-Usage -ToError
+            exit 2
+        }
+        $i++
+        $controlPlaneUrl = [string]$BootstrapArgs[$i]
         continue
     }
     if ($arg.StartsWith('--control-plane-url=')) { $controlPlaneUrl = $arg.Substring($arg.IndexOf('=') + 1); continue }
+    if ($arg -eq '--source-dir') {
+        if ($i + 1 -ge $BootstrapArgs.Count) {
+            Write-Log 'error: --source-dir requires a value'
+            Show-Usage -ToError
+            exit 2
+        }
+        $i++
+        $env:VROOLI_SOURCE_ROOT = [string]$BootstrapArgs[$i]
+        continue
+    }
+    if ($arg.StartsWith('--source-dir=')) { $env:VROOLI_SOURCE_ROOT = $arg.Substring($arg.IndexOf('=') + 1); continue }
     if ($arg -eq '--vrooli-bin') {
-        if ($i + 1 -lt $BootstrapArgs.Count) { $i++; $vrooliBinArg = [string]$BootstrapArgs[$i] }
+        if ($i + 1 -ge $BootstrapArgs.Count) {
+            Write-Log 'error: --vrooli-bin requires a value'
+            Show-Usage -ToError
+            exit 2
+        }
+        $i++
+        $vrooliBinArg = [string]$BootstrapArgs[$i]
         continue
     }
     if ($arg.StartsWith('--vrooli-bin=')) { $vrooliBinArg = $arg.Substring($arg.IndexOf('=') + 1); continue }
@@ -103,7 +142,7 @@ if ($help) {
 
 if (-not $controlPlaneUrl) {
     Write-Log 'error: --control-plane-url (or $BRIDGE_CONTROL_PLANE_URL) is required'
-    Show-Usage
+    Show-Usage -ToError
     exit 2
 }
 
@@ -122,18 +161,26 @@ if ($vrooliBinArg) {
         New-Item -ItemType Directory -Force -Path $workDir | Out-Null
         try {
             $installer = Join-Path $workDir 'install.ps1'
-            Write-Log "    Vrooli CLI not found at $releaseBin; installing from the signed release"
-            Invoke-WebRequest -UseBasicParsing -Uri $installUrl -OutFile $installer
             $installLog = Join-Path $workDir 'install.log'
-            $previousVersion = $env:VROOLI_VERSION
-            if (-not $previousVersion) { $env:VROOLI_VERSION = 'edge' }
+            Write-Log "    Vrooli CLI not found at $releaseBin; installing from the signed release"
             try {
-                & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installer -CliOnly *> $installLog
-                $installExit = if ($null -eq $LASTEXITCODE) { 0 } else { [int]$LASTEXITCODE }
+                Invoke-DownloadWithRetry $installUrl $installer
+                $previousVersion = $env:VROOLI_VERSION
+                if (-not $previousVersion) { $env:VROOLI_VERSION = 'edge' }
+                try {
+                    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installer -CliOnly *> $installLog
+                    $installExit = if ($null -eq $LASTEXITCODE) { 0 } else { [int]$LASTEXITCODE }
+                }
+                finally {
+                    if ($null -eq $previousVersion) { Remove-Item Env:VROOLI_VERSION -ErrorAction SilentlyContinue }
+                    else { $env:VROOLI_VERSION = $previousVersion }
+                }
             }
-            finally {
-                if ($null -eq $previousVersion) { Remove-Item Env:VROOLI_VERSION -ErrorAction SilentlyContinue }
-                else { $env:VROOLI_VERSION = $previousVersion }
+            catch {
+                if (Test-Path -LiteralPath $installLog -PathType Leaf) {
+                    Get-Content -LiteralPath $installLog | ForEach-Object { Write-Log ([string]$_) }
+                }
+                Stop-Acquisition 'prebuilt-artifacts' 1 "could not install the signed Vrooli CLI: $($_.Exception.Message) (set VROOLI_INSTALL_SCRIPT_URL or install it manually, then re-run)"
             }
             if (Test-Path -LiteralPath $installLog -PathType Leaf) {
                 Get-Content -LiteralPath $installLog | ForEach-Object { Write-Log ([string]$_) }
@@ -152,6 +199,11 @@ if ($vrooliBinArg) {
     $candidate = $releaseBin
 }
 
-& $candidate node join @BootstrapArgs
-$joinExit = if ($null -eq $LASTEXITCODE) { 0 } else { [int]$LASTEXITCODE }
+try {
+    & $candidate node join @BootstrapArgs
+    $joinExit = if ($null -eq $LASTEXITCODE) { 0 } else { [int]$LASTEXITCODE }
+}
+catch {
+    Stop-Acquisition 'prebuilt-artifacts' 1 "could not start the Vrooli CLI at $candidate`: $($_.Exception.Message)"
+}
 exit $joinExit

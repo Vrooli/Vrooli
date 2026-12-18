@@ -6,10 +6,8 @@ import (
 	"testing"
 )
 
-// This fixture is byte-for-byte aligned with stage-browser-closure.test.mjs.
-// Keeping the digest pinned proves the JS stage and Go transfer/runtime owners
-// use the same path/mode/content framing.
-func TestRuntimeDigestMatchesBASStagingFixture(t *testing.T) {
+// The framing of existing artifact identities stays stable across delivery methods.
+func TestRuntimeDigestStableFraming(t *testing.T) {
 	root := t.TempDir()
 	for _, item := range []struct{ dir, file string }{
 		{"chromium-1169", "chrome-linux/chrome"},
@@ -30,6 +28,6 @@ func TestRuntimeDigestMatchesBASStagingFixture(t *testing.T) {
 	}
 	const want = "209def461e976572bba7f722fc1f5f1c010653d3ef11e9b78677ad2d4c4359f5"
 	if got != want {
-		t.Fatalf("runtime digest = %s, want BAS staging fixture digest %s", got, want)
+		t.Fatalf("runtime digest = %s, want pinned file digest %s", got, want)
 	}
 }

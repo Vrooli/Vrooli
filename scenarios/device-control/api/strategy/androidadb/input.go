@@ -389,8 +389,14 @@ func (a *Adapter) assertPackage(ctx context.Context, event strategy.Actuation) e
 	if err != nil {
 		return err
 	}
-	if state.Status != strategy.StatusAvailable || state.Installed != (event.Value == "present") {
+	if state.Status != strategy.StatusAvailable {
 		return fmt.Errorf("package %q state does not match %s", event.Package, event.Value)
+	}
+	switch {
+	case event.Value == "absent" && state.Installed:
+		return fmt.Errorf("package %q is still installed", event.Package)
+	case event.Value == "present" && !state.Installed:
+		return fmt.Errorf("package %q is not installed", event.Package)
 	}
 	return nil
 }

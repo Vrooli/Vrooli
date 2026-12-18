@@ -24,6 +24,7 @@ import (
 	"vrooli-bridge/agent/internal/platform"
 
 	platformgo "github.com/vrooli/platform-go"
+	"github.com/vrooli/platform-go/nodestate"
 )
 
 // Definition is the platform-neutral description of a background service to
@@ -61,6 +62,9 @@ type Definition struct {
 	// System requests the machine-wide native service namespace. It is used for
 	// the privileged helper, whose User field must be honored by the supervisor.
 	System bool
+	// A machine service running as the paired desktop user needs that
+	// user's home for its private companion socket.
+	Home string
 
 	// RestartSeconds is the auto-restart backoff. 0 uses a sane default.
 	RestartSeconds int
@@ -111,7 +115,12 @@ func (d Definition) ServiceDefinition() (platformgo.ServiceDefinition, error) {
 	if d.System {
 		scope = platformgo.ScopeSystem
 	}
+	var env map[string]string
+	if d.Home != "" {
+		env = map[string]string{"HOME": d.Home, "USER": d.User}
+	}
 	return platformgo.ServiceDefinition{
+		Env:              env,
 		Name:             d.Name,
 		Label:            LaunchdLabel(d.Name),
 		Description:      fallback(d.Description, d.Name),
@@ -134,6 +143,9 @@ func (d Definition) Artifact(target string) (platformgo.RenderedArtifact, error)
 	def, err := d.ServiceDefinition()
 	if err != nil {
 		return platformgo.RenderedArtifact{}, err
+	}
+	if target == "darwin" && d.Name == nodestate.AgentServiceName && strings.HasSuffix(d.ExecPath, "/Vrooli Bridge.app/Contents/MacOS/"+nodestate.AgentServiceName) {
+		def.AssociatedBundleID = nodestate.BridgeAppID
 	}
 	def.Env = d.unitEnvironment(target)
 	return platformgo.RenderDefinition(def, target)

@@ -702,6 +702,22 @@ func TestStart_BootstrapExitCodes(t *testing.T) {
 	}
 }
 
+func TestStart_BootstrapControlPlanePreflightFailureIsReachability(t *testing.T) {
+	markers := []onboard.Marker{
+		{Event: "run-start"},
+		{Event: "step-start", Step: "control-plane"},
+		{Event: "step-fail", Step: "control-plane", Detail: "control plane at http://cp:18767 is unreachable"},
+		{Event: "run-fail", Detail: "control plane at http://cp:18767 is unreachable"},
+	}
+	driver := &mocks.FakeSSHDriver{RunBootstrapMarkers: markers, RunBootstrapExit: 1}
+	svc := newTestService(mocks.NewFakeRepository(), driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true})
+	dec, err := svc.Start(context.Background(), validInput())
+	require.NoError(t, err)
+	op := waitTerminal(t, svc, dec.OpID)
+	require.Equal(t, onboard.StateFailed, op.State)
+	require.Equal(t, onboard.FailureControlPlaneUnreachable, op.FailureReason)
+}
+
 func TestStart_FailedOpPersistsNodeDiagnostics(t *testing.T) {
 	// A bootstrap that fails carries the node-side diagnostic tail (the concrete
 	// cause — e.g. the make setup error) onto the durable op so the operator can

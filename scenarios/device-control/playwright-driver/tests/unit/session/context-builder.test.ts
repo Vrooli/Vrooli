@@ -1,4 +1,4 @@
-import { buildContext } from '../../../src/session/context-builder';
+import { applySafeAreaInsets, buildContext, isMobileViewport, MOBILE_SAFE_AREA_INSETS } from '../../../src/session/context-builder';
 import type { SessionSpec } from '../../../src/types';
 import type { BrowserContextOptions } from 'playwright-core';
 import { createMockBrowser, createTestConfig } from '../../helpers';
@@ -161,10 +161,8 @@ describe('ContextBuilder', () => {
       expect(result.videoDir).toContain('videos-exec-123');
     });
 
-    it('should create context with tracing when enabled and required', async () => {
-      const configWithTracing = createTestConfig({
-        telemetry: { tracing: { enabled: true } },
-      });
+    it('starts tracing when requested for this session', async () => {
+      const configWithTracing = createTestConfig();
       const specWithTracing: SessionSpec = {
         ...sessionSpec,
         required_capabilities: { tracing: true },
@@ -451,10 +449,6 @@ describe('ContextBuilder', () => {
 });
 
 describe('mobile safe-area insets', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { isMobileViewport, applySafeAreaInsets, MOBILE_SAFE_AREA_INSETS } =
-    require('../../../src/session/context-builder');
-
   it('classifies phone-class viewports by their shorter edge', () => {
     expect(isMobileViewport({ width: 390, height: 844 })).toBe(true);
     expect(isMobileViewport({ width: 844, height: 390 })).toBe(true); // landscape phone

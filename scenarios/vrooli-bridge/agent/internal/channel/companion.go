@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/platform-go/desktopowner"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	desktopconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop/desktopv1connect"
@@ -64,7 +65,7 @@ const (
 	companionConfigRel   = "Library/Application Support/Vrooli/desktop.json"
 )
 
-// localCompanionLifecycleAdapter owns the user-scoped macOS lifecycle after a
+// localCompanionLifecycleAdapter owns the user-scoped lifecycle after a
 // signed artifact placement. It never downloads bytes, accepts shell text, or
 // installs a root daemon; Bridge's ArtifactDelivery frame must place the
 // executable first.
@@ -72,6 +73,7 @@ type localCompanionLifecycleAdapter struct {
 	homeDir string
 	runner  bridgeexec.CommandRunner
 	desktop localDeviceControlInteractiveAdapter
+	window  *companionWindow
 }
 
 func (a localCompanionLifecycleAdapter) HandleCompanionCommand(ctx context.Context, command *companionv1.CompanionCommand) (*companionv1.CompanionResponse, error) {
@@ -82,7 +84,7 @@ func (a localCompanionLifecycleAdapter) HandleCompanionCommand(ctx context.Conte
 	if runtime.GOOS == "linux" {
 		return a.handleLinuxCompanion(ctx, command, response), nil
 	}
-	if runtime.GOOS != "darwin" {
+	if runtime.GOOS != "darwin" && a.window == nil {
 		response.State = companionv1.CompanionState_COMPANION_STATE_FAILED
 		response.ReasonCode = "unsupported_platform"
 		response.Recovery = "select_a_supported_desktop_session"
@@ -94,6 +96,9 @@ func (a localCompanionLifecycleAdapter) HandleCompanionCommand(ctx context.Conte
 		return response, nil
 	}
 	paths := newCompanionPaths(home)
+	if a.window != nil {
+		return a.handleCompanionWindow(ctx, command, response, paths.artifact), nil
+	}
 	switch command.GetKind() {
 	case companionv1.CompanionOperationKind_COMPANION_OPERATION_KIND_INSPECT:
 		return a.inspect(ctx, response, paths), nil
@@ -113,8 +118,12 @@ type companionPathSet struct {
 }
 
 func newCompanionPaths(home string) companionPathSet {
+	artifact := filepath.Join(home, companionArtifactRel)
+	if runtime.GOOS == "windows" {
+		artifact += ".exe"
+	}
 	return companionPathSet{
-		home: home, artifact: filepath.Join(home, companionArtifactRel),
+		home: home, artifact: artifact,
 		config: filepath.Join(home, companionConfigRel),
 		plist:  filepath.Join(home, "Library", "LaunchAgents", companionLabel+".plist"),
 	}
@@ -149,6 +158,9 @@ func (a localCompanionLifecycleAdapter) inspect(ctx context.Context, response *c
 		return response
 	}
 	if code, runErr := a.run(ctx, []string{"launchctl", "print", launchDomain() + "/" + companionLabel}); runErr != nil || code != 0 {
+		if a.waitingForLogin(ctx, response) {
+			return response
+		}
 		response.State, response.ReasonCode, response.Recovery = companionv1.CompanionState_COMPANION_STATE_DEGRADED, "launch_agent_not_running", "restart_user_launch_agent"
 		return response
 	}
@@ -178,22 +190,58 @@ func (a localCompanionLifecycleAdapter) install(ctx context.Context, response *c
 	if err := atomicWrite(paths.plist, []byte(plist), 0o600); err != nil {
 		return companionFailure(response, "launch_agent_write_failed", "repair_user_session")
 	}
-	// Bootout is idempotent for the upgrade path; its failure is intentionally
-	// ignored because a first install has no existing service.
-	_, _ = a.run(ctx, []string{"launchctl", "bootout", launchDomain() + "/" + companionLabel})
+	// launchd can accept bootout before it releases the service label.
+	// Synchronize on removal so an upgrade only asks to bootstrap once.
+	target := launchDomain() + "/" + companionLabel
+	if code, err := a.run(ctx, []string{"launchctl", "bootout", target}); err == nil && code == 0 {
+		if !a.waitForRemoval(ctx, target) {
+			return companionFailure(response, "launch_agent_still_stopping", "retry_after_shutdown")
+		}
+	}
 	if code, err := a.run(ctx, []string{"launchctl", "bootstrap", launchDomain(), paths.plist}); err != nil || code != 0 {
+		if a.waitingForLogin(ctx, response) {
+			return response
+		}
 		return companionFailure(response, "launch_agent_bootstrap_failed", "approve_user_session_permissions")
 	}
 	response.UserLaunchAgent = true
 	return a.probe(ctx, response, displayID, "inspect_user_launch_agent", true)
 }
 
+func (a localCompanionLifecycleAdapter) waitForRemoval(ctx context.Context, target string) bool {
+	wait, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	for {
+		code, _ := a.run(wait, []string{"launchctl", "print", target})
+		if code != 0 {
+			return code > 0 && wait.Err() == nil
+		}
+		select {
+		case <-wait.Done():
+			return false
+		case <-time.After(75 * time.Millisecond):
+		}
+	}
+}
+
+// An SSH-connected Mac can be paired without a graphical login. A stored
+// user LaunchAgent then activates on login. Never start it as a daemon.
+func (a localCompanionLifecycleAdapter) waitingForLogin(ctx context.Context, r *companionv1.CompanionResponse) bool {
+	status, _ := a.run(ctx, []string{"launchctl", "print", launchDomain()})
+	if status <= 0 || ctx.Err() != nil {
+		return false
+	}
+	r.State = companionv1.CompanionState_COMPANION_STATE_DEGRADED
+	r.ReasonCode, r.Recovery = "no_aqua_session", "sign_in_to_the_paired_mac_account"
+	return true
+}
+
 func (a localCompanionLifecycleAdapter) revoke(ctx context.Context, response *companionv1.CompanionResponse, paths companionPathSet, remove bool) *companionv1.CompanionResponse {
 	code, runErr := a.run(ctx, []string{"launchctl", "bootout", launchDomain() + "/" + companionLabel})
 	if runErr != nil || code != 0 {
-		// Removal may follow a confirmed earlier revoke. Never unlink the
-		// binary while the user agent is still loaded.
-		if _, err := os.Lstat(paths.plist); !remove || !errors.Is(err, os.ErrNotExist) {
+		// Stop must also cancel a pending LaunchAgent before the next login.
+		// Removing the binary still requires positive evidence of a stop.
+		if _, err := os.Lstat(paths.plist); remove && !errors.Is(err, os.ErrNotExist) {
 			return companionFailure(response, "launch_agent_revoke_failed", "inspect_user_launch_agent")
 		}
 		// A missing service returns a positive launchctl exit status plus
@@ -292,7 +340,10 @@ func (c *Client) handleCompanionCommand(command *companionv1.CompanionCommand) {
 		return
 	}
 	response := &companionv1.CompanionResponse{OperationId: command.GetOperationId(), NodeId: c.cfg.NodeID, Version: command.GetVersion(), State: companionv1.CompanionState_COMPANION_STATE_FAILED, ReasonCode: "companion_unavailable", Recovery: "inspect_companion_health", ObservedAt: timestamppb.Now()}
-	if c.companionAdapter != nil {
+	if c.cfg.PresenceOnly && !c.desktopOwnerOptedIn() && (command.GetKind() == companionv1.CompanionOperationKind_COMPANION_OPERATION_KIND_INSTALL || command.GetKind() == companionv1.CompanionOperationKind_COMPANION_OPERATION_KIND_UPGRADE) {
+		response.ReasonCode = "desktop_opt_in_required"
+		response.Recovery = "enable_desktop_companion_on_the_approved_agent"
+	} else if c.companionAdapter != nil {
 		out, err := c.companionAdapter.HandleCompanionCommand(c.baseCtxOrBackground(), command)
 		if err != nil {
 			response.ReasonCode = boundedDesktopError(err)
@@ -340,6 +391,9 @@ func (a localCompanionLifecycleAdapter) probe(ctx context.Context, response *com
 	for {
 		ready, err := client.GetReadiness(probe, connect.NewRequest(&desktopv1.GetReadinessRequest{Surface: &commonv1.SurfaceRef{}, DisplayId: displayID}))
 		if err == nil {
+			if runtime.GOOS == "darwin" {
+				refineMacReadiness(ready.Msg, desktopowner.CheckMacConsole)
+			}
 			response.ReasonCode, response.Recovery = ready.Msg.GetReasonCode(), ready.Msg.GetRecovery()
 			response.Version = ready.Msg.GetCompanionVersion()
 			if ready.Msg.GetState() == desktopv1.ReadinessState_READINESS_STATE_READY {

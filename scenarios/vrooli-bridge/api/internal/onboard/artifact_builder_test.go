@@ -14,6 +14,14 @@ import (
 )
 
 func writeFakeLocalNodeBundle(outDir, extension, fingerprint string) error {
+	if extension == ".exe" {
+		if err := os.WriteFile(filepath.Join(outDir, "device-control-companion.exe"), []byte("fixture"), 0700); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(outDir, "device-control-companion.exe.fp"), []byte(fingerprint), 0600); err != nil {
+			return err
+		}
+	}
 	for _, binary := range []string{
 		"vrooli" + extension, "vrooli-bridge" + extension, "vrooli-bridge-agent" + extension,
 		"vrooli-watchdog" + extension, "vrooli-autoheal-loop" + extension,
@@ -130,6 +138,8 @@ func TestArtifactBuilderAcceptsWindowsTargetAndUsesExecutableSuffix(t *testing.T
 	require.Equal(t, "amd64", got.Target.Arch)
 	require.False(t, got.VrooliBootstrapOnly)
 	require.Equal(t, "windows-tree", got.Fingerprint)
+	require.Contains(t, got.files(), filepath.Join(got.Directory, "device-control-companion.exe"))
+	require.Contains(t, got.files(), filepath.Join(got.Directory, "device-control-companion.exe.fp"))
 	require.True(t, strings.HasSuffix(got.Vrooli, "vrooli.exe"))
 	require.True(t, strings.HasSuffix(got.BridgeCLI, "vrooli-bridge.exe"))
 	require.True(t, strings.HasSuffix(got.Agent, "vrooli-bridge-agent.exe"))

@@ -131,11 +131,15 @@ function validRecording(value: unknown): value is Recording {
     "events" in value && Array.isArray(value.events) && value.events.length <= 1000 && value.events.every(validAction);
 }
 
-export async function importRecording(file: File) {
+export async function importRecording(source: File | { draft: unknown }) {
   const failure = new Error(i18n.t("workbench:invalidExport"));
-  if (file.size > 2 * 1024 * 1024) throw failure;
   let value: unknown;
-  try { value = JSON.parse(await file.text()); } catch { throw failure; }
+  if ("draft" in source) {
+    value = source.draft;
+  } else {
+    if (source.size > 2 * 1024 * 1024) throw failure;
+    try { value = JSON.parse(await source.text()); } catch { throw failure; }
+  }
   if (!validRecording(value) || !value.id || !value.events.length) throw failure;
   checkTimeline(value.events);
   for (const event of value.events) {

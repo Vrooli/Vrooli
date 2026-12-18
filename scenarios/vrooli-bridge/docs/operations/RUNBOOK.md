@@ -67,14 +67,11 @@ records that remote nodes cannot reach. Tunnel and manual URLs are also probed
 from the candidate; Bridge does not silently select a tunnel to evade a blocked
 firewall.
 
-On macOS 15 and later, Local Network privacy can block a healthy node agent
-with `connect: no route to host` even when `curl` from the same host works.
-Check the agent context first: a non-root LaunchAgent/LaunchDaemon without an
-approved app identity is dropped at the NECP layer. Keep the agent in a
-permitted context (the signed app-bundle approval path, or the read-only-compatible
-root LaunchDaemon compatibility path) instead of widening scopes; confirm the
-node's registry generation is positive before relying on remote compare in Vega.
-
+A Mac can reach Bridge during SSH setup while its background app lacks
+[Local Network access](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy).
+Keep the paired login and [select its connection](#macos-desktop-activation).
+The system daemon can report presence without a graphical login. A desktop
+session still requires an unlocked display in that login.
 
 Use this document to answer:
 
@@ -225,18 +222,72 @@ SSE connection can therefore release its ingress admission during restart.
 ### macOS desktop activation
 
 Use the [Mac qualification checklist](../../../device-control/ops/desktop-companion/README.md#macos-and-minimouse-qualification)
-with the owner of the approved GUI account. Upgrade the Bridge node agent and
-the Device Control companion together. They use an owner-only local socket.
+with the owner of the approved GUI account. The Bridge node agent and the
+Device Control companion upgrade separately and use an owner-only local socket.
 There is no companion TCP port to expose or configure. An agent running in
-presence-only mode needs an explicit user-service setting of
-`VROOLI_BRIDGE_DESKTOP_COMPANION=1` for desktop access. Leave general jobs and
-scenario execution disabled.
+presence-only mode can use this desktop without gaining execution scopes.
 
-The standard Darwin bootstrap builds the native companion on the target Mac
-and verifies its Mach-O format and ScreenCaptureKit and CoreGraphics linkage.
-The minimal setup profile skips this step. The user must still choose when to
-activate the companion. From an approved owner session, inspect the exact
-registered online node first.
+Use `vrooli-bridge onboard connect` with the approved host and login. Choose
+one option during installation or an intended upgrade.
+
+| Option | Connection after setup |
+|---|---|
+| `--desktop-companion` | The Mac connects directly. Allow the named Bridge app on the local network if macOS asks. |
+| `--desktop-link` | Includes the companion. Bridge keeps a verified SSH fallback for this Mac pairing and prefers a live direct channel. |
+
+Both options build the native helper with the Mac SDK, including for a
+minimal install. The fallback needs working SSH and initial pairing. It
+carries signed Bridge messages over one local socket. It grants no new
+scopes, display access or input lease. A different host key, SSH login,
+client key or enrollment requires a new decision.
+
+For an existing paired Mac with the new agent, keep the current enrollment.
+Check the machine ID, active node and generation with `configuration get`.
+If direct connectivity is blocked, enable the fallback for that exact tuple.
+Use `--mode off` to remove it. Disabling the only available transport will
+leave the node offline until it can dial out or you enable the link again.
+
+```bash
+vrooli-bridge configuration get "$MACHINE_ID" --json
+vrooli-bridge machines desktop-link "$MACHINE_ID" --expected-node "$NODE_ID" \
+  --expected-generation "$GENERATION" --mode on --json
+vrooli-bridge nodes get "$NODE_ID" --json
+```
+
+Enabling is asynchronous. Confirm the node is online before updating the
+agent or activating the companion.
+
+### Update a paired Mac agent
+
+Use `machines update-agent` for a locally signed Bridge app with a verified
+desktop link. Repeating onboarding or repair can replace the enrollment.
+Review the current IDs with `configuration get` as shown above. The preview
+checks the controller's enrollment, link, presence and active work without
+building or contacting the Mac.
+
+```bash
+vrooli-bridge --dry-run machines update-agent "$MACHINE_ID" \
+  --expected-node "$NODE_ID" --expected-generation "$GENERATION" --json
+vrooli-bridge machines update-agent "$MACHINE_ID" \
+  --expected-node "$NODE_ID" --expected-generation "$GENERATION" --json
+```
+
+The controller builds only the agent from its configured checkout. An
+update briefly interrupts connectivity. The paired user must already be
+able to restart the exact launchd job, including noninteractive permission
+for a system job. Bridge preserves the plist, login, companion, pairing,
+desktop link and privacy choices. It verifies the new process connected
+and returns the controller and locally signed binary digests. An identical
+build skips the restart.
+
+On a failed reconnect the Mac attempts to restore the prior signed app.
+If the receipt is missing or recovery is unconfirmed, inspect the node,
+the original launchd job and any retained backup under
+`~/Applications/.bridge-update-*` before retrying.
+
+### Activate the desktop companion
+
+Inspect the registered online node first.
 
 ```bash
 vrooli-bridge companion inspect "$NODE_ID"
@@ -263,7 +314,8 @@ vrooli-bridge companion install "$NODE_ID" --display main --version "$VERSION" \
   --artifact-dest "$TARGET_HOME/.vrooli/bin/device-control-companion"
 ```
 
-Verify both framework names in the `otool` output before delivery. A portability
+Verify ScreenCaptureKit, CoreGraphics and CoreVideo in the `otool` output
+before delivery. A portability
 build with cgo disabled cannot capture the Mac display. With artifact delivery,
 the typed operation stays in `artifact_pending` until the authenticated
 placement receipt arrives. A rejected placement cannot start the LaunchAgent.
@@ -272,10 +324,13 @@ The agent accepts only the exact executable path under its own account.
 Inspect the live readiness result before attempting a connection. A valid
 control-plane signature, exact typed method and authenticated local peer are
 required for desktop calls. Web Console uses same-origin Connect JSON. Bridge
-keeps signaling and revocation on their signed channels. The Mac must have an
-unlocked Aqua session, Screen Recording and Accessibility grants, and FFmpeg
-with the libvpx VP8 encoder. Follow the typed recovery guidance. Only the local
-user may grant the system permissions.
+keeps signaling and revocation on their signed channels. The paired account
+needs an active, unlocked Aqua desktop. A loaded LaunchAgent can still report
+`mac_console_inactive` at the login screen or `mac_console_mismatch` when
+another account owns the console. See the [Mac readiness guide](../../../device-control/docs/internal/TESTING.md#macos-and-minimouse)
+before retrying. The local user grants Screen Recording and Accessibility to
+the installed Device Control companion. The Bridge app has a separate network
+role. WebRTC requires FFmpeg with libvpx VP8. HTTPS frames can work without it.
 
 Use `vrooli-bridge companion revoke "$NODE_ID" --reason "$REASON"` with
 confirmation to unload the agent and prevent it from restarting at login.
@@ -292,16 +347,17 @@ Use this command for the normal operator flow:
 vrooli-bridge onboard connect --host mini-01.local --user admin
 ```
 
-For the currently enrolled minimouse, the durable target is Machine
-`451ea636-a80f-4080-82b7-fa65d0e3289a` at `minimouse.local`. The saved local
-SSH password can be selected by its Credential Authority identity; Bridge
-resolves it only if preflight says password recovery is needed, then sends it
-in the one onboarding request body. The value is never printed or stored by
-onboarding:
+For a known Mac, include its machine ID, the paired operating system
+login and the existing Credential Authority reference for recovery.
 
 ```bash
-vrooli-bridge onboard connect --host minimouse.local --machine-id 451ea636-a80f-4080-82b7-fa65d0e3289a --user matthalloran8 --password-credential vrooli/minimouse-login --checkout-dir /Users/matthalloran8/.vrooli/fleet/minimouse
+vrooli-bridge onboard connect --host "$HOST" --machine-id "$MACHINE_ID" \
+  --user "$LOGIN" --password-credential "$LOGIN_REFERENCE" --desktop-link
 ```
+
+Bridge resolves the password only if first touch or recovery needs it.
+Onboarding retains the SSH trust record. Keep credentials in Credential
+Authority and out of arguments, transcripts and terminal history.
 
 After successful first touch, subsequent runs reuse Bridge's per-Machine SSH
 key and do not resolve or prompt for the password.
@@ -398,7 +454,7 @@ scopes still decide which jobs may run, and an empty scope grant remains
 presence-only. The UI path
 is the **OnboardNodeForm** on the fleet dashboard (same durable op, live step
 states, failure-taxonomy rendering), including the same password,
-control-plane-URL, setup-profile, and source-mode inputs.
+control-plane-URL, setup-preset, and source-mode inputs.
 
 **Profile-driven setup.** The node-side `vrooli setup` is the sole
 machine-provisioning authority. Setup runs as the target user. On Linux Bridge
@@ -407,33 +463,37 @@ unprivileged so Homebrew can run, and only a genuinely privileged operation may
 use its explicit policy. Without available privilege, **blocked root-required
 requirements are named loudly** in the `setup` step detail — a warning in the op
 step events / `onboard watch` / UI, not a platform-gate failure. The setup
-profile is operator-chosen and reaches the node's `vrooli node join` flags and
-then `vrooli setup` directly:
+profile is operator-chosen through one preset flag on the Bridge CLI and UI and
+reaches the node's `vrooli node join` flags and then `vrooli setup` directly:
 
-| Flag (CLI + UI advanced options) | Maps to | Values |
+| Flag (CLI + UI) | Maps to | Values |
 |------|---------|--------|
-| `--setup-environment` | `vrooli setup --environment` | `development` \| `production` \| `minimal` |
-| `--setup-resources`   | `vrooli setup --resources`   | `enabled` \| `none` \| `<comma-list>` |
-| `--setup-scenarios`   | `vrooli setup --scenarios`   | `none` \| `all` \| `<comma-list>` |
-| `--include-optional`  | `vrooli setup --include-optional` | (flag) also apply optional safeguards |
+| `--preset` | `vrooli setup --profile` | `presence` \| `minimal` \| `development` \| `production` (plus registered policy presets) |
 
 **Default:** the Bridge UI preselects the `presence` preset, which maps to the
-low-resource `minimal` setup profile; callers that leave selector values empty
-fall through to `vrooli setup`'s own defaults. Presets are validated and
-resolved through the shared `packages/setup-contract` registry, then passed as
-argv to `vrooli setup` without shell interpolation. The setup sentinel is keyed on the profile **and** exact source
+low-resource `minimal` setup profile; callers that leave the preset empty fall
+through to `vrooli setup`'s own defaults. Presets are validated and resolved
+through the shared `packages/setup-contract` registry, then passed as argv to
+`vrooli setup` without shell interpolation. The setup sentinel is keyed on the profile **and** exact source
 identity (working-tree digest, release source digest, pinned commit, or prebuilt
 fingerprint), so a new release/commit or profile change re-runs setup while an
 identical re-run no-ops. Re-running the machine command preserves pairing and
 converges the service onto the new binaries.
 
+Preview the resolved work with `vrooli node plan` (`--json` for the
+schema-versioned machine-readable form): it reports platform, setup profile and
+posture, source and pairing modes, native service manager, ordered steps with
+static skip reasons, prerequisites, expected artifacts, and warnings without
+running commands or writing state.
+
 Local checks use `vrooli node status` (`--json` for machine output,
 `--check` for a non-zero exit when unhealthy). It combines the agent's fresh
 online record with pairing files, saved non-secret join intent
-(`join-config.json`), install-ledger service evidence, native service state,
-setup sentinels, and canonical runtime/safeguard artifacts, and prints exact next
-commands. After the first join, bare `vrooli node join` reuses saved intent to
-converge/repair; `--ignore-config` discards it for a fresh join.
+(`join-config.json`), the last non-secret `bootstrap-report.json` join outcome
+(including failed step/detail), install-ledger service evidence, native service
+state, setup sentinels, and canonical runtime/safeguard artifacts, and prints
+exact next commands. After the first join, bare `vrooli node join` reuses saved
+intent to converge/repair; `--ignore-config` discards it for a fresh join.
 
 When a machine re-runs `bridge-node.sh` / `bridge-node.ps1` (or
 `vrooli node join` after a release update), the engine:
@@ -483,9 +543,11 @@ After setup, running scenarios whose build is stale are restarted
 (`restart-stale` step), and earlier onboarding artifact directories are pruned
 (`prune-artifacts`).
 
-### Updating a node: two paths
+### Updating a node
 
-A node can be updated either way, and can use both:
+For an existing linked Mac that only needs a new Bridge agent, use
+[Update a paired Mac agent](#update-a-paired-mac-agent). It preserves the
+current enrollment. A full checkout update has two separate options.
 
 - **Ship the working tree** — re-run `vrooli-bridge onboard connect --host <host>
   --user <user> --source working-tree` to push your current uncommitted work.
@@ -511,12 +573,12 @@ owner; a working-tree checkout gets a shallow git base from `--repo-url`.
 `nodes list` shows `update=provision` once both are in place. Pass
 `--no-provision-helper` to skip the helper.
 
-If an op FAILS, it records a machine-branchable reason
-(`ssh_setup_failed`, `pairing_failed`, `bootstrap_failed`,
-`working_tree_sync_failed`, `verify_online_failed`, …). Every step is idempotent, so a FAILED op is
-always safe to re-run — `onboard start` again converges. `onboard cancel
-<op-id>` cancels a non-terminal op (the remote host may be partially set
-up; a re-run converges).
+Failed onboarding records a reason such as `ssh_setup_failed`,
+`pairing_failed`, `bootstrap_failed` or `verify_online_failed`.
+`onboard cancel <op-id>` stops a pending operation and may leave a partial
+install. Check the current node and generation before trying again. Pairing
+can succeed before the final connectivity check fails. In that case,
+restore connectivity for the active enrollment first.
 
 ### Mac mini onboarding
 
@@ -737,27 +799,18 @@ there, not here.
 
 ## Remote desktop operations
 
-All routine desktop operations go through Bridge; operators must not SSH to
-minimouse or another node to start a companion, copy a password, or repair a
-session. Use the Web Console desktop pane or the typed Bridge readiness and
-session commands once implemented. The readiness result must distinguish:
+Use **Device Control → Connect → Desktop display → Choose a computer**
+or the **Desktop** tab for a linked computer in Web Console. Opening a card
+checks readiness. Select viewing or controlling separately. **Stop sharing**
+stops the companion for all viewers.
 
-```text
-ready
-permission_required
-no_active_gui_session
-display_unavailable
-transport_failed
-revoked
-```
-
-For `permission_required`, direct the owner to approve Screen Recording and
-Accessibility locally once, then re-run the Bridge-managed probe. For
-`no_active_gui_session`, enable the approved macOS login/session policy through
-the control-plane onboarding path; do not treat `display_attached` as proof
-that an Aqua session exists. For transport failures, inspect Bridge/node-agent
-presence, ICE mode, and the companion health receipt before considering a
-node re-onboard.
+| Observation | Next step |
+|---|---|
+| Mac reports `no_aqua_session` | Sign in to the paired account and unlock the main display. Check readiness again. |
+| Screen recording or input access required | Review the named app in macOS Privacy & Security. Recheck after granting the requested permission. |
+| Windows user session missing | Use the approved interactive, unelevated account. |
+| Wayland asks for a screen | Select the display and remember the choice where the compositor permits it. |
+| No response | Check node presence, then the typed companion probe and the [platform guide](../../../device-control/ops/desktop-companion/README.md). |
 
 | Task | Frequency | Command / Procedure |
 |---|---|---|

@@ -16,11 +16,12 @@ export type BrowserBackend = 'managed' | 'installed' | 'browserbase';
 
 /** API-resolved browser permission subset enforced again inside the driver. */
 export interface BrowserPermissionProfile {
-  /** Persisted Agent Manager profile identity copied by the BAS session owner. */
+  /** Persisted Agent Manager profile identity copied by the browser session owner. */
   profile_id?: string;
   profile_mode?: 'fresh' | 'isolated' | 'reuse' | 'user_attached' | 'remote';
   effect: 'observe' | 'act' | 'unrestricted';
   approval: 'none' | 'safety_pass' | 'every_action';
+  require_approval_for?: 'control'[];
   url_allow?: string[];
   url_deny?: string[];
   control?: boolean;

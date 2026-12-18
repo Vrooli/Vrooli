@@ -5,9 +5,11 @@ export type PermissionDecision = { allowed: true } | { allowed: false; reason: s
 
 const safetyPassReceiptKinds = new Set([
   'purchase', 'submit', 'delete', 'credential_use', 'extension_install', 'download',
-  'input', 'keyboard', 'shortcut', 'service_worker_unregister', 'recording_start', 'recording_stop',
+  'input', 'type', 'keypress', 'keyboard', 'shortcut', 'service_worker_unregister', 'recording_start', 'recording_stop',
   'replay_preview', 'close_page', 'reset', 'audio_playback_restart', 'audio_playback_stop',
 ]);
+
+const readOperations = new Set(['assert', 'extract', 'screenshot', 'wait', 'observe', 'done', 'history_read']);
 
 /** Second-layer check for the API-admitted profile. The API remains responsible
  * for consent receipts, dynamic revocation, credentials and approval authority. */
@@ -36,21 +38,16 @@ export function authorizeUnreceiptedOperation(
   sessionStartedAt?: number,
   actionsUsed = 0,
 ): PermissionDecision {
-  if (profile) {
-    const normalizedKind = kind.toLowerCase();
-    const mutation = !['assert', 'extract', 'screenshot', 'wait', 'observe', 'done', 'history_read'].includes(normalizedKind);
-    if (mutation && profile.approval === 'every_action') {
-      return deny('driver route cannot verify the required every-action approval receipt');
+  kind = kind.toLowerCase();
+  if (profile && !readOperations.has(kind)) {
+    if (profile.require_approval_for?.includes('control') || profile.approval === 'every_action') {
+      return deny('control requires an approval receipt from the session owner');
     }
-    if (mutation && profile.approval === 'safety_pass' && requiresSafetyPassReceipt(normalizedKind)) {
+    if (profile.approval === 'safety_pass' && safetyPassReceiptKinds.has(kind)) {
       return deny('driver route cannot verify the required safety-pass approval receipt');
     }
   }
   return authorizeOperation(profile, kind, currentURL, targetURL, now, sessionStartedAt, actionsUsed);
-}
-
-function requiresSafetyPassReceipt(kind: string): boolean {
-  return safetyPassReceiptKinds.has(kind);
 }
 
 export function authorizeOperation(
@@ -64,7 +61,7 @@ export function authorizeOperation(
 ): PermissionDecision {
   if (!profile) return { allowed: true };
   kind = kind.toLowerCase();
-  const mutation = !['assert', 'extract', 'screenshot', 'wait', 'observe', 'done', 'history_read'].includes(kind);
+  const mutation = !readOperations.has(kind);
   if (profile.effect === 'observe' && mutation) return deny('observe profile cannot perform mutations');
   if (mutation && !profile.control) return deny('browser control is disabled');
   if (['assert', 'extract', 'screenshot', 'observe'].includes(kind) && !profile.view) return deny('browser viewing is disabled');
@@ -93,7 +90,7 @@ function matches(pattern: string, candidate: URL): boolean {
   const scheme = match?.[1];
   const hostValue = match?.[2];
   if (!scheme || !hostValue || `${scheme.toLowerCase()}:` !== candidate.protocol) return false;
-  // Match BAS sessionpermission.matches. Only a bare * spans ports.
+  // Match sessionpermission.matches. Only a bare * spans ports.
   const port = /:(\d+)$/.exec(hostValue)?.[1];
   const hostPattern = hostValue.replace(/:\d+$/, '').toLowerCase();
   const defaultPort = candidate.protocol === 'https:' ? '443' : '80';

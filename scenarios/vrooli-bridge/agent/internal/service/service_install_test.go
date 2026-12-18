@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -248,7 +249,7 @@ func TestLaunchdInstall_WritesPlistAndBootstraps(t *testing.T) {
 		"launchctl bootout gui/501/com.vrooli.bridge.vrooli-bridge-agent",
 		"launchctl bootstrap gui/501 " + plistPath,
 		"launchctl enable gui/501/com.vrooli.bridge.vrooli-bridge-agent",
-		"launchctl kickstart -k gui/501/com.vrooli.bridge.vrooli-bridge-agent",
+		"launchctl kickstart gui/501/com.vrooli.bridge.vrooli-bridge-agent",
 	}, runner.argvStrings())
 }
 
@@ -302,7 +303,7 @@ func TestLaunchdInstall_HeadlessUsesSystemDaemon(t *testing.T) {
 	require.Equal(t, "sudo -n launchctl bootout user/501/com.vrooli.bridge.vrooli-bridge-agent", calls[3])
 	require.Equal(t, "sudo -n launchctl bootstrap system /Library/LaunchDaemons/com.vrooli.bridge.vrooli-bridge-agent.plist", calls[4])
 	require.Equal(t, "sudo -n launchctl enable system/com.vrooli.bridge.vrooli-bridge-agent", calls[5])
-	require.Equal(t, "sudo -n launchctl kickstart -k system/com.vrooli.bridge.vrooli-bridge-agent", calls[6])
+	require.Equal(t, "sudo -n launchctl kickstart system/com.vrooli.bridge.vrooli-bridge-agent", calls[6])
 	_, statErr := os.Stat(stale)
 	require.True(t, os.IsNotExist(statErr), "a stale same-label LaunchAgent file is removed")
 }
@@ -483,39 +484,7 @@ func TestSystemdInstall_PropagatesToolFailure(t *testing.T) {
 	require.Error(t, err)
 }
 
-var errFake = errFakeErr("boom")
-
-type errFakeErr string
-
-func (e errFakeErr) Error() string { return string(e) }
-
-type scriptedResponse struct {
-	out string
-	err error
-}
-
-type scriptedRunner struct {
-	calls     [][]string
-	responses []scriptedResponse
-}
-
-func (r *scriptedRunner) run(_ context.Context, argv ...string) (string, error) {
-	r.calls = append(r.calls, append([]string(nil), argv...))
-	if len(r.responses) == 0 {
-		return "", nil
-	}
-	response := r.responses[0]
-	r.responses = r.responses[1:]
-	return response.out, response.err
-}
-
-func (r *scriptedRunner) argvStrings() []string {
-	out := make([]string, len(r.calls))
-	for i, call := range r.calls {
-		out[i] = strings.Join(call, " ")
-	}
-	return out
-}
+var errFake = errors.New("boom")
 
 // failOnRunner fails the first call whose joined argv contains a substring, so a
 // test can force a specific step to fail while others succeed.
@@ -530,4 +499,34 @@ func (r *failOnRunner) run(_ context.Context, argv ...string) (string, error) {
 		return "", errFake
 	}
 	return "", nil
+}
+
+func TestLaunchdGUIReenrollmentPreservesMachineDaemon(t *testing.T) {
+	runner := &fakeRunner{}
+	dir := t.TempDir()
+	m := launchdManager{agentDir: func() (string, error) { return dir, nil }, uid: func() int { return 501 }, domain: func() string { return "gui/501" }, installedDaemon: func(Definition) bool { return true }, runner: runner}
+	d := installDef()
+	rendered, err := m.Render(d)
+	require.NoError(t, err)
+	require.Contains(t, rendered, "<key>UserName</key>")
+	require.Contains(t, rendered, "<string>vrooli-agent</string>")
+	res, err := m.Install(t.Context(), d)
+	require.NoError(t, err)
+	require.Equal(t, launchdSystemPath(d), res.UnitPath)
+	require.Contains(t, runner.argvStrings(), "sudo -n launchctl bootout gui/501/"+LaunchdLabel(d.Name))
+	status, err := m.Status(t.Context(), d)
+	require.NoError(t, err)
+	require.Equal(t, res.UnitPath, status.UnitPath)
+}
+
+func TestPairedMacServiceNamesOnlyItsOwnBundle(t *testing.T) {
+	d := Definition{Name: "vrooli-bridge-agent", ExecPath: "/Users/owner/Applications/Vrooli Bridge.app/Contents/MacOS/vrooli-bridge-agent"}
+	plist, err := LaunchdPlist(d)
+	require.NoError(t, err)
+	require.Contains(t, plist, "<key>AssociatedBundleIdentifiers</key>")
+	require.Contains(t, plist, "<string>com.vrooli.bridge.agent</string>")
+	d.ExecPath = "/usr/local/libexec/vrooli-bridge/vrooli-bridge-agent"
+	plist, err = LaunchdPlist(d)
+	require.NoError(t, err)
+	require.NotContains(t, plist, "AssociatedBundleIdentifiers")
 }

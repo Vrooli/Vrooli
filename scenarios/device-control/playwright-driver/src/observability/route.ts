@@ -13,7 +13,6 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import type { SessionManager } from '../session';
 import type { SessionCleanup } from '../session/cleanup';
 import type { Config } from '../config';
-import { getObservabilityConfigSummary } from '../config';
 import { sendJson } from '../middleware';
 import { logger, scopedLog, LogContext, metrics } from '../utils';
 import { createObservabilityCollector, getObservabilityCache } from './index';
@@ -178,7 +177,7 @@ export function handleObservability(
       port: config.metrics.port,
     }),
     getRecordingStats: () => aggregateRecordingStats(sessionManager),
-    getConfigSummary: () => getObservabilityConfigSummary(),
+    getConfigSummary: () => config.diagnostics,
   };
 
   const collector = createObservabilityCollector(collectorDeps);

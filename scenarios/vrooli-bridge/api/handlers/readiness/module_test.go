@@ -21,6 +21,19 @@ type readyPinger struct{ err error }
 
 func (p readyPinger) PingContext(context.Context) error { return p.err }
 
+func newReadinessStore(t *testing.T, endpoint internalreadiness.Endpoint) *internalreadiness.Store {
+	t.Helper()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := db.Exec(internalreadiness.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	return internalreadiness.NewStore(db, endpoint)
+}
+
 type stubOnboard struct {
 	onboard.Service
 	ops    []onboard.Op
@@ -39,15 +52,7 @@ func (s *stubBroker) Call(_ context.Context, request hostbroker.Request) (hostbr
 }
 
 func TestConfigureEndpointPersistsAndRejectsUnsafeURL(t *testing.T) {
-	db, err := sql.Open("sqlite", ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if _, err := db.Exec(internalreadiness.Schema()); err != nil {
-		t.Fatal(err)
-	}
-	store := internalreadiness.NewStore(db, internalreadiness.Endpoint{URL: "http://192.168.1.173:18767", Mode: "lan", Source: "derived"})
+	store := newReadinessStore(t, internalreadiness.Endpoint{URL: "http://192.168.1.173:18767", Mode: "lan", Source: "derived"})
 	router := mux.NewRouter()
 	Module(readyPinger{}, stubOnboard{}, store, true, Dependencies{}).Mount(router)
 	request := httptest.NewRequest(http.MethodPut, "/api/v1/readiness/endpoint", strings.NewReader(`{"endpoint":"https://bridge.example.test","reachability_mode":"manual"}`))
@@ -97,15 +102,7 @@ func (s stubOnboard) GetOp(context.Context, string) (onboard.Op, []onboard.StepE
 }
 
 func TestReadinessIsOwnerGatedAndReportsDurableAdmission(t *testing.T) {
-	db, err := sql.Open("sqlite", ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if _, err := db.Exec(internalreadiness.Schema()); err != nil {
-		t.Fatal(err)
-	}
-	store := internalreadiness.NewStore(db, internalreadiness.Endpoint{URL: "http://192.168.1.173:18767", Mode: "lan", Source: "configured"})
+	store := newReadinessStore(t, internalreadiness.Endpoint{URL: "http://192.168.1.173:18767", Mode: "lan", Source: "configured"})
 	broker := &stubBroker{result: hostbroker.Result{Version: "v1", Status: "verified", Evidence: hostbroker.Evidence{Available: true, Active: true}}}
 	mod := Module(readyPinger{}, stubOnboard{ops: []onboard.Op{{ID: "op", Host: "mini", ControlPlaneURL: "http://192.168.1.173:18767", ReachabilityMode: "lan", State: onboard.StateFailed, FailureReason: onboard.FailureControlPlaneUnreachable}}, events: []onboard.StepEvent{{StepID: onboard.StepAdmission, Detail: "endpoint http://192.168.1.173:18767; candidate source 192.168.1.176; curl-exit-28"}}}, store, true, Dependencies{Broker: broker})
 	router := mux.NewRouter()
@@ -130,15 +127,7 @@ func TestReadinessIsOwnerGatedAndReportsDurableAdmission(t *testing.T) {
 }
 
 func TestReadinessDoesNotMislabelNonFirewallOnboardingFailureAsCandidateBlocked(t *testing.T) {
-	db, err := sql.Open("sqlite", ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if _, err := db.Exec(internalreadiness.Schema()); err != nil {
-		t.Fatal(err)
-	}
-	store := internalreadiness.NewStore(db, internalreadiness.Endpoint{URL: "http://192.168.1.173:18767", Mode: "lan", Source: "configured"})
+	store := newReadinessStore(t, internalreadiness.Endpoint{URL: "http://192.168.1.173:18767", Mode: "lan", Source: "configured"})
 	router := mux.NewRouter()
 	Module(readyPinger{}, stubOnboard{ops: []onboard.Op{{ID: "op", Host: "mini", ControlPlaneURL: "http://192.168.1.173:18767", State: onboard.StateFailed, FailureReason: onboard.FailureEndpointNameUnresolvable}}}, store, true, Dependencies{}).Mount(router)
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/readiness", nil).WithContext(auth.WithIdentity(context.Background(), auth.Identity{OwnerID: "owner"}))
@@ -163,17 +152,9 @@ func (s stubPendingJoinSource) PendingJoinCandidate(context.Context) (PendingJoi
 }
 
 func TestFirewallAdmissionAcceptsExplicitOwnerConfirmedCandidateWithoutOnboardingRecord(t *testing.T) {
-	db, err := sql.Open("sqlite", ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if _, err := db.Exec(internalreadiness.Schema()); err != nil {
-		t.Fatal(err)
-	}
 	broker := &stubBroker{result: hostbroker.Result{Version: "v1", Status: "changed", Changed: true}}
 	router := mux.NewRouter()
-	Module(readyPinger{}, stubOnboard{}, internalreadiness.NewStore(db, internalreadiness.Endpoint{}), true, Dependencies{Broker: broker}).Mount(router)
+	Module(readyPinger{}, stubOnboard{}, newReadinessStore(t, internalreadiness.Endpoint{}), true, Dependencies{Broker: broker}).Mount(router)
 	post := func(body string) *httptest.ResponseRecorder {
 		request := httptest.NewRequest(http.MethodPost, "/api/v1/readiness/firewall", strings.NewReader(body)).
 			WithContext(auth.WithIdentity(context.Background(), auth.Identity{OwnerID: "owner"}))
@@ -204,18 +185,10 @@ func TestFirewallAdmissionAcceptsExplicitOwnerConfirmedCandidateWithoutOnboardin
 }
 
 func TestFirewallAdmissionFallsBackToPendingJoinCandidate(t *testing.T) {
-	db, err := sql.Open("sqlite", ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if _, err := db.Exec(internalreadiness.Schema()); err != nil {
-		t.Fatal(err)
-	}
 	broker := &stubBroker{result: hostbroker.Result{Version: "v1", Status: "verified", Evidence: hostbroker.Evidence{Available: true, Active: true, RuleFound: true}}}
 	pending := stubPendingJoinSource{candidate: PendingJoinCandidate{Name: "win-laptop", Endpoint: "192.168.1.177", State: "pending"}, ok: true}
 	router := mux.NewRouter()
-	Module(readyPinger{}, stubOnboard{}, internalreadiness.NewStore(db, internalreadiness.Endpoint{URL: "http://192.168.1.173:18767", Mode: "lan", Source: "configured"}), true, Dependencies{Broker: broker, PendingJoins: pending}).Mount(router)
+	Module(readyPinger{}, stubOnboard{}, newReadinessStore(t, internalreadiness.Endpoint{URL: "http://192.168.1.173:18767", Mode: "lan", Source: "configured"}), true, Dependencies{Broker: broker, PendingJoins: pending}).Mount(router)
 	ready := httptest.NewRequest(http.MethodGet, "/api/v1/readiness", nil).WithContext(auth.WithIdentity(context.Background(), auth.Identity{OwnerID: "owner"}))
 	readyResponse := httptest.NewRecorder()
 	router.ServeHTTP(readyResponse, ready)
@@ -236,18 +209,10 @@ func TestFirewallAdmissionFallsBackToPendingJoinCandidate(t *testing.T) {
 }
 
 func TestFirewallMutationRequiresOwnerAndConfirmation(t *testing.T) {
-	db, err := sql.Open("sqlite", ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if _, err := db.Exec(internalreadiness.Schema()); err != nil {
-		t.Fatal(err)
-	}
 	broker := &stubBroker{result: hostbroker.Result{Version: "v1", Status: "changed", Changed: true}}
 	onboardStub := stubOnboard{ops: []onboard.Op{{ID: "op", Host: "192.168.1.176", ControlPlaneURL: "http://192.168.1.173:18767", State: onboard.StateFailed, FailureReason: onboard.FailureControlPlaneUnreachable}}, events: []onboard.StepEvent{{StepID: onboard.StepAdmission, Detail: "candidate source 192.168.1.176"}}}
 	router := mux.NewRouter()
-	Module(readyPinger{}, onboardStub, internalreadiness.NewStore(db, internalreadiness.Endpoint{}), true, Dependencies{Broker: broker}).Mount(router)
+	Module(readyPinger{}, onboardStub, newReadinessStore(t, internalreadiness.Endpoint{}), true, Dependencies{Broker: broker}).Mount(router)
 	noConfirm := httptest.NewRequest(http.MethodPost, "/api/v1/readiness/firewall", strings.NewReader(`{"action":"allow","candidate_ip":"192.168.1.176"}`)).WithContext(auth.WithIdentity(context.Background(), auth.Identity{OwnerID: "owner"}))
 	blocked := httptest.NewRecorder()
 	router.ServeHTTP(blocked, noConfirm)

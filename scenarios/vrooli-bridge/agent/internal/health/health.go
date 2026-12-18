@@ -24,6 +24,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrooli/platform-go/hostruntime"
 	"github.com/vrooli/vrooli/packages/capabilityprobe"
 )
 
@@ -251,12 +252,33 @@ func (s *SystemSampler) refresh() {
 	if s.provisioning != nil {
 		capabilities = append(capabilities, ProvisioningObservation(s.provisioning.socket, s.provisioning.checkoutDir, now))
 	}
+	// Substrate observations let device-control place device work on this node
+	// (see device-control docs/concepts/PLACEMENT.md). They ride the same
+	// capability inventory the registry already projects onto a node.
+	capabilities = append(capabilities, SubstrateObservations(now)...)
 	s.mu.Lock()
 	s.capabilities = append([]capabilityprobe.Observation(nil), capabilities...)
 	s.capabilitiesAt = now
 	s.toolchainPresent = binExists("vrooli")
 	s.containerRuntimeUp = binExists("docker") || binExists("podman")
 	s.mu.Unlock()
+}
+
+// SubstrateObservations publishes the same host facts that local placement uses.
+func SubstrateObservations(now time.Time) []capabilityprobe.Observation {
+	detected := hostruntime.Detect()
+	observations := make([]capabilityprobe.Observation, len(detected))
+	for i, candidate := range detected {
+		state := capabilityprobe.Missing
+		if candidate.Available {
+			state = capabilityprobe.Ready
+		}
+		observations[i] = capabilityprobe.Observation{
+			Capability: hostruntime.Capability, ID: candidate.ID, Label: candidate.Name,
+			State: state, ProbedAt: now.UTC(),
+		}
+	}
+	return observations
 }
 
 // Sample probes the host once. It never errors — a probe that fails degrades to

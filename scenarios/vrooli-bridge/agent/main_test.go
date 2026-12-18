@@ -13,6 +13,22 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestAgentServiceLogEnabledOnlyForWindowsAgentModes(t *testing.T) {
+	base := config.Config{StateDir: t.TempDir()}
+	require.True(t, agentServiceLogEnabled("windows", base))
+	require.False(t, agentServiceLogEnabled("linux", base))
+	require.False(t, agentServiceLogEnabled("darwin", base))
+	require.False(t, agentServiceLogEnabled("windows", config.Config{}))
+	for _, disabled := range []config.Config{
+		{StateDir: base.StateDir, ProvisionHelper: true},
+		{StateDir: base.StateDir, PrintPublicKey: true},
+		{StateDir: base.StateDir, PrintServiceUnit: true},
+		{StateDir: base.StateDir, CleanupStdin: true},
+	} {
+		require.False(t, agentServiceLogEnabled("windows", disabled), "unexpected log for %+v", disabled)
+	}
+}
+
 func TestTransientControlPlaneErrorClassification(t *testing.T) {
 	require.True(t, transientControlPlaneError(connect.NewError(connect.CodeUnavailable, errors.New("connection refused"))))
 	require.True(t, transientControlPlaneError(connect.NewError(connect.CodeDeadlineExceeded, errors.New("timeout"))))
@@ -117,4 +133,16 @@ func TestServiceDefinition_ProvisionerCarriesWindowsClientPrincipal(t *testing.T
 	require.Contains(t, def.Args, "--provision-client-user")
 	require.Contains(t, def.Args, `MYHOST\vrooli-agent`)
 	require.NotContains(t, def.Args, "--provision-client-uid")
+}
+
+func TestDesktopOptInSurvivesServiceInstallWithoutJobAccess(t *testing.T) {
+	cfg := config.Config{NodeID: "fixture", ControlPlaneURL: "https://cp.example", StateDir: t.TempDir(), PresenceOnly: true}
+	service, err := serviceDefinition(cfg)
+	require.NoError(t, err)
+	require.NotContains(t, service.Args, "--desktop-companion")
+	cfg.DesktopCompanion = true
+	service, err = serviceDefinition(cfg)
+	require.NoError(t, err)
+	require.Contains(t, service.Args, "--desktop-companion")
+	require.Contains(t, service.Args, "--presence-only=true")
 }

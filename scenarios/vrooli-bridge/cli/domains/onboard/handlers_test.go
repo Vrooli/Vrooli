@@ -176,10 +176,9 @@ func startSchema() cliapp.ArgSchema {
 		{Name: "reachability-mode"},
 		{Name: "verify-timeout"},
 		{Name: "preset"},
-		{Name: "setup-resources"},
-		{Name: "setup-scenarios"},
 		{Name: "provision-service-user"},
-		{Name: "include-optional", Bool: true},
+		{Name: "desktop-companion", Bool: true},
+		{Name: "desktop-link", Bool: true},
 		{Name: "skip-setup", Bool: true},
 		{Name: "skip-prereqs", Bool: true},
 		{Name: "provision-sudo", Bool: true},
@@ -290,9 +289,11 @@ func TestConnect_DoesNotResolveCredentialWhenPreflightTrustsKey(t *testing.T) {
 		t.Fatal("trusted key must not resolve a password credential")
 		return "", nil
 	}
-	ctx, _ := cliapptest.NewCapturedRunContext(core, startSchema(), cliapptest.TestRunContextOptions{Flags: map[string]string{"host": "minimouse.local", "password-credential": "vrooli/minimouse-login"}})
+	ctx, _ := cliapptest.NewCapturedRunContext(core, startSchema(), cliapptest.TestRunContextOptions{Flags: map[string]string{"host": "minimouse.local", "password-credential": "vrooli/minimouse-login", "desktop-link": "true"}})
 
 	require.NoError(t, h.preflightConnect(ctx))
+	require.True(t, svc.startReq.GetDesktopCompanion())
+	require.True(t, svc.startReq.GetDesktopLink())
 	require.Empty(t, svc.startReq.GetSshPassword())
 }
 
@@ -577,11 +578,8 @@ func TestStart_SetupProfileFlagsReachRequest(t *testing.T) {
 		Flags: map[string]string{
 			"host":                   "h",
 			"preset":                 "production",
-			"setup-resources":        "enabled",
-			"setup-scenarios":        "none",
 			"provision-service-user": "root",
 		},
-		BoolFlags: map[string]bool{"include-optional": true},
 	})
 	require.NoError(t, h.start(ctx))
 

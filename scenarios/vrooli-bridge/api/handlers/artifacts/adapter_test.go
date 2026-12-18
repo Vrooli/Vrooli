@@ -214,3 +214,17 @@ func TestOpenArtifactSourceRejectsUnresolvedContentReference(t *testing.T) {
 	_, _, err := openArtifactSource(context.Background(), "blob://builds/installer.bin", "installer.bin", nil)
 	require.EqualError(t, err, `artifact source scheme "blob" is unsupported; use a local path, file://, or HTTP(S)`)
 }
+func TestCompanionDestinationUsesReceiverPlatform(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/Users/fixture/.vrooli/bin/device-control-companion":             true,
+		`C:\Users\Fixture\.VROOLI\bin\Device-Control-Companion.EXE`:       true,
+		"d:/Users/Fixture/.vrooli/bin/device-control-companion.exe":       true,
+		"d:/Users/Fixture/.vrooli/bin/device-control-companion.exe.bat":   false,
+		"/Users/fixture/.vrooli/bin/device-control-companion.exe":         false,
+		`\\server\Users\Fixture\.vrooli\bin\device-control-companion.exe`: false,
+	} {
+		if companionDestination(path) != want {
+			t.Error(path)
+		}
+	}
+}

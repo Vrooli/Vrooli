@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 
+	nodestate "github.com/vrooli/platform-go/nodestate"
 	channelv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/channel"
 	cleanupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/cleanup"
 	"github.com/vrooli/vrooli/packages/proto/privilegedops"
@@ -218,7 +219,7 @@ func (h *Helper) breakGlassCredentialPath() (string, error) {
 		if home == "" {
 			return "", errors.New("resolve break-glass home")
 		}
-		dir = filepath.Join(home, ".vrooli", "identity", "break-glass")
+		dir = nodestate.BreakGlassDir(home)
 	}
 	return filepath.Join(dir, "credential"), nil
 }
@@ -335,7 +336,7 @@ func (h *Helper) runCLI(ctx context.Context, args []string, input []byte) ([]byt
 		// managed path as the resolved runner home instead of inheriting an
 		// ambient override from a service manager or an older installation. This
 		// keeps reset, status, provision, issue, and apply on one exact path.
-		env = append(env, "VROOLI_BREAK_GLASS_DIR="+filepath.Join(home, ".vrooli", "identity", "break-glass"))
+		env = append(env, "VROOLI_BREAK_GLASS_DIR="+nodestate.BreakGlassDir(home))
 	}
 	if len(input) > 0 {
 		if runner, ok := h.step.(cleanupEnvironmentInputRunner); ok && len(env) > 0 {
@@ -406,5 +407,5 @@ func (h *Helper) returnIdentityToClient() {
 	if err != nil || owner == nil {
 		return
 	}
-	_ = chownTree(filepath.Join(home, ".vrooli", "identity"), owner)
+	_ = chownTree(nodestate.IdentityDir(home), owner)
 }

@@ -52,6 +52,7 @@ import (
 	"vrooli-bridge/agent/internal/credentialgrant"
 	"vrooli-bridge/agent/internal/credentialpush"
 	"vrooli-bridge/agent/internal/discovery"
+	"vrooli-bridge/agent/internal/logging"
 	"vrooli-bridge/agent/internal/nodecred"
 	"vrooli-bridge/agent/internal/pairingclient"
 	"vrooli-bridge/agent/internal/platform"
@@ -72,13 +73,27 @@ func run(args []string) error {
 	return runWithContext(ctx, args)
 }
 
-func runWithContext(ctx context.Context, args []string) error {
+func runWithContext(ctx context.Context, args []string) (returnErr error) {
 	logger := log.New(os.Stderr, "", log.LstdFlags)
+	cleanupLog := func() {}
+	agentLogActive := false
+	defer func() {
+		if returnErr != nil && agentLogActive {
+			logger.Printf("vrooli-bridge-agent: %v", returnErr)
+		}
+		cleanupLog()
+	}()
 
-	// `service install|status|uninstall` is the OS-service management surface the
-	// bootstrap installer drives (OT-P0-007). It is layered over the same config
-	// resolution + service.Definition as --print-service-unit, so the installed
-	// unit's argv matches exactly what --print-service-unit renders.
+	if runtime.GOOS == "darwin" && len(args) == 1 && args[0] == "desktop-link" {
+		return desktopLink(ctx)
+	}
+	if runtime.GOOS == "darwin" && len(args) == 1 && args[0] == "update-paired-agent" {
+		return service.UpdatePairedAgent(ctx, os.Stdin, os.Stdout)
+	}
+	if runtime.GOOS == "darwin" && len(args) == 3 && args[0] == "check-connection" {
+		return checkLocalNetwork(ctx, args[1], args[2])
+	}
+	// The OS service installer and --print-service-unit resolve one definition.
 	if len(args) > 0 && args[0] == "service" {
 		return runService(args[1:])
 	}
@@ -94,6 +109,15 @@ func runWithContext(ctx context.Context, args []string) error {
 	}
 	if cfg.CleanupStdin {
 		return runCleanupStdin(cfg)
+	}
+	// Task Scheduler does not capture stdout/stderr. On Windows the agent owns a
+	// bounded log file in the shared state directory so failures remain
+	// inspectable; Unix supervisors continue to capture stdout/stderr themselves.
+	if cleanup, logErr := configureAgentLogging(cfg, logger); logErr != nil {
+		logger.Printf("warning: could not open agent log: %v", logErr)
+	} else {
+		cleanupLog = cleanup
+		agentLogActive = true
 	}
 
 	logger.Printf("vrooli-bridge-agent %s (%s service manager, state dir %s)",
@@ -150,13 +174,18 @@ func runWithContext(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("load credential grants: %w", err)
 	}
+
+	// Bootstrap checks the complete identity before replacing a live service.
 	if cfg.PrintPublicKey {
-		// Bootstrap helper: print the key the installer feeds to `pair redeem`.
 		fmt.Println(cred.PublicKeyBase64())
 		return nil
 	}
-
 	statusWriter := nodestate.NewWriter(cfg.StateDir, cfg.NodeID, cfg.ControlPlaneURL)
+	if runtime.GOOS == "darwin" && cfg.DesktopCompanion {
+		if err := statusWriter.CaptureExecutable(); err != nil {
+			logger.Print("unable to confirm the running desktop agent build")
+		}
+	}
 	if cfg.ControlPlaneURL != "" {
 		if cfg.NodeID == "" {
 			_ = statusWriter.Set(nodestate.StatePairing, "")
@@ -222,16 +251,25 @@ func runWithContext(ctx context.Context, args []string) error {
 			return fmt.Errorf("load pinned control-plane key: %w", err)
 		}
 	}
+	controlHTTP := channel.NewHTTPClient()
+	if runtime.GOOS == "darwin" && cfg.Paired() && cfg.DesktopCompanion && os.Geteuid() != 0 {
+		link := &desktopTransport{}
+		if err := link.listen(ctx, cfg.StateDir, cfg.NodeID, cpVerifier, logger); err != nil {
+			logger.Printf("desktop link unavailable: %v", err)
+		} else {
+			controlHTTP.Transport = link
+		}
+	}
 	if cfg.Paired() {
-		if err := retryControlPlane(ctx, logger, "register node encryption key", func() error {
-			return registerEncryptionKey(ctx, cfg, cred, encryption)
+		if err := prepareChannel(ctx, statusWriter, logger, "encryption", func(attempt context.Context) error {
+			return registerEncryptionKey(attempt, cfg, cred, encryption, controlHTTP)
 		}); err != nil {
 			return err
 		}
 	}
 
 	storeUnlock := &storeunlock.Holder{}
-	client := channel.NewClient(cfg, channel.WithLogger(logger), channel.WithCredential(cred), channel.WithEncryptionCredential(encryption), channel.WithCredentialGrants(grants), channel.WithCredentialSink(cliCredentialSink{binary: cfg.VrooliBin, workDir: cfg.WorkDir}), channel.WithCPVerifier(cpVerifier), channel.WithShutdown(stop), channel.WithStoreUnlock(storeUnlock),
+	client := channel.NewClient(cfg, channel.WithControlHTTPClient(controlHTTP), channel.WithLogger(logger), channel.WithCredential(cred), channel.WithEncryptionCredential(encryption), channel.WithCredentialGrants(grants), channel.WithCredentialSink(cliCredentialSink{binary: cfg.VrooliBin, workDir: cfg.WorkDir}), channel.WithCPVerifier(cpVerifier), channel.WithShutdown(stop), channel.WithStoreUnlock(storeUnlock),
 		channel.WithConnectionStatus(func(connected bool, detail string) {
 			if connected {
 				_ = statusWriter.Connected()
@@ -240,9 +278,7 @@ func runWithContext(ctx context.Context, args []string) error {
 			}
 		}))
 	startStoreUnlockServer(ctx, logger, storeUnlock)
-	if err := retryControlPlane(ctx, logger, "sync credential grants", func() error {
-		return client.SyncCredentialGrants(ctx)
-	}); err != nil {
+	if err := prepareChannel(ctx, statusWriter, logger, "grants", client.SyncCredentialGrants); err != nil {
 		return err
 	}
 	hs := client.Handshake()
@@ -262,6 +298,40 @@ func runWithContext(ctx context.Context, args []string) error {
 
 	logger.Printf("channel closed (shutdown signal received)")
 	return nil
+}
+
+// configureAgentLogging gives Windows service runs an agent-owned bounded log
+// because Task Scheduler does not redirect stdout/stderr. Helper commands that
+// print machine output or the privileged helper itself must not create files
+// in the paired user's state directory.
+func configureAgentLogging(cfg config.Config, logger *log.Logger) (func(), error) {
+	if !agentServiceLogEnabled(runtime.GOOS, cfg) {
+		return func() {}, nil
+	}
+	path := nodestate.StdoutLogPath(cfg.StateDir)
+	writer, err := logging.OpenBounded(path, logging.DefaultMaxBytes)
+	if err != nil {
+		return func() {}, err
+	}
+	// Write the durable log first; on a headless Windows service os.Stderr can
+	// be an invalid handle and must never prevent the file write.
+	combined := io.MultiWriter(writer, os.Stderr)
+	previous := log.Writer()
+	log.SetOutput(combined)
+	if logger != nil {
+		logger.SetOutput(combined)
+	}
+	return func() {
+		log.SetOutput(previous)
+		_ = writer.Close()
+	}, nil
+}
+
+func agentServiceLogEnabled(goos string, cfg config.Config) bool {
+	if goos != "windows" || cfg.ProvisionHelper || cfg.PrintPublicKey || cfg.PrintServiceUnit || cfg.CleanupStdin {
+		return false
+	}
+	return strings.TrimSpace(cfg.StateDir) != ""
 }
 
 func joinPairing(ctx context.Context, cfg config.Config, cred *nodecred.Credential, logger *log.Logger, onRequest func(pairingclient.Result)) (pairingclient.Result, error) {
@@ -298,10 +368,16 @@ func runPairRequest(ctx context.Context, cfg config.Config, cred *nodecred.Crede
 	if strings.TrimSpace(cfg.ControlPlaneURL) == "" {
 		return errors.New("--pair-request requires --control-plane-url")
 	}
+	// Publish pairing state before waiting so local `vrooli node status` sees the
+	// pending request instead of an unknown node.
+	statusWriter := nodestate.NewWriter(cfg.StateDir, "", cfg.ControlPlaneURL)
+	_ = statusWriter.Set(nodestate.StatePairing, "waiting for owner approval")
 	joined, err := joinPairing(ctx, cfg, cred, logger, func(result pairingclient.Result) {
 		writePairRequestPrompt(stdout, result)
+		_ = statusWriter.Set(nodestate.StatePairing, "pairing request "+result.RequestID+" waiting for owner approval")
 	})
 	if err != nil {
+		_ = statusWriter.Disconnected("pairing request failed")
 		if errors.Is(err, pairingclient.ErrRejected) {
 			return fmt.Errorf("pairing rejected: %w", err)
 		}
@@ -310,6 +386,8 @@ func runPairRequest(ctx context.Context, cfg config.Config, cred *nodecred.Crede
 	if err := persistNodeIdentity(cfg.StateDir, joined.NodeID, joined.ControlPlaneKey); err != nil {
 		return err
 	}
+	statusWriter.SetIdentity(joined.NodeID)
+	_ = statusWriter.Set(nodestate.StateStarting, "pairing approved; starting agent")
 	_, _ = fmt.Fprintf(stdout, "Paired as node %s; control-plane key pinned at %s\n", joined.NodeID, cfg.ControlPlaneKeyPath)
 	return nil
 }
@@ -373,6 +451,38 @@ const (
 	controlPlaneRetryInitial = time.Second
 	controlPlaneRetryMaximum = 30 * time.Second
 )
+
+// Before the signed channel opens, surface only the named startup phase and
+// error category. A hung register or grant RPC must not strand the service.
+func prepareChannel(ctx context.Context, status *nodestate.Writer, logger *log.Logger, phase string, fn func(context.Context) error) error {
+	report := func(code string) {
+		_ = status.Set(nodestate.StateStarting, "channel/"+phase+"/"+code)
+	}
+	report("pending")
+	return retryControlPlane(ctx, logger, phase, func() error {
+		attempt, cancel := context.WithTimeout(ctx, 12*time.Second)
+		defer cancel()
+		err := fn(attempt)
+		if err != nil && ctx.Err() == nil {
+			code := connect.CodeOf(err).String()
+			switch {
+			case errors.Is(attempt.Err(), context.DeadlineExceeded):
+				code = "timeout"
+				err = connect.NewError(connect.CodeUnavailable, errors.New("control plane did not reply"))
+			case errors.Is(err, os.ErrPermission):
+				code = "local-permission"
+			case errors.Is(err, syscall.ECONNREFUSED):
+				code = "connection-refused"
+			case errors.Is(err, syscall.EHOSTUNREACH):
+				code = "host-unreachable"
+			case errors.Is(err, syscall.ENETUNREACH):
+				code = "network-unreachable"
+			}
+			report(code)
+		}
+		return err
+	})
+}
 
 // retryControlPlane keeps the installed agent resident while the control
 // plane is restarting or temporarily unreachable. Both encryption-key
@@ -532,11 +642,11 @@ func (s cliCredentialSink) Delete(logicalID, field string) error {
 
 var _ credentialpush.Sink = cliCredentialSink{}
 
-func registerEncryptionKey(ctx context.Context, cfg config.Config, cred *nodecred.Credential, encryption *nodecred.EncryptionCredential) error {
+func registerEncryptionKey(ctx context.Context, cfg config.Config, cred *nodecred.Credential, encryption *nodecred.EncryptionCredential, controlHTTP *http.Client) error {
 	if encryption == nil || cred == nil || cfg.ControlPlaneURL == "" || cfg.NodeID == "" {
 		return fmt.Errorf("register encryption key: paired agent identity is incomplete")
 	}
-	client := pairing_v1connect.NewPairingServiceClient(&http.Client{}, strings.TrimRight(cfg.ControlPlaneURL, "/"))
+	client := pairing_v1connect.NewPairingServiceClient(controlHTTP, strings.TrimRight(cfg.ControlPlaneURL, "/"))
 	req := connect.NewRequest(&pairingv1.RegisterEncryptionKeyRequest{NodeId: cfg.NodeID, EncryptionPublicKey: encryption.PublicKeyBase64()})
 	for k, v := range cred.Headers(cfg.NodeID, time.Now().UTC()) {
 		req.Header().Set(k, v)
@@ -641,6 +751,15 @@ func serviceDefinition(cfg config.Config) (service.Definition, error) {
 	// granted execution node back into presence-only when rendering its service.
 	if !cfg.ProvisionHelper {
 		args = append(args, "--presence-only="+strconv.FormatBool(cfg.PresenceOnly))
+		if cfg.DesktopCompanion {
+			args = append(args, "--desktop-companion")
+		}
+	}
+	stdout, stderr := nodestate.StdoutLogPath(cfg.StateDir), nodestate.StderrLogPath(cfg.StateDir)
+	if cfg.ProvisionHelper {
+		// A privileged daemon must never create output files in the paired
+		// user's state directory or compete for the agent's log files.
+		stdout, stderr = "", ""
 	}
 	return service.Definition{
 		Name:              name,
@@ -649,8 +768,8 @@ func serviceDefinition(cfg config.Config) (service.Definition, error) {
 		Args:              args,
 		WorkingDir:        cfg.WorkDir,
 		User:              cfg.ServiceUser,
-		StandardOutPath:   nodestate.StdoutLogPath(cfg.StateDir),
-		StandardErrorPath: nodestate.StderrLogPath(cfg.StateDir),
+		StandardOutPath:   stdout,
+		StandardErrorPath: stderr,
 		System:            cfg.SystemService,
 	}, nil
 }
@@ -762,4 +881,36 @@ func printJSON(v any) error {
 	}
 	fmt.Println(string(b))
 	return nil
+}
+
+// checkLocalNetwork lets the installed app request access in its own name.
+// Only the paired desktop's health endpoint is contacted, without credentials.
+// This process never writes status, joins, serves or handles agent commands.
+func checkLocalNetwork(ctx context.Context, stateDir, nodeID string) error {
+	s, err := nodestate.Read(stateDir)
+	if err != nil || nodeID == "" || s.NodeID != nodeID || s.ControlPlaneURL == "" {
+		return errors.New("cannot check connection without a matching local pairing")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	client := http.Client{Timeout: 4 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	defer client.CloseIdleConnections()
+	for {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(s.ControlPlaneURL, "/")+"/health", nil)
+		if err != nil || req.URL.User != nil {
+			return errors.New("invalid control plane URL")
+		}
+		resp, err := client.Do(req)
+		if err == nil {
+			return resp.Body.Close()
+		}
+		if !errors.Is(err, syscall.EHOSTUNREACH) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(3 * time.Second):
+		}
+	}
 }

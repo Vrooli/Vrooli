@@ -17,7 +17,7 @@ Start with the [owner of the behavior](../concepts/DOMAINS.md). Put a test at th
 
 ## Capabilities and proof
 
-The [strategy contract](../../api/strategy/contract.go) requires stable identity and a declaration. Listing may call `DescribeInventory` when an adapter offers a passive path. `Describe` can check prerequisites. [Conformance](../../api/strategy/conformance.go) compares declarations with the implemented execution interfaces. [Selection](../../api/internal/control/inventory.go) further limits steps to the serving host.
+The [strategy contract](../../api/strategy/contract.go) requires stable identity and a declaration. Listing may call `DescribeInventory` when an adapter offers a passive path. `Describe` can check prerequisites. [Conformance](../../api/strategy/conformance.go) compares declarations with the implemented execution interfaces. [Selection](../../api/internal/control/inventory.go) further limits steps to the serving host. [Placement](../concepts/PLACEMENT.md) decides which machine can host the adapter at all: a declared substrate requirement resolved against a local and fleet inventory.
 
 For example, an Android TV transport can declare navigation. Even with a suitable method present, a particular television may be offline. Verify an approved reversible action on that exact target and observe its effect independently. Keep command acceptance, transport availability and observed outcome separate in the report.
 

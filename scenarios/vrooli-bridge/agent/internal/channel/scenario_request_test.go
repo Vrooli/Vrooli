@@ -4,8 +4,11 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -26,6 +29,14 @@ func (c scenarioResponseCollector) ReportScenarioResponse(_ context.Context, req
 	return connect.NewResponse(&presencev1.ReportScenarioResponseResponse{Accepted: true}), nil
 }
 
+// A controller on Desktop Link owns one connection. Any request made
+// through its client would go back to the controller, even for 127.0.0.1.
+type controllerOnly struct{}
+
+func (controllerOnly) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, fmt.Errorf("local read leaked onto the control channel")
+}
+
 func TestRunScenarioRequestUsesBoundedNodeLocalHTTP(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/demo.Service/Get" || r.Header.Get("Content-Type") != "application/proto" {
@@ -42,7 +53,7 @@ func TestRunScenarioRequestUsesBoundedNodeLocalHTTP(t *testing.T) {
 	port := 0
 	_, _ = fmt.Sscanf(server.URL, "http://127.0.0.1:%d", &port)
 	collector := scenarioResponseCollector{response: make(chan *sharedv1.ScenarioResponse, 1)}
-	client := NewClient(config.Config{NodeID: "node-1"}, WithHTTPClient(server.Client()), WithScenarioPortResolver(func(context.Context, string) (int, error) { return port, nil }), WithScenarioResponseReporter(collector))
+	client := NewClient(config.Config{NodeID: "node-1"}, WithControlHTTPClient(&http.Client{Transport: controllerOnly{}}), WithScenarioPortResolver(func(context.Context, string) (int, error) { return port, nil }), WithScenarioResponseReporter(collector))
 	client.baseCtx = context.Background()
 	client.runScenarioRequest(&channelv1.ScenarioRequest{CorrelationId: "corr-1", Scenario: "demo", Service: "demo.Service", Method: "Get", Request: []byte("request"), MaxResponseBytes: 32})
 
@@ -67,7 +78,7 @@ func TestRunScenarioRequestUsesDeclaredHTTPMethod(t *testing.T) {
 	port := 0
 	_, _ = fmt.Sscanf(server.URL, "http://127.0.0.1:%d", &port)
 	collector := scenarioResponseCollector{response: make(chan *sharedv1.ScenarioResponse, 1)}
-	client := NewClient(config.Config{NodeID: "node-1"}, WithHTTPClient(server.Client()), WithScenarioPortResolver(func(context.Context, string) (int, error) { return port, nil }), WithScenarioResponseReporter(collector))
+	client := NewClient(config.Config{NodeID: "node-1"}, WithScenarioPortResolver(func(context.Context, string) (int, error) { return port, nil }), WithScenarioResponseReporter(collector))
 	client.baseCtx = context.Background()
 	client.runScenarioRequest(&channelv1.ScenarioRequest{CorrelationId: "corr-get", Scenario: "demo", Service: "api", Method: "v2/readiness", HttpMethod: http.MethodGet, MaxResponseBytes: 32})
 	select {
@@ -94,7 +105,6 @@ func TestRunScenarioRequestRoutesDesktopServiceToManagedCompanion(t *testing.T) 
 	ordinaryResolverCalls := 0
 	collector := scenarioResponseCollector{response: make(chan *sharedv1.ScenarioResponse, 1)}
 	client := NewClient(config.Config{NodeID: "node-1"},
-		WithHTTPClient(server.Client()),
 		WithScenarioPortResolver(func(context.Context, string) (int, error) {
 			ordinaryResolverCalls++
 			return 1, fmt.Errorf("ordinary scenario resolver must not handle desktop companion")
@@ -137,5 +147,42 @@ func TestDesktopScenarioRequestCannotSubstituteAnOwnerProcedure(t *testing.T) {
 		if response := <-collector.response; response.GetError() == "" {
 			t.Fatalf("path %q admitted", path)
 		}
+	}
+}
+
+func TestRunScenarioRequestDoesNotFollowRedirects(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/demo.Service/Get" {
+			t.Error("followed a redirect from a node-local API")
+		}
+		http.Redirect(w, r, "/other", http.StatusTemporaryRedirect)
+	}))
+	defer server.Close()
+	port := server.Listener.Addr().(*net.TCPAddr).Port
+	collector := scenarioResponseCollector{response: make(chan *sharedv1.ScenarioResponse, 1)}
+	client := NewClient(config.Config{NodeID: "node-1"},
+		WithScenarioPortResolver(func(context.Context, string) (int, error) { return port, nil }),
+		WithScenarioResponseReporter(collector))
+	client.runScenarioRequest(&channelv1.ScenarioRequest{CorrelationId: "bound", Scenario: "demo", Service: "demo.Service", Method: "Get"})
+	if response := <-collector.response; response.GetError() != "scenario API returned HTTP 307" {
+		t.Fatalf("response = %#v", response)
+	}
+}
+
+func TestArtifactDownloadStaysOffControlChannel(t *testing.T) {
+	hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/transfer/items/fixture/content" {
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+		_, _ = w.Write([]byte("fixture bytes"))
+	}))
+	defer hub.Close()
+	client := NewClient(config.Config{DeviceSyncURL: hub.URL, DeviceSyncToken: "fixture"},
+		WithControlHTTPClient(&http.Client{Transport: controllerOnly{}}))
+	client.rpc = nil // no receipt destination in this transfer fixture
+	path := filepath.Join(t.TempDir(), "item")
+	client.runArtifactDelivery(&channelv1.ArtifactDelivery{ItemId: "fixture", DestinationPath: path})
+	if got, err := os.ReadFile(path); err != nil || string(got) != "fixture bytes" {
+		t.Fatalf("direct download = %q, %v", got, err)
 	}
 }

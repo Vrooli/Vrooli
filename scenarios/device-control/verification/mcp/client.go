@@ -32,15 +32,20 @@ var (
 )
 
 func (a *adapter) request(ctx context.Context, method, path string, body []byte, credential, media string, limit int64) ([]byte, error) {
+	raw, _, err := a.exchange(ctx, method, path, body, credential, media, limit, "")
+	return raw, err
+}
+
+func (a *adapter) exchange(ctx context.Context, method, path string, body []byte, credential, media string, limit int64, payment string) ([]byte, http.Header, error) {
 	if a.client == nil || a.base == "" {
-		return nil, errNoService
+		return nil, nil, errNoService
 	}
 	if a.readOnly && method != http.MethodGet {
-		return nil, errors.New("remote service supports retrieval only")
+		return nil, nil, errors.New("remote service supports retrieval only")
 	}
 	req, err := http.NewRequestWithContext(ctx, method, a.base+path, bytes.NewReader(body))
 	if err != nil {
-		return nil, errors.New("invalid service path")
+		return nil, nil, errors.New("invalid service path")
 	}
 	req.Header.Set("Accept", media)
 	if len(body) > 0 {
@@ -49,29 +54,42 @@ func (a *adapter) request(ctx context.Context, method, path string, body []byte,
 	if credential != "" {
 		req.Header.Set("Authorization", "Bearer "+credential)
 	}
+	if payment != "" {
+		if a.purchase == nil || a.readOnly || method != http.MethodPost || path != orderPath || a.base != a.purchase.Origin {
+			return nil, nil, invalidPayment
+		}
+		req.Header.Set("Payment-Signature", payment)
+	}
 	res, err := a.client.Do(req)
 	if err != nil {
-		return nil, errors.New("verification service unavailable, retry the same request key")
+		return nil, nil, errors.New("verification service unavailable, retry the same request key")
 	}
 	defer res.Body.Close()
 	if res.StatusCode == http.StatusNotFound {
-		return nil, errNotFound
+		return nil, nil, errNotFound
+	}
+	if res.StatusCode == http.StatusPaymentRequired && a.purchase != nil && path == orderPath && method == http.MethodPost && payment == "" {
+		headers := res.Header.Values("Payment-Required")
+		if len(headers) != 1 || len(res.Header.Values("Payment-Response")) != 0 {
+			return nil, nil, invalidPayment
+		}
+		return nil, nil, paymentRequired(headers[0])
 	}
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("verification service returned HTTP %d", res.StatusCode)
+		return nil, nil, fmt.Errorf("verification service returned HTTP %d", res.StatusCode)
 	}
 	kind, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
 	if kind != media {
-		return nil, errors.New("unexpected verification response type")
+		return nil, nil, errors.New("unexpected verification response type")
 	}
 	raw, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
 	if err != nil || int64(len(raw)) > limit || len(raw) == 0 {
-		return nil, errors.New("invalid verification response size")
+		return nil, nil, errors.New("invalid verification response size")
 	}
 	if media != "application/json" && res.Header.Get("X-Content-SHA256") != contract.Digest(raw) {
-		return nil, errors.New("verification response failed digest check")
+		return nil, nil, errors.New("verification response failed digest check")
 	}
-	return raw, nil
+	return raw, res.Header, nil
 }
 
 func (a *adapter) read(ctx context.Context, id, view string) (object, error) {

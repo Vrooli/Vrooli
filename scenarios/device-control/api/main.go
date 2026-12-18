@@ -51,10 +51,10 @@ import (
 	healthH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/health"
 	lifecycleH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/lifecycle"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopcompanion"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopwebrtc"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/devicehistory"
-	nativemacos "github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/macos"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/operator"
 	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
@@ -149,10 +149,14 @@ func main() {
 	if hostNodeID == "" {
 		hostNodeID, _ = os.Hostname()
 	}
-	controlService, err := control.NewWithDBAndAttached(strategyregistry.DefaultWithEnvironment(processEnv), db, control.NewBridgeAttachedReader(http.DefaultClient, nil, bridgeCredentials), fileRoots)
+	controlService, err := control.NewWithDBAndAttachedAndFleet(strategyregistry.DefaultWithEnvironment(processEnv), db, control.NewBridgeAttachedReader(http.DefaultClient, nil, bridgeCredentials), control.NewBridgeNodeReader(http.DefaultClient, nil, bridgeCredentials), fileRoots)
 	if err != nil {
 		log.Fatalf("device-control state initialization failed: %v", err)
 	}
+	controlService.LogPlacementSummary()
+	controlService.SetFleetDispatch(control.NewBridgeFleetDispatch(http.DefaultClient, nil, bridgeCredentials))
+	controlService.SetBridgeDeviceLeases(control.NewBridgeDeviceLeases(http.DefaultClient, nil, bridgeCredentials))
+	controlService.SetBridgeArtifacts(control.NewBridgeArtifacts(http.DefaultClient, nil, bridgeCredentials))
 	maxVolumePercent, err := control.ParseMaxVolumePercent(environment.Value(processEnv, "DEVICE_CONTROL_MAX_VOLUME_PERCENT"))
 	if err != nil {
 		log.Fatalf("volume safety configuration failed: %v", err)
@@ -218,8 +222,8 @@ func main() {
 
 	desktopProvider := desktopwebrtc.Provider(desktopwebrtc.UnavailableProvider{})
 	if runtime.GOOS == "darwin" {
-		if backend, backendErr := nativemacos.NewHostBackend(""); backendErr == nil {
-			desktopProvider = nativemacos.Provider{Backend: backend}
+		if backend, backendErr := desktopcompanion.NewHostBackend(""); backendErr == nil {
+			desktopProvider = desktopcompanion.HostProvider{Backend: backend}
 		} else {
 			log.Printf("desktop companion unavailable: %v", backendErr)
 		}
@@ -336,7 +340,7 @@ func main() {
 		workspace,
 		deviceworkspaceH.AgentModule(controlService, agentAuthority),
 		operator.Private(desktop),
-		surfaces.Module(nativeTargets, browsers.Targets, db, agentAuthority.DeviceTargetGrantActive),
+		surfaces.Module(nativeTargets, browsers.Targets, browsers.Chrome, db, agentAuthority.DeviceTargetGrantActive, authentication),
 		workbench.Module(db, nativeTargets, browsers.StudioPrograms, authentication),
 		verification.Module(db),
 		operator.Native(flowsH.Module(internalflows.NewResolverWithAnchors(gateway, controlService.Anchors()))),

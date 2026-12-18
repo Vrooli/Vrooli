@@ -107,7 +107,7 @@ func (r *ConsumerSessionResolver) resolve(ctx context.Context, lpbsBaseURL strin
 	if base == "" {
 		return ConsumerAccess{}, fmt.Errorf("%w: LPBS base URL is empty", ErrSubscriptionUnavailable)
 	}
-	if err := validateSubscriptionAuthority(base); err != nil {
+	if err := ValidateSubscriptionAuthority(base); err != nil {
 		return ConsumerAccess{}, fmt.Errorf("%w: %v", ErrSubscriptionUnavailable, err)
 	}
 
@@ -166,7 +166,10 @@ func (r *ConsumerSessionResolver) resolve(ctx context.Context, lpbsBaseURL strin
 	if client == nil {
 		client = &http.Client{Timeout: credentialHTTPTimeout} //nolint:mnd // bounded credential transport timeout
 	}
-	response, err := client.Do(request)
+	// A 307/308 redirect would replay the refresh token at another origin.
+	transport := *client
+	transport.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	response, err := transport.Do(request)
 	if err != nil {
 		return ConsumerAccess{}, fmt.Errorf("%w: refresh request: %v", ErrSubscriptionUnavailable, err)
 	}

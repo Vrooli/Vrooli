@@ -19,7 +19,7 @@ import {
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 
-import { type Surface, detailPath, useSurfaces, temporaryAndroid } from "../api/surfaces";
+import { type Surface, detailPath, useSurfaces, useComputers, temporaryAndroid } from "../api/surfaces";
 import { usePreview } from "../app/previews";
 import { usePreferences, updatePreferences } from "../app/preferences";
 import { selectors } from "../consts/selectors";
@@ -31,16 +31,14 @@ import { availability, kinds, nameOf, surfaceInfo, typeOf, type Kind } from "./i
 import { Cover } from "./Cover";
 import { Ambient, PlayableHero } from "./tour/Hero";
 import { Connect, type ConnectionKind } from "./Connect";
+import { ComputerCard, ComputerViewer, computerInfo, computerName } from "./DesktopSetup";
+import { CapacityOffers } from "./Capacity";
 import { DeviceDetails } from "./DeviceDetails";
 import "./devices.css";
 
 type ConnectAction = (kind?: ConnectionKind) => void;
 
-function Welcome({ connect, browser, live }: {
-  connect: ConnectAction;
-  browser: boolean;
-  live: boolean;
-}) {
+function Welcome({ connect, browser, live }: { connect: ConnectAction; browser: boolean; live: boolean }) {
   const { t } = useTranslation();
   const { welcome } = strings;
   const description = !browser ? welcome.subtitle : live ? strings.inventory.startLive : welcome.tryHere;
@@ -149,7 +147,9 @@ function Entry({
           {surface.pending_agent ? (
             <small>{t(strings.guest.requested)}</small>
           ) : temporaryAndroid(surface) ? (
-            <small><GuestExpiry surface={surface} /></small>
+            <small>
+              <GuestExpiry surface={surface} />
+            </small>
           ) : (
             info && <small>{info}</small>
           )}
@@ -170,6 +170,13 @@ export function Devices({ live = false }: { live?: boolean }) {
   const { t } = useTranslation();
   const { inventory, common } = strings;
   const { data, error, isLoading, isFetching, refetch } = useSurfaces();
+  const roster = useComputers();
+  const computers = roster.data?.computers ?? [];
+  const stale = !!(roster.isError || roster.data?.unavailable);
+  const refresh = () => {
+    void refetch();
+    void roster.refetch();
+  };
   // A settled inventory includes the empty workspace and its actions.
   // Declare it only after the document paints and React commits the controls.
   const ready = !live && !!data && !error && !data.discovery_pending;
@@ -202,7 +209,9 @@ export function Devices({ live = false }: { live?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const search = params.get("q") ?? "";
   const [searchOpen, setSearchOpen] = useState(!!search);
-  const filter = params.get("kind") ?? "all";
+  const kind = params.get("kind") as Kind;
+  const filter = Object.prototype.hasOwnProperty.call(kinds, kind) ? kind : "all";
+  const chrome = params.get("connect") === "chrome";
   const surfaces = data?.surfaces ?? [];
   // Pick alternatives before filtering so a search never changes the cover
   // on a result. Per-ID hues remain stable across refreshes and sorting.
@@ -219,6 +228,17 @@ export function Devices({ live = false }: { live?: boolean }) {
   }, [data?.surfaces]);
   const selected = surfaces.find((s) => s.id === selection);
   const term = search.trim().toLocaleLowerCase();
+  const online = stale ? [] : computers.filter((computer) => computer.online);
+  const visibleComputers = (live ? online : computers).filter(
+    (computer) =>
+      (filter === "all" || filter === "desktop") &&
+      (!term ||
+        [computerName(computer), computerInfo(computer), t(strings.kind.desktop)]
+          .join(" ")
+          .toLocaleLowerCase()
+          .includes(term)),
+  );
+  const computer = computers.find((machine) => machine.id === params.get("computer"));
   const connected = surfaces.filter((s) => s.availability === "ready");
   const show = (live ? connected : surfaces).filter(
     (s) =>
@@ -229,6 +249,9 @@ export function Devices({ live = false }: { live?: boolean }) {
           .toLocaleLowerCase()
           .includes(term)),
   );
+  const visibleReady =
+    show.filter((surface) => surface.availability === "ready").length +
+    visibleComputers.filter((computer) => !stale && computer.online).length;
   if (live) show.sort((a, b) => Number(a.driver === "idle") - Number(b.driver === "idle"));
   const update = (key: string, value?: string) => {
     if (value) params.set(key, value);
@@ -236,8 +259,17 @@ export function Devices({ live = false }: { live?: boolean }) {
     setParams(params, { replace: true, preventScrollReset: true });
   };
   const connect: ConnectAction = (kind) => setConnection(kind ?? "choose");
-  const welcome = data && !error && !data.discovery_pending && surfaces.length === 0;
-  const allOffline = live && !connected.length && filter === "all" && !term;
+  const welcome =
+    data &&
+    !error &&
+    !data.discovery_pending &&
+    !roster.isLoading &&
+    !surfaces.length &&
+    !computers.length &&
+    filter === "all" &&
+    !term;
+  const hasResults = !!(visibleComputers.length || show.length);
+  const allOffline = live && !connected.length && !online.length && filter === "all" && !term;
   const showList = compact || live;
   const types: Array<Kind | "all"> = ["all", "browser", "device", "desktop", "tv", "emulator"];
   if (surfaces.some((item) => typeOf(item) === "speaker")) types.push("speaker");
@@ -252,19 +284,7 @@ export function Devices({ live = false }: { live?: boolean }) {
           <div className="row headline inventory-head">
             <div className="grow">
               <h1>{t(live ? inventory.live : inventory.title)}</h1>
-              <p>
-                {live ? (
-                  t(inventory.select)
-                ) : (
-                  <>
-                    {data && t(inventory.connected, { count: connected.length })}
-                    <span className={data ? "inventory-host" : undefined}>
-                      {data && " · "}
-                      {t(common.host)}
-                    </span>
-                  </>
-                )}
-              </p>
+              <p>{live ? t(inventory.select) : data && t(inventory.connected, { count: visibleReady })}</p>
             </div>
             <Link
               className="button compute-link"
@@ -314,10 +334,10 @@ export function Devices({ live = false }: { live?: boolean }) {
                 className="ghost icon"
                 aria-label={t(inventory.refreshSaved)}
                 title={t(inventory.refreshSaved)}
-                disabled={isFetching}
-                onClick={() => void refetch()}
+                disabled={isFetching || roster.isFetching}
+                onClick={refresh}
               >
-                <RefreshCw size={17} aria-hidden className={isFetching ? "spin" : ""} />
+                <RefreshCw size={17} aria-hidden className={isFetching || roster.isFetching ? "spin" : ""} />
               </button>
               {!live && (
                 <button
@@ -359,12 +379,31 @@ export function Devices({ live = false }: { live?: boolean }) {
           )}
           <Failure heading={t(inventory.loadError)} error={error} retry={() => void refetch()} />
           {error && data && <p className="item muted">{t(inventory.lastKnown)}</p>}
-          {(isLoading || data?.discovery_pending) && <Loading>{t(inventory.discovering)}</Loading>}
+          {stale && (computers.length > 0 || filter === "desktop") && (
+            <div className="row item">
+              <small className="grow">{t(strings.computers.rosterError)}</small>
+              <button className="ghost" onClick={refresh}>
+                {t(strings.common.refresh)}
+              </button>
+            </div>
+          )}
+          {(isLoading || data?.discovery_pending || (roster.isLoading && !show.length)) && (
+            <Loading>{t(inventory.discovering)}</Loading>
+          )}
           {data && (
             <div
               data-testid={selectors.pages.inventory}
               className={showList ? "device-list" : "devices-grid"}
             >
+              {visibleComputers.map((machine, i) => (
+                <ComputerCard
+                  key={machine.id}
+                  computer={machine}
+                  variant={i}
+                  compact={showList}
+                  stale={stale}
+                />
+              ))}
               {show.map((surface) => (
                 <Entry
                   key={surface.id}
@@ -376,7 +415,7 @@ export function Devices({ live = false }: { live?: boolean }) {
               ))}
             </div>
           )}
-          {!show.length && !error && data && !data.discovery_pending && (
+          {!hasResults && !roster.isLoading && !error && data && !data.discovery_pending && (
             <div className="blank">
               {allOffline ? <Unplug size={30} aria-hidden /> : <SearchX size={30} aria-hidden />}
               <h2>{t(allOffline ? inventory.allOffline : inventory.none)}</h2>
@@ -389,14 +428,34 @@ export function Devices({ live = false }: { live?: boolean }) {
               )}
             </div>
           )}
-          {!showList && !!show.length && (
+          {!showList && hasResults && (
             <div className="item">
               <small>{t(inventory.covers)}</small>
             </div>
           )}
         </>
       )}
-      {connection && <Connect initial={connection} close={() => setConnection(undefined)} />}
+      {computer && (
+        <ComputerViewer
+          origin={roster.data?.origin}
+          node={computer.id}
+          close={() => {
+            update("computer");
+            void roster.refetch();
+          }}
+        />
+      )}
+      {!live && !term && !welcome && <CapacityOffers kind={filter} />}
+      {(chrome || connection) && (
+        <Connect
+          initial={connection ?? "browser"}
+          chrome={chrome}
+          close={() => {
+            setConnection(undefined);
+            if (chrome) update("connect");
+          }}
+        />
+      )}
       {selected && <DeviceDetails surface={selected} close={() => setSelection("")} />}
     </section>
   );

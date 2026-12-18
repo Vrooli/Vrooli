@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/placement"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
@@ -11,7 +12,19 @@ type Adapter struct{}
 
 func New() *Adapter           { return &Adapter{} }
 func (a *Adapter) ID() string { return "ios-mirror" }
-func (a *Adapter) Describe(context.Context) (strategy.Declaration, error) {
+
+// Describe stamps the macOS host substrate requirement. iPhone Mirroring only
+// exists on a native macOS host, so a Linux or Windows control plane can reach
+// it only through a trusted macOS node.
+func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
+	declaration, err := a.describe(ctx)
+	if err != nil {
+		return declaration, err
+	}
+	return strategy.WithSubstrates(declaration, string(placement.MacOSHost)), nil
+}
+
+func (a *Adapter) describe(context.Context) (strategy.Declaration, error) {
 	if unsupported, ok := strategy.ResolveHostSupport(a.ID(), "Physical iPhones through iPhone Mirroring and OCR", []string{"darwin"}); ok {
 		unsupported.Promotable = false
 		unsupported.EvidenceClass = "advisory-ocr"

@@ -813,6 +813,53 @@
               "[TODO]"
             ]
           }
+        },
+        {
+          "path": "concepts/PLACEMENT.md",
+          "docType": "placement",
+          "title": "Placement and execution substrates",
+          "aliases": [
+            "placement",
+            "substrates",
+            "portability",
+            "fleet-placement"
+          ],
+          "description": "Resolve where a device operation can run: declared substrates against a fleet inventory, with explicit gaps and consent",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "placement",
+            "execution-substrates",
+            "portability"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "cross-platform-readiness"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "The model",
+              "The substrate catalogue",
+              "Two invariants",
+              "iOS on Linux and Windows",
+              "Observing it",
+              "What is not done yet"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredLinks": [
+              "../../api/internal/placement",
+              "../internal/DECISIONS.md"
+            ]
+          }
         }
       ]
     },

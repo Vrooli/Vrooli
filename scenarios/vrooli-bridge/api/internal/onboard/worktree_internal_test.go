@@ -281,7 +281,7 @@ func TestGitWorkingTreeSource_Snapshot_UsesGitEnumeration(t *testing.T) {
 			}
 		},
 	}
-	snap, err := src.Snapshot(context.Background())
+	snap, err := src.Snapshot(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
@@ -337,5 +337,23 @@ func writeFile(t *testing.T, root, rel, content string) {
 	}
 	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestBuildBootstrapArgs_DesktopKeepsPresenceOnly(t *testing.T) {
+	for _, enable := range []bool{true, false} {
+		args := buildBootstrapArgs(StartInput{DesktopCompanion: enable, SkipSetup: true}, "", "", RemoteArtifacts{})
+		words := " " + strings.Join(args, " ") + " "
+		if strings.Contains(words, " --desktop-companion ") != enable || strings.Contains(words, " --presence-only false ") {
+			t.Fatalf("unexpected enrollment scope %v", args)
+		}
+	}
+}
+
+func TestDesktopBootstrapFailureRetainsStartupCause(t *testing.T) {
+	for _, message := range []string{"vrooli: pending root CLI bundle recovery failed", "vrooli: source receipt unavailable"} {
+		if reason, _ := failureForExit(2, message); reason != FailureBootstrap {
+			t.Errorf("startup classified as %s", reason)
+		}
 	}
 }

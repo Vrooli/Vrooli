@@ -1,8 +1,14 @@
-import { AIGatewayVisionClient } from '../../../../src/ai/vision-client/gateway';
+import { AIGatewayVisionClient, type GatewayRunRequest } from '../../../../src/ai/vision-client/gateway';
 import { VisionModelError } from '../../../../src/ai/vision-client/types';
 import { fetchJsonResponse, installFetchMock } from '../../../helpers';
 
 const mockFetch = installFetchMock();
+
+function payloadAt(index = 0): GatewayRunRequest {
+  const body = mockFetch.mock.calls[index]?.[1]?.body;
+  if (typeof body !== 'string') throw new Error('Expected a gateway request');
+  return JSON.parse(body) as GatewayRunRequest;
+}
 
 function png(width = 1280, height = 720): Buffer {
   const image = Buffer.alloc(24);
@@ -30,9 +36,9 @@ const request = {
   goal: 'Click the login button',
   currentUrl: 'https://example.com/login',
   operationId: 'a'.repeat(64),
-  conversationHistory: [
-    { role: 'user' as const, content: 'Here is the page', screenshot: png(640, 360) },
-    { role: 'assistant' as const, content: 'The login button is visible.' },
+  recentActions: [
+    { step: 1, type: 'scroll' as const, direction: 'down' as const, success: true, pageChanged: false },
+    { step: 2, type: 'click' as const, success: false, pageChanged: false },
   ],
 };
 
@@ -53,8 +59,8 @@ describe('AIGatewayVisionClient', () => {
     await client.analyze(request);
     await client.analyze({ ...request, operationId: 'b'.repeat(64) });
 
-    const first = JSON.parse(mockFetch.mock.calls[0][1]?.body as string);
-    const second = JSON.parse(mockFetch.mock.calls[1][1]?.body as string);
+    const first = payloadAt(0);
+    const second = payloadAt(1);
     expect(first.role).toBe('browser.extract');
     expect(first.browserSession).toEqual({
       runId: '87026a72-90ba-4e0b-9897-b2b09dc8a750', sessionId: 'bas-session-1', grantReceipt: 'opaque-grant',
@@ -128,25 +134,30 @@ describe('AIGatewayVisionClient', () => {
         maxOutputTokensSource: 'OUTPUT_CAP_SOURCE_ROLE_POLICY',
       },
     });
-    const body = mockFetch.mock.calls[0][1]?.body as string;
-    const payload = JSON.parse(body);
+    const payload = payloadAt();
     expect(payload.role).toBe('extract.structured');
     expect(payload.profile).toBe('PROFILE_REMOTE_ONLY');
     expect(payload.privacyClass).toBe('PRIVACY_CLASS_CONFIDENTIAL');
-    expect(payload.privacyProvenance).toBe('browser_automation_studio.vision_navigation');
+    expect(payload.privacyProvenance).toBe('device_control.vision_navigation');
     expect(payload.rootOperationId).toBe(request.operationId);
-    expect(payload.turns).toHaveLength(3);
-    expect(payload.turns[0].attachments[0].mediaType).toBe('image/png');
-    expect(payload.turns[2].attachments[0].inlineBytes).toBe(request.screenshot.toString('base64'));
+    expect(payload.turns).toHaveLength(1);
+    const turn = payload.turns[0];
+    if (!turn) throw new Error('Missing observation');
+    expect(turn.text.split(request.goal)).toHaveLength(2);
+    expect(turn.text).toContain('1 scroll down ok');
+    expect(turn.text).toContain('2 click failed');
+    expect(turn.attachments).toHaveLength(1);
+    expect(turn.attachments?.[0]?.mediaType).toBe('image/png');
+    expect(turn.attachments?.[0]?.inlineBytes).toBe(request.screenshot.toString('base64'));
     expect(payload).not.toHaveProperty('apiKey');
     expect(payload).not.toHaveProperty('model');
-    expect(mockFetch.mock.calls[0][1]?.headers).toMatchObject({
+    expect(mockFetch.mock.calls[0]?.[1]?.headers).toMatchObject({
       Authorization: 'Bearer signed-session-token',
     });
-    expect(mockFetch.mock.calls[0][1]?.headers).toMatchObject({
+    expect(mockFetch.mock.calls[0]?.[1]?.headers).toMatchObject({
       'X-Vrooli-AI-Source': 'vrooli-credits',
     });
-    expect(mockFetch.mock.calls[0][1]?.headers).toMatchObject({
+    expect(mockFetch.mock.calls[0]?.[1]?.headers).toMatchObject({
       'X-Vrooli-AI-Consent-Grant': 'opaque-signed-receipt',
     });
   });
@@ -208,12 +219,50 @@ describe('AIGatewayVisionClient', () => {
     }
   });
 
+  it('sends only the current semantic labels in accessibility mode and omits address credentials', async () => {
+    mockFetch.mockResolvedValueOnce(fetchJsonResponse({
+      validated: true,
+      valueJson: JSON.stringify({
+        action: { type: 'click', elementId: 3 }, reasoning: 'Submit', goalAchieved: false, confidence: 0.95,
+      }),
+    }));
+    const client = new AIGatewayVisionClient({ gatewayUrl: 'http://ai-gateway.test' });
+    await client.analyze({
+      ...request,
+      screenshot: undefined,
+      currentUrl: 'https://private:private@example.test/order?value=private#private',
+      elementLabels: [{
+        id: 3, tagName: 'button', selector: 'private', text: 'Submit',
+        bounds: { x: 0, y: 0, width: 120, height: 40 },
+      }],
+    });
+    const payload = payloadAt();
+    expect(JSON.stringify(payload)).not.toContain('private');
+    expect(payload.turns[0]?.text).toContain('[3] button "Submit"');
+    expect(payload.turns[0]?.attachments).toBeUndefined();
+  });
+
+  it('propagates takeover to an in-flight inference and never retries it', async () => {
+    const controller = new AbortController();
+    mockFetch.mockImplementationOnce((_url, init) => new Promise((_resolve, reject) => {
+      const pending = init?.signal;
+      if (!pending) return reject(new Error('Missing cancellation signal'));
+      pending.addEventListener('abort', () => reject(pending.reason), { once: true });
+    }));
+    const client = new AIGatewayVisionClient({ gatewayUrl: 'http://ai-gateway.test' });
+    const pending = client.analyze({ ...request, signal: controller.signal });
+    controller.abort(new Error('Human takeover'));
+    await expect(pending).rejects.toThrow('Human takeover');
+    await expect(client.analyze({ ...request, signal: controller.signal })).rejects.toThrow('Human takeover');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
   it('accepts the JPEG screenshots produced by the browser capture path', async () => {
     mockFetch.mockResolvedValueOnce(
       fetchJsonResponse({
         validated: true,
         valueJson: JSON.stringify({
-          action: { type: 'done', success: true },
+          action: { type: 'done' },
           reasoning: 'The page is ready.',
           goalAchieved: true,
           confidence: 0.9,
@@ -224,16 +273,15 @@ describe('AIGatewayVisionClient', () => {
     const client = new AIGatewayVisionClient({ gatewayUrl: 'http://ai-gateway.test' });
     await client.analyze({ ...request, screenshot: jpeg(800, 600) });
 
-    const body = mockFetch.mock.calls[0][1]?.body as string;
-    const payload = JSON.parse(body);
-    expect(payload.turns.at(-1).attachments[0]).toMatchObject({
+    const payload = payloadAt();
+    expect(payload.turns.at(-1)?.attachments?.[0]).toMatchObject({
       mediaType: 'image/jpeg',
       width: 800,
       height: 600,
     });
   });
 
-  it('maps the envelope completion signal onto a done action when needed', async () => {
+  it('keeps the completion verdict in the decision envelope', async () => {
     mockFetch.mockResolvedValueOnce(
       fetchJsonResponse({
         validated: true,
@@ -252,7 +300,6 @@ describe('AIGatewayVisionClient', () => {
     expect(result.action).toEqual({
       type: 'done',
       result: 'The page is visible.',
-      success: true,
     });
     expect(result.goalAchieved).toBe(true);
   });

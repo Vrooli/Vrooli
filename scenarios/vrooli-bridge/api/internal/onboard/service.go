@@ -82,14 +82,15 @@ type MachineEnrollmentDecision struct {
 }
 
 type service struct {
-	repo      Repository
-	driver    SSHDriver
-	issuer    CodeIssuer
-	resolver  EnrollmentResolver
-	linker    MachineLinker
-	confirmer OnlineConfirmer
-	clock     schedule.Clock
-	coord     *coordinator
+	repo        Repository
+	driver      SSHDriver
+	issuer      CodeIssuer
+	resolver    EnrollmentResolver
+	linker      MachineLinker
+	desktopLink func(context.Context, string, string) error
+	confirmer   OnlineConfirmer
+	clock       schedule.Clock
+	coord       *coordinator
 
 	defaultControlPlaneURL string
 	endpointResolver       EndpointResolver
@@ -121,6 +122,12 @@ func WithDefaultControlPlaneURL(url string) Option {
 // fake without parsing bootstrap diagnostics.
 func WithEnrollmentResolver(resolver EnrollmentResolver) Option {
 	return func(s *service) { s.resolver = resolver }
+}
+
+// WithDesktopLink accepts the freshly paired machine and correlation after the
+// enrollment result has been resolved independently of the SSH transcript.
+func WithDesktopLink(start func(ctx context.Context, machineID, correlationID string) error) Option {
+	return func(s *service) { s.desktopLink = start }
 }
 
 func WithMachineLinker(linker MachineLinker) Option { return func(s *service) { s.linker = linker } }
@@ -459,7 +466,14 @@ func (s *service) startMachineEnrollment(ctx context.Context, machineID, retryOf
 		zeroBytes(in.Password)
 		return MachineEnrollmentDecision{}, fmt.Errorf("machine enrollment requires attempt-capable repository")
 	}
+	if in.MachineID != "" && in.MachineID != machineID {
+		zeroBytes(in.Password)
+		zeroBytes(in.SetupPassphrase)
+		return MachineEnrollmentDecision{}, ErrInvalid{Field: "machine_id", Reason: "does not match the selected machine"}
+	}
+	in.MachineID = machineID
 	attempt, err := NewAttempt(machineID, map[string]string{
+		"desktop_link": fmt.Sprint(in.DesktopLink), "desktop_companion": fmt.Sprint(in.DesktopCompanion),
 		"host": in.Host, "port": fmt.Sprintf("%d", in.Port), "user": in.User,
 		"node_name": in.NodeName, "target_revision": in.TargetRevision,
 		"control_plane_url":      in.ControlPlaneURL,

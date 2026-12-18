@@ -106,7 +106,10 @@ func TestManagerCloseByNodeTerminatesRemoteSessions(t *testing.T) {
 	_, err = m.Open(context.Background(), second)
 	require.NoError(t, err)
 
+	require.True(t, m.HasOpenSession("n1"))
 	m.CloseByNode(context.Background(), "n1", "node_channel_lost")
+	require.False(t, m.HasOpenSession("n1"))
+	require.True(t, m.HasOpenSession("n2"))
 	state, err := m.Get("s1")
 	require.NoError(t, err)
 	require.True(t, state.Closed)

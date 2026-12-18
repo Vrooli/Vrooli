@@ -234,7 +234,10 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
             if (turn.current === held) lose(t(strings.live.inputPaused));
             return;
           }
-          // A queued key or tap must not cross a desktop display change.
+          if (event.expected_input_source && event.expected_input_source !== viewer.painted.current?.revision) {
+            setError(t(strings.live.inputPaused));
+            return;
+          }
           if ("frame_revision" in event && event.frame_revision !== viewer.painted.current?.revision) {
             setError(t(strings.live.inputPaused));
             return;
@@ -438,6 +441,11 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
         lose(t(strings.live.inputPaused));
         return;
       }
+      if (surface.capabilities.includes("frame-revision")) {
+        const source=painted.current?.revision;
+        if (!source) return;
+        input = {...input, expected_input_source:source};
+      }
       if (surface.kind === "desktop" && (input.type === "tap" || input.type === "key")) {
         const frame = painted.current;
         if (
@@ -469,7 +477,7 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
       }
       if (!held.commands.push(input)) lose(t(strings.live.queueFull));
     },
-    [lose, t, surface.kind, painted, routes, available],
+    [lose, t, surface.kind, surface.capabilities, painted, routes, available],
   );
   return {
     acquire,

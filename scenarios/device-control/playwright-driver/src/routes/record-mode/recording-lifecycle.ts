@@ -189,7 +189,7 @@ export async function handleRecordStart(
         quality: request.frame_quality,
         fps: request.frame_fps,
         scale: session.spec.frame_scale ?? 'css',
-      });
+      }, config);
     }
 
     if (request.page_callback_url) {

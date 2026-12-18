@@ -335,3 +335,82 @@ func TestDispatch_IdempotentReplayReusesRunWithoutPushingAgain(t *testing.T) {
 	require.Len(t, pusher.PushedJobs(), 1, "replay does not push another effect")
 	require.Len(t, sink.Recorded(), 1, "replay does not duplicate the accepted effect audit")
 }
+
+// A node-scoped inventory verb (declared in the dispatch manifest) reads a
+// node's device list without targeting one device, so it needs no device lease.
+// It is still gated by the manifest allowlist and the node's granted scopes.
+func TestDispatch_NodeScopedInventoryVerbNeedsNoLease(t *testing.T) {
+	nodes := &mocks.FakeNodeReader{Nodes: map[string]dispatch.TargetNode{
+		"n1": {ID: "n1", Scopes: []string{"vrooli-bridge:read", "device-control:read"}},
+	}}
+	sink := &mocks.FakeAuditSink{}
+	pusher := &mocks.FakeJobPusher{}
+	svc := dispatch.NewService(nodes, &mocks.FakePresence{Online: map[string]bool{"n1": true}}, &mocks.FakeRunController{NextRunID: "run-inv"}, sink, pusher)
+
+	_, err := svc.Dispatch(context.Background(), dispatch.DispatchInput{Actor: "owner", Job: dispatch.Job{
+		NodeID: "n1", Scenario: "device-control", Verb: "device-control device list", Args: []string{"--json"},
+	}})
+	require.NoError(t, err)
+	require.Len(t, pusher.PushedJobs(), 1, "a node-scoped inventory verb dispatches without a device lease")
+}
+
+// HoldDeviceLease records the reach record a device-scoped dispatch is checked
+// against; ReleaseDeviceLease drops it so a released token cannot authorize a
+// later dispatch.
+func TestHoldDeviceLease_AuthorizesThenReleaseRevokes(t *testing.T) {
+	store := dispatch.NewMemoryDeviceLeaseStore()
+	nodes := &mocks.FakeNodeReader{Nodes: map[string]dispatch.TargetNode{
+		"n1": {ID: "n1", Scopes: []string{"vrooli-bridge:write", "device-control:write"}},
+	}}
+	sink := &mocks.FakeAuditSink{}
+	svc := dispatch.NewService(nodes, &mocks.FakePresence{Online: map[string]bool{"n1": true}}, &mocks.FakeRunController{NextRunID: "run-dev"}, sink, &mocks.FakeJobPusher{}, dispatch.WithDeviceLeaseStore(store))
+
+	lease, err := svc.HoldDeviceLease(context.Background(), dispatch.HoldDeviceLeaseInput{DeviceID: "phone-1", LeaseToken: "lease-1", Actor: "owner", TTLSeconds: 60})
+	require.NoError(t, err)
+	require.True(t, lease.Held)
+	require.False(t, lease.ExpiresAt.IsZero())
+
+	deviceJob := dispatch.Job{NodeID: "n1", Scenario: "device-control", Verb: "device-control device actuate", Args: []string{"phone-1"}, DeviceID: "phone-1", LeaseToken: "lease-1"}
+	_, err = svc.Dispatch(context.Background(), dispatch.DispatchInput{Actor: "owner", Job: deviceJob})
+	require.NoError(t, err, "a held lease authorizes the device-scoped dispatch")
+
+	released, err := svc.ReleaseDeviceLease(context.Background(), dispatch.ReleaseDeviceLeaseInput{DeviceID: "phone-1", LeaseToken: "lease-1"})
+	require.NoError(t, err)
+	require.False(t, released.Held)
+
+	_, err = svc.Dispatch(context.Background(), dispatch.DispatchInput{Actor: "owner", Job: deviceJob})
+	var notHeld dispatch.ErrDeviceLeaseNotHeld
+	require.ErrorAs(t, err, &notHeld, "a released lease can no longer authorize the dispatch")
+}
+
+// A hold request without a device or token is refused, so a caller cannot
+// record an unusable reach record.
+func TestHoldDeviceLease_RequiresDeviceAndToken(t *testing.T) {
+	svc, _, _, _, _, _ := newSvc(t)
+	_, err := svc.HoldDeviceLease(context.Background(), dispatch.HoldDeviceLeaseInput{DeviceID: "phone-1"})
+	var invalid dispatch.ErrDeviceLeaseInvalid
+	require.ErrorAs(t, err, &invalid)
+}
+
+// A screenshot dispatch carries the manifest-declared output, so the node
+// appends the --out path and uploads the produced PNG under the run.
+func TestDispatch_DeviceScreenshotCarriesDeclaredOutput(t *testing.T) {
+	store := dispatch.NewMemoryDeviceLeaseStore()
+	require.NoError(t, store.Hold("phone-1", "lease-1", "owner", time.Now().UTC().Add(time.Minute)))
+	nodes := &mocks.FakeNodeReader{Nodes: map[string]dispatch.TargetNode{
+		"n1": {ID: "n1", Scopes: []string{"vrooli-bridge:write", "device-control:write"}},
+	}}
+	pusher := &mocks.FakeJobPusher{}
+	svc := dispatch.NewService(nodes, &mocks.FakePresence{Online: map[string]bool{"n1": true}}, &mocks.FakeRunController{NextRunID: "run-shot"}, &mocks.FakeAuditSink{}, pusher, dispatch.WithDeviceLeaseStore(store))
+
+	_, err := svc.Dispatch(context.Background(), dispatch.DispatchInput{Actor: "owner", Job: dispatch.Job{
+		NodeID: "n1", Scenario: "device-control", Verb: "device-control device screenshot", Args: []string{"serial-1"},
+		DeviceID: "phone-1", LeaseToken: "lease-1",
+	}})
+	require.NoError(t, err)
+	pushed := pusher.PushedJobs()
+	require.Len(t, pushed, 1)
+	require.Len(t, pushed[0].Outputs, 1, "the screenshot verb declares one artifact output")
+	require.Equal(t, "--out", pushed[0].Outputs[0].OutputFlag)
+	require.Equal(t, "image/png", pushed[0].Outputs[0].MediaType)
+}

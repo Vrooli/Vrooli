@@ -279,3 +279,39 @@ func TestPairedThenBootstrapFailureKeepsCorrelatedMachineLineage(t *testing.T) {
 	require.Equal(t, onboard.AttemptFailed, attempt.State)
 	require.Equal(t, string(onboard.FailureBootstrap), attempt.TerminalResult)
 }
+
+func TestDesktopLinkStartsOnceAgainstDurablePairing(t *testing.T) {
+	for _, paired := range []bool{true, false} {
+		t.Run(map[bool]string{true: "enrolled", false: "no authoritative pairing"}[paired], func(t *testing.T) {
+			ctx := t.Context()
+			d := db.NewSQLite(t)
+			require.NoError(t, apiDB.EnsureSchemas(ctx, d, apiDB.SchemaProviderFunc(onboard.Schema)))
+			clk := scheduletest.New(time.Now())
+			repo := onboard.NewSQLiteRepository(d, clk)
+			driver := &onboardmocks.FakeSSHDriver{DetectedPlatform: onboard.NodePlatform{OS: "darwin", Arch: "arm64"}, RunBootstrapMarkers: successMarkers("untrusted-output")}
+			linker := &recordingMachineLinker{}
+			var bound []string
+			svc := onboard.NewService(repo, driver, &onboardmocks.FakeCodeIssuer{Code: testCode}, &onboardmocks.FakeOnlineConfirmer{Online: true}, clk,
+				onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: paired}),
+				onboard.WithRevisionResolver(&fakeRevResolver{}),
+				onboard.WithMachineLinker(linker),
+				onboard.WithDesktopLink(func(_ context.Context, machine, correlation string) error {
+					bound = append(bound, machine, correlation, linker.nodeID)
+					return nil
+				}))
+			in := validInput()
+			in.DesktopCompanion, in.DesktopLink = true, true
+			decision, err := svc.StartMachineEnrollment(ctx, "mac", in)
+			require.NoError(t, err)
+			op := waitTerminal(t, svc, decision.Decision.OpID)
+			require.Contains(t, driver.CapturedArgs, "--desktop-link")
+			if !paired {
+				require.Empty(t, bound)
+				require.Equal(t, onboard.StateFailed, op.State)
+				return
+			}
+			require.Equal(t, []string{"mac", decision.Attempt.CorrelationID, testNodeID}, bound)
+			require.Equal(t, onboard.StatePaired, op.State)
+		})
+	}
+}

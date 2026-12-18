@@ -228,6 +228,47 @@ a new frame after a display size change. If the operator takes control of a
 shared device, wait for them to return it and attach again for the new control
 ID. Releasing a shared device leaves it running.
 
+## Fleet commands
+
+### `device-control fleet nodes`
+
+List the fleet nodes and the execution substrates each offers. Read-only.
+
+### `device-control fleet devices`
+
+List each node's device inventory: the local host directly and every trusted
+fleet node through the dispatch lane. Read-only.
+
+### `device-control fleet device-state`
+
+Read a device's live state from the node that hosts it, under the lease Device
+Control holds. The device is named on the node by its cross-node identity (its
+ADB serial, else its Bridge id). Read-only; moves no bytes.
+
+### `device-control fleet artifact`
+
+Fetch the bytes a dispatched run produced, from the artifact reference the run
+returned (`bridge://run/<run_id>/<name>`), writing them to `--out` or stdout.
+
+### `device-control fleet dispatch`
+
+Run a device-control verb on a trusted node through the Bridge dispatch gate.
+
+```bash
+device-control fleet dispatch --node mac-mini --verb "device screenshot" \
+  --arg simulator-1 --device simulator-1 --lease-token <token>
+```
+
+`--arg` is repeatable. Omit `--node` and pass `--device` to run the verb
+wherever the device lives: the host node is resolved from the device, and a
+purely local device is refused so it is never run remotely by accident.
+`--timeout-seconds` bounds both the dispatch and the block-once wait (0 uses the
+Bridge default). `--request-id` is an idempotency key: reusing it for an
+identical job returns the earlier run instead of dispatching twice. The response
+includes the run's bounded text `output` and any `artifact_refs`, so a read-only
+verb's result is readable directly. The command is refused when Bridge dispatch
+is not configured; a remote request is never run locally.
+
 ## Output contracts
 
 The CLI also exposes live state, evidence capture and replay export.

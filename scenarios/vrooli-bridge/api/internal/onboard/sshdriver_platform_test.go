@@ -56,6 +56,21 @@ func TestWindowsArtifactPathsAndValidationUseAbsolutePaths(t *testing.T) {
 	require.Contains(t, command, "Test-Path")
 }
 
+func TestBootstrapRemoteCommandUsesPOSIXShellAndKeepsSecretOnStdin(t *testing.T) {
+	command := bootstrapRemoteCommand(NodePlatform{OS: "linux"}, "/tmp/bootstrap.sh", []string{
+		"--control-plane-url", "http://cp:18767", "--node-name", "node 'one'",
+	})
+	require.Contains(t, command, "IFS= read -r __vb_code")
+	require.Contains(t, command, `export BRIDGE_PAIRING_CODE="$__vb_code"`)
+	require.Contains(t, command, "exec sh '/tmp/bootstrap.sh'")
+	require.NotContains(t, command, "bash")
+	require.Contains(t, command, `'--node-name' 'node '"'"'one'"'"''`)
+
+	windows := bootstrapRemoteCommand(NodePlatform{OS: "windows"}, "bootstrap.ps1", []string{"--control-plane-url", "http://cp:18767"})
+	require.Contains(t, windows, `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "bootstrap.ps1"`)
+	require.Contains(t, windows, `"--control-plane-url" "http://cp:18767"`)
+}
+
 func TestWindowsNodeCLICommandUsesPowerShellAndQuotesArguments(t *testing.T) {
 	command := windowsNodeCLICommand([]string{"credentials", "store", "status", "--format", "json"})
 	require.Contains(t, command, "powershell.exe -NoProfile -NonInteractive")
@@ -65,6 +80,14 @@ func TestWindowsNodeCLICommandUsesPowerShellAndQuotesArguments(t *testing.T) {
 
 	quoted := windowsNodeCLICommand([]string{"arg'with'quotes"})
 	require.Contains(t, quoted, "'arg''with''quotes'")
+	doubleQuoted := windowsNodeCLICommand([]string{`arg "quoted"`})
+	require.Contains(t, doubleQuoted, `'arg \"quoted\"'`)
+}
+
+func TestWindowsPowerShellArgsUseCreateProcessQuoting(t *testing.T) {
+	args := windowsPowerShellArgs([]string{`C:\Users\me\Vrooli\`, `say "hi"`})
+	require.Contains(t, args, `"C:\Users\me\Vrooli\\"`)
+	require.Contains(t, args, `"say \"hi\""`)
 }
 
 func TestRunNodeCLIWindowsUsesPowerShellAndCarriesSecretsOnStdin(t *testing.T) {

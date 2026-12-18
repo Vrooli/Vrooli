@@ -4,12 +4,99 @@ import { KeyRound } from "lucide-react";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { formatDate } from "../../i18n/format";
 import { useTranslation } from "../../i18n";
 import { errorMessage } from "../../lib/errorMessage";
-import { useIssuePairingCodeMutation } from "./queries";
+import { buildPairingCodeCommands } from "./commands";
+import { useBridgeReadinessQuery, useIssuePairingCodeMutation } from "./queries";
+
+/**
+ * Exact node-side commands for a newly issued one-time code. This component is
+ * mounted only after a code exists so the readiness query stays off the
+ * dashboard's initial render path.
+ */
+function PairingNodeCommands({
+  code,
+  nodeName,
+  profile,
+}: {
+  code: string;
+  nodeName: string;
+  profile: string;
+}) {
+  const { t } = useTranslation();
+  const readiness = useBridgeReadinessQuery();
+  const [copiedCommand, setCopiedCommand] = useState<"unix" | "windows" | null>(null);
+  const commands = buildPairingCodeCommands({
+    code,
+    controlPlaneUrl: readiness.data?.endpoint ?? "",
+    nodeName,
+    profile,
+    installBase: readiness.data?.install_base_url,
+  });
+  const copyCommand = (target: "unix" | "windows", value: string) => {
+    const clipboard = navigator.clipboard as Clipboard | undefined;
+    if (!clipboard) return;
+    void clipboard.writeText(value).then(() => {
+      setCopiedCommand(target);
+      window.setTimeout(() => setCopiedCommand(null), 1500);
+    });
+  };
+  return (
+    <div className="mt-1 flex flex-col gap-2 border-t border-app-border pt-2">
+      <div>
+        <p className="text-xs font-semibold text-app-foreground">
+          {t(strings.fleet.pairing.nodeCommandHeading)}
+        </p>
+        <p className="text-xs text-app-muted-foreground">
+          {t(strings.fleet.pairing.nodeCommandHelp)}
+        </p>
+      </div>
+      {(["unix", "windows"] as const).map((target) => {
+        const label =
+          target === "unix"
+            ? t(strings.fleet.pairing.linuxMacLabel)
+            : t(strings.fleet.pairing.windowsLabel);
+        const value = commands[target];
+        return (
+          <div key={target} className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-medium text-app-foreground">{label}</p>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                data-testid={
+                  target === "unix"
+                    ? selectors.fleet.pairing.copyUnixCommand
+                    : selectors.fleet.pairing.copyWindowsCommand
+                }
+                onClick={() => copyCommand(target, value)}
+              >
+                {copiedCommand === target
+                  ? t(strings.fleet.pairing.copiedNodeCommand)
+                  : t(strings.fleet.pairing.copyNodeCommand)}
+              </Button>
+            </div>
+            <pre
+              data-testid={
+                target === "unix"
+                  ? selectors.fleet.pairing.unixCommand
+                  : selectors.fleet.pairing.windowsCommand
+              }
+              className="min-w-0 overflow-x-auto whitespace-pre-wrap break-words rounded-control bg-app-surface p-2 font-mono text-[0.7rem] text-app-foreground"
+            >
+              {value}
+            </pre>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 /**
  * One-touch pairing surface (OT-P0-002): the owner types a node label and mints
@@ -21,6 +108,7 @@ export function PairNodeForm() {
   const { t } = useTranslation();
   const issue = useIssuePairingCodeMutation();
   const [name, setName] = useState("");
+  const [profile, setProfile] = useState<"minimal" | "production" | "development">("minimal");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,6 +127,7 @@ export function PairNodeForm() {
       void clipboard.writeText(result.code);
     }
   };
+
 
   return (
     <section
@@ -66,6 +155,23 @@ export function PairNodeForm() {
             onChange={(e) => setName(e.target.value)}
             placeholder={t(strings.fleet.pairing.namePlaceholder)}
             disabled={issue.isPending}
+          />
+        </div>
+        <div className="flex w-40 flex-col gap-1">
+          <label htmlFor="fleet-pairing-profile" className="text-xs text-app-muted-foreground">
+            {t(strings.fleet.join.profileLabel)}
+          </label>
+          <RclSelect
+            id="fleet-pairing-profile"
+            data-testid={selectors.fleet.pairing.profile}
+            className="h-9 rounded-control border border-app-border bg-app-surface px-2 text-sm text-app-foreground"
+            value={profile}
+            onValueChange={(value) => setProfile(value === "production" ? "production" : value === "development" ? "development" : "minimal")}
+            options={[
+              { value: "minimal", label: String(t(strings.fleet.join.profileMinimal)) },
+              { value: "production", label: String(t(strings.fleet.join.profileProduction)) },
+              { value: "development", label: String(t(strings.fleet.join.profileDevelopment)) },
+            ]}
           />
         </div>
         <Button
@@ -126,6 +232,7 @@ export function PairNodeForm() {
               {formatDate(timestampDate(result.expiresAt), { dateStyle: "short", timeStyle: "short" })}
             </p>
           )}
+          <PairingNodeCommands code={result.code} nodeName={name.trim()} profile={profile} />
         </div>
       )}
     </section>

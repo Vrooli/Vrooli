@@ -31,10 +31,9 @@ func NavigationEvent(address string) Event {
 // Restrict the sidecar hint to the same selector vocabulary allowed during
 // collection, even when a hostile page overrides a DOM API.
 var selectorAnchor = regexp.MustCompile(`^(?:#[a-zA-Z][a-zA-Z_-]{0,47}|\[data-testid="[a-zA-Z][a-zA-Z_-]{0,47}"\])$`)
-var selectorStep = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}:nth-of-type\([1-9][0-9]{0,3}\)$`)
+var selectorStep = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}:(?:only-of-type|nth-of-type\([1-9][0-9]{0,3}\)(?::nth-last-of-type\([1-9][0-9]{0,3}\))?)$`)
 
-// The selected-tab recorder walks directly from body through at most 24
-// children. No free-form tag, text, attribute or CSS is admitted here.
+// Drafts saved before extension 1.6 used a bounded path from body.
 var selectedTabPath = regexp.MustCompile(`^body(?:>:nth-child\([1-9][0-9]{0,4}\)){0,24}$`)
 
 // SafeSelector accepts only structural selectors and short, stable anchors.

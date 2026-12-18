@@ -3,6 +3,8 @@ package onboard
 import (
 	"context"
 	"time"
+
+	nodebundle "github.com/vrooli/vrooli/packages/node-bundle"
 )
 
 // This file declares the onboard domain's outside-world seams over proto-free
@@ -145,6 +147,7 @@ type PrebuiltArtifacts struct {
 	BridgeSidecar        string
 	Agent                string
 	AgentSidecar         string
+	WindowsCompanion     string
 	Watchdog             string
 	AutohealLoop         string
 	AutohealLoopManifest string
@@ -160,12 +163,16 @@ type PrebuiltArtifacts struct {
 // files returns the complete prebuilt node bundle file set in one stable order
 // shared by transfer validation and cache persistence.
 func (a PrebuiltArtifacts) files() []string {
-	return []string{
+	files := []string{
 		a.Vrooli, a.VrooliSidecar,
 		a.BridgeCLI, a.BridgeSidecar,
 		a.Agent, a.AgentSidecar,
 		a.Watchdog, a.AutohealLoop, a.AutohealLoopManifest,
 	}
+	if a.WindowsCompanion != "" {
+		files = append(files, a.WindowsCompanion, a.WindowsCompanion+nodebundle.SidecarSuffix)
+	}
+	return files
 }
 
 // ArtifactBuilder cross-compiles the exact live tree for one detected node
@@ -274,7 +281,8 @@ type WorkingTreeSnapshot struct {
 type WorkingTreeSource interface {
 	// Snapshot enumerates the control plane's working tree and computes its base
 	// HEAD and content digest. It reads only; it never mutates the checkout.
-	Snapshot(ctx context.Context) (WorkingTreeSnapshot, error)
+	// An explicit desktop target requests the minimal native build inputs.
+	Snapshot(ctx context.Context, desktop *NodePlatform) (WorkingTreeSnapshot, error)
 }
 
 // PinnedTreeSource is the optional capability that materializes a clean tree at

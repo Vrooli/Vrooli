@@ -23,7 +23,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/authn"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/agentaccess"
 	browser "github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/browsertargets"
 )
 
@@ -33,6 +35,8 @@ const (
 )
 
 type service struct {
+	compute      computeSource
+	chrome       *agentaccess.StudioTabs
 	desktopSetup func(context.Context, bool) desktophelper.EnrollmentStatus
 	cloud        *browserbaseSettings
 	native       *control.Service
@@ -45,6 +49,7 @@ type service struct {
 }
 
 type request struct {
+	tab *agentaccess.StudioTab
 	*http.Request
 	owner, id, token string
 	browserID        uuid.UUID
@@ -61,8 +66,13 @@ type route struct {
 var routes = []route{
 	{"access", "HEAD", "", "Check Studio access without loading device or browser metadata", nil},
 	{"list", "GET", "", "Read current inventory, capabilities and drivers", (*service).list},
+	{"computers", "GET", "/desktop/computers", "Find linked computers without starting a desktop session", (*service).computers},
 	{"desktop_check", "GET", "/desktop/setup", "Check this local graphical login without sharing the screen", (*service).configureDesktop},
 	{"desktop_setup", "POST", "/desktop/setup", "Confirm local Studio setup on the computer", (*service).configureDesktop},
+	{"chrome_setup", "GET", "/chrome", "Check local Chrome pairing and find the bundled extension", (*service).chromeSetup},
+	{"chrome", "POST", "/chrome", "Offer a short-lived request for the operator to share one Chrome tab", (*service).inviteChrome},
+	{"compute", "GET", "/compute", "List compatible hosts and optionally read the caller’s rentals", (*service).computeOptions},
+	{"compute_price", "GET", "/compute/price", "Check a current host estimate without ordering", (*service).computePrice},
 	{"browserbase", "GET", "/browserbase", "Read the local hosted browser connection and session limit", (*service).browserbaseSetup},
 	{"browserbase_test", "POST", "/browserbase/test", "Check and save a Browserbase project without creating a session", (*service).testBrowserbase},
 	{"browserbase_disconnect", "POST", "/browserbase/disconnect", "Remove local access and release active hosted sessions", (*service).disconnectBrowserbase},
@@ -70,7 +80,7 @@ var routes = []route{
 	{"new_guest", "POST", "/emulators", "Start a new temporary Android guest", (*service).newGuest},
 	{"guest_status", "GET", "/emulators/{boot}", "Read this owner's temporary Android boot", (*service).guestStatus},
 	{"share", "POST", "/{id}/share", "Review an exact agent request for this temporary guest or local desktop", (*service).shareTurn},
-	{"close", "POST", "/{id}/close", "Close this idle temporary guest and remove its data", (*service).closeGuest},
+	{"close", "POST", "/{id}/close", "End a Chrome share, idle temporary Android guest or reviewed idle hosted browser", (*service).closeSurface},
 	{"emulators", "GET", "/emulators", "List Android emulator profiles", (*service).emulators},
 	{"boot", "POST", "/emulators/{id}/boot", "Start or join an Android emulator boot", (*service).boot},
 	{"boot_status", "GET", "/emulators/{id}/boot", "Read a pending emulator boot", (*service).boot},
@@ -114,8 +124,8 @@ var Endpoints = func() []module.EndpointDescriptor {
 	return out
 }()
 
-func Module(targets NativeTargets, browsers *browser.Service, db Database, status deviceworkspace.RunStatusChecker) module.Module {
-	return (&service{desktopSetup: targets.DesktopSetup.Setup, cloud: newBrowserbaseSettings(db), native: targets.Primary, browsers: browsers, viewers: targets.Viewers, recordings: &recorder{db: db}, status: status, guests: targets.Guests}).module()
+func Module(targets NativeTargets, browsers *browser.Service, chrome *agentaccess.StudioTabs, db Database, status deviceworkspace.RunStatusChecker, auth authn.Config) module.Module {
+	return (&service{compute: newComputeSource(auth), chrome: chrome, desktopSetup: targets.DesktopSetup.Setup, cloud: newBrowserbaseSettings(db), native: targets.Primary, browsers: browsers, viewers: targets.Viewers, recordings: &recorder{db: db}, status: status, guests: targets.Guests}).module()
 }
 
 func (s *service) module() module.Module {
@@ -169,6 +179,14 @@ func (s *service) module() module.Module {
 					q.Request = r.WithContext(ctx)
 				} else if desktop := s.native.LocalDesktop(r.Context()); desktop != nil && (rt.id == "list" || id == desktop.ID()) {
 					q.desktop = desktop
+				} else if tab := s.chrome.Resolve(owner, id); tab != nil {
+					switch rt.id {
+					case "state", "frame", "input", "claim", "release", "close":
+						q.tab = tab
+					default:
+						refuse(w, errUnsupported)
+						return
+					}
 				} else if validID(id) {
 					q.browserID = uuid.MustParse(id)
 				}

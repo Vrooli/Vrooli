@@ -40,8 +40,19 @@ describe("JoinFromMachinePanel", () => {
     const command = screen.getByTestId(s.command).textContent ?? "";
     expect(command).toContain("install/bridge-node.sh");
     expect(command).toContain("--control-plane-url 'http://swarminator:18767'");
+    expect(command).toContain("--profile 'minimal'");
     expect(command).toContain("--node-name 'my laptop'");
     expect(screen.getByTestId(s.copy)).toBeInTheDocument();
+  });
+
+  it("forwards the selected setup profile in the copyable command", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<JoinFromMachinePanel />);
+    await waitFor(() => expect(screen.getByTestId(s.controlPlaneUrl)).toHaveValue("http://swarminator:18767"));
+    await user.selectOptions(screen.getByTestId(selectors.fleet.join.profile), "development");
+    expect(screen.getByTestId(s.command).textContent).toContain("--profile 'development'");
+    await user.selectOptions(screen.getByTestId(s.os), "windows");
+    expect(screen.getByTestId(s.command).textContent).toContain("-Profile 'development'");
   });
 
   it("switches to the native Windows PowerShell command", async () => {
@@ -55,6 +66,7 @@ describe("JoinFromMachinePanel", () => {
     const command = screen.getByTestId(s.command).textContent ?? "";
     expect(command).toContain("install/bridge-node.ps1");
     expect(command).toContain("-ControlPlaneUrl 'http://swarminator:18767'");
+    expect(command).toContain("-Profile 'minimal'");
     expect(command).toContain("-NodeName 'win box'");
   });
 
@@ -79,7 +91,13 @@ describe("JoinFromMachinePanel", () => {
     };
     renderWithProviders(<JoinFromMachinePanel />);
     await waitFor(() => expect(screen.getByTestId(s.controlPlaneUrl)).toHaveValue("http://swarminator:18767"));
-    expect(screen.getByTestId(s.command).textContent).toContain("https://raw.githubusercontent.com/Fork/Vrooli/main/install/bridge-node.sh");
+    const unixCommand = screen.getByTestId(s.command).textContent ?? "";
+    expect(unixCommand).toContain("https://raw.githubusercontent.com/Fork/Vrooli/main/install/bridge-node.sh");
+    expect(unixCommand).toContain("VROOLI_INSTALL_SCRIPT_URL='https://raw.githubusercontent.com/Fork/Vrooli/main/install/install.sh'");
+    await userEvent.setup().selectOptions(screen.getByTestId(s.os), "windows");
+    const windowsCommand = screen.getByTestId(s.command).textContent ?? "";
+    expect(windowsCommand).toContain("https://raw.githubusercontent.com/Fork/Vrooli/main/install/bridge-node.ps1");
+    expect(windowsCommand).toContain("$env:VROOLI_INSTALL_SCRIPT_URL = 'https://raw.githubusercontent.com/Fork/Vrooli/main/install/install.ps1'");
   });
 
   it("quotes apostrophes safely for both shells", () => {

@@ -19,6 +19,9 @@ const (
 	failEndpointInvalid          = "endpoint_invalid"
 	failControlPlaneUnhealthy    = "control_plane_unhealthy"
 	failDependencyUnavailable    = "dependency_unavailable"
+	failWorkingTreeSync          = "working_tree_sync_failed"
+	failPrebuiltArtifacts        = "prebuilt_artifacts_failed"
+	failOnboardingApply          = "onboarding_apply_failed"
 	failPairingIssue             = "pairing_issue_failed"
 	failBootstrapUsage           = "bootstrap_usage_error"
 	failUnsupportedPlatform      = "unsupported_platform"
@@ -59,8 +62,10 @@ func failureGuidance(op *onboardv1.OnboardingOp) string {
 		return "The candidate could not resolve the selected Bridge endpoint. Use a resolvable LAN name, tunnel URL, or manual managed-DNS/VPN endpoint; no pairing code was issued."
 	case failEndpointInvalid:
 		return "The selected Bridge endpoint is malformed or unsafe for this reachability mode. Use an absolute HTTP(S) Bridge base URL; LAN and tunnel modes cannot use loopback."
-	case failControlPlaneUnhealthy, failDependencyUnavailable:
-		return "The candidate reached Bridge but its health endpoint was unhealthy. Restore control-plane health before retrying; no pairing code was issued."
+	case failControlPlaneUnhealthy:
+		return "The candidate reached Bridge but its health endpoint reported an unhealthy control plane. Restore control-plane health before retrying; no pairing code was issued."
+	case failDependencyUnavailable:
+		return "The candidate reached Bridge but a required health dependency is unavailable. Restore that dependency before retrying; no pairing code was issued."
 	case failSSHSetup:
 		return fmt.Sprintf("SSH setup failed: could not establish passwordless SSH to %s. "+
 			"Confirm the host is reachable on the SSH port, the user is correct, and the SSH password was right, then re-run %s "+
@@ -68,6 +73,12 @@ func failureGuidance(op *onboardv1.OnboardingOp) string {
 	case failScriptPush:
 		return fmt.Sprintf("Could not copy the bootstrap script to %s over SSH. "+
 			"Check remote disk space and write access to the temp dir, then re-run %s.", target, retry)
+	case failWorkingTreeSync:
+		return fmt.Sprintf("The control plane could not snapshot or ship its working tree to %s. "+
+			"Check the local checkout and SSH transfer capacity, then re-run %s.", target, retry)
+	case failPrebuiltArtifacts:
+		return fmt.Sprintf("The control plane could not build or transfer prebuilt node artifacts for %s. "+
+			"Check the control-plane toolchain, target platform, and transfer path, then re-run %s.", target, retry)
 	case failPairingIssue:
 		return "The control plane could not issue a pairing code. " +
 			"Check the control-plane owner credentials and health, then re-run " + retry + "."
@@ -83,6 +94,9 @@ func failureGuidance(op *onboardv1.OnboardingOp) string {
 	case failBootstrap:
 		return "The bootstrap script failed on the node (exit 1). Inspect the failing step above, fix the node condition, " +
 			"then re-run " + retry + " — every step is idempotent, so a re-run converges."
+	case failOnboardingApply:
+		return fmt.Sprintf("The node is paired and online, but the selected configuration could not be applied on %s. "+
+			"Inspect the remote readiness blockers, then re-run %s or reapply the machine policy.", target, retry)
 	case failVerifyOnline:
 		return "The node bootstrapped but did not come ONLINE within the verification budget. " +
 			"Check the node-agent service (autostart) and its dial-out path to the control plane, then re-run " + retry + " or raise --verify-timeout."

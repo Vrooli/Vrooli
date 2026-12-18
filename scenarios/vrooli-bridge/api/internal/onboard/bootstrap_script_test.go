@@ -25,7 +25,7 @@ func TestBootstrapScriptDelegatesToReleaseCLI(t *testing.T) {
 	}
 	logPath := filepath.Join(t.TempDir(), "vrooli.log")
 	cli := filepath.Join(bin, "vrooli")
-	content := "#!/usr/bin/env bash\n" +
+	content := "#!/bin/sh\n" +
 		"printf 'argv=%s\\n' \"$*\" >> \"$FAKE_LOG\"\n" +
 		"printf 'code=%s\\n' \"${BRIDGE_PAIRING_CODE:-}\" >> \"$FAKE_LOG\"\n" +
 		"printf 'VBOOTSTRAP v=1 event=run-start detail=\"vrooli-bridge node bootstrap\"\\n'\n" +
@@ -33,7 +33,7 @@ func TestBootstrapScriptDelegatesToReleaseCLI(t *testing.T) {
 	if err := os.WriteFile(cli, []byte(content), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("bash", script,
+	cmd := exec.Command("sh", script,
 		"--control-plane-url", "http://cp:18767",
 		"--setup-profile", "minimal",
 		"--node-name", "node-01",

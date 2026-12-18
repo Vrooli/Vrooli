@@ -104,7 +104,8 @@ var ErrNotConfigured = errors.New("agent not configured to dial a control plane 
 type Client struct {
 	cfg             config.Config
 	machineArch     string
-	httpClient      *http.Client
+	controlHTTP     *http.Client
+	directHTTP      *http.Client
 	desktopEndpoint func(context.Context) (string, *http.Client, error)
 	rpc             presence_v1connect.PresenceServiceClient
 	grantRPC        credentialgrantconnect.CredentialGrantServiceClient
@@ -171,10 +172,15 @@ type Client struct {
 // service-install variants without changing the dial logic.
 type Option func(*Client)
 
-// WithHTTPClient overrides the HTTP client used for both the SSE stream and the
-// heartbeat Connect-RPC. The default has no timeout (the SSE stream is
-// long-lived); callers that want a heartbeat timeout layer it at the transport.
-func WithHTTPClient(hc *http.Client) Option { return func(c *Client) { c.httpClient = hc } }
+// NewHTTPClient keeps each request on its intended destination. Deadlines
+// belong to the caller because the control channel has a long-lived stream.
+func NewHTTPClient() *http.Client {
+	return &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+}
+
+// WithControlHTTPClient sets the controller-only transport. A managed link
+// can pin every call to one connection regardless of the request URL.
+func WithControlHTTPClient(hc *http.Client) Option { return func(c *Client) { c.controlHTTP = hc } }
 
 // WithSampler overrides the health sampler (tests inject a fixed snapshot).
 func WithSampler(s health.Sampler) Option { return func(c *Client) { c.sampler = s } }
@@ -299,7 +305,8 @@ func NewClient(cfg config.Config, opts ...Option) *Client {
 	c := &Client{
 		cfg:         cfg,
 		machineArch: MachineArchitecture(),
-		httpClient:  &http.Client{},
+		controlHTTP: NewHTTPClient(),
+		directHTTP:  NewHTTPClient(),
 		logger:      log.Default(),
 		now:         time.Now,
 		ephemeral:   credentialpush.NewEphemeralStore(),
@@ -311,7 +318,7 @@ func NewClient(cfg config.Config, opts ...Option) *Client {
 		opt(c)
 	}
 	base := strings.TrimRight(cfg.ControlPlaneURL, "/")
-	c.rpc = presence_v1connect.NewPresenceServiceClient(c.httpClient, base)
+	c.rpc = presence_v1connect.NewPresenceServiceClient(c.controlHTTP, base)
 	if c.interactiveReporter == nil {
 		c.interactiveReporter = presenceInteractiveReporter{rpc: c.rpc, cred: c.cred, nodeID: c.cfg.NodeID, now: c.now}
 	}
@@ -325,16 +332,16 @@ func NewClient(cfg config.Config, opts ...Option) *Client {
 	}
 	if c.companionAdapter == nil {
 		home, _ := os.UserHomeDir()
-		c.companionAdapter = localCompanionLifecycleAdapter{homeDir: home, runner: c.commandRunner, desktop: desktop}
+		c.companionAdapter = localCompanionLifecycleAdapter{homeDir: home, runner: c.commandRunner, desktop: desktop, window: newCompanionWindow(c.cpVerifier.PairingID(c.cfg.NodeID))}
 	}
-	c.grantRPC = credentialgrantconnect.NewCredentialGrantServiceClient(c.httpClient, base)
+	c.grantRPC = credentialgrantconnect.NewCredentialGrantServiceClient(c.controlHTTP, base)
 	if c.scenarioRPC == nil {
 		c.scenarioRPC = c.rpc
 	}
-	c.runsRPC = runs_v1connect.NewRunsServiceClient(c.httpClient, base)
-	c.artifactsRPC = artifacts_v1connect.NewArtifactsServiceClient(c.httpClient, base)
-	c.provisionRPC = provision_v1connect.NewProvisionServiceClient(c.httpClient, base)
-	c.cleanupRPC = cleanup_v1connect.NewCleanupServiceClient(c.httpClient, base)
+	c.runsRPC = runs_v1connect.NewRunsServiceClient(c.controlHTTP, base)
+	c.artifactsRPC = artifacts_v1connect.NewArtifactsServiceClient(c.controlHTTP, base)
+	c.provisionRPC = provision_v1connect.NewProvisionServiceClient(c.controlHTTP, base)
+	c.cleanupRPC = cleanup_v1connect.NewCleanupServiceClient(c.controlHTTP, base)
 	if c.desktopAdapter == nil && strings.TrimSpace(cfg.DesktopOwnerSocket) != "" {
 		c.desktopAdapter = NewUnixDesktopAdapter(cfg.DesktopOwnerSocket)
 	}
@@ -536,7 +543,7 @@ func (c *Client) openChannel(ctx context.Context) (io.ReadCloser, error) {
 	req.Header.Set("Accept", "text/event-stream")
 	req.Header.Set("X-Bridge-Node", c.cfg.NodeID)
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.controlHTTP.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -652,7 +659,7 @@ func (c *Client) handleServerFrame(payload string) {
 		c.handleSessionFrame(session)
 	}
 	if signal := frame.GetInteractiveSignal(); signal != nil {
-		if c.cfg.PresenceOnly && !desktopOwnerOptedIn() {
+		if c.cfg.PresenceOnly && !c.desktopOwnerOptedIn() {
 			c.logger.Printf("channel: rejecting interactive signal channel_id=%q because agent is in presence-only posture", signal.GetChannelId())
 		} else {
 			go c.handleInteractiveSignal(signal)
@@ -698,7 +705,7 @@ func (c *Client) handleServerFrame(payload string) {
 		go c.runJob(job)
 	}
 	if request := frame.GetScenarioRequest(); request != nil {
-		if c.cfg.PresenceOnly && !(desktopOwnerOptedIn() && desktopowner.AllowsRPC(
+		if c.cfg.PresenceOnly && !(c.desktopOwnerOptedIn() && desktopowner.AllowsRPC(
 			request.GetScenario(), request.GetService(), request.GetMethod(), request.GetHttpPath(), request.GetHttpMethod())) {
 			c.logger.Printf("channel: rejecting scenario request correlation_id=%q because agent is in presence-only posture", request.GetCorrelationId())
 			return
@@ -795,7 +802,14 @@ func (c *Client) handleServerFrame(payload string) {
 
 func isApprovedCompanionArtifactPath(path string) bool {
 	home, err := (localCompanionLifecycleAdapter{}).resolveHome()
-	return err == nil && path == newCompanionPaths(home).artifact
+	if err != nil {
+		return false
+	}
+	approved := newCompanionPaths(home).artifact
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(filepath.FromSlash(path), approved)
+	}
+	return path == approved
 }
 
 func (c *Client) handleCredentialGrant(grant *channelv1.CredentialGrant) {
@@ -1191,7 +1205,7 @@ func (c *Client) runArtifactDelivery(delivery *channelv1.ArtifactDelivery) {
 			}
 		}
 	}
-	result, err := artifactdelivery.Deliver(c.baseCtxOrBackground(), c.httpClient, artifactdelivery.Config{
+	result, err := artifactdelivery.Deliver(c.baseCtxOrBackground(), c.directHTTP, artifactdelivery.Config{
 		BaseURL: firstNonEmpty(delivery.GetDeviceSyncUrl(), c.cfg.DeviceSyncURL), DeviceToken: deviceToken, WorkDir: c.cfg.WorkDir,
 	}, artifactdelivery.Request{
 		ItemID: delivery.GetItemId(), Name: delivery.GetName(), DestinationPath: delivery.GetDestinationPath(), Executable: delivery.GetExecutable(),
@@ -1303,7 +1317,7 @@ func (c *Client) runScenarioRequest(request *channelv1.ScenarioRequest) {
 	defer cancel()
 	response := &sharedv1.ScenarioResponse{CorrelationId: request.GetCorrelationId()}
 	var endpointURL string
-	transport := c.httpClient
+	transport := c.directHTTP
 	var err error
 	if isDesktopSessionRequest(request) {
 		if !desktopowner.AllowsRPC(request.GetScenario(), request.GetService(), request.GetMethod(), request.GetHttpPath(), request.GetHttpMethod()) {
@@ -1358,6 +1372,8 @@ func (c *Client) runScenarioRequest(request *channelv1.ScenarioRequest) {
 					} else if httpResponse.StatusCode < http.StatusOK || httpResponse.StatusCode >= http.StatusMultipleChoices {
 						response.Response = body
 						err = fmt.Errorf("scenario API returned HTTP %d", httpResponse.StatusCode)
+					} else if runtime.GOOS == "darwin" && isDesktopSessionRequest(request) && request.GetMethod() == "GetReadiness" {
+						response.Response = refineMacReadinessJSON(body, int(maxBytes), desktopowner.CheckMacConsole)
 					} else {
 						response.Response = body
 					}

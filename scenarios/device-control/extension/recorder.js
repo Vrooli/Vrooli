@@ -5,6 +5,10 @@ const draftAlarm = 'local-recording-expiry';
 const draftDuration = 5 * 60 * 1000;
 const draftRetention = 15 * 60 * 1000;
 const maxSteps = 250;
+const recordingTags = ('a button input select option textarea label output summary details fieldset form dialog ' +
+  'div span ul ol li article main section header footer nav aside table tr td th tbody thead p body ' +
+  'canvas img video audio svg path rect circle figure h1 h2 h3 h4 h5 h6 b i strong em small time').split(' ');
+const structuralPart = /^([a-z][a-z0-9]*):(?:only-of-type|nth-of-type\([1-9]\d{0,3}\):nth-last-of-type\([1-9]\d{0,3}\))$/;
 let draftQueue = Promise.resolve();
 let startingRecording = false;
 
@@ -17,7 +21,7 @@ function queueDraft(fn) {
 // This function is serialized by Chrome into an isolated, top-frame world.
 // No DOM text, attribute strings, addresses, key characters or field values
 // are passed back. A selector describes positions in the document only.
-function listenForSteps(id, deadline, policy, address) {
+function listenForSteps(id, deadline, policy, address, tags) {
   if (window !== window.top || location.href !== address) return false;
   globalThis.__vrooliRecording?.stop();
   const controller = new AbortController();
@@ -58,15 +62,27 @@ function listenForSteps(id, deadline, policy, address) {
     }
     return true;
   }
-  function selector(node) {
-    let result = '';
-    for (let depth = 0; node && node !== document.body; depth++, node = node.parentElement) {
-      if (depth >= 24 || !node.parentElement) return;
-      const index = Array.prototype.indexOf.call(node.parentElement.children, node) + 1;
-      if (index < 1 || index > 99999) return;
-      result = '>:nth-child(' + index + ')' + result;
+  function selector(element) {
+    let path = '', node = element;
+    for (let depth = 0; node && depth < 8; depth++, node = node.parentElement) {
+      const tag = node.localName;
+      if (!tags.includes(tag)) return;
+      // Count from both ends so a sibling insertion invalidates this step
+      // instead of selecting whatever moved into its former position.
+      let first = 1, last = 1;
+      for (let sib = node.previousElementSibling; sib; sib = sib.previousElementSibling) {
+        if (sib.localName === tag && ++first > 9999) return;
+      }
+      for (let sib = node.nextElementSibling; sib; sib = sib.nextElementSibling) {
+        if (sib.localName === tag && ++last > 9999) return;
+      }
+      const rank = first === 1 && last === 1 ? ':only-of-type'
+        : ':nth-of-type(' + first + '):nth-last-of-type(' + last + ')';
+      path = tag + rank + (path ? ' > ' + path : '');
+      if (path.length > 384) return;
+      const matches = document.querySelectorAll(path);
+      if (matches.length === 1 && matches[0] === element) return path;
     }
-    return node ? 'body' + result : undefined;
   }
   function flushScroll() {
     clearTimeout(scrollTimer);
@@ -123,7 +139,9 @@ function sanitizeStep(step) {
   const { action, width, height, x, y, delta_x, delta_y, selector, key } = step;
   const safe = { action, width, height };
   if (action === 'type' || action === 'click') {
-    if (typeof selector !== 'string' || !/^body(?:>:nth-child\([1-9]\d{0,4}\)){0,24}$/.test(selector)) return;
+    if (typeof selector !== 'string' || selector.length > 384) return;
+    const parts = selector.split(' > ');
+    if (parts.length > 8 || !parts.every(part => recordingTags.includes(structuralPart.exec(part)?.[1]))) return;
     if (action === 'type') return { ...safe, selector, redacted: true };
     if (Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < width && y < height) {
       return { ...safe, selector, x, y };
@@ -183,7 +201,7 @@ async function startDraft() {
     const id = crypto.randomUUID();
     const expiresAt = Date.now() + draftDuration;
     const [proof] = await tabDeadline(chrome.scripting.executeScript({
-      target: { tabId: tab.id }, args: [id, expiresAt, fieldPolicy, tab.url], func: listenForSteps,
+      target: { tabId: tab.id }, args: [id, expiresAt, fieldPolicy, tab.url, recordingTags], func: listenForSteps,
     }));
     if (!proof?.documentId || proof.result !== true) return { ok: false };
     const draft = {
@@ -198,6 +216,34 @@ async function startDraft() {
   } finally {
     startingRecording = false;
   }
+}
+
+// Only the popup can send. A page may advertise a destination, but cannot
+// discover whether a draft exists or read it by sending a port message.
+const libraries = new Map();
+function registerLibrary(port) {
+  const key = crypto.randomUUID();
+  const tabId = port.sender.tab.id;
+  const source = port.sender.origin;
+  const previous = libraries.get(tabId);
+  libraries.set(tabId, { key, source, tabId, port });
+  previous?.port.disconnect();
+  port.onDisconnect.addListener(() => {
+    if (libraries.get(tabId)?.key === key) libraries.delete(tabId);
+  });
+  port.postMessage({ type: 'LISTENING' });
+}
+
+async function sendToLibrary(message, recording) {
+  if (active || pairing || busy || recording.state !== 'stopped' || !recording.events.length ||
+      recording.id !== message.id) return { ok: false };
+  const [tab] = await tabDeadline(chrome.tabs.query({ active: true, currentWindow: true }));
+  const library = libraries.get(tab?.id);
+  if (!library || library.key !== message.key || tab.incognito || tab.pendingUrl ||
+      !tab.url?.startsWith(library.source + '/') || active || pairing || busy) return { ok: false };
+  libraries.delete(tab.id);
+  library.port.postMessage({ type: 'DRAFT', recording });
+  return { ok: true };
 }
 
 async function recordingMessage(message, sender) {
@@ -217,6 +263,7 @@ async function recordingMessage(message, sender) {
       await forgetDraft();
       return { ok: true };
     }
+    if (message.type === 'RECORDING_SEND') return sendToLibrary(message, recording);
     if (message.type === 'RECORDING_SAVE' && recording.state === 'stopped' && recording.events.length) return { ok: true, recording };
     return { ok: false };
   }

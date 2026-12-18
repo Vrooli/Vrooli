@@ -60,7 +60,7 @@ func TestBrowserbasePrivateStudioConsentAndRevoke(t *testing.T) {
 	f.browsers = browser.NewWithProfileRepositoryConfig(filepath.Join(root, "profiles"), session.NewManagerWithClient(nil), logrus.New(), profiles.FileRepositoryConfig{Authority: authority})
 	t.Cleanup(func() { f.browsers.Flush(context.Background()) })
 	f.cloud = newBrowserbaseSettings(f.db)
-	f.cloud.integrations = func(context.Context) string { return "http://localhost:12345/settings/integrations?setup=browserbase" }
+	f.cloud.integrations = func(*http.Request) string { return "http://localhost:12345/settings/integrations?setup=browserbase" }
 	f.cloud.authority = func() (*credentialauthority.Authority, error) { read.Add(1); return store, nil }
 	resolver := browserbase.Resolver{Transport: browserbaseRoundTrip(func(r *http.Request) (*http.Response, error) {
 		lookup.Add(1)

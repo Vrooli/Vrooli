@@ -379,7 +379,6 @@ describe('createActionExecutor', () => {
     it('returns success without executing anything', async () => {
       const action: BrowserAction = {
         type: 'done',
-        success: true,
         result: 'Task completed',
       };
 

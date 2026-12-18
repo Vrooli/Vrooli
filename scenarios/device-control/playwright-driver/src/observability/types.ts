@@ -157,19 +157,13 @@ export interface ModifiedConfigOption {
 /**
  * A single configuration option (all options view).
  */
-export interface ConfigOption {
-  /** Environment variable name */
-  env_var: string;
-  /** Configuration tier */
-  tier: ConfigTier;
-  /** Description of the option */
-  description: string;
-  /** Current value (as string) */
-  current_value: string;
-  /** Default value (as string) */
-  default_value: string;
-  /** Whether this option is modified from its default */
+export interface ConfigOption extends ModifiedConfigOption {
   is_modified: boolean;
+  data_type: 'boolean' | 'integer' | 'float' | 'string' | 'enum';
+  min?: number;
+  max?: number;
+  enum_values?: string[];
+  editable: false;
 }
 
 /**

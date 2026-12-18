@@ -17,10 +17,9 @@ const RuntimeIdentitySchema = "v1"
 var runtimeIdentityToken = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}$`)
 
 // RuntimeIdentity is the single version and digest contract shared by the
-// managed browser resource, BAS closure transfer and desktop launch path.
+// managed browser resource, Device Control closure transfer and desktop launch path.
 // SHA256 covers every regular payload file in a closure tree, including file
-// paths and modes, but excludes this identity-bearing manifest and install
-// receipt to avoid recursive hashing.
+// paths and modes. The manifest is stored outside the covered tree.
 type RuntimeIdentity struct {
 	SchemaVersion  string `json:"schema_version"`
 	Engine         string `json:"engine"`
@@ -75,10 +74,22 @@ func runtimeBundleVersion(engine, browserVersion, driver, driverVersion string) 
 	return fmt.Sprintf("br1-%s-%s-%s-%s", engine, browserVersion, driver, driverVersion)
 }
 
-// ComputeRuntimeDigest hashes the sorted closure payload by relative path,
-// mode, size and file content digest. browser-closure.json and the offline
-// receipt are excluded because they contain this digest.
+func validDigest(digest string) bool {
+	if len(digest) != sha256.Size*2 || strings.ToLower(digest) != digest {
+		return false
+	}
+	_, err := hex.DecodeString(digest)
+	return err == nil
+}
+
+// ComputeRuntimeDigest hashes every payload file by path, mode, size and bytes.
 func ComputeRuntimeDigest(root string) (string, error) {
+	return computeDigest(root, nil)
+}
+
+// Private caches and retained launches always hash the exact on-disk mode.
+// A desktop installer must additionally enforce its uniform permission policy.
+func computeDigest(root string, permissions func(os.FileMode) (os.FileMode, error)) (string, error) {
 	rootInfo, err := os.Lstat(root)
 	if err != nil {
 		return "", err
@@ -107,8 +118,24 @@ func ComputeRuntimeDigest(root string) (string, error) {
 		if err != nil {
 			return err
 		}
+		mode := info.Mode().Perm()
+		if permissions != nil {
+			if info.IsDir() {
+				if mode&0022 != 0 {
+					return fmt.Errorf("browser package directory is writable by other users")
+				}
+				return nil
+			}
+			mode, err = permissions(mode)
+			if err != nil {
+				return err
+			}
+		}
 		if info.IsDir() {
 			return nil
+		}
+		if info.Mode()&(os.ModeSetuid|os.ModeSetgid|os.ModeSticky) != 0 {
+			return fmt.Errorf("browser runtime rejects special file permissions: %s", file)
 		}
 		if !info.Mode().IsRegular() {
 			return fmt.Errorf("browser runtime digest rejects non-regular file: %s", file)
@@ -118,9 +145,6 @@ func ComputeRuntimeDigest(root string) (string, error) {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
-		if rel == "browser-closure.json" || rel == ".offline-install-receipt.json" {
-			return nil
-		}
 		if rel == "" || strings.HasPrefix(rel, "../") || filepath.IsAbs(rel) || strings.Contains(rel, "\\") {
 			return fmt.Errorf("browser runtime digest encountered unsafe path %q", rel)
 		}
@@ -137,7 +161,7 @@ func ComputeRuntimeDigest(root string) (string, error) {
 		if closeErr != nil {
 			return closeErr
 		}
-		entries = append(entries, fileEntry{path: rel, mode: info.Mode().Perm(), size: info.Size(), sum: hex.EncodeToString(h.Sum(nil))})
+		entries = append(entries, fileEntry{path: rel, mode: mode, size: info.Size(), sum: hex.EncodeToString(h.Sum(nil))})
 		return nil
 	})
 	if err != nil {

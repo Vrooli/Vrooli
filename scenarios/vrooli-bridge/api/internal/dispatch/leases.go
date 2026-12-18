@@ -65,4 +65,18 @@ func (s *MemoryDeviceLeaseStore) Held(deviceID, token string, now time.Time) boo
 	return token != "" && lease.Token == token
 }
 
+func (s *MemoryDeviceLeaseStore) Expiry(deviceID string, now time.Time) (time.Time, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	lease, ok := s.leases[deviceID]
+	if !ok {
+		return time.Time{}, false
+	}
+	if !lease.ExpiresAt.After(now) {
+		delete(s.leases, deviceID)
+		return time.Time{}, false
+	}
+	return lease.ExpiresAt, true
+}
+
 var _ DeviceLeaseStore = (*MemoryDeviceLeaseStore)(nil)

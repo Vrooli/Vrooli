@@ -88,6 +88,15 @@ export function PendingPairingPanel() {
                     {t(strings.fleet.pairing.requestPlatform)}: {request.os || "unknown"} / {request.arch || "unknown"}
                     {request.endpoint ? ` · ${request.endpoint}` : ""}
                   </p>
+                  <p className="text-xs text-app-muted-foreground">
+                    {t(strings.fleet.pairing.requestId)}:{" "}
+                    <code
+                      data-testid={selectors.fleet.pairingRequests.id({ id: request.id })}
+                      className="break-all font-mono text-app-foreground"
+                    >
+                      {request.id}
+                    </code>
+                  </p>
                 </div>
                 <code
                   data-testid={selectors.fleet.pairingRequests.words({ id: request.id })}

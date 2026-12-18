@@ -37,6 +37,10 @@ Use these decisions to resolve conflicts between code, guides and former product
 | D-028 | 2026-12-17 | Approvals pin an execution revision and its allowed targets. | Adding shared or editable schedules changes review scope. |
 | D-029 | 2026-12-17 | Sell an isolated verification outcome. | A future offer needs broader access or variable charges. |
 | D-030 | 2026-12-17 | A saved desktop pairing can outlive many helper launches. | Another platform takes over process ownership. |
+| D-031 | 2026-12-17 | Execution substrates are declared, not assumed. A strategy names the substrates that can host it (`Declaration.Substrates`); placement resolves them against a fleet inventory and reports local, remote or unsupported with explicit gaps and consent. No implicit machine substitution, and no evidence-class upgrade when a weaker substrate is chosen. `vrooli-emulator` is removed; its intended work belongs to Device Control and `scenario-to-desktop`. | A substrate cannot be named declaratively, or a caller needs a capability with no honest substrate to host it. |
+| D-032 | 2026-12-17 | A device verb runs on a trusted node through the Bridge dispatch gate as typed `{scenario, verb, args}` tokens (`DispatchService` → `RunsService`), never a shell string. A device-scoped verb carries the device id and the short-lived lease token; Device Control stays the authority for lease semantics. A remote request is refused when dispatch is unconfigured, never run locally. | Bridge changes its dispatch contract, or a device transport needs an out-of-band channel dispatch cannot carry. |
+| D-033 | 2026-12-17 | A dispatched verb is the qualified `device-control <command>` Bridge manifest vocabulary. A node-scoped inventory verb is declared in the dispatch manifest and exempt from the lease gate; every other device-control verb is device-scoped by default. Device Control registers the short-lived reach record with Bridge (`HoldDeviceLease`/`ReleaseDeviceLease`) around a device-scoped dispatch, keyed by the device's cross-node reach id. `RemoteDeviceState` reads a remote device and screenshot capture routes a remote device automatically (fetching the produced artifact's bytes back from Bridge). | A verb needs a lease but has no device, or a device has no stable cross-node identity. |
+| D-034 | 2026-12-17 | A routed actuation is authorized by a lease the node verifies against Bridge's reach record (`GetDeviceLease`), not a session the node holds; a locally invoked actuation still needs a local session. The node never trusts an unverifiable assertion. | Bridge exposes no lease read, or the node cannot reach Bridge. |
 
 ## Decision Details
 
@@ -375,6 +379,187 @@ compares each receipt with the current runtime instance and registers only
 its exact launch generation for process-owner shutdown. A controller cleanup
 receipt records release of desktop state. Only the launcher can confirm
 process exit. An unrelated, absent or uncertain receipt must stay visible.
+
+### D-031 — Execution substrates are declared, not assumed (2026-12-17)
+
+*Finding.* Host support was a compile-time/runtime gate: each adapter listed
+operating systems and compared them against a mutable `strategy.HostOS`, and
+the emulator guest path was Linux/KVM-only with no way to express "this can run
+on a trusted macOS node." That made "iOS on Linux/Windows" architecturally
+impossible rather than merely unimplemented, and it hard-coded host facts — GPU,
+hypervisor and evidence class — as constants.
+
+*Decision.* An adapter declares the **execution substrates** that can host it
+(`Declaration.Substrates`, for example `macos-host` or `linux-kvm`). A pure
+resolver (`api/internal/placement`) matches those requirements against an
+inventory of machines the operator may place work on — local, trusted fleet
+nodes, and rented cloud — and returns an ordered plan: local first, remote
+second, with an explicit gap when nothing satisfies the requirement. The
+substrate catalogue is data (host requirements, hypervisor need, licence, cost,
+evidence class), so "best substrate for this machine" is a lookup rather than a
+constant.
+
+*Invariants.* No implicit substitution: the resolver never returns a machine the
+caller did not declare acceptable, and a remote or rented candidate carries the
+consent a caller must obtain. No evidence upgrade: a Wine, emulated or OCR
+substrate is rated at the evidence it can actually produce, and a result can
+never inherit a stronger class than its substrate. This extends D-002 (probe is
+truth) from a device to a machine, and D-008 (Bridge owns reach, this scenario
+owns operation) from desktop to every device transport.
+
+*Alternatives.* Hard-code a per-OS matrix of emulator capabilities: rejected, it
+is the constant this replaces. Add a second resolver in Bridge: rejected, it
+would duplicate authority (D-008). Silently fall back to a weaker local
+substrate: rejected, it violates the "never choose a different node implicitly"
+rule and would upgrade evidence.
+
+*Migration.* `ResolveHostSupport` and `SupportedHostOS` remain for adapters that
+have not migrated; placement derives an equivalent requirement from the host
+list. The iOS adapters declare `macos-host` today. The Android isolated guest
+should declare `linux-kvm` (and `windows-whpx` where it becomes available) when
+the guest path becomes substrate-driven.
+
+*`vrooli-emulator`.* Removed from the tree. It carried forked
+desktop-live-session and screen-recording code with no live consumer; the work
+belongs to Device Control (operation) and `scenario-to-desktop` (delivery). The
+RCL fleet-adoption budget baseline was regenerated after removal.
+
+### D-032 — Remote device verbs use the Bridge dispatch gate (2026-12-17)
+
+*Finding.* Placement can name a trusted node as the substrate for a device
+operation, but nothing could act on that verdict: Device Control had no client
+for the Bridge dispatch lane, so a "remote" candidate was advisory only. The
+`interactive` proto is WebRTC signaling, not a command transport, so it is not
+the lane for a device verb.
+
+*Decision.* A device verb runs on a node through the existing Bridge dispatch
+protocol — `DispatchService.DispatchJob` for `{scenario: "device-control", verb,
+args}` and `RunsService.WaitRun` for the durable terminal result. Device Control
+carries the client (`FleetDispatch`, wired via `Service.SetFleetDispatch`),
+exposed as `device-control fleet dispatch` and `POST /api/v1/fleet/dispatch`.
+Bridge owns node trust, the verb allowlist and the node's granted scopes; the
+job is carried as typed tokens and never a shell string. A device-scoped verb
+carries the device id and the short-lived lease token so the node fences the
+operation against the lease Device Control holds, keeping Device Control the
+authority for lease semantics (D-008). A remote request is refused with
+`fleet_dispatch_unavailable` when dispatch is unconfigured; it is never run
+locally.
+
+*Alternatives.* Generalize the `interactive` WebRTC lane to carry device verbs:
+rejected, it is a media/signaling protocol and would rebuild a command transport
+that dispatch already provides. A second device-specific channel: rejected, it
+would duplicate Bridge's trust and allowlist authority.
+
+*Remaining.* Each operation (capture, actuate, flow) still runs in-process. The
+transport is no longer the blocker; routing an operation to prefer a remote
+candidate when placement selects one is the next step.
+
+### D-033 — The device lease is registered with Bridge; a remote read is the reference (2026-12-17)
+
+*Finding.* D-032 carried a device id and a lease token on a device-scoped
+dispatch, and Bridge checked them against a held lease — but nothing ever
+recorded that lease, and the verb Device Control sent was unqualified
+(`device list`), so Bridge's manifest allowlist rejected it. The remote lane was
+therefore unreachable: a device-scoped verb could never be authorized, and a
+node-scoped inventory verb could never be admitted.
+
+*Decision.* Three rules close the contract.
+
+1. **Qualified verbs.** A dispatched verb is the Bridge manifest vocabulary,
+   `device-control <command>`. Device Control normalizes any caller form to it
+   (`qualifyDeviceVerb`); the node strips exactly one leading scenario token and
+   runs its own CLI. A verb is device-scoped unless the dispatch manifest
+   declares it node-scoped.
+
+2. **Node-scoped verbs are declared, not inferred.** A device-control verb that
+   reads a node's device inventory without targeting one device
+   (`device-control device list`) is listed in the dispatch manifest's
+   `node_scoped` set, so it is exempt from the lease gate. Every other
+   device-control verb is device-scoped by default, so a new verb can never
+   silently run against hardware without a lease. A node-scoped verb is still
+   gated by the manifest allowlist and the node's granted scopes.
+
+3. **Device Control registers the reach record.** Bridge stores only a
+   short-lived reach record; Device Control remains the authority for lease
+   semantics (D-008). Before a device-scoped dispatch, Device Control validates
+   the lease it holds, records the device's cross-node reach key with Bridge
+   (`DispatchService.HoldDeviceLease`), dispatches, and releases the record
+   (`ReleaseDeviceLease`) as soon as the dispatch returns. A released or expired
+   token can never authorize a later dispatch. A device-scoped remote verb with
+   no reach registrar is refused rather than dispatched unauthorized.
+
+*Identity.* A device's cross-node reach key is its Bridge device id when it is
+Bridge-attached, else its local id. The node resolves the device by its stable
+serial (its ADB serial, else its Bridge id), passed as the verb's positional.
+This is the identity handshake: the control plane and the node may name the same
+hardware differently, and the serial is the shared identity.
+
+*Reference.* `Service.RemoteDeviceState` is the first operation routed by
+placement rather than run in-process: a device reachable only through a trusted
+node is read there, under the lease Device Control holds, and the node's JSON
+state is decoded. It is read-only and moves no bytes — bounded structured text
+rides the run's output. `device-control device state <id>` routes automatically
+through the same path (acquiring a short observation lease); `device-control
+fleet device-state` and `POST /api/v1/fleet/device-state` expose it explicitly
+with a caller-supplied lease.
+
+Screenshot capture routes automatically. `Service.Capture` detects a routable
+remote device, acquires a short observation lease, dispatches `device
+screenshot` to the host node — the dispatch manifest declares the verb's `--out`
+artifact, so the node uploads the PNG under its run — fetches the produced bytes
+by reference, and persists them as local evidence. The existing screenshot CLI
+and evidence-download surface therefore work unchanged on a remote device.
+Routing requires a configured Bridge dispatch and a stable cross-node identity
+(a serial or Bridge id); otherwise the honest capability gap is kept rather than
+a guess.
+
+*Alternatives.* Key the lease on the verb prefix alone without a node-scoped
+set: rejected, the inventory verb has no device and could never be admitted.
+Key the lease on the presence of a `device_id`: rejected, a caller could put the
+device in the verb's args and bypass the lease gate. Store the lease only in
+Device Control: rejected, the node runs the verb and Bridge must gate the reach
+before any node is contacted.
+
+*Remaining.* Screen recording follows the same artifact path as screenshot.
+Actuation is gated on a node-lease contract: the node's `device actuate`
+requires a lease valid on the node, so routing an input needs Device Control to
+establish a node-side lease first — the next design step. A produced artifact's
+bytes are fetched from Bridge by their reference (`GetRunArtifact`); the node
+uploads a produced artifact to Bridge under its run.
+
+### D-034 — Remote actuation needs a node-side lease, verified against Bridge (2026-12-17)
+
+*Finding.* A screenshot and a state read route to a device's host node because
+the node's CLI executes them without a local lease. Actuation is different: the
+node's `device actuate <serial> --lease <token>` requires a lease the node's own
+device-control holds, and the control plane's lease (which Bridge admits a
+dispatch against) is not that lease. So a routed input would be rejected at the
+node. Recording and screenshots are unaffected because neither requires a node
+lease to execute.
+
+*Decision.* The node verifies a dispatched device-scoped lease against Bridge's
+short-lived reach record rather than expecting a local session. Concretely:
+Device Control already registers the lease with Bridge (`HoldDeviceLease`) before
+a device-scoped dispatch; Bridge gains a narrow read (`GetDeviceLease`) that
+answers whether a token is currently held for a device; and the node's
+device-control accepts, for an actuation dispatched with a device id and lease
+token, a token Bridge confirms is held. A locally invoked actuation (no dispatch)
+still requires a session the node itself holds, so operator leases keep their
+current semantics. The node never trusts an unverifiable assertion: it asks
+Bridge, the same authority that admitted the dispatch.
+
+*Alternatives.* Have the control plane dispatch a `session adopt` verb to the
+node before each actuation: rejected, it is a two-step dance with its own race
+and teardown, and it would need a node-scoped adoption verb that could register
+an arbitrary token. Inject the lease token into the node job's environment and
+trust it: rejected, it lets the node execute an unverifiable assertion. Relax the
+node's lease requirement for any dispatched verb unconditionally: rejected, it
+removes the fence entirely.
+
+*Remaining.* `GetDeviceLease` on Bridge and the node's Bridge-verified lease path
+are not implemented; a routed actuation is refused today. Screen recording routes
+through the artifact path (D-033). The identity handshake for actuation is the
+same serial-or-Bridge-id rule as capture.
 
 ## Superseded Decisions
 

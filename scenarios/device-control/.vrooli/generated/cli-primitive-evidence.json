@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "device-control",
   "generator": "v1.0.0",
-  "manifest_hash": "b68014172f722498ada76455e0cbdc266f5dcd28cc8ca55d8d8846fea9f21be9",
+  "manifest_hash": "0c145d70700411f9016cdbe5cbf0eba01b097cd0f1dedc3222098bb084b32d29",
   "commands": [
     {
       "path": "agent abort",
@@ -994,6 +994,36 @@
       "path": "device watch",
       "group": "device",
       "command": "watch",
+      "binding": "."
+    },
+    {
+      "path": "fleet artifact",
+      "group": "fleet",
+      "command": "artifact",
+      "binding": "."
+    },
+    {
+      "path": "fleet device-state",
+      "group": "fleet",
+      "command": "device-state",
+      "binding": "."
+    },
+    {
+      "path": "fleet devices",
+      "group": "fleet",
+      "command": "devices",
+      "binding": "."
+    },
+    {
+      "path": "fleet dispatch",
+      "group": "fleet",
+      "command": "dispatch",
+      "binding": "."
+    },
+    {
+      "path": "fleet nodes",
+      "group": "fleet",
+      "command": "nodes",
       "binding": "."
     },
     {

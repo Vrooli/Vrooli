@@ -27,6 +27,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/vrooli/platform-go/desktopowner"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopvideo"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
@@ -40,10 +41,11 @@ const (
 )
 
 var (
-	ErrScreenLocked     = errors.New("macOS screen locked")
-	ErrNoDisplay        = errors.New("no active macOS display")
+	ErrScreenLocked     = errors.New("screen locked")
+	ErrNoDisplay        = errors.New("no active display")
 	ErrNativeBuild      = errors.New("native macOS companion build required")
 	ErrUnavailable      = errors.New("native host desktop unavailable")
+	errDisplaySize      = fmt.Errorf("%w: unsupported display size", ErrUnavailable)
 	ErrPermissionDenied = errors.New("native host desktop permission denied")
 )
 
@@ -66,7 +68,14 @@ func (b *boundedOutput) Write(p []byte) (int, error) {
 // Backend is deliberately limited to the current process's logged-in user
 // session.  It does not discover or switch sessions and it never treats a
 // successful executable lookup as permission evidence.
+type windowsEvents interface {
+	mouse(context.Context, *desktopv1.Action) error
+	buttonUp(context.Context, desktopv1.PointerAction_Button) error
+	key(context.Context, uint16, bool) error
+	character(context.Context, rune) error
+}
 type Backend struct {
+	win                                          windowsEvents
 	mu                                           sync.Mutex
 	platform                                     string
 	command                                      commandFn
@@ -75,7 +84,7 @@ type Backend struct {
 	lookPath                                     func(string) (string, error)
 	nativeCapture                                captureFn
 	quartz                                       func(quartzEvent) error
-	displayFacts                                 func(context.Context) (darwinDisplay, error)
+	displayFacts                                 func(context.Context) (desktopDisplay, error)
 	encoder                                      desktopvideo.VP8Encoder
 	clipboardWrite                               clipboardWriteFn
 	display                                      string
@@ -172,6 +181,15 @@ func NewForSession(sessionID string) (*Backend, error) {
 	return b, nil
 }
 
+// NewCompanion binds only the primary display. The application automation
+// helper keeps its own process-scoped selection and virtual coordinates.
+func NewCompanion(sessionID string) (*Backend, error) {
+	b, err := NewForSession(sessionID)
+	if err == nil && b.platform == "windows" {
+		err = bindWindowsDesktop(b)
+	}
+	return b, err
+}
 func newBackendForPlatform(platform string, command commandFn, run runFn) *Backend {
 	display := platform + "-current-user-display"
 	if platform == "darwin" {
@@ -222,14 +240,14 @@ func (b *Backend) supportsVP8Encoder(ctx context.Context) bool {
 	return false
 }
 
-type darwinDisplay struct {
+type desktopDisplay struct {
 	user          string
 	id            uint32
 	width, height int
 	screen, input bool
 }
 
-func (v darwinDisplay) revision() string {
+func (v desktopDisplay) revision() string {
 	hash := sha256.Sum256([]byte(fmt.Sprintf("main/%d/%d/%d", v.id, v.width, v.height)))
 	return fmt.Sprintf("%x", hash[:])
 }
@@ -255,47 +273,66 @@ func fromBGRA(data []byte, width, height, stride int) (*image.RGBA, error) {
 	return img, nil
 }
 
-func (b *Backend) currentDisplay(ctx context.Context) (darwinDisplay, error) {
-	if b.displayFacts == nil || b.platform != "darwin" || ctx.Err() != nil {
-		return darwinDisplay{}, ErrUnavailable
+func (b *Backend) currentDisplay(ctx context.Context) (desktopDisplay, error) {
+	if b.displayFacts == nil || ctx.Err() != nil {
+		return desktopDisplay{}, ErrUnavailable
 	}
 	v, err := b.displayFacts(ctx)
 	if err != nil {
-		return darwinDisplay{}, err
+		return desktopDisplay{}, err
 	}
-	if v.user == "" || v.user == "root" || v.id == 0 || !validNativeFrame(v.width, v.height) {
-		return darwinDisplay{}, ErrUnavailable
+	if v.user == "" || v.user == "root" {
+		return desktopDisplay{}, ErrUnavailable
+	}
+	if v.id == 0 || v.width <= 0 || v.height <= 0 {
+		return desktopDisplay{}, ErrNoDisplay
+	}
+	if !validNativeFrame(v.width, v.height) {
+		return desktopDisplay{}, errDisplaySize
 	}
 	return v, nil
 }
 
 func (b *Backend) Probe(ctx context.Context) (NativeProbe, error) {
+	sessionType := "Aqua"
+	if b.platform == "windows" {
+		sessionType = "Windows"
+	}
 	v, err := b.currentDisplay(ctx)
 	if err != nil {
+		var issue desktopowner.MacSessionIssue
 		switch {
+		case ctx.Err() != nil:
+			return NativeProbe{}, ctx.Err()
+		case errors.As(err, &issue):
+			return NativeProbe{PermissionCode: string(issue)}, nil
 		case errors.Is(err, ErrNativeBuild):
 			return NativeProbe{PermissionCode: "native_build_required"}, nil
 		case errors.Is(err, ErrScreenLocked):
-			return NativeProbe{PermissionCode: "screen_locked"}, nil
+			return NativeProbe{SessionType: sessionType, PermissionCode: "screen_locked"}, nil
 		case errors.Is(err, ErrNoDisplay):
 			return NativeProbe{PermissionCode: "no_display"}, nil
-		case ctx.Err() != nil:
-			return NativeProbe{}, ctx.Err()
+		case errors.Is(err, errDisplaySize):
+			return NativeProbe{PermissionCode: "display_size_unsupported"}, nil
 		default:
-			return NativeProbe{}, nil
+			if b.platform == "windows" {
+				return NativeProbe{SessionType: sessionType, PermissionCode: "no_interactive_session"}, nil
+			}
+			return NativeProbe{PermissionCode: string(desktopowner.MacSessionUnverified)}, nil
 		}
 	}
-	probe := NativeProbe{ActiveUser: v.user, SessionType: "Aqua"}
+	probe := NativeProbe{ActiveUser: v.user, SessionType: sessionType}
 	switch {
 	case !v.screen:
 		probe.PermissionCode = "screen_recording_required"
 	case !v.input:
 		probe.PermissionCode = "accessibility_required"
-	case !b.supportsVP8Encoder(ctx):
-		probe.PermissionCode = "vp8_encoder_unavailable"
 	default:
-		probe.VP8EncoderAvailable = true
+		probe.VP8EncoderAvailable = b.supportsVP8Encoder(ctx)
 		probe.DisplayID, probe.Width, probe.Height, probe.GeometryRevision = b.display, uint32(v.width), uint32(v.height), v.revision()
+		if b.platform == "windows" {
+			return probe, nil
+		}
 		// Availability of the optional text commands does not grant clipboard
 		// access. The exact control lease is checked again at each transfer.
 		_, readErr := b.lookPath("pbpaste")
@@ -399,7 +436,7 @@ func (b *Backend) Observe(ctx context.Context) (sessions.DesktopObservation, err
 }
 
 func (b *Backend) observePixelsLocked(ctx context.Context) (sessions.DesktopObservation, error) {
-	var before darwinDisplay
+	var before desktopDisplay
 	if b.displayFacts != nil {
 		var err error
 		before, err = b.currentDisplay(ctx)
@@ -824,6 +861,10 @@ func (b *Backend) applyKeyPress(ctx context.Context, key string) error {
 		}
 		return b.postQuartz(ctx, quartzEvent{character: ch})
 	}
+	if b.win != nil {
+		ch, _ := utf8.DecodeRuneInString(key)
+		return b.win.character(ctx, ch)
+	}
 	if strings.ContainsAny(key, "+^%~()[]{}") {
 		key = "{" + key + "}"
 	}
@@ -836,6 +877,9 @@ func printableKey(key string) bool {
 }
 
 func (b *Backend) applyKeyCode(ctx context.Context, code uint16, down bool) error {
+	if b.win != nil {
+		return b.win.key(ctx, code, down)
+	}
 	if b.platform == "darwin" {
 		released := uint32(0)
 		if !down {
@@ -1065,7 +1109,7 @@ func (b *Backend) activationProbe(ctx context.Context) (activationRecord, error)
 func (b *Backend) capture(ctx context.Context) (image.Image, error) {
 	ctx, cancel := context.WithTimeout(ctx, commandTimeout)
 	defer cancel()
-	if b.platform == "darwin" {
+	if b.nativeCapture != nil || b.platform == "darwin" {
 		if b.nativeCapture == nil {
 			return nil, ErrNativeBuild
 		}
@@ -1127,7 +1171,7 @@ func (b *Backend) CaptureJPEG(ctx context.Context, revision string, limit int) (
 }
 
 func (b *Backend) videoFrame(ctx context.Context, revision string) (sessions.DesktopObservation, error) {
-	if b == nil || b.platform != "darwin" || b.display != "main" {
+	if b == nil || b.nativeCapture == nil || b.display != "main" {
 		return sessions.DesktopObservation{}, ErrUnavailable
 	}
 	b.mu.Lock()
@@ -1226,6 +1270,9 @@ func (b *Backend) validateAction(action *desktopv1.Action) error {
 }
 
 func (b *Backend) applyWindows(ctx context.Context, action *desktopv1.Action) error {
+	if b.win != nil {
+		return b.win.mouse(ctx, action)
+	}
 	var expression string
 	switch {
 	case action.GetPointer() != nil:
@@ -1759,6 +1806,9 @@ func windowsPointerExpression(x, y int, kind desktopv1.PointerAction_Kind, butto
 }
 
 func (b *Backend) releaseWindowsButton(ctx context.Context, button desktopv1.PointerAction_Button) error {
+	if b.win != nil {
+		return b.win.buttonUp(ctx, button)
+	}
 	ups := map[desktopv1.PointerAction_Button]string{desktopv1.PointerAction_BUTTON_PRIMARY: "0x0004", desktopv1.PointerAction_BUTTON_SECONDARY: "0x0010", desktopv1.PointerAction_BUTTON_MIDDLE: "0x0040"}
 	up, ok := ups[button]
 	if !ok {

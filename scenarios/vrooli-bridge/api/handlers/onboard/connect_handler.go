@@ -449,6 +449,9 @@ func (h *connectHandler) StartOnboarding(ctx context.Context, req *connect.Reque
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 		}
 	}
+	if req.Msg.GetDesktopLink() && (req.Msg.GetMachineId() == "" || !req.Msg.GetDesktopCompanion() || req.Msg.GetUser() == "root") {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("desktop link requires a selected machine and a user desktop companion"))
+	}
 	input := onboard.StartInput{
 		Actor:                actor,
 		MachineID:            req.Msg.GetMachineId(),
@@ -466,6 +469,8 @@ func (h *connectHandler) StartOnboarding(ctx context.Context, req *connect.Reque
 		Capabilities:         req.Msg.GetCapabilities(),
 		VerifyTimeoutSeconds: req.Msg.GetVerifyTimeoutSeconds(),
 		SkipSetup:            req.Msg.GetSkipSetup(),
+		DesktopCompanion:     req.Msg.GetDesktopCompanion(),
+		DesktopLink:          req.Msg.GetDesktopLink(),
 		SkipPrereqs:          req.Msg.GetSkipPrereqs(),
 		ProvisionSudo:        req.Msg.GetProvisionSudo(),
 		SetupPreset:          firstSetupValue(req.Msg.GetSetupPreset(), profile.Preset),

@@ -401,12 +401,17 @@ func TestStrategyListDerivesTiersFromCapabilities(t *testing.T) {
 	require.Equal(t, http.StatusOK, response.Code)
 	var body struct {
 		Strategies []struct {
-			ID    string   `json:"id"`
-			Tiers []string `json:"tiers"`
+			ID         string   `json:"id"`
+			Tiers      []string `json:"tiers"`
+			Substrates []string `json:"substrates"`
+			Placement  struct {
+				Status string `json:"status"`
+			} `json:"placement"`
 		} `json:"strategies"`
 	}
 	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &body))
 	for _, item := range body.Strategies {
+		require.NotEmpty(t, item.Placement.Status, "every strategy reports a placement status")
 		if item.ID != "google-cast" {
 			continue
 		}

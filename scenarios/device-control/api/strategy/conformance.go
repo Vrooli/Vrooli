@@ -1,6 +1,12 @@
 package strategy
 
-import "context"
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/placement"
+)
 
 type ConformanceReport struct {
 	StrategyID          string   `json:"strategy_id"`
@@ -58,6 +64,14 @@ func checkDeclaration(s Strategy, d Declaration) ConformanceReport {
 		r.Failed = append(r.Failed, "identity: declaration strategy_id does not match selected strategy")
 	}
 	r.Status, r.Tiers, r.NextActions, r.Promotable, r.EvidenceClass, r.MinimumUsefulFPS = d.Status, Tiers(d), append([]string{}, d.NextActions...), d.Promotable, d.EvidenceClass, d.MinimumUsefulFPS
+	// A declared substrate is a requirement the resolver matches against a fleet
+	// inventory. An unknown kind can never be matched, so it must fail closed
+	// here rather than resolve to a silent gap at placement time.
+	for _, kind := range d.Substrates {
+		if _, known := placement.Lookup(placement.SubstrateKind(strings.TrimSpace(kind))); !known {
+			r.Failed = append(r.Failed, fmt.Sprintf("substrates: unknown execution substrate %q", kind))
+		}
+	}
 	if d.Status != StatusAvailable {
 		r.Passed = append(r.Passed, "transcript-replay", "unavailable-disposition")
 		return r

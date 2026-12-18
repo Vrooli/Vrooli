@@ -715,6 +715,84 @@
               "network:internal"
             ]
           }
+        },
+        {
+          "name": "desktop-link",
+          "description": "Use this Mac's verified SSH connection for desktop traffic until disabled or re-paired",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Machine id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "expected-node",
+              "required": true,
+              "description": "Reviewed node id"
+            },
+            {
+              "name": "expected-generation",
+              "required": true,
+              "description": "Reviewed enrollment generation"
+            },
+            {
+              "name": "mode",
+              "required": true,
+              "description": "on or off"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "MachineService",
+            "method": "SetDesktopLink"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "update-agent",
+          "description": "Refresh the managed Mac agent through its verified desktop link and confirm reconnection without pairing again",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Machine id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "expected-node",
+              "required": true,
+              "description": "Reviewed node id"
+            },
+            {
+              "name": "expected-generation",
+              "required": true,
+              "description": "Reviewed enrollment generation"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "MachineService",
+            "method": "UpdatePairedAgent"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          }
         }
       ]
     },
@@ -1970,7 +2048,8 @@
             { "name": "verify-timeout", "description": "Seconds to wait for ONLINE" },
             { "name": "preset", "description": "Named setup preset (for example: development, production, minimal)" },
             { "name": "provision-service-user", "description": "Separate OS account for the privileged provisioning helper" },
-            { "name": "include-optional", "bool": true, "description": "Apply optional host safeguards" },
+            { "name": "desktop-link", "bool": true, "description": "Set up the Mac desktop companion and keep this pairing connected over the verified SSH login if direct access is unavailable. No screen or input permissions are granted." },
+            { "name": "desktop-companion", "bool": true, "description": "Enable the desktop companion on the paired login, including minimal installations. OS screen and input consent still applies." },
             { "name": "skip-setup", "bool": true, "description": "Skip node setup" },
             { "name": "skip-prereqs", "bool": true, "description": "Assume prerequisites are installed" },
             { "name": "provision-sudo", "bool": true, "description": "Provision scoped passwordless sudo" },
@@ -2047,6 +2126,11 @@
             {
               "name": "provision-service-user",
               "description": "Separate OS principal for the privileged provisioning helper"
+            },
+            {
+              "name": "desktop-companion",
+              "description": "Enable the desktop companion on the paired login, including minimal installations. OS screen and input consent still applies.",
+              "bool": true
             },
             {
               "name": "skip-setup",
@@ -2626,6 +2710,16 @@
       "service": "AttachedDeviceService",
       "method": "GetAttachedDevice",
       "reason": "Trust-state lookup is consumed by Device Control's lease fence; operators use the attached-device inventory command rather than a separate CLI read."
+    },
+    {
+      "service": "DispatchService",
+      "method": "HoldDeviceLease",
+      "reason": "Device Control registers a device's short-lived reach record with Bridge before a device-scoped dispatch. It is a control-plane-to-control-plane call, not an operator CLI command."
+    },
+    {
+      "service": "DispatchService",
+      "method": "ReleaseDeviceLease",
+      "reason": "Device Control drops a device's reach record when a device-scoped dispatch returns. It is a control-plane-to-control-plane call, not an operator CLI command."
     }
   ]
 }

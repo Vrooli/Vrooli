@@ -20,6 +20,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 	"github.com/google/uuid"
+	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopinput"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
@@ -75,6 +76,8 @@ type Backend struct {
 	loginID         string
 	compositorOwner string
 	restore         *RestoreGrant
+	ownerKey        string
+	restoreActor    string
 	openRemoteFn    func(context.Context, dbus.ObjectPath) (*os.File, error)
 	newFrames       func(context.Context, *os.File, PipeWireStream, int, int) (portalFrames, error)
 	frames          portalFrames
@@ -303,7 +306,8 @@ func (b *Backend) NeedsSharing(control bool) bool {
 
 // PrepareObservation runs after signed admission, outside the helper's
 // database transaction. The local portal can take time to confirm a grant.
-func (b *Backend) PrepareObservation(ctx context.Context, control bool) (err error) {
+func (b *Backend) PrepareObservation(ctx context.Context, lease sessions.DesktopLease) (err error) {
+	control := lease.Control
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.frames != nil {
@@ -319,6 +323,15 @@ func (b *Backend) PrepareObservation(ctx context.Context, control bool) (err err
 			err = errors.Join(err, b.endSharing(cleanup))
 		}
 	}()
+	if b.ownerKey != "" {
+		if lease.Actor == "" {
+			return ErrPermissionDenied
+		}
+		if b.restoreActor != lease.Actor {
+			b.restoreActor = lease.Actor
+			b.restore = OwnerGrant(b.compositor, b.ownerKey, lease.Actor, credentialauthority.Default)
+		}
+	}
 	bounded, cancel := context.WithTimeout(ctx, portalTimeout)
 	defer cancel()
 	remote, stream, err := b.openPipeWireStream(bounded)
@@ -546,19 +559,27 @@ func (b *Backend) validateAction(command sessions.DesktopCommand) error {
 	return ErrUnavailable
 }
 
-// RestoreGrant is held in memory by one serialized companion for one login.
-// Helpers and other callers retain the default one-session behavior.
-type RestoreGrant struct{ token string }
-
 func NewForSharing(ctx context.Context, compositor string, grant *RestoreGrant) (*Backend, error) {
 	b, err := New(ctx, compositor)
 	if err != nil {
 		return nil, err
 	}
-	if b.portalUint(ctx, "org.freedesktop.portal.RemoteDesktop", "version") >= 2 {
+	if grant != nil && b.supportsRestore(ctx) {
 		b.restore = grant
 	}
 	return b, nil
+}
+
+// EnableOwnerSharing binds the chooser to the signed lease actor. A Portal
+// account and the local Studio operator can share the same desktop helper.
+func (b *Backend) EnableOwnerSharing(ctx context.Context, signer string) {
+	if signer != "" && b.supportsRestore(ctx) {
+		b.ownerKey = signer
+	}
+}
+
+func (b *Backend) supportsRestore(ctx context.Context) bool {
+	return b.portalUint(ctx, "org.freedesktop.portal.RemoteDesktop", "version") >= 2
 }
 
 func (b *Backend) ensureRemoteDesktop(ctx context.Context) (err error) {
@@ -595,11 +616,7 @@ func (b *Backend) ensureRemoteDesktop(ctx context.Context) (err error) {
 	}
 	options := map[string]dbus.Variant{"types": dbus.MakeVariant(deviceKeyboard | devicePointer)}
 	if b.restore != nil {
-		options["persist_mode"] = dbus.MakeVariant(uint32(1))
-		if b.restore.token != "" {
-			options["restore_token"] = dbus.MakeVariant(b.restore.token)
-			b.restore.token = ""
-		}
+		b.restore.selectDevices(options)
 	}
 	if _, err = b.portalRequest(ctx, "org.freedesktop.portal.RemoteDesktop", "SelectDevices", path, options); err != nil {
 		return err
@@ -615,9 +632,6 @@ func (b *Backend) ensureRemoteDesktop(ctx context.Context) (err error) {
 	if err != nil {
 		return err
 	}
-	if b.restore != nil {
-		b.restore.token, _ = started["restore_token"].Value().(string)
-	}
 	// An absolute pointer requires a ScreenCast stream. The portal may omit it
 	// for keyboard-only grants; refusing in that case prevents a wrong-target
 	// relative motion from being mistaken for a coordinate action.
@@ -628,6 +642,12 @@ func (b *Backend) ensureRemoteDesktop(ctx context.Context) (err error) {
 	// Requesting keyboard and pointer access does not prove either was granted.
 	devices, _ := started["devices"].Value().(uint32)
 	b.inputAllowed = devices&(deviceKeyboard|devicePointer) == deviceKeyboard|devicePointer
+	// Replaying a view-only approval on the next control request would
+	// prevent the owner from ever choosing to enable remote interaction.
+	if b.restore != nil && b.stream != 0 && b.inputAllowed {
+		token, _ := started["restore_token"].Value().(string)
+		b.restore.remember(token)
+	}
 	b.session, b.started = path, true
 	committed = true
 	return nil

@@ -13,9 +13,7 @@ import type {
   ElementLabel,
   InferenceReceipt,
   TokenUsage,
-  VisionAnalysisRequest,
-  VisionAnalysisResponse,
-  VisionModelSpec,
+  VisionModelClient,
 } from '../vision-client/types';
 
 /**
@@ -95,7 +93,6 @@ export interface NavigationStep {
   action: BrowserAction;
   reasoning: string;
   screenshot: Buffer;
-  annotatedScreenshot?: Buffer;
   currentUrl: string;
   tokensUsed: TokenUsage;
   inferenceReceipt?: InferenceReceipt;
@@ -183,13 +180,11 @@ export interface VisionAgent {
  */
 export interface VisionAgentDeps {
   /** Vision model client for LLM calls */
-  visionClient: VisionModelClientInterface;
+  visionClient: VisionModelClient;
 
-  /** Screenshot capture service */
-  screenshotCapture: ScreenshotCaptureInterface;
-
-  /** Element annotator service */
-  annotator: ElementAnnotatorInterface;
+  /** Throw when the current owner cannot view or act. Charge admitted actions once. */
+  admit(page: Page, action?: BrowserAction): void;
+  captureScreenshot(page: Page, options: { quality: number; fullPage: boolean }): Promise<Buffer>;
 
   /** Action executor service */
   actionExecutor: ActionExecutorInterface;
@@ -199,41 +194,6 @@ export interface VisionAgentDeps {
 
   /** Logger */
   logger: LoggerInterface;
-}
-
-/**
- * Interface for screenshot capture.
- * Testing seam: Mock for unit tests.
- */
-export interface ScreenshotCaptureInterface {
-  capture(page: Page, options?: ScreenshotOptions): Promise<Buffer>;
-}
-
-/**
- * Screenshot capture options.
- */
-export interface ScreenshotOptions {
-  quality?: number;
-  fullPage?: boolean;
-  format?: 'png' | 'jpeg';
-}
-
-/**
- * Interface for element annotator.
- * Testing seam: Mock for unit tests.
- */
-export interface ElementAnnotatorInterface {
-  annotate(screenshot: Buffer, elements: ElementLabel[]): Promise<AnnotatedScreenshot>;
-}
-
-/**
- * Result of element annotation.
- */
-export interface AnnotatedScreenshot {
-  /** Screenshot with numbered labels */
-  image: Buffer;
-  /** Element metadata keyed by label ID */
-  labels: ElementLabel[];
 }
 
 /**
@@ -286,27 +246,6 @@ export interface ActionExecutionContext {
  */
 export interface StepEmitterInterface {
   emit(step: NavigationStep, callbackUrl: string): Promise<void>;
-}
-
-/**
- * Interface for vision model client.
- * Re-exported from vision-client/types.ts for convenience.
- */
-export interface VisionModelClientInterface {
-  analyze(request: VisionAnalysisRequestInterface): Promise<VisionAnalysisResponseInterface>;
-  getModelSpec(): VisionModelSpecInterface;
-}
-
-// These aliases keep the agent and provider client on one request/response
-// contract instead of maintaining parallel modality declarations.
-export type VisionAnalysisRequestInterface = VisionAnalysisRequest;
-export type VisionAnalysisResponseInterface = VisionAnalysisResponse;
-export type VisionModelSpecInterface = VisionModelSpec;
-
-export interface ConversationMessageInterface {
-  role: 'user' | 'assistant' | 'system';
-  content: string;
-  screenshot?: Buffer;
 }
 
 /**

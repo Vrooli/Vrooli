@@ -47,7 +47,7 @@ import {
   isModelSupported,
   getSupportedModelIds,
 } from '../ai/vision-client/factory';
-import { createScreenshotCapture, createElementAnnotator } from '../ai/screenshot';
+import { captureScreenshot } from '../ai/screenshot';
 import { createActionExecutor } from '../ai/action';
 import {
   createCallbackEmitter,
@@ -57,7 +57,7 @@ import {
 import { BEHAVIOR_SETTINGS_KEY } from '../browser-profile';
 import type { BehaviorSettings } from '../types/browser-profile';
 import { requireSessionLease } from './session-lease';
-import { authorizeOperation } from '../session/permission-policy';
+import { authorizeUnreceiptedOperation } from '../session/permission-policy';
 
 /**
  * Request body for AI navigation.
@@ -132,17 +132,6 @@ export async function handleSessionAINavigate(
       ),
       '/session/:id/ai-navigate'
     );
-    return;
-  }
-
-  // Check if navigation already in progress
-  const existing = activeNavigations.get(sessionId);
-  if (existing) {
-    sendJson(res, 409, {
-      error: 'conflict',
-      message: 'AI navigation already in progress for this session',
-      navigation_id: existing.navigationId,
-    });
     return;
   }
 
@@ -284,7 +273,7 @@ export async function handleSessionAINavigate(
     return;
   }
   const maxSteps = body.max_steps ?? 20;
-  if (maxSteps < 1 || maxSteps > 100) {
+  if (!Number.isSafeInteger(maxSteps) || maxSteps < 1 || maxSteps > 100) {
     sendJson(res, 400, { error: 'bad_request', message: 'max_steps must be between 1 and 100' });
     return;
   }
@@ -321,10 +310,10 @@ export async function handleSessionAINavigate(
       aiSource: body.ai_source,
       privacyConsentGrant: body.privacy_consent_grant,
       maxSpendMicros: body.max_spend_micros,
-      agentManagerIdentityToken: runProofValid ? (runIdentity as string) : undefined,
-      agentOperationToken: runProofValid ? (runOperation as string) : undefined,
-      programRuntimeSessionID: runProofValid ? (runtimeSession as string) : undefined,
-      programRuntimeProgramID: runProofValid ? (runtimeProgram as string) : undefined,
+      agentManagerIdentityToken: runProofValid ? runIdentity : undefined,
+      agentOperationToken: runProofValid ? runOperation : undefined,
+      programRuntimeSessionID: runProofValid ? runtimeSession : undefined,
+      programRuntimeProgramID: runProofValid ? runtimeProgram : undefined,
       browserSession: body.browser_session
         ? {
             runId: body.browser_session.run_id,
@@ -342,9 +331,6 @@ export async function handleSessionAINavigate(
     return;
   }
 
-  const screenshotCapture = createScreenshotCapture();
-  const annotator = createElementAnnotator();
-
   // Get behavior settings from the session's browser context for human-like typing
   type BehaviorContext = NonNullable<typeof session.context> & {
     [BEHAVIOR_SETTINGS_KEY]?: BehaviorSettings;
@@ -353,34 +339,49 @@ export async function handleSessionAINavigate(
     ? (session.context as BehaviorContext)[BEHAVIOR_SETTINGS_KEY]
     : undefined;
 
-  const actionExecutor = createActionExecutor({
-    behaviorSettings,
-    authorize: async (page, action) => {
-      const profile = session.spec?.permission_profile;
-      const decision = authorizeOperation(
+  // The request body was read asynchronously. Revalidate ownership before
+  // starting and on every subsequent visit to the page, including after resume.
+  const existing = activeNavigations.get(sessionId);
+  if (existing) {
+    sendJson(res, 409, {
+      error: 'conflict',
+      message: 'AI navigation already in progress for this session',
+      navigation_id: existing.navigationId,
+    });
+    return;
+  }
+
+  const admit: VisionAgentDeps['admit'] = (page, action) => {
+    const active = sessionManager.getSessionForLease(sessionId, owner.executionId, owner.leaseId);
+    if (active !== session || page !== session.page) throw new Error('Browser target changed');
+    const profile = session.spec?.permission_profile;
+    if (profile) {
+      const decision = authorizeUnreceiptedOperation(
         profile,
-        action.type,
+        action?.type ?? 'observe',
         page.url(),
-        action.type === 'navigate' ? action.url : undefined,
+        action?.type === 'navigate' ? action.url : undefined,
         Date.now(),
         session.createdAt.getTime(),
         session.instructionCount
       );
-      if (!decision.allowed) throw new Error(`BROWSER_PERMISSION_DENIED: ${decision.reason}`);
-      // Vision actions have no per-action signed approval receipt channel yet.
-      if (profile?.approval !== 'none' && !['wait', 'done'].includes(action.type)) {
-        throw new Error(
-          'BROWSER_PERMISSION_DENIED: vision actions require an approval-capable broker adapter'
-        );
-      }
-    },
-  });
+      if (!decision.allowed) throw new Error('BROWSER_PERMISSION_DENIED: ' + decision.reason);
+    }
+    if (action) sessionManager.incrementInstructionCount(sessionId);
+  };
+  try {
+    admit(session.page);
+  } catch {
+    sendJson(res, 403, { error: 'forbidden', message: 'This session cannot observe the selected page' });
+    return;
+  }
+  const actionExecutor = createActionExecutor({ behaviorSettings });
   const stepEmitter = createCallbackEmitter();
 
   const deps: VisionAgentDeps = {
     visionClient,
-    screenshotCapture,
-    annotator,
+    captureScreenshot,
+    admit,
     actionExecutor,
     stepEmitter,
     logger: agentLogger,

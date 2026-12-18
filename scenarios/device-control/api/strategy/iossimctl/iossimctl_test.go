@@ -5,8 +5,22 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/placement"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
+
+// Describe must declare the macOS host substrate even when the local host is
+// not macOS, so placement can resolve the simulator onto a trusted macOS node
+// instead of treating the requirement as a dead end.
+func TestDescribeDeclaresMacOSHostSubstrate(t *testing.T) {
+	previous := strategy.HostOS
+	strategy.HostOS = "linux"
+	t.Cleanup(func() { strategy.HostOS = previous })
+
+	declaration, err := NewWithUDID("simulator-123").Describe(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, []string{string(placement.MacOSHost)}, declaration.Substrates)
+}
 
 func TestNewWithUDIDKeepsResolvedConfiguration(t *testing.T) {
 	adapter := NewWithUDID(" simulator-123 ")

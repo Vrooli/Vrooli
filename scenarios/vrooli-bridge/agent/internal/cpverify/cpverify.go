@@ -19,6 +19,7 @@ package cpverify
 
 import (
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -28,6 +29,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/vrooli/platform-go/nodestate"
 	channelv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/channel"
 )
 
@@ -40,6 +42,15 @@ var ErrNoPin = errors.New("control-plane public key not pinned")
 // Verifier holds the pinned control-plane public key and verifies signed frames.
 type Verifier struct {
 	pub ed25519.PublicKey
+}
+
+// PairingID scopes local preferences to this node and its pinned controller.
+// It carries no secret and cannot authorize a command.
+func (v *Verifier) PairingID(nodeID string) string {
+	if v == nil || len(v.pub) != ed25519.PublicKeySize || nodeID == "" {
+		return ""
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(append([]byte("bridge-desktop-v1\x00"+nodeID+"\x00"), v.pub...)))
 }
 
 // Load reads the pinned control-plane public key from path (base64 Ed25519 — the
@@ -99,4 +110,12 @@ func (v *Verifier) Open(payload []byte) (*channelv1.ServerFrame, error) {
 		return nil, fmt.Errorf("cpverify: unmarshal frame: %w", err)
 	}
 	return &frame, nil
+}
+
+func (v *Verifier) VerifyDesktopLink(node string, challenge [32]byte, signature []byte) bool {
+	return v != nil && node != "" && ed25519.Verify(v.pub, nodestate.DesktopLinkProof(node, challenge), signature)
+}
+
+func (v *Verifier) VerifyAgentUpdate(node string, build, challenge [32]byte, signature []byte) bool {
+	return v != nil && node != "" && ed25519.Verify(v.pub, nodestate.AgentUpdateProof(node, build, challenge), signature)
 }

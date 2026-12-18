@@ -13,7 +13,7 @@ import { captureFrameSource, type FrameSource } from './frame';
  */
 
 import { logger, scopedLog, LogContext } from '../utils';
-import { loadConfig } from '../config';
+import type { Config } from '../config';
 import { instrumentFrames } from './stats';
 import { PerfCollector } from '../performance';
 import {
@@ -92,11 +92,13 @@ async function disposeStream(slot: StreamingSlot): Promise<void> {
  * @param sessionId - Session ID
  * @param sessionProvider - Provider to get session/page data
  * @param options - Streaming options
+ * @param config - Process settings shared with the session owner
  */
 export function startFrameStreaming(
   sessionId: string,
   sessionProvider: SessionProvider,
-  options: FrameStreamOptions
+  options: FrameStreamOptions,
+  config: Config,
 ): void {
   const slot: StreamingSlot = slots.get(sessionId) ?? { generation: 0, pending: Promise.resolve() };
   slots.set(sessionId, slot);
@@ -108,7 +110,6 @@ export function startFrameStreaming(
     await disposeStream(slot);
     if (!isCurrent()) return;
 
-    const config = loadConfig();
     const fps = Math.min(Math.max(options.fps ?? 30, 1), 60);
     const stream: StreamingSession = {
       generation,
@@ -264,13 +265,13 @@ async function startWithStrategy(
   sessionId: string,
   sessionProvider: SessionProvider,
   session: StreamingSession,
-  config: ReturnType<typeof loadConfig>,
+  config: Config,
   isCurrent: () => boolean
 ): Promise<void> {
   const admitted = sessionProvider.getSession(sessionId);
   const executionId = admitted.ownerExecutionId;
   const leaseId = admitted.leaseId;
-  const currentSession = () => {
+  const currentSession = (): typeof admitted => {
     if (!isCurrent()) throw new Error('Frame stream was stopped or replaced');
     const current = sessionProvider.getSession(sessionId);
     if (current.ownerExecutionId !== executionId || current.leaseId !== leaseId || current.leaseReleasedAt) {
@@ -343,6 +344,7 @@ async function startWithStrategy(
     try {
       session.strategyHandle = await strategy.start(pageProvider, {
         sourceForPage,
+        cdp: config.frameStreaming.cdp,
         sessionId,
         quality: session.quality,
         targetFps: session.targetFps,

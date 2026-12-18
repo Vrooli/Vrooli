@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 #
 # Vrooli Bridge node bootstrap — POSIX launcher.
 #
@@ -21,32 +21,41 @@
 #     4 pairing failed · 1 other failure.
 #   * BRIDGE_PAIRING_CODE is read only from the environment (never argv).
 
-set -uo pipefail
+set -u
 
 readonly MARKER_VERSION=1
-ORIGINAL_ARGS=("$@")
+
+INSTALLER_FILE=
+trap 'rm -f "${INSTALLER_FILE:-}"' 0 1 2 15
+
+control_plane_url=
+vrooli_bin_arg=
+source_dir=
+help=0
 
 marker() {
-  local event="$1" step="${2:-}" detail="${3:-}" safe
-  safe="${detail//\"/\'}"
-  safe="${safe//$'\r'/ }"
-  safe="${safe//$'\n'/ }"
-  local line="VBOOTSTRAP v=${MARKER_VERSION} event=${event}"
-  [ -n "$step" ] && line="${line} step=${step}"
-  [ -n "$safe" ] && line="${line} detail=\"${safe}\""
-  printf '%s\n' "$line"
+  marker_event="$1"
+  marker_step="${2:-}"
+  marker_detail="${3:-}"
+  marker_safe=$(printf '%s' "$marker_detail" | tr '\r\n' '  ' | sed "s/\"/'/g")
+  marker_line="VBOOTSTRAP v=${MARKER_VERSION} event=${marker_event}"
+  [ -n "$marker_step" ] && marker_line="${marker_line} step=${marker_step}"
+  [ -n "$marker_safe" ] && marker_line="${marker_line} detail=\"${marker_safe}\""
+  printf '%s\n' "$marker_line"
 }
 
 acquisition_fail() {
-  local step="$1" code="$2" detail="$3"
+  fail_step="$1"
+  fail_code="$2"
+  fail_detail="$3"
   marker run-start "" "vrooli-bridge node bootstrap"
-  if [ -n "$step" ]; then
-    marker step-start "$step" ""
-    marker step-fail "$step" "$detail"
+  if [ -n "$fail_step" ]; then
+    marker step-start "$fail_step" ""
+    marker step-fail "$fail_step" "$fail_detail"
   fi
-  marker run-fail "" "$detail"
-  printf '    FAIL: %s: %s\n' "${step:-bootstrap}" "$detail" >&2
-  exit "$code"
+  marker run-fail "" "$fail_detail"
+  printf '    FAIL: %s: %s\n' "${fail_step:-bootstrap}" "$fail_detail" >&2
+  exit "$fail_code"
 }
 
 usage() {
@@ -62,42 +71,68 @@ Run `vrooli node join --help` for the complete flag surface.
 USAGE
 }
 
-main() {
-  local control_plane_url="${BRIDGE_CONTROL_PLANE_URL:-}"
-  local vrooli_bin_arg="${BRIDGE_VROOLI_BIN:-}"
-  local help=0
-  local i=0 arg
+usage_error() {
+  printf 'error: %s\n' "$1" >&2
+  usage >&2
+  exit 2
+}
 
-  while [ "$i" -lt "${#ORIGINAL_ARGS[@]}" ]; do
-    arg="${ORIGINAL_ARGS[$i]}"
+parse_args() {
+  control_plane_url="${BRIDGE_CONTROL_PLANE_URL:-}"
+  vrooli_bin_arg="${BRIDGE_VROOLI_BIN:-}"
+  source_dir=""
+  help=0
+  remaining=$#
+  while [ "$remaining" -gt 0 ]; do
+    arg="$1"
+    shift
+    remaining=$((remaining - 1))
     case "$arg" in
       -h|--help) help=1 ;;
       --control-plane-url)
-        if [ $((i + 1)) -lt "${#ORIGINAL_ARGS[@]}" ]; then
-          i=$((i + 1))
-          control_plane_url="${ORIGINAL_ARGS[$i]}"
-        fi ;;
+        [ "$remaining" -gt 0 ] || usage_error "--control-plane-url requires a value"
+        control_plane_url="$1"
+        shift
+        remaining=$((remaining - 1)) ;;
       --control-plane-url=*) control_plane_url="${arg#*=}" ;;
+      --source-dir)
+        [ "$remaining" -gt 0 ] || usage_error "--source-dir requires a value"
+        source_dir="$1"
+        shift
+        remaining=$((remaining - 1)) ;;
+      --source-dir=*) source_dir="${arg#*=}" ;;
       --vrooli-bin)
-        if [ $((i + 1)) -lt "${#ORIGINAL_ARGS[@]}" ]; then
-          i=$((i + 1))
-          vrooli_bin_arg="${ORIGINAL_ARGS[$i]}"
-        fi ;;
+        [ "$remaining" -gt 0 ] || usage_error "--vrooli-bin requires a value"
+        vrooli_bin_arg="$1"
+        shift
+        remaining=$((remaining - 1)) ;;
       --vrooli-bin=*) vrooli_bin_arg="${arg#*=}" ;;
     esac
-    i=$((i + 1))
   done
+}
 
-  local install_dir="${VROOLI_INSTALL_DIR:-${HOME}/.vrooli/bin}"
-  local release_bin="${install_dir}/vrooli"
-  local candidate=""
+main() {
+  parse_args "$@"
+
+  # The prebuilt CLI lives outside the shipped source. Its runtime-home
+  # recovery and compiler checks run before node join parses arguments.
+  if [ -n "$source_dir" ]; then
+    export VROOLI_SOURCE_ROOT="$source_dir"
+  fi
+  if [ "$(uname -s)" = Darwin ]; then
+    export PATH="$PATH:/usr/local/go/bin:/opt/homebrew/bin:/usr/local/bin"
+  fi
+
+  INSTALL_DIR="${VROOLI_INSTALL_DIR:-${HOME}/.vrooli/bin}"
+  RELEASE_BIN="${INSTALL_DIR}/vrooli"
+  CANDIDATE=""
 
   if [ "$help" -eq 1 ]; then
     if [ -n "$vrooli_bin_arg" ] && [ -x "$vrooli_bin_arg" ]; then
       exec "$vrooli_bin_arg" node join --help
     fi
-    if [ -z "$vrooli_bin_arg" ] && [ -x "$release_bin" ]; then
-      exec "$release_bin" node join --help
+    if [ -z "$vrooli_bin_arg" ] && [ -x "$RELEASE_BIN" ]; then
+      exec "$RELEASE_BIN" node join --help
     fi
     usage
     exit 0
@@ -113,23 +148,37 @@ main() {
     if [ ! -x "$vrooli_bin_arg" ]; then
       acquisition_fail prebuilt-artifacts 1 "received prebuilt binary is not executable: ${vrooli_bin_arg}"
     fi
-    candidate="$vrooli_bin_arg"
+    CANDIDATE="$vrooli_bin_arg"
   else
-    if [ ! -x "$release_bin" ]; then
-      local repository="${VROOLI_GITHUB_REPOSITORY:-Vrooli/Vrooli}"
-      local install_url="${VROOLI_INSTALL_SCRIPT_URL:-https://raw.githubusercontent.com/${repository}/main/install/install.sh}"
-      printf '    Vrooli CLI not found at %s; installing from the signed release\n' "$release_bin" >&2
-      if ! ( export VROOLI_VERSION="${VROOLI_VERSION:-edge}"; curl -fsSL "$install_url" | sh -s -- --cli-only ) >&2; then
+    if [ ! -x "$RELEASE_BIN" ]; then
+      if ! command -v curl >/dev/null 2>&1; then
+        acquisition_fail prebuilt-artifacts 1 "curl is required to install the signed Vrooli CLI (install curl or pass --vrooli-bin)"
+      fi
+      REPOSITORY="${VROOLI_GITHUB_REPOSITORY:-Vrooli/Vrooli}"
+      INSTALL_URL="${VROOLI_INSTALL_SCRIPT_URL:-https://raw.githubusercontent.com/${REPOSITORY}/main/install/install.sh}"
+      printf '    Vrooli CLI not found at %s; installing from the signed release\n' "$RELEASE_BIN" >&2
+      INSTALLER_FILE=$(mktemp "${TMPDIR:-/tmp}/vrooli-bootstrap-install.XXXXXX") || \
+        acquisition_fail prebuilt-artifacts 1 "could not create a temporary installer file"
+      if ! curl -fsSL --retry 3 --retry-delay 1 --connect-timeout 15 "$INSTALL_URL" -o "$INSTALLER_FILE"; then
+        rm -f "$INSTALLER_FILE"
+        INSTALLER_FILE=
+        acquisition_fail prebuilt-artifacts 1 "could not download the signed Vrooli CLI installer (set VROOLI_INSTALL_SCRIPT_URL or install it manually, then re-run)"
+      fi
+      if ! env VROOLI_VERSION="${VROOLI_VERSION:-edge}" sh "$INSTALLER_FILE" --cli-only >&2; then
+        rm -f "$INSTALLER_FILE"
+        INSTALLER_FILE=
         acquisition_fail prebuilt-artifacts 1 "could not install the signed Vrooli CLI (set VROOLI_INSTALL_SCRIPT_URL or install it manually, then re-run)"
       fi
-      if [ ! -x "$release_bin" ]; then
-        acquisition_fail prebuilt-artifacts 1 "installer completed but the Vrooli CLI is missing at ${release_bin}"
+      rm -f "$INSTALLER_FILE"
+      INSTALLER_FILE=
+      if [ ! -x "$RELEASE_BIN" ]; then
+        acquisition_fail prebuilt-artifacts 1 "installer completed but the Vrooli CLI is missing at ${RELEASE_BIN}"
       fi
     fi
-    candidate="$release_bin"
+    CANDIDATE="$RELEASE_BIN"
   fi
 
-  exec "$candidate" node join "${ORIGINAL_ARGS[@]}"
+  exec "$CANDIDATE" node join "$@"
 }
 
 main "$@"

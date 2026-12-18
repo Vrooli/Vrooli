@@ -37,6 +37,11 @@ function validateInput(action, frame) {
   }
   if (type === 'scroll' && (![x, y, dx, dy].every(n => Number.isInteger(n) && Math.abs(n) <= 10000) ||
       x < 0 || y < 0 || (!dx && !dy))) return 'scroll_invalid';
+  if (type === 'pointer_drag' && (!frame || !Number.isInteger(action.x2) || !Number.isInteger(action.y2) ||
+      action.x2 < 0 || action.x2 >= frame.width || action.y2 < 0 || action.y2 >= frame.height ||
+      (x === action.x2 && y === action.y2))) return 'invalid_preview_input';
+  if (action.click_count !== undefined && (type !== 'pointer_click' || ![1, 2, 3].includes(action.click_count)))
+    return 'invalid_preview_input';
   if (type === 'press_key' && !allowedKeys.has(value)) return 'invalid_preview_input';
   if (type === 'type' || type === 'insert_text') {
     if (type === 'type' && action.clear_first === true && (value === '' || value === undefined)) return;
@@ -68,7 +73,7 @@ async function nativeInput(lease, tab, action, present) {
   const document = { tabId: tab.id, ...(documentId && { documentIds: [documentId] }) };
   const inspect = confirm => tabDeadline(chrome.scripting.executeScript({
     target: document, func: inspectInput,
-    args: [{ type, selector, ref, x, y, url: tab.url, frame, policy: fieldPolicy, confirm, clearFirst: action.clear_first !== false }],
+    args: [{ type, selector, ref, x, y, x2: action.x2, y2: action.y2, url: tab.url, frame, policy: fieldPolicy, confirm, clearFirst: action.clear_first !== false }],
   }), 1000);
   if (ref) {
     // A human may have begun entering a password or an account secret since
@@ -99,7 +104,9 @@ async function nativeInput(lease, tab, action, present) {
       match.editable === result.editable && match.x === result.x && match.y === result.y &&
       match.destination === result.destination;
   };
-  const hiddenHover = type === 'hover' && result.hidden && lease.background;
+  const move = type === 'hover' || type === 'pointer_move';
+  if (type === 'pointer_drag' && (result.hidden || !result.path?.length)) return 'input_unavailable';
+  const hiddenHover = move && result.hidden && lease.background;
   if (ref && !hiddenHover && !await unchanged()) return 'reference_stale';
   const dispatch = async (method, params) => {
     if (!current()) throw new Error('Control ended.');
@@ -119,7 +126,7 @@ async function nativeInput(lease, tab, action, present) {
   } else {
     if (!Number.isFinite(result.x) || !Number.isFinite(result.y)) return 'input_unavailable';
     const point = { x: result.x, y: result.y };
-    if (type === 'hover') {
+    if (move) {
       // Hidden tabs do not receive Chrome's mouseMoved acknowledgement.
       // Enable focus inside just this page during hover, without activating
       // the tab or changing windows. Drop the lease on failed restoration.
@@ -142,9 +149,29 @@ async function nativeInput(lease, tab, action, present) {
     } else if (type === 'scroll') {
       await dispatch('Input.dispatchMouseEvent', { type: 'mouseWheel', ...point, deltaX: action.delta_x ?? 0, deltaY: action.delta_y ?? 0 });
     } else {
-      const mouse = { ...point, button: 'left', clickCount: 1 };
-      await dispatch('Input.dispatchMouseEvent', { ...mouse, type: 'mousePressed', buttons: 1 });
-      await dispatch('Input.dispatchMouseEvent', { ...mouse, type: 'mouseReleased', buttons: 0 });
+      const context = type === 'pointer_context';
+      const button = context ? 'right' : 'left';
+      const buttons = context ? 2 : 1;
+      const clickCount = action.click_count ?? 1;
+      let at = point;
+      const attachment = lease.debuggerReady;
+      try {
+        await dispatch('Input.dispatchMouseEvent', { ...point, button, clickCount, type: 'mousePressed', buttons });
+        if (type === 'pointer_drag') {
+          for (const next of result.path) {
+            await dispatch('Input.dispatchMouseEvent', { ...next, button, type: 'mouseMoved', buttons });
+            at = next;
+          }
+        }
+      } finally {
+        // Release only our own attachment. Never send a retry to another
+        // document or a replacement connection after revocation.
+        if (lease.debuggerReady === attachment && current()) {
+          await dispatch('Input.dispatchMouseEvent', { ...at, button, clickCount, type: 'mouseReleased', buttons: 0 });
+        } else {
+          throw new Error('Control ended.');
+        }
+      }
     }
   }
   if (present && current()) {

@@ -204,6 +204,62 @@ resulting identities.
 events from the existing local event bus. Each event is emitted as an SSE
 `data:` record.
 
+## Fleet
+
+### `GET /api/v1/fleet/nodes`
+
+List the placement inventory: this host, any operator-declared nodes and the
+trusted fleet read from Bridge, each with the execution substrates it offers
+(`host-native`, `macos-host`, `linux-kvm`, `android-container`, `wine`), its
+operating system, and whether it is reachable. Read-only.
+
+### `GET /api/v1/fleet/devices`
+
+Aggregate each node's device inventory in one call: the local host directly and
+every trusted fleet node through the dispatch lane (a read-only device-list verb
+per node, fanned out). A node that cannot be read is reported `unavailable`
+rather than dropped, so a broken edge never hides behind a healthy one.
+Read-only.
+
+### `POST /api/v1/fleet/device-state`
+
+Read a device's live state from the node that hosts it, under the lease Device
+Control holds. A device reachable only through a trusted node is read there; the
+node returns the state as JSON and it is decoded here. The device is named on
+the node by its cross-node identity (its ADB serial, else its Bridge id).
+Read-only; moves no bytes. Body: `{device_id, lease_token, actor}`.
+
+### `GET /api/v1/fleet/artifact?ref=<ref>`
+
+Fetch the bytes a dispatched run produced, from the artifact reference the run
+returned (`bridge://run/<run_id>/<name>`). The node uploads a produced artifact
+to Bridge under its run; Bridge is the fetch seam. Returns the raw bytes with
+the artifact's media type. Read-only; the bytes are not retained.
+
+### `POST /api/v1/fleet/dispatch`
+
+Run a typed device-control verb on a trusted node through the Bridge dispatch
+gate, then block once for the durable run's terminal result.
+
+`POST /api/v1/fleet/dispatch`
+
+Body: `{ "node_id": "...", "verb": "device screenshot", "args": ["simulator-1"], "device_id": "...", "lease_token": "...", "timeout_seconds": 30, "request_id": "..." }`
+
+Bridge owns node trust, the verb allowlist and the node's granted scopes; the
+verb and args are typed tokens and are never joined into a shell string. A
+device-scoped verb carries the device id and the short-lived lease token so the
+node fences the operation against the lease Device Control holds (`D-008`).
+When `node_id` is omitted and `device_id` is given, the target node is resolved
+from the device's host — the verb runs wherever the device lives. A device with
+no remote host node is refused with `device_has_no_host_node` (400) so it is
+never run remotely by accident.
+The response carries the run id, node id, status, exit code and a `timed_out`
+flag, plus the run's bounded text `output` (its log chunks) and any
+`artifact_refs` so a read-only verb's result is readable inline while binary
+evidence stays a reference. A remote request is refused with
+`fleet_dispatch_unavailable` (503) when Bridge dispatch is not configured; it is
+never run locally.
+
 ## Adding a new endpoint
 
 1. Choose the [domain owner](../concepts/DOMAINS.md). Add a method to its protocol when the operation is typed. Follow [the schema owner’s generation instructions](../../../../packages/proto/README.md).

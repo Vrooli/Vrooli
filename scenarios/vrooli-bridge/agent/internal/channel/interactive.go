@@ -75,9 +75,9 @@ type localDeviceControlInteractiveAdapter struct {
 }
 
 func desktopCompanion(platform string) localDeviceControlInteractiveAdapter {
-	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := NewHTTPClient()
 	switch platform {
-	case "darwin":
+	case "darwin", "windows":
 		client.Transport = localhttp.NewTransport(desktopowner.Service, false)
 		return localDeviceControlInteractiveAdapter{base: localhttp.BaseURL, httpClient: client}
 	case "linux":
@@ -100,8 +100,8 @@ func (a localDeviceControlInteractiveAdapter) endpoint(context.Context) (string,
 	return a.base, a.httpClient, nil
 }
 
-func desktopOwnerOptedIn() bool {
-	return (runtime.GOOS == "linux" || runtime.GOOS == "darwin") && os.Getenv(desktopowner.OptInEnvironment) == "1"
+func (c *Client) desktopOwnerOptedIn() bool {
+	return (runtime.GOOS == "linux" || runtime.GOOS == "darwin" || runtime.GOOS == "windows") && (c.cfg.DesktopCompanion || os.Getenv(desktopowner.OptInEnvironment) == "1")
 }
 
 func (a localDeviceControlInteractiveAdapter) HandleInteractiveSignal(ctx context.Context, signal *channelv1.InteractiveSignal) (*channelv1.InteractiveSignalResponse, error) {

@@ -49,13 +49,28 @@ var errReconnect = errors.New("selected tab requires a second connection")
 func (b *Broker) confirmDocument(e *entry, tab, document, origin string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	u, err := url.Parse(e.tabURL)
-	if err != nil || tab != e.tabID || document == "" || len(document) > 128 || !strings.EqualFold(origin, u.Scheme+"://"+u.Host) || b.entries[e.sessionID] != e || e.closed || e.revoking.Load() {
+	if b.entries[e.sessionID] != e || e.closed || e.revoking.Load() {
+		return ErrSessionNotOwned
+	}
+	err := e.tabHandshake.confirm(e.tabURL, e.tabID, tab, document, origin)
+	if errors.Is(err, errReconnect) {
+		e.socketConnected = false
+	}
+	return err
+}
+
+type tabHandshake struct {
+	challengeDocument  string
+	continuityVerified bool
+}
+
+func (e *tabHandshake) confirm(address, expected, tab, document, origin string) error {
+	u, err := url.Parse(address)
+	if err != nil || tab != expected || document == "" || len(document) > 128 || !strings.EqualFold(origin, u.Scheme+"://"+u.Host) {
 		return errors.New("selected tab identity mismatch")
 	}
 	if e.challengeDocument == "" {
 		e.challengeDocument = document
-		e.socketConnected = false
 		return errReconnect
 	}
 	if !e.continuityVerified && e.challengeDocument != document {

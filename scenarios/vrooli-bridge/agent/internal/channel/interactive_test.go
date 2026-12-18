@@ -85,17 +85,19 @@ func TestDesktopCompanionNeverDiscoversOrAcceptsNetworkDestinations(t *testing.T
 		t.Fatalf("interactive adapter=%T", client.interactiveAdapter)
 	}
 	endpoint, transport, err := client.desktopEndpoint(t.Context())
-	if runtime.GOOS == "linux" || runtime.GOOS == "darwin" {
-		if err != nil || transport == nil || transport != adapter.httpClient || endpoint != adapter.base || transport == client.httpClient {
+	if runtime.GOOS == "linux" || runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		if err != nil || transport == nil || transport != adapter.httpClient || endpoint != adapter.base || transport == client.controlHTTP || transport == client.directHTTP {
 			t.Fatal("interactive and scenario channels must use one dedicated companion client")
 		}
 	}
-	mac := desktopCompanion("darwin")
-	if mac.base != localhttp.BaseURL {
-		t.Fatal("Darwin must dial local owner IPC")
-	}
-	if _, err := mac.httpClient.Get("http://127.0.0.1:1/"); err == nil || !strings.Contains(err.Error(), "private owner HTTP destination") {
-		t.Fatalf("non-IPC destination was not rejected by transport: %v", err)
+	for _, platform := range []string{"darwin", "windows"} {
+		mac := desktopCompanion(platform)
+		if mac.base != localhttp.BaseURL {
+			t.Fatalf("%s must dial local owner IPC", platform)
+		}
+		if _, err := mac.httpClient.Get("http://127.0.0.1:1/"); err == nil || !strings.Contains(err.Error(), "private owner HTTP destination") {
+			t.Fatalf("non-IPC destination was not rejected by transport: %v", err)
+		}
 	}
 	if _, _, err := desktopCompanion("unknown").endpoint(t.Context()); err == nil {
 		t.Fatal("unsupported platform fell back to a network address")

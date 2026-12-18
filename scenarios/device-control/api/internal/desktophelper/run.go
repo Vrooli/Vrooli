@@ -62,6 +62,9 @@ func RunBound(ctx context.Context, path, ownerPath string, session SessionEnviro
 				return ErrBootstrap
 			}
 			defer backend.Close()
+			if ownerPath != "" {
+				backend.EnableOwnerSharing(ctx, config.PublicKey)
+			}
 			pixels = backend
 		} else {
 			if activeWaylandSession(session) {

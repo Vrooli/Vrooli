@@ -297,7 +297,7 @@ describe('profile authentication continuity', () => {
 
   it('preserves primary-page capture and can record again after reset', async () => {
     const root = await mkdtemp(join(tmpdir(), 'bas-reset-capture-'));
-    const owned = new SessionManager(createTestConfig({ telemetry: { har: { enabled: true }, tracing: { enabled: true } } }));
+    const owned = new SessionManager(createTestConfig({ telemetry: { har: { enabled: true } } }));
     try {
       const { sessionId } = await owned.startSession({
         execution_id: randomUUID(), workflow_id: 'synthetic-reset-capture', base_url: origin,

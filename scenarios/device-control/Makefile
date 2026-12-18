@@ -19,7 +19,6 @@
 .DEFAULT_GOAL := help
 
 SCENARIO_NAME := $(notdir $(CURDIR))
-COMPANION_VERSION ?= 0.1.0
 
 # Shared toolchain floor (mk/toolchain.mk) and build targets (mk/scenario.mk); a custom body for one of them is declared in SCENARIO_CUSTOM_TARGETS.
 -include ../../mk/scenario.mk
@@ -44,7 +43,7 @@ help: ## Show the supported scenario entrypoints
 	@printf "  make verification-worker-qualify Exercise a temporary isolated checkout worker\n"
 	@printf "  make verification-review        Review exact trusted artifacts against official feeds\n"
 	@printf "  make retain-runtime             Stage and verify serving runtime bytes (VARIANT=...)\n"
-	@printf "  make companion-build            Build the Darwin Device Control companion artifact\n"
+	@printf "  make companion-build            Build the native Device Control companion artifact\n"
 	@printf "  make companion-portability      Cross-compile Linux, Windows and macOS entry points\n"
 	@printf "  make run                        Alias for make start\n"
 	@printf "  make dev                        Alias for make start\n"
@@ -98,8 +97,15 @@ companion-portability: ## Compile companion entry points without installing or r
 		GOOS=$$target GOARCH=$${GOARCH:-amd64} CGO_ENABLED=0 go build -o "$$stage/companion" ./cmd/desktop-companion; \
 	done
 
-companion-build: ## Build the Darwin Device Control companion artifact for Bridge delivery
-	@target_goos=$${GOOS:-darwin}; target_cgo=$${CGO_ENABLED:-1}; if [ "$$target_goos" = darwin ] && [ "$$target_cgo" != 1 ]; then echo "companion-build requires CGO_ENABLED=1 for Darwin ScreenCaptureKit/CoreGraphics support" >&2; exit 2; fi; cd api && GOOS=$$target_goos GOARCH=$${GOARCH:-amd64} CGO_ENABLED=$$target_cgo go build -trimpath -ldflags='-s -w -X main.companionVersion=$(COMPANION_VERSION)' -o device-control-companion ./cmd/desktop-companion
+companion-build: ## Build the native Device Control companion artifact for Bridge delivery
+	@set -eu; target_goos=$${GOOS:-$$(go env GOHOSTOS)}; out=device-control-companion; \
+	case "$$target_goos" in \
+	  darwin) target_cgo=$${CGO_ENABLED:-1}; [ "$$target_cgo" = 1 ] || { echo "Darwin capture requires CGO_ENABLED=1 and the Apple SDK" >&2; exit 2; } ;; \
+	  windows) target_cgo=0; out="$$out.exe" ;; \
+	  linux) target_cgo=$${CGO_ENABLED:-0} ;; \
+	  *) echo "Unsupported desktop platform" >&2; exit 2 ;; \
+	esac; \
+	cd api && GOOS=$$target_goos GOARCH=$${GOARCH:-$$(go env GOHOSTARCH)} CGO_ENABLED=$$target_cgo go build -trimpath -ldflags='-s -w$(if $(COMPANION_VERSION), -X main.companionVersion=$(COMPANION_VERSION))' -o "$$out" ./cmd/desktop-companion
 
 run: start
 

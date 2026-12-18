@@ -10,7 +10,7 @@
  * TESTING SEAM: Mock this interface for unit tests to avoid real LLM calls.
  */
 
-import type { BrowserAction } from '../action/types';
+import type { BrowserAction, Decision } from '../action/types';
 
 /**
  * Interface for vision model clients.
@@ -33,51 +33,33 @@ export interface VisionAnalysisRequest {
   /** Raw screenshot (PNG/JPEG), omitted for accessibility-only inference. */
   screenshot?: Buffer;
 
-  /** Screenshot with numbered element labels (optional optimization) */
-  annotatedScreenshot?: Buffer;
-
   /** Element metadata for label-based selection */
   elementLabels?: ElementLabel[];
 
   /** User's goal (e.g., "Order chicken from the menu") */
   goal: string;
 
-  /** Conversation history for multi-step reasoning */
-  conversationHistory: ConversationMessage[];
+  /** Only compact outcomes may cross the inference boundary. */
+  recentActions: readonly ActionOutcome[];
+  signal?: AbortSignal;
 
   /** Current URL for context */
   currentUrl: string;
 
   /** Stable per-inference operation identity derived from the caller root. */
   operationId: string;
-  /** Whether earlier screenshot-bearing turns may be included with this call. */
-  includeHistoryImages?: boolean;
 }
 
 /**
  * Response from vision model analysis.
  */
-export interface VisionAnalysisResponse {
-  /** The action to perform */
-  action: BrowserAction;
-
-  /** Model's reasoning (for UI display) */
-  reasoning: string;
-
-  /** Whether the goal has been achieved */
-  goalAchieved: boolean;
-
-  /** Confidence score (0-1) */
-  confidence: number;
-
+export interface VisionAnalysisResponse extends Decision {
   /** Token usage for credit calculation */
   tokensUsed: TokenUsage;
 
   /** Gateway-resolved inference and accounting fields retained for the run receipt. */
   inferenceReceipt?: InferenceReceipt;
 
-  /** Raw response for debugging */
-  rawResponse?: string;
 }
 
 export interface InferenceReceipt {
@@ -166,14 +148,13 @@ export interface ElementLabel {
   ariaLabel?: string;
 }
 
-/**
- * Conversation message for multi-step reasoning.
- */
-export interface ConversationMessage {
-  role: 'user' | 'assistant' | 'system';
-  content: string;
-  /** Screenshot for this message (if applicable) */
-  screenshot?: Buffer;
+/** Omit page text, typed values, URLs, raw model output and earlier screenshots. */
+export interface ActionOutcome {
+  step: number;
+  type: BrowserAction['type'];
+  success: boolean;
+  pageChanged: boolean;
+  direction?: 'up' | 'down' | 'left' | 'right';
 }
 
 /**

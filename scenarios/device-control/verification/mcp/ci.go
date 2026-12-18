@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contract "github.com/vrooli/vrooli/scenarios/device-control/verification"
+	"github.com/vrooli/vrooli/scenarios/treasury/x402order"
 )
 
 func writePrivate(path string, data []byte) error {
@@ -53,6 +54,9 @@ func (a *adapter) ci(ctx context.Context, path, key, out, against string, stdout
 	if a.service && a.imported == nil {
 		if err := a.canCheckout(); err != nil {
 			return exitIncomplete, err
+		}
+		if !a.purchase.matches(in, key) {
+			return exitIncomplete, invalidPayment
 		}
 		if !in.Fixture() && !a.resumable {
 			return exitIncomplete, errors.New("hosted HTTPS CI needs the --sandbox-session and --key used for site authorization")
@@ -114,6 +118,13 @@ func (a *adapter) ci(ctx context.Context, path, key, out, against string, stdout
 		return writePrivate(filepath.Join(out, name), append(b, '\n'))
 	}
 	summary := object{"id": r.ID, "status": r.Status, "checks": len(r.Checks), "evidence": len(r.Evidence), "output": out}
+	if t := delivery.ticket; t != nil && t.order.Mode == paidMode {
+		summary["order_id"], summary["transaction"], summary["amount_minor"] = t.order.ID, t.order.Transaction, t.order.Amount
+		receipt := object{"order_id": t.order.ID, "amount_minor": t.order.Amount, "currency": t.order.Currency, "network": x402order.Network, "transaction": t.order.Transaction, "receipt_id": t.order.Receipt, "result_sha256": t.hash}
+		if err := writeJSON("receipt.json", receipt); err != nil {
+			return exitIncomplete, err
+		}
+	}
 	if len(delivery.archive) != 0 {
 		summary["result_sha256"] = contract.Digest(delivery.archive)
 		if err := writePrivate(filepath.Join(out, "result.zip"), delivery.archive); err != nil {

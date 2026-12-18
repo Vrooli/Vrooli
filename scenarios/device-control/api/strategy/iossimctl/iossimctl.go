@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/placement"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
@@ -95,7 +96,7 @@ func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 	digest := sha256.Sum256([]byte(device.UDID))
 	return []strategy.Device{{
 		ID: fmt.Sprintf("ios-simulator-%x", digest[:12]), Name: strings.TrimSpace(device.Name), Model: "iOS Simulator",
-		Serial: device.UDID, StrategyID: a.ID(), Transport: "simctl", Health: strategy.StatusAvailable, ObservedAt: time.Now().UTC(),
+		Serial: device.UDID, Kind: "emulator", StrategyID: a.ID(), Transport: "simctl", Health: strategy.StatusAvailable, ObservedAt: time.Now().UTC(),
 	}}, nil
 }
 
@@ -107,7 +108,20 @@ func (a *Adapter) ForDevice(serial string) strategy.Strategy {
 	return a
 }
 
+// Describe stamps the adapter's substrate requirement. simctl is a native
+// macOS toolchain operation, so the requirement is the macOS host substrate;
+// placement resolves it against the fleet, which is what lets a Linux or
+// Windows control plane reach a simulator on a trusted macOS node instead of
+// reporting a terminal unsupported.
 func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
+	declaration, err := a.describe(ctx)
+	if err != nil {
+		return declaration, err
+	}
+	return strategy.WithSubstrates(declaration, string(placement.MacOSHost)), nil
+}
+
+func (a *Adapter) describe(ctx context.Context) (strategy.Declaration, error) {
 	if unsupported, ok := strategy.ResolveHostSupport(a.ID(), "iOS Simulator through simctl", []string{"darwin"}); ok {
 		return unsupported, nil
 	}

@@ -1,6 +1,7 @@
 package agentaccess
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -10,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image/jpeg"
 	"log"
 	"net/http"
 	"net/url"
@@ -310,19 +312,31 @@ func validateSelectedTabScreenshot(screenshot *driver.CaptureScreenshotResponse)
 	if screenshot == nil {
 		return nil
 	}
+	_, err := decodeSelectedTabScreenshot(screenshot)
+	return err
+}
+
+func decodeSelectedTabScreenshot(screenshot *driver.CaptureScreenshotResponse) ([]byte, error) {
+	if screenshot == nil {
+		return nil, errors.New("missing screenshot")
+	}
 	if screenshot.MediaType != "image/jpeg" || screenshot.Width < 1 || screenshot.Height < 1 ||
 		screenshot.Width > 1600 || screenshot.Height > 1600 || screenshot.CapturedAt == "" {
-		return errors.New("selected-tab screenshot metadata is invalid")
+		return nil, errors.New("selected-tab screenshot metadata is invalid")
 	}
 	if _, err := time.Parse(time.RFC3339Nano, screenshot.CapturedAt); err != nil {
-		return errors.New("selected-tab screenshot timestamp is invalid")
+		return nil, errors.New("selected-tab screenshot timestamp is invalid")
 	}
 	data, err := base64.StdEncoding.DecodeString(screenshot.Data)
 	if err != nil || len(data) < 4 || len(data) > selectedTabMaxScreenshotBytes ||
 		data[0] != 0xff || data[1] != 0xd8 || data[len(data)-2] != 0xff || data[len(data)-1] != 0xd9 {
-		return errors.New("selected-tab screenshot data is invalid or exceeds the size limit")
+		return nil, errors.New("selected-tab screenshot data is invalid or exceeds the size limit")
 	}
-	return nil
+	config, err := jpeg.DecodeConfig(bytes.NewReader(data))
+	if err != nil || config.Width != screenshot.Width || config.Height != screenshot.Height {
+		return nil, errors.New("selected-tab screenshot dimensions differ from the image")
+	}
+	return data, nil
 }
 
 type TabAction struct {
@@ -332,6 +346,9 @@ type TabAction struct {
 	ViewportHeight int    `json:"viewport_height,omitempty"`
 	X              int32  `json:"x,omitempty"`
 	Y              int32  `json:"y,omitempty"`
+	X2             *int32 `json:"x2,omitempty"`
+	Y2             *int32 `json:"y2,omitempty"`
+	ClickCount     int    `json:"click_count,omitempty"`
 	DeltaX         int32  `json:"delta_x,omitempty"`
 	DeltaY         int32  `json:"delta_y,omitempty"`
 	Type           string `json:"type"`
@@ -582,6 +599,47 @@ func makeWebSocketURL(raw, ticket string) (string, error) {
 	return u.String(), nil
 }
 
+// Both the operator and delegated sessions use the same extension protocol.
+// A successful upgrade is not authority to send input. Each owner rechecks
+// its grant before accepting a connection, including on reconnect.
+func attachSelectedTab(w http.ResponseWriter, r *http.Request, extensionOrigin string, bridge SelectedTabBridge, request PairRequest) (*websocket.Conn, AttachedTab, error) {
+	upgrader := websocket.Upgrader{Subprotocols: []string{bridgeSubprotocol}, CheckOrigin: func(r *http.Request) bool {
+		origin := r.Header.Get("Origin")
+		if origin == "" {
+			return false
+		}
+		parsed, err := url.Parse(origin)
+		if err != nil {
+			return false
+		}
+		if extensionOrigin != "" {
+			return origin == extensionOrigin
+		}
+		return parsed.Host == r.Host && (parsed.Scheme == "https" || parsed.Hostname() == "localhost" || parsed.Hostname() == "127.0.0.1" || parsed.Hostname() == "::1")
+	}}
+	conn, err := upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	if conn.Subprotocol() != bridgeSubprotocol {
+		_ = conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseProtocolError, "protocol required"))
+		_ = conn.Close()
+		return nil, nil, errors.New("protocol required")
+	}
+	attached, err := bridge.Attach(r.Context(), request, conn)
+	if errors.Is(err, errReconnect) {
+		_ = conn.WriteJSON(map[string]string{"type": "reconnect_required"})
+		_ = conn.Close()
+		return nil, nil, err
+	}
+	if err != nil {
+		_ = conn.WriteMessage(websocket.TextMessage, mustJSON(map[string]string{"type": "lease_denied"}))
+		_ = conn.Close()
+		return nil, nil, err
+	}
+	return conn, attached, nil
+}
+
 func (b *Broker) ConnectSelectedTab(w http.ResponseWriter, r *http.Request, extensionOrigin string) {
 	ticket := r.URL.Query().Get("ticket")
 	if ticket == "" {
@@ -613,41 +671,11 @@ func (b *Broker) ConnectSelectedTab(w http.ResponseWriter, r *http.Request, exte
 		http.Error(w, "bridge owner unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	upgrader := websocket.Upgrader{Subprotocols: []string{bridgeSubprotocol}, CheckOrigin: func(r *http.Request) bool {
-		origin := r.Header.Get("Origin")
-		if origin == "" {
-			return false
-		}
-		parsed, err := url.Parse(origin)
-		if err != nil {
-			return false
-		}
-		if extensionOrigin != "" {
-			return origin == extensionOrigin
-		}
-		return parsed.Host == r.Host && (parsed.Scheme == "https" || parsed.Hostname() == "localhost" || parsed.Hostname() == "127.0.0.1" || parsed.Hostname() == "::1")
-	}}
-	conn, err := upgrader.Upgrade(w, r, nil)
+	conn, attached, err := attachSelectedTab(w, r, extensionOrigin, bridge, request)
 	if err != nil {
-		b.clearSocketTicket(e)
-		return
-	}
-	if conn.Subprotocol() != bridgeSubprotocol {
-		_ = conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseProtocolError, "protocol required"))
-		_ = conn.Close()
-		b.clearSocketTicket(e)
-		return
-	}
-	attached, err := bridge.Attach(r.Context(), request, conn)
-	if errors.Is(err, errReconnect) {
-		_ = conn.WriteJSON(map[string]string{"type": "reconnect_required"})
-		_ = conn.Close()
-		return
-	}
-	if err != nil {
-		_ = conn.WriteMessage(websocket.TextMessage, mustJSON(map[string]string{"type": "lease_denied"}))
-		_ = conn.Close()
-		b.clearSocketTicket(e)
+		if !errors.Is(err, errReconnect) {
+			b.clearSocketTicket(e)
+		}
 		return
 	}
 	e.opMu.Lock()

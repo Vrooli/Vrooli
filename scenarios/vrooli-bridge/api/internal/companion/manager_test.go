@@ -2,7 +2,10 @@ package companion
 
 import (
 	"context"
+	"google.golang.org/protobuf/types/known/timestamppb"
+	"sync"
 	"testing"
+	"time"
 
 	companionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/companion"
 )
@@ -84,5 +87,82 @@ func TestManagerLifecycleIsTargetGatedAndReversible(t *testing.T) {
 	removed, err := m.Remove("node-1")
 	if err != nil || removed.GetState() != companionv1.CompanionState_COMPANION_STATE_INSTALLING || len(pusher.commands) != 4 {
 		t.Fatalf("remove = %+v, err=%v", removed, err)
+	}
+}
+
+func TestInspectCoalescesChecksAndReprobesStaleMacState(t *testing.T) {
+	now := time.Now()
+	p := &fakeCommandPusher{}
+	m := NewManager(func(string) bool { return true }, p)
+	m.now = func() time.Time { return now }
+	first, err := m.Inspect("mac")
+	if err != nil || first.GetReasonCode() != "probe_pending" {
+		t.Fatal("missing initial check", err)
+	}
+	receipt := &companionv1.CompanionResponse{NodeId: "mac", OperationId: first.OperationId, State: companionv1.CompanionState_COMPANION_STATE_DEGRADED, ReasonCode: "launch_agent_not_running", ObservedAt: timestamppb.New(now.Add(-time.Hour))}
+	if !m.Deliver(receipt) {
+		t.Fatal("lost initial inspection")
+	}
+	receipt.ObservedAt.Seconds = 0
+	current, _ := m.Inspect("mac")
+	if current.GetReasonCode() != "launch_agent_not_running" || current.ObservedAt.Seconds == 0 {
+		t.Fatal("readback mutated with response or expired by client clock")
+	}
+	current.ObservedAt.Seconds = 0
+	now = now.Add(observationTTL)
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			next, err := m.Inspect("mac")
+			if err != nil || next.OperationId == first.OperationId || next.State != installing {
+				t.Error("refresh returned stale status")
+			}
+		}()
+	}
+	wg.Wait()
+	if len(p.commands) != 2 || m.Deliver(receipt) {
+		t.Fatal("parallel requests started extra checks or accepted old status")
+	}
+	// Awaiting a node cannot pin the machine to an unresponsive probe.
+	now = now.Add(receiptWait)
+	next, _ := m.Inspect("mac")
+	if next.OperationId == p.commands[1].OperationId || len(p.commands) != 3 {
+		t.Fatal("lost probe never retried")
+	}
+}
+func TestArtifactAppliesOnlyToCurrentInstall(t *testing.T) {
+	p := &fakeCommandPusher{}
+	m := NewManager(func(string) bool { return true }, p)
+	m.SetArtifactDistributor(&fakeArtifactDistributor{decision: ArtifactDecision{DistributionID: "artifact", Pending: true}})
+	ctx := context.Background()
+	op, err := m.InstallWithArtifact(ctx, "mac", "v1", "main", "path", "app", "dest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.DeliverArtifactReceipt(ctx, "artifact", "other", true, "") || m.Deliver(&companionv1.CompanionResponse{NodeId: "mac", OperationId: op.OperationId, State: companionv1.CompanionState_COMPANION_STATE_READY}) {
+		t.Fatal("unplaced artifact released")
+	}
+	if !m.DeliverArtifactReceipt(ctx, "artifact", "mac", true, "") || len(p.commands) != 1 {
+		t.Fatal("other node consumed placement receipt")
+	}
+	if m.DeliverArtifactReceipt(ctx, "artifact", "mac", true, "") {
+		t.Fatal("duplicate dispatch")
+	}
+	_, err = m.InstallWithArtifact(ctx, "mac", "v2", "main", "path", "app", "dest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	revocation, err := m.Revoke("mac", "operator")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.DeliverArtifactReceipt(ctx, "artifact", "mac", true, "") || len(p.commands) != 2 {
+		t.Fatal("late placement started revoked service")
+	}
+	status, _ := m.Inspect("mac")
+	if status.OperationId != revocation.OperationId {
+		t.Fatal("late receipt changed active operation")
 	}
 }

@@ -18,12 +18,15 @@ func TestFloorOnlyStrategyHasNoScreenOrInputFloorRequirement(t *testing.T) {
 	require.NotContains(t, strategy.StepKinds(s.Declaration), "tap")
 }
 
-func TestScreenControlConformanceRequiresControllerAndStateReader(t *testing.T) {
+func TestScreenControlConformanceRequiresStateReaderOrController(t *testing.T) {
 	s := New("screen-claim-only", strategy.StatusAvailable, strategy.CapScreenControl)
 	report := strategy.Verify(context.Background(), s)
 	require.Equal(t, strategy.StatusDegraded, report.Status)
-	require.Contains(t, report.Failed, "screen-control: declared capability without ScreenController")
-	require.Contains(t, report.Failed, "screen-control: declared capability without StateReader")
+	// The fake actuates input but cannot read state, so screen control stays
+	// unprovable: the contract names both accepted controllers and the state
+	// read it needs. Conformance reports the whole unmet requirement, not a
+	// guess at which interface the author forgot.
+	require.Contains(t, report.Failed, "screen-control: declared capability without ScreenController or InputActuator, and StateReader")
 	require.Empty(t, s.Calls(), "conformance must not wake or sleep a device")
 }
 

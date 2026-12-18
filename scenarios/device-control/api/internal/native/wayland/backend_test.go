@@ -76,7 +76,7 @@ func exercisePortalFlow(t *testing.T, compositor string) {
 	_, err := b.Observe(t.Context())
 	require.ErrorIs(t, err, ErrUnavailable)
 	require.Empty(t, requests, "a passive capture must never start a prompt")
-	require.NoError(t, b.PrepareObservation(t.Context(), true))
+	require.NoError(t, b.PrepareObservation(t.Context(), sessions.DesktopLease{Actor: "fixture", Control: true}))
 	snapshot, err := b.Observe(context.Background())
 	require.NoError(t, err)
 	require.Equal(t, 8, snapshot.Image.Bounds().Dx())
@@ -579,7 +579,13 @@ func TestRemoteDesktopRotatesApplicationGrant(t *testing.T) {
 				require.Empty(t, grant.token)
 			case "Start":
 				if step.next != "" {
-					return map[string]dbus.Variant{"restore_token": dbus.MakeVariant(step.next)}, nil
+					return map[string]dbus.Variant{
+						"restore_token": dbus.MakeVariant(step.next), "devices": dbus.MakeVariant(uint32(3)),
+						"streams": dbus.MakeVariant([]struct {
+							ID         uint32
+							Properties map[string]dbus.Variant
+						}{{1, map[string]dbus.Variant{"size": dbus.MakeVariant([]any{int32(8), int32(6)})}}}),
+					}, nil
 				}
 			}
 			return map[string]dbus.Variant{}, nil

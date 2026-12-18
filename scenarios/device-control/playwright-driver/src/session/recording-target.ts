@@ -25,12 +25,20 @@ const hitTest = `(x, y) => {
     if (stable.test(element.id) && unique('#' + element.id)) return '#' + element.id;
     let path = '', node = element;
     for (let depth = 0; node && depth < 8; depth++, node = node.parentElement) {
-      if (!/^[a-z][a-z0-9-]{0,31}$/.test(node.localName)) return;
-      let index = 1;
+      const tag = node.localName;
+      if (!/^[a-z][a-z0-9-]{0,31}$/.test(tag)) return;
+      // Count from both ends so a sibling insertion invalidates this step
+      // instead of selecting whatever moved into its former position.
+      let first = 1, last = 1;
       for (let sib = node.previousElementSibling; sib; sib = sib.previousElementSibling) {
-        if (sib.localName === node.localName && ++index > 9999) return;
+        if (sib.localName === tag && ++first > 9999) return;
       }
-      path = node.localName + ':nth-of-type(' + index + ')' + (path ? ' > ' + path : '');
+      for (let sib = node.nextElementSibling; sib; sib = sib.nextElementSibling) {
+        if (sib.localName === tag && ++last > 9999) return;
+      }
+      const rank = first === 1 && last === 1 ? ':only-of-type'
+        : ':nth-of-type(' + first + '):nth-last-of-type(' + last + ')';
+      path = tag + rank + (path ? ' > ' + path : '');
       if (path.length > 384) return;
       if (unique(path)) return path;
     }

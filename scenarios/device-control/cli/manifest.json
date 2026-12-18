@@ -1186,6 +1186,143 @@
       ]
     },
     {
+      "name": "fleet",
+      "description": "Run device work on trusted fleet nodes",
+      "commands": [
+        {
+          "name": "nodes",
+          "description": "List fleet nodes and the execution substrates each offers",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "devices",
+          "description": "List each node's device inventory (local host and trusted fleet)",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "dispatch",
+          "description": "Run a device-control verb on a trusted node through the Bridge dispatch gate",
+          "flags": [
+            {
+              "name": "node",
+              "description": "target node id (omit to use the device's host node)"
+            },
+            {
+              "name": "verb",
+              "required": true,
+              "description": "device-control verb, for example 'device screenshot'"
+            },
+            {
+              "name": "arg",
+              "repeatable": true,
+              "description": "a typed verb argument; repeat for each"
+            },
+            {
+              "name": "device",
+              "description": "device id for a device-scoped verb; also resolves the host node when --node is omitted"
+            },
+            {
+              "name": "lease-token",
+              "description": "lease token authorizing the device scope"
+            },
+            {
+              "name": "timeout-seconds",
+              "description": "wall-clock budget; 0 uses the Bridge default"
+            },
+            {
+              "name": "request-id",
+              "description": "idempotency key; reusing it returns the earlier run"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "device-state",
+          "description": "Read a device's live state from the node that hosts it",
+          "positionals": [
+            {
+              "name": "device",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "lease-token",
+              "required": true,
+              "description": "held lease token authorizing the read"
+            },
+            {
+              "name": "actor",
+              "description": "lease actor"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "artifact",
+          "description": "Fetch the bytes a dispatched run produced",
+          "positionals": [
+            {
+              "name": "ref",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "out",
+              "description": "write the bytes to this file instead of stdout"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "session",
       "description": "Manage exclusive device leases",
       "commands": [
@@ -3065,7 +3202,7 @@
                 },
                 {
                   "name": "limit",
-                  "description": "Maximum number of results (1–100)"
+                  "description": "Maximum number of results (1\u2013100)"
                 },
                 {
                   "name": "offset",
@@ -3979,7 +4116,7 @@
                 {
                   "name": "timeout-ms",
                   "required": true,
-                  "description": "Maximum wait in milliseconds (1–75000)"
+                  "description": "Maximum wait in milliseconds (1\u201375000)"
                 }
               ],
               "binding": {
@@ -5259,11 +5396,11 @@
                 },
                 {
                   "name": "width",
-                  "description": "Viewport width (320–2560; default 1280)"
+                  "description": "Viewport width (320\u20132560; default 1280)"
                 },
                 {
                   "name": "height",
-                  "description": "Viewport height (240–1600; default 720)"
+                  "description": "Viewport height (240\u20131600; default 720)"
                 },
                 {
                   "name": "theme",

@@ -63,7 +63,8 @@ export interface VisionClientConfig {
  *   screenshot: buffer,
  *   goal: 'Click the login button',
  *   currentUrl: 'https://example.com',
- *   conversationHistory: [],
+ *   recentActions: [],
+ *   operationId, // Stable across retries of the same inference
  * });
  * ```
  */

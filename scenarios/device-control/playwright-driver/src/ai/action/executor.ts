@@ -52,12 +52,8 @@ const DEFAULT_WAIT_MS = 1000;
 export interface ActionExecutorConfig {
   /** Timeout for actions in ms */
   actionTimeout?: number;
-  /** Whether to wait for navigation after clicks */
-  waitForNavigation?: boolean;
   /** Configurable timing and movement settings for interactions */
   behaviorSettings?: BehaviorSettings;
-	/** Optional session permission guard called before every physical browser action. */
-	authorize?: (page: Page, action: BrowserAction) => Promise<void> | void;
 }
 
 /**
@@ -82,7 +78,6 @@ export function createActionExecutor(
       let context: ActionExecutionContext | undefined;
 
       try {
-		if (config.authorize) await config.authorize(page, action);
         switch (action.type) {
           case 'click':
             await executeClick(page, action, elementLabels, actionTimeout);

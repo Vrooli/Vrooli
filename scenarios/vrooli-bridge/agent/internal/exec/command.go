@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	nodestate "github.com/vrooli/platform-go/nodestate"
 )
 
 // osCommandRunner is the production CommandRunner. It runs the argv via
@@ -171,8 +173,8 @@ func commandEnvironment(binary string) []string {
 		add(binaryDir)
 	}
 	if home, err := os.UserHomeDir(); err == nil {
-		add(filepath.Join(home, ".vrooli", "bin"))
-		add(filepath.Join(home, ".local", "bin"))
+		add(nodestate.RuntimeBinDir(home))
+		add(nodestate.LocalBinDir(home))
 		add(filepath.Join(home, "go", "bin"))
 	}
 	for _, path := range []string{"/usr/local/go/bin", "/opt/homebrew/bin", "/usr/local/bin"} {

@@ -18,9 +18,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0
 export const MIN_TIMEOUT_MS = 100;
 export const MAX_TIMEOUT_MS = 600_000; // 10 minutes
 
-// Recording buffer limits
-// NOTE: This is the default. For runtime configuration, use config.recording.maxBufferSize
-// See config.ts for the RECORDING_MAX_BUFFER_SIZE environment variable
+// Bound both recorded actions and the associated pending context queue.
 export const MAX_RECORDING_BUFFER_SIZE = 10_000;
 
 /**

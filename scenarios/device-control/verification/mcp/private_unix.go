@@ -2,7 +2,10 @@
 
 package main
 
-import "os"
+import (
+	"os"
+	"syscall"
+)
 
 func makePrivateDir(name string) error {
 	return os.Mkdir(name, privateDir)
@@ -14,5 +17,9 @@ func createPrivate(name string) (*os.File, error) {
 
 func privateAccess(f *os.File) bool {
 	stat, err := f.Stat()
-	return err == nil && stat.Mode().IsRegular() && (stat.Mode().Perm() == privateFile || stat.Mode().Perm() == 0o400)
+	if err != nil {
+		return false
+	}
+	owner, ok := stat.Sys().(*syscall.Stat_t)
+	return ok && int(owner.Uid) == os.Geteuid() && stat.Mode().IsRegular() && (stat.Mode().Perm() == privateFile || stat.Mode().Perm() == 0o400)
 }

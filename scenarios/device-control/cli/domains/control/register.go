@@ -260,6 +260,90 @@ func StrategyGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 	}}
 }
 
+// FleetGroup runs typed device-control verbs on trusted nodes through the
+// Bridge dispatch gate. Bridge owns node trust, the verb allowlist and the
+// node's scopes; Device Control owns lease semantics.
+func FleetGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
+	return cliapp.SubcommandGroup{Name: "fleet", Description: "Run device work on trusted fleet nodes", NeedsAPI: true, Subcommands: []cliapp.Command{
+		command("nodes", "List fleet nodes and the execution substrates each offers", cliapp.ArgSchema{}, func(ctx cliapp.RunContext) error {
+			b, e := core.Request(http.MethodGet, "/fleet/nodes", nil, nil)
+			if e != nil {
+				return e
+			}
+			return emit(ctx, b, "Fleet nodes")
+		}),
+		command("devices", "List each node's device inventory (local host and trusted fleet)", cliapp.ArgSchema{}, func(ctx cliapp.RunContext) error {
+			b, e := core.Request(http.MethodGet, "/fleet/devices", nil, nil)
+			if e != nil {
+				return e
+			}
+			return emit(ctx, b, "Fleet devices")
+		}),
+		command("dispatch", "Run a device-control verb on a trusted node through the Bridge dispatch gate", cliapp.ArgSchema{Flags: []cliapp.Flag{
+			{Name: "node", Description: "target node id (omit to use the device's host node)"},
+			{Name: "verb", Required: true, Description: "device-control verb, for example 'device screenshot'"},
+			{Name: "arg", Repeated: true, Description: "a typed verb argument; repeat for each"},
+			{Name: "device", Description: "device id for a device-scoped verb; also resolves the host node when --node is omitted"},
+			{Name: "lease-token", Description: "lease token authorizing the device scope"},
+			{Name: "timeout-seconds", Description: "wall-clock budget; 0 uses the Bridge default"},
+			{Name: "request-id", Description: "idempotency key; reusing it returns the earlier run"},
+		}}, func(ctx cliapp.RunContext) error {
+			node, device := ctx.Flag("node"), ctx.Flag("device")
+			if node == "" && device == "" {
+				return fmt.Errorf("provide --node, or --device to resolve the device's host node")
+			}
+			body := map[string]any{"verb": ctx.Flag("verb")}
+			if node != "" {
+				body["node_id"] = node
+			}
+			if args := ctx.FlagValues("arg"); len(args) > 0 {
+				body["args"] = args
+			}
+			if device != "" {
+				body["device_id"] = device
+			}
+			if value := ctx.Flag("lease-token"); value != "" {
+				body["lease_token"] = value
+			}
+			if value := ctx.Flag("timeout-seconds"); value != "" {
+				seconds, err := strconv.Atoi(value)
+				if err != nil || seconds < 0 {
+					return fmt.Errorf("timeout-seconds must be a non-negative integer")
+				}
+				body["timeout_seconds"] = seconds
+			}
+			if value := ctx.Flag("request-id"); value != "" {
+				body["request_id"] = value
+			}
+			return post(ctx, core, "/fleet/dispatch", body, "Fleet dispatch")
+		}),
+		command("device-state", "Read a device's live state from the node that hosts it", cliapp.ArgSchema{
+			Positionals: []cliapp.Positional{{Name: "device", Required: true, Description: "device id hosted on a trusted node"}},
+			Flags: []cliapp.Flag{
+				{Name: "lease-token", Required: true, Description: "held lease token authorizing the read"},
+				{Name: "actor", Default: "cli", Description: "lease actor"},
+			},
+		}, func(ctx cliapp.RunContext) error {
+			body := map[string]any{"device_id": ctx.Positional("device"), "lease_token": ctx.Flag("lease-token"), "actor": ctx.Flag("actor")}
+			return post(ctx, core, "/fleet/device-state", body, "Remote device state")
+		}),
+		command("artifact", "Fetch the bytes a dispatched run produced", cliapp.ArgSchema{
+			Positionals: []cliapp.Positional{{Name: "ref", Required: true, Description: "artifact ref from a dispatched run"}},
+			Flags:       []cliapp.Flag{{Name: "out", Description: "write the bytes to this file instead of stdout"}},
+		}, func(ctx cliapp.RunContext) error {
+			b, e := core.Request(http.MethodGet, "/fleet/artifact?ref="+url.QueryEscape(ctx.Positional("ref")), nil, nil)
+			if e != nil {
+				return e
+			}
+			if out := ctx.Flag("out"); out != "" {
+				return os.WriteFile(out, b, 0o644)
+			}
+			_, e = ctx.Stdout().Write(b)
+			return e
+		}),
+	}}
+}
+
 func SessionGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 	return cliapp.SubcommandGroup{Name: "session", Aliases: []string{"lease"}, Description: "Manage exclusive device leases", NeedsAPI: true, Subcommands: []cliapp.Command{
 		command("list", "List live sessions and lease expiry", cliapp.ArgSchema{}, func(ctx cliapp.RunContext) error {

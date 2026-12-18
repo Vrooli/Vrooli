@@ -30,6 +30,7 @@ const { issuePairingCode, listPairingRequests, approvePairing } = vi.hoisted(() 
   listPairingRequests: vi.fn(),
   approvePairing: vi.fn(),
 }));
+const { fetchBridgeReadiness } = vi.hoisted(() => ({ fetchBridgeReadiness: vi.fn() }));
 
 vi.mock("../../api/nodes", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/nodes")>();
@@ -43,6 +44,10 @@ vi.mock("../../api/pairing", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/pairing")>();
   return { ...actual, pairingClient: { issuePairingCode, listPairingRequests, approvePairing } };
 });
+vi.mock("../../api/readiness", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../api/readiness")>();
+  return { ...actual, fetchBridgeReadiness };
+});
 
 import { FleetPanel } from "./FleetPanel";
 import { PairNodeForm } from "./PairNodeForm";
@@ -50,6 +55,14 @@ import { PendingPairingPanel } from "./PendingPairingPanel";
 
 function renderFleet() {
   listPairingRequests.mockResolvedValue({ requests: [], presets: [] });
+  fetchBridgeReadiness.mockResolvedValue({
+    status: "ready",
+    endpoint: "http://cp:18767",
+    port: 18767,
+    endpoint_source: "derived",
+    reachability_mode: "lan",
+    local_api: true,
+  });
   return renderWithProviders(
     <>
       <PairNodeForm />
@@ -167,6 +180,7 @@ describe("[REQ:BRG-P1-005] Fleet dashboard", () => {
 
       const row = await screen.findByTestId(selectors.fleet.pairingRequests.row({ id: "req-1" }));
       expect(within(row).getByTestId(selectors.fleet.pairingRequests.approve({ id: "req-1" }))).toBeDisabled();
+      expect(within(row).getByTestId(selectors.fleet.pairingRequests.id({ id: "req-1" }))).toHaveTextContent("req-1");
       expect(within(row).getByTestId(selectors.fleet.pairingRequests.words({ id: "req-1" }))).toHaveTextContent("amber orbit cedar");
 
       await user.click(within(row).getByTestId(selectors.fleet.pairingRequests.wordsMatch({ id: "req-1" })));
@@ -272,11 +286,24 @@ describe("[REQ:BRG-P1-005] Fleet dashboard", () => {
       expect(screen.queryByTestId(selectors.fleet.pairing.result)).not.toBeInTheDocument();
 
       await user.type(screen.getByTestId(selectors.fleet.pairing.nameInput), "mac-mini");
+      await user.selectOptions(screen.getByTestId(selectors.fleet.pairing.profile), "development");
       await user.click(screen.getByTestId(selectors.fleet.pairing.submit));
 
       await waitFor(() => expect(issuePairingCode).toHaveBeenCalledWith({ name: "mac-mini" }));
       const result = await screen.findByTestId(selectors.fleet.pairing.result);
       expect(within(result).getByTestId(selectors.fleet.pairing.code)).toHaveTextContent("AB12-CD34");
+
+      const unixCommand = within(result).getByTestId(selectors.fleet.pairing.unixCommand);
+      await waitFor(() => expect(unixCommand).toHaveTextContent("http://cp:18767"));
+      expect(unixCommand).toHaveTextContent("bridge-node.sh");
+      expect(unixCommand).toHaveTextContent("BRIDGE_PAIRING_CODE='AB12-CD34'");
+      expect(unixCommand).toHaveTextContent("--profile 'development'");
+      expect(unixCommand).toHaveTextContent("--node-name 'mac-mini'");
+      const windowsCommand = within(result).getByTestId(selectors.fleet.pairing.windowsCommand);
+      expect(windowsCommand).toHaveTextContent("$env:BRIDGE_PAIRING_CODE = 'AB12-CD34'");
+      expect(windowsCommand).toHaveTextContent("bridge-node.ps1");
+      expect(windowsCommand).toHaveTextContent("-ControlPlaneUrl 'http://cp:18767'");
+      expect(windowsCommand).toHaveTextContent("-Profile 'development'");
     });
 
     it("shows a loading state while the code is being minted", async () => {

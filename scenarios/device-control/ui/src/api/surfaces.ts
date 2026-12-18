@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { request, requestRaw, studioResponse } from "./client";
 import { restrictPreviews } from "../app/previews";
 import type { Device } from "./deviceControl";
+import { scenarioOrigin } from "./scenarioOrigin";
 
 export type BrowserProvider = "managed" | "browserbase";
 
@@ -28,7 +29,8 @@ export interface Surface {
   isolated?: boolean;
   expires_at?: string;
   pending_agent?: { request_id: string; run_id: string; expires_at: string };
-  provider?: BrowserProvider;
+  snapshot_interval_ms?: number;
+  provider?: BrowserProvider | "chrome";
   connection_issue?: string;
   restore_failed?: boolean;
   screen_state?: string;
@@ -103,7 +105,7 @@ interface BrowserViewport {
   expected_viewport_width?: number;
   expected_viewport_height?: number;
 }
-export type Input =
+export type Input = (
   | ({
       type: "pointer";
       action: "click" | "move" | "down" | "up";
@@ -112,11 +114,14 @@ export type Input =
       modifiers?: string[];
     } & Point &
       BrowserViewport)
-  | ({ type: "touch" } & Point & Required<BrowserViewport> & (
-      | { action: "tap" | "double-tap" }
-      | { action: "long-press"; duration_ms: number }
-      | { action: "swipe"; x2: number; y2: number; duration_ms: number }
-    ))
+  | ({ type: "pointer"; action: "drag"; button: "left"; x2: number; y2: number } & Point & BrowserViewport)
+  | ({ type: "touch" } & Point &
+      Required<BrowserViewport> &
+      (
+        | { action: "tap" | "double-tap" }
+        | { action: "long-press"; duration_ms: number }
+        | { action: "swipe"; x2: number; y2: number; duration_ms: number }
+      ))
   | ({ type: "wheel"; delta_x: number; delta_y: number } & Point & BrowserViewport)
   | { type: "keyboard"; key: string; modifiers?: string[] }
   | { type: "keyboard"; text: string }
@@ -132,7 +137,8 @@ export type Input =
       duration_ms: number;
     }
   | { type: "clear" }
-  | { type: "property"; property: string; value: string | number | boolean; transport?: string };
+  | { type: "property"; property: string; value: string | number | boolean; transport?: string }
+) & { expected_input_source?: string };
 
 export type Navigation = { url: string } | { operation: "go-back" | "go-forward" | "reload" };
 export interface AndroidGuest {
@@ -232,6 +238,46 @@ export type DesktopSetupStatus =
         | "local";
     };
 
+export const chromeSetup = (signal: AbortSignal) =>
+  request<{ available: boolean; folder?: string }>(root + "/chrome", { signal });
+
+export const inviteChrome = (signal: AbortSignal) =>
+  request<{ id: string; expires_at: string; pairing_code: string; bridge_origin: string }>(root + "/chrome", {
+    method: "POST",
+    signal,
+  });
+
+export interface LinkedComputer {
+  id: string;
+  name: string;
+  os: "macos" | "linux" | "windows";
+  online: boolean;
+}
+
+interface DesktopInventory {
+  computers: LinkedComputer[];
+  origin?: string;
+  unavailable?: boolean;
+}
+
+export function useComputers() {
+  return useQuery({
+    queryKey: ["linked-computers"],
+    queryFn: ({ signal }) => request<DesktopInventory>(root + "/desktop/computers", { signal }),
+    staleTime: 5000,
+    refetchInterval: 15000,
+    retry: false,
+  });
+}
+
+export function desktopURL(origin: string, destination?: { node: string } | { link: true }) {
+  const peer = scenarioOrigin(origin, "web-console");
+  if (!peer) throw new Error("Workspace unavailable");
+  const url = new URL("/desktops", peer);
+  if (destination) url.hash = "node" in destination ? new URLSearchParams(destination).toString() : "link";
+  return url.href;
+}
+
 export function setupDesktop(confirmed: boolean, signal: AbortSignal) {
   return request<DesktopSetupStatus>(
     root + "/desktop/setup",
@@ -320,7 +366,11 @@ let desktopTab: string | undefined;
 function viewerHeaders(id: string, operation: string, lease?: string) {
   const headers = new Headers();
   if (lease) headers.set("X-Surface-Lease", lease);
-  if (id === "host-desktop" && window.isSecureContext && (operation === "frame-stream" || operation === "share")) {
+  if (
+    id === "host-desktop" &&
+    window.isSecureContext &&
+    (operation === "frame-stream" || operation === "share")
+  ) {
     desktopTab ??= crypto.randomUUID();
     headers.set("X-Surface-Viewer", desktopTab);
   }
@@ -342,7 +392,9 @@ async function effect<T>(
     headers: viewerHeaders(id, operation, lease),
     body: body === undefined ? undefined : JSON.stringify(body),
     keepalive,
-    signal: keepalive ? undefined : AbortSignal.timeout(operation === "navigate" || operation === "share" ? 60000 : 15000),
+    signal: keepalive
+      ? undefined
+      : AbortSignal.timeout(operation === "navigate" || operation === "share" ? 60000 : 15000),
   });
   if (response.headers.get("X-Surface-Recording-Error") === "interrupted") {
     throw new RecordingInterrupted();
@@ -353,14 +405,20 @@ async function effect<T>(
 
 export class RecordingInterrupted extends Error {}
 
-export const closeGuest = (id: string) => effect<undefined>(id, "close");
+export const closeSurface = (id: string) => effect<undefined>(id, "close");
+export const endHostedBrowser = (id: string, approval: string, control: string) =>
+  effect<undefined>(id, "close", undefined, { approval_id: approval, control_id: control });
 export const shareTurn = (id: string, lease: string, request_id: string, control_id: string) =>
   effect<Surface>(id, "share", lease, { request_id, control_id });
 export const claim = (id: string, lease?: string) => effect<Claim>(id, "claim", lease);
 export const release = (id: string, lease: string) =>
   effect<undefined>(id, "release", lease, undefined, true);
 export function sendInput(id: string, lease: string, action: Input) {
-  const browser = action.type === "keyboard" || action.type === "pointer" || action.type === "touch" || action.type === "wheel";
+  const browser =
+    action.type === "keyboard" ||
+    action.type === "pointer" ||
+    action.type === "touch" ||
+    action.type === "wheel";
   return effect<undefined>(
     id,
     "input",
@@ -399,7 +457,9 @@ export const saveUnlock = (id: string, method: string, secret: string) =>
   effect<DeviceUnlock>(id, "unlock", undefined, { method, secret });
 // Only a physical Android phone or tablet reached over ADB has a lock this app can open.
 export const lockable = (surface: Surface) =>
-  surface.kind === "device" && surface.device?.kind === "physical" && surface.device.strategy_id === "android-adb";
+  surface.kind === "device" &&
+  surface.device?.kind === "physical" &&
+  surface.device.strategy_id === "android-adb";
 // Turns the screen off, which locks a device that has a lock. A page that is
 // leaving sends restore: only a device found locked is locked again.
 export const lockDevice = (id: string, restore = false) =>

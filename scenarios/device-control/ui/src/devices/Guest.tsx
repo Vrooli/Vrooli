@@ -4,7 +4,7 @@ import { CircleCheck, Hourglass, Smartphone } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import {
-  closeGuest,
+  closeSurface,
   guestStatus,
   launchGuest,
   surfacesKey,
@@ -226,7 +226,7 @@ export function GuestLifetime({
   const [confirm, setConfirm] = useState(false);
   const idle = surface.driver === "idle" && !busy;
   const close = useMutation({
-    mutationFn: () => closeGuest(surface.id),
+    mutationFn: () => closeSurface(surface.id),
     onMutate: () => closing?.(true),
     onError: () => closing?.(false),
     onSuccess: () => {

@@ -35,6 +35,21 @@ device-control studio --open
 
 From another device, use Web Console through the access-protected tunnel. Try the example first or connect an isolated browser. **Live** shows who has control. Personal Chrome tabs, passwords and account consent stay with you; to connect an existing tab, follow [the sharing steps](../skills/browser-agent-access/SKILL.md#share-a-tab-or-pause-for-the-user).
 
+### Share a tab from your own Chrome
+
+1. Open Device Control on this computer in Chrome. Choose **Devices → Connect → Browser → My Chrome**.
+2. If the extension is missing, use **Save extension folder** or copy the local folder path. At `chrome://extensions`, enable Developer mode, choose **Load unpacked**, then select the folder that contains `manifest.json`. When updating the same folder, use Chrome’s reload button.
+3. Choose **Choose a tab**, switch to the page you want to share, and select **Share this tab** in the Vrooli Device Control extension within five minutes. Check the recipient in the popup.
+4. Studio shows that tab. Use **Take control** to send input. **Release control** keeps the view open. **Stop sharing** ends access. A share lasts at most eight hours.
+
+For an agent, start the request in the **Web Console conversation** instead. Choose the personal browser there and approve that request in the same extension. Sharing with Studio alone gives the agent no access. Enter passwords and approve consent on the original device. A private checkpoint can temporarily blank the remote view.
+
+### Use a device or choose a host
+
+**Devices** includes computers linked through Bridge. Open a computer to check its login, then choose whether to view or control it. Follow [Connect a desktop](guides/portal-desktop-owner.md) or [Connect a device](guides/connecting-a-device.md) for setup.
+
+In **Settings → Compute**, review your own hosts and hosted options. [Browserbase](guides/browserbase.md) needs a project and spending limit. A server offer for website verification supplies capacity for checks. It does not give an agent access to your personal desktop.
+
 ## 4 — Verify a page
 
 The built-in healthy fixture exposes a button that reveals text. This command loads the fixture in fresh desktop and mobile Chromium contexts, checks the initial text, clicks the button and checks the new content.

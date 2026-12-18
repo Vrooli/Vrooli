@@ -26,79 +26,55 @@ import (
 	pairingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/pairing"
 )
 
-type fakeRegistrar struct {
-	n     int
-	nodes map[string]string
-}
+type fakeRegistrar struct{}
 
-func (f *fakeRegistrar) RegisterNode(_ context.Context, _ internalpairing.NodeFacts) (string, error) {
-	f.n++
+func (fakeRegistrar) RegisterNodeWithCorrelation(context.Context, internalpairing.NodeFacts, string) (string, error) {
 	return "node-1", nil
 }
 
-func (f *fakeRegistrar) RegisterNodeWithCorrelation(_ context.Context, _ internalpairing.NodeFacts, correlation string) (string, error) {
-	if id := f.nodes[correlation]; id != "" {
-		return id, nil
-	}
-	f.n++
-	if f.nodes == nil {
-		f.nodes = map[string]string{}
-	}
-	f.nodes[correlation] = "node-1"
-	return "node-1", nil
-}
-
-func (f *fakeRegistrar) FindNodeByPairingCorrelation(_ context.Context, correlation string) (string, error) {
-	if id := f.nodes[correlation]; id != "" {
-		return id, nil
-	}
+func (fakeRegistrar) FindNodeByPairingCorrelation(context.Context, string) (string, error) {
 	return "", internalpairing.ErrCodeNotFound
 }
 
-func (f *fakeRegistrar) UpdateNodeScopes(_ context.Context, _ string, _ []string) error {
-	return nil
-}
+func (fakeRegistrar) UpdateNodeScopes(context.Context, string, []string) error { return nil }
 
 func newHandler(t *testing.T) *connectHandler {
 	t.Helper()
-	clk := scheduletest.New(time.Date(2026, 6, 18, 12, 0, 0, 0, time.UTC))
-	d := db.NewSQLite(t)
-	require.NoError(t, apidb.EnsureSchemas(context.Background(), d,
-		apidb.SchemaProviderFunc(localdb.SystemSchema),
-		apidb.SchemaProviderFunc(internalpairing.Schema),
-	))
-	repo := internalpairing.NewSQLiteRepository(d, clk)
-	svc := internalpairing.NewService(repo, &fakeRegistrar{}, clk, internalpairing.WithGrantValidator(func([]string) error { return nil }))
-	return NewConnectHandler(Deps{Service: svc, ControlPlanePublicKey: "CP-PUBKEY"})
+	return newPairingHandler(t, "CP-PUBKEY", nil)
 }
 
 func newHandlerWithConfirmation(t *testing.T, controlPlaneKey string) *connectHandler {
 	t.Helper()
+	return newPairingHandler(t, controlPlaneKey, func(req internalpairing.PairingRequest, words []string) error {
+		expected, err := pairingwords.Derive(controlPlaneKey, req.PublicKey)
+		if err != nil {
+			return internalpairing.ErrInvalid{Field: "confirmation_words", Reason: err.Error()}
+		}
+		if len(words) != len(expected) {
+			return internalpairing.ErrInvalid{Field: "confirmation_words", Reason: "words do not match"}
+		}
+		for i := range expected {
+			if !strings.EqualFold(strings.TrimSpace(words[i]), expected[i]) {
+				return internalpairing.ErrInvalid{Field: "confirmation_words", Reason: "words do not match"}
+			}
+		}
+		return nil
+	})
+}
+
+func newPairingHandler(t *testing.T, controlPlaneKey string, confirm func(internalpairing.PairingRequest, []string) error) *connectHandler {
+	t.Helper()
 	clk := scheduletest.New(time.Date(2026, 6, 18, 12, 0, 0, 0, time.UTC))
 	d := db.NewSQLite(t)
 	require.NoError(t, apidb.EnsureSchemas(context.Background(), d,
 		apidb.SchemaProviderFunc(localdb.SystemSchema),
 		apidb.SchemaProviderFunc(internalpairing.Schema),
 	))
-	repo := internalpairing.NewSQLiteRepository(d, clk)
-	svc := internalpairing.NewService(repo, &fakeRegistrar{}, clk,
-		internalpairing.WithGrantValidator(func([]string) error { return nil }),
-		internalpairing.WithConfirmationValidator(func(req internalpairing.PairingRequest, words []string) error {
-			expected, err := pairingwords.Derive(controlPlaneKey, req.PublicKey)
-			if err != nil {
-				return internalpairing.ErrInvalid{Field: "confirmation_words", Reason: err.Error()}
-			}
-			if len(words) != len(expected) {
-				return internalpairing.ErrInvalid{Field: "confirmation_words", Reason: "words do not match"}
-			}
-			for i := range expected {
-				if !strings.EqualFold(strings.TrimSpace(words[i]), expected[i]) {
-					return internalpairing.ErrInvalid{Field: "confirmation_words", Reason: "words do not match"}
-				}
-			}
-			return nil
-		}),
-	)
+	opts := []internalpairing.Option{internalpairing.WithGrantValidator(func([]string) error { return nil })}
+	if confirm != nil {
+		opts = append(opts, internalpairing.WithConfirmationValidator(confirm))
+	}
+	svc := internalpairing.NewService(internalpairing.NewSQLiteRepository(d, clk), fakeRegistrar{}, clk, opts...)
 	return NewConnectHandler(Deps{Service: svc, ControlPlanePublicKey: controlPlaneKey})
 }
 

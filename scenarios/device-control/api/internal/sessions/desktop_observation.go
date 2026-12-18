@@ -64,7 +64,7 @@ type DesktopApplicationObserver interface {
 // grant. Keep its local consent prompt outside the lease database lock.
 type DesktopSharing interface {
 	NeedsSharing(control bool) bool
-	PrepareObservation(context.Context, bool) error
+	PrepareObservation(context.Context, DesktopLease) error
 	EndSharing(context.Context) error
 }
 
@@ -112,7 +112,7 @@ func (c *DesktopController) observe(ctx context.Context, lease DesktopLease, pro
 		}); err != nil {
 			return snapshot, err
 		}
-		if err := sharing.PrepareObservation(ctx, lease.Control); err != nil {
+		if err := sharing.PrepareObservation(ctx, lease); err != nil {
 			return snapshot, err
 		}
 	}

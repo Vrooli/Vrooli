@@ -165,3 +165,12 @@ CREATE TABLE IF NOT EXISTS machine_policy_snapshot_history (
 );
 CREATE INDEX IF NOT EXISTS idx_machine_policy_history_machine
   ON machine_policy_snapshot_history(machine_id, created_at);
+
+-- A link is approved for one paired login and enrollment. SSH credentials
+-- stay with the existing trust owner. Host or key changes require new consent.
+CREATE TABLE IF NOT EXISTS machine_desktop_links (
+  machine_id TEXT PRIMARY KEY REFERENCES machines(id) ON DELETE CASCADE,
+  node_id TEXT NOT NULL,
+  generation INTEGER NOT NULL CHECK (generation > 0),
+  trust_digest TEXT NOT NULL
+);

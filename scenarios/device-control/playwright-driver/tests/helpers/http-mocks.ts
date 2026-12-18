@@ -11,7 +11,7 @@ type MockRequest = jest.Mocked<IncomingMessage> & {
   destroy: jest.Mock<MockRequest, [Error?]>;
 };
 
-type MockResponse = jest.Mocked<ServerResponse> & {
+type MockResponse = ServerResponse & Pick<jest.Mocked<ServerResponse>, 'setHeader'> & {
   getBody: () => string;
   getBytes: () => Buffer;
   getOutcome: () => StepOutcome;
@@ -65,8 +65,7 @@ export function createMockRequest(options?: {
  * Mock ServerResponse (HTTP Response)
  */
 export function createMockResponse(): MockResponse {
-  const res = new EventEmitter() as jest.Mocked<ServerResponse>;
-  const mockRes = res as MockResponse;
+  const mockRes = new EventEmitter() as MockResponse;
 
   mockRes.statusCode = 200;
   mockRes.statusMessage = 'OK';
@@ -74,33 +73,23 @@ export function createMockResponse(): MockResponse {
   mockRes.getHeader = jest.fn();
   mockRes.removeHeader = jest.fn();
   mockRes.writeHead = jest.fn();
-  type WriteArgs = [chunk: unknown, encoding?: BufferEncoding, cb?: (error?: Error | null) => void];
-  const writeCalls: WriteArgs[] = [];
-  mockRes.write = ((chunk: unknown, encoding?: BufferEncoding, cb?: (error?: Error | null) => void) => {
-    writeCalls.push([chunk, encoding, cb]);
+  const chunks: unknown[] = [];
+  mockRes.write = jest.fn((chunk: unknown) => {
+    chunks.push(chunk);
     return true;
-  }) as ServerResponse['write'];
-
-  // ServerResponse.end has complex overloads - use Object.defineProperty to bypass TypeScript
-  const endMock = jest.fn((data?: unknown) => {
-    if (data) {
-      mockRes.write(data);
-    }
+  });
+  mockRes.end = jest.fn((data?: unknown) => {
+    if (data !== undefined && typeof data !== 'function') mockRes.write(data);
     mockRes.emit('finish');
     return mockRes;
-  });
-  Object.defineProperty(mockRes, 'end', {
-    value: endMock,
-    writable: true,
-    configurable: true,
   });
 
   // Helper to get response body
   mockRes.getBody = (): string => {
-    return writeCalls.map((call) => String(call[0] ?? '')).join('');
+    return chunks.map(chunk => String(chunk ?? '')).join('');
   };
 
-  mockRes.getBytes = (): Buffer => Buffer.concat(writeCalls.map(([chunk]) =>
+  mockRes.getBytes = (): Buffer => Buffer.concat(chunks.map(chunk =>
     chunk instanceof Uint8Array ? chunk : Buffer.from(String(chunk ?? ''))));
   mockRes.getOutcome = (): StepOutcome => fromBinary(StepOutcomeSchema, mockRes.getBytes());
 

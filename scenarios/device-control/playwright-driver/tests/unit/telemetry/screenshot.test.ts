@@ -37,7 +37,7 @@ describe('Screenshot', () => {
   });
 
   describe('captureScreenshot', () => {
-    it('should capture PNG screenshot', async () => {
+    it('captures a viewport PNG by default', async () => {
       const screenshot = await captureScreenshot(mockPage, config);
 
       expect(screenshotMock).toHaveBeenCalledWith(
@@ -48,8 +48,8 @@ describe('Screenshot', () => {
       expect(screenshot).toBeDefined();
       expect(screenshot).toMatchObject({
         mediaType: 'image/png',
-        requested_extent: 'full_page',
-        actual_extent: 'full_page',
+        requested_extent: 'viewport',
+        actual_extent: 'viewport',
         degraded: false,
       });
     });
@@ -67,7 +67,6 @@ describe('Screenshot', () => {
           console: { enabled: true, maxEntries: 100 },
           network: { enabled: true, maxEvents: 500 },
           har: { enabled: false },
-          tracing: { enabled: false },
         },
       });
 
@@ -112,7 +111,6 @@ describe('Screenshot', () => {
           console: { enabled: true, maxEntries: 100 },
           network: { enabled: true, maxEvents: 500 },
           har: { enabled: false },
-          tracing: { enabled: false },
         },
       });
 
@@ -155,7 +153,6 @@ describe('Screenshot', () => {
           console: { enabled: true, maxEntries: 100 },
           network: { enabled: true, maxEvents: 500 },
           har: { enabled: false },
-          tracing: { enabled: false },
         },
       });
       screenshotMock.mockResolvedValue(png(2850, 12384));
@@ -184,7 +181,6 @@ describe('Screenshot', () => {
           console: { enabled: true, maxEntries: 100 },
           network: { enabled: true, maxEvents: 500 },
           har: { enabled: false },
-          tracing: { enabled: false },
         },
       });
 
@@ -218,7 +214,6 @@ describe('Screenshot', () => {
           console: { enabled: true, maxEntries: 100 },
           network: { enabled: true, maxEvents: 500 },
           har: { enabled: false },
-          tracing: { enabled: false },
         },
       });
 

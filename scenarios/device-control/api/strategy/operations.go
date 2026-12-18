@@ -205,9 +205,6 @@ func (op NativeOperation) Gap(s Strategy, d Declaration) string {
 	}
 	switch op.Route {
 	case RouteInput, RouteNavigate:
-		if op.Route == RouteNavigate && d.StrategyID != "ios-simctl" {
-			return "web navigation requires a selected iOS Simulator"
-		}
 		if !d.SupportsInputStep(op.Kind) {
 			return op.Kind + ", unavailable on this transport"
 		}
@@ -218,7 +215,7 @@ func (op NativeOperation) Gap(s Strategy, d Declaration) string {
 			return "tap input and either semantic-tree or screenshot"
 		}
 	case RouteWebView:
-		if d.StrategyID != "android-adb" || s != nil && (!implements[WebViewValidator](s) || !implements[StateReader](s)) {
+		if s != nil && (!implements[WebViewValidator](s) || !implements[StateReader](s)) {
 			return "a visible debug-enabled Android WebView with a verifiable renderer"
 		}
 	case RouteForeground, RouteWirelessAssert:

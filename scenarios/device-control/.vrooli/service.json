@@ -485,6 +485,9 @@
   },
   "build_identity": {
     "exclude_paths": [
+      "api/bin",
+      "resources/managed-browser",
+      "verification/bin",
       "ui/src/consts/selectors.manifest.json"
     ]
   },

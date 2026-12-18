@@ -65,4 +65,4 @@ A live interaction needs no workflow graph. A reusable browser graph, a device f
 
 The stable browser protocol namespace and the `bas/` directory in scenario repositories identify wire contracts and source files. They do not name another running service. Device Control is the sole execution owner. See [flows](FLOWS.md), [storage](DATA.md), [UI](UI-ARCHITECTURE.md) and [decisions](../internal/DECISIONS.md).
 
-Follow the [domain map](DOMAINS.md) to find the implementation. For a change that crosses processes, use the [boundary guide](../internal/SEAMS.md) and the [acceptance checks](../internal/TESTING.md) for both ends.
+Follow the [domain map](DOMAINS.md) to find the implementation. For a change that crosses processes, use the [boundary guide](../internal/SEAMS.md) and the [acceptance checks](../internal/TESTING.md) for both ends. To answer where an operation can run — local, a trusted node or rented compute — see [placement and execution substrates](PLACEMENT.md).

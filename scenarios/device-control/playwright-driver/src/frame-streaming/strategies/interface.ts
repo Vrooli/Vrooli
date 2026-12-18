@@ -10,54 +10,10 @@
 import type { Page } from 'playwright-core';
 import type { FrameWebSocket } from '../types';
 import type { FrameSource } from '../frame';
+import type { Config } from '../../config';
 
-/**
- * CDP-specific configuration options.
- *
- * CONTROL LEVERS for CDP screencast strategy:
- * - ackTimeoutMs: Responsiveness vs tolerance tradeoff
- * - maxAckFailures: Failure tolerance threshold
- * - frameLogInterval: Observability vs log noise
- * - pageCheckIntervalMs: Multi-tab responsiveness vs CPU
- */
-export interface CdpStreamingConfig {
-  /**
-   * Timeout (ms) for acknowledging each screencast frame.
-   * Chrome stops sending frames if ACKs are not received.
-   * @default 1000
-   */
-  ackTimeoutMs: number;
-  /**
-   * Maximum consecutive ACK failures before logging an error.
-   * @default 5
-   */
-  maxAckFailures: number;
-  /**
-   * Log frame statistics every N frames. 0 = disabled.
-   * @default 60
-   */
-  frameLogInterval: number;
-  /**
-   * Interval (ms) for checking if the active page changed (multi-tab support).
-   * @default 100
-   */
-  pageCheckIntervalMs: number;
-}
+export type CdpStreamingConfig = Config['frameStreaming']['cdp'];
 
-/**
- * Default CDP configuration values.
- * Used when no explicit config is provided.
- */
-export const DEFAULT_CDP_CONFIG: CdpStreamingConfig = {
-  ackTimeoutMs: 1000,
-  maxAckFailures: 5,
-  frameLogInterval: 60,
-  pageCheckIntervalMs: 100,
-};
-
-/**
- * Configuration for starting a streaming strategy.
- */
 export interface StreamingStrategyConfig {
   /** Returns the current source only while this stream still owns its lease/page. */
   sourceForPage(page: Page): FrameSource | null;
@@ -79,7 +35,7 @@ export interface StreamingStrategyConfig {
   stopOnAckFailure?: boolean;
   /**
    * CDP-specific configuration (optional).
-   * If not provided, DEFAULT_CDP_CONFIG is used.
+   * Standalone strategies may supply only the values they override.
    */
   cdp?: Partial<CdpStreamingConfig>;
 }

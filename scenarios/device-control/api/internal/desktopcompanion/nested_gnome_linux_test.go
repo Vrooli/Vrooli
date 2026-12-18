@@ -7,10 +7,13 @@ import (
 	"context"
 	"image/jpeg"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopwebrtc"
@@ -41,7 +44,12 @@ func TestNestedGNOMEDesktop(t *testing.T) {
 		checkHelper(t, ctx)
 		return
 	}
-	p, err := newWaylandProvider("fixture", func(ctx context.Context) error { return ctx.Err() }, func(ctx context.Context) (waylandNative, error) { return wayland.NewForSharing(ctx, "gnome", nil) })
+	var restore *wayland.RestoreGrant
+	if mode == "control" {
+		restore = fixturePermission(t)
+	}
+	p, err := newWaylandProvider("fixture", func(ctx context.Context) error { return ctx.Err() },
+		func(ctx context.Context) (waylandNative, error) { return wayland.NewForSharing(ctx, "gnome", restore) })
 	require.NoError(t, err)
 	defer func() { require.NoError(t, p.Shutdown()) }()
 	p.portalDisplay = wayland.PortalDisplayID("gnome")
@@ -120,7 +128,22 @@ func TestNestedGNOMEDesktop(t *testing.T) {
 	require.Error(t, err)
 	_, err = manager.Input(ctx, action)
 	require.Error(t, err)
+
+	if restore != nil {
+		// The launcher only responds to the first portal dialog. A second prompt times out here.
+		reconnect, stop := context.WithTimeout(ctx, 5*time.Second)
+		defer stop()
+		next, err := manager.Open(reconnect, &desktopv1.OpenSessionRequest{Surface: surface, DisplayId: p.portalDisplay, Control: true})
+		require.NoError(t, err)
+		ready, err = manager.Readiness(reconnect, surface, "")
+		require.NoError(t, err)
+		require.True(t, ready.InputAllowed)
+		_, err = manager.Close(ctx, &desktopv1.CloseSessionRequest{Session: next.Ref})
+		require.NoError(t, err)
+		t.Log("Reopened the remembered screen with a fresh control session")
+	}
 }
+
 func withinRGB(actual, target [3]int) bool {
 	for i, c := range actual {
 		if c < target[i]-12 || c > target[i]+12 {
@@ -130,11 +153,20 @@ func withinRGB(actual, target [3]int) bool {
 	return true
 }
 
+func fixturePermission(t *testing.T) *wayland.RestoreGrant {
+	t.Helper()
+	file, key := filepath.Join(t.TempDir(), "vault", "permissions.enc"), uuid.NewString()
+	return wayland.OwnerGrant("gnome", "test-studio", "fixture", func() (*credentialauthority.Authority, error) {
+		return credentialauthority.OpenEncryptedFile(file, key)
+	})
+}
+
 func checkHelper(t *testing.T, ctx context.Context) {
-	backend, err := wayland.New(ctx, "gnome")
+	grant := fixturePermission(t)
+	backend, err := wayland.NewForSharing(ctx, "gnome", grant)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, backend.Close()) }()
-	require.NoError(t, backend.PrepareObservation(ctx, true))
+	require.NoError(t, backend.PrepareObservation(ctx, sessions.DesktopLease{Actor: "fixture", Control: true}))
 	initial, err := backend.Observe(ctx)
 	require.NoError(t, err)
 	pointer := &desktopv1.PointerAction{Kind: desktopv1.PointerAction_KIND_CLICK, Button: desktopv1.PointerAction_BUTTON_PRIMARY, DisplayId: initial.DisplayID, X: 300, Y: 300}
@@ -159,4 +191,12 @@ func checkHelper(t *testing.T, ctx context.Context) {
 	require.Error(t, backend.Apply(ctx, command))
 	_, err = backend.Observe(ctx)
 	require.Error(t, err)
+	// Only the first chooser receives input in the nested login.
+	next, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	require.NoError(t, backend.PrepareObservation(next, sessions.DesktopLease{Actor: "fixture", Control: true}))
+	_, err = backend.Observe(next)
+	require.NoError(t, err)
+	require.NoError(t, backend.EndSharing(next))
+	t.Log("Studio resumed with the remembered permission after releasing input")
 }

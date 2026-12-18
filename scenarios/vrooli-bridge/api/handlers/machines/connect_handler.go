@@ -6,11 +6,12 @@ import (
 	"log"
 	"strconv"
 	"strings"
-	"vrooli-bridge/internal/registry"
 
 	"vrooli-bridge/internal/auth"
+	"vrooli-bridge/internal/desktoplink"
 	internalmachines "vrooli-bridge/internal/machines"
 	internalonboard "vrooli-bridge/internal/onboard"
+	"vrooli-bridge/internal/registry"
 
 	"connectrpc.com/connect"
 
@@ -46,7 +47,11 @@ type Deps struct {
 	NodeRevoker     NodeRevoker
 	Repairer        Repairer
 	StoreRotator    StoreRotator
-	Logger          *log.Logger
+	DesktopLinks    interface {
+		Set(context.Context, registry.Enrollment, bool) (bool, error)
+		UpdatePairedAgent(context.Context, registry.Enrollment, bool) (desktoplink.UpdateReceipt, error)
+	}
+	Logger *log.Logger
 }
 
 type auditAppender interface {
@@ -349,6 +354,64 @@ func (h *connectHandler) ApplyMachinePolicy(ctx context.Context, req *connect.Re
 // desired machine policy. The policy RPC remains available for compatibility.
 func (h *connectHandler) ApplyMachineConfiguration(ctx context.Context, req *connect.Request[machinesv1.ApplyMachinePolicyRequest]) (*connect.Response[machinesv1.ApplyMachinePolicyResponse], error) {
 	return h.ApplyMachinePolicy(ctx, req)
+}
+
+func (h *connectHandler) desktopEnrollment(ctx context.Context, scope *machinesv1.ReviewedEnrollment) (registry.Enrollment, error) {
+	if _, err := auth.RequireOwner(ctx); err != nil {
+		return registry.Enrollment{}, auth.ToConnectError(err)
+	}
+	e := registry.Enrollment{MachineID: scope.GetMachineId(), NodeID: scope.GetNodeId(), Generation: scope.GetEnrollmentGeneration()}
+	if !e.Valid() || e.Generation == 0 {
+		return registry.Enrollment{}, connect.NewError(connect.CodeInvalidArgument, errors.New("review the machine, node and positive generation first"))
+	}
+	if h.deps.DesktopLinks == nil {
+		return registry.Enrollment{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("managed desktop connection unavailable"))
+	}
+	return e, nil
+}
+
+func (h *connectHandler) UpdatePairedAgent(ctx context.Context, req *connect.Request[machinesv1.UpdatePairedAgentRequest]) (*connect.Response[machinesv1.UpdatePairedAgentResponse], error) {
+	scope := req.Msg.GetEnrollment()
+	e, err := h.desktopEnrollment(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	dry := req.Header().Get(dryRunHeader) == "true"
+	receipt, err := h.deps.DesktopLinks.UpdatePairedAgent(ctx, e, dry)
+	if !dry {
+		detail := e.NodeID + " generation=" + strconv.FormatInt(e.Generation, 10)
+		if err != nil {
+			h.record(ctx, e.MachineID, "update-agent-failed", detail)
+		} else {
+			h.record(ctx, e.MachineID, "update-agent", detail+" build="+receipt.BuildSHA256+" installed="+receipt.InstalledSHA256)
+		}
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	return connect.NewResponse(&machinesv1.UpdatePairedAgentResponse{
+		Enrollment: scope, BuildSha256: receipt.BuildSHA256, InstalledSha256: receipt.InstalledSHA256,
+		Changed: receipt.Changed, Connected: true, DryRun: dry,
+	}), nil
+}
+
+func (h *connectHandler) SetDesktopLink(ctx context.Context, req *connect.Request[machinesv1.SetDesktopLinkRequest]) (*connect.Response[machinesv1.DesktopLink], error) {
+	scope := req.Msg.GetEnrollment()
+	e, err := h.desktopEnrollment(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	out := &machinesv1.DesktopLink{Enrollment: scope, Enabled: req.Msg.Enabled}
+	if req.Header().Get(dryRunHeader) != "true" {
+		online, err := h.deps.DesktopLinks.Set(ctx, e, out.Enabled)
+		if err != nil {
+			h.record(ctx, e.MachineID, "desktop-link-failed", e.NodeID)
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
+		out.Connected = online
+		h.record(ctx, e.MachineID, "desktop-link", e.NodeID+" enabled="+strconv.FormatBool(out.Enabled))
+	}
+	return connect.NewResponse(out), nil
 }
 
 func (h *connectHandler) RevokeMachineNode(ctx context.Context, req *connect.Request[machinesv1.RevokeMachineNodeRequest]) (*connect.Response[machinesv1.RevokeMachineNodeResponse], error) {

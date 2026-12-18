@@ -446,11 +446,16 @@ type Device struct {
 	Serial string
 	// Endpoint is the current transport address (for example an mDNS wireless
 	// ADB endpoint). It is mutable and is never part of durable identity.
-	Endpoint     string
-	Model        string
-	OSVersion    string
-	StrategyID   string
-	Transport    string
+	Endpoint   string
+	Model      string
+	OSVersion  string
+	StrategyID string
+	Transport  string
+	// Kind classifies the target ("emulator", "physical", "desktop") so the
+	// control plane never has to branch on a strategy id. An adapter that
+	// enumerates non-serial-classifiable targets sets it; an empty value falls
+	// back to the Android serial heuristic.
+	Kind         string
 	Health       string
 	HealthReason string
 	ObservedAt   time.Time
@@ -1032,8 +1037,14 @@ type Declaration struct {
 	// Operations are transport-neutral semantic operations advertised by the
 	// strategy. They are optional so existing strategies can adopt them
 	// incrementally.
-	Operations          []string             `json:"operations,omitempty"`
-	Tiers               []string             `json:"tiers"`
+	Operations []string `json:"operations,omitempty"`
+	Tiers      []string `json:"tiers"`
+	// Substrates are the execution substrates that can host this adapter, by
+	// canonical placement.SubstrateKind value (for example "macos-host" for a
+	// CoreSimulator host). They are a requirement the resolver matches against
+	// a fleet inventory, not a probe result: Substrate A or B means either can
+	// host it. Empty keeps the legacy SupportedHostOS gate.
+	Substrates          []string             `json:"substrates,omitempty"`
 	NextActions         []string             `json:"next_actions,omitempty"`
 	Promotable          bool                 `json:"promotable"`
 	EvidenceClass       string               `json:"evidence_class"`

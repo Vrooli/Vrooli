@@ -78,7 +78,7 @@ export function surfaceInfo({ device, kind, provider }: Surface) {
     Boolean,
   );
   if (info.length) return info.join(" · ");
-  if (kind === "browser") return provider === "browserbase" ? "Browserbase" : "Chromium";
+  if (kind === "browser") return provider === "chrome" ? "Google Chrome" : provider === "browserbase" ? "Browserbase" : "Chromium";
   return displayLabel(device?.model) || transportNames.get(device?.strategy_id ?? "") || "";
 }
 

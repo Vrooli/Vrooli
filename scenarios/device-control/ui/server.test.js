@@ -28,6 +28,7 @@ it('preserves the desktop consent window and never trusts an offered proxy addre
   const path = '/api/v1/surfaces/host-desktop/share'
   expect(paths).toEqual(expect.arrayContaining([
     '/api/v1/surfaces',
+      '/api/v1/surfaces/chrome',
     '/api/v1/surfaces/desktop/setup',
     '/api/v1/surfaces/host-desktop',
     '/api/v1/surfaces/host-desktop/claim',

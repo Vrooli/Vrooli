@@ -8,7 +8,7 @@
     "prom-client": "^15.1.0",
     "uuid": "^9.0.1",
     "ws": "^8.21.1",
-    "zod": "^3.22.4"
+    "zod": "3.25.76"
   },
   "description": "Type-safe Playwright driver for browser automation",
   "devDependencies": {

@@ -43,9 +43,9 @@ h2 {font-size:16px;letter-spacing:-.35px;font-weight:650}
 #status {color:var(--accent);font-weight:550}
 #scope,#debug-notice,#return-notice {font-size:12px}
 #return-notice {color:var(--muted);margin-top:6px}
-#share,#take-over,#open-console,#register,#save-steps,#start-steps,#stop-steps,#revoke {font-size:14px;min-height:43px;margin-top:13px}
-#share,#take-over,#open-console,#register,#save-steps {background:var(--accent);color:white;border-color:transparent}
-#share:hover,#take-over:hover,#open-console:hover,#register:hover,#save-steps:hover {background:#0a493e}
+#share,#take-over,#open-console,#register,#send-steps,#save-steps,#start-steps,#stop-steps,#revoke {font-size:14px;min-height:43px;margin-top:13px}
+#share,#take-over,#open-console,#register,#send-steps,#send-steps[hidden]+#save-steps {background:var(--accent);color:white;border-color:transparent}
+#share:hover,#take-over:hover,#open-console:hover,#register:hover,#send-steps:hover,#send-steps[hidden]+#save-steps:hover {background:#0a493e}
 #revoke,#stop-steps {background:#faeee9;color:var(--critical);border-color:#efc9bc}
 #revoke:hover,#stop-steps:hover {background:#f8e3da}
 #destinations {margin-top:10px}
@@ -86,7 +86,7 @@ details[open]>summary::after {content:'−'}
 </svg>
 <h1 id="title">Share this tab</h1>
 <div id="pair" hidden>
-<section id="guide"><p id="waiting">Open a conversation in Web Console.</p></section>
+<section id="guide"><p id="waiting">Choose My Chrome in Device Control or open a Web Console conversation.</p></section>
 <p id="request" hidden></p>
 <select hidden id="destinations" aria-label="Web Console conversation"></select>
 <div id="approval" hidden><button id="share" disabled>Share this tab</button></div>
@@ -106,7 +106,8 @@ details[open]>summary::after {content:'−'}
 <p id="record-info" class="muted" aria-live="polite">Keep clicks, scrolls and text placeholders on this device. No field values, URLs or screenshots.</p>
 <button id="start-steps">Record this page</button>
 <button id="stop-steps" hidden>Stop recording</button>
-<button id="save-steps" hidden>Save steps</button>
+<button id="send-steps" hidden>Send to Library</button>
+<button id="save-steps" hidden>Save a copy as JSON</button>
 <button id="discard-steps" hidden>Discard</button>
 </section>
 <section id="options" hidden>

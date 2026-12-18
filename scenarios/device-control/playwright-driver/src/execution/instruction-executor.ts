@@ -160,7 +160,7 @@ export async function executeInstruction(
   if (!inScope()) throw new Error('Android WebView is outside the approved app page');
   // A native step only requests a pass/fail result. Do not implicitly start
   // DOM, console, network or screenshot collectors for this private surface.
-  const privateStep = sensitive || (webView && instruction.telemetry?.screenshot === ScreenshotCapturePolicy.NEVER);
+  const privateStep = sensitive || instruction.telemetry?.receiptOnly || (webView && instruction.telemetry?.screenshot === ScreenshotCapturePolicy.NEVER);
   const telemetryOrchestrator = privateStep ? undefined : new TelemetryOrchestrator(context.page, context.config);
   try {
     await telemetryOrchestrator?.start();

@@ -1,21 +1,4 @@
-/**
- * Element Annotator
- *
- * STABILITY: STABLE CORE
- *
- * This module extracts interactive elements from a page and assigns them
- * numbered labels for AI navigation. The labels help vision models
- * reference specific elements by number (e.g., "click element [5]").
- *
- * DESIGN NOTES:
- * - Currently provides metadata-only annotation (no visual overlay)
- * - Visual annotation (drawing labels on screenshot) can be added later
- *   using sharp or canvas libraries
- * - Elements are prioritized by visibility and interactivity
- */
-
 import type { Page } from 'playwright-core';
-import type { ElementAnnotatorInterface, AnnotatedScreenshot } from '../vision-agent/types';
 import type { ElementLabel } from '../vision-client/types';
 
 /**
@@ -63,31 +46,6 @@ const INTERACTIVE_SELECTORS = [
   '[onclick]',
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
-
-/**
- * Create an element annotator.
- *
- * TESTING SEAM: This returns an interface that can be mocked.
- */
-export function createElementAnnotator(
-  _config: AnnotatorConfig = {}
-): ElementAnnotatorInterface {
-  // Config will be used in Phase 6 for visual annotation options
-
-  return {
-    annotate(
-      screenshot: Buffer,
-      _elements: ElementLabel[]
-    ): Promise<AnnotatedScreenshot> {
-      // For now, return the screenshot as-is with the provided labels
-      // Visual annotation (drawing labels) will be added in Phase 6
-      return Promise.resolve({
-        image: screenshot,
-        labels: _elements,
-      });
-    },
-  };
-}
 
 /**
  * Arguments passed to the browser-context extraction function.

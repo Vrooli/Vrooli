@@ -1,5 +1,35 @@
 # Device Control desktop companion
 
+## Open a linked computer
+
+In Device Control, select a computer in **Devices → Desktops**. To add one,
+choose **Connect → Desktop display → Another computer**.
+In Web Console, open **Desktop** on the paired computer. A readiness check
+requires no screen capture. Confirm sharing with the paired user before
+selecting **Start companion**. Viewing and input are separate actions.
+
+When enrolling a presence-only computer, use `--desktop-companion`.
+For a Mac with limited outbound connectivity use
+[`--desktop-link`](../../../vrooli-bridge/docs/operations/RUNBOOK.md#macos-desktop-activation).
+This keeps a connection scoped to the approved SSH login and enrollment.
+You can check the login, display and permission state before opening a stream.
+
+### Windows
+
+Setup installs `device-control-companion.exe` in the paired user's
+`.vrooli/bin`. For a presence-only installation select `--desktop-companion`
+during onboarding. Start it from Bridge while signed in as that unelevated
+Windows user. The first prompt covers the main screen for the current
+pairing and future connections. It defaults to No. A controller key change,
+a new node ID or a different user requires a new approval. The preference
+stays in the user's Windows registry. No desktop password is needed.
+
+**Stop sharing** clears the approval. To revoke locally, close the companion
+window and run `device-control-companion.exe --forget-sharing`. Closing the
+window alone ends the current session. If the agent runs in a background
+task with no interactive login, launch the companion manually in the usual
+Windows account for a one-time session.
+
 ## macOS and minimouse qualification
 
 This check requires the Mac owner's explicit approval for the named node,
@@ -57,21 +87,38 @@ unverified requirements and continues without requesting elevation.
 
 Run `make -C scenarios/device-control companion-portability` to compile Linux,
 Windows and macOS entry points without installing them. This checks build
-compatibility only. Darwin capture requires the native CGO build and Windows
-still needs a native provider.
+compatibility only. Darwin capture requires a native CGO build. Windows
+capture requires an active, unlocked, unelevated user session.
 
 Readiness, capture and service activation never request a new Wayland grant.
 Choose Open in the full desktop viewer to request sharing and approve
 any compositor dialog. Browser extension sessions do not use this path.
-RemoteDesktop v2 may allow reuse for the running companion and same login.
-The companion rotates the single-use restore token in memory. The compositor
-can still require approval. Stopping the companion clears the token.
+On the first connection, select a monitor. For control, enable **Allow
+Remote Interaction**. If GNOME offers **Remember This Selection**, keep
+it checked for reuse and choose **Share**. On RemoteDesktop v2, the standard
+active-user service and the locally enrolled Studio helper each request
+their own permission until revoked. The desktop
+decides whether to allow it. Revoke sharing in the desktop's permission
+settings. The helper rotates the one-use restore token in the desktop user's Vrooli
+credential store after a successful screen and control grant. A view-only
+selection leaves the next control request free to ask. The helper separates grants by
+signing key and authenticated actor. A local Studio turn stays separate
+from a Portal account even when the installation supports both. Bridge receives no token.
+
+Set `VROOLI_DESKTOP_REMEMBER_SHARING=0` in the companion service environment
+to limit new requests to the running login. A locked or unavailable store
+also falls back to the current session. The portal may ask again.
 
 Each grant is bound to the active login; a changed login closes the old grant
 before a new one can be admitted. Clipboard transfer is unavailable. Wayland
 capture uses manual preview privacy: pause the preview before opening a
-protected field. The current Wayland path has not yet been qualified on a
-real portal session.
+protected field. Run `ops/desktop-companion/check-gnome` to exercise real GNOME and
+PipeWire in a nested login. It tests cancellation, viewing, input, release
+and reconnection with no second chooser for the companion and Studio.
+Run `ops/desktop-companion/check-gnome --owner` to exercise a Portal-ready
+installation. This uses a disposable GNOME keyring and the signed local
+helper. It opens one preview and two control sessions with one chooser.
+Physical devices, other portal versions and KDE require separate checks.
 The current pointer mapping requires the portal's optional logical stream
 `size`; a portal that omits it cannot yet provide this companion's video and
 input session, even if screen sharing was approved.

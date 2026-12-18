@@ -166,6 +166,18 @@ func (a *Admission) RevokeGrant(channelID string) (*interactivev1.ChannelGrant, 
 	return nil, false
 }
 
+// HasOpenChannel excludes stale grants without revoking an operator's access.
+func (a *Admission) HasOpenChannel(nodeID string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, grant := range a.channels {
+		if grant.GetNodeId() == nodeID && grant.GetExpiresAt().AsTime().After(a.now()) {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *Admission) RevokeNode(nodeID string) int {
 	return len(a.RevokeNodeGrants(nodeID))
 }

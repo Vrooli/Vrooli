@@ -10,9 +10,24 @@ import (
 	"time"
 )
 
-func isDeviceScoped(verb string) bool {
-	return strings.HasPrefix(strings.TrimSpace(verb), "device-control ")
+// isDeviceScoped reports whether a verb reaches an attached device and so must
+// carry a device_id and a held Bridge lease. Every "device-control ..." verb is
+// device-scoped by default — a new device-control verb can never silently run
+// against hardware without a lease. Verbs that read the node's device inventory
+// without targeting one device are declared node-scoped in the dispatch
+// manifest and are exempt; they are still gated by the manifest allowlist and
+// the node's granted scopes.
+func isDeviceScoped(verb string, nodeScoped map[string]bool) bool {
+	verb = strings.TrimSpace(verb)
+	if !strings.HasPrefix(verb, "device-control ") {
+		return false
+	}
+	return !nodeScoped[verb]
 }
+
+// defaultDeviceLeaseTTL bounds a Bridge-held device lease when the caller does
+// not supply one, so a reach record can never be held indefinitely by omission.
+const defaultDeviceLeaseTTL = 30 * time.Minute
 
 // DefaultTimeoutSeconds is applied when a dispatch passes timeout_seconds <= 0,
 // so a job always carries a finite wall-clock budget the node aborts on.
@@ -26,6 +41,16 @@ type Service interface {
 	// a Decision on success, or a typed sentinel naming the rejection reason. A
 	// rejection is audited before the error is returned.
 	Dispatch(ctx context.Context, in DispatchInput) (Decision, error)
+
+	// HoldDeviceLease records the short-lived reach record that authorizes a
+	// device-scoped dispatch for a device while the presented token is held.
+	// Device-control owns the lease's lifecycle; Bridge only answers whether a
+	// presented token is currently held.
+	HoldDeviceLease(ctx context.Context, in HoldDeviceLeaseInput) (DeviceLease, error)
+
+	// ReleaseDeviceLease drops the reach record for a device. Release is
+	// idempotent so a control plane can always release on teardown.
+	ReleaseDeviceLease(ctx context.Context, in ReleaseDeviceLeaseInput) (DeviceLease, error)
 }
 
 type service struct {
@@ -40,6 +65,10 @@ type service struct {
 	defaultTimeout int64
 	leases         DeviceLeaseStore
 	grants         CredentialGrantReader
+	// nodeScoped lists the device-control verbs that read the node's device
+	// inventory without targeting one device; they are exempt from the lease
+	// gate. Every other device-control verb is device-scoped.
+	nodeScoped map[string]bool
 }
 
 // Option customises the service (manifest override, default timeout).
@@ -92,6 +121,13 @@ func WithCredentialGrantReader(reader CredentialGrantReader) Option {
 	return func(s *service) { s.grants = reader }
 }
 
+// WithNodeScopedVerbs declares the device-control verbs that are exempt from the
+// device-lease gate because they read the node's inventory rather than a
+// targeted device. Passing nil keeps the manifest-declared default.
+func WithNodeScopedVerbs(verbs map[string]bool) Option {
+	return func(s *service) { s.nodeScoped = verbs }
+}
+
 // NewService constructs the production Service.
 func NewService(nodes NodeReader, presence Presence, runsCtl RunController, sink AuditSink, pusher JobPusher, opts ...Option) Service {
 	manifest, outputs, catalogErr := BuildManifest()
@@ -106,6 +142,7 @@ func NewService(nodes NodeReader, presence Presence, runsCtl RunController, sink
 		catalogErr:     catalogUnavailable(catalogErr),
 		defaultTimeout: DefaultTimeoutSeconds,
 		leases:         NewMemoryDeviceLeaseStore(),
+		nodeScoped:     BuildNodeScoped(),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -128,7 +165,7 @@ func (s *service) Dispatch(ctx context.Context, in DispatchInput) (Decision, err
 		return Decision{}, s.catalogErr
 	}
 
-	if isDeviceScoped(job.Verb) {
+	if isDeviceScoped(job.Verb, s.nodeScoped) {
 		if job.DeviceID == "" || job.LeaseToken == "" {
 			s.auditReject(ctx, in, "device-scoped dispatch requires a device_id and held lease_token")
 			return Decision{}, ErrDeviceLeaseRequired{DeviceID: job.DeviceID}
@@ -310,4 +347,38 @@ func (s *service) auditReject(ctx context.Context, in DispatchInput, reason stri
 		Actor: in.Actor, NodeID: in.Job.NodeID, Scenario: in.Job.Scenario, Verb: in.Job.Verb,
 		Args: in.Job.Args, Accepted: false, Detail: reason,
 	})
+}
+
+// HoldDeviceLease records the reach record a device-scoped dispatch is checked
+// against. Device-control owns the lease's lifecycle; Bridge stores only the
+// token and its expiry, so a released or expired token can never authorize a
+// later dispatch.
+func (s *service) HoldDeviceLease(_ context.Context, in HoldDeviceLeaseInput) (DeviceLease, error) {
+	deviceID := strings.TrimSpace(in.DeviceID)
+	token := strings.TrimSpace(in.LeaseToken)
+	if deviceID == "" || token == "" {
+		return DeviceLease{}, ErrDeviceLeaseInvalid{DeviceID: deviceID, Reason: "device_id and lease_token are required"}
+	}
+	ttl := time.Duration(in.TTLSeconds) * time.Second
+	if ttl <= 0 {
+		ttl = defaultDeviceLeaseTTL
+	}
+	expires := time.Now().UTC().Add(ttl)
+	if err := s.leases.Hold(deviceID, token, strings.TrimSpace(in.Actor), expires); err != nil {
+		return DeviceLease{}, ErrDeviceLeaseInvalid{DeviceID: deviceID, Reason: err.Error()}
+	}
+	return DeviceLease{DeviceID: deviceID, Held: true, ExpiresAt: expires}, nil
+}
+
+// ReleaseDeviceLease drops a device's reach record. It is idempotent: a token
+// that does not match the held record (or no record at all) is a no-op, so a
+// control plane can always release on teardown.
+func (s *service) ReleaseDeviceLease(_ context.Context, in ReleaseDeviceLeaseInput) (DeviceLease, error) {
+	deviceID := strings.TrimSpace(in.DeviceID)
+	if deviceID == "" {
+		return DeviceLease{}, ErrDeviceLeaseInvalid{Reason: "device_id is required"}
+	}
+	s.leases.Release(deviceID, strings.TrimSpace(in.LeaseToken))
+	expires, held := s.leases.Expiry(deviceID, time.Now().UTC())
+	return DeviceLease{DeviceID: deviceID, Held: held, ExpiresAt: expires}, nil
 }

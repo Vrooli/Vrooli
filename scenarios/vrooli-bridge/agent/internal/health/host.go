@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	nodestate "github.com/vrooli/platform-go/nodestate"
 	"github.com/vrooli/vrooli/packages/capabilityprobe"
 )
 
@@ -165,17 +166,11 @@ func measureDir(root string) dirUsage {
 // a node (one directory per onboarding run). It mirrors the path the
 // onboarding SSH driver creates.
 func BootstrapArtifactsDir(home string) string {
-	if runtime.GOOS == "windows" {
-		if local := os.Getenv("LOCALAPPDATA"); local != "" {
-			return filepath.Join(local, "Vrooli", "Bridge", "bootstrap")
-		}
-		return filepath.Join(home, "AppData", "Local", "Vrooli", "Bridge", "bootstrap")
-	}
-	return filepath.Join(home, ".local", "lib", "vrooli-bridge", "bootstrap")
+	return nodestate.OnboardingArtifactsDir(runtime.GOOS, home, os.Getenv("LOCALAPPDATA"))
 }
 
 // VrooliLogsDir is the node's Vrooli runtime log directory.
-func VrooliLogsDir(home string) string { return filepath.Join(home, ".vrooli", "logs") }
+func VrooliLogsDir(home string) string { return nodestate.LogsDir(home) }
 
 // HealthInputs is everything the classifier needs, gathered by the sampler.
 type HealthInputs struct {

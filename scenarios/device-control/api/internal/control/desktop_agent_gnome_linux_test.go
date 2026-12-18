@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/environment"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/testutil"
@@ -27,6 +28,7 @@ func TestPrivateGNOMEAgentHandoff(t *testing.T) {
 		t.Skip("requires the private GNOME handoff launcher")
 	}
 	testutil.IsolatedGNOMELogin(t)
+	t.Setenv("VROOLI_DESKTOP_REMEMBER_SHARING", "0")
 	env := environment.OSReader{}
 	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 	defer cancel()
@@ -47,7 +49,7 @@ func TestPrivateGNOMEAgentHandoff(t *testing.T) {
 	require.NoError(t, err)
 	svc, _ := testService(t)
 	svc.registry = registry.New(hostdesktop.NewWithConfig(hostdesktop.Config{SessionType: "wayland"}))
-	viewer := serveDesktopAgentFixture(t, svc, dir, owner.Helper, desktophelper.AgentConfirmation(path, owner))
+	viewer := serveDesktopAgentFixture(t, svc, dir, path, owner.Helper, desktophelper.AgentConfirmation(path, owner))
 	require.True(t, viewer.CanRequestAgent(ctx))
 	binding := DeviceTargetRunBinding{RunID: uuid.New(), TargetID: hostdesktop.ID, Owner: "workspace", GrantReceipt: "fixture", ExpiresAt: time.Now().Add(time.Minute)}
 	request, err := svc.RequestDesktopTurn(ctx, binding)
@@ -109,4 +111,57 @@ func TestPrivateGNOMEAgentHandoff(t *testing.T) {
 	require.ErrorIs(t, agent.Input(ctx, revision, tap), ErrDeviceTargetFrame)
 	require.NoError(t, viewer.Release(ctx, recovered.LeaseToken))
 	require.Empty(t, svc.ListLiveSessions())
+}
+
+// This is the configuration installed by prepare-portal-owner --confirm-on-desktop.
+// Studio must still be able to remember an approved monitor before an account is linked.
+func TestPrivateGNOMEPairableOwner(t *testing.T) {
+	if os.Getenv("DEVICE_CONTROL_NESTED_GNOME") != "owner" {
+		t.Skip("requires the private GNOME owner launcher")
+	}
+	testutil.IsolatedGNOMELogin(t)
+	authority, err := credentialauthority.Default()
+	require.NoError(t, err)
+	_, err = authority.ActiveReferenceVersion("vrooli/device-control", "fixture-unconfigured")
+	require.ErrorIs(t, err, credentialauthority.ErrUnconfigured)
+	ctx, cancel := context.WithTimeout(t.Context(), 28*time.Second)
+	defer cancel()
+	dir := desktophelper.RuntimeOwnerDirectory(environment.OSReader{})
+	require.NotEmpty(t, dir)
+	owner, err := desktophelper.CreatePairablePortalOwner(dir, "fixture-host", hostdesktop.ID, desktophelper.Config{SessionID: "fixture-login", WaylandBackend: "gnome"})
+	require.NoError(t, err)
+	svc, _ := testService(t)
+	svc.registry = registry.New(hostdesktop.NewWithConfig(hostdesktop.Config{SessionType: "wayland"}))
+	path := filepath.Join(dir, "owner.json")
+	viewer := serveDesktopAgentFixture(t, svc, dir, path, owner.Helper, nil)
+	require.False(t, viewer.CanRequestAgent(ctx))
+	// The operator first opens a preview, then takes and releases control twice.
+	// Each transition opens a fresh signed session, with only one chooser.
+	for i := range 3 {
+		var token string
+		if i != 0 {
+			claim, err := viewer.Claim(ctx, "")
+			require.NoError(t, err)
+			token = claim.LeaseToken
+		}
+		live, leave, err := viewer.Subscribe(ctx, uuid.NewString())
+		require.NoError(t, err)
+		if i == 0 {
+			require.NoError(t, os.WriteFile("/tmp/phase-chooser", []byte("1"), 0600))
+		}
+		read, stop := context.WithTimeout(ctx, 7*time.Second)
+		picture, err := live.observe(read)
+		stop()
+		leave()
+		require.NoError(t, err)
+		require.Equal(t, 800, picture.Width)
+		require.Equal(t, 600, picture.Height)
+		if token != "" {
+			require.NoError(t, viewer.Release(ctx, token))
+		}
+		t.Logf("turn %d (control=%t) received a frame and released", i+1, i != 0)
+	}
+	current, err := desktophelper.LoadOwnerBootstrap(path)
+	require.NoError(t, err)
+	require.Equal(t, owner, current, "screen permission must not change Portal account pairing")
 }

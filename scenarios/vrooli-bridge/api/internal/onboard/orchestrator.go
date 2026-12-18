@@ -105,6 +105,11 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 		return
 	}
 
+	if in.DesktopLink && (platform.OS != "darwin" || !in.DesktopCompanion || in.MachineID == "" || conn.User == "root" || s.desktopLink == nil || s.linker == nil) {
+		s.finishFailed(ctx, opID, &seq, FailureUnsupportedPlatform, 0, "desktop link requires an enrolled Mac user and a desktop companion", "")
+		return
+	}
+
 	// ---- Phase: PUSHING_SCRIPT ----
 	s.transition(ctx, opID, StatePushingScript)
 	s.emit(ctx, opID, &seq, StepPushScript, StepStatusStarted, "copying bootstrap script to node")
@@ -132,7 +137,11 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 	requiresPrebuilt := setupProfile == setupcontract.ProfileMinimal
 	if in.WorkingTree() {
 		s.emit(ctx, opID, &seq, StepSyncTree, StepStatusStarted, "shipping control-plane working tree to node")
-		snap, snErr := s.worktree.Snapshot(ctx)
+		var desktop *NodePlatform
+		if in.DesktopCompanion && in.SkipSetup && requiresPrebuilt {
+			desktop = &platform
+		}
+		snap, snErr := s.worktree.Snapshot(ctx, desktop)
 		if snErr != nil {
 			if s.cancelled(ctx) {
 				s.finishCancelled(ctx, opID, &seq)
@@ -226,7 +235,29 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 	// ---- Phase: BOOTSTRAPPING ----
 	s.transition(ctx, opID, StateBootstrapping)
 	var nodeID string
+	failedStep := ""
+	// The agent waits for a live channel inside verify-online. Establish the
+	// optional transport before that wait ends, using only the pairing record.
+	var linkAttempted bool
+	var linkErr error
+	startLink := func() {
+		if in.DesktopLink && !linkAttempted && ctx.Err() == nil {
+			linkAttempted = true
+			linkErr = s.connectPairedDesktop(ctx, in.MachineID, correlationID)
+			if linkErr == nil {
+				s.emit(ctx, opID, &seq, StepVerifyOnline, StepStatusStarted, "verified SSH fallback is enabled for this Mac pairing")
+			} else {
+				s.emit(ctx, opID, &seq, StepVerifyOnline, StepStatusFailed, "could not bind desktop link to this pairing")
+			}
+		}
+	}
 	onMarker := func(m Marker) {
+		if m.Event == eventStepStart && m.Step == "verify-online" {
+			startLink()
+		}
+		if m.Event == eventStepFail && m.Step != "" {
+			failedStep = m.Step
+		}
 		s.handleMarker(ctx, opID, &seq, m)
 	}
 	res, runErr := s.driver.RunBootstrap(ctx, RunParams{
@@ -244,7 +275,7 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 		s.finishFailed(ctx, opID, &seq, FailureBootstrap, int32(res.ExitCode), "bootstrap transport error: "+runErr.Error(), res.Diagnostics)
 		return
 	}
-	if reason, ok := failureForExit(res.ExitCode); ok {
+	if reason, ok := failureForExitWithStep(res.ExitCode, res.Diagnostics, failedStep); ok {
 		// A bootstrap/service-install failure is still a bootstrap failure even
 		// when the pairing row is absent. Pairing resolution is only required for
 		// successful convergence (or an explicit pairing failure); otherwise an
@@ -308,7 +339,7 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 			}
 		}
 	}
-	if reason, ok := failureForExit(res.ExitCode); ok {
+	if reason, ok := failureForExitWithStep(res.ExitCode, res.Diagnostics, failedStep); ok {
 		s.finishFailed(ctx, opID, &seq, reason, int32(res.ExitCode), fmt.Sprintf("bootstrap exited %d", res.ExitCode), res.Diagnostics)
 		return
 	}
@@ -333,6 +364,11 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 		return
 	}
 	conn = verifiedConn
+	startLink()
+	if linkErr != nil {
+		s.finishFailedForNode(ctx, opID, &seq, FailureVerifyOnline, int32(res.ExitCode), nodeID, "desktop link unavailable for this pairing", res.Diagnostics)
+		return
+	}
 	s.emit(ctx, opID, &seq, StepVerifyOnline, StepStatusStarted, "confirming node is online in the fleet")
 	online, cErr := s.confirmer.ConfirmOnline(ctx, nodeID, verifyTimeout(in))
 	if cErr != nil || !online {
@@ -499,6 +535,17 @@ func sshSetupDetail(sudoState string) string {
 	return "passwordless SSH established; sudo: " + sudoState
 }
 
+func (s *service) connectPairedDesktop(ctx context.Context, machineID, correlationID string) error {
+	node, paired, err := s.resolver.ResolveEnrollment(ctx, correlationID)
+	if err != nil || !paired || node == "" {
+		return errors.New("missing confirmed pairing")
+	}
+	if err := s.linker.LinkCorrelatedNode(ctx, correlationID, node); err != nil {
+		return err
+	}
+	return s.desktopLink(ctx, machineID, correlationID)
+}
+
 // handleMarker persists human/bootstrap diagnostics only. Pairing identity is
 // resolved through the durable correlation, never parsed from marker text.
 func (s *service) handleMarker(ctx context.Context, opID string, seq *uint64, m Marker) {
@@ -622,6 +669,12 @@ func buildBootstrapArgsForScopes(in StartInput, wtSourceDir, wtDigest string, ar
 	if in.SkipSetup {
 		args = append(args, "--skip-setup")
 	}
+	if in.DesktopCompanion {
+		args = append(args, "--desktop-companion")
+	}
+	if in.DesktopLink {
+		args = append(args, "--desktop-link")
+	}
 	if in.SkipPrereqs {
 		args = append(args, "--skip-prereqs")
 	}
@@ -649,13 +702,34 @@ func joinCapabilities(caps []string) string {
 	return strings.Join(out, ",")
 }
 
+// failureForExitWithStep refines the exit-code taxonomy with the failing
+// bootstrap step when the node emitted a typed step-fail marker. The node's
+// control-plane preflight failure is a reachability fault (it happens before
+// mutation) and must not be reported as a generic bootstrap failure.
+func failureForExitWithStep(code int, diagnostics, failedStep string) (FailureReason, bool) {
+	if code == 0 {
+		return "", false
+	}
+	if failedStep == "control-plane" {
+		return FailureControlPlaneUnreachable, true
+	}
+	return failureForExit(code, diagnostics)
+}
+
 // failureForExit maps a bootstrap exit code to a terminal failure reason. ok is
 // false for exit 0 (success — no failure).
-func failureForExit(code int) (FailureReason, bool) {
+func failureForExit(code int, diagnostics string) (FailureReason, bool) {
 	switch code {
 	case 0:
 		return "", false
 	case 2:
+		// CLI startup and argument parsing both return 2. A root recovery or
+		// source freshness failure happens before bootstrap parses arguments.
+		if strings.Contains(diagnostics, "vrooli: pending root CLI bundle recovery failed") ||
+			strings.Contains(diagnostics, "vrooli: source receipt unavailable") ||
+			strings.Contains(diagnostics, "because freshness failed") {
+			return FailureBootstrap, true
+		}
 		return FailureBootstrapUsage, true
 	case 3:
 		return FailureUnsupportedPlatform, true

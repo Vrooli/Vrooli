@@ -220,6 +220,14 @@ func (s *Service) readDeviceState(ctx context.Context, deviceID string, allowRec
 	if !found {
 		return strategy.DeviceState{}, fmt.Errorf("unknown or unavailable device %q", deviceID)
 	}
+	// A device reachable only through a trusted node is read there: acquire a
+	// short observation lease, ask the host node for the state, and decode it.
+	// This keeps `device-control device state <id>` working unchanged on a
+	// remote device, exactly as capture routes (D-033). A local device, or one
+	// without a stable cross-node identity, keeps the in-process path below.
+	if node, ok := s.routableRemoteNode(deviceID); ok {
+		return s.remoteStateRun(ctx, deviceID, node)
+	}
 	return observeAttached(ctx, s, record, func() (strategy.DeviceState, error) {
 		return s.readDeviceProfiles(ctx, record, allowReconnect)
 	})

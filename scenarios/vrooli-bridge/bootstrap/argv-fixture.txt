@@ -4,8 +4,8 @@
 # registry test (internal/cli/rootcli/invokers) parses every line through the
 # real root parser. Update both when the setup argv changes.
 # step_setup, prebuilt Linux node
-setup --result-file <result-file>
+setup --onboarding none --result-file <result-file>
 # step_setup, prebuilt macOS node with passwordless sudo and every selection set
-setup --bootstrap-only --environment development --resources none --scenarios none --include-optional --sudo-mode ask --result-file <result-file>
+setup --bootstrap-only --environment development --resources none --scenarios none --include-optional --onboarding none --sudo-mode ask --result-file <result-file>
 # step_finalize_setup, macOS native CLI
 setup --environment development --resources none --scenarios none --include-optional --sudo-mode ask --credential-passphrase-stdin --result-file <result-file> --onboarding none

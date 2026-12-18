@@ -24,14 +24,13 @@ import { setupPageLifecycleListeners } from '../../src/routes/record-mode/page-e
 import { handleRecordActivePage, handleRecordNewPage } from '../../src/routes/record-mode/recording-pages';
 import { handleRecordInput, handleRecordViewport } from '../../src/routes/record-mode/recording-input';
 import { createDeferred, createMockHttpRequest, createMockHttpResponse } from '../helpers';
-import { BrowserContext, Page } from 'playwright-core';
+import type { Browser, BrowserContext, Page } from 'playwright-core';
 import { itWithBrowser, ownBrowser, withBrowser } from './support/browser-fixture';
 import * as http from 'http';
 import WebSocket = require('ws');
 import { SessionManager } from '../../src/session/manager';
 import { DriverPageBindings } from '../../src/session/page-bindings';
 import { createTestConfig } from '../helpers/test-config';
-import * as driverConfig from '../../src/config';
 import { PollingStrategy, CdpScreencastStrategy, type StreamingHandle } from '../../src/frame-streaming/strategies';
 import { startFrameStreaming, stopFrameStreaming, getFrameStreamSettings } from '../../src/frame-streaming';
 import {
@@ -268,6 +267,11 @@ async function decodeJpegPixel(page: Page, encoded: string): Promise<DecodedJpeg
 
 describe('Pipeline E2E Tests', () => {
   const browserOwner = ownBrowser({ headless: true });
+  function currentBrowser(): Browser {
+    const browser = browserOwner.browser;
+    if (!browser) throw new Error('Browser fixture is not active');
+    return browser;
+  }
   let server: PipelineTestServer;
 
   beforeAll(async () => {
@@ -280,7 +284,7 @@ describe('Pipeline E2E Tests', () => {
   });
 
   it('cancels readiness on page close without creating any debug sessions', async () => {
-    const context = await browserOwner.browser.newContext();
+    const context = await currentBrowser().newContext();
     try {
       const page = await context.newPage();
       const protocol = jest.spyOn(context, 'newCDPSession');
@@ -312,7 +316,7 @@ describe('Pipeline E2E Tests', () => {
   const captureEntry = (entry: TimelineEntry): void => { capturedEntries.push(entry); };
 
     beforeEach(async () => {
-      context = await browserOwner.browser.newContext();
+      context = await currentBrowser().newContext();
       initializer = createRecordingContextInitializer({});
       await initializer.initialize(context);
       page = await context.newPage();
@@ -369,11 +373,10 @@ describe('Pipeline E2E Tests', () => {
     it('starts native preview without a second DOM wait and keeps it stopped after delayed load completion [REQ:BAS-RH-J22]', async () => {
       await page.goto(server.getUrl('/'));
       await pipelineManager.verifyPipeline({ timeoutMs: 5000 });
-      const configuration = jest.spyOn(driverConfig, 'loadConfig').mockReturnValue(createTestConfig());
       const frames = new WebSocketServer({ host: '127.0.0.1', port: 0 });
       await waitForServerListening(frames);
       const address = frames.address();
-      if (typeof address === 'string') throw new Error('Expected WebSocket port');
+      if (!address || typeof address === 'string') throw new Error('Expected WebSocket port');
       const dom = createDeferred<void>();
       const entered = createDeferred<void>();
       const load = jest.spyOn(page, 'waitForLoadState').mockImplementation(async () => { entered.resolve(); await dom.promise; });
@@ -426,7 +429,7 @@ describe('Pipeline E2E Tests', () => {
         acknowledgeTimelineEntries(session.id, entries.map((entry) => entry.id));
         for (const socket of frames.clients) socket.terminate();
         await new Promise<void>((resolve) => frames.close(() => resolve()));
-        load.mockRestore(); configuration.mockRestore();
+        load.mockRestore();
       }
     });
 
@@ -448,7 +451,7 @@ describe('Pipeline E2E Tests', () => {
       });
       await page.click('#test-btn');
       await page.waitForFunction('window.__vrooli_recording_telemetry.eventsSendFailed > 0');
-      expect(attempts[0].id).toMatch(/^[0-9a-f-]{36}$/i);
+      expect(attempts[0]?.id).toMatch(/^[0-9a-f-]{36}$/i);
       expect(accepted).toHaveLength(0);
       expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
       await page.reload({ waitUntil: 'domcontentloaded' });
@@ -456,7 +459,7 @@ describe('Pipeline E2E Tests', () => {
       expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
       allowCommit = true;
       await pipelineManager.stopRecording();
-      expect(accepted).toEqual([attempts[0].id]);
+      expect(accepted).toEqual([attempts[0]?.id]);
       expect(attempts.length).toBeGreaterThan(1);
       for (const attempt of attempts) expect(attempt).toEqual(attempts[0]);
     });
@@ -536,8 +539,8 @@ describe('Pipeline E2E Tests', () => {
       const labels = capturedEntries.map(item => item.action?.params.case);
       expect(JSON.stringify(capturedEntries.map(timelineEntryToJson))).not.toContain(privateValue);
       expect(labels).toEqual(['navigate','input','click','click']);
-      expect(capturedEntries[0].context?.needsConfirmation).toBe(true);
-      expect(capturedEntries[1].context?.needsConfirmation).toBe(true);
+      expect(capturedEntries[0]?.context?.needsConfirmation).toBe(true);
+      expect(capturedEntries[1]?.context?.needsConfirmation).toBe(true);
     });
 
     it('flushes the final input before its debounce timer when stopped', async () => {
@@ -710,7 +713,7 @@ describe('Pipeline E2E Tests', () => {
       expect(inputs.length).toBeGreaterThan(0);
       expect(scrolls.length).toBeGreaterThan(0);
 
-      const fixtureClicks = await page.evaluate(() => (window as Window & { __fixtureClickCount: number }).__fixtureClickCount);
+      const fixtureClicks = await page.evaluate(() => (window as Window & { __fixtureClickCount?: number }).__fixtureClickCount);
       expect(fixtureClicks).toBe(1);
       expect(await page.locator('#test-input').inputValue()).toBe('test');
       expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
@@ -969,7 +972,7 @@ describe('Pipeline E2E Tests', () => {
         await reachedTarget;
       }
       const elapsedMs = performance.now() - startedAt;
-      const independentFixtureClicks = await page.evaluate(() => (window as Window & { __fixtureClickCount: number }).__fixtureClickCount);
+      const independentFixtureClicks = await page.evaluate(() => (window as Window & { __fixtureClickCount?: number }).__fixtureClickCount);
 
       await pipelineManager.stopRecording();
 
@@ -978,7 +981,7 @@ describe('Pipeline E2E Tests', () => {
       const receipt = {
         producer: 'playwright-driver/tests/integration/pipeline-e2e.test.ts',
         scenario: 'native Playwright mouse input captured through the recording binding and ordered journal callback',
-        browserVersion: browserOwner.browser.version(),
+        browserVersion: currentBrowser().version(),
         platform: process.platform,
         architecture: process.arch,
         actions: clickEntries.length,
@@ -1010,7 +1013,7 @@ describe('Pipeline E2E Tests', () => {
     let pipelineManager: RecordingPipelineManager;
 
     beforeEach(async () => {
-      context = await browserOwner.browser.newContext();
+      context = await currentBrowser().newContext();
       initializer = createRecordingContextInitializer({});
       await initializer.initialize(context);
       page = await context.newPage();
@@ -1084,9 +1087,6 @@ describe('Pipeline E2E Tests', () => {
 
 // [REQ:BAS-RH-J22] The external transport is an independent disposal oracle.
 describe('session-owned frame transport', () => {
-  let configuration: jest.SpiedFunction<typeof driverConfig.loadConfig>;
-  beforeEach(() => { configuration = jest.spyOn(driverConfig, 'loadConfig').mockReturnValue(createTestConfig()); });
-  afterEach(() => { configuration.mockRestore(); });
   it.each(['css', 'device'] as const)('fences native input to the displayed same-size Chromium tab (%s)', async (scale) => {
     const sockets = new WebSocketServer({ host: '127.0.0.1', port: 0 });
     await waitForServerListening(sockets);
@@ -1094,7 +1094,6 @@ describe('session-owned frame transport', () => {
     if (!address || typeof address === 'string') throw new Error('Expected local socket port');
     const config = createTestConfig();
     config.frameStreaming.fallbackToPolling = false;
-    configuration.mockReturnValue(config);
     const manager = new SessionManager(config);
     const fixture = new PipelineTestServer();
     const port = await fixture.start();
@@ -1135,7 +1134,7 @@ describe('session-owned frame transport', () => {
         });
       }
       const connected = waitForServerConnection(sockets);
-      startFrameStreaming(sessionId, manager, { streamUrl: `ws://127.0.0.1:${address.port}/frames`, streamKind: 'recording', scale });
+      startFrameStreaming(sessionId, manager, { streamUrl: `ws://127.0.0.1:${address.port}/frames`, streamKind: 'recording', scale }, config);
       const socket = await connected;
       const observeSource = (pageId: string | undefined, previous?: string): Promise<string> => new Promise((resolve, reject) => {
         const admit = (bytes: Buffer): void => {
@@ -1251,7 +1250,7 @@ describe('session-owned frame transport', () => {
       const dpr = await page.evaluate(() => window.devicePixelRatio);
       expect(dpr).toBeGreaterThan(1);
       const connected = waitForServerConnection(sockets);
-      startFrameStreaming(sessionId, manager, { streamUrl: `ws://127.0.0.1:${address.port}/frames`, streamKind: 'recording', scale });
+      startFrameStreaming(sessionId, manager, { streamUrl: `ws://127.0.0.1:${address.port}/frames`, streamKind: 'recording', scale }, config);
       const socket = await connected;
       const observe = async (expected: typeof initial): Promise<void> => {
         const packet = await new Promise<Buffer>((resolve, reject) => {
@@ -1312,8 +1311,9 @@ describe('session-owned frame transport', () => {
     const sockets = new WebSocketServer({ host: '127.0.0.1', port: 0 });
     await waitForServerListening(sockets);
     const address = sockets.address();
-    if (typeof address === 'string') throw new Error('Expected local socket port');
-    const manager = new SessionManager(createTestConfig());
+    if (!address || typeof address === 'string') throw new Error('Expected local socket port');
+    const config = createTestConfig();
+    const manager = new SessionManager(config);
     const fixture = new PipelineTestServer();
     const port = await fixture.start();
     let sessionId: string | undefined;
@@ -1325,7 +1325,7 @@ describe('session-owned frame transport', () => {
       });
       sessionId = session.sessionId;
       const connected = waitForServerConnection(sockets);
-      startFrameStreaming(sessionId, manager, { streamUrl: `ws://127.0.0.1:${address.port}/frames`, streamKind:'recording' });
+      startFrameStreaming(sessionId, manager, { streamUrl: `ws://127.0.0.1:${address.port}/frames`, streamKind:'recording' }, config);
       const socket = await connected;
       const painted = waitForSocketMessage(socket);
       await manager.peekSession(sessionId).page.evaluate(() => { document.body.style.background = 'tomato'; });
@@ -1352,7 +1352,7 @@ describe('session-owned frame transport', () => {
 
 // Native pixels are decoded in an independent page, not classified by the stream.
 describe('native capture page identity', () => {
-  itWithBrowser('reconnects with blue-tab pixels after buffering an old red tab', { headless: true, args: ['--no-sandbox'] }, async (browser) => {
+  itWithBrowser('reconnects with blue-tab pixels after buffering an old red tab', { headless: true }, async (browser) => {
     let capture: StreamingHandle | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const bounded = async (event: Promise<void>): Promise<void> => {
@@ -1416,7 +1416,7 @@ describe('native capture page identity', () => {
 
 describe('native polling fallback [REQ:BAS-RH-J22]', () => {
   it.each(['css', 'device'] as const)('preserves blue pixels and %s dimensions without a public CDP session', async (scale) => {
-    await withBrowser({ headless: true, args: ['--no-sandbox'] }, async (browser) => {
+    await withBrowser({ headless: true }, async (browser) => {
     let capture: StreamingHandle | undefined;
     let deadline: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -1452,7 +1452,7 @@ describe('native polling fallback [REQ:BAS-RH-J22]', () => {
 
 
 describe('native recording tab ownership [REQ:BAS-RH-J03]', () => {
-  itWithBrowser('uses one tab identity across route and callback and releases native page listeners', { headless: true, args: ['--no-sandbox'] }, async (browser) => {
+  itWithBrowser('uses one tab identity across route and callback and releases native page listeners', { headless: true }, async (browser) => {
     let cleanup: (() => void) | undefined;
     let deadline: ReturnType<typeof setTimeout> | undefined;
     let deliver!: (event: { driverPageId: string }) => void;
@@ -1461,7 +1461,10 @@ describe('native recording tab ownership [REQ:BAS-RH-J03]', () => {
       const body = init?.body;
       if (typeof body !== 'string') throw new Error('Expected callback request body');
       const event = JSON.parse(body) as { eventType?: string; driverPageId?: string };
-      if (event.eventType === 'created') deliver(event);
+      if (event.eventType === 'created') {
+        if (!event.driverPageId) throw new Error('Page creation did not identify the driver page');
+        deliver({ driverPageId: event.driverPageId });
+      }
       return Promise.resolve({ ok: true, status: 200, statusText: 'OK' } as Response);
     });
     try {
@@ -1517,18 +1520,18 @@ describe('native stream controls [REQ:BAS-RH-J23]', () => {
     { dpr: 1, scale: 'css' as const }, { dpr: 1, scale: 'device' as const },
     { dpr: 2, scale: 'css' as const }, { dpr: 2, scale: 'device' as const },
   ].flatMap(value => ['shell', 'regular'].map(mode => ({ ...value, mode }))))('delivers requested pixel dimensions at DPR$dpr scale=$scale mode=$mode', async ({ dpr, scale, mode }) => {
-    const configuration = jest.spyOn(driverConfig, 'loadConfig').mockReturnValue(createTestConfig({
+    const config = createTestConfig({
       frameStreaming: { useScreencast: true, fallbackToPolling: false },
       performance: { enabled: false, includeTimingHeaders: false },
-    }));
-    await withBrowser({ headless: mode === 'shell', args: ['--no-sandbox', ...(mode === 'regular' ? ['--headless=new'] : [])] }, async (browser) => {
+    });
+    await withBrowser({ headless: mode === 'shell', args: mode === 'regular' ? ['--headless=new'] : [] }, async (browser) => {
     const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
     const sessionId = `native-scale-${dpr}-${scale}`;
     let deadline: ReturnType<typeof setTimeout> | undefined;
     try {
       await waitForServerListening(server);
       const address = server.address();
-      if (typeof address === 'string') throw new Error('Expected socket port');
+      if (!address || typeof address === 'string') throw new Error('Expected socket port');
       const context = await browser.newContext({ viewport: { width: 320, height: 240 }, deviceScaleFactor: dpr });
       const page = await context.newPage();
       await page.goto('data:text/html,' + encodeURIComponent('<body style="margin:0;height:100vh;background:blue"></body>'));
@@ -1538,7 +1541,7 @@ describe('native stream controls [REQ:BAS-RH-J23]', () => {
       const pageBindings = new DriverPageBindings(); pageBindings.register(page, 'native-page');
       startFrameStreaming(sessionId, { getSession: () => ({ id:sessionId,ownerExecutionId:'native-owner',leaseId:'native-lease',page,pageBindings }) }, {
         streamUrl: `ws://127.0.0.1:${address.port}/frames`, streamKind:'execution', scale, quality: 65, fps: 30,
-      });
+      }, config);
       const packet = await Promise.race([received, new Promise<never>((_, reject) => {
         deadline = setTimeout(() => reject(new Error('Native scale frame exceeded5000ms')), 5000);
       })]);
@@ -1558,7 +1561,6 @@ describe('native stream controls [REQ:BAS-RH-J23]', () => {
       await stopFrameStreaming(sessionId);
       for (const socket of server.clients) socket.terminate();
       await new Promise<void>((resolve) => server.close(() => resolve()));
-      configuration.mockRestore();
     }
     });
   });
@@ -1568,15 +1570,14 @@ describe('native stream controls [REQ:BAS-RH-J23]', () => {
       frameStreaming: { useScreencast },
       performance: { enabled: false, includeTimingHeaders: false },
     });
-    const configuration = jest.spyOn(driverConfig, 'loadConfig').mockReturnValue(config);
-    await withBrowser({ headless: true, args: ['--no-sandbox'] }, async (browser) => {
+    await withBrowser({ headless: true }, async (browser) => {
     const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
     const sessionId = `native-controls-${useScreencast}`;
     let deadline: ReturnType<typeof setTimeout> | undefined;
     try {
       await waitForServerListening(server);
       const address = server.address();
-      if (typeof address === 'string') throw new Error('Expected socket port');
+      if (!address || typeof address === 'string') throw new Error('Expected socket port');
       const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
       const page = await context.newPage();
       await page.goto('data:text/html,' + encodeURIComponent('<body style="margin:0;height:100vh;background:blue"><h1>Native quality control</h1></body>'));
@@ -1614,7 +1615,7 @@ describe('native stream controls [REQ:BAS-RH-J23]', () => {
       let observed!: () => void;
       const threeFrames = new Promise<void>((resolve) => { observed = resolve; });
       const connected = waitForServerConnection(server);
-      startFrameStreaming(sessionId, provider, { streamUrl: `ws://127.0.0.1:${address.port}/frames`, streamKind:'execution', quality: 65, fps: 30 });
+      startFrameStreaming(sessionId, provider, { streamUrl: `ws://127.0.0.1:${address.port}/frames`, streamKind:'execution', quality: 65, fps: 30 }, config);
       const socket = await connected;
       socket.on('message', (data: Buffer) => {
         if (data.length < 5) return;
@@ -1650,7 +1651,9 @@ describe('native stream controls [REQ:BAS-RH-J23]', () => {
       })]);
       clearTimeout(deadline);
       expect(qualityCalls).toContain(20);
-      expect(observations[2].at - observations[0].at).toBeGreaterThanOrEqual(350);
+      const [firstFrame, , thirdFrame] = observations;
+      if (!firstFrame || !thirdFrame) throw new Error('Expected three frame observations');
+      expect(thirdFrame.at - firstFrame.at).toBeGreaterThanOrEqual(350);
       for (const observation of observations) {
         expect(observation.jpeg[0]).toBe(0xff); expect(observation.jpeg[1]).toBe(0xd8);
         expect(observation.header.frame_bytes).toBe(observation.jpeg.length);
@@ -1661,7 +1664,6 @@ describe('native stream controls [REQ:BAS-RH-J23]', () => {
       await stopFrameStreaming(sessionId);
       for (const socket of server.clients) socket.terminate();
       await new Promise<void>((resolve) => server.close(() => resolve()));
-      configuration.mockRestore();
     }
     });
   });

@@ -146,6 +146,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({
         sharing, enablingAgentTabs, agentTabError, error: lastFailure,
         pairing: Boolean(pairing || (requestedWorkspace && !requestedWorkspace.register)),
+        libraries: Array.from(libraries.values(), ({ key, source, tabId }) => ({ key, source, tabId })),
         workspaces: Array.from(workspaces.values(), ({ key, source, id, label }) => ({ key, source, id, label })),
       });
     }

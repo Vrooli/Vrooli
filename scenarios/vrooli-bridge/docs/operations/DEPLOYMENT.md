@@ -153,7 +153,7 @@ stay narrow (one unicast IP, TCP 18767), owner-confirmed, and recorded.
 | Control-plane CLI | Go CLI installed through scenario manifest install hooks; full headless parity with the UI. |
 | Proto | Wire contracts for control-plane↔CLI and control-plane↔node live under `packages/proto/schemas/vrooli-bridge/`; generated clients are shared artifacts. The node↔control-plane protocol is proto-versioned with a `DiscardUnknown` backward-compat policy. |
 | Node-agent | One Go codebase cross-compiled `CGO_ENABLED=0` for `linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64`, `windows/amd64`, and `windows/arm64`. Cross-compilation is **built** (`agent/Makefile` `matrix` target + the `agent/build/crosscompile_test.sh` gate, all six targets green). Each build registers as the platform-native service via the rendered unit (see Node-agent below). Code-signing is not yet implemented. |
-| Node bundle contract | `packages/node-bundle` owns the shared target matrix, asset/installed filenames, and freshness suffix; `internal/nodebundle` and `cmd/vrooli-dist --node-bundle` own the build orchestration for the Vrooli CLI, Bridge CLI, node-agent, emergency-watchdog, and autoheal-loop for every target. Release packaging, Bridge onboarding prebuilds, and `vrooli node install-release` consume that same contract; the prebuilt support binaries let the minimal profile satisfy required watchdog safeguards without Go. |
+| Node bundle contract | `packages/node-bundle` owns the shared target matrix, asset/installed filenames, and freshness suffix; `internal/nodebundle` and `cmd/vrooli-dist --node-bundle` own the build orchestration for the Vrooli CLI, Bridge CLI, node-agent, emergency-watchdog, and autoheal-loop for every target. Release packaging, Bridge onboarding prebuilds, and `vrooli node install-release` consume that same contract; the prebuilt support binaries let the minimal profile satisfy required watchdog safeguards without Go. The release installer resolves the selected setup profile too: `minimal` (or explicit `--no-resources`) skips managed-service resource artifacts, so a presence-only node stages only the CLI, source tree, and node bundle. |
 
 Onboarding a fresh node requires no separate per-node installer executable.
 Two sanctioned entry surfaces exist:
@@ -204,7 +204,10 @@ tree sent over SSH. If pinned prebuild is unavailable, profiles that install Go
 fall back to a node-side source build; low-resource profiles fail early because
 they require prebuilt artifacts.
 
-Everything after onboarding is remote.
+After onboarding, a Mac with restricted outbound access can use the
+[verified SSH link](RUNBOOK.md#macos-desktop-activation). A green presence
+indicator confirms connectivity only. Qualify desktop access independently
+under the signed-in user before offering a remote display.
 
 ## Node-agent
 

@@ -17,12 +17,10 @@ import type {
 } from '../../../src/frame-streaming/strategies';
 import type { WebSocketConnectionManager } from '../../../src/frame-streaming/websocket';
 
-type TestConfig = {
-  frameStreaming: { useScreencast: boolean; fallbackToPolling: boolean };
-  performance: { enabled: boolean; includeTimingHeaders: boolean };
-};
+import { createTestConfig } from '../../helpers/test-config';
 
-const mockLoadConfig = jest.fn<TestConfig, []>();
+type TestConfig = ReturnType<typeof createTestConfig>;
+let driverSettings: TestConfig;
 const mockPerfCollector = {
   recordFrame: jest.fn(),
   recordSkipped: jest.fn(),
@@ -65,10 +63,6 @@ const mockWsManager: jest.Mocked<WebSocketManagerMethods> = {
   getWebSocket: jest.fn().mockReturnValue({}),
 };
 const mockCreateWsManager = jest.fn((): WebSocketManagerMethods => mockWsManager);
-
-jest.mock('../../../src/config', () => ({
-  loadConfig: (): TestConfig => mockLoadConfig(),
-}));
 
 jest.mock('../../../src/performance', () => ({
   PerfCollector: {
@@ -119,10 +113,11 @@ const getStartedHandle = async (): Promise<TestStreamingHandle> => {
 
 describe('frame streaming manager', () => {
   beforeEach(() => {
-    mockLoadConfig.mockReturnValue({
+    driverSettings = createTestConfig({
       frameStreaming: {
         useScreencast: true,
         fallbackToPolling: true,
+        cdp: { ackTimeoutMs: 1500, maxAckFailures: 3, frameLogInterval: 0, pageCheckIntervalMs: 200 },
       },
       performance: {
         enabled: true,
@@ -156,11 +151,12 @@ describe('frame streaming manager', () => {
   });
 
   it('starts streaming with screencast when supported', async () => {
-    startFrameStreaming('session-1', sessionProvider, baseOptions);
+    startFrameStreaming('session-1', sessionProvider, baseOptions, driverSettings);
     await flushPromises();
 
     expect(mockWsManager.connect).toHaveBeenCalled();
     expect(mockCdpStrategy.start).toHaveBeenCalled();
+    expect(mockCdpStrategy.start.mock.calls[0]?.[1]).toMatchObject({ cdp: driverSettings.frameStreaming.cdp });
 
     const settings = getFrameStreamSettings('session-1');
     expect(settings?.quality).toBe(60);
@@ -172,12 +168,13 @@ describe('frame streaming manager', () => {
     const blue = { name: 'blue', isClosed: (): boolean => false } as unknown as Page;
     const owned={...sessionProvider.getSession('session-1')};
     owned.pageBindings.register(blue,'page-b');
-    startFrameStreaming('session-1',{getSession:()=>owned},baseOptions);await flushPromises();
-    const options=mockCdpStrategy.start.mock.calls[0][1];
+    startFrameStreaming('session-1',{getSession:()=>owned},baseOptions, driverSettings);await flushPromises();
+    const options = mockCdpStrategy.start.mock.calls[0]?.[1];
+    if (!options?.sourceForPage) throw new Error('Expected a source resolver on the CDP stream');
     expect(options.sourceForPage(fixturePage)).toEqual({stream_kind:'execution',session_id:'session-1',execution_id:'execution-a',lease_id:'lease-a',page_id:'page-a'});
     owned.page=blue;
     expect(options.sourceForPage(fixturePage)).toBeNull();
-    expect(options.sourceForPage(blue).page_id).toBe('page-b');
+    expect(options.sourceForPage(blue)?.page_id).toBe('page-b');
     owned.leaseId='lease-replaced';
     expect(options.sourceForPage(blue)).toBeNull();
   });
@@ -185,7 +182,7 @@ describe('frame streaming manager', () => {
   it('falls back to polling when screencast start fails', async () => {
     mockCdpStrategy.start.mockRejectedValueOnce(new Error('cdp failed'));
 
-    startFrameStreaming('session-2', sessionProvider, baseOptions);
+    startFrameStreaming('session-2', sessionProvider, baseOptions, driverSettings);
     await flushPromises();
 
     expect(mockPollingStrategy.start).toHaveBeenCalled();
@@ -194,8 +191,8 @@ describe('frame streaming manager', () => {
   });
 
   it.each([true, false])('selects physical-pixel capture for device scale with failure fallback=%s [REQ:BAS-RH-J23]', async (fallbackToPolling) => {
-    mockLoadConfig().frameStreaming.fallbackToPolling = fallbackToPolling;
-    startFrameStreaming('session-1', sessionProvider, { ...baseOptions, scale: 'device' });
+    driverSettings.frameStreaming.fallbackToPolling = fallbackToPolling;
+    startFrameStreaming('session-1', sessionProvider, { ...baseOptions, scale: 'device' }, driverSettings);
     await flushPromises();
 
     expect(mockCdpStrategy.start).not.toHaveBeenCalled();
@@ -207,7 +204,7 @@ describe('frame streaming manager', () => {
   });
 
   it('updates stream settings when active', async () => {
-    startFrameStreaming('session-1', sessionProvider, baseOptions);
+    startFrameStreaming('session-1', sessionProvider, baseOptions, driverSettings);
     await flushPromises();
 
     const updated = await updateFrameStreamSettings('session-1', {
@@ -226,13 +223,13 @@ describe('frame streaming manager', () => {
   describe('effective stream control receipts [REQ:BAS-RH-J23]', () => {
     it.each([0, 7.5])('reports observed frame rate %s separately from its target', async (actualFps) => {
       mockPerfCollector.getAggregatedStats.mockReturnValue({ actual_fps: actualFps } as ReturnType<typeof mockPerfCollector.getAggregatedStats>);
-      startFrameStreaming('session-1', sessionProvider, baseOptions);
+      startFrameStreaming('session-1', sessionProvider, baseOptions, driverSettings);
       await flushPromises();
       expect(getFrameStreamSettings('session-1')).toMatchObject({ fps: 30, currentFps: actualFps });
     });
 
     it('keeps the prior quality and pending receipt until the capture owner applies the change', async () => {
-      startFrameStreaming('session-1', sessionProvider, baseOptions);
+      startFrameStreaming('session-1', sessionProvider, baseOptions, driverSettings);
       await flushPromises();
       const handle = await getStartedHandle();
       let applied!: () => void;
@@ -252,7 +249,7 @@ describe('frame streaming manager', () => {
     });
 
     it('joins pending control application at stop without acknowledging the obsolete update', async () => {
-      startFrameStreaming('session-1', sessionProvider, baseOptions);
+      startFrameStreaming('session-1', sessionProvider, baseOptions, driverSettings);
       await flushPromises();
       const handle = await getStartedHandle();
       let applied!: () => void;
@@ -272,7 +269,7 @@ describe('frame streaming manager', () => {
     });
 
     it('does not acknowledge quality that the capture owner rejected', async () => {
-      startFrameStreaming('session-1', sessionProvider, baseOptions);
+      startFrameStreaming('session-1', sessionProvider, baseOptions, driverSettings);
       await flushPromises();
       const handle = await getStartedHandle();
       const failure = Promise.reject(new Error('encoder rejected quality'));
@@ -284,7 +281,7 @@ describe('frame streaming manager', () => {
   });
 
   it('updates viewport when strategy supports it', async () => {
-    startFrameStreaming('session-1', sessionProvider, baseOptions);
+    startFrameStreaming('session-1', sessionProvider, baseOptions, driverSettings);
     await flushPromises();
 
     await updateFrameStreamViewport('session-1', fixturePage);
@@ -293,7 +290,7 @@ describe('frame streaming manager', () => {
   });
 
   it('serializes viewport changes behind capture settings updates', async () => {
-    startFrameStreaming('session-1', sessionProvider, baseOptions);
+    startFrameStreaming('session-1', sessionProvider, baseOptions, driverSettings);
     await flushPromises();
     const handle = await getStartedHandle();
     let applyQuality!: () => void;
@@ -312,7 +309,7 @@ describe('frame streaming manager', () => {
   });
 
   it('skips a queued viewport update after the session is stopped', async () => {
-    startFrameStreaming('session-1', sessionProvider, baseOptions);
+    startFrameStreaming('session-1', sessionProvider, baseOptions, driverSettings);
     await flushPromises();
     const handle = await getStartedHandle();
     let applyQuality!: () => void;
@@ -347,9 +344,9 @@ describe('frame streaming manager', () => {
       old.stop.mockReturnValue(gate.promise);
       const next = handle();
       mockCdpStrategy.start.mockResolvedValueOnce(old).mockResolvedValueOnce(next);
-      startFrameStreaming('session-1', sessionProvider, baseOptions);
+      startFrameStreaming('session-1', sessionProvider, baseOptions, driverSettings);
       await flushPromises();
-      startFrameStreaming('session-1', sessionProvider, { ...baseOptions, quality: 85 });
+      startFrameStreaming('session-1', sessionProvider, { ...baseOptions, quality: 85 }, driverSettings);
       await flushPromises();
       gate.resolve();
       await flushPromises();
@@ -363,7 +360,7 @@ describe('frame streaming manager', () => {
       const gate = deferred<ReturnType<typeof handle>>();
       const late = handle();
       mockCdpStrategy.start.mockReturnValueOnce(gate.promise);
-      startFrameStreaming('session-1', sessionProvider, baseOptions);
+      startFrameStreaming('session-1', sessionProvider, baseOptions, driverSettings);
       await flushPromises();
       const stopped = stopFrameStreaming('session-1');
       let settled = false;
@@ -387,7 +384,7 @@ describe('frame streaming manager', () => {
     it('does not start capture after a stopped support probe resolves', async () => {
       const probe = deferred<boolean>();
       mockCdpStrategy.isSupported.mockReturnValueOnce(probe.promise);
-      startFrameStreaming('session-1', sessionProvider, baseOptions);
+      startFrameStreaming('session-1', sessionProvider, baseOptions, driverSettings);
       await flushPromises();
       const stopped = stopFrameStreaming('session-1');
       probe.resolve(true);
@@ -401,7 +398,7 @@ describe('frame streaming manager', () => {
     it('closes transport when every capture strategy fails', async () => {
       mockCdpStrategy.start.mockRejectedValueOnce(new Error('CDP unavailable'));
       mockPollingStrategy.start.mockRejectedValueOnce(new Error('polling unavailable'));
-      startFrameStreaming('session-1', sessionProvider, baseOptions);
+      startFrameStreaming('session-1', sessionProvider, baseOptions, driverSettings);
       await flushPromises();
       expect(mockWsManager.close).toHaveBeenCalled();
       expect(getFrameStreamSettings('session-1')).toBeNull();
@@ -412,10 +409,10 @@ describe('frame streaming manager', () => {
       const old = handle();
       const newest = handle();
       mockCdpStrategy.start.mockReturnValueOnce(gate.promise).mockResolvedValueOnce(newest);
-      startFrameStreaming('session-1', sessionProvider, baseOptions);
+      startFrameStreaming('session-1', sessionProvider, baseOptions, driverSettings);
       await flushPromises();
-      startFrameStreaming('session-1', sessionProvider, { ...baseOptions, quality: 70 });
-      startFrameStreaming('session-1', sessionProvider, { ...baseOptions, quality: 90 });
+      startFrameStreaming('session-1', sessionProvider, { ...baseOptions, quality: 70 }, driverSettings);
+      startFrameStreaming('session-1', sessionProvider, { ...baseOptions, quality: 90 }, driverSettings);
       await flushPromises();
       expect(mockCdpStrategy.start).toHaveBeenCalledTimes(1);
       gate.resolve(old);
@@ -428,7 +425,7 @@ describe('frame streaming manager', () => {
     });
 
     it('contains a disappeared page before capture startup and closes its socket', async () => {
-      startFrameStreaming('session-1', { getSession: () => { throw new Error('session closed'); } }, baseOptions);
+      startFrameStreaming('session-1', { getSession: () => { throw new Error('session closed'); } }, baseOptions, driverSettings);
       await flushPromises();
       expect(mockWsManager.close).toHaveBeenCalled();
       expect(mockCdpStrategy.start).not.toHaveBeenCalled();
@@ -439,7 +436,7 @@ describe('frame streaming manager', () => {
       const capture = handle();
       capture.stop.mockRejectedValueOnce(new Error('detach failed'));
       mockCdpStrategy.start.mockResolvedValueOnce(capture);
-      startFrameStreaming('session-1', sessionProvider, baseOptions);
+      startFrameStreaming('session-1', sessionProvider, baseOptions, driverSettings);
       await flushPromises();
       await expect(stopFrameStreaming('session-1')).rejects.toThrow('detach failed');
       expect(mockWsManager.close).toHaveBeenCalled();

@@ -75,7 +75,6 @@ function stepToEvent(step: NavigationStep): NavigationStepEvent {
     action: step.action,
     reasoning: step.reasoning,
     screenshot: step.screenshot.toString('base64'),
-    annotatedScreenshot: step.annotatedScreenshot?.toString('base64'),
     currentUrl: step.currentUrl,
     tokensUsed: step.tokensUsed,
     inferenceReceipt: step.inferenceReceipt,

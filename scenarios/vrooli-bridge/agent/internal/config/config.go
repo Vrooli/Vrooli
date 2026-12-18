@@ -146,6 +146,7 @@ type Config struct {
 	// DesktopOwnerSocket is the explicit local Device Control owner IPC path
 	// used by the optional remote-desktop adapter.
 	DesktopOwnerSocket string
+	DesktopCompanion   bool
 
 	// DeviceSyncURL is the device-sync-hub API base used by the target node to
 	// pull directed artifact items. It is optional until artifact placement is
@@ -196,6 +197,7 @@ func Load(args []string) (Config, error) {
 		clientHome       = fs.String("provision-client-home", envOr("BRIDGE_PROVISION_CLIENT_HOME", ""), "Home directory of the runner principal for privileged child commands")
 		systemService    = fs.Bool("system-service", envBoolOr("BRIDGE_SYSTEM_SERVICE", false), "Install a machine-wide native service (privileged helper only)")
 		cleanupStdin     = fs.Bool("cleanup-stdin", false, "Run one typed cleanup command from protobuf JSON on stdin")
+		desktopCompanion = fs.Bool("desktop-companion", false, "allow signed desktop requests on the private local companion only")
 		desktopSocket    = fs.String("desktop-owner-socket", envOr("BRIDGE_DESKTOP_OWNER_SOCKET", ""), "Explicit local device-control desktop owner Unix socket")
 		deviceSyncURL    = fs.String("device-sync-url", envOr("BRIDGE_DEVICE_SYNC_URL", ""), "Device Sync Hub API base used for target artifact placement")
 		deviceSyncToken  = fs.String("device-sync-token", envOr("BRIDGE_DEVICE_SYNC_DEVICE_TOKEN", ""), "Target node's Device Sync Hub device token")
@@ -267,6 +269,7 @@ func Load(args []string) (Config, error) {
 		SystemService:            *systemService,
 		CleanupStdin:             *cleanupStdin,
 		DesktopOwnerSocket:       strings.TrimSpace(*desktopSocket),
+		DesktopCompanion:         *desktopCompanion,
 		DeviceSyncURL:            strings.TrimRight(strings.TrimSpace(*deviceSyncURL), "/"),
 		DeviceSyncToken:          strings.TrimSpace(*deviceSyncToken),
 	}, nil

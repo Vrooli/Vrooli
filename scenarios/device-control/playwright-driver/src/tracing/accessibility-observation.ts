@@ -158,6 +158,11 @@ function boundNode(
   // descendants. Only the label and state belong in an agent observation.
   if (source.role && editableRoles.has(source.role.toLowerCase())) return result;
   for (const child of source.children) {
+    // Chromium emits a second copy of each text run split at visual line
+    // breaks. Spend the budget on semantic nodes and unique status text.
+    if (child.role === 'InlineTextBox' && source.role === 'StaticText') continue;
+    if (child.role === 'StaticText' && child.name && child.name === source.name &&
+        child.children.every(part => part.role === 'InlineTextBox')) continue;
     if (budget.nodes >= MAX_NORMALIZED_NODES || budget.text >= MAX_TEXT_CHARS) { budget.truncated = true; break; }
     result.children.push(boundNode(child, budget));
   }

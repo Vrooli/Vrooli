@@ -1,11 +1,12 @@
 import { useListFilters } from "./useListFilters";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Clapperboard, Ellipsis, FileCode, Folder, FolderOpen, Globe, Layers, MonitorSmartphone, Library as LibraryIcon, Plus, RefreshCw, Smartphone, Star, Upload, Workflow, ListChecks } from "lucide-react";
 import { useTranslation } from "@/i18n";
 import { Failure, Loading, Sheet } from "@/components/Feedback";
 import { getCatalog, keys, setBookmark, useCatalog, useLibrary, useWorkflows, type Bookmark } from "./api";
+import { receiveChromeDraft } from "../../../extension-client/bridge";
 import { importRecording } from "./recording";
 import { deviceLabel } from "./model";
 import { Badge, Pages } from "./common";
@@ -31,6 +32,12 @@ function NewItem({ close }: { close: () => void }) {
   const { t } = useTranslation("workbench");
   const navigate = useNavigate();
   const load = useMutation({ mutationFn: importRecording, onSuccess: path => navigate(path) });
+  const [canReceive, setCanReceive] = useState(false);
+  const { mutate, isPending } = load;
+  useEffect(() => {
+    if (isPending) return;
+    return receiveChromeDraft(setCanReceive, draft => mutate({ draft }));
+  }, [isPending, mutate]);
   return <Sheet title={t("createOrImport")} close={close}>
     <div className="stack">
       <Link className="button menurow" to="/library?new=browser"><Globe /><span className="grow"><strong>{t("browserProgram")}</strong><small>{t("browserIntro")}</small></span></Link>
@@ -39,7 +46,8 @@ function NewItem({ close }: { close: () => void }) {
       <Link className="button menurow" to="/devices"><Clapperboard /><span className="grow"><strong>{t("startFromRecording")}</strong><small>{t("recordIntro")}</small></span></Link>
       <Link className="button menurow" to="/library?suite=new"><ListChecks /><span className="grow"><strong>{t("suite")}</strong><small>{t("suiteIntro")}</small></span></Link>
       <label className="field">
-        <span className="row"><Upload size={17} />{t("importRecording")}</span><small>{t("importIntro")}</small>
+        <span className="row"><Upload size={17} />{t("importRecording")}</span>
+        <small>{t(canReceive && !isPending ? "importFromChrome" : "importIntro")}</small>
         <input type="file" accept=".json,application/json" disabled={load.isPending} onChange={e => {
           const file = e.target.files?.[0];
           if (file) load.mutate(file);
