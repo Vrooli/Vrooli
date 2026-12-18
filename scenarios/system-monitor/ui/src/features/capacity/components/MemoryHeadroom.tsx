@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { formatAmountBytes, formatClock } from '../capacityFormat';
 import type { PoolUsage } from '../types';
+import './MemoryHeadroom.css';
 
 const hourLabel = new Intl.DateTimeFormat(undefined, {
   weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset',

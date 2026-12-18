@@ -17,6 +17,9 @@
 .capacity-hour dd { text-align: right; margin: 0; font-variant-numeric: tabular-nums; }
 .main-content .capacity-page--plan { max-inline-size: 78rem; inline-size: 100%; margin-inline: auto; gap: 1rem; }
 .capacity-page__plan-bar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.capacity-page__plan-bar--unified { min-block-size: 2.5rem; }
+.capacity-page__plan-bar--unified .capacity-page__plan-context { margin: 0; }
+.capacity-page__plan-bar--unified .capacity-page__plan-actions { margin-inline-start: auto; }
 .capacity-page__view-switch {
   display: inline-flex;
   gap: .2rem;
@@ -119,3 +122,32 @@ details[open] > .record-row svg { transform: rotate(90deg); }
   .capacity-hour__value small { position: absolute; clip-path: inset(50%); }
   .capacity-record .admissions__family { grid-template-columns: 1fr; }
 }
+
+.capacity-page__fold {
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  padding-inline: clamp(.75rem, 2cqi, 1.15rem);
+  min-inline-size: 0;
+}
+.capacity-page__fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  min-block-size: 2.9rem;
+  cursor: pointer;
+  list-style: none;
+  padding-block: .45rem;
+}
+.capacity-page__fold > summary::-webkit-details-marker { display: none; }
+.capacity-page__fold > summary::after {
+  content: "+";
+  color: var(--color-text-secondary);
+  font-size: 1.2rem;
+  font-weight: 500;
+  line-height: 1;
+}
+.capacity-page__fold[open] > summary::after { content: "\2212"; }
+.capacity-page__fold > summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: .4rem; }
+.capacity-page__fold-body { display: grid; gap: .75rem; padding-bottom: .95rem; min-inline-size: 0; }

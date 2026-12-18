@@ -63,7 +63,7 @@ export const FootprintEvidence = ({ footprints, clock, now }: FootprintEvidenceP
   if (footprints.length === 0) {
     return (
       <p className="footprint-evidence__empty">
-        No measurements recorded yet. Claims are sized from their declarations until the broker measures them.
+        No measurements recorded yet. Reservations are sized from their declarations until the broker measures them.
       </p>
     );
   }

@@ -229,13 +229,14 @@ function AppContent() {
   const { range, paused } = useTimeRange();
   const viewingRemote = Boolean(selectedMachineID);
   const binding = readingBinding(selectedMachine);
+  const noReadingsPossible = viewingRemote && !binding;
   const readsAlerts = path === '/' || path === '/incidents';
   const monitoringActive = readsAlerts || location.pathname.startsWith('/metrics/');
   const unknownSubject = viewingRemote && !selectedMachine;
   // Alerts are evaluated and persisted by each host's API. When another
   // machine is selected the same read is relayed to that node.
   const alertSubjectKey = viewingRemote ? `${selectedMachineID}:${binding ?? ''}` : 'local';
-  const serverAlerts = useServerAlerts(!paused && readsAlerts, alertSubjectKey);
+  const serverAlerts = useServerAlerts(!paused && readsAlerts && !noReadingsPossible, alertSubjectKey);
 
   const revealOverviewWorkspace = (id: WorkspaceId, event: ReactMouseEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -270,12 +271,9 @@ function AppContent() {
   const openRentForDemand = (demand?: RentalDemand) => { openMachines('rent', demand); };
   const machineEntries: MachineEntry[] = machines.map(machine => {
     const presence = describeMachine(machine);
-    const revoked = machine.status.includes('REVOKED');
-    const needsAccess = Boolean(machine.id && machine.dispatchable && machine.heartbeat_fresh &&
-      (machine.read_access === false || (machine.read_access === undefined && !readingBinding(machine))));
-    const unreachable = Boolean(machine.id && (!machine.dispatchable || !machine.heartbeat_fresh));
-    const status = !machine.id ? 'Online' : revoked ? 'Revoked' : unreachable ? 'Offline' : needsAccess ? 'Access needed' : machine.online && machine.heartbeat_fresh ? 'Online' : 'Offline';
-    const tone = !machine.id ? 'ok' : revoked || !machine.online ? 'muted' : unreachable || needsAccess ? 'warn' : 'ok';
+    const { kind, label: status } = presence.access;
+    const revoked = kind === 'revoked';
+    const tone = revoked || kind === 'offline' ? 'muted' : kind === 'local' || kind === 'ready' ? 'ok' : 'warn';
     const bridgeState = !machine.id && machine.bridge
       ? (machine.bridge.online && machine.bridge.heartbeat_fresh ? 'Bridge connected' : 'Bridge offline')
       : undefined;
@@ -300,7 +298,6 @@ function AppContent() {
   };
 
   setRemoteSubject(viewingRemote ? { node: selectedMachineID, binding } : undefined);
-  const noReadingsPossible = viewingRemote && !binding;
   const monitor = useSystemMonitor(range.seconds, {
     enabled: !paused,
     active: monitoringActive && !noReadingsPossible,
@@ -484,7 +481,7 @@ function AppContent() {
             firstSamplePending={monitoringActive && !noReadingsPossible && !isStale && !metrics && !subsystemErrors.metrics}
             refreshing={!noReadingsPossible && monitor.isLoading}
             refreshError={subsystemErrors.metrics?.error}
-            onRetry={noReadingsPossible ? retryDiscovery : refreshMetrics}
+            onRetry={noReadingsPossible || subsystemErrors.metrics?.detail?.code === 'conflict' ? retryDiscovery : refreshMetrics}
             onGrantAccess={selectedMachine.id ? async () => {
               await grantMachineMonitorAccess(selectedMachine.id);
               retryDiscovery();
@@ -596,7 +593,7 @@ function AppContent() {
                     name: selectedMachine?.name ?? (selectedMachineID || 'This computer'),
                     remote: viewingRemote,
                     node: selectedMachine?.id,
-                    binding: selectedMachine?.id ? readingBinding(selectedMachine) : undefined,
+                    binding,
                   },
                   metrics,
                   detailedMetrics,

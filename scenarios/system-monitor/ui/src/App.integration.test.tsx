@@ -569,7 +569,8 @@ describe('App production surfaces', () => {
       return Promise.resolve(undefined);
     });
     fireEvent(document, new Event('visibilitychange'));
-    await screen.findByText('Access unverified');
+    await screen.findByText('Access needed');
+    expect(mocks.useServerAlerts).toHaveBeenLastCalledWith(false, 'minimouse-id:');
     expect(mocks.useSystemMonitor).toHaveBeenLastCalledWith(expect.anything(),
       expect.objectContaining({ active: false, binding: undefined }));
     fireEvent.click(screen.getByTestId('machine-strip-retry'));
@@ -617,7 +618,8 @@ describe('App production surfaces', () => {
     window.history.replaceState({}, '', '/?machine=minimouse-id');
     render(<App />);
     const machine = await screen.findByTestId('machine-identity-strip');
-    expect(machine).toHaveTextContent('Could not refresh readings');
+    expect(machine).toHaveTextContent('Readings unavailable');
+    expect(machine).toHaveTextContent('remote node is not available');
     fireEvent.click(screen.getByRole('button', { name: 'Retry now' }));
     expect(refreshMetrics).toHaveBeenCalledOnce();
     expect(refresh).not.toHaveBeenCalled();

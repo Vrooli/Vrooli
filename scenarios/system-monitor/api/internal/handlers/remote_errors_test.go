@@ -61,3 +61,18 @@ func TestRemoteFailurePreservesTargetDetailFromBridgeProxy(t *testing.T) {
 		t.Fatalf("detail extraction = %q", detail)
 	}
 }
+
+func TestRemoteReadRefusedDoesNotImplyAMissingGrant(t *testing.T) {
+	target := connect.NewError(connect.CodePermissionDenied, errors.New("refused"))
+	target.Meta().Set("X-Vrooli-Error-Code", "target_unauthorized")
+	for _, err := range []error{target, errors.New(`scenario proxy returned 403 Forbidden: {"code":"permission_denied"}`)} {
+		got := remoteFailure(err)
+		if got.Category != apierrors.CategoryForbidden || !strings.Contains(got.UserMessage, "Bridge agent") || strings.Contains(got.UserMessage, "grant") {
+			t.Fatalf("target denial = %+v", got)
+		}
+	}
+	missing := remoteFailure(&nodereach.Error{Kind: nodereach.ErrMissingScope, Scope: "system-monitor:read"})
+	if !strings.Contains(missing.UserMessage, "Grant Vega read access") {
+		t.Fatalf("missing grant = %+v", missing)
+	}
+}

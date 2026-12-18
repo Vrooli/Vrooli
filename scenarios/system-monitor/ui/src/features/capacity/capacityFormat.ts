@@ -17,8 +17,8 @@ export function toNumber(value: bigint | number | undefined | null): number {
 
 /** The pool a pool name or resource kind refers to. */
 export function poolKind(nameOrKind: string): PoolKind {
-  if (nameOrKind === 'cpu') return 'cpu';
-  if (nameOrKind === 'ram') return 'ram';
+  if (nameOrKind === 'cpu' || nameOrKind.startsWith('cpu:')) return 'cpu';
+  if (nameOrKind === 'ram' || nameOrKind.startsWith('ram:')) return 'ram';
   if (nameOrKind === 'vram' || nameOrKind.startsWith('vram:')) return 'vram';
   return 'other';
 }
@@ -43,6 +43,32 @@ export function poolShortLabel(pool: string, gpuIndex?: number): string {
     default:
       return pool || 'Unknown pool';
   }
+}
+
+/**
+ * A pool's own name, distinct when a machine has several pools of one kind:
+ * "GPU 0", "CPU numa0", "Memory slot 1", or "Memory" for the common single pool.
+ */
+export function poolSublabel(pool: PoolUsage): string {
+  const kind = poolKind(pool.resourceKind || pool.pool);
+  if (kind === 'cpu') {
+    const suffix = pool.pool.replace(/^cpu[:-]?/i, '');
+    return suffix && suffix !== pool.pool ? `CPU ${suffix}` : 'CPU';
+  }
+  if (kind === 'ram') {
+    const suffix = pool.pool.replace(/^ram[:-]?/i, '');
+    return suffix && suffix !== pool.pool ? `Memory ${suffix}` : 'Memory';
+  }
+  if (kind === 'vram') {
+    const index = pool.gpuIndex ?? poolGpuIndex(pool.pool);
+    return index === undefined ? 'GPU' : `GPU ${String(index)}`;
+  }
+  return pool.pool || 'Unknown pool';
+}
+
+/** A pool's title with its unit, "GPU 0 memory", "CPU", or "Memory". */
+export function poolTitle(pool: PoolUsage): string {
+  return poolKind(pool.resourceKind || pool.pool) === 'vram' ? `${poolSublabel(pool)} memory` : poolSublabel(pool);
 }
 
 /** An amount in the pool's unit: bytes for memory pools, millicores for CPU. */
@@ -117,9 +143,9 @@ export function hostTime(at: Date, clock?: HostClock): { weekday: number; hour: 
  * "Thu 22:00" on the host clock (the reader's without one), or "5 Nov, 22:00"
  * when the instant is more than six days from now; "" when it is absent.
  */
-export function formatWhen(value: string, clock?: HostClock, now: Date = new Date()): string {
-  const at = parseInstant(value);
-  if (!at) return '';
+export function formatWhen(value: string | number | Date, clock?: HostClock, now: Date = new Date()): string {
+  const at = typeof value === 'number' ? new Date(value) : value instanceof Date ? value : parseInstant(value);
+  if (!at || Number.isNaN(at.getTime())) return '';
   if (Math.abs(at.getTime() - now.getTime()) > WEEKDAY_NAMES_IT_MS) {
     return clock ? shiftedDateClock.format(shifted(at, clock)) : localDateClock.format(at);
   }
@@ -127,9 +153,9 @@ export function formatWhen(value: string, clock?: HostClock, now: Date = new Dat
 }
 
 /** "22:00" on the host clock (the reader's without one); "" when the instant is absent. */
-export function formatClock(value: string | Date, clock?: HostClock): string {
-  const at = typeof value === 'string' ? parseInstant(value) : value;
-  if (!at) return '';
+export function formatClock(value: string | Date | number, clock?: HostClock): string {
+  const at = typeof value === 'string' ? parseInstant(value) : typeof value === 'number' ? new Date(value) : value;
+  if (!at || Number.isNaN(at.getTime())) return '';
   return clock ? shiftedClock.format(shifted(at, clock)) : localClock.format(at);
 }
 
@@ -242,7 +268,7 @@ export function heatLevel(pct: number): string {
 
 /** What a deferred job needs while it runs: "9.00 GiB GPU memory · 16.0 GiB memory · 2.0 cores". */
 export function describeNeeds(job: DeferredJob): string {
-  if (job.selfAdmits) return 'its own claims (the queue only decides when it starts)';
+  if (job.selfAdmits) return 'sizes itself (the queue only decides when it starts)';
   const demand = job.demand;
   const parts: string[] = [];
   if (demand && toNumber(demand.vramBytes) > 0) parts.push(`${formatAmountBytes(demand.vramBytes)} GPU memory`);
@@ -261,9 +287,93 @@ export function claimConcern(claim: CapacityClaim): string | null {
   }
   const peak = toNumber(claim.observedPeakBytes);
   if (amount > 0 && peak > amount) {
-    return `Used more than it claims: peak seen ${formatAmountBytes(peak)} against ${formatAmountBytes(amount)} claimed`;
+    return `Used more than reserved: peak seen ${formatAmountBytes(peak)} against ${formatAmountBytes(amount)} reserved`;
   }
   return null;
+}
+
+const CLAIM_IDLE_WORDS: Record<string, string> = {
+  active: 'in use',
+  warm_idle: 'idle, still protected',
+  cold_idle: 'idle, can be reclaimed',
+};
+
+/** What an app or job has asked Vega to keep free, in plain words. */
+export function claimPurposeLabel(claim: CapacityClaim): string {
+  const tier = tierLabel(claim.priorityTier);
+  if (claim.protected) return `${tier} · kept while active`;
+  if (claim.yieldWhenIdle) return `${tier} · gives way when idle`;
+  return tier;
+}
+
+/** What the owner is doing now, without exposing internal state names. */
+export function claimStateLabel(claim: CapacityClaim): string {
+  return CLAIM_IDLE_WORDS[claim.idleReclaimState] ?? (claim.activityState || 'no activity reported');
+}
+
+/** Current accounted-for percentage of a pool, or null when it could not be read. */
+export function poolNowPct(pool: PoolUsage): number | null {
+  if (!pool.now) return null;
+  const total = toNumber(pool.total);
+  return total > 0 ? percentOf(toNumber(pool.now.used), total) : null;
+}
+
+export interface WeekWindowInsight {
+  start: number;
+  pct: number;
+  label: string;
+}
+
+/**
+ * Quietest and busiest six-hour windows in a pool's recorded week, on the
+ * machine's local clock. Returns null until there is enough history.
+ */
+export function poolWeekWindows(pool: PoolUsage): { quiet: WeekWindowInsight; busy: WeekWindowInsight } | null {
+  const pad = (hour: number) => String(hour).padStart(2, '0');
+  const hourly = Array.from({ length: 24 }, (_, hour) => {
+    const values = pool.week.map(day => day.firmPct[hour] ?? -1).filter(pct => pct >= 0);
+    return values.length > 0 ? values.reduce((total, pct) => total + pct, 0) / values.length : null;
+  });
+  let quiet: { start: number; pct: number } | null = null;
+  let busy: { start: number; pct: number } | null = null;
+  for (let start = 0; start < 24; start += 1) {
+    const window = Array.from({ length: 6 }, (_, offset) => hourly[(start + offset) % 24]).filter((pct): pct is number => pct !== null);
+    if (window.length < 4) continue;
+    const pct = window.reduce((total, value) => total + value, 0) / window.length;
+    if (!quiet || pct < quiet.pct) quiet = { start, pct };
+    if (!busy || pct > busy.pct) busy = { start, pct };
+  }
+  if (!quiet || !busy) return null;
+  const describe = (window: { start: number; pct: number }): WeekWindowInsight => ({
+    ...window,
+    label: `${pad(window.start)}:00–${pad((window.start + 6) % 24)}:00`,
+  });
+  return { quiet: describe(quiet), busy: describe(busy) };
+}
+
+export interface ForecastRoomInsight {
+  hour: string;
+  room: number;
+}
+
+export function bestForecastRoom(pool: PoolUsage): ForecastRoomInsight | null {
+  let best: ForecastRoomInsight | null = null;
+  for (const hour of pool.ahead) {
+    if (!hour.known) continue;
+    const room = toNumber(hour.room);
+    if (!best || room > best.room) best = { hour: hour.hour, room };
+  }
+  return best;
+}
+
+export function lowestForecastRoom(pool: PoolUsage): ForecastRoomInsight | null {
+  let lowest: ForecastRoomInsight | null = null;
+  for (const hour of pool.ahead) {
+    if (!hour.known) continue;
+    const room = toNumber(hour.room);
+    if (!lowest || room < lowest.room) lowest = { hour: hour.hour, room };
+  }
+  return lowest;
 }
 
 /** What a figure the host did not expose reads as: the engine marks it -1, and it is never shown as zero. */

@@ -136,17 +136,17 @@ function FleetCard({ machine, sample, failed, now, refresh, granting, onGrant }:
 }) {
   const { motionEnabled } = useTheme();
   const presence = describeMachine(machine);
-  const blocked = Boolean(machine.id && !readingBinding(machine));
-  const needsAccess = Boolean(machine.id && machine.dispatchable && machine.heartbeat_fresh &&
-    (machine.read_access === false || (machine.read_access === undefined && !readingBinding(machine))));
-  const unreachable = Boolean(machine.id && (!machine.dispatchable || !machine.heartbeat_fresh));
+  const { access } = presence;
+  const blocked = access.kind !== 'local' && access.kind !== 'ready';
+  const needsAccess = access.kind === 'grant';
+  const unreachable = access.kind === 'offline' || access.kind === 'revoked';
   const rental = linkedTerms(machine);
   const ram = sample?.ram?.value;
   const cpu = sample?.cpu?.value;
   const oldest = Math.min(...(sample?.times ?? []));
   const stale = now - oldest > 90_000;
   const status = blocked
-    ? unreachable ? (machine.status.includes('REVOKED') ? 'Revoked' : 'Offline') : 'Access needed'
+    ? access.label
     : failed ? 'Unavailable' : !sample ? 'Checking' : !sample.times.length ? 'No readings'
     : stale ? 'Older snapshot' : sample.times.length < 2 ? 'Partial'
     : ram !== undefined && ram >= 85 ? 'Memory high'
@@ -173,7 +173,7 @@ function FleetCard({ machine, sample, failed, now, refresh, granting, onGrant }:
     ? (machine.bridge.online && machine.bridge.heartbeat_fresh ? ' · Bridge connected' : ' · Bridge offline')
     : '';
   const subtitle = `${rental?.region || presence.platform} · ${rental ? providerLabel[rental.provider] : machine.id ? 'Linked' : 'Local'}${localBridge}`;
-  const statusTone = status === 'Memory high' || status === 'CPU high' || status === 'Access needed' ? 'warn' : status === 'Healthy' ? 'ok' : 'muted';
+  const statusTone = status === 'Memory high' || status === 'CPU high' || needsAccess || access.kind === 'unverified' ? 'warn' : status === 'Healthy' ? 'ok' : 'muted';
   return <article className="fleet-card" data-muted={stale || blocked || failed} data-health={statusTone}>
     <header><h2>{machine.name}</h2><span>{status}</span></header>
     <p>{subtitle}</p>
@@ -188,7 +188,7 @@ function FleetCard({ machine, sample, failed, now, refresh, granting, onGrant }:
       </div>
       <div className="fleet-chart">
         {sample?.times.length && !blocked ? <span>RAM {pct(ram)} · CPU {pct(cpu)}</span> :
-          <span>{blocked ? needsAccess ? 'Grant read access to view live metrics' : status === 'Revoked' ? 'Revoked in Bridge · relink to reconnect' : 'No live metrics' :
+          <span>{blocked ? needsAccess ? 'Grant read access to view live metrics' : access.kind === 'revoked' ? 'Revoked in Bridge · relink to reconnect' : access.kind === 'unverified' ? 'Refresh to verify this machine' : 'No live metrics' :
             failed ? 'Refresh to try again' : sample ? 'No verified samples' : 'Reading metrics…'}</span>}
         {segments?.length ? <TrendLine segments={segments} summary={machine.name + ' RAM usage over 10 minutes'} /> : <div className="fleet-empty" />}
       </div>
@@ -203,7 +203,7 @@ function FleetCard({ machine, sample, failed, now, refresh, granting, onGrant }:
           <ActionButton type="button" variant="secondary" disabled={granting} pending={granting} pendingLabel="Granting…" onClick={() => { void onGrant(machine); }}>
             <span className="fleet-label"><ShieldCheck size={15} aria-hidden="true" />Grant access</span>
           </ActionButton>
-        ) : unreachable || failed ? (
+        ) : blocked || failed ? (
           <ActionButton type="button" variant="secondary" onClick={refresh}>
             <span className="fleet-label"><RefreshCw size={15} aria-hidden="true" />Retry</span>
           </ActionButton>

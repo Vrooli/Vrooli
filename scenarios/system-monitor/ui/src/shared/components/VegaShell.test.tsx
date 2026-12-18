@@ -21,9 +21,10 @@ describe('shell page title and context help', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'About Capacity plan' }));
     const dialog = screen.getByRole('dialog', { name: 'About Capacity plan' });
-    expect(dialog).toHaveTextContent('When could a job start?');
-    expect(dialog).toHaveTextContent('Blue stripes · proposed job');
-    expect(dialog).toHaveTextContent('never reserved');
+    expect(dialog).toHaveTextContent('How do I schedule work around capacity?');
+    expect(dialog).toHaveTextContent('Capacity timeline · all series together');
+    expect(dialog).toHaveTextContent('Copy agent prompt');
+    expect(dialog).toHaveTextContent('Nothing is reserved by the preview');
   });
 
   it('keeps the overview quiet and labels governed destinations', () => {

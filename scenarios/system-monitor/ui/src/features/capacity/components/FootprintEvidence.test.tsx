@@ -11,7 +11,7 @@ const items = (container: HTMLElement) => Array.from(container.querySelectorAll<
 describe('FootprintEvidence', () => {
   it('says plainly when nothing has been measured yet', () => {
     const { container } = render(<FootprintEvidence footprints={[]} />);
-    expect(container).toHaveTextContent('No measurements recorded yet. Claims are sized from their declarations until the broker measures them.');
+    expect(container).toHaveTextContent('No measurements recorded yet. Reservations are sized from their declarations until the broker measures them.');
     expect(container.querySelector('details')).toBeNull();
     expectNoMissingValueText(container);
   });

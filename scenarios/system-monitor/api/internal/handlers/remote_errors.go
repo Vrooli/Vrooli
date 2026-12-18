@@ -17,7 +17,9 @@ var remoteHTTPStatusPattern = regexp.MustCompile(`(?i)\bHTTP\s+(\d{3})\b`)
 
 const (
 	remotePlatformUnsupportedMessage = "This measurement is not supported on the selected machine's platform."
-	remoteStaleAccessMessage         = "Machine access changed; refresh machines and try again."
+	remoteStaleAccessMessage         = "Machine access changed. Refresh the machine list and try again."
+	remoteReadRefusedMessage         = "The machine refused the read. Check Vega and the Bridge agent on that machine."
+	remoteGrantRequiredMessage       = "Grant Vega read access in Machines and retry."
 	remoteMissingProcedureMessage    = "The selected machine's Vega API is missing this read procedure; refresh or redeploy Vega on that machine."
 )
 
@@ -37,7 +39,12 @@ func remoteFailure(err error) *apierrors.APIError {
 	if errors.As(err, &connectErr) {
 		switch connectErr.Code() {
 		case connect.CodePermissionDenied:
-			return apierrors.Forbidden("Remote machine refused this read; grant Vega read access and retry.")
+			// A refusal from the target can occur even when Bridge granted
+			// the read. Never ask for a new grant based on a 403 alone.
+			if connectErr.Meta().Get("X-Vrooli-Error-Code") == "target_unauthorized" {
+				return apierrors.Forbidden(remoteReadRefusedMessage)
+			}
+			return apierrors.Forbidden("Bridge denied the read. Check Vega read access in Machines.")
 		case connect.CodeUnauthenticated:
 			return apierrors.Unauthorized("Vrooli Bridge could not authenticate this machine read.")
 		case connect.CodeInvalidArgument:
@@ -58,7 +65,7 @@ func remoteFailure(err error) *apierrors.APIError {
 	}
 	switch {
 	case nodereach.IsKind(err, nodereach.ErrMissingScope):
-		return apierrors.Forbidden("Remote machine lacks Vega read access; grant monitor read access and retry.")
+		return apierrors.Forbidden(remoteGrantRequiredMessage)
 	case nodereach.IsKind(err, nodereach.ErrNodeNotFound):
 		return apierrors.NotFound("remote machine", "the selected node is not in the current Bridge registry")
 	case nodereach.IsKind(err, nodereach.ErrBridgeUnavailable):
@@ -87,8 +94,10 @@ func remoteFailure(err error) *apierrors.APIError {
 		return &apierrors.APIError{Category: apierrors.CategoryUnavailable, UserMessage: appendRemoteDetail(remotePlatformUnsupportedMessage, detail), Recovery: apierrors.RecoveryCheckConfig}
 	case statuses[404] || strings.Contains(lower, "missing the required api procedure"):
 		return &apierrors.APIError{Category: apierrors.CategoryUnavailable, UserMessage: appendRemoteDetail(remoteMissingProcedureMessage, detail), Recovery: apierrors.RecoveryCheckConfig}
-	case statuses[401] || statuses[403] || strings.Contains(lower, "permission_denied") || strings.Contains(lower, "lacks scope") || strings.Contains(lower, "missing scope"):
-		return apierrors.Forbidden("Remote machine lacks Vega read access; grant monitor read access and retry.")
+	case strings.Contains(lower, "lacks scope") || strings.Contains(lower, "missing scope"):
+		return apierrors.Forbidden(remoteGrantRequiredMessage)
+	case statuses[401] || statuses[403] || strings.Contains(lower, "permission_denied"):
+		return apierrors.Forbidden(remoteReadRefusedMessage)
 	case statuses[400] || statuses[422] || strings.Contains(lower, "contract mismatch") || strings.Contains(lower, "contract is incompatible"):
 		return apierrors.Validation("remote request", appendRemoteDetail("the selected machine rejected this request", detail))
 	case strings.Contains(lower, "no such host") || strings.Contains(lower, "connection refused") || strings.Contains(lower, "i/o timeout") || strings.Contains(lower, "deadline exceeded"):

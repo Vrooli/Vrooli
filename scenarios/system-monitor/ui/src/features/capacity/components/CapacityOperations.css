@@ -1,0 +1,163 @@
+[data-rcl-card].capacity-ops {
+  display: grid;
+  gap: .85rem;
+  min-inline-size: 0;
+  padding: clamp(.95rem, 2.2cqi, 1.35rem);
+  border-radius: 1.2rem;
+  background:
+    radial-gradient(85% 130% at 0% 0%, color-mix(in srgb, var(--color-primary) 6%, transparent), transparent 62%),
+    var(--color-surface);
+}
+
+.capacity-ops__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .7rem 1rem;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+.capacity-ops__title { display: grid; gap: .18rem; min-inline-size: 0; }
+.capacity-ops__eyebrow {
+  color: var(--color-primary);
+  font-size: .66rem;
+  font-weight: 700;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.capacity-ops__title h3 {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -.02em;
+  line-height: 1.25;
+}
+.capacity-ops__title p {
+  margin: 0;
+  max-inline-size: 62ch;
+  color: var(--color-text-muted);
+  font-size: .76rem;
+  line-height: 1.45;
+}
+
+.capacity-ops__tabs {
+  display: flex;
+  align-items: center;
+  gap: .28rem;
+  flex-wrap: wrap;
+}
+.capacity-ops__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: .38rem;
+  min-block-size: 2.35rem;
+  padding: .34rem .72rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: .73rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.capacity-ops__tab:hover { color: var(--color-text-heading); border-color: var(--color-border-strong); }
+.capacity-ops__tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.capacity-ops__tab[aria-pressed="true"] {
+  color: var(--color-text-heading);
+  border-color: color-mix(in srgb, var(--color-primary) 42%, var(--color-border));
+  background: var(--color-accent-subtle);
+}
+.capacity-ops__tab b {
+  color: var(--color-text-muted);
+  font-size: .64rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.capacity-ops__tab[aria-pressed="true"] b { color: var(--color-primary); }
+
+.capacity-ops__body {
+  display: grid;
+  gap: .7rem;
+  min-inline-size: 0;
+}
+
+/* Existing panels keep their semantics and content; the operations surface
+   supplies the one card frame so they sit flush inside it. */
+.capacity-ops__body [data-rcl-card] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.capacity-ops__body [data-rcl-card][data-variant="inset"] {
+  padding: .55rem .65rem;
+  border-radius: .7rem;
+  background: var(--color-surface-muted);
+}
+.capacity-ops__body [data-rcl-async-boundary][data-presentation="framed"] {
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.capacity-ops__body [data-rcl-async-boundary][data-presentation="framed"] [data-rcl-async-content] { padding: 0; }
+.capacity-ops__body [data-rcl-data-table-controls] {
+  padding-block: 0;
+  border: 0;
+  background: transparent;
+}
+.capacity-ops__body .footprint-evidence__item[data-rcl-card] {
+  padding: .55rem .65rem;
+  border: 1px solid var(--color-border);
+  border-radius: .7rem;
+  background: color-mix(in srgb, var(--color-surface-muted) 65%, transparent);
+}
+.capacity-ops__body .footprint-evidence__item[data-rcl-card][data-marker="seed"] { border-style: dashed; }
+
+.capacity-ops__summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem .6rem;
+  color: var(--color-text-muted);
+  font-size: .75rem;
+  line-height: 1.45;
+}
+.capacity-ops__pill {
+  display: inline-flex;
+  align-items: center;
+  padding: .24rem .55rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: .68rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.capacity-ops__pill--good {
+  color: var(--color-success-foreground);
+  border-color: color-mix(in srgb, var(--color-success) 38%, var(--color-border));
+  background: var(--color-success-muted);
+}
+
+.capacity-ops__subsection { display: grid; gap: .5rem; min-inline-size: 0; }
+.capacity-ops__subhead {
+  margin: .15rem 0 0;
+  padding-block-start: .65rem;
+  border-block-start: 1px solid var(--color-border);
+  color: var(--color-text-heading);
+  font-size: .84rem;
+  font-weight: 650;
+}
+
+@container app-layout (max-width: 42rem) {
+  .capacity-ops__tabs { justify-content: flex-start; }
+  .capacity-ops__tab { min-block-size: 2.5rem; }
+}

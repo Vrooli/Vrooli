@@ -15,21 +15,21 @@ export interface ShellPageMeta {
 }
 
 const planHelp: PageHelpContent = {
-  question: 'When could a job start?',
+  question: 'How do I schedule work around capacity?',
   description:
-    'The timeline shows what ran and what has been promised. The planner checks the configured job against this machine first, then any linked machine you choose to compare.',
+    'Add a job to preview when it can run against this machine’s forecast, then copy a prompt for your agent to queue it. Nothing is reserved by the preview.',
   lessons: [
     {
-      title: 'Reserved · promised to jobs',
-      body: 'Memory or compute promised to active jobs. A job can use less than it reserved.',
+      title: 'Capacity timeline · all series together',
+      body: 'Reserved, cannot yield, accounted for and the forecast lines share one clock. Scheduled jobs add a striped load block on top of the forecast so you can see their effect. Hatched hours have no forecast and stay unknown, never zero.',
     },
     {
-      title: 'Mint and amber · observed and forecast use',
-      body: 'Cannot yield is use that will not give way to deferred work. Accounted for includes use that can yield. Forecast hours come from the weekly usage record, and unknown hours remain gaps instead of zero.',
+      title: 'Drag a job to reschedule',
+      body: 'Each row has a time track. Drag the block or use the arrow keys on the track to move its start in 15-minute steps; Undo or Confirm appears outside the form. Click the row to edit resources, start rule and repeat in the composer.',
     },
     {
-      title: 'Blue stripes · proposed job',
-      body: 'The configured job is drawn across its duration for comparison. It is never reserved until the broker admits it, so recheck before starting.',
+      title: 'Copy agent prompt',
+      body: 'Only ready jobs enter the prompt: each command, resource request, timing and repeat cadence queues with vrooli capacity defer after checking capacity. Preview prompt shows it first. Plan combines current capacity and scheduling: Memory, CPU and GPU memory tiles, the live capacity timeline with scheduled work and planned runs, plain-language insights about reserved space, extra GPU use and good times for heavy work, then the weekly rhythm and details.',
     },
   ],
 };

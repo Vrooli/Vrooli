@@ -368,41 +368,16 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
     return fetchMetrics();
   }, [fetchMetrics, fetchDetailedMetrics, remoteNodeSelected]);
 
-  const fetchDeferredData = useCallback(async () => {
-    if (remoteNodeSelected) {
-      await Promise.all([fetchDetailedMetrics(), fetchInfrastructureData(), fetchInvestigations()]);
-      return;
-    }
-    await Promise.all([
-      fetchDetailedMetrics(),
-      fetchInfrastructureData(),
-      fetchInvestigations()
-    ]);
-  }, [
-    fetchDetailedMetrics,
-    fetchInfrastructureData,
-    fetchInvestigations,
-    remoteNodeSelected
-  ]);
+  const fetchDeferredData = useCallback(() => Promise.all([
+    fetchDetailedMetrics(), fetchInfrastructureData(), fetchInvestigations(),
+  ]), [fetchDetailedMetrics, fetchInfrastructureData, fetchInvestigations]);
 
-  const refreshPrimary = useCallback(async () => {
-    const generation = contextRef.current.generation;
-    if (!initialMetricsReadSettledRef.current && requestControllersRef.current.metrics) return;
-    // Loading reserves the first-sample layout only. Polling and retries must
-    // not replay skeletons or cause hidden state churn over a usable page.
-    if (!initialMetricsReadSettledRef.current) setIsLoading(true);
+  const refreshPrimary = useCallback(() => {
+    // Device inventory can arrive after the first usable reading.
     void checkHealth();
-    // Current readings own the overview's initial loading state. Device
-    // inventory is supplemental evidence and can arrive later without holding
-    // the primary dashboard behind a slow graph request.
     void fetchDeviceGraph();
-    await fetchMetrics();
-
-    if (!mountedRef.current || generation !== contextRef.current.generation
-      || requestControllersRef.current.metrics) return;
-    initialMetricsReadSettledRef.current = true;
-    setIsLoading(false);
-  }, [checkHealth, fetchDeviceGraph, fetchMetrics, mountedRef]);
+    return refreshMetrics();
+  }, [checkHealth, fetchDeviceGraph, refreshMetrics]);
 
   const refresh = useCallback(async () => {
     if (!monitorActive) return;
@@ -534,19 +509,15 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
   // Set up polling for detailed data + health (every 60 seconds)
   const refreshDeferredData = useCallback(() => {
     if (!monitorActive) return checkHealth().then(() => undefined);
-    if (remoteNodeSelected) return Promise.all([
-      fetchDetailedMetrics(),
-      fetchInfrastructureData(),
-      fetchInvestigations(),
-      ...(processesActiveRef.current ? [fetchProcessMonitorData()] : []),
-      fetchMetricsTimeline(historyWindowSeconds, options.node, options.binding),
-    ]).then(() => undefined);
-    void checkHealth();
+    if (!remoteNodeSelected) {
+      void checkHealth();
+      void fetchDeviceGraph();
+    }
     return Promise.all([
-      fetchDeviceGraph(), fetchDeferredData(), fetchMetricsTimeline(historyWindowSeconds),
+      fetchDeferredData(), fetchMetricsTimeline(historyWindowSeconds, options.node, options.binding),
       ...(processesActiveRef.current ? [fetchProcessMonitorData()] : []),
     ]).then(() => undefined);
-  }, [monitorActive, fetchDeferredData, fetchDetailedMetrics, fetchInfrastructureData, fetchInvestigations, fetchProcessMonitorData, fetchDeviceGraph, fetchMetricsTimeline, historyWindowSeconds, checkHealth, options.node, options.binding, remoteNodeSelected]);
+  }, [monitorActive, fetchDeferredData, fetchMetricsTimeline, historyWindowSeconds, checkHealth, fetchDeviceGraph, options.node, options.binding, remoteNodeSelected]);
   // Device inventory, detailed projections, process inventory, infrastructure,
   // and history change more slowly. Keep them off the five-second value loop.
   usePolling(refreshDeferredData, 60000, pollingEnabled, { enabled: true, maxIntervalMs: 300000 });

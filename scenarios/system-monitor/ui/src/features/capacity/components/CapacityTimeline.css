@@ -1,14 +1,46 @@
-.main-content .plan-timeline {
+.plan-timeline {
+  --ylabel-width: 3.5rem;
   display: grid;
   gap: .7rem;
   padding: clamp(1rem, 2.4cqi, 1.5rem);
+  border: 1px solid var(--color-border);
   border-radius: 1.25rem;
   background:
     radial-gradient(120% 140% at 10% 0%, color-mix(in srgb, var(--color-primary) 7%, transparent), transparent 58%),
     var(--color-surface);
   min-inline-size: 0;
 }
-.plan-timeline__head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.plan-timeline__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .75rem 1.25rem;
+  padding-bottom: .85rem;
+  border-bottom: 1px solid var(--color-border);
+}
+.plan-timeline__summary-copy { display: grid; gap: .22rem; min-inline-size: 0; }
+.plan-timeline__eyebrow { color: var(--color-primary); font-size: .68rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.plan-timeline__headline { color: var(--color-text-heading); font-size: clamp(1.15rem, 2.4cqi, 1.55rem); font-weight: 650; letter-spacing: -.035em; line-height: 1.2; }
+.plan-timeline__detail { margin: 0; color: var(--color-text-secondary); font-size: .86rem; line-height: 1.45; }
+.plan-timeline__chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.plan-timeline__chip {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 1.8rem;
+  padding-inline: .65rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: .74rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.plan-timeline__chip[data-tone="good"] { border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-border)); color: var(--color-primary); background: var(--color-accent-subtle); }
+.plan-timeline__chip[data-tone="warn"] { border-color: color-mix(in srgb, var(--color-warning) 45%, var(--color-border)); color: var(--color-warning-foreground); background: var(--color-warning-subtle); }
+.plan-timeline__head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.plan-timeline__head > div:first-child { display: grid; gap: .25rem; min-inline-size: 0; }
 .plan-timeline__title { margin: 0; color: var(--color-text-heading); font-size: clamp(1rem, 2.2cqi, 1.2rem); font-weight: 650; letter-spacing: -.025em; }
 .plan-timeline__tabs { display: inline-flex; gap: .2rem; padding: .22rem; border: 1px solid var(--color-border); border-radius: .75rem; background: var(--color-background); }
 .plan-timeline__tabs button {
@@ -25,6 +57,7 @@
 }
 .plan-timeline__tabs button:hover { background: var(--color-surface-hover); }
 .plan-timeline__tabs button[aria-pressed="true"] { background: var(--color-surface-raised); color: var(--color-text-heading); box-shadow: inset 0 0 0 1px var(--color-border-strong); }
+.plan-timeline__tabs button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 .plan-timeline__context { display: flex; align-items: center; gap: .4rem; margin: 0; color: var(--color-text-muted); font-size: .78rem; flex-wrap: wrap; }
 .plan-timeline__context svg { color: var(--color-primary); }
 .plan-timeline__legend { display: flex; flex-wrap: wrap; gap: .35rem .95rem; color: var(--color-text-secondary); font-size: .76rem; }
@@ -34,17 +67,69 @@
   border-radius: 2px;
   background: repeating-linear-gradient(135deg, var(--ink) 0 2px, color-mix(in srgb, var(--ink) 28%, transparent) 2px 4px);
 }
-.plan-timeline__legend i[data-gap="true"] { border-radius: 2px; background: transparent; box-shadow: inset 0 0 0 1px var(--color-border-strong); background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--chart-grid-strong) 2px 4px); }
-.plan-timeline__plot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .55rem; margin-top: .2rem; }
+.plan-timeline__legend-gap i[data-gap="true"] { border-radius: 2px; background: transparent; box-shadow: inset 0 0 0 1px var(--color-border-strong); background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--chart-grid-strong) 2px 4px); }
+.plan-timeline__plot { display: grid; grid-template-columns: var(--ylabel-width) minmax(0, 1fr); gap: .55rem; margin-top: .2rem; }
 .plan-timeline__ylabels { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; color: var(--color-text-muted); font-size: .68rem; font-variant-numeric: tabular-nums; line-height: 1; padding-block: .05rem; }
 .plan-timeline__canvas { position: relative; min-inline-size: 0; block-size: clamp(9.5rem, 22cqi, 13.5rem); }
 .plan-timeline__canvas svg { display: block; inline-size: 100%; block-size: 100%; overflow: visible; }
 .plan-timeline__canvas input[type="range"] { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
 .plan-timeline__canvas:focus-within { outline: 2px solid var(--color-focus); outline-offset: 4px; border-radius: .4rem; }
 .plan-timeline__now { position: absolute; top: -.15rem; transform: translateX(-50%); padding: .16rem .42rem; border-radius: .4rem; background: var(--color-primary); color: var(--color-primary-text); font-size: .66rem; font-weight: 700; line-height: 1.2; white-space: nowrap; pointer-events: none; }
-.plan-timeline__xaxis { position: relative; block-size: 1rem; margin-inline-start: calc(var(--ylabel-width, 3.4rem) + .55rem); color: var(--color-text-muted); font-size: .68rem; font-variant-numeric: tabular-nums; }
-.plan-timeline__plot { --ylabel-width: 3.5rem; grid-template-columns: var(--ylabel-width) minmax(0, 1fr); }
+.plan-timeline__xaxis { position: relative; block-size: 1rem; margin-inline-start: calc(var(--ylabel-width, 3.5rem) + .55rem); color: var(--color-text-muted); font-size: .68rem; font-variant-numeric: tabular-nums; }
 .plan-timeline__xaxis span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+
+/* Planned job lane, aligned with the chart time axis */
+.plan-timeline__lane {
+  display: grid;
+  grid-template-columns: var(--ylabel-width, 3.5rem) minmax(0, 1fr);
+  gap: .55rem;
+  align-items: center;
+}
+.plan-timeline__lane-label { display: inline-flex; align-items: center; justify-content: flex-end; gap: .3rem; color: var(--color-text-muted); font-size: .68rem; font-weight: 600; }
+.plan-timeline__lane-track {
+  position: relative;
+  min-block-size: 2.95rem;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: .8rem;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(100% / 24 - 1px), var(--chart-grid) calc(100% / 24 - 1px) calc(100% / 24)),
+    var(--color-background);
+}
+.plan-timeline__lane-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--color-text-muted); font-size: .74rem; text-align: center; padding-inline: .5rem; }
+.plan-timeline__lane-now { position: absolute; top: 0; bottom: 0; inline-size: 1px; background: var(--color-primary); opacity: .8; pointer-events: none; }
+.plan-timeline__job {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: .02rem;
+  min-inline-size: 0;
+  padding: .12rem .42rem;
+  border: 1px solid color-mix(in srgb, var(--job-ink, var(--color-primary)) 72%, transparent);
+  border-radius: .52rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--job-ink, var(--color-primary)) 30%, var(--color-surface)), color-mix(in srgb, var(--job-ink, var(--color-primary)) 14%, var(--color-surface)));
+  color: var(--color-text-heading);
+  font: inherit;
+  font-size: .71rem;
+  line-height: 1.15;
+  text-align: start;
+  overflow: hidden;
+  cursor: pointer;
+  z-index: 1;
+}
+.plan-timeline__job > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.plan-timeline__job > small { color: var(--color-text-secondary); font-size: .62rem; white-space: nowrap; }
+.plan-timeline__job[data-job-color="0"] { --job-ink: var(--color-primary); }
+.plan-timeline__job[data-job-color="1"] { --job-ink: var(--color-gpu); }
+.plan-timeline__job[data-job-color="2"] { --job-ink: var(--focus-blue); }
+.plan-timeline__job[data-job-color="3"] { --job-ink: var(--color-warning); }
+.plan-timeline__job[data-status="warn"] { border-style: dashed; border-color: var(--color-warning); }
+.plan-timeline__job[data-status="unknown"] { border-style: dashed; opacity: .8; }
+.plan-timeline__job[data-selected="true"] { z-index: 2; box-shadow: 0 0 0 1.5px var(--color-text-heading), 0 0 18px color-mix(in srgb, var(--job-ink, var(--color-primary)) 40%, transparent); }
+.plan-timeline__job:hover { filter: brightness(1.08); }
+.plan-timeline__job:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; z-index: 3; }
+
 .plan-timeline__readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1.25rem; padding-block-start: .75rem; border-block-start: 1px solid var(--color-border); font-size: .82rem; }
 .plan-timeline__readout > strong { color: var(--color-text-heading); font-size: .9rem; font-weight: 650; }
 .plan-timeline__stats { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; margin: 0; }
@@ -56,9 +141,33 @@
 .plan-timeline__empty { margin: 0; color: var(--color-text-secondary); font-size: .86rem; }
 
 @media (max-width: 48rem) {
-  .plan-timeline__plot { --ylabel-width: 3rem; }
+  .plan-timeline { --ylabel-width: 3rem; }
   .plan-timeline__xaxis { font-size: .62rem; }
   .plan-timeline__xaxis span:nth-child(even) { display: none; }
   .plan-timeline__readout { gap: .35rem .85rem; }
   .plan-timeline__stats { gap: .3rem .8rem; }
+  .plan-timeline__chips { width: 100%; }
+  .plan-timeline__job > small { display: none; }
+  .plan-timeline__job { padding-inline: .3rem; }
+  .plan-timeline__lane-label { font-size: 0; }
+  .plan-timeline__lane-label svg { display: none; }
 }
+
+/* Embedded inside the Plan stage and compact composer preview */
+.plan-timeline--embedded {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 0;
+  gap: .65rem;
+}
+.plan-timeline--compact { gap: .45rem; }
+.plan-timeline--compact .plan-timeline__head { align-items: center; }
+.plan-timeline--compact .plan-timeline__title { font-size: .92rem; }
+.plan-timeline--compact .plan-timeline__tabs { padding: .15rem; }
+.plan-timeline--compact .plan-timeline__tabs button { min-block-size: 1.75rem; padding-inline: .5rem; font-size: .69rem; }
+.plan-timeline--compact .plan-timeline__plot { margin-top: 0; --ylabel-width: 2.6rem; }
+.plan-timeline--compact .plan-timeline__canvas { block-size: 6.2rem; }
+.plan-timeline--compact .plan-timeline__ylabels { font-size: .6rem; }
+.plan-timeline--compact .plan-timeline__xaxis { margin-inline-start: calc(2.6rem + .55rem); font-size: .62rem; }
+.plan-timeline--compact .plan-timeline__xaxis span:nth-child(even) { display: none; }

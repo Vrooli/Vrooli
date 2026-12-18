@@ -86,8 +86,8 @@ describe('FindingsPanel identity', () => {
 
     const { container } = render(<ReadyFindings findings={[warning, neutral]} />);
 
-    const warningBadge = screen.getByText('Over-claim').closest('[data-rcl-status-badge]');
-    const neutralBadge = screen.getByText('Claimed').closest('[data-rcl-status-badge]');
+    const warningBadge = screen.getByText('Over reserved').closest('[data-rcl-status-badge]');
+    const neutralBadge = screen.getByText('Reserved').closest('[data-rcl-status-badge]');
     expect(warningBadge).toHaveAttribute('data-tone', 'warning');
     expect(neutralBadge).toHaveAttribute('data-tone', 'neutral');
     expect(screen.getByRole('list').querySelectorAll('li')).toHaveLength(2);

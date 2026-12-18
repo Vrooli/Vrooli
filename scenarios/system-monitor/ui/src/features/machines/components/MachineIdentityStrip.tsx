@@ -16,7 +16,7 @@ import { usePendingIndicator } from '../../../shared/hooks/usePendingIndicator';
 import { useSingleFlightAction } from '../../../shared/hooks/useSingleFlightAction';
 import { StatusBadge } from '@vrooli/react-component-library/StatusBadge/1';
 import { formatDurationSeconds } from '../../../shared/utils/formatters';
-import { readingBinding, describeMachine, machinePresenceTone } from '../presence';
+import { describeMachine, machinePresenceTone } from '../presence';
 import type { Machine } from '../../../types';
 import './machine-presence.css';
 
@@ -48,9 +48,11 @@ export const MachineIdentityStrip = ({
   onGrantAccess,
   onBackToLocal
 }: MachineIdentityStripProps) => {
-  const unreachable = !machine.dispatchable;
-  const unverified = !unreachable && !readingBinding(machine);
-  const needsRetry = unverified || unreachable || isStale || firstSamplePending || Boolean(refreshError);
+  const presence = describeMachine(machine);
+  const { access } = presence;
+  const unreachable = access.kind === 'offline' || access.kind === 'revoked';
+  const canRead = access.kind === 'ready';
+  const needsRetry = !canRead || isStale || firstSamplePending || Boolean(refreshError);
   const { pending: retryPending, run: retry } = useSingleFlightAction(onRetry);
   const [granting, setGranting] = useState(false);
   const [grantError, setGrantError] = useState<string | null>(null);
@@ -68,23 +70,32 @@ export const MachineIdentityStrip = ({
       setGranting(false);
     }
   };
-  const presence = describeMachine(machine);
   const tone = machinePresenceTone(presence, isStale);
-  const losing = tone === 'stale';
-  const stateLabel = unverified ? 'Access unverified' : tone === 'unreachable' ? 'Unavailable' : paused ? 'Paused' : losing ? 'Updates delayed' : 'Remote';
-  const badgeTone = unverified || tone === 'unreachable' || losing || refreshError ? 'warning' : 'neutral';
   const readiness = machine.readiness ?? [];
+  const badgeTone = !canRead || isStale || refreshError ? 'warning' : 'neutral';
+  const retryHint = paused ? 'monitoring paused' : retryIntervalSeconds > 0 ? 'retrying every ' + formatDurationSeconds(retryIntervalSeconds) : '';
+  const lastReading = lastSuccessfulFetch
+    ? 'Last reading ' + lastSuccessfulFetch.toLocaleTimeString(undefined, { hour12: false })
+    : 'No reading yet';
 
-  const freshness = unverified ? 'No readings · Grant Vega read access to this machine'
-    : unreachable
-    ? `No readings · ${presence.age ? `last seen ${presence.age} ago` : 'never seen'}`
-    : firstSamplePending
-      ? 'Waiting for the first reading'
-      : losing
-        ? `${lastSuccessfulFetch ? `Last reading ${lastSuccessfulFetch.toLocaleTimeString(undefined, { hour12: false })}` : 'No reading yet'} · ${paused ? 'monitoring paused' : `retrying every ${formatDurationSeconds(retryIntervalSeconds)}`}`
-        : refreshError
-          ? 'Could not refresh readings'
-          : null;
+  // The channel and the reading can fail independently. Show the actionable
+  // reason inline, and never offer a new grant to repair a failed read.
+  const reading = () => {
+    if (unreachable) return {
+      label: access.kind === 'revoked' ? 'Revoked' : 'Unavailable',
+      detail: `No readings · ${presence.age ? `last seen ${presence.age} ago` : 'never seen'}`,
+    };
+    if (access.kind === 'grant') return { label: access.label, detail: 'Grant Vega read access to this machine.' };
+    if (access.kind === 'unverified') return { label: access.label, detail: 'Retry to verify this machine before reading.' };
+    if (refreshError || isStale) return {
+      label: paused ? 'Paused' : lastSuccessfulFetch ? 'Updates delayed' : 'Readings unavailable',
+      detail: [lastReading, retryHint].filter(Boolean).join(' · '),
+    };
+    if (paused) return { label: 'Paused' };
+    if (firstSamplePending) return { label: 'Remote', detail: 'Waiting for the first reading' };
+    return { label: 'Remote' };
+  };
+  const { label, detail } = reading();
 
   return (
     <div className="machine-strip" data-tone={tone} data-testid="machine-identity-strip" role="status" aria-live="polite">
@@ -92,9 +103,10 @@ export const MachineIdentityStrip = ({
         <div className="machine-strip__content">
           <div className="machine-strip__identity">
             <span><b>{machine.name}</b> · {presence.platform}</span>
-            <StatusBadge tone={badgeTone}>{stateLabel}</StatusBadge>
+            <StatusBadge tone={badgeTone}>{label}</StatusBadge>
           </div>
-          {freshness && <p className="machine-strip__freshness">{freshness}</p>}
+          {detail && <p className="machine-strip__freshness">{detail}</p>}
+          {canRead && refreshError && <p className="machine-strip__error">{refreshError}</p>}
           {unreachable && readiness.length > 0 && (
             <details className="machine-strip__details">
               <summary>Connection checks · {readiness.filter(fact => fact.passed).length}/{readiness.length} ready</summary>
@@ -110,20 +122,14 @@ export const MachineIdentityStrip = ({
               </ul>
             </details>
           )}
-          {refreshError && (
-            <details className="machine-strip__details">
-              <summary>Refresh details</summary>
-              <p>{refreshError}</p>
-            </details>
-          )}
           {grantError && <p role="alert" className="machine-strip__error">{grantError}</p>}
         </div>
 
         <div className="machine-strip__actions">
-          {presence.grantLabel && tone !== 'unreachable' ? (
+          {presence.grantLabel && !unreachable ? (
             <StatusBadge title={presence.grantDetail}>{presence.grantLabel}</StatusBadge>
           ) : null}
-          {unverified && onGrantAccess ? (
+          {access.kind === 'grant' && onGrantAccess ? (
             <ActionButton type="button" variant="primary" disabled={granting} pending={granting} pendingLabel="Granting…" onClick={() => { void grant(); }}>
               <ShieldCheck size={13} aria-hidden="true" />
               Grant read access

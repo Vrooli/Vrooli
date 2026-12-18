@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatCompactAge } from '../../shared/utils/formatters';
-import { distinguishMachines, describeMachine, grantLevelFor, machinePresenceTone, sortMachinesForPicker } from './presence';
+import { distinguishMachines, describeMachine, grantLevelFor, readingBinding, machinePresenceTone, sortMachinesForPicker } from './presence';
 import type { Machine } from '../../types';
 
 const machine = (overrides: Partial<Machine>): Machine => ({
@@ -125,6 +125,16 @@ describe('describeMachine', () => {
     expect(presence.age).toBeUndefined();
     expect(presence.meta).toBe('darwin · amd64');
   });
+});
+
+it('attaches a binding only to a current grant on a reachable enrollment', () => {
+  const linked = machine({ comparison_binding: 'node-1/8/1', read_access: true, grant_level: 'read' });
+  expect(readingBinding(linked)).toBe('node-1/8/1');
+  expect(readingBinding({ ...linked, read_access: false })).toBeUndefined();
+  expect(readingBinding({ ...linked, grant_level: 'none' })).toBeUndefined();
+  expect(readingBinding({ ...linked, status: 'NODE_STATUS_REVOKED' })).toBeUndefined();
+  expect(readingBinding({ ...linked, heartbeat_fresh: false })).toBeUndefined();
+  expect(readingBinding({ ...linked, dispatchable: false })).toBeUndefined();
 });
 
 describe('machinePresenceTone', () => {

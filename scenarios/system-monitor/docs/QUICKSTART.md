@@ -22,9 +22,20 @@ On this machine, open **Ask a coding agent** in Overview.
   these checks, choose **Skill** and save the download under
   `vega-machine-check/SKILL.md` in your agent’s skills directory. Ask
   “Use vega-machine-check before my next build.”
-- **For a specific job**, enter its requirements in **Plan**, choose
-  **Check fit**, then **Ask an agent to recheck**. This previews capacity
-  without starting a job, reserving resources or placing an order.
+- **For one or more jobs**, open **Plan**. Choose **Plan a job** or an example
+  to open a compact composer: enter the command, adjust resources/start/repeat
+  while the live preview shows the capacity timeline with the job's load
+  stacked on the forecast. **Add to plan** puts it on the schedule; **Add
+  another job** builds a multi-job plan. Drag a job block along its row's time
+  track (or use the arrow keys) to reschedule it in 15-minute steps; **Undo**
+  and **Confirm** appear outside the form. Click a row to edit all settings.
+  **Copy agent prompt** (or **Preview prompt**) hands the ready jobs to your
+  agent to queue with `vrooli capacity defer`. Nothing starts, is reserved or
+  is ordered by the preview. One unified **Plan** view puts the current
+  Memory / CPU / GPU memory tiles first, then the live capacity timeline with
+  real queued work and planned runs, plain-language insights about reserved
+  space, extra GPU use and good times for heavy work, then the weekly rhythm,
+  forecast and a details card for reservations, policy and run history.
 
 Snapshot prompts omit names, paths and logs. Measurements and timestamps
 can still reveal work patterns. Review them before sharing with an external

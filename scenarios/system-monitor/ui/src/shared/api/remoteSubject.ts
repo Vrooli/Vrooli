@@ -64,9 +64,10 @@ export function remoteSubjectQuery(path: string): string {
     return params.get('node') ? `?${params.toString()}` : '';
   }
   if (!activeSubject) return '';
-  const params = new URLSearchParams({ node: activeSubject.node });
-  if (activeSubject.binding) params.set('binding', activeSubject.binding);
-  return `?${params.toString()}`;
+  // A deep link arrives before discovery can verify the enrollment. Never
+  // send a browser-selected read to an unbound node or fall back to local.
+  if (!activeSubject.binding) throw new Error('Verify machine access before reading.');
+  return '?' + new URLSearchParams({ node: activeSubject.node, binding: activeSubject.binding }).toString();
 }
 
 /** Append the selected machine to a REST path that supports remote relays. */

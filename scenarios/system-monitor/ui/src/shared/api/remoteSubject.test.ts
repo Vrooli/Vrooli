@@ -20,6 +20,13 @@ describe('remote subject API routing', () => {
     expect(remoteSubjectQuery('/investigations/scripts')).toBe('?node=node-1&binding=node-1%2F0%2F1');
   });
 
+  it('waits for a verified selection before sending any implicit remote reads', () => {
+    setRemoteSubject({ node: 'node-1' });
+    expect(() => remoteSubjectQuery('/alerts')).toThrow('Verify machine access');
+    expect(() => applyRemoteSubject('/logs')).toThrow('Verify machine access');
+    expect(applyRemoteSubject('/machines')).toBe('/machines');
+  });
+
   it('preserves explicit node and binding parameters for Connect procedures', () => {
     setRemoteSubject({ node: 'node-2' });
     expect(remoteSubjectQuery('/investigations?limit=10&node=node-1&binding=node-1%2F0%2F1'))

@@ -24,6 +24,7 @@ export type GrantLevel = 'local' | 'none' | 'read' | 'operate' | 'full';
 
 export interface MachinePresence {
   tone: PresenceTone;
+  access: ReturnType<typeof readingAccess>;
   isLocal: boolean;
   /** "linux · x86_64" or "darwin · amd64 · 8s ago". */
   meta: string;
@@ -43,9 +44,20 @@ export interface MachinePresence {
   grantDetail?: string;
 }
 
+// A fresh heartbeat allows dispatch. Reading also requires the grant and
+// the enrollment binding returned together in that discovery response.
+function readingAccess(machine: Machine) {
+  if (!machine.id) return { kind: 'local', label: 'Online' } as const;
+  if (machine.status.includes('REVOKED')) return { kind: 'revoked', label: 'Revoked' } as const;
+  if (!machine.dispatchable || !machine.heartbeat_fresh) return { kind: 'offline', label: 'Offline' } as const;
+  if (machine.read_access === false || machine.grant_level === 'none') return { kind: 'grant', label: 'Access needed' } as const;
+  if (!machine.comparison_binding) return { kind: 'unverified', label: 'Access unverified' } as const;
+  return { kind: 'ready', label: 'Online', binding: machine.comparison_binding } as const;
+}
+
 export function readingBinding(machine?: Machine) {
-  return machine?.dispatchable && machine.heartbeat_fresh && machine.grant_level !== 'none'
-    ? machine.comparison_binding : undefined;
+  const access = machine && readingAccess(machine);
+  return access?.kind === 'ready' ? access.binding : undefined;
 }
 
 // Machine discovery applies both the scenario and transport grants.
@@ -75,6 +87,7 @@ export const describeMachine = (machine: Machine): MachinePresence => {
 
   const grant = grantLevelFor(machine);
   const base = {
+    access: readingAccess(machine),
     isLocal,
     platform,
     age,

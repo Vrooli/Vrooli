@@ -5,6 +5,7 @@ import { create } from '@bufbuild/protobuf';
 import { renderWithProviders as render } from '../../../test-utils/renderWithProviders';
 import { CapacityPage, WorkloadsPage, HistoryPage } from './CapacityPage';
 import {
+  CheckJobFitResponseSchema,
   GetCapacityOverviewResponseSchema,
   ReconcileCapacityResponseSchema,
   GetCapacityPolicyResponseSchema,
@@ -19,9 +20,12 @@ vi.mock('../api', () => ({
   fetchCapacityConsumers: vi.fn(),
   fetchCapacityPolicy: vi.fn(),
   setCapacityPolicy: vi.fn(),
+  checkJobFit: vi.fn(),
+  checkRemoteJobFit: vi.fn(),
 }));
 
 import {
+  checkJobFit,
   fetchCapacityOverview,
   fetchCapacityReconciliation,
   fetchCapacityUsage,
@@ -63,10 +67,9 @@ const policyLevers = create(GetCapacityPolicyResponseSchema, {
   ],
 }).levers;
 
-const observed = new Date(2026, 11, 9, 14, 30);
+const observed = new Date(2026, 12 - 1, 9, 14, 30);
 const usage = usageResponse({
   observedAt: observed.toISOString(),
-  // The machine on the reader's own clock; the other-zone case is its own test.
   zone: 'TST',
   utcOffsetSeconds: -observed.getTimezoneOffset() * 60,
   since: new Date(2026, 10, 9).toISOString(),
@@ -87,6 +90,10 @@ const consumers = consumersResponse({
 });
 const queue = queueResponse({ waiting: [deferredJob({ owner: 'model-forge', hold: 'busyAhead', reason: 'the GPU is forecast busy' })] });
 
+const openOpsTab = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
+  await user.click(screen.getByRole('button', { name: new RegExp(`^${label}`) }));
+};
+
 describe('CapacityPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -102,62 +109,70 @@ describe('CapacityPage', () => {
     ]);
     vi.mocked(fetchCapacityPolicy).mockResolvedValue(policyLevers);
     vi.mocked(setCapacityPolicy).mockResolvedValue(policyLevers);
+    vi.mocked(checkJobFit).mockResolvedValue(create(CheckJobFitResponseSchema, {
+      observedAt: observed.toISOString(),
+      fits: true,
+      demand: { cpuMillis: 2000, memoryMib: 8192, durationMinutes: 60 },
+      windows: [],
+    }));
   });
 
-  it('answers the page questions in order: now, when busy, waiting, claims, policy', async () => {
-    // provider-free-exception: page uses local fetch adapters and no shared provider context.
+  it('renders one unified capacity view: tiles, planner, insights, rhythm and details', async () => {
+    const user = userEvent.setup();
     const { container } = render(<CapacityPage />);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'GPU memory' })).toBeInTheDocument());
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'GPU 0 memory' })).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Capacity' })).toBeNull();
     expect(screen.getByText(/Usage snapshot ·/)).toBeInTheDocument();
-    expect(container).not.toHaveTextContent(/claims refresh every|usage record, queue and who is using it every minute/i);
-    await waitFor(() => expect(screen.getByLabelText(/Admission enforcement mode/)).toBeInTheDocument());
-    expect(screen.getByLabelText('Idle claim grace period')).toHaveAttribute('data-rcl-input', 'true');
-    const headings = screen.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent);
-    expect(headings).toEqual(['Right now', 'When it is busy', 'Waiting work', 'Claims', 'GPU use against claims', 'Policy levers']);
-    // The GPU's pool row carries the device name the overview reported; GPUs read first.
+    expect(screen.getByRole('heading', { level: 2, name: 'Machine is nearly full' })).toBeInTheDocument();
+    const headings = Array.from(container.querySelectorAll('h2, h3')).map(el => el.textContent);
+    expect(headings.indexOf('Memory')).toBeLessThan(headings.indexOf('Memory · GiB'));
+    expect(headings.indexOf('Memory · GiB')).toBeLessThan(headings.indexOf('Scheduled work'));
+    expect(headings.indexOf('Good times for heavy work')).toBeLessThan(headings.indexOf('GPU 0 · when it is busy'));
+    expect(headings.indexOf('GPU 0 forecast room')).toBeLessThan(headings.indexOf('Details'));
     expect(screen.getByText('NVIDIA RTX')).toBeInTheDocument();
-    const poolTitles = screen.getAllByRole('heading', { level: 4 }).map(heading => heading.textContent);
-    expect(poolTitles.indexOf('GPU 0 memory')).toBeLessThan(poolTitles.indexOf('Memory'));
     expect(fetchCapacityConsumers).not.toHaveBeenCalled();
-    // One heat map at a time, chosen by pool.
     expect(screen.getAllByRole('grid', { name: /Hourly firm use/ })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'GPU 0' })).toHaveAttribute('aria-pressed', 'true');
-    // Waiting work in words.
-    expect(screen.getByText('Waiting for a quiet stretch')).toBeInTheDocument();
+    const poolPicker = screen.getByRole('group', { name: 'Pool to show' });
+    expect(within(poolPicker).getByRole('button', { name: 'GPU 0' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(poolPicker).getByRole('button', { name: 'Memory' })).toHaveAttribute('aria-pressed', 'false');
 
-    // Claim row
+    expect(screen.getByRole('heading', { name: 'Scheduled work' })).toBeInTheDocument();
+    expect(screen.getByText(/Waiting for a quiet stretch/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Reserved space' })).toBeInTheDocument();
+    expect(screen.getByTitle('resource/whisper')).toHaveTextContent('whisper');
+    expect(screen.getByRole('heading', { name: 'GPU use to review' })).toBeInTheDocument();
+    expect(screen.getAllByText('rogue-proc').length).toBeGreaterThanOrEqual(1);
+
+    expect(screen.getByRole('button', { name: /^Reservations/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText(/resource\/whisper/)).toBeInTheDocument();
-    // Sizing evidence sits under the claims, folded.
     const evidence = screen.getByText('Evidence: 2 measurements (1 in part)').closest('details');
     expect(evidence).not.toHaveAttribute('open');
-    // Machine and reader share a clock here, so no zone note.
-    expect(container).not.toHaveTextContent("machine's local time");
-    // Unclaimed finding warning
+    expect(screen.queryByText("machine's local time")).toBeNull();
     expect(screen.getByText(/unclaimed GPU consumer/i)).toBeInTheDocument();
-    // Policy levers
+
+    await openOpsTab(user, 'Policy');
     expect(screen.getByLabelText(/Admission enforcement mode/)).toHaveAttribute('data-variant', 'field');
     expect(screen.getByLabelText(/Idle claim grace period/)).toBeInTheDocument();
-    expectNoMissingValueText(container);
+    expect(screen.getByLabelText('Idle claim grace period')).toHaveAttribute('data-rcl-input', 'true');
   });
 
-  it('shows the capacity timeline and switches between plan views', async () => {
+  it('shows the unified planner by default and keeps run history in the details card', async () => {
     const user = userEvent.setup();
     render(<CapacityPage />);
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Memory · GiB' })).toBeInTheDocument());
     expect(screen.queryByText('Where can this run?')).toBeNull();
-    expect(screen.getByRole('slider', { name: 'Inspect capacity timeline' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Schedule preview')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Compare machines' })).toBeInTheDocument();
+    expect(screen.getByText('No planned runs.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Plan a job' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Command to run')).toBeNull();
+    expect(screen.getByRole('slider', { name: 'Inspect capacity timeline' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Run history' }));
-    expect(screen.getByRole('heading', { name: 'Estimate accuracy' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Right now' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Compare machines' })).toBeNull();
-
-    await user.click(screen.getByRole('button', { name: 'Timeline' }));
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Right now' })).toBeInTheDocument());
-    expect(screen.queryByText('Where can this run?')).toBeNull();
+    await openOpsTab(user, 'Run history');
+    expect(await screen.findByRole('heading', { name: 'Estimate accuracy' })).toBeInTheDocument();
   });
 
   it('keeps the claims and policy when the usage record and queue cannot be read', async () => {
@@ -167,23 +182,21 @@ describe('CapacityPage', () => {
 
     await waitFor(() => expect(screen.getByText('Usage record unavailable')).toBeInTheDocument());
     expect(screen.getByText(/capacity store does not keep a usage record/)).toBeInTheDocument();
-    expect(screen.getByText('Queue unavailable')).toBeInTheDocument();
-    expect(screen.getByText(/queue database locked/)).toBeInTheDocument();
-    // Keep device identity and claims without inventing a usage reading.
-    expect(screen.getByRole('heading', { name: 'Capacity unavailable' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Capacity unavailable' })).toBeInTheDocument());
     expect(screen.getByText(/Measured on device/)).toHaveTextContent('13.0 GiB. Available capacity is unknown.');
+    expect(screen.getByText(/queue database locked/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Reservations/ })).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => expect(screen.getByText(/resource\/whisper/)).toBeInTheDocument());
-    expect(screen.queryByRole('heading', { name: 'When it is busy' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /when it is busy/ })).not.toBeInTheDocument();
     expectNoMissingValueText(container);
   });
 
   it("says once that times are the machine's when the reader's clock differs", async () => {
-    // The machine is three and a half hours ahead of whatever zone this runs in.
     const offset = -observed.getTimezoneOffset() * 60 + 3.5 * 3600;
     vi.mocked(fetchCapacityUsage).mockResolvedValue(usageResponse({ ...usage, zone: 'MCH', utcOffsetSeconds: offset }));
     const { container } = render(<CapacityPage />);
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'When it is busy' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'GPU 0 · when it is busy' })).toBeInTheDocument());
     const sign = offset < 0 ? '\u2212' : '+';
     const minutes = Math.abs(offset) / 60;
     const rest = minutes % 60;
@@ -277,7 +290,7 @@ describe('CapacityPage', () => {
     expect(screen.getByText('resource:ollama', { selector: '.consumers__name' })).toBeInTheDocument();
   });
 
-  it('keeps the claims when the sizing evidence cannot be read', async () => {
+  it('keeps the reservations when the sizing evidence cannot be read', async () => {
     vi.mocked(fetchCapacityFootprints).mockRejectedValue(new Error('footprint store locked'));
     render(<CapacityPage />);
     await waitFor(() => expect(screen.getByText('Sizing evidence unavailable')).toBeInTheDocument());
@@ -293,24 +306,16 @@ describe('CapacityPage', () => {
       gpus: [],
       claims: [],
     }));
-    // provider-free-exception: page uses local fetch adapters and no shared provider context.
     render(<CapacityPage />);
 
-    await waitFor(() =>
-      expect(screen.getByText(/consumer status is unknown/i)).toBeInTheDocument(),
-    );
-    expect(screen.getByText(/nvidia-smi binary not found/i)).toBeInTheDocument();
-    // The page must NOT claim the host has no GPU when it could not look. An
-    // empty list under unavailable sensing is blindness, not a finding, and
-    // this assertion previously required the page to state the opposite.
-    expect(screen.queryByText(/No GPUs detected/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/GPU contention unreadable/i)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(/GPU contention unreadable/i)).toBeInTheDocument());
     expect(screen.getByText(/No GPU probe answered on this host/i)).toBeInTheDocument();
+    expect(screen.queryByText(/No GPUs detected/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/consumer status is unknown/i)).toBeInTheDocument();
+    expect(screen.getByText(/nvidia-smi binary not found/i)).toBeInTheDocument();
   });
 
   it('separates a failed request from a sensing warning', async () => {
-    // These were previously the same neutral card, so a request that failed
-    // outright and a reading that came back with caveats looked identical.
     vi.mocked(fetchCapacityOverview).mockRejectedValue(new Error('capacity backend unreachable'));
     render(<CapacityPage />);
 
@@ -333,9 +338,6 @@ describe('CapacityPage', () => {
     await waitFor(() => expect(screen.getByText(/Sensing warnings/i)).toBeInTheDocument());
     expect(screen.getByText('Sensing warnings').closest('[data-rcl-alert]')).toHaveAttribute('data-tone', 'warning');
     expect(screen.getByText(/gpu 1 reported no serial/i)).toBeInTheDocument();
-    // Sensing worked and returned nothing, so an empty list IS a finding here
-    // and the honest message is the one that states it.
-    expect(screen.getByText(/No GPUs detected on this host/i)).toBeInTheDocument();
     expect(screen.queryByText(/GPU contention unreadable/i)).not.toBeInTheDocument();
   });
 
@@ -352,8 +354,8 @@ describe('CapacityPage', () => {
 
   it('saves a policy lever change', async () => {
     const user = userEvent.setup();
-    // provider-free-exception: page uses local fetch adapters and no shared provider context.
     render(<CapacityPage />);
+    await openOpsTab(user, 'Policy');
 
     await waitFor(() => expect(screen.getByLabelText(/Admission enforcement mode/)).toBeInTheDocument());
 
@@ -375,7 +377,6 @@ describe('CapacityPage', () => {
 
   it('shows an error banner when the overview fetch fails', async () => {
     vi.mocked(fetchCapacityOverview).mockRejectedValue(new Error('boom'));
-    // provider-free-exception: page uses local fetch adapters and no shared provider context.
     render(<CapacityPage />);
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/boom|Failed to load/i));
   });

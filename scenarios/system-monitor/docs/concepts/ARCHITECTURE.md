@@ -48,22 +48,25 @@ The fixed-order detail composition is a candidate refinement, not an accepted fe
 
 ## Machine selection and remote presence
 
-The header's machine selector sets the subject of the whole monitoring view.
-The picker, identity strip, and presence note derive reachability, heartbeat age,
-and granted actions from the same machine facts. A silent registered machine
-stays visible; it does not disappear as though it had been deleted.
+The header selects one machine for the whole view. Fleet, the machine drawer
+and the identity strip derive access from discovery. A remote read waits for
+a fresh, dispatchable enrollment with read access and a verified binding.
+The binding pins the node, enrollment generation and owner revision. A deep
+link supplies only the node, so discovery must finish before even the first
+alert request.
 
-For a remote subject, local incident history, alerts, infrastructure, and
-investigations must not appear to describe that subject. Their panels explain
-the local-only boundary. A stale or unreachable reading carries its observed
-reason and last-success information; reconnect messaging uses the actual retry
-loop rather than promising an invented retry interval.
+A heartbeat confirms the channel. The identity strip reports reading failures
+separately, with the last successful fetch and the polling schedule. Offer
+a grant only for missing read access. A target refusal with a valid grant
+calls for checking Vega and the Bridge agent on the selected machine. During
+Desktop Link operation, the agent calls Vega over that machine’s loopback
+interface and sends the signed response over the controller link.
 
 [CODE: ui/src/features/machines/presence.ts]
 [CODE: ui/src/features/machines/components/MachinePicker.tsx]
 [CODE: ui/src/features/machines/components/MachineIdentityStrip.tsx]
-[CODE: ui/src/features/machines/components/MachinePresenceNote.tsx]
-[CODE: ui/src/features/machines/components/LocalOnlyPanels.tsx]
+[CODE: ui/src/shared/api/remoteSubject.ts]
+[CODE: api/internal/handlers/reading_guard.go]
 
 These constraints preserve the accepted machine-linking design. Its dated
 proposal and screenshots are historical evidence, recoverable through the

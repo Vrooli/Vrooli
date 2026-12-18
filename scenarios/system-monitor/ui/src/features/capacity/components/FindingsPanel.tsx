@@ -16,9 +16,9 @@ interface FindingsPanelProps {
 }
 
 const CLASS_LABEL: Record<string, string> = {
-  unclaimed: 'Unclaimed',
-  over_claim: 'Over-claim',
-  claimed: 'Claimed',
+  unclaimed: 'Not reserved',
+  over_claim: 'Over reserved',
+  claimed: 'Reserved',
 };
 
 // Classification, worker membership and measured bytes can change on one claim.

@@ -62,7 +62,7 @@ describe('DeferredQueuePanel', () => {
     expect(term(first, 'Needs')).toBe('512 MiB memory');
     expect(term(first, 'Runs')).toBe('about 10m (as submitted)');
     expect(within(second).getByText('Waiting for room')).toBeInTheDocument();
-    expect(term(second, 'Needs')).toBe('its own claims (the queue only decides when it starts)');
+    expect(term(second, 'Needs')).toBe('sizes itself (the queue only decides when it starts)');
     expect(term(second, 'Runs')).toBe('not estimated; the command sizes itself');
     expectNoMissingValueText(container);
   });

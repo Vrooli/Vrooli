@@ -7,7 +7,7 @@ The scenario owns the following routes. The browser carries the machine in the q
 | / and /metrics/* | Overview | Live readings, device graph, metric details, alert evidence, infrastructure and investigation hashes |
 | /fleet | Fleet | Compare ten-minute CPU and memory snapshots, see owner-verified monthly terms, and open one machine. |
 | /capacity | /plan | Preserve search and fragment on replacement. Consumer and admission fragments go to their new pages. |
-| /plan | Plan | Broker occupancy, forecast, waiting jobs, claims, reconciliation, sizing and explicit policy changes |
+| /plan | Plan | Unified capacity and scheduling view: pool tiles, live timeline, real queued work and planned runs, plain-language reserved-space/GPU/timing insights, weekly rhythm and forecast, then tabs for reservations, queue, policy and run history |
 | /workloads | Workloads | Consumer sample and broker ordering. No claim or policy changes. |
 | /history | History | Recorded hourly summaries and admission decisions. Compare one tab-local RAM forecast by issue time with completed hourly readings. Missing or partial hours do not count. |
 | /incidents | Incidents | Active alerts and event timeline. Investigation requests open the existing workspace for review. |
@@ -25,38 +25,34 @@ For a live check, pick **Slowdown** to investigate a symptom, or **Job fit** to 
 
 For repeat use, choose **Skill** and download or copy the file to `vega-machine-check/SKILL.md` under the agent’s skills directory. Ask the agent to use `vega-machine-check` before the next build.
 
-After a local **Check fit** in **Plan**, choose **Ask an agent to recheck**. The preview uses the broker’s numeric request, including device zero and optional duration. Editing the job clears the old handoff. Neither linked host identifiers nor diagnostic text belong in the prompt. The reusable skill stays independent of the selected job.
+In local **Plan**, add a command to a job and choose **Copy agent prompt** (or **Preview prompt**). The prompt uses only each job’s command, resource request, timing and repeat cadence; it queues jobs with `vrooli capacity defer` after rechecking capacity. Editing a job changes the prompt; unfinished jobs are listed as skipped. Neither linked host identifiers nor diagnostic text belong in the prompt. The reusable skill stays independent of the selected job.
 
 ## Move waiting work
 
-Use **Plan** to read the waiting reason, start time and deadline. Inspect the
+Use **Plan → Capacity** (Waiting work) or **Run history** to read the waiting reason, start time and deadline. Inspect the
 same job with `vrooli capacity queue show <id>`. An operator can move its
 earliest start with `vrooli capacity queue reschedule <id> --after 2h` or
 withdraw it with `vrooli capacity queue cancel <id>`. Refresh Plan to verify.
-Neither operation orders a rental. A job fit preview creates no queue entry.
-See the [host queue guide](../../../../docs/configuration/host/capacity.md).
+Neither operation orders a rental. A Plan preview creates no queue entry until
+the copied prompt is run. See the [host queue guide](../../../../docs/configuration/host/capacity.md).
 
 ## Plan a local batch run
 
-Start with the editable 2-core, 8 GiB example. Choose a memory and duration preset
-or enter exact requirements, including overhead. GPU memory is requested only
-when a device is selected. The memory forecast charts hourly room, leaves
-missing hours unknown and marks requested memory with a dashed line. Check fit
-evaluates every requested resource together. A local opening suggests when to
-recheck. Toggle the timeline to inspect individual starts in your time zone.
+**Schedule** is one clean stage: a live headline and the **Copy agent prompt** / **Preview prompt** actions above the restored multi-series capacity timeline (Reserved, cannot yield, accounted for, forecast and hatched unknown hours) over recent recorded hours plus the next 24 forecast hours. Every scheduled job adds a striped load block on top of the forecast, stacked when jobs overlap, so the graph shows how the schedule affects capacity; scrubbing the timeline reports the scheduled total. Below it, one row per job shows its resources, cadence, status and a draggable time track aligned to the graph. Hatched hours stay unknown. There is no permanent form: the empty stage offers **Plan a job** and three examples, and **Add another job** appears under the rows.
 
-A linked machine can lead the recommendation only after an explicit check
-returns a fit with the current binding, within a minute of the local reading.
-The local prompt is hidden while the recommendation points to another host.
-No reservation, purchase or transfer follows from a preview.
+Dragging a job block (or using arrow keys on its track) moves its start in 15-minute steps; a bar outside the form offers **Undo** and **Confirm**. Click a row to edit all settings. **Plan a job** / **Edit job** opens a compact composer with the form beside a live preview that accounts for the other jobs in the plan: command first, one resource row (CPU, RAM, minutes with quick duration chips), optional **+ Add GPU**, two selects for start rule (next opening or start after on the machine clock) and repeat cadence (once, daily, weekdays, weekly with next runs), and folded **More options** (optional name, owner, series, tier, finish-before, working directory, environment, free-capacity-only). The preview folds the memory forecast and saved comparison; browser-local drafts persist only in this browser.
 
-Plan and the agent handoff use the same read-only operation. For example, preview two CPU cores, eight GiB of memory and two hours of work with
+Jobs with the next opening are staged around pinned jobs; pinned jobs that do not fit together show a named overlap. There is no separate Schedule/Capacity switch: **Plan** is one unified view ordered for scanning. A compact status line and actions lead into adaptive Memory / CPU / GPU memory tiles for the machine's real shape (several GPUs or CPU pools become per-pool rows, an unreadable sensor stays unknown, and machines without GPUs omit GPU sections; tapping a tile opens the full breakdown and week history). The live multi-series timeline comes next, with actual queued/running work from the broker and planned runs beneath it (no hero paragraphs); plain-language insight cards then explain reserved space (apps and jobs that asked Vega to keep room free), GPU use to review (unreserved or over-reserved work), and good times for heavy work (tightest resource, headroom, quietest weekly window, best and tightest forecast hours). The weekly rhythm and next 24-hour forecast room follow with one pool picker, and a Details card switches between Reservations (claims table, sizing evidence and GPU reconciliation), Queue, Policy and Run history. Labels use plain language first; "claims" remains only inside deeper diagnostics. No reservation, purchase or transfer follows from a preview.
+
+A linked machine can be compared explicitly; the remote result is discarded if the binding changes. The local agent prompt is disabled on remote subjects so work is not sent to the wrong machine. **Copy agent prompt** copies the job commands and `vrooli capacity defer` submissions (with recurring submitters for repeats); **Preview prompt** shows the exact text before copying. The prompt contains job settings, not host readings or device names.
+
+Plan and its live checks use the broker’s read-only operation. For example, preview two CPU cores, eight GiB of memory and two hours of work with
 
 ```sh
 system-monitor capacity check --cpu-millis 2000 --memory-mib 8192 --duration-minutes 120 --json
 ```
 
-Add both `--gpu-index 0` and `--gpu-memory-mib 4096` for four GiB on device zero. Omit duration for a live check alone.
+Add both `--gpu-index 0` and `--gpu-memory-mib 4096` for four GiB on device zero. Omit duration for a live check alone. The generated handoff queues work with `vrooli capacity defer`, using `--after` only for a future requested start and a recurring submitter for repeat jobs.
 
 - `fits` reports whether every requested pool received an unqualified grant at the observation time. Read the decisions and warnings even on denial.
 - `windows` contains hourly starts after the current recording hour. Each run must finish within the next 24 complete recording hours. A 120-minute job has 23 candidates. An exact end boundary excludes the following hour.

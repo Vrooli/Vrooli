@@ -66,12 +66,11 @@ describe('remote machine context', () => {
   it('distinguishes a failed refresh while the machine heartbeat remains live', () => {
     renderWithProviders(<MachineIdentityStrip {...props} refreshError="request timed out" />);
     const strip = screen.getByTestId('machine-identity-strip');
-    expect(strip).toHaveTextContent('Could not refresh readings');
-    expect(screen.getByText('Remote').closest('[data-rcl-status-badge]')).toHaveAttribute('data-tone', 'warning');
+    expect(screen.getByText('Readings unavailable').closest('[data-rcl-status-badge]')).toHaveAttribute('data-tone', 'warning');
+    expect(strip).toHaveTextContent('No reading yet');
     expect(screen.getAllByRole('button', { name: 'Retry now' })).toHaveLength(1);
-    expect(screen.queryByText('request timed out')).not.toBeVisible();
-    fireEvent.click(screen.getByText('Refresh details'));
     expect(screen.getByText('request timed out')).toBeVisible();
+    expect(screen.queryByText('Grant read access')).toBeNull();
   });
 
   it('lets unreachable outrank stale and keeps readiness evidence on demand', () => {
@@ -86,8 +85,7 @@ describe('remote machine context', () => {
     fireEvent.click(screen.getByText(/Connection checks/));
     expect(screen.getByText('heartbeat fresh')).toBeVisible();
     expect(screen.getByText(/not responding/)).toBeVisible();
-    fireEvent.click(screen.getByText('Refresh details'));
-    expect(screen.getByText('relay timeout')).toBeVisible();
+    expect(screen.queryByText('relay timeout')).toBeNull();
   });
 
   it('does not invent a heartbeat time or readiness checks when none were returned', () => {
@@ -106,13 +104,34 @@ describe('remote machine context', () => {
     expect(screen.getByRole('button', { name: 'Retry now' })).toBeInTheDocument();
   });
 
+  it('verifies a missing binding without asking to regrant existing access', () => {
+    renderWithProviders(<MachineIdentityStrip {...props}
+      machine={{ ...machine, read_access: true, comparison_binding: undefined }} onGrantAccess={vi.fn()} />);
+    expect(screen.getByText('Access unverified')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Retry now' })).toBeEnabled();
+    expect(screen.queryByText('Grant read access')).toBeNull();
+  });
+
+  it('keeps the last reading visible on failure and clears the warning on recovery', () => {
+    const { rerender } = renderWithProviders(<MachineIdentityStrip {...props} onGrantAccess={vi.fn()}
+      refreshError="The machine refused the read." lastSuccessfulFetch={new Date()} />);
+    expect(screen.getByText('Updates delayed')).toBeVisible();
+    expect(screen.getByText(/Last reading/)).toBeVisible();
+    expect(screen.getByText('The machine refused the read.')).toBeVisible();
+    expect(screen.queryByText('Grant read access')).toBeNull();
+    rerender(<MachineIdentityStrip {...props} lastSuccessfulFetch={new Date()} />);
+    expect(screen.getByText('Remote')).toBeVisible();
+    expect(screen.queryByText('The machine refused the read.')).toBeNull();
+    expect(screen.queryByText('Retry now')).toBeNull();
+  });
+
   it('offers a monitor grant for an online machine missing read access', async () => {
     const onGrantAccess = vi.fn().mockResolvedValue(undefined);
     renderWithProviders(<MachineIdentityStrip {...props}
       machine={{ ...machine, grant_level: 'none', comparison_binding: undefined, scopes: ['vrooli-bridge:write'] }}
       onGrantAccess={onGrantAccess} />);
     const strip = screen.getByTestId('machine-identity-strip');
-    expect(strip).toHaveTextContent('Access unverified');
+    expect(strip).toHaveTextContent('Access needed');
     expect(strip).toHaveTextContent('Grant Vega read access');
     fireEvent.click(screen.getByRole('button', { name: 'Grant read access' }));
     await act(async () => { await onGrantAccess.mock.results[0]?.value; });

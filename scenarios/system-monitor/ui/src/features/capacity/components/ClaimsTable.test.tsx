@@ -16,7 +16,7 @@ const row = (name: RegExp) => {
 describe('ClaimsTable', () => {
   it('says when there are no claims', () => {
     render(<ClaimsTable claims={[]} />);
-    expect(screen.getByText('No active capacity claims.')).toBeInTheDocument();
+    expect(screen.getByText('No space is reserved yet.')).toBeInTheDocument();
   });
 
   it('shows how each amount was sized and flags an under-declared model', () => {
@@ -28,8 +28,8 @@ describe('ClaimsTable', () => {
       claim({ claimId: 'd', ownerKind: 'scenario', ownerId: 'image-tools', resourceKind: 'ram', gpuIndex: undefined, amountBytes: 2n * GiB, observedPeakBytes: 3n * GiB }),
     ]} />);
 
-    expect(screen.getByRole('table', { name: 'Active capacity claims' })).toBeInTheDocument();
-    expect(screen.getByText(/claims look too small/)).toHaveTextContent('2 of 5 claims look too small for what their owners use.');
+    expect(screen.getByRole('table', { name: 'Active reservations' })).toBeInTheDocument();
+    expect(screen.getByText(/reservations look too small/)).toHaveTextContent('2 of 5 reservations look too small for what their owners use.');
 
     const ollama = row(/resource\/ollama/);
     expect(within(ollama).getByText(/Under-declared:/).closest('[data-rcl-status-badge]')).toHaveAttribute('data-tone', 'warning');
@@ -38,7 +38,7 @@ describe('ClaimsTable', () => {
     expect(ollama).toHaveTextContent('Under-declared: evidence sizes it at 9.00 GiB, its owner declared 6.00 GiB');
     expect(ollama).toHaveTextContent('protected while active');
     expect(ollama).toHaveTextContent('gives way when idle');
-    expect(ollama).toHaveTextContent('idle, inside its grace period');
+    expect(ollama).toHaveTextContent('idle, still protected');
     expect(ollama).toHaveTextContent('peak seen 8.00 GiB');
     expect(within(ollama).getByText('GPU 0')).toBeInTheDocument();
 
@@ -59,29 +59,32 @@ describe('ClaimsTable', () => {
     const tools = row(/scenario\/image-tools/);
     expect(within(tools).getByText('Not sized')).toBeInTheDocument();
     expect(tools).toHaveTextContent('Not sized by the broker; the owner sets the amount.');
-    expect(tools).toHaveTextContent('Used more than it claims: peak seen 3.00 GiB against 2.00 GiB claimed');
+    expect(tools).toHaveTextContent('Used more than reserved: peak seen 3.00 GiB against 2.00 GiB reserved');
     expect(within(tools).getByText('Memory')).toBeInTheDocument();
     expectNoMissingValueText(container);
   });
 
   it('uses the released responsive owner to label each phone card field', async () => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method
     const original = HTMLElement.prototype.getBoundingClientRect;
     const width = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const rect = original.call(this);
-      return this.hasAttribute('data-rcl-data-table') ? { ...rect, width: 360, right: 360 } : rect;
+      return this.hasAttribute('data-rcl-data-table')
+        ? new DOMRect(rect.x, rect.y, 360, rect.height)
+        : rect;
     });
     const { container } = render(<ClaimsTable claims={[claim({ amountBytes: 0n, status: '', activityState: '', priorityTier: '' })]} />);
     try {
       const list = container.querySelector('[data-rcl-data-table-card-list]');
-      expect(list).toHaveAttribute('aria-label', 'Active capacity claims cards');
+      expect(list).toHaveAttribute('aria-label', 'Active reservations cards');
       const card = list?.querySelector('li');
       expect(card).not.toBeNull();
       expect(within(card as HTMLElement).getByText('resource/ollama')).toBeInTheDocument();
       expect(within(card as HTMLElement).getByText('Pool').tagName).toBe('DT');
       expect(within(card as HTMLElement).getByText('State').tagName).toBe('DT');
-      expect(within(card as HTMLElement).getByText('Claimed').tagName).toBe('DT');
+      expect(within(card as HTMLElement).getByText('Reserved').tagName).toBe('DT');
       expect(within(card as HTMLElement).getByText('How it was sized').tagName).toBe('DT');
-      expect(screen.getByText(/1 active claim;/)).toBeInTheDocument();
+      expect(screen.getByText(/1 active reservation;/)).toBeInTheDocument();
       expect(within(card as HTMLElement).getByText('unknown')).toBeInTheDocument();
       expect(within(card as HTMLElement).getByText('no activity reported')).toBeInTheDocument();
       expect((await axe.run(container)).violations).toEqual([]);

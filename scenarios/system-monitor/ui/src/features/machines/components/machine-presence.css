@@ -55,6 +55,8 @@
 
 .machine-strip__error {
   margin: 0;
+  max-width: 76ch;
+  overflow-wrap: anywhere;
   color: var(--color-danger-foreground);
   font-size: var(--text-xs);
 }

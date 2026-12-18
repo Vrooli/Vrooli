@@ -46,7 +46,7 @@ See [the first-run guide](docs/QUICKSTART.md) for setup and privacy details.
 | Question | Open |
 |---|---|
 | Where is the pressure? | **Overview** (`/`) shows CPU, memory and GPU readings over time. |
-| Can I run this job? | **Plan** (`/plan`) previews resource fit and lets you copy the exact check for your agent. |
+| When can my jobs run? | **Plan** (`/plan`) builds a live schedule preview for one or more jobs, handles repeats, and copies a prompt that queues them with your agent. |
 | What is using resources now? | **Workloads** (`/workloads`) identifies current consumers. |
 | When was it busy? | **History** (`/history`) shows recorded usage and admission decisions. |
 | What triggered an alert? | **Incidents** (`/incidents`) shows alerts and their timeline. |

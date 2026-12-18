@@ -1,0 +1,537 @@
+.schedule-planner {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+  container: schedule / inline-size;
+}
+.schedule-eyebrow {
+  display: block;
+  color: var(--color-primary);
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+/* ── One stage card: answer, handoff, forecast room and job rows ─────────── */
+.schedule-stage {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 2.4cqi, 1.5rem);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 20%, var(--color-border));
+  border-radius: 1.35rem;
+  background:
+    radial-gradient(75% 140% at 0% 0%, color-mix(in srgb, var(--color-primary) 10%, transparent), transparent 62%),
+    radial-gradient(55% 120% at 100% 18%, color-mix(in srgb, var(--color-gpu) 7%, transparent), transparent 65%),
+    var(--color-surface);
+}
+.schedule-stage__head { display: grid; gap: .9rem; align-items: center; }
+@container schedule (min-width: 48rem) {
+  .schedule-stage__head { grid-template-columns: minmax(0, 1.5fr) minmax(16rem, 1fr); }
+  .schedule-stage__head--empty { grid-template-columns: minmax(0, 1fr); }
+}
+.schedule-stage__copy { display: grid; gap: .28rem; min-inline-size: 0; }
+.schedule-stage__copy h2 {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: clamp(1.5rem, 3.2cqi, 2.15rem);
+  font-weight: 650;
+  letter-spacing: -.04em;
+  line-height: 1.1;
+}
+.schedule-stage__copy p { margin: 0; max-inline-size: 54ch; color: var(--color-text-secondary); font-size: .88rem; line-height: 1.5; }
+.schedule-stage__actions { display: grid; gap: .5rem; justify-items: start; min-inline-size: 0; }
+.schedule-stage__buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+.schedule-stage__hint { margin: 0; max-inline-size: 34ch; color: var(--color-text-muted); font-size: .77rem; line-height: 1.45; }
+.schedule-stage__hint--good { color: var(--color-primary); font-weight: 600; }
+.schedule-stage__foot { margin: 0; color: var(--color-text-muted); font-size: .73rem; line-height: 1.45; }
+@container schedule (max-width: 42rem) {
+  .schedule-stage__actions { justify-items: stretch; }
+  .schedule-stage__buttons > * { flex: 1 1 10rem; }
+}
+
+/* ── Capacity timeline + editable job rows ──────────────────────────────── */
+.schedule-board {
+  --chart-inset: calc(3.5rem + .55rem);
+  display: grid;
+  gap: .75rem;
+  min-inline-size: 0;
+}
+.schedule-board__rows { list-style: none; margin: 0; padding: 0; display: grid; gap: .2rem; min-inline-size: 0; }
+.schedule-board__work {
+  display: grid;
+  gap: .75rem;
+  min-inline-size: 0;
+}
+@container schedule (min-width: 54rem) {
+  .schedule-board__work {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    align-items: start;
+  }
+}
+.schedule-board__scheduled,
+.schedule-board__planned {
+  display: grid;
+  gap: .5rem;
+  align-content: start;
+  min-inline-size: 0;
+  padding: .65rem;
+  border: 1px solid var(--color-border);
+  border-radius: .9rem;
+  background: color-mix(in srgb, var(--color-surface-muted) 45%, transparent);
+}
+.schedule-board__planned-head {
+  display: flex;
+  align-items: center;
+  gap: .35rem .55rem;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+.schedule-board__planned-head h3 {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: .82rem;
+  font-weight: 650;
+  letter-spacing: -.015em;
+}
+.schedule-board__summary {
+  padding: .14rem .44rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: .64rem;
+  font-weight: 600;
+}
+.schedule-board__planned-head .schedule-board__add {
+  margin-inline-start: auto;
+  min-block-size: 2.1rem;
+  padding: .25rem .55rem;
+  font-size: .7rem;
+}
+.capacity-planner { gap: .8rem; }
+.capacity-planner__stage { gap: .85rem; }
+.capacity-planner__handoff {
+  display: flex;
+  align-items: center;
+  gap: .4rem .5rem;
+  flex-wrap: wrap;
+  padding-block-start: .65rem;
+  border-block-start: 1px solid var(--color-border);
+}
+.capacity-planner__hint { color: var(--color-text-muted); font-size: .7rem; line-height: 1.35; }
+.capacity-planner__hint--good { color: var(--color-primary); font-weight: 600; }
+.schedule-board__row {
+  display: grid;
+  gap: .35rem;
+  padding: .5rem 0 .6rem;
+  border: 1px solid transparent;
+  border-radius: .95rem;
+  min-inline-size: 0;
+}
+.schedule-board__row--active { background: var(--color-accent-subtle); border-color: color-mix(in srgb, var(--color-primary) 38%, var(--color-border)); }
+.schedule-board__row[data-job-color="0"] { --job-ink: var(--color-primary); }
+.schedule-board__row[data-job-color="1"] { --job-ink: var(--color-gpu); }
+.schedule-board__row[data-job-color="2"] { --job-ink: var(--focus-blue); }
+.schedule-board__row[data-job-color="3"] { --job-ink: var(--color-warning); }
+.schedule-board__row-info { min-inline-size: 0; }
+.schedule-board__edit {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: .6rem;
+  align-items: center;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: .15rem .45rem;
+  border: 0;
+  border-radius: .6rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.schedule-board__edit--static { cursor: default; }
+.schedule-board__edit:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+button.schedule-board__edit:hover .schedule-board__text strong { color: var(--color-primary); }
+.schedule-board__swatch {
+  inline-size: .55rem;
+  block-size: 1.7rem;
+  border-radius: .4rem;
+  background: var(--job-ink, var(--color-primary));
+  box-shadow: 0 0 .65rem color-mix(in srgb, var(--job-ink, var(--color-primary)) 55%, transparent);
+}
+.schedule-board__text { display: grid; gap: .06rem; min-inline-size: 0; }
+.schedule-board__text strong { color: var(--color-text-heading); font-size: .9rem; font-weight: 650; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.schedule-board__meta { color: var(--color-text-secondary); font-size: .73rem; line-height: 1.35; overflow-wrap: anywhere; }
+.schedule-board__status { color: var(--color-text-muted); font-size: .75rem; line-height: 1.35; font-weight: 550; overflow-wrap: anywhere; }
+.schedule-board__status[data-tone="good"] { color: var(--color-success-foreground); }
+.schedule-board__status[data-tone="warn"] { color: var(--color-warning-foreground); }
+.schedule-board__chevron { color: var(--color-text-muted); flex: 0 0 auto; }
+.schedule-board__track-shell { padding-inline-start: var(--chart-inset); min-inline-size: 0; }
+.schedule-board__track {
+  position: relative;
+  block-size: 2.15rem;
+  border-radius: .68rem;
+  overflow: hidden;
+  min-inline-size: 0;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(100% / 24 - 1px), var(--chart-grid) calc(100% / 24 - 1px) calc(100% / 24)),
+    var(--color-surface-muted);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+.schedule-board__track:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 48%, var(--color-border)); }
+.schedule-board__track:active, .schedule-board__row--dragging .schedule-board__track { cursor: grabbing; }
+.schedule-board__row--dragging .schedule-board__track { box-shadow: inset 0 0 0 1.5px var(--color-primary); }
+.schedule-board__track:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.schedule-board__track--static { cursor: default; }
+.schedule-board__track--static:hover { box-shadow: inset 0 0 0 1px var(--color-border); }
+.schedule-board__block {
+  position: absolute;
+  inset-block: .25rem;
+  min-inline-size: .7rem;
+  border: 1px solid color-mix(in srgb, var(--job-ink, var(--color-primary)) 78%, transparent);
+  border-radius: .44rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--job-ink, var(--color-primary)) 38%, var(--color-surface)), color-mix(in srgb, var(--job-ink, var(--color-primary)) 20%, var(--color-surface)));
+  pointer-events: none;
+}
+.schedule-board__block[data-status="tight"] { border-color: var(--color-warning); border-style: dashed; }
+.schedule-board__block[data-status="conflict"] { border-color: var(--color-danger); border-style: dashed; }
+.schedule-board__block[data-status="unknown"] { border-style: dashed; opacity: .78; }
+.schedule-board__track-note { position: absolute; inset: 0; display: grid; place-items: center; color: var(--color-text-muted); font-size: .71rem; font-style: italic; pointer-events: none; }
+.schedule-board__add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  inline-size: 100%;
+  min-block-size: 2.6rem;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: .9rem;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.schedule-board__add:hover { border-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-border)); background: var(--color-accent-subtle); color: var(--color-primary); }
+.schedule-board__add:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.schedule-board__empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .55rem;
+  flex-wrap: wrap;
+  padding: .5rem .55rem;
+  border: 1px dashed var(--color-border);
+  border-radius: .75rem;
+  text-align: start;
+}
+.schedule-board__empty > span { color: var(--color-text-muted); font-size: .74rem; }
+.schedule-board__empty-actions { display: grid; gap: .65rem; justify-items: center; }
+.schedule-board__templates { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; }
+.schedule-board__templates button {
+  display: grid;
+  gap: .1rem;
+  justify-items: start;
+  padding: .55rem .7rem;
+  border: 1px solid var(--color-border);
+  border-radius: .8rem;
+  background: var(--color-surface-muted);
+  color: var(--color-text-heading);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.schedule-board__templates button:hover { border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-border)); background: var(--color-surface-hover); }
+.schedule-board__templates button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.schedule-board__templates strong { font-size: .78rem; font-weight: 650; }
+.schedule-board__templates small { color: var(--color-text-secondary); font-size: .67rem; line-height: 1.3; }
+
+.schedule-board--compact { gap: .5rem; }
+.schedule-board--compact .schedule-board__row { padding: .35rem .3rem; gap: .15rem; }
+.schedule-board--compact .schedule-board__edit { cursor: default; }
+.schedule-board--compact .schedule-board__row--active { background: var(--color-surface); border-color: var(--color-border); }
+@media (max-width: 48rem) {
+  .schedule-board { --chart-inset: calc(3rem + .55rem); }
+  .schedule-board__templates { flex-wrap: wrap; }
+}
+@media (max-width: 26rem) {
+  .schedule-board__templates { flex-direction: column; inline-size: 100%; }
+  .schedule-board__templates button { inline-size: 100%; }
+}
+.schedule-move-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1.1rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 900;
+  inline-size: min(calc(100vw - 2rem), 42rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+  padding: .7rem .95rem;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 45%, var(--color-border));
+  border-radius: .95rem;
+  background: var(--color-surface-raised);
+  color: var(--color-text-heading);
+  font-size: .84rem;
+  line-height: 1.45;
+  box-shadow: var(--elev-overlay);
+}
+@media (max-width: 48rem) {
+  .schedule-move-bar { bottom: calc(4.9rem + env(safe-area-inset-bottom)); }
+}
+.schedule-move-bar strong { font-weight: 650; }
+.schedule-move-bar__actions { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
+
+/* ── Job composer dialog ─────────────────────────────────────────────────── */
+[data-rcl-dialog] .rcl-dialog__surface.schedule-composer-modal {
+  inline-size: min(95vw, 69rem);
+  block-size: auto;
+  max-block-size: min(94vh, 54rem);
+}
+@media (max-width: 55.99rem) {
+  [data-rcl-dialog] .rcl-dialog__surface.schedule-composer-modal {
+    block-size: 100dvh;
+    max-block-size: 100dvh;
+  }
+}
+.composer-body { padding: clamp(.75rem, 1.8vw, 1rem) clamp(1rem, 2.3vw, 1.4rem); overflow-y: auto; min-height: 0; }
+.composer-grid { display: grid; gap: 1.2rem; min-inline-size: 0; }
+@media (min-width: 56rem) {
+  .composer-grid { grid-template-columns: minmax(0, 1.1fr) minmax(20rem, .95fr); align-items: start; }
+}
+.composer-form { display: grid; gap: .82rem; min-inline-size: 0; }
+.composer-command input { min-block-size: 2.85rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88rem; }
+.composer-resource-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; align-items: end; }
+.composer-errors { display: grid; gap: .2rem; }
+.composer-tools-row { display: flex; align-items: center; justify-content: space-between; gap: .65rem; flex-wrap: wrap; }
+.composer-quick-presets { display: inline-flex; align-items: center; gap: .28rem; flex-wrap: wrap; color: var(--color-text-muted); font-size: .73rem; }
+.composer-quick-presets > span { margin-inline-end: .15rem; color: var(--color-text-secondary); font-weight: 650; }
+.composer-quick-presets button {
+  min-block-size: 2.05rem;
+  padding-inline: .55rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill, 999px);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: .72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.composer-quick-presets button:hover { background: var(--color-surface-hover); }
+.composer-quick-presets button[aria-pressed="true"] { background: var(--color-primary); color: var(--color-primary-text); border-color: var(--color-primary); }
+.composer-quick-presets button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.composer-gpu-toggle {
+  min-block-size: 2.1rem;
+  padding-inline: .65rem;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-pill, 999px);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: .74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.composer-gpu-toggle:hover { border-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-border)); color: var(--color-primary); background: var(--color-accent-subtle); }
+.composer-gpu-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.composer-gpu-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: .55rem; align-items: start; }
+.composer-timing-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; align-items: end; }
+.composer-notes { display: grid; gap: .25rem; }
+.composer-notes:empty { display: none; }
+.composer-after { margin-top: -.1rem; }
+.composer-block { display: grid; gap: .5rem; min-inline-size: 0; }
+.composer-block > h2 {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: .93rem;
+  font-weight: 650;
+  letter-spacing: -.015em;
+}
+.schedule-field { display: grid; gap: .28rem; min-inline-size: 0; }
+.schedule-field > span { color: var(--color-text-secondary); font-size: .75rem; font-weight: 650; letter-spacing: .02em; }
+.schedule-field input, .schedule-field select {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 2.5rem;
+  padding: .42rem .62rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: .65rem;
+  background: var(--color-background);
+  color: inherit;
+  font: inherit;
+  font-size: .87rem;
+}
+.schedule-field select option { color: CanvasText; background: Canvas; }
+.schedule-field input::placeholder { color: var(--color-text-muted); }
+.schedule-field input:focus-visible, .schedule-field select:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.schedule-field input[aria-invalid="true"] { border-color: var(--color-danger); }
+.schedule-field__error { color: var(--color-danger-foreground); font-size: .72rem; line-height: 1.35; font-weight: 450; }
+.composer-block .schedule-field:nth-of-type(1) input[name="command"] { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82rem; }
+.composer-resources { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+.composer-presets { display: flex; padding: .2rem; border: 1px solid var(--color-border-strong); border-radius: .8rem; background: var(--color-background); }
+.composer-presets button {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 2.35rem;
+  border: 0;
+  border-radius: .55rem;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.composer-presets button:hover { background: var(--color-surface-hover); }
+.composer-presets button[aria-pressed="true"] { background: var(--color-primary); color: var(--color-primary-text); }
+.composer-presets button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.composer-gpu { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: .55rem; align-items: start; }
+.composer-fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: .4rem; min-inline-size: 0; }
+.composer-fieldset legend { padding: 0; margin-bottom: .15rem; color: var(--color-text-secondary); font-size: .75rem; font-weight: 650; letter-spacing: .02em; }
+.composer-segmented { display: grid; gap: .2rem; padding: .2rem; border: 1px solid var(--color-border-strong); border-radius: .8rem; background: var(--color-background); }
+.composer-segmented--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.composer-segmented--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.composer-segmented button {
+  min-inline-size: 0;
+  min-block-size: 2.4rem;
+  padding: .25rem .3rem;
+  border: 0;
+  border-radius: .55rem;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: .77rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.composer-segmented button:hover { background: var(--color-surface-hover); }
+.composer-segmented button[aria-pressed="true"] { background: var(--color-surface-raised); color: var(--color-text-heading); box-shadow: inset 0 0 0 1px var(--color-border-strong); }
+.composer-segmented button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.composer-help { margin: 0; color: var(--color-text-muted); font-size: .74rem; line-height: 1.45; }
+.composer-after { margin-top: .15rem; }
+.composer-advanced { border-top: 1px solid var(--color-border); padding-top: .55rem; }
+.composer-advanced > summary { display: flex; align-items: center; min-block-size: 2.45rem; color: var(--color-text-heading); font-size: .84rem; font-weight: 650; cursor: pointer; }
+.composer-advanced > summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: .35rem; }
+.composer-advanced__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin-top: .4rem; }
+.composer-advanced__wide { grid-column: 1 / -1; }
+.composer-check { display: flex; align-items: center; gap: .55rem; color: var(--color-text-secondary); font-size: .81rem; line-height: 1.4; cursor: pointer; min-block-size: 2.4rem; }
+.composer-check input { inline-size: 1.05rem; block-size: 1.05rem; accent-color: var(--color-primary); }
+.composer-preview {
+  display: grid;
+  gap: .55rem;
+  padding: .85rem;
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  background:
+    radial-gradient(110% 140% at 100% 0%, color-mix(in srgb, var(--color-primary) 7%, transparent), transparent 58%),
+    var(--color-surface-muted);
+  min-inline-size: 0;
+}
+@media (min-width: 56rem) { .composer-preview { position: sticky; top: 0; } }
+.composer-preview__head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.composer-preview__pills { display: flex; flex-wrap: wrap; gap: .35rem; }
+.composer-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: .2rem .5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: .67rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.composer-pill[data-tone="good"] { color: var(--color-primary); border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-border)); background: var(--color-accent-subtle); }
+.composer-pill[data-tone="warn"] { color: var(--color-warning-foreground); border-color: color-mix(in srgb, var(--color-warning) 45%, var(--color-border)); background: var(--color-warning-subtle); }
+.composer-repeat { margin: 0; color: var(--color-text-secondary); font-size: .74rem; line-height: 1.45; }
+.composer-preview__actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.composer-preview__note { margin: 0; color: var(--color-text-muted); font-size: .72rem; line-height: 1.45; }
+.composer-forecast { border-top: 1px solid var(--color-border); padding-top: .35rem; }
+.composer-forecast > summary { display: flex; align-items: center; min-block-size: 2.4rem; color: var(--color-text-secondary); font-size: .78rem; font-weight: 650; cursor: pointer; }
+.composer-forecast .job-fit__chart { margin-top: .45rem; padding: .75rem; }
+.composer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+  padding: .75rem clamp(1rem, 2.3vw, 1.4rem);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.composer-footer__left { display: flex; align-items: center; gap: .5rem; }
+.composer-footer__right { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; flex: 1; min-inline-size: 0; flex-wrap: wrap; }
+.composer-footer__status { flex: 1; min-inline-size: 10rem; color: var(--color-text-secondary); font-size: .77rem; line-height: 1.4; text-align: end; }
+.composer-footer [data-rcl-button][data-control-variant="primary"],
+.schedule-prompt__footer [data-rcl-button][data-control-variant="primary"] {
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+  border-color: var(--color-primary);
+}
+.composer-footer [data-rcl-button][data-control-variant="primary"]:disabled,
+.schedule-prompt__footer [data-rcl-button][data-control-variant="primary"]:disabled {
+  background: transparent;
+  color: var(--color-text-muted);
+  border-color: var(--color-border-strong);
+  opacity: .75;
+}
+.composer-remove { color: var(--color-danger-foreground) !important; }
+@media (max-width: 42rem) {
+  .composer-footer__right { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
+  .composer-footer__status { grid-column: 1 / -1; text-align: start; }
+  .composer-footer__right > *:not(.composer-footer__status) { inline-size: 100%; }
+  .composer-advanced__grid { grid-template-columns: minmax(0, 1fr); }
+  .composer-segmented--four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .composer-resources { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (pointer: coarse) {
+  .schedule-board__row, .schedule-board__add, .schedule-board__templates button,
+  .composer-presets button, .composer-segmented button, .composer-advanced > summary, .composer-forecast > summary { min-block-size: 2.75rem; }
+}
+
+/* ── Compare machines ────────────────────────────────────────────────────── */
+.schedule-compare { padding: clamp(1rem, 2.4cqi, 1.35rem); border-radius: 1.25rem; display: grid; gap: .6rem; min-inline-size: 0; }
+.schedule-compare__head > div { display: grid; gap: .15rem; }
+.schedule-compare__head h2 { margin: 0; color: var(--color-text-heading); font-size: 1.12rem; font-weight: 650; letter-spacing: -.025em; }
+.schedule-compare__note { margin: 0; color: var(--color-text-secondary); font-size: .82rem; line-height: 1.5; }
+.schedule-compare__select { max-inline-size: 24rem; }
+.schedule-compare__actions { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.schedule-compare__result { display: grid; gap: .25rem; font-size: .82rem; }
+.schedule-compare__result strong { color: var(--color-text-heading); font-size: .92rem; }
+.schedule-compare__result span { color: var(--color-text-secondary); font-size: .76rem; }
+.schedule-compare__result p { margin: 0; color: var(--color-text-secondary); line-height: 1.45; }
+.schedule-compare__refresh { border-top: 1px solid var(--color-border); padding-top: .45rem; }
+
+/* ── Prompt dialog ───────────────────────────────────────────────────────── */
+.schedule-prompt__body { display: grid; gap: .55rem; min-inline-size: 0; }
+.schedule-prompt__guide { margin: 0; color: var(--color-text-secondary); font-size: .85rem; line-height: 1.5; }
+.schedule-prompt__text {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 17rem;
+  max-block-size: 42vh;
+  resize: vertical;
+  padding: .75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: .75rem;
+  background: var(--color-background);
+  color: var(--color-text-heading);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .76rem;
+  line-height: 1.5;
+}
+.schedule-prompt__text:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.schedule-prompt__footer { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.schedule-prompt__status { color: var(--color-text-secondary); font-size: .8rem; }

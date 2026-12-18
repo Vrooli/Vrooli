@@ -45,7 +45,7 @@ describe('UsageHeatmap', () => {
     expect(forecastCells(container).every(li => li.getAttribute('data-level') === 'none')).toBe(true);
     // The quiet band marks 23:00 through 06:00: eight hours.
     expect(container.querySelectorAll('tfoot td[data-quiet]')).toHaveLength(8);
-    expect(screen.getByText(/Tap an hour to read it/)).toHaveTextContent('Deferred work follows the quiet hours (23:00–07:00) until GPU 0 has history.');
+    expect(container.querySelector('.usage-heatmap__readout')).toBeNull();
     // The current hour is marked even when nothing is recorded yet.
     expect(cell(container, 3, 14)).toHaveAttribute('data-now', 'true');
     expectNoMissingValueText(container);
@@ -73,11 +73,10 @@ describe('UsageHeatmap', () => {
     expect(cell(container, 1, 9)).toHaveAttribute('data-level', '3');
     expect(cell(container, 1, 10)).toHaveAttribute('data-level', 'none');
 
-    const readout = container.querySelector('.usage-heatmap__readout');
-    expect(readout).toHaveTextContent('Busiest so far: Wed 14:00, up to 100% firm. Over 168 recorded hours GPU 0 peaked at 100% occupied, 41% on average.');
-    expect(readout).toHaveTextContent('Most room in the next 24 h: 14:00, with 14.0 GiB for deferred work.');
+    expect(container.querySelector('.usage-heatmap__readout')).toBeNull();
 
     fireEvent.click(cell(container, 1, 9));
+    const readout = container.querySelector('.usage-heatmap__readout');
     expect(readout).toHaveTextContent('Monday 09:00: firm use reached 45% of GPU 0 at most.');
     expect(cell(container, 1, 9)).toHaveAttribute('data-selected', 'true');
 
@@ -114,6 +113,42 @@ describe('UsageHeatmap', () => {
     expect(screen.getByRole('status')).toHaveTextContent('No history for Memory yet.');
   });
 
+  it('pairs the week rhythm with the forecast room and expands the full week', () => {
+    const week = Array.from({ length: 7 }, () => [
+      ...Array.from({ length: 6 }, () => 10),
+      ...Array.from({ length: 6 }, () => 60),
+      ...Array.from({ length: 6 }, () => 90),
+      ...Array.from({ length: 6 }, () => 30),
+    ]);
+    const { container } = render(<UsageHeatmap clock={sameClock}
+      quietHours="23:00-07:00"
+      observedAt={observedAt}
+      pools={[poolUsage({
+        pool: 'ram', resourceKind: 'ram', total: 64n * GiB, hours: 168, peakUsedPct: 90, meanUsedPct: 47,
+        now: { measured: 30n * GiB, used: 30n * GiB, held: 0n, firm: 30n * GiB, free: 34n * GiB },
+        week: weekFrom(week), ahead: aheadFrom(observed, { 0: { firm: 50n * GiB, room: 14n * GiB }, 1: { firm: 44n * GiB, room: 20n * GiB } }),
+      })]}
+    />);
+
+    expect(screen.getByRole('heading', { name: 'Memory · when it is busy' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Memory forecast room' })).toBeInTheDocument();
+    expect(screen.getByText(/2 of 24 hours known/)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Memory forecast room for the next 24 hours/ })).toBeInTheDocument();
+    expect(screen.getByText(/Quietest window/)).toHaveTextContent('00:00–06:00 · 10% firm');
+    expect(screen.getByText(/Busiest window/)).toHaveTextContent('12:00–18:00 · 90% firm');
+    expect(screen.getByText(/Lowest forecast room/)).toHaveTextContent('14.0 GiB');
+    expect(screen.getByText(/Unknown hours/)).toHaveTextContent('22');
+    expect(screen.getByText(/47% accounted now · 34.0 GiB free/)).toBeInTheDocument();
+
+    const toggle = screen.getByRole('button', { name: 'Expand full week' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(container.querySelector('.usage-heatmap__week')).not.toHaveClass('usage-heatmap__week--expanded');
+    fireEvent.click(toggle);
+    expect(screen.getByRole('button', { name: 'Hide full week' })).toHaveAttribute('aria-expanded', 'true');
+    expect(container.querySelector('.usage-heatmap__week')).toHaveClass('usage-heatmap__week--expanded');
+    expectNoMissingValueText(container);
+  });
+
   it('fills every hour at the ceiling when the pool was full all week', () => {
     const full = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => 100));
     const { container } = render(<UsageHeatmap clock={sameClock}
@@ -122,8 +157,9 @@ describe('UsageHeatmap', () => {
       pools={[poolUsage({ pool: 'cpu', resourceKind: 'cpu', total: 16_000n, hours: 168, peakUsedPct: 100, meanUsedPct: 100, week: weekFrom(full), ahead: aheadFrom(observed, { 0: { firm: 16_000n, room: 0n } }) })]}
     />);
     expect(weekCells(container).every(td => td.getAttribute('data-level') === '5')).toBe(true);
-    expect(container.querySelector('.usage-heatmap__readout')).toHaveTextContent('Busiest so far: Mon 00:00, up to 100% firm.');
-    expect(container.querySelector('.usage-heatmap__readout')).toHaveTextContent('Most room in the next 24 h: 14:00, with 0.0 cores for deferred work.');
+    expect(container.querySelector('.usage-heatmap__readout')).toBeNull();
+    fireEvent.click(weekCells(container)[0] as HTMLElement);
+    expect(container.querySelector('.usage-heatmap__readout')).toHaveTextContent('firm use reached 100% of CPU at most');
     expectNoMissingValueText(container);
   });
 

@@ -1,0 +1,19 @@
+.job-fit__chart {
+  padding: clamp(.95rem, 2.6cqi, 1.6rem);
+  border-radius: 1.25rem;
+  min-width: 0;
+}
+.job-fit__chart-head, .job-fit__axis { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
+.job-fit__chart-head { justify-content: space-between; }
+.job-fit__chart-head h4 { margin: 0; font-size: 1.05rem; }
+.job-fit__chart-head span { color: var(--color-primary); background: var(--color-accent-subtle); font-size: .75rem; font-weight: 600; border-radius: 1rem; padding: .4rem .65rem; }
+.job-fit__plot { position: relative; margin-top: 1rem; }
+.job-fit__plot svg { display: block; width: 100%; height: 6.25rem; }
+.job-fit__plot input { position: absolute; inset: 0; margin: 0; height: 100%; opacity: 0; cursor: ew-resize; }
+.job-fit__plot:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.job-fit__axis { gap: 0; font-size: .75rem; color: var(--color-text-secondary); margin-block: .25rem .8rem; }
+.job-fit__axis span { flex: 1; }
+.job-fit__chart p { font-size: .825rem; }
+.job-fit__legend { display: flex; flex-wrap: wrap; gap: .35rem .9rem; }
+.job-fit__legend span { white-space: nowrap; }
+.job-fit__reference::before { content: ''; display: inline-block; width: 1.2rem; border-top: 1px dashed var(--color-warning-foreground); vertical-align: middle; margin-right: .35rem; }
