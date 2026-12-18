@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	repocontract "github.com/vrooli/repo-contract-go"
+
 	"github.com/vrooli/vrooli/internal/testenv"
 	"github.com/vrooli/vrooli/internal/values"
 )
@@ -109,7 +111,7 @@ func TestResolveSourceRootUsesInstalledSourcePointer(t *testing.T) {
 	home := t.TempDir()
 	root := t.TempDir()
 	writeTestFile(t, root, "go.mod", "module github.com/vrooli/vrooli\n\ngo 1.25\n")
-	pointer := filepath.Join(home, filepath.FromSlash(SourceRootPointerFile))
+	pointer := repocontract.SourceRootPointerPath(home)
 	if err := os.MkdirAll(filepath.Dir(pointer), 0o755); err != nil {
 		t.Fatalf("mkdir pointer dir: %v", err)
 	}

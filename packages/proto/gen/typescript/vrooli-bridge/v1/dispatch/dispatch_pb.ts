@@ -4,13 +4,112 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file vrooli-bridge/v1/dispatch/dispatch.proto.
  */
 export const file_vrooli_bridge_v1_dispatch_dispatch: GenFile = /*@__PURE__*/
-  fileDesc("Cih2cm9vbGktYnJpZGdlL3YxL2Rpc3BhdGNoL2Rpc3BhdGNoLnByb3RvEiB2cm9vbGkudnJvb2xpX2JyaWRnZS52MS5kaXNwYXRjaCKXAgoSRGlzcGF0Y2hKb2JSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSEAoIc2NlbmFyaW8YAiABKAkSDAoEdmVyYhgDIAEoCRIMCgRhcmdzGAQgAygJEhcKD3RpbWVvdXRfc2Vjb25kcxgFIAEoAxIRCglkZXZpY2VfaWQYBiABKAkSEwoLbGVhc2VfdG9rZW4YByABKAkSVAoVY3JlZGVudGlhbF9pbmplY3Rpb25zGAggAygLMjUudnJvb2xpLnZyb29saV9icmlkZ2UudjEuZGlzcGF0Y2guQ3JlZGVudGlhbEluamVjdGlvbhISCgpyZXF1ZXN0X2lkGAkgASgJEhcKD2RlcGxveW1lbnRfdGllchgKIAEoCSJKChNDcmVkZW50aWFsSW5qZWN0aW9uEhIKCmxvZ2ljYWxfaWQYASABKAkSDQoFZmllbGQYAiABKAkSEAoIZW52X25hbWUYAyABKAkilwEKE0Rpc3BhdGNoSm9iUmVzcG9uc2USDgoGcnVuX2lkGAEgASgJEg8KB2RyeV9ydW4YAiABKAgSDwoHbm9kZV9pZBgDIAEoCRIQCghzY2VuYXJpbxgEIAEoCRIMCgR2ZXJiGAUgASgJEgwKBGFyZ3MYBiADKAkSDgoGcXVldWVkGAcgASgIEhAKCHJlcGxheWVkGAggASgIMo0BCg9EaXNwYXRjaFNlcnZpY2USegoLRGlzcGF0Y2hKb2ISNC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5kaXNwYXRjaC5EaXNwYXRjaEpvYlJlcXVlc3QaNS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5kaXNwYXRjaC5EaXNwYXRjaEpvYlJlc3BvbnNlQlZaVGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vdnJvb2xpLWJyaWRnZS92MS9kaXNwYXRjaDtkaXNwYXRjaF92MWIGcHJvdG8z");
+  fileDesc("Cih2cm9vbGktYnJpZGdlL3YxL2Rpc3BhdGNoL2Rpc3BhdGNoLnByb3RvEiB2cm9vbGkudnJvb2xpX2JyaWRnZS52MS5kaXNwYXRjaCJkChZIb2xkRGV2aWNlTGVhc2VSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCRITCgtsZWFzZV90b2tlbhgCIAEoCRINCgVhY3RvchgDIAEoCRITCgt0dGxfc2Vjb25kcxgEIAEoAyJDChlSZWxlYXNlRGV2aWNlTGVhc2VSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCRITCgtsZWFzZV90b2tlbhgCIAEoCSJmChNEZXZpY2VMZWFzZVJlc3BvbnNlEhEKCWRldmljZV9pZBgBIAEoCRIMCgRoZWxkGAIgASgIEi4KCmV4cGlyZXNfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIpcCChJEaXNwYXRjaEpvYlJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRIQCghzY2VuYXJpbxgCIAEoCRIMCgR2ZXJiGAMgASgJEgwKBGFyZ3MYBCADKAkSFwoPdGltZW91dF9zZWNvbmRzGAUgASgDEhEKCWRldmljZV9pZBgGIAEoCRITCgtsZWFzZV90b2tlbhgHIAEoCRJUChVjcmVkZW50aWFsX2luamVjdGlvbnMYCCADKAsyNS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5kaXNwYXRjaC5DcmVkZW50aWFsSW5qZWN0aW9uEhIKCnJlcXVlc3RfaWQYCSABKAkSFwoPZGVwbG95bWVudF90aWVyGAogASgJIkoKE0NyZWRlbnRpYWxJbmplY3Rpb24SEgoKbG9naWNhbF9pZBgBIAEoCRINCgVmaWVsZBgCIAEoCRIQCghlbnZfbmFtZRgDIAEoCSKXAQoTRGlzcGF0Y2hKb2JSZXNwb25zZRIOCgZydW5faWQYASABKAkSDwoHZHJ5X3J1bhgCIAEoCBIPCgdub2RlX2lkGAMgASgJEhAKCHNjZW5hcmlvGAQgASgJEgwKBHZlcmIYBSABKAkSDAoEYXJncxgGIAMoCRIOCgZxdWV1ZWQYByABKAgSEAoIcmVwbGF5ZWQYCCABKAgynQMKD0Rpc3BhdGNoU2VydmljZRJ6CgtEaXNwYXRjaEpvYhI0LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmRpc3BhdGNoLkRpc3BhdGNoSm9iUmVxdWVzdBo1LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmRpc3BhdGNoLkRpc3BhdGNoSm9iUmVzcG9uc2USggEKD0hvbGREZXZpY2VMZWFzZRI4LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmRpc3BhdGNoLkhvbGREZXZpY2VMZWFzZVJlcXVlc3QaNS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5kaXNwYXRjaC5EZXZpY2VMZWFzZVJlc3BvbnNlEogBChJSZWxlYXNlRGV2aWNlTGVhc2USOy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5kaXNwYXRjaC5SZWxlYXNlRGV2aWNlTGVhc2VSZXF1ZXN0GjUudnJvb2xpLnZyb29saV9icmlkZ2UudjEuZGlzcGF0Y2guRGV2aWNlTGVhc2VSZXNwb25zZUJWWlRnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3Zyb29saS1icmlkZ2UvdjEvZGlzcGF0Y2g7ZGlzcGF0Y2hfdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.dispatch.HoldDeviceLeaseRequest
+ */
+export type HoldDeviceLeaseRequest = Message<"vrooli.vrooli_bridge.v1.dispatch.HoldDeviceLeaseRequest"> & {
+  /**
+   * The attached device the lease reaches, named by its Bridge device id.
+   *
+   * @generated from field: string device_id = 1;
+   */
+  deviceId: string;
+
+  /**
+   * The short-lived token device-control holds for this device. It is carried
+   * verbatim on a device-scoped DispatchJob and compared against this record.
+   *
+   * @generated from field: string lease_token = 2;
+   */
+  leaseToken: string;
+
+  /**
+   * The actor that holds the lease, for the reach record only.
+   *
+   * @generated from field: string actor = 3;
+   */
+  actor: string;
+
+  /**
+   * Wall-clock time-to-live. 0 uses the server default.
+   *
+   * @generated from field: int64 ttl_seconds = 4;
+   */
+  ttlSeconds: bigint;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.dispatch.HoldDeviceLeaseRequest.
+ * Use `create(HoldDeviceLeaseRequestSchema)` to create a new message.
+ */
+export const HoldDeviceLeaseRequestSchema: GenMessage<HoldDeviceLeaseRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 0);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.dispatch.ReleaseDeviceLeaseRequest
+ */
+export type ReleaseDeviceLeaseRequest = Message<"vrooli.vrooli_bridge.v1.dispatch.ReleaseDeviceLeaseRequest"> & {
+  /**
+   * @generated from field: string device_id = 1;
+   */
+  deviceId: string;
+
+  /**
+   * When set, only a matching held token is released. Empty releases whatever
+   * record exists for the device (teardown).
+   *
+   * @generated from field: string lease_token = 2;
+   */
+  leaseToken: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.dispatch.ReleaseDeviceLeaseRequest.
+ * Use `create(ReleaseDeviceLeaseRequestSchema)` to create a new message.
+ */
+export const ReleaseDeviceLeaseRequestSchema: GenMessage<ReleaseDeviceLeaseRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 1);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.dispatch.DeviceLeaseResponse
+ */
+export type DeviceLeaseResponse = Message<"vrooli.vrooli_bridge.v1.dispatch.DeviceLeaseResponse"> & {
+  /**
+   * @generated from field: string device_id = 1;
+   */
+  deviceId: string;
+
+  /**
+   * True while a lease is held for the device after this call.
+   *
+   * @generated from field: bool held = 2;
+   */
+  held: boolean;
+
+  /**
+   * The reach record's expiry. Unset when no lease is held.
+   *
+   * @generated from field: google.protobuf.Timestamp expires_at = 3;
+   */
+  expiresAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.dispatch.DeviceLeaseResponse.
+ * Use `create(DeviceLeaseResponseSchema)` to create a new message.
+ */
+export const DeviceLeaseResponseSchema: GenMessage<DeviceLeaseResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 2);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.dispatch.DispatchJobRequest
@@ -94,7 +193,7 @@ export type DispatchJobRequest = Message<"vrooli.vrooli_bridge.v1.dispatch.Dispa
  * Use `create(DispatchJobRequestSchema)` to create a new message.
  */
 export const DispatchJobRequestSchema: GenMessage<DispatchJobRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 0);
+  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 3);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.dispatch.CredentialInjection
@@ -121,7 +220,7 @@ export type CredentialInjection = Message<"vrooli.vrooli_bridge.v1.dispatch.Cred
  * Use `create(CredentialInjectionSchema)` to create a new message.
  */
 export const CredentialInjectionSchema: GenMessage<CredentialInjection> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 1);
+  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 4);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.dispatch.DispatchJobResponse
@@ -188,7 +287,7 @@ export type DispatchJobResponse = Message<"vrooli.vrooli_bridge.v1.dispatch.Disp
  * Use `create(DispatchJobResponseSchema)` to create a new message.
  */
 export const DispatchJobResponseSchema: GenMessage<DispatchJobResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 2);
+  messageDesc(file_vrooli_bridge_v1_dispatch_dispatch, 5);
 
 /**
  * @generated from service vrooli.vrooli_bridge.v1.dispatch.DispatchService
@@ -208,6 +307,32 @@ export const DispatchService: GenService<{
     methodKind: "unary";
     input: typeof DispatchJobRequestSchema;
     output: typeof DispatchJobResponseSchema;
+  },
+  /**
+   * HoldDeviceLease records the short-lived authorization that lets a
+   * device-scoped dispatch run for device_id while lease_token is the lease the
+   * calling control plane holds. The device-control scenario owns the lease's
+   * lifecycle and policy; Bridge stores only this reach record, so a released
+   * or expired token can never authorize a later dispatch. Owner-gated.
+   *
+   * @generated from rpc vrooli.vrooli_bridge.v1.dispatch.DispatchService.HoldDeviceLease
+   */
+  holdDeviceLease: {
+    methodKind: "unary";
+    input: typeof HoldDeviceLeaseRequestSchema;
+    output: typeof DeviceLeaseResponseSchema;
+  },
+  /**
+   * ReleaseDeviceLease drops the reach record for device_id. Release is
+   * idempotent: a token that does not match the held lease (or no held lease)
+   * is a no-op so a control plane can always release on teardown. Owner-gated.
+   *
+   * @generated from rpc vrooli.vrooli_bridge.v1.dispatch.DispatchService.ReleaseDeviceLease
+   */
+  releaseDeviceLease: {
+    methodKind: "unary";
+    input: typeof ReleaseDeviceLeaseRequestSchema;
+    output: typeof DeviceLeaseResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_vrooli_bridge_v1_dispatch_dispatch, 0);

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+
 	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
@@ -33,14 +35,14 @@ func hostTreeFixture(t *testing.T) (root, home string) {
 
 // unsupportedOn fails enforcement whenever a preflight includes the named
 // scenario directory, the way the host runtime refuses an unsupported tool.
-func unsupportedOn(root, name string, seen *[][]string) func(context.Context, vrooliruntime.Options) (vrooliruntime.Report, error) {
+func unsupportedOn(root, name string, seen *[][]string) func(context.Context, vrooliruntime.Options) (hostreqkit.Report, error) {
 	blocked := filepath.Join(root, "scenarios", name)
-	return func(_ context.Context, opts vrooliruntime.Options) (vrooliruntime.Report, error) {
+	return func(_ context.Context, opts vrooliruntime.Options) (hostreqkit.Report, error) {
 		*seen = append(*seen, append([]string(nil), opts.ScenarioPaths...))
 		if slices.Contains(opts.ScenarioPaths, blocked) {
-			return vrooliruntime.Report{}, errors.New("webkitgtk: no native runtime handler registered")
+			return hostreqkit.Report{}, errors.New("webkitgtk: no native runtime handler registered")
 		}
-		return vrooliruntime.Report{}, nil
+		return hostreqkit.Report{}, nil
 	}
 }
 

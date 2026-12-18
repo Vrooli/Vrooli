@@ -17,7 +17,7 @@ import (
 	"testing"
 
 	"github.com/vrooli/binaryfetch"
-	rendererprofile "github.com/vrooli/vrooli/internal/tools/renderer-profile"
+	rendererprofile "github.com/vrooli/vrooli/packages/resource-deployment/rendererprofile"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
 

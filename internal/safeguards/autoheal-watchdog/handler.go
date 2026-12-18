@@ -70,6 +70,9 @@ var (
 	// prebuiltLoopPathFn resolves the node-bundle autoheal loop sibling of the
 	// running Vrooli CLI. Tests replace it with a fixture path.
 	prebuiltLoopPathFn = defaultPrebuiltLoopPath
+	// windowsTaskObserverFn reads the real Windows Task Scheduler registration
+	// and compares its exported XML with the rendered definition.
+	windowsTaskObserverFn = platformgo.ObserveWindowsTask
 )
 
 func defaultPrebuiltLoopPath() string {
@@ -147,15 +150,33 @@ func (h handler) Inspect(host hostreqkit.Host, requirement hostreqspec.ResolvedR
 	// A unit that no longer matches its definition is not applied, however
 	// healthy it looks: the 2026-09-02 boot ran a unit rendered two weeks
 	// earlier with an argv the CLI had retired, and every signal read green.
-	definitionStale := !hostreqkit.FileContentMatches(path, definition)
-	if definitionStale {
-		status.Notes = append(status.Notes, "autoheal native scheduler definition is missing or stale at "+path+"; setup will re-render and restart it")
-	}
-	enabled, active, probeErr := schedulerState(host.OS, name)
-	if probeErr != nil {
-		status.ExecutionState = hostreqkit.ExecutionFailed
-		status.Notes = append(status.Notes, "native scheduler bus unavailable: "+probeErr.Error(), recoveryNote())
-		return status
+	var enabled, active bool
+	definitionStale := false
+	if hostreqspec.PlatformFromGOOS(host.OS) == hostreqspec.PlatformWindows {
+		var definitionMatches bool
+		var probeErr error
+		enabled, active, definitionMatches, probeErr = schedulerState(host.OS, name, definition)
+		if probeErr != nil {
+			status.ExecutionState = hostreqkit.ExecutionFailed
+			status.Notes = append(status.Notes, "native scheduler bus unavailable: "+probeErr.Error(), recoveryNote())
+			return status
+		}
+		definitionStale = !definitionMatches
+		if definitionStale {
+			status.Notes = append(status.Notes, "Windows Task Scheduler task definition is missing or stale for "+name+"; setup will re-register it")
+		}
+	} else {
+		definitionStale = !hostreqkit.FileContentMatches(path, definition)
+		if definitionStale {
+			status.Notes = append(status.Notes, "autoheal native scheduler definition is missing or stale at "+path+"; setup will re-render and restart it")
+		}
+		var probeErr error
+		enabled, active, _, probeErr = schedulerState(host.OS, name, definition)
+		if probeErr != nil {
+			status.ExecutionState = hostreqkit.ExecutionFailed
+			status.Notes = append(status.Notes, "native scheduler bus unavailable: "+probeErr.Error(), recoveryNote())
+			return status
+		}
 	}
 	if !enabled || !active {
 		status.Notes = append(status.Notes, fmt.Sprintf("autoheal scheduler pending: enabled=%t active=%t", enabled, active))
@@ -300,7 +321,14 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 	// explicit restart. The same applies when an earlier rebuild was never
 	// followed by a restart: the process is older than the binary.
 	processStale := recordProcessIdentity(&status, host.OS, loop, unitRunState(host.OS, name))
-	if rebuiltLoop || definitionChanged || processStale {
+	restartNeeded := rebuiltLoop || definitionChanged || processStale
+	if hostreqspec.PlatformFromGOOS(host.OS) == hostreqspec.PlatformWindows {
+		// Task Scheduler registration from a boot-triggered XML document does
+		// not start the daemon on a first install or after task repair. Always
+		// converge to a running task after the Windows registration writes.
+		restartNeeded = true
+	}
+	if restartNeeded {
 		if err := restartScheduler(host.OS, name, opts); err != nil {
 			status.ExecutionState = hostreqkit.ExecutionFailed
 			status.Notes = append(status.Notes, "autoheal scheduler restart after rebuild failed: "+err.Error(), recoveryNote())
@@ -411,11 +439,15 @@ func nativeArtifact(osName, root, home string) (platformgo.RenderedArtifact, str
 		name = unit.Windows
 		path = filepath.Join(os.TempDir(), "vrooli-autoheal.xml")
 	}
+	vrooliBinary := "vrooli"
+	if hostreqspec.PlatformFromGOOS(osName) == hostreqspec.PlatformWindows {
+		vrooliBinary += ".exe"
+	}
 	artifact, err := platformgo.RenderWatchdogArtifact(renderTarget, platformgo.WatchdogDefinitionOptions{
 		Root:         root,
 		Home:         home,
 		LoopBinary:   loopPath(root, osName),
-		VrooliBinary: filepath.Join(home, repocontractmeta.ProjectConfigDir, "bin", "vrooli"),
+		VrooliBinary: filepath.Join(home, repocontractmeta.ProjectConfigDir, "bin", vrooliBinary),
 		Username:     hostreqkit.InvokingUser(),
 	})
 	return artifact, path, name, err
@@ -728,18 +760,28 @@ func asUserArgs(name string, args ...string) (string, []string) {
 	return hostreqkit.InvokingUserCommand(name, args...)
 }
 
-func schedulerState(osName, name string) (bool, bool, error) {
-	if hostreqspec.PlatformFromGOOS(osName) != hostreqspec.PlatformLinux {
-		return true, true, nil
+func schedulerState(osName, name, definition string) (enabled, active, definitionMatches bool, err error) {
+	if hostreqspec.PlatformFromGOOS(osName) == hostreqspec.PlatformWindows {
+		observation, observeErr := windowsTaskObserverFn(name, definition)
+		if observeErr != nil {
+			return false, false, false, observeErr
+		}
+		return observation.Registered && observation.Enabled,
+			observation.Registered && observation.Running,
+			observation.Registered && observation.DefinitionMatches,
+			nil
+	}
+	if hostreqspec.PlatformFromGOOS(osName) == hostreqspec.PlatformMacOS || osName == "macos" {
+		return true, true, true, nil
 	}
 	cmd, args := asUserArgs("systemctl", "--user", "is-enabled", name)
 	enabledOut, enabledErr := commandOutputFn(cmd, args...)
 	cmd, args = asUserArgs("systemctl", "--user", "is-active", name)
 	activeOut, activeErr := commandOutputFn(cmd, args...)
 	if enabledErr != nil || activeErr != nil {
-		return false, false, fmt.Errorf("systemctl user bus: %s", strings.TrimSpace(string(append(enabledOut, activeOut...))))
+		return false, false, false, fmt.Errorf("systemctl user bus: %s", strings.TrimSpace(string(append(enabledOut, activeOut...))))
 	}
-	return strings.TrimSpace(string(enabledOut)) == "enabled", strings.TrimSpace(string(activeOut)) == "active", nil
+	return strings.TrimSpace(string(enabledOut)) == "enabled", strings.TrimSpace(string(activeOut)) == "active", true, nil
 }
 
 func enableScheduler(osName, name, path string, opts hostreqkit.EnsureOptions) error {
@@ -794,8 +836,5 @@ func restartScheduler(osName, name string, opts hostreqkit.EnsureOptions) error 
 		cmd, args := asUserArgs("launchctl", "kickstart", "-k", "gui/"+uid+"/"+strings.TrimSuffix(name, ".plist"))
 		return hostreqkit.RunCommandFn(cmd, args, opts)
 	}
-	if err := hostreqkit.RunCommandFn("schtasks", []string{"/End", "/TN", name}, opts); err != nil {
-		return err
-	}
-	return hostreqkit.RunCommandFn("schtasks", []string{"/Run", "/TN", name}, opts)
+	return platformgo.RestartNativeService(platformgo.NativeServiceOptions{Name: name, Kind: platformgo.KindDaemon})
 }

@@ -100,20 +100,24 @@ func TestRefreshCLIRequiresManagerDiscoveredCanonicalExecutable(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("read manifest: %v, found %v", err, ok)
 	}
-	// A compatibility restamp must retain the proven image identity.
+	// A manifest that lost its recorded inputs cannot vouch for the running image.
 	manifest.Inputs = nil
 	if err := cliutil.WriteFreshnessManifest(manifestPath, manifest); err != nil {
 		t.Fatal(err)
 	}
-	refresh(4)
-	refresh(4)
+	refresh(5)
+	refresh(5)
 	// A pre-receipt manifest cannot vouch for the running image.
+	manifest, ok, err = cliutil.ReadFreshnessManifest(manifestPath)
+	if err != nil || !ok {
+		t.Fatalf("re-read manifest: %v, found %v", err, ok)
+	}
 	manifest.ImageSHA256 = ""
 	if err := cliutil.WriteFreshnessManifest(manifestPath, manifest); err != nil {
 		t.Fatal(err)
 	}
-	refresh(5)
-	refresh(5)
+	refresh(6)
+	refresh(6)
 	expected := "alpha"
 	if runtime.GOOS == "windows" {
 		expected += ".exe"

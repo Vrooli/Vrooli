@@ -883,7 +883,10 @@ type ExecuteAdhocRequest struct {
 	// Typed runtime parameters for the adhoc execution.
 	Parameters *ExecutionParameters `protobuf:"bytes,6,opt,name=parameters,proto3" json:"parameters,omitempty"`
 	// Optional execution-mode toggles (artifacts, frame streaming, seed apply).
-	Options       *ExecuteWorkflowOptions `protobuf:"bytes,7,opt,name=options,proto3" json:"options,omitempty"`
+	Options *ExecuteWorkflowOptions `protobuf:"bytes,7,opt,name=options,proto3" json:"options,omitempty"`
+	// Project that owns the execution evidence, without saving the draft workflow.
+	// Delegated callers need independent Agent Manager authorization for this project.
+	ProjectId     *string `protobuf:"bytes,8,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -951,6 +954,13 @@ func (x *ExecuteAdhocRequest) GetOptions() *ExecuteWorkflowOptions {
 		return x.Options
 	}
 	return nil
+}
+
+func (x *ExecuteAdhocRequest) GetProjectId() string {
+	if x != nil && x.ProjectId != nil {
+		return *x.ProjectId
+	}
+	return ""
 }
 
 // ExecuteWorkflowOptions captures execution-time toggles previously passed as
@@ -1618,7 +1628,10 @@ func (x *GetScreenshotsResponse) GetTotal() int32 {
 	return 0
 }
 
-// ExecutionExportPreview summarizes export readiness and metadata.
+// @deprecated Historical movie preview. Read execution evidence through
+// ExecutionsService.GetExecutionReplayPackage.
+//
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/execution/execution.proto.
 type ExecutionExportPreview struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Execution ID being exported.
@@ -2062,7 +2075,7 @@ const file_browser_automation_studio_v1_execution_execution_proto_rawDesc = "" +
 	"\t_trace_idB\x11\n" +
 	"\x0f_correlation_idB\r\n" +
 	"\v_request_idB\x0f\n" +
-	"\r_resumed_fromJ\x04\b\x06\x10\aJ\x04\b\a\x10\bJ\x04\b\f\x10\rJ\x04\b\x11\x10\x12J\x04\b\x12\x10\x13\"\x9e\x03\n" +
+	"\r_resumed_fromJ\x04\b\x06\x10\aJ\x04\b\a\x10\bJ\x04\b\f\x10\rJ\x04\b\x11\x10\x12J\x04\b\x12\x10\x13\"\xdb\x03\n" +
 	"\x13ExecuteAdhocRequest\x12[\n" +
 	"\x0fflow_definition\x18\x01 \x01(\v22.browser_automation_studio.v1.WorkflowDefinitionV2R\x0eflowDefinition\x12.\n" +
 	"\x13wait_for_completion\x18\x03 \x01(\bR\x11waitForCompletion\x12K\n" +
@@ -2070,7 +2083,10 @@ const file_browser_automation_studio_v1_execution_execution_proto_rawDesc = "" +
 	"\n" +
 	"parameters\x18\x06 \x01(\v21.browser_automation_studio.v1.ExecutionParametersR\n" +
 	"parameters\x12N\n" +
-	"\aoptions\x18\a \x01(\v24.browser_automation_studio.v1.ExecuteWorkflowOptionsR\aoptionsJ\x04\b\x02\x10\x03J\x04\b\x05\x10\x06\"\xef\x04\n" +
+	"\aoptions\x18\a \x01(\v24.browser_automation_studio.v1.ExecuteWorkflowOptionsR\aoptions\x12,\n" +
+	"\n" +
+	"project_id\x18\b \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\tprojectId\x88\x01\x01B\r\n" +
+	"\v_project_idJ\x04\b\x02\x10\x03J\x04\b\x05\x10\x06\"\xef\x04\n" +
 	"\x16ExecuteWorkflowOptions\x12%\n" +
 	"\x0erequires_video\x18\x01 \x01(\bR\rrequiresVideo\x12%\n" +
 	"\x0erequires_trace\x18\x02 \x01(\bR\rrequiresTrace\x12!\n" +
@@ -2143,7 +2159,7 @@ const file_browser_automation_studio_v1_execution_execution_proto_rawDesc = "" +
 	"\x16GetScreenshotsResponse\x12!\n" +
 	"\fexecution_id\x18\x01 \x01(\tR\vexecutionId\x12S\n" +
 	"\vscreenshots\x18\x02 \x03(\v21.browser_automation_studio.v1.ExecutionScreenshotR\vscreenshots\x12\x14\n" +
-	"\x05total\x18\x03 \x01(\x05R\x05total\"\x96\x03\n" +
+	"\x05total\x18\x03 \x01(\x05R\x05total\"\x9a\x03\n" +
 	"\x16ExecutionExportPreview\x12!\n" +
 	"\fexecution_id\x18\x01 \x01(\tR\vexecutionId\x12\x17\n" +
 	"\aspec_id\x18\x02 \x01(\tR\x06specId\x12B\n" +
@@ -2152,7 +2168,7 @@ const file_browser_automation_studio_v1_execution_execution_proto_rawDesc = "" +
 	"\x14captured_frame_count\x18\x05 \x01(\x05R\x12capturedFrameCount\x122\n" +
 	"\x15available_asset_count\x18\x06 \x01(\x05R\x13availableAssetCount\x12*\n" +
 	"\x11total_duration_ms\x18\a \x01(\x05R\x0ftotalDurationMs\x12J\n" +
-	"\apackage\x18\t \x01(\v20.browser_automation_studio.v1.exports.ReplaySpecR\apackageJ\x04\b\b\x10\t\"\xc5\x01\n" +
+	"\apackage\x18\t \x01(\v20.browser_automation_studio.v1.exports.ReplaySpecR\apackage:\x02\x18\x01J\x04\b\b\x10\t\"\xc5\x01\n" +
 	"\x0fExecutorMetrics\x12&\n" +
 	"\fmemory_bytes\x18\x01 \x01(\x03H\x00R\vmemoryBytes\x88\x01\x01\x12$\n" +
 	"\vcpu_percent\x18\x02 \x01(\x01H\x01R\n" +
@@ -2282,6 +2298,7 @@ func file_browser_automation_studio_v1_execution_execution_proto_init() {
 	file_browser_automation_studio_v1_execution_execution_proto_msgTypes[2].OneofWrappers = []any{}
 	file_browser_automation_studio_v1_execution_execution_proto_msgTypes[3].OneofWrappers = []any{}
 	file_browser_automation_studio_v1_execution_execution_proto_msgTypes[4].OneofWrappers = []any{}
+	file_browser_automation_studio_v1_execution_execution_proto_msgTypes[5].OneofWrappers = []any{}
 	file_browser_automation_studio_v1_execution_execution_proto_msgTypes[6].OneofWrappers = []any{}
 	file_browser_automation_studio_v1_execution_execution_proto_msgTypes[10].OneofWrappers = []any{}
 	file_browser_automation_studio_v1_execution_execution_proto_msgTypes[11].OneofWrappers = []any{}

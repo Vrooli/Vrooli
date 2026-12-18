@@ -8,10 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+
 	"github.com/vrooli/vrooli/internal/credentialinventory"
 	"github.com/vrooli/vrooli/internal/credentialspec"
 	"github.com/vrooli/vrooli/internal/projectstate"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	testscenario "github.com/vrooli/vrooli/internal/scenario/scenariotest"
 	"github.com/vrooli/vrooli/internal/testenv"
 )
@@ -49,7 +50,7 @@ func readinessFixtureRootIn(t *testing.T, _ string, requiredCredential bool) str
 }
 
 func TestSetupReadinessVerdictReportsReadyWhenNothingIsUnresolved(t *testing.T) {
-	verdict := setupReadinessVerdict(credentialinventory.Result{}, nil, vrooliruntime.Report{}, nil)
+	verdict := setupReadinessVerdict(credentialinventory.Result{}, nil, hostreqkit.Report{}, nil)
 	if verdict.Status != ReadinessStatusReady || verdict.Source != ReadinessSourceInProcess {
 		t.Fatalf("verdict = %+v, want ready from the in-process source", verdict)
 	}
@@ -63,7 +64,7 @@ func TestSetupReadinessVerdictReportsReadyWhenNothingIsUnresolved(t *testing.T) 
 func TestSetupReadinessVerdictNamesAnAbsentRequiredCredential(t *testing.T) {
 	verdict := setupReadinessVerdict(
 		credentialinventory.Result{RequiredAbsent: []string{"vrooli/calendar:jwt-secret"}}, nil,
-		vrooliruntime.Report{}, nil)
+		hostreqkit.Report{}, nil)
 	if verdict.Status != ReadinessStatusMissing {
 		t.Fatalf("verdict = %+v, want missing", verdict)
 	}
@@ -74,7 +75,7 @@ func TestSetupReadinessVerdictNamesAnAbsentRequiredCredential(t *testing.T) {
 
 func TestSetupReadinessVerdictNamesAMissingRequiredHostItem(t *testing.T) {
 	verdict := setupReadinessVerdict(credentialinventory.Result{}, nil,
-		vrooliruntime.Report{MissingRequired: []string{"workspace_sandbox_userns"}}, nil)
+		hostreqkit.Report{MissingRequired: []string{"workspace_sandbox_userns"}}, nil)
 	if verdict.Status != ReadinessStatusMissing {
 		t.Fatalf("verdict = %+v, want missing", verdict)
 	}
@@ -86,7 +87,7 @@ func TestSetupReadinessVerdictNamesAMissingRequiredHostItem(t *testing.T) {
 // An optional item that is unresolved lowers the verdict without blocking it.
 func TestSetupReadinessVerdictReportsDegradedForOptionalGapsOnly(t *testing.T) {
 	verdict := setupReadinessVerdict(credentialinventory.Result{}, nil,
-		vrooliruntime.Report{MissingOptional: []string{"docker"}}, nil)
+		hostreqkit.Report{MissingOptional: []string{"docker"}}, nil)
 	if verdict.Status != ReadinessStatusDegraded || len(verdict.Blockers) != 0 {
 		t.Fatalf("verdict = %+v, want degraded with no blocker", verdict)
 	}
@@ -104,7 +105,7 @@ func TestSetupReadinessVerdictNeverReportsReadyFromAnUnreadSource(t *testing.T) 
 		{"requirements unreadable", nil, errUnreadableSource},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			verdict := setupReadinessVerdict(credentialinventory.Result{}, testCase.inventoryErr, vrooliruntime.Report{}, testCase.reportErr)
+			verdict := setupReadinessVerdict(credentialinventory.Result{}, testCase.inventoryErr, hostreqkit.Report{}, testCase.reportErr)
 			if verdict.Status == ReadinessStatusReady {
 				t.Fatalf("verdict = %+v, want a non-ready status", verdict)
 			}
@@ -130,8 +131,8 @@ func TestVerifySetupReadinessReadsTheProjectManifest(t *testing.T) {
 	withoutCredential := readinessFixtureRootIn(t, home, false)
 	withCredential := readinessFixtureRootIn(t, home, true)
 
-	base := verifySetupReadiness(withoutCredential, vrooliruntime.Report{}, nil)
-	verdict := verifySetupReadiness(withCredential, vrooliruntime.Report{}, nil)
+	base := verifySetupReadiness(withoutCredential, hostreqkit.Report{}, nil)
+	verdict := verifySetupReadiness(withCredential, hostreqkit.Report{}, nil)
 	requireBlockerDelta(t, base.Blockers, verdict.Blockers, "vrooli/readiness-fixture:token")
 }
 
@@ -145,17 +146,17 @@ func TestVerifySetupReadinessScopesWorkloadCredentialsToSelection(t *testing.T) 
 	}}}
 	testscenario.WriteScenarioService(t, root, "alpha", manifest)
 
-	unscoped := verifySetupReadiness(root, vrooliruntime.Report{}, nil)
+	unscoped := verifySetupReadiness(root, hostreqkit.Report{}, nil)
 	if !containsBlocker(unscoped.Blockers, "vrooli/alpha:token") {
 		t.Fatalf("unscoped readiness = %+v, want scenario credential blocker", unscoped)
 	}
-	minimal := verifySetupReadinessForOptions(root, home, vrooliruntime.Report{}, nil, Options{
+	minimal := verifySetupReadinessForOptions(root, home, hostreqkit.Report{}, nil, Options{
 		Resources: "none", Scenarios: "none",
 	})
 	if minimal.Status != ReadinessStatusReady || containsBlocker(minimal.Blockers, "vrooli/alpha:token") {
 		t.Fatalf("minimal readiness = %+v, want ready without unselected scenario credential blocker", minimal)
 	}
-	selected := verifySetupReadinessForOptions(root, home, vrooliruntime.Report{}, nil, Options{
+	selected := verifySetupReadinessForOptions(root, home, hostreqkit.Report{}, nil, Options{
 		Resources: "none", Scenarios: "alpha",
 	})
 	if !containsBlocker(selected.Blockers, "vrooli/alpha:token") {

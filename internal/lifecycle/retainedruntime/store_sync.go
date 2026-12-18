@@ -3,26 +3,132 @@ package retainedruntime
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io/fs"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 
 	"github.com/vrooli/vrooli/internal/config"
 )
 
-func syncTree(root string) error {
-	return filepath.WalkDir(root, func(p string, d fs.DirEntry, e error) error {
-		if e != nil {
-			return e
+// stageRuntime owns a unique private tree. scan supplied every ancestor
+// before its children and rejected symlink ancestors. Only the final release
+// rename is shared, so staging files need no separate publication locks.
+func stageRuntime(ctx context.Context, source, root string, entries []entry, syncDirectory func(string) error) error {
+	files := make([]entry, 0, len(entries))
+	var dirs [][]entry
+	for _, x := range entries {
+		if err := ctx.Err(); err != nil {
+			return err
 		}
-		if d.IsDir() {
-			return syncDir(p)
+		switch x.Kind {
+		case "dir":
+			if err := os.Mkdir(filepath.Join(root, x.Path), 0700); err != nil {
+				return err
+			}
+			depth := strings.Count(x.Path, "/")
+			for len(dirs) <= depth {
+				dirs = append(dirs, nil)
+			}
+			dirs[depth] = append(dirs[depth], x)
+		case "symlink":
+			if err := os.Symlink(x.Target, filepath.Join(root, x.Path)); err != nil {
+				return err
+			}
+		case "file":
+			files = append(files, x)
 		}
-		return nil
-	})
+	}
+	buffers := sync.Pool{New: func() any { return new([32 << 10]byte) }}
+	copyFile := func(x entry) error {
+		return config.WriteOwnedFileAtomicStreamLocked(filepath.Join(root, x.Path), os.FileMode(x.Mode), func(w io.Writer) error {
+			buf := buffers.Get().(*[32 << 10]byte)
+			defer buffers.Put(buf)
+			actual, err := hashFile(filepath.Join(source, x.Path), w, buf[:])
+			if err != nil {
+				return err
+			}
+			if actual != x.SHA256 {
+				return fmt.Errorf("source changed during capture: %s", x.Path)
+			}
+			return nil
+		})
+	}
+	if err := stageBatch(ctx, files, copyFile); err != nil {
+		return err
+	}
+	// Restore restrictive modes only after writing all children. Each directory
+	// must acknowledge its final entries and mode before its parent is synced.
+	for i := len(dirs) - 1; i >= 0; i-- {
+		if err := stageBatch(ctx, dirs[i], func(x entry) error {
+			path := filepath.Join(root, x.Path)
+			if err := os.Chmod(path, os.FileMode(x.Mode)); err != nil {
+				return err
+			}
+			return syncDirectory(path)
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Overlap independent syncs without opening an unbounded number of files.
+// Stop starting work on error and join all writers before stage cleanup.
+func stageBatch(ctx context.Context, entries []entry, apply func(entry) error) error {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	var wg sync.WaitGroup
+	jobs := make(chan entry)
+	// Each worker holds at most a source and a destination file.
+	const maxTransfers = 16
+	for range min(len(entries), maxTransfers) {
+		wg.Go(func() {
+			for x := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
+				if err := apply(x); err != nil {
+					cancel(err)
+					return
+				}
+			}
+		})
+	}
+queue:
+	for _, x := range entries {
+		select {
+		case <-ctx.Done():
+			break queue
+		case jobs <- x:
+		}
+	}
+	close(jobs)
+	wg.Wait()
+	return context.Cause(ctx)
+}
+
+// A failed or duplicate capture may already have restored read-only modes.
+// Restore owner traversal and deletion rights, parent first, confined to the
+// unpublished tree. A failure during creation can leave some paths absent.
+func discardStage(stage string, entries []entry) error {
+	root, err := os.OpenRoot(stage)
+	if err != nil {
+		return err
+	}
+	for _, x := range entries {
+		if x.Kind != "dir" || x.Mode&0o700 == 0o700 {
+			continue
+		}
+		if err := root.Chmod(filepath.Join("runtime", x.Path), 0o700); err != nil && !os.IsNotExist(err) {
+			return errors.Join(err, root.Close())
+		}
+	}
+	return errors.Join(root.Close(), os.RemoveAll(stage))
 }
 
 func (s *Store) Verify(ctx context.Context, scenario, variant, id string) (Release, error) {
@@ -106,7 +212,7 @@ func (s *Store) Verify(ctx context.Context, scenario, variant, id string) (Relea
 		if e != nil {
 			return out, e
 		}
-		h, e := fileHash(i.Path)
+		h, e := hashFile(i.Path, nil, nil)
 		if e != nil {
 			return out, e
 		}

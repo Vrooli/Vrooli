@@ -20,10 +20,8 @@ import (
 	resourceacquisition "github.com/vrooli/vrooli/internal/resources"
 	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/tools"
-	rendererprofile "github.com/vrooli/vrooli/internal/tools/renderer-profile"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
-	desktopmanifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
-	desktopprofiles "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/toolprofiles"
+	rendererprofile "github.com/vrooli/vrooli/packages/resource-deployment/rendererprofile"
 )
 
 const (
@@ -166,11 +164,11 @@ func stageManagedRendererProfiles(ctx context.Context, selectors []string, outDi
 	if err := os.MkdirAll(outDir, mndResourceArtifactsNumberOctal755); err != nil {
 		return fmt.Errorf("create renderer release directory: %w", err)
 	}
-	declarations := make([]desktopmanifest.ToolProfilePackage, 0, len(selectors))
-	declarationBySelector := make(map[string]desktopmanifest.ToolProfilePackage, len(selectors))
+	declarations := make([]resourcedeployment.ToolProfilePackage, 0, len(selectors))
+	declarationBySelector := make(map[string]resourcedeployment.ToolProfilePackage, len(selectors))
 	seen := make(map[string]bool, len(selectors))
 	for _, selector := range selectors {
-		declaration, _, ok := desktopprofiles.PinnedDeclaration(selector)
+		declaration, _, ok := rendererprofile.PinnedDeclaration(selector)
 		if !ok {
 			return fmt.Errorf("unsupported renderer profile %q", selector)
 		}
@@ -193,7 +191,7 @@ func stageManagedRendererProfiles(ctx context.Context, selectors []string, outDi
 			return err
 		}
 	}
-	if err := desktopmanifest.ValidateToolProfiles(declarations); err != nil {
+	if err := resourcedeployment.ValidateToolProfiles(declarations); err != nil {
 		return fmt.Errorf("validate renderer release declarations: %w", err)
 	}
 	sort.Slice(declarations, func(i, j int) bool { return declarations[i].ToolID < declarations[j].ToolID })
@@ -241,7 +239,7 @@ func writeFileExclusive(path string, data []byte, mode os.FileMode) error {
 }
 
 func rendererArtifactName(selector string) string {
-	_, toolName, _ := desktopprofiles.PinnedDeclaration(selector)
+	_, toolName, _ := rendererprofile.PinnedDeclaration(selector)
 	return "tool_" + toolName + "_linux_amd64"
 }
 

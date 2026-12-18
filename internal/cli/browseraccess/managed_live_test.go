@@ -1,8 +1,10 @@
 package browseraccess
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -18,11 +20,11 @@ import (
 // VROOLI_TEST_MANAGED_BROWSER=1 go test ./internal/cli/browseraccess -run TestManagedBrowserLive -count=1
 func TestManagedBrowserLive(t *testing.T) {
 	if os.Getenv("VROOLI_TEST_MANAGED_BROWSER") != "1" {
-		t.Skip("requires a live Agent Manager run and BAS")
+		t.Skip("requires a live Agent Manager run and Device Control")
 	}
 	page := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
-		io.WriteString(w, `<title>Ready</title><button id="go" onclick="document.title=document.title==='Ready'?'Clicked':'Twice'">Continue</button>`)
+		io.WriteString(w, `<title>Ready</title><script>let count=0</script><button id="go" onclick="document.title=['Clicked','Twice','Third','Fourth'][count++]">Continue</button>`)
 	}))
 	defer page.Close()
 	invoke := func(tool string, args ...string) []byte {
@@ -77,8 +79,69 @@ func TestManagedBrowserLive(t *testing.T) {
 	if err := os.WriteFile(file, []byte(`{"operation":"click","selector":"button#go"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	invoke("browser-automation-studio", "task", "--session", session.ID, "--request-file", file)
+	invoke("device-control", "task", "--session", session.ID, "--request-file", file)
 	observe("Clicked")
 	invoke("vrooli", "task", session.ID, "--request-file", file)
 	observe("Twice")
+	// An agent does not author nodes for direct input. A caller supplying a
+	// workflow identity must still be able to correlate the result.
+	for i, title := range []string{"Third", "Fourth"} {
+		instruction := map[string]any{"action": map[string]any{"type": "ACTION_TYPE_CLICK", "click": map[string]string{"selector": "button#go"}}}
+		if i == 1 {
+			instruction["node_id"] = "caller-step"
+		}
+		payload, err := json.Marshal(map[string]any{"instruction": instruction})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, payload, 0600); err != nil {
+			t.Fatal(err)
+		}
+		invoke("device-control", "act", "--session", session.ID, "--request-file", file)
+		observe(title)
+	}
+	for _, tool := range []string{"device-control", "vrooli"} {
+		args := []string{session.ID}
+		if tool == "device-control" {
+			args = []string{"--session", session.ID}
+		}
+		path := filepath.Join(t.TempDir(), "observation.png")
+		output := invoke(tool, append(append([]string{"observe"}, args...), "--out", path)...)
+		if bytes.Contains(output, []byte(`"data"`)) || !bytes.Contains(output, []byte(path)) {
+			t.Fatalf("unexpected screenshot metadata for %s", tool)
+		}
+		file, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := png.Decode(bytes.NewReader(file)); err != nil {
+			t.Fatal(err)
+		}
+		var trace struct {
+			Events []struct {
+				Kind   string
+				Effect string `json:"effect_class"`
+			}
+		}
+		if err := json.Unmarshal(invoke(tool, append([]string{"trace"}, args...)...), &trace); err != nil {
+			t.Fatal(err)
+		}
+		var navigation, clicks int
+		for _, event := range trace.Events {
+			if event.Kind != "action" {
+				continue
+			}
+			switch event.Effect {
+			case "navigation":
+				navigation++
+			case "ui":
+				clicks++
+			default:
+				t.Fatalf("unexpected effect %q", event.Effect)
+			}
+		}
+		if navigation != 1 || clicks != 4 {
+			t.Fatalf("%s trace recorded %d navigations and %d clicks, want one navigation and four clicks", tool, navigation, clicks)
+		}
+	}
 }

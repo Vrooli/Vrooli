@@ -80,7 +80,6 @@ func (s *uninstallService) Plan(request UninstallRequest) (UninstallPlan, error)
 		Remove:          remove,
 		Keep:            keep,
 		CannotAttribute: cannotAttribute,
-		Entries:         remove,
 		Disk:            disk,
 	}
 	plan.PlanHash = ComputePlanHash(plan)
@@ -110,10 +109,6 @@ func (s *uninstallService) Apply(request UninstallRequest) (RemovalReceipt, erro
 	if s.verify == nil || strings.TrimSpace(request.BreakGlass) == "" {
 		return RemovalReceipt{}, &SafetyError{Code: "break_glass_required", Detail: "a valid uninstall break-glass token is required"}
 	}
-
-	if err := s.verify(request.BreakGlass, s.now()); err != nil {
-		return RemovalReceipt{}, &SafetyError{Code: "break_glass_required", Detail: err.Error()}
-	}
 	path, err := s.planPath(request.PlanID)
 	if err != nil {
 		return RemovalReceipt{}, err
@@ -126,10 +121,8 @@ func (s *uninstallService) Apply(request UninstallRequest) (RemovalReceipt, erro
 	if err := json.Unmarshal(data, &plan); err != nil {
 		return RemovalReceipt{}, &SafetyError{Code: "plan_invalid", Path: path, Detail: err.Error()}
 	}
-	if s.boundVerify != nil {
-		if err := s.boundVerify(request.BreakGlass, request, plan, s.now()); err != nil {
-			return RemovalReceipt{}, &SafetyError{Code: "break_glass_required", Detail: err.Error()}
-		}
+	if err := s.verify(request.BreakGlass, request, plan, s.now()); err != nil {
+		return RemovalReceipt{}, &SafetyError{Code: "break_glass_required", Detail: err.Error()}
 	}
 	if plan.ID != request.PlanID || plan.Version != planVersion || plan.Target != target {
 		return RemovalReceipt{}, &SafetyError{Code: "plan_stale", Path: path, Detail: "plan identity or target no longer matches"}
@@ -151,9 +144,6 @@ func (s *uninstallService) Apply(request UninstallRequest) (RemovalReceipt, erro
 		return RemovalReceipt{}, &SafetyError{Code: "plan_stale", Path: mustInstallRecordPath(s.home), Detail: "install record changed since planning"}
 	}
 	entries := plan.Remove
-	if entries == nil {
-		entries = plan.Entries
-	}
 	for _, entry := range entries {
 		if err := validateEntry(entry, s.home); err != nil {
 			return RemovalReceipt{}, err
@@ -229,7 +219,7 @@ func (s *uninstallService) Verify(request UninstallRequest) (UninstallVerificati
 		Removed:   append([]RemovalReceiptEntry(nil), plan.Applied...),
 		Preserved: append([]UninstallDecision(nil), plan.Keep...), CannotAttribute: append([]UninstallDecision(nil), plan.CannotAttribute...),
 	}
-	for _, entry := range plan.RemoveOrEntries() {
+	for _, entry := range plan.Remove {
 		observed := RemovalReceiptEntry{Scope: entry.Scope, Kind: entry.Kind, Path: entry.Path}
 		if isContainerEntry(entry.Kind) || entry.Kind == EntryPackage {
 			verification.NotChecked = append(verification.NotChecked, observed)

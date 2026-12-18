@@ -19,13 +19,18 @@ const nodeHelpText = `Vrooli Node Commands
 Provision and inspect this machine as a Vrooli Bridge fleet node.
 
 Usage:
-  vrooli node join --control-plane-url URL [options]
-  vrooli node status [--state-dir DIR] [--json]
+  vrooli node plan [--json] [join options]
+  vrooli node join [--control-plane-url URL] [options]
+  vrooli node status [--state-dir DIR] [--check] [--json]
   vrooli node install-release --release-base-url URL --manifest PATH --signature PATH --public-key PATH --binary PATH [options]
 
 Subcommands:
-  join           Join this machine to a Bridge control plane (setup, pairing, service, online verification)
-  status         Show local node state, pairing files, and node-status freshness without contacting the control plane
+  plan           Preview what "vrooli node join" will attempt (platform, profile, posture, pairing,
+                 service, ordered steps, prerequisites, artifacts) without running commands or changing state.
+  join           Join this machine to a Bridge control plane (setup, pairing, service, online verification).
+                 The first run requires --control-plane-url; a bare re-run reuses the saved non-secret join intent.
+  status         Show local node state, operational checks, and exact next steps without contacting the control plane.
+                 --check exits non-zero when the node is unhealthy.
   install-release  Install an already-authenticated Vrooli release bundle (used by the installer shims)
 
 Run "vrooli node join --help" for join flags.
@@ -37,6 +42,8 @@ func (app *App) runNodeCommand(ctx *AppContext, args []string) error {
 		return err
 	}
 	switch args[0] {
+	case "plan":
+		return app.runNodePlan(ctx, args[1:])
 	case "join":
 		return app.runNodeJoin(ctx, args[1:])
 	case "status":
@@ -44,7 +51,7 @@ func (app *App) runNodeCommand(ctx *AppContext, args []string) error {
 	case "install-release":
 		return app.runNodeInstallRelease(ctx, args[1:])
 	default:
-		return clipolicy.UsageErrorf("node", "unsupported node subcommand %q (supported: join, status, install-release)", args[0])
+		return clipolicy.UsageErrorf("node", "unsupported node subcommand %q (supported: plan, join, status, install-release)", args[0])
 	}
 }
 
@@ -59,6 +66,57 @@ func (app *App) nodeRuntime(ctx *AppContext) nodebootstrap.Runtime {
 		}
 	}
 	return rt
+}
+
+const nodePlanHelpText = `Preview what a node join will attempt without executing it.
+
+Usage:
+  vrooli node plan [--json] [join options]
+
+Accepts the same flags, environment defaults, and saved join intent as
+"vrooli node join". The plan reports the resolved platform, setup profile and
+low-resource posture, source mode, pairing mode, native service manager, the
+canonical ordered bootstrap steps (with static skip reasons), prerequisites,
+expected artifacts, and warnings. It runs no commands and writes no files.
+
+Run "vrooli node join --help" for the complete flag surface.
+`
+
+func (app *App) runNodePlan(ctx *AppContext, args []string) error {
+	rt := app.nodeRuntime(ctx)
+	jsonOutput := ctx.Globals.JSON
+	filtered := make([]string, 0, len(args))
+	for _, arg := range args {
+		switch arg {
+		case "-h", "--help":
+			_, err := fmt.Fprint(ctx.Stdout, nodePlanHelpText)
+			return err
+		case "--json":
+			jsonOutput = true
+		default:
+			filtered = append(filtered, arg)
+		}
+	}
+	plan, err := nodebootstrap.PlanOptions(filtered, rt)
+	if err != nil {
+		if errors.Is(err, nodebootstrap.ErrHelp) {
+			_, writeErr := fmt.Fprint(ctx.Stdout, nodebootstrap.UsageText())
+			return writeErr
+		}
+		_, _ = fmt.Fprintf(ctx.Stderr, "node plan: %v\n", err)
+		_, _ = fmt.Fprint(ctx.Stderr, nodebootstrap.UsageText())
+		return rootcli.ExitCodeError{Code: nodebootstrap.ExitUsage, Silent_: true}
+	}
+	if jsonOutput {
+		encoded, marshalErr := json.MarshalIndent(plan, "", "  ")
+		if marshalErr != nil {
+			return marshalErr
+		}
+		_, err = fmt.Fprintln(ctx.Stdout, string(encoded))
+		return err
+	}
+	_, err = fmt.Fprint(ctx.Stdout, nodebootstrap.RenderNodePlan(plan))
+	return err
 }
 
 func (app *App) runNodeJoin(ctx *AppContext, args []string) error {
@@ -84,6 +142,7 @@ func (app *App) runNodeStatus(ctx *AppContext, args []string) error {
 	rt := app.nodeRuntime(ctx)
 	stateDir := nodebootstrap.StateDirFromRuntime(rt)
 	jsonOutput := ctx.Globals.JSON
+	checkOnly := false
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
@@ -92,6 +151,8 @@ func (app *App) runNodeStatus(ctx *AppContext, args []string) error {
 			return err
 		case arg == "--json":
 			jsonOutput = true
+		case arg == "--check":
+			checkOnly = true
 		case arg == "--state-dir":
 			if i+1 >= len(args) {
 				return clipolicy.UsageErrorf("node status", "missing value for --state-dir")
@@ -104,7 +165,11 @@ func (app *App) runNodeStatus(ctx *AppContext, args []string) error {
 			return clipolicy.UsageErrorf("node status", "unknown argument %q", arg)
 		}
 	}
-	status, err := nodebootstrap.ReadNodeStatus(stateDir, rt.Now())
+	stateDir = nodebootstrap.ExpandHome(stateDir, rt.Home)
+	status, err := nodebootstrap.InspectNodeStatus(stateDir, rt.Now(), nodebootstrap.NodeInspectOptions{
+		Home: rt.Home,
+		GOOS: rt.GOOS,
+	})
 	if err != nil {
 		_, _ = fmt.Fprintf(ctx.Stderr, "node status: %v\n", err)
 		return rootcli.ExitCodeError{Code: 1, Silent_: true}
@@ -115,6 +180,9 @@ func (app *App) runNodeStatus(ctx *AppContext, args []string) error {
 			return marshalErr
 		}
 		_, err = fmt.Fprintln(ctx.Stdout, string(encoded))
+		if err == nil && checkOnly && !status.Healthy {
+			return rootcli.ExitCodeError{Code: 1, Silent_: true}
+		}
 		return err
 	}
 	state := status.State
@@ -140,6 +208,33 @@ func (app *App) runNodeStatus(ctx *AppContext, args []string) error {
 		nodeID = "-"
 	}
 	fmt.Fprintf(&b, "Node ID: %s (%s)\n", nodeID, pairing)
+	if status.NodeName != "" {
+		fmt.Fprintf(&b, "Node name: %s\n", status.NodeName)
+	}
+	if status.SetupProfile != "" {
+		fmt.Fprintf(&b, "Setup profile: %s\n", status.SetupProfile)
+	}
+	if status.Release != nil {
+		label := status.Release.Version
+		var details []string
+		if status.Release.Channel != "" {
+			details = append(details, status.Release.Channel)
+		}
+		if status.Release.Revision != "" {
+			revision := status.Release.Revision
+			if len(revision) > 12 {
+				revision = revision[:12]
+			}
+			if status.Release.Dirty {
+				revision += "+dirty"
+			}
+			details = append(details, "revision "+revision)
+		}
+		if len(details) > 0 {
+			label += " (" + strings.Join(details, ", ") + ")"
+		}
+		fmt.Fprintf(&b, "Installed release: %s\n", label)
+	}
 	if status.ControlPlaneURL != "" {
 		fmt.Fprintf(&b, "Control plane: %s\n", status.ControlPlaneURL)
 	}
@@ -152,13 +247,46 @@ func (app *App) runNodeStatus(ctx *AppContext, args []string) error {
 	if status.Detail != "" {
 		fmt.Fprintf(&b, "Detail: %s\n", status.Detail)
 	}
+	if status.LastJoinOutcome != "" {
+		lastJoin := status.LastJoinOutcome
+		if status.LastJoinAt != "" {
+			lastJoin += " at " + status.LastJoinAt
+		}
+		fmt.Fprintf(&b, "Last join: %s\n", lastJoin)
+		if status.LastJoinDetail != "" {
+			fmt.Fprintf(&b, "Last join detail: %s\n", status.LastJoinDetail)
+		}
+	}
+	if status.SourceRoot != "" {
+		fmt.Fprintf(&b, "Source root: %s\n", status.SourceRoot)
+	}
 	fmt.Fprintf(&b, "State dir: %s\n", status.StateDir)
 	fmt.Fprintf(&b, "Status file: %s\n", status.StatusFile)
+	health := "unhealthy"
+	if status.Healthy {
+		health = "healthy"
+	}
+	fmt.Fprintf(&b, "Node health: %s\n", health)
+	if len(status.Checks) > 0 {
+		fmt.Fprintln(&b, "Checks:")
+		for _, check := range status.Checks {
+			fmt.Fprintf(&b, "  [%s] %s: %s\n", check.Status, check.ID, check.Detail)
+		}
+	}
+	if len(status.NextSteps) > 0 {
+		fmt.Fprintln(&b, "Next steps:")
+		for _, step := range status.NextSteps {
+			fmt.Fprintf(&b, "  - %s\n", step)
+		}
+	}
 	_, err = fmt.Fprint(ctx.Stdout, b.String())
+	if err == nil && checkOnly && !status.Healthy {
+		return rootcli.ExitCodeError{Code: 1, Silent_: true}
+	}
 	return err
 }
 
-const nodeInstallReleaseHelpText = `Install an authenticated Vrooli release bundle.
+const nodeInstallReleaseHelpBase = `Install an authenticated Vrooli release bundle.
 
 The focused installer shims verify the signed release manifest and the
 downloaded Vrooli binary, then invoke this command with those verified files.
@@ -172,15 +300,20 @@ Usage:
 Options:
   --install-dir DIR      Install the CLI here (default: $VROOLI_INSTALL_DIR or ~/.vrooli/bin)
   --no-source            Install only binaries/artifacts, not the source archive
+  --no-resources         Skip prebuilt managed-service resource artifacts
   --cli-only             Install only the Vrooli CLI (used by source-build bootstrap)
   --run-setup            Run the installed CLI's setup against the installed source
-  --profile NAME         Canonical setup profile (development|production|minimal; aliases accepted)
+  --profile NAME         {PROFILE_HELP} (also controls the release artifact footprint)
 `
+
+func nodeInstallReleaseHelpText() string {
+	return strings.Replace(nodeInstallReleaseHelpBase, "{PROFILE_HELP}", projectsetup.ProfileFlagDescription(), 1)
+}
 
 func (app *App) runNodeInstallRelease(ctx *AppContext, args []string) error {
 	for _, arg := range args {
 		if arg == "-h" || arg == "--help" {
-			_, err := fmt.Fprint(ctx.Stdout, nodeInstallReleaseHelpText)
+			_, err := fmt.Fprint(ctx.Stdout, nodeInstallReleaseHelpText())
 			return err
 		}
 	}
@@ -215,6 +348,8 @@ func (app *App) runNodeInstallRelease(ctx *AppContext, args []string) error {
 		switch {
 		case arg == "--no-source":
 			opts.InstallSource = false
+		case arg == "--no-resources":
+			opts.NoResources = true
 		case arg == "--cli-only":
 			opts.CLIOnly = true
 		case arg == "--run-setup":
@@ -283,6 +418,11 @@ func (app *App) runNodeInstallRelease(ctx *AppContext, args []string) error {
 			return clipolicy.UsageErrorf("node install-release", "%v", err)
 		}
 		opts.Profile = resolved.Name
+	}
+	if opts.Home != "" {
+		opts.InstallDir = nodebootstrap.ExpandHome(opts.InstallDir, opts.Home)
+		opts.SourceDir = nodebootstrap.ExpandHome(opts.SourceDir, opts.Home)
+		opts.ResourceArtifactDir = nodebootstrap.ExpandHome(opts.ResourceArtifactDir, opts.Home)
 	}
 	if opts.CLIOnly {
 		opts.InstallSource = false

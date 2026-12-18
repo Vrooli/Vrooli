@@ -282,7 +282,7 @@ func TestPruneHubReadsCurrentPointerAfterWaitingForRootLock(t *testing.T) {
 	pruneDone := make(chan error, 1)
 	go func() {
 		close(pruneStarted)
-		pruneDone <- PruneHubSnapshotsFromPointers(root, currentPointer, filepath.Join(root, "legacy-current"), time.Now(), nil)
+		pruneDone <- PruneHubSnapshotsFromPointer(root, currentPointer, time.Now(), nil)
 	}()
 	<-pruneStarted
 	// Let pruning reach the root-lock wait before switching the active locator.

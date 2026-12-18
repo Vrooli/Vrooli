@@ -22,6 +22,12 @@ service MachineService {
   rpc GetMachineConfiguration(GetMachineRequest) returns (GetMachineResponse);
   rpc ApplyMachineConfiguration(ApplyMachinePolicyRequest) returns (ApplyMachinePolicyResponse);
   rpc GetMachineDrift(GetMachineRequest) returns (GetMachineResponse);
+  // Carry the paired desktop's authenticated Bridge calls over its existing
+  // verified SSH connection. This does not grant screen or input access.
+  rpc SetDesktopLink(SetDesktopLinkRequest) returns (DesktopLink);
+  // Refresh only the agent running for the reviewed Mac login. The controller
+  // selects and signs the build. No enrollment or service settings change.
+  rpc UpdatePairedAgent(UpdatePairedAgentRequest) returns (UpdatePairedAgentResponse);
   rpc RevokeMachineNode(RevokeMachineNodeRequest) returns (RevokeMachineNodeResponse);
   rpc RepairMachine(RepairMachineRequest) returns (RepairMachineResponse);
   rpc MergeMachines(MergeMachinesRequest) returns (MergeMachinesResponse);
@@ -231,8 +237,41 @@ message ApplyMachinePolicyResponse {
 // Revocation is deliberately separate from Machine archive/removal and SSH
 // cleanup. It revokes the current paired Node locally first.
 message RevokeMachineNodeRequest {
+  // Exactly one target. A scoped request omits machine_id so an older
+  // server cannot accidentally revoke the latest node instead.
   string machine_id = 1;
+  ReviewedEnrollment expected_enrollment = 2;
 }
+message ReviewedEnrollment {
+  string machine_id = 1;
+  string node_id = 2;
+  int64 enrollment_generation = 3;
+}
+message SetDesktopLinkRequest {
+  ReviewedEnrollment enrollment = 1;
+  bool enabled = 2;
+}
+
+message DesktopLink {
+  ReviewedEnrollment enrollment = 1;
+  bool enabled = 2;
+  bool connected = 3;
+}
+
+message UpdatePairedAgentRequest {
+  ReviewedEnrollment enrollment = 1;
+}
+
+message UpdatePairedAgentResponse {
+  ReviewedEnrollment enrollment = 1;
+  // The controller build and the installed, locally signed binary differ.
+  string build_sha256 = 2;
+  string installed_sha256 = 3;
+  bool changed = 4;
+  bool connected = 5;
+  bool dry_run = 6;
+}
+
 message RevokeMachineNodeResponse {
   Machine machine = 1;
   string revoked_node_id = 2;

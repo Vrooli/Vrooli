@@ -36,6 +36,12 @@ const (
 	// DispatchServiceDispatchJobProcedure is the fully-qualified name of the DispatchService's
 	// DispatchJob RPC.
 	DispatchServiceDispatchJobProcedure = "/vrooli.vrooli_bridge.v1.dispatch.DispatchService/DispatchJob"
+	// DispatchServiceHoldDeviceLeaseProcedure is the fully-qualified name of the DispatchService's
+	// HoldDeviceLease RPC.
+	DispatchServiceHoldDeviceLeaseProcedure = "/vrooli.vrooli_bridge.v1.dispatch.DispatchService/HoldDeviceLease"
+	// DispatchServiceReleaseDeviceLeaseProcedure is the fully-qualified name of the DispatchService's
+	// ReleaseDeviceLease RPC.
+	DispatchServiceReleaseDeviceLeaseProcedure = "/vrooli.vrooli_bridge.v1.dispatch.DispatchService/ReleaseDeviceLease"
 )
 
 // DispatchServiceClient is a client for the vrooli.vrooli_bridge.v1.dispatch.DispatchService
@@ -48,6 +54,16 @@ type DispatchServiceClient interface {
 	// created. A target that is unknown/revoked/offline is rejected with the
 	// matching Connect code. Honours X-Dry-Run.
 	DispatchJob(context.Context, *connect.Request[dispatch.DispatchJobRequest]) (*connect.Response[dispatch.DispatchJobResponse], error)
+	// HoldDeviceLease records the short-lived authorization that lets a
+	// device-scoped dispatch run for device_id while lease_token is the lease the
+	// calling control plane holds. The device-control scenario owns the lease's
+	// lifecycle and policy; Bridge stores only this reach record, so a released
+	// or expired token can never authorize a later dispatch. Owner-gated.
+	HoldDeviceLease(context.Context, *connect.Request[dispatch.HoldDeviceLeaseRequest]) (*connect.Response[dispatch.DeviceLeaseResponse], error)
+	// ReleaseDeviceLease drops the reach record for device_id. Release is
+	// idempotent: a token that does not match the held lease (or no held lease)
+	// is a no-op so a control plane can always release on teardown. Owner-gated.
+	ReleaseDeviceLease(context.Context, *connect.Request[dispatch.ReleaseDeviceLeaseRequest]) (*connect.Response[dispatch.DeviceLeaseResponse], error)
 }
 
 // NewDispatchServiceClient constructs a client for the
@@ -68,17 +84,41 @@ func NewDispatchServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(dispatchServiceMethods.ByName("DispatchJob")),
 			connect.WithClientOptions(opts...),
 		),
+		holdDeviceLease: connect.NewClient[dispatch.HoldDeviceLeaseRequest, dispatch.DeviceLeaseResponse](
+			httpClient,
+			baseURL+DispatchServiceHoldDeviceLeaseProcedure,
+			connect.WithSchema(dispatchServiceMethods.ByName("HoldDeviceLease")),
+			connect.WithClientOptions(opts...),
+		),
+		releaseDeviceLease: connect.NewClient[dispatch.ReleaseDeviceLeaseRequest, dispatch.DeviceLeaseResponse](
+			httpClient,
+			baseURL+DispatchServiceReleaseDeviceLeaseProcedure,
+			connect.WithSchema(dispatchServiceMethods.ByName("ReleaseDeviceLease")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // dispatchServiceClient implements DispatchServiceClient.
 type dispatchServiceClient struct {
-	dispatchJob *connect.Client[dispatch.DispatchJobRequest, dispatch.DispatchJobResponse]
+	dispatchJob        *connect.Client[dispatch.DispatchJobRequest, dispatch.DispatchJobResponse]
+	holdDeviceLease    *connect.Client[dispatch.HoldDeviceLeaseRequest, dispatch.DeviceLeaseResponse]
+	releaseDeviceLease *connect.Client[dispatch.ReleaseDeviceLeaseRequest, dispatch.DeviceLeaseResponse]
 }
 
 // DispatchJob calls vrooli.vrooli_bridge.v1.dispatch.DispatchService.DispatchJob.
 func (c *dispatchServiceClient) DispatchJob(ctx context.Context, req *connect.Request[dispatch.DispatchJobRequest]) (*connect.Response[dispatch.DispatchJobResponse], error) {
 	return c.dispatchJob.CallUnary(ctx, req)
+}
+
+// HoldDeviceLease calls vrooli.vrooli_bridge.v1.dispatch.DispatchService.HoldDeviceLease.
+func (c *dispatchServiceClient) HoldDeviceLease(ctx context.Context, req *connect.Request[dispatch.HoldDeviceLeaseRequest]) (*connect.Response[dispatch.DeviceLeaseResponse], error) {
+	return c.holdDeviceLease.CallUnary(ctx, req)
+}
+
+// ReleaseDeviceLease calls vrooli.vrooli_bridge.v1.dispatch.DispatchService.ReleaseDeviceLease.
+func (c *dispatchServiceClient) ReleaseDeviceLease(ctx context.Context, req *connect.Request[dispatch.ReleaseDeviceLeaseRequest]) (*connect.Response[dispatch.DeviceLeaseResponse], error) {
+	return c.releaseDeviceLease.CallUnary(ctx, req)
 }
 
 // DispatchServiceHandler is an implementation of the
@@ -91,6 +131,16 @@ type DispatchServiceHandler interface {
 	// created. A target that is unknown/revoked/offline is rejected with the
 	// matching Connect code. Honours X-Dry-Run.
 	DispatchJob(context.Context, *connect.Request[dispatch.DispatchJobRequest]) (*connect.Response[dispatch.DispatchJobResponse], error)
+	// HoldDeviceLease records the short-lived authorization that lets a
+	// device-scoped dispatch run for device_id while lease_token is the lease the
+	// calling control plane holds. The device-control scenario owns the lease's
+	// lifecycle and policy; Bridge stores only this reach record, so a released
+	// or expired token can never authorize a later dispatch. Owner-gated.
+	HoldDeviceLease(context.Context, *connect.Request[dispatch.HoldDeviceLeaseRequest]) (*connect.Response[dispatch.DeviceLeaseResponse], error)
+	// ReleaseDeviceLease drops the reach record for device_id. Release is
+	// idempotent: a token that does not match the held lease (or no held lease)
+	// is a no-op so a control plane can always release on teardown. Owner-gated.
+	ReleaseDeviceLease(context.Context, *connect.Request[dispatch.ReleaseDeviceLeaseRequest]) (*connect.Response[dispatch.DeviceLeaseResponse], error)
 }
 
 // NewDispatchServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -106,10 +156,26 @@ func NewDispatchServiceHandler(svc DispatchServiceHandler, opts ...connect.Handl
 		connect.WithSchema(dispatchServiceMethods.ByName("DispatchJob")),
 		connect.WithHandlerOptions(opts...),
 	)
+	dispatchServiceHoldDeviceLeaseHandler := connect.NewUnaryHandler(
+		DispatchServiceHoldDeviceLeaseProcedure,
+		svc.HoldDeviceLease,
+		connect.WithSchema(dispatchServiceMethods.ByName("HoldDeviceLease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	dispatchServiceReleaseDeviceLeaseHandler := connect.NewUnaryHandler(
+		DispatchServiceReleaseDeviceLeaseProcedure,
+		svc.ReleaseDeviceLease,
+		connect.WithSchema(dispatchServiceMethods.ByName("ReleaseDeviceLease")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.vrooli_bridge.v1.dispatch.DispatchService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case DispatchServiceDispatchJobProcedure:
 			dispatchServiceDispatchJobHandler.ServeHTTP(w, r)
+		case DispatchServiceHoldDeviceLeaseProcedure:
+			dispatchServiceHoldDeviceLeaseHandler.ServeHTTP(w, r)
+		case DispatchServiceReleaseDeviceLeaseProcedure:
+			dispatchServiceReleaseDeviceLeaseHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -121,4 +187,12 @@ type UnimplementedDispatchServiceHandler struct{}
 
 func (UnimplementedDispatchServiceHandler) DispatchJob(context.Context, *connect.Request[dispatch.DispatchJobRequest]) (*connect.Response[dispatch.DispatchJobResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.dispatch.DispatchService.DispatchJob is not implemented"))
+}
+
+func (UnimplementedDispatchServiceHandler) HoldDeviceLease(context.Context, *connect.Request[dispatch.HoldDeviceLeaseRequest]) (*connect.Response[dispatch.DeviceLeaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.dispatch.DispatchService.HoldDeviceLease is not implemented"))
+}
+
+func (UnimplementedDispatchServiceHandler) ReleaseDeviceLease(context.Context, *connect.Request[dispatch.ReleaseDeviceLeaseRequest]) (*connect.Response[dispatch.DeviceLeaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.dispatch.DispatchService.ReleaseDeviceLease is not implemented"))
 }

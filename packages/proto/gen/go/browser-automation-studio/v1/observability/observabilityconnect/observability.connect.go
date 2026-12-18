@@ -45,20 +45,12 @@ const (
 	// ObservabilityServiceGetMetricsProcedure is the fully-qualified name of the ObservabilityService's
 	// GetMetrics RPC.
 	ObservabilityServiceGetMetricsProcedure = "/browser_automation_studio.v1.observability.ObservabilityService/GetMetrics"
-	// ObservabilityServiceGetDebugModeProcedure is the fully-qualified name of the
-	// ObservabilityService's GetDebugMode RPC.
-	ObservabilityServiceGetDebugModeProcedure = "/browser_automation_studio.v1.observability.ObservabilityService/GetDebugMode"
-	// ObservabilityServiceSetDebugModeProcedure is the fully-qualified name of the
-	// ObservabilityService's SetDebugMode RPC.
-	ObservabilityServiceSetDebugModeProcedure = "/browser_automation_studio.v1.observability.ObservabilityService/SetDebugMode"
 )
 
 // ObservabilityServiceClient is a client for the
 // browser_automation_studio.v1.observability.ObservabilityService service.
 type ObservabilityServiceClient interface {
-	// GetObservability returns the playwright-driver observability snapshot
-	// at the requested depth. depth/no_cache map to the legacy query
-	// parameters.
+	// Read a snapshot at the requested depth.
 	GetObservability(context.Context, *connect.Request[observability.GetObservabilityRequest]) (*connect.Response[observability.GetObservabilityResponse], error)
 	// RefreshObservability invalidates the playwright-driver cache.
 	RefreshObservability(context.Context, *connect.Request[observability.RefreshObservabilityRequest]) (*connect.Response[observability.RefreshObservabilityResponse], error)
@@ -67,10 +59,6 @@ type ObservabilityServiceClient interface {
 	GetSessionList(context.Context, *connect.Request[observability.GetSessionListRequest]) (*connect.Response[observability.GetSessionListResponse], error)
 	// GetMetrics returns the JSON-parsed Prometheus metrics snapshot.
 	GetMetrics(context.Context, *connect.Request[observability.GetMetricsRequest]) (*connect.Response[observability.GetMetricsResponse], error)
-	// GetDebugMode reports the in-process debug-mode toggle state.
-	GetDebugMode(context.Context, *connect.Request[observability.GetDebugModeRequest]) (*connect.Response[observability.DebugModeState], error)
-	// SetDebugMode enables or disables debug mode in-process.
-	SetDebugMode(context.Context, *connect.Request[observability.SetDebugModeRequest]) (*connect.Response[observability.DebugModeState], error)
 }
 
 // NewObservabilityServiceClient constructs a client for the
@@ -109,18 +97,6 @@ func NewObservabilityServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithSchema(observabilityServiceMethods.ByName("GetMetrics")),
 			connect.WithClientOptions(opts...),
 		),
-		getDebugMode: connect.NewClient[observability.GetDebugModeRequest, observability.DebugModeState](
-			httpClient,
-			baseURL+ObservabilityServiceGetDebugModeProcedure,
-			connect.WithSchema(observabilityServiceMethods.ByName("GetDebugMode")),
-			connect.WithClientOptions(opts...),
-		),
-		setDebugMode: connect.NewClient[observability.SetDebugModeRequest, observability.DebugModeState](
-			httpClient,
-			baseURL+ObservabilityServiceSetDebugModeProcedure,
-			connect.WithSchema(observabilityServiceMethods.ByName("SetDebugMode")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
@@ -130,8 +106,6 @@ type observabilityServiceClient struct {
 	refreshObservability *connect.Client[observability.RefreshObservabilityRequest, observability.RefreshObservabilityResponse]
 	getSessionList       *connect.Client[observability.GetSessionListRequest, observability.GetSessionListResponse]
 	getMetrics           *connect.Client[observability.GetMetricsRequest, observability.GetMetricsResponse]
-	getDebugMode         *connect.Client[observability.GetDebugModeRequest, observability.DebugModeState]
-	setDebugMode         *connect.Client[observability.SetDebugModeRequest, observability.DebugModeState]
 }
 
 // GetObservability calls
@@ -157,22 +131,10 @@ func (c *observabilityServiceClient) GetMetrics(ctx context.Context, req *connec
 	return c.getMetrics.CallUnary(ctx, req)
 }
 
-// GetDebugMode calls browser_automation_studio.v1.observability.ObservabilityService.GetDebugMode.
-func (c *observabilityServiceClient) GetDebugMode(ctx context.Context, req *connect.Request[observability.GetDebugModeRequest]) (*connect.Response[observability.DebugModeState], error) {
-	return c.getDebugMode.CallUnary(ctx, req)
-}
-
-// SetDebugMode calls browser_automation_studio.v1.observability.ObservabilityService.SetDebugMode.
-func (c *observabilityServiceClient) SetDebugMode(ctx context.Context, req *connect.Request[observability.SetDebugModeRequest]) (*connect.Response[observability.DebugModeState], error) {
-	return c.setDebugMode.CallUnary(ctx, req)
-}
-
 // ObservabilityServiceHandler is an implementation of the
 // browser_automation_studio.v1.observability.ObservabilityService service.
 type ObservabilityServiceHandler interface {
-	// GetObservability returns the playwright-driver observability snapshot
-	// at the requested depth. depth/no_cache map to the legacy query
-	// parameters.
+	// Read a snapshot at the requested depth.
 	GetObservability(context.Context, *connect.Request[observability.GetObservabilityRequest]) (*connect.Response[observability.GetObservabilityResponse], error)
 	// RefreshObservability invalidates the playwright-driver cache.
 	RefreshObservability(context.Context, *connect.Request[observability.RefreshObservabilityRequest]) (*connect.Response[observability.RefreshObservabilityResponse], error)
@@ -181,10 +143,6 @@ type ObservabilityServiceHandler interface {
 	GetSessionList(context.Context, *connect.Request[observability.GetSessionListRequest]) (*connect.Response[observability.GetSessionListResponse], error)
 	// GetMetrics returns the JSON-parsed Prometheus metrics snapshot.
 	GetMetrics(context.Context, *connect.Request[observability.GetMetricsRequest]) (*connect.Response[observability.GetMetricsResponse], error)
-	// GetDebugMode reports the in-process debug-mode toggle state.
-	GetDebugMode(context.Context, *connect.Request[observability.GetDebugModeRequest]) (*connect.Response[observability.DebugModeState], error)
-	// SetDebugMode enables or disables debug mode in-process.
-	SetDebugMode(context.Context, *connect.Request[observability.SetDebugModeRequest]) (*connect.Response[observability.DebugModeState], error)
 }
 
 // NewObservabilityServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -218,18 +176,6 @@ func NewObservabilityServiceHandler(svc ObservabilityServiceHandler, opts ...con
 		connect.WithSchema(observabilityServiceMethods.ByName("GetMetrics")),
 		connect.WithHandlerOptions(opts...),
 	)
-	observabilityServiceGetDebugModeHandler := connect.NewUnaryHandler(
-		ObservabilityServiceGetDebugModeProcedure,
-		svc.GetDebugMode,
-		connect.WithSchema(observabilityServiceMethods.ByName("GetDebugMode")),
-		connect.WithHandlerOptions(opts...),
-	)
-	observabilityServiceSetDebugModeHandler := connect.NewUnaryHandler(
-		ObservabilityServiceSetDebugModeProcedure,
-		svc.SetDebugMode,
-		connect.WithSchema(observabilityServiceMethods.ByName("SetDebugMode")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/browser_automation_studio.v1.observability.ObservabilityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ObservabilityServiceGetObservabilityProcedure:
@@ -240,10 +186,6 @@ func NewObservabilityServiceHandler(svc ObservabilityServiceHandler, opts ...con
 			observabilityServiceGetSessionListHandler.ServeHTTP(w, r)
 		case ObservabilityServiceGetMetricsProcedure:
 			observabilityServiceGetMetricsHandler.ServeHTTP(w, r)
-		case ObservabilityServiceGetDebugModeProcedure:
-			observabilityServiceGetDebugModeHandler.ServeHTTP(w, r)
-		case ObservabilityServiceSetDebugModeProcedure:
-			observabilityServiceSetDebugModeHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -267,12 +209,4 @@ func (UnimplementedObservabilityServiceHandler) GetSessionList(context.Context, 
 
 func (UnimplementedObservabilityServiceHandler) GetMetrics(context.Context, *connect.Request[observability.GetMetricsRequest]) (*connect.Response[observability.GetMetricsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("browser_automation_studio.v1.observability.ObservabilityService.GetMetrics is not implemented"))
-}
-
-func (UnimplementedObservabilityServiceHandler) GetDebugMode(context.Context, *connect.Request[observability.GetDebugModeRequest]) (*connect.Response[observability.DebugModeState], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("browser_automation_studio.v1.observability.ObservabilityService.GetDebugMode is not implemented"))
-}
-
-func (UnimplementedObservabilityServiceHandler) SetDebugMode(context.Context, *connect.Request[observability.SetDebugModeRequest]) (*connect.Response[observability.DebugModeState], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("browser_automation_studio.v1.observability.ObservabilityService.SetDebugMode is not implemented"))
 }

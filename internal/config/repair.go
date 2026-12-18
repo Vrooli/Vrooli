@@ -19,7 +19,6 @@ const RuntimeHomeOwnershipMigration = "runtime-home-ownership"
 type RepairScope struct {
 	RootClass string `json:"root_class"`
 	RootPath  string `json:"root_path"`
-	Legacy    bool   `json:"legacy"`
 }
 
 type RepairRequest struct {

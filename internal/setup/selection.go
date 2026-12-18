@@ -8,23 +8,20 @@ import (
 
 	"github.com/vrooli/vrooli/internal/operatorcapability"
 	setupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/setup/v1"
+	setupcontract "github.com/vrooli/vrooli/packages/setup-contract"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
-const SelectionSchemaVersion = "v1"
+const SelectionSchemaVersion = setupcontract.SelectionSchemaVersion
 
-// ValidateSelectionContract rejects an explicitly supplied selection version
-// that this control plane cannot interpret. An empty version remains accepted
-// for compatibility with older callers that predate the version field.
+// ValidateSelectionContract requires the current selection schema version.
+// Callers must name the contract they produced; silently accepting an unnamed
+// selection would make version negotiation impossible.
 func ValidateSelectionContract(selection *setupv1.Selection) error {
 	if selection == nil {
 		return errors.New("setup selection is required")
 	}
-	version := strings.TrimSpace(selection.GetSchemaVersion())
-	if version != "" && version != SelectionSchemaVersion {
-		return fmt.Errorf("unsupported setup selection schema version %q; supported version is %q", version, SelectionSchemaVersion)
-	}
-	return nil
+	return setupcontract.ValidateSelectionVersion(selection.GetSchemaVersion())
 }
 
 // DecodeSelectionB64 decodes the argv-safe setup/v1 handoff used by remote

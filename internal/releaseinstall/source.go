@@ -6,6 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	platformgo "github.com/vrooli/platform-go"
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 func (o Options) installSource(manifest Manifest) (string, error) {
@@ -23,8 +26,7 @@ func (o Options) installSource(manifest Manifest) (string, error) {
 			return "", fmt.Errorf("inspect VROOLI_SOURCE_DIR: %w", err)
 		}
 	} else {
-		sourceParent := filepath.Join(o.Home, ".vrooli", "src", digest)
-		sourceRoot = filepath.Join(sourceParent, "Vrooli")
+		sourceRoot = repocontract.SourceRootInCache(o.Home, digest)
 	}
 	if info, err := os.Stat(filepath.Join(sourceRoot, "go.mod")); err == nil && !info.IsDir() {
 		if err := writeSourceRootPointer(o.Home, sourceRoot); err != nil {
@@ -66,11 +68,11 @@ func extractSourceTo(archivePath, sourceRoot string, explicitSource bool, home, 
 		}
 		return nil
 	}
-	srcBase := filepath.Join(home, ".vrooli", "src")
+	srcBase := repocontract.SourceCacheRoot(home)
 	if err := os.MkdirAll(srcBase, 0o755); err != nil {
 		return fmt.Errorf("create source cache: %w", err)
 	}
-	sourceParent := filepath.Join(srcBase, digest)
+	sourceParent := repocontract.SourceCacheDir(home, digest)
 	stage, err := os.MkdirTemp(srcBase, digest+".new.*")
 	if err != nil {
 		return fmt.Errorf("create source staging directory: %w", err)
@@ -89,9 +91,9 @@ func extractSourceTo(archivePath, sourceRoot string, explicitSource bool, home, 
 }
 
 func writeSourceRootPointer(home, sourceRoot string) error {
-	pointerDir := filepath.Join(home, ".vrooli")
-	if err := os.MkdirAll(pointerDir, 0o755); err != nil {
+	pointer := repocontract.SourceRootPointerPath(home)
+	if err := os.MkdirAll(filepath.Dir(pointer), 0o755); err != nil {
 		return fmt.Errorf("create source pointer directory: %w", err)
 	}
-	return writeFileAtomic(filepath.Join(pointerDir, "source-root"), []byte(sourceRoot+"\n"), 0o644)
+	return platformgo.WriteFileAtomic(pointer, []byte(sourceRoot+"\n"), 0o644)
 }

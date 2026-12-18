@@ -75,6 +75,12 @@ func (s *Service) RecoverStale() int {
 }
 
 func (s *Service) Create(selection MatrixSelection) (*MatrixRun, error) {
+	return s.CreateForPipeline("", selection)
+}
+
+// CreateForPipeline binds each attempt and its captures to the build that
+// requested them. The association is durable across store reconstruction.
+func (s *Service) CreateForPipeline(pipelineID string, selection MatrixSelection) (*MatrixRun, error) {
 	if s == nil || s.store == nil {
 		return nil, fmt.Errorf("validation matrix store is unavailable")
 	}
@@ -91,6 +97,9 @@ func (s *Service) Create(selection MatrixSelection) (*MatrixRun, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if existing, ok := s.store.GetByIdempotencyKey(selection.IdempotencyKey); ok {
+		if existing.PipelineID != pipelineID {
+			return nil, fmt.Errorf("matrix key is bound to another pipeline")
+		}
 		return existing, nil
 	}
 	now := s.now()
@@ -101,7 +110,7 @@ func (s *Service) Create(selection MatrixSelection) (*MatrixRun, error) {
 		CreatedAt:           timestamppb.New(now),
 		EnvironmentProfiles: append([]domainv1.ValidationEnvironmentProfile(nil), selection.EnvironmentProfiles...),
 	}
-	run := &MatrixRun{RunID: runID, IdempotencyKey: selection.IdempotencyKey, Matrix: matrix, Selection: cloneSelection(selection), State: RunQueued, CreatedAt: now, UpdatedAt: now}
+	run := &MatrixRun{PipelineID: pipelineID, RunID: runID, IdempotencyKey: selection.IdempotencyKey, Matrix: matrix, Selection: cloneSelection(selection), State: RunQueued, CreatedAt: now, UpdatedAt: now}
 	for _, journey := range selection.Journeys {
 		run.Rows = append(run.Rows, MatrixRow{ID: stableID("row", journey.JourneyID), JourneyID: journey.JourneyID})
 	}
@@ -412,6 +421,7 @@ func (s *Service) executeCell(ctx context.Context, runID string, record *CellRec
 		return
 	}
 	request := CellRequest{
+		PipelineID:                     run.PipelineID,
 		RunID:                          run.RunID,
 		MatrixID:                       run.Matrix.GetMatrixId(),
 		Command:                        run.Selection.Command,

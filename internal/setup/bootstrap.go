@@ -17,11 +17,10 @@ import (
 )
 
 const (
-	bootstrapParameterA            = 2
-	setupDockerTool                = "docker"
-	setupCredentialStorePassphrase = "credential-store-passphrase"
-	setupOwnerVrooli               = "vrooli"
-	setupStageComplete             = "complete"
+	bootstrapParameterA = 2
+	setupDockerTool     = "docker"
+	setupOwnerVrooli    = "vrooli"
+	setupStageComplete  = "complete"
 )
 
 func bootstrapAwareRequirements(resolution hostreq.Resolution, bootstrapTools []string) hostreq.Resolution {
@@ -47,7 +46,7 @@ func bootstrapAwareRequirements(resolution hostreq.Resolution, bootstrapTools []
 		orderedTools = append(orderedTools, name)
 		if existing, ok := byName[name]; ok {
 			existing.Required = true
-			existing.Environments = []string{"development", "production", "minimal"}
+			existing.Environments = EnvironmentNames()
 			byName[name] = existing
 			continue
 		}
@@ -57,7 +56,7 @@ func bootstrapAwareRequirements(resolution hostreq.Resolution, bootstrapTools []
 			Required:     true,
 			Reasons:      []string{"Bootstrap source operations and subsequent source rebuilds"},
 			When:         []string{"setup"},
-			Environments: []string{"development", "production", "minimal"},
+			Environments: EnvironmentNames(),
 			Provenance: []hostreqspec.Provenance{{
 				Kind: "root", Name: "vrooli-bootstrap", Path: "internal/setup/setup.go", Source: "internal/setup/setup.go",
 			}},
@@ -89,7 +88,14 @@ func bootstrapAwareRequirements(resolution hostreq.Resolution, bootstrapTools []
 // phase must not fail on unrelated setup requirements such as manual tools or
 // resource-specific safeguards; those belong to the final setup invocation.
 func bootstrapOnlyRequirements(resolution hostreq.Resolution) hostreq.Resolution {
-	allowed := map[string]struct{}{"git": {}, "go": {}}
+	allowed := map[string]struct{}{}
+	for _, profile := range Profiles() {
+		for _, tool := range profile.BootstrapTools {
+			if name := strings.ToLower(strings.TrimSpace(tool)); name != "" {
+				allowed[name] = struct{}{}
+			}
+		}
+	}
 	tools := make([]hostreqspec.ResolvedRequirement, 0, len(allowed))
 	for _, requirement := range resolution.Tools {
 		if _, ok := allowed[strings.ToLower(strings.TrimSpace(requirement.Name))]; ok {
@@ -130,7 +136,7 @@ func addOnboardingApplyPrivilegeRequirement(resolution hostreq.Resolution, execu
 	return resolution
 }
 
-func ensureBootstrapHostTools(home string, opts vrooliruntime.EnsureOptions, tools []string) error {
+func ensureBootstrapHostTools(home string, opts hostreqkit.EnsureOptions, tools []string) error {
 	host := vrooliruntime.Current()
 	if err := ensureBootstrapPackageManager(host, home, opts, exec.LookPath, shell.Run); err != nil {
 		return err
@@ -172,9 +178,9 @@ const homebrewInstallURL = "https://raw.githubusercontent.com/Homebrew/install/H
 // distributions already ship their package manager, and Windows needs no
 // bootstrap because winget ships with supported Windows installations.
 func ensureBootstrapPackageManager(
-	host vrooliruntime.Host,
+	host hostreqkit.Host,
 	home string,
-	opts vrooliruntime.EnsureOptions,
+	opts hostreqkit.EnsureOptions,
 	lookPath func(string) (string, error),
 	run func(shell.Spec) error,
 ) error {

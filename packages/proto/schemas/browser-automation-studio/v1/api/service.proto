@@ -20,7 +20,7 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/browser-auto
 //
 // @stability beta
 //
-// gRPC service definition for Browser Automation Studio workflow operations.
+// Device Control workflow and execution services.
 // Defines CRUD operations for workflows and execution lifecycle.
 //
 // This service is designed for both:
@@ -65,9 +65,8 @@ service WorkflowsService {
 }
 
 // ExecutionsService declares execution-state queries and lifecycle controls.
-// All execution-artifact metadata listings (screenshots, videos, traces, HAR)
-// are JSON RPCs here; binary artifact downloads and replay-export streaming
-// remain REST under explicit RESTException markers.
+// Select a run before requesting screenshots, video, trace or HAR metadata.
+// The list operation does not inspect artifact directories.
 service ExecutionsService {
   // Lists executions, optionally filtered by workflow or project.
   rpc ListExecutions(ListExecutionsRequest) returns (ListExecutionsResponse);
@@ -335,8 +334,9 @@ message ListExecutionsRequest {
   // Filter by project ID.
   // @format uuid
   optional string project_id = 5 [(buf.validate.field).string.uuid = true];
-  // Include exportability information for each execution.
-  bool include_exportability = 6;
+  // The retired movie renderer used this flag.
+  reserved 6;
+  reserved "include_exportability";
 }
 
 // ListExecutionsResponse returns a list of executions with pagination.
@@ -347,23 +347,9 @@ message ListExecutionsResponse {
   int32 total = 2;
   // Whether more results are available.
   bool has_more = 3;
-  // Optional exportability info keyed by execution ID. Populated only when
-  // ListExecutionsRequest.include_exportability is true.
-  map<string, ExecutionExportability> exportability = 4;
-}
-
-// ExecutionExportability summarizes which export render-sources are available
-// for a single execution. Returned as a sidecar map on ListExecutionsResponse
-// when the caller requests it.
-message ExecutionExportability {
-  // True when a proto timeline file is present.
-  bool has_timeline = 1;
-  // True when at least one screenshot was captured.
-  bool has_screenshots = 2;
-  // True when a recorded video artifact is available.
-  bool has_recorded_video = 3;
-  // True when this execution has enough material to render an export.
-  bool is_exportable = 4;
+  // Movie export availability was never execution evidence.
+  reserved 4;
+  reserved "exportability";
 }
 
 // GetExecutionRequest identifies an execution to retrieve.
@@ -403,6 +389,9 @@ message ValidateWorkflowRequest {
   string baseline_workflow_id = 2;
   int32 expected_version = 3;
   bool require_assertion = 4;
+  // Project to validate against. A repair baseline must belong to that project.
+  // Delegated callers need independent Agent Manager authorization for this project.
+  optional string project_id = 5 [(buf.validate.field).string.uuid = true];
 }
 
 // ValidateWorkflowResponse wraps the validation result.

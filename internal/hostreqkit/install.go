@@ -10,11 +10,6 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 )
 
-const (
-	installChoco = "choco"
-	installYum   = "yum"
-)
-
 // RunningAsRootFn reports whether the current process has effective UID 0.
 // When true, WithSudo skips the sudo wrap entirely — there's nothing to
 // escalate. Exposed as a var for tests that want to simulate non-root or
@@ -84,6 +79,33 @@ func IsSudoSkipped(err error) bool {
 	return errors.Is(err, ErrSudoSkipped) || errors.Is(err, ErrSudoUnavailable)
 }
 
+var linuxPackageManagers = []string{helpersAptGet, helpersDnf, helpersYum, helpersZypper, helpersPacman, helpersApk}
+
+// LinuxPackageManagers returns the system package managers supported for
+// automatic installation in host detection order. Callers that scan PATH must
+// use this list so setup, node onboarding, and runtime host detection agree.
+func LinuxPackageManagers() []string {
+	return append([]string(nil), linuxPackageManagers...)
+}
+
+// WindowsHostPackageManagers returns the supported Windows package managers in
+// host detection order.
+func WindowsHostPackageManagers() []string {
+	return []string{helpersWinget, helpersChoco, helpersScoop}
+}
+
+// DarwinHostPackageManagers returns the supported macOS package managers in
+// host detection order.
+func DarwinHostPackageManagers() []string {
+	return []string{helpersBrew}
+}
+
+// LinuxHostPackageManagers returns the system package managers plus Homebrew,
+// which hosts may use as a user-owned fallback.
+func LinuxHostPackageManagers() []string {
+	return append(LinuxPackageManagers(), helpersBrew)
+}
+
 func InstallCommand(host Host, packageName, sudoMode string) (string, []string, error) {
 	command, args, err := packageInstallCommand(host, packageName)
 	if err != nil {
@@ -121,8 +143,10 @@ func packageInstallCommand(host Host, packageName string) (string, []string, err
 			return helpersAptGet, []string{"install", "-y", packageName}, nil
 		case helpersDnf:
 			return helpersDnf, []string{"install", "-y", packageName}, nil
-		case installYum:
-			return installYum, []string{"install", "-y", packageName}, nil
+		case helpersYum:
+			return helpersYum, []string{"install", "-y", packageName}, nil
+		case helpersZypper:
+			return helpersZypper, []string{"install", "-y", packageName}, nil
 		case helpersPacman:
 			return helpersPacman, []string{"-S", "--noconfirm", packageName}, nil
 		case helpersApk:
@@ -141,15 +165,48 @@ func packageInstallCommand(host Host, packageName string) (string, []string, err
 		switch strings.TrimSpace(host.PackageManager) {
 		case helpersWinget:
 			return helpersWinget, []string{"install", "--id", packageName, "--accept-package-agreements", "--accept-source-agreements"}, nil
-		case installChoco:
-			return installChoco, []string{"install", packageName, "-y"}, nil
+		case helpersChoco:
+			return helpersChoco, []string{"install", packageName, "-y"}, nil
 		case helpersScoop:
 			return helpersScoop, []string{"install", packageName}, nil
 		default:
-			return "", nil, fmt.Errorf("automatic install is unavailable without a supported Windows package manager")
+			return "", nil, fmt.Errorf("automatic install is unavailable without a supported Windows package manager (winget, choco, or scoop); install one or preinstall %s", packageName)
 		}
 	default:
 		return "", nil, fmt.Errorf("automatic install is unsupported on %s", defaultOS(host.OS))
+	}
+}
+
+// PackageRemovalCommand returns the native uninstall argv for a recorded
+// package manager so ownership cleanup shares one package-manager vocabulary
+// with installation.
+func PackageRemovalCommand(manager, packageName string) (string, []string, error) {
+	normalized := strings.ToLower(strings.TrimSpace(manager))
+	switch normalized {
+	case "homebrew":
+		normalized = helpersBrew
+	case helpersApt:
+		normalized = helpersAptGet
+	}
+	switch normalized {
+	case helpersBrew:
+		return helpersBrew, []string{"uninstall", "--", packageName}, nil
+	case helpersAptGet:
+		return helpersAptGet, []string{"remove", "-y", "--", packageName}, nil
+	case helpersDnf, helpersYum, helpersZypper:
+		return normalized, []string{"remove", "-y", packageName}, nil
+	case helpersPacman:
+		return helpersPacman, []string{"-Rns", "--noconfirm", packageName}, nil
+	case helpersApk:
+		return helpersApk, []string{"del", packageName}, nil
+	case helpersWinget:
+		return helpersWinget, []string{"uninstall", "--id", packageName, "--exact", "--silent"}, nil
+	case helpersChoco:
+		return helpersChoco, []string{"uninstall", packageName, "-y"}, nil
+	case helpersScoop:
+		return helpersScoop, []string{"uninstall", packageName}, nil
+	default:
+		return "", nil, fmt.Errorf("package uninstall is unavailable without a supported package manager")
 	}
 }
 

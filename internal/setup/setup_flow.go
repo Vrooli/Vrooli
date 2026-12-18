@@ -11,7 +11,6 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/privilegebroker"
 	"github.com/vrooli/vrooli/internal/projectstate"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	"github.com/vrooli/vrooli/internal/scenario"
 	setupassets "github.com/vrooli/vrooli/internal/setup/assets"
 	"github.com/vrooli/vrooli/internal/setupprivilege"
@@ -30,8 +29,8 @@ type setupFlow struct {
 type resolvedSetup struct {
 	requirements hostreq.Resolution
 	executable   string
-	ensure       vrooliruntime.EnsureOptions
-	report       vrooliruntime.Report
+	ensure       hostreqkit.EnsureOptions
+	report       hostreqkit.Report
 	brokerStatus *privilegebroker.SetupStatus
 	assetPlans   []scenarioAssetPlan
 }
@@ -100,10 +99,10 @@ func (f setupFlow) resolveRequirements() (resolvedSetup, error) {
 	if err != nil {
 		return resolvedSetup{}, fmt.Errorf("resolve executable for onboarding apply grant: %w", err)
 	}
-	if !f.opts.BootstrapOnly {
+	if !f.opts.BootstrapOnly && onboardingApplyGrantRequired(f.opts) {
 		requirements = addOnboardingApplyPrivilegeRequirement(requirements, executable)
 	}
-	ensure := vrooliruntime.EnsureOptions{Context: f.opts.Context, Environment: f.opts.Environment, SudoMode: f.opts.SudoMode, DryRun: f.opts.DryRun, AutoInstall: true, IncludeOptional: f.opts.IncludeOptional, MaintenanceWindow: f.opts.MaintenanceWindow, Stdout: f.stdout, Stderr: f.stderr, OnOperation: f.progress.Operation}
+	ensure := hostreqkit.EnsureOptions{Context: f.opts.Context, Environment: f.opts.Environment, SudoMode: f.opts.SudoMode, DryRun: f.opts.DryRun, AutoInstall: true, IncludeOptional: f.opts.IncludeOptional, MaintenanceWindow: f.opts.MaintenanceWindow, Stdout: f.stdout, Stderr: f.stderr, OnOperation: f.progress.Operation}
 	assetPlans, err := f.planScenarioAssets(requirements, ensure)
 	if err != nil {
 		return resolvedSetup{}, err
@@ -112,6 +111,35 @@ func (f setupFlow) resolveRequirements() (resolvedSetup, error) {
 		ensure.SetupPrivilegeSession = f.newSetupPrivilegeSession(executable)
 	}
 	return resolvedSetup{requirements: requirements, executable: executable, ensure: ensure, assetPlans: assetPlans}, nil
+}
+
+// resolveInspectionRequirements resolves the host requirements for a read-only
+// setup inspection (status/explain). It applies the same profile expansion and
+// bootstrap-tool policy as the apply flow without mutating anything.
+func (s *setupService) resolveInspectionRequirements(root, home string, opts Options, phase string) (hostreq.Resolution, error) {
+	requirements, err := s.deps.resolveHostRequirements(root, home, hostreq.ResolveOptions{
+		Environment: opts.Environment,
+		When:        phase,
+		Resources:   opts.Resources,
+		Scenarios:   opts.Scenarios,
+		Platform:    hostreqspec.CurrentPlatform(),
+	})
+	if err != nil {
+		return hostreq.Resolution{}, err
+	}
+	if phase != "setup" {
+		return requirements, nil
+	}
+	requirements = bootstrapAwareRequirements(requirements, opts.bootstrapTools())
+	if opts.BootstrapOnly {
+		return bootstrapOnlyRequirements(requirements), nil
+	}
+	if onboardingApplyGrantRequired(opts) {
+		if executable, executableErr := s.deps.osExecutable(); executableErr == nil {
+			requirements = addOnboardingApplyPrivilegeRequirement(requirements, executable)
+		}
+	}
+	return requirements, nil
 }
 
 func (f setupFlow) newSetupPrivilegeSession(executable string) setupPrivilegeSession {
@@ -125,7 +153,7 @@ func (f setupFlow) newSetupPrivilegeSession(executable string) setupPrivilegeSes
 // scenarios before setup mutates the host. Generic setup leaves unselected
 // scenarios untouched; a selected scenario's host tools and assets therefore
 // converge through the same setup invocation.
-func (f setupFlow) planScenarioAssets(requirements hostreq.Resolution, ensure vrooliruntime.EnsureOptions) ([]scenarioAssetPlan, error) {
+func (f setupFlow) planScenarioAssets(requirements hostreq.Resolution, ensure hostreqkit.EnsureOptions) ([]scenarioAssetPlan, error) {
 	selector := strings.TrimSpace(f.opts.Scenarios)
 	if selector == "" || strings.EqualFold(selector, setupNone) {
 		return nil, nil
@@ -208,7 +236,7 @@ func shouldCreateSetupPrivilegeSession(sudoMode string, elevation hostreqkit.Ele
 		elevation.Platform == string(hostreqspec.PlatformLinux) && !elevation.Elevated
 }
 
-func (f setupFlow) applyRequirements(resolved *resolvedSetup) (vrooliruntime.Report, bool, error) {
+func (f setupFlow) applyRequirements(resolved *resolvedSetup) (hostreqkit.Report, bool, error) {
 	if !f.opts.DryRun {
 		f.progress.StartPhase(PhaseBootstrap)
 		bootstrapTools := f.opts.bootstrapTools()
@@ -216,10 +244,10 @@ func (f setupFlow) applyRequirements(resolved *resolvedSetup) (vrooliruntime.Rep
 		f.progress.Operation("Checking bootstrap tools (" + toolList + ")")
 		_, _ = fmt.Fprintf(f.stdout, "[INFO]    Checking bootstrap tools (%s)...\n", toolList)
 		if err := f.service.deps.ensureBootstrapTools(f.home, resolved.ensure, bootstrapTools); err != nil {
-			return vrooliruntime.Report{}, false, err
+			return hostreqkit.Report{}, false, err
 		}
 		if err := f.opts.Context.Err(); err != nil {
-			return vrooliruntime.Report{}, false, err
+			return hostreqkit.Report{}, false, err
 		}
 		f.progress.CompletePhase()
 		// The remote deployment owner uses the privilege broker to apply the
@@ -232,7 +260,7 @@ func (f setupFlow) applyRequirements(resolved *resolvedSetup) (vrooliruntime.Rep
 		}
 		status, err := f.service.deps.installPrivilegeBroker(f.opts.Context, resolved.executable, brokerOptions, f.stdout, f.stderr)
 		if err != nil {
-			return vrooliruntime.Report{}, false, fmt.Errorf("install privilege broker before host requirements: %w", err)
+			return hostreqkit.Report{}, false, fmt.Errorf("install privilege broker before host requirements: %w", err)
 		}
 		resolved.brokerStatus = &status
 	}

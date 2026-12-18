@@ -182,6 +182,132 @@ func (x *Probe) GetReadOnly() bool {
 	return false
 }
 
+// A workload describes an advisory sizing comparison on a catalog offer.
+// No field grants capacity, authorizes a provider mutation or quotes spend.
+type Workload struct {
+	state                    protoimpl.MessageState `protogen:"open.v1"`
+	Scenario                 string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	OfferId                  string                 `protobuf:"bytes,2,opt,name=offer_id,json=offerId,proto3" json:"offer_id,omitempty"`
+	BrowserSlots             uint32                 `protobuf:"varint,3,opt,name=browser_slots,json=browserSlots,proto3" json:"browser_slots,omitempty"`
+	ExecutionSeconds         uint32                 `protobuf:"varint,4,opt,name=execution_seconds,json=executionSeconds,proto3" json:"execution_seconds,omitempty"`
+	DrainSeconds             uint32                 `protobuf:"varint,5,opt,name=drain_seconds,json=drainSeconds,proto3" json:"drain_seconds,omitempty"`
+	LeaseSeconds             uint32                 `protobuf:"varint,6,opt,name=lease_seconds,json=leaseSeconds,proto3" json:"lease_seconds,omitempty"`
+	CpuMillis                uint32                 `protobuf:"varint,7,opt,name=cpu_millis,json=cpuMillis,proto3" json:"cpu_millis,omitempty"`
+	MemoryMib                uint32                 `protobuf:"varint,8,opt,name=memory_mib,json=memoryMib,proto3" json:"memory_mib,omitempty"`
+	ComputeManagerReviewPath string                 `protobuf:"bytes,9,opt,name=compute_manager_review_path,json=computeManagerReviewPath,proto3" json:"compute_manager_review_path,omitempty"`
+	PreflightPath            string                 `protobuf:"bytes,10,opt,name=preflight_path,json=preflightPath,proto3" json:"preflight_path,omitempty"`
+	Image                    string                 `protobuf:"bytes,11,opt,name=image,proto3" json:"image,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *Workload) Reset() {
+	*x = Workload{}
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Workload) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Workload) ProtoMessage() {}
+
+func (x *Workload) ProtoReflect() protoreflect.Message {
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Workload.ProtoReflect.Descriptor instead.
+func (*Workload) Descriptor() ([]byte, []int) {
+	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *Workload) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *Workload) GetOfferId() string {
+	if x != nil {
+		return x.OfferId
+	}
+	return ""
+}
+
+func (x *Workload) GetBrowserSlots() uint32 {
+	if x != nil {
+		return x.BrowserSlots
+	}
+	return 0
+}
+
+func (x *Workload) GetExecutionSeconds() uint32 {
+	if x != nil {
+		return x.ExecutionSeconds
+	}
+	return 0
+}
+
+func (x *Workload) GetDrainSeconds() uint32 {
+	if x != nil {
+		return x.DrainSeconds
+	}
+	return 0
+}
+
+func (x *Workload) GetLeaseSeconds() uint32 {
+	if x != nil {
+		return x.LeaseSeconds
+	}
+	return 0
+}
+
+func (x *Workload) GetCpuMillis() uint32 {
+	if x != nil {
+		return x.CpuMillis
+	}
+	return 0
+}
+
+func (x *Workload) GetMemoryMib() uint32 {
+	if x != nil {
+		return x.MemoryMib
+	}
+	return 0
+}
+
+func (x *Workload) GetComputeManagerReviewPath() string {
+	if x != nil {
+		return x.ComputeManagerReviewPath
+	}
+	return ""
+}
+
+func (x *Workload) GetPreflightPath() string {
+	if x != nil {
+		return x.PreflightPath
+	}
+	return ""
+}
+
+func (x *Workload) GetImage() string {
+	if x != nil {
+		return x.Image
+	}
+	return ""
+}
+
 type Offer struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -192,14 +318,15 @@ type Offer struct {
 	// Advertised catalogue amounts. Zero means unspecified, never available capacity.
 	VcpuCount uint32 `protobuf:"varint,6,opt,name=vcpu_count,json=vcpuCount,proto3" json:"vcpu_count,omitempty"`
 	// Provider's nominal GB label, not a measured count of usable bytes.
-	MemoryGb      uint32 `protobuf:"varint,7,opt,name=memory_gb,json=memoryGb,proto3" json:"memory_gb,omitempty"`
+	MemoryGb      uint32      `protobuf:"varint,7,opt,name=memory_gb,json=memoryGb,proto3" json:"memory_gb,omitempty"`
+	Workloads     []*Workload `protobuf:"bytes,8,rep,name=workloads,proto3" json:"workloads,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Offer) Reset() {
 	*x = Offer{}
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[2]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -211,7 +338,7 @@ func (x *Offer) String() string {
 func (*Offer) ProtoMessage() {}
 
 func (x *Offer) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[2]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -224,7 +351,7 @@ func (x *Offer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Offer.ProtoReflect.Descriptor instead.
 func (*Offer) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{2}
+	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Offer) GetId() string {
@@ -276,6 +403,13 @@ func (x *Offer) GetMemoryGb() uint32 {
 	return 0
 }
 
+func (x *Offer) GetWorkloads() []*Workload {
+	if x != nil {
+		return x.Workloads
+	}
+	return nil
+}
+
 type Provider struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
 	Id                  string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -295,7 +429,7 @@ type Provider struct {
 
 func (x *Provider) Reset() {
 	*x = Provider{}
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[3]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -307,7 +441,7 @@ func (x *Provider) String() string {
 func (*Provider) ProtoMessage() {}
 
 func (x *Provider) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[3]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -320,7 +454,7 @@ func (x *Provider) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Provider.ProtoReflect.Descriptor instead.
 func (*Provider) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{3}
+	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Provider) GetId() string {
@@ -415,7 +549,7 @@ type ReadinessEvidence struct {
 
 func (x *ReadinessEvidence) Reset() {
 	*x = ReadinessEvidence{}
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[4]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -427,7 +561,7 @@ func (x *ReadinessEvidence) String() string {
 func (*ReadinessEvidence) ProtoMessage() {}
 
 func (x *ReadinessEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[4]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -440,7 +574,7 @@ func (x *ReadinessEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadinessEvidence.ProtoReflect.Descriptor instead.
 func (*ReadinessEvidence) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{4}
+	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ReadinessEvidence) GetId() string {
@@ -512,7 +646,7 @@ type PriceFact struct {
 
 func (x *PriceFact) Reset() {
 	*x = PriceFact{}
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[5]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -524,7 +658,7 @@ func (x *PriceFact) String() string {
 func (*PriceFact) ProtoMessage() {}
 
 func (x *PriceFact) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[5]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -537,7 +671,7 @@ func (x *PriceFact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PriceFact.ProtoReflect.Descriptor instead.
 func (*PriceFact) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{5}
+	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *PriceFact) GetProvider() string {
@@ -642,7 +776,7 @@ type ProviderReadiness struct {
 
 func (x *ProviderReadiness) Reset() {
 	*x = ProviderReadiness{}
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[6]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -654,7 +788,7 @@ func (x *ProviderReadiness) String() string {
 func (*ProviderReadiness) ProtoMessage() {}
 
 func (x *ProviderReadiness) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[6]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -667,7 +801,7 @@ func (x *ProviderReadiness) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderReadiness.ProtoReflect.Descriptor instead.
 func (*ProviderReadiness) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{6}
+	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ProviderReadiness) GetProviderId() string {
@@ -748,7 +882,7 @@ type ListProvidersRequest struct {
 
 func (x *ListProvidersRequest) Reset() {
 	*x = ListProvidersRequest{}
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[7]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -760,7 +894,7 @@ func (x *ListProvidersRequest) String() string {
 func (*ListProvidersRequest) ProtoMessage() {}
 
 func (x *ListProvidersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[7]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -773,7 +907,7 @@ func (x *ListProvidersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProvidersRequest.ProtoReflect.Descriptor instead.
 func (*ListProvidersRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{7}
+	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{8}
 }
 
 type ListProvidersResponse struct {
@@ -785,7 +919,7 @@ type ListProvidersResponse struct {
 
 func (x *ListProvidersResponse) Reset() {
 	*x = ListProvidersResponse{}
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[8]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -797,7 +931,7 @@ func (x *ListProvidersResponse) String() string {
 func (*ListProvidersResponse) ProtoMessage() {}
 
 func (x *ListProvidersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[8]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -810,7 +944,7 @@ func (x *ListProvidersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProvidersResponse.ProtoReflect.Descriptor instead.
 func (*ListProvidersResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{8}
+	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListProvidersResponse) GetProviders() []*Provider {
@@ -830,7 +964,7 @@ type BeginSetupStepRequest struct {
 
 func (x *BeginSetupStepRequest) Reset() {
 	*x = BeginSetupStepRequest{}
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[9]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -842,7 +976,7 @@ func (x *BeginSetupStepRequest) String() string {
 func (*BeginSetupStepRequest) ProtoMessage() {}
 
 func (x *BeginSetupStepRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[9]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -855,7 +989,7 @@ func (x *BeginSetupStepRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BeginSetupStepRequest.ProtoReflect.Descriptor instead.
 func (*BeginSetupStepRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{9}
+	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *BeginSetupStepRequest) GetProviderId() string {
@@ -882,7 +1016,7 @@ type BeginSetupStepResponse struct {
 
 func (x *BeginSetupStepResponse) Reset() {
 	*x = BeginSetupStepResponse{}
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[10]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -894,7 +1028,7 @@ func (x *BeginSetupStepResponse) String() string {
 func (*BeginSetupStepResponse) ProtoMessage() {}
 
 func (x *BeginSetupStepResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[10]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -907,7 +1041,7 @@ func (x *BeginSetupStepResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BeginSetupStepResponse.ProtoReflect.Descriptor instead.
 func (*BeginSetupStepResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{10}
+	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *BeginSetupStepResponse) GetAskId() string {
@@ -933,7 +1067,7 @@ type GetReadinessRequest struct {
 
 func (x *GetReadinessRequest) Reset() {
 	*x = GetReadinessRequest{}
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[11]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -945,7 +1079,7 @@ func (x *GetReadinessRequest) String() string {
 func (*GetReadinessRequest) ProtoMessage() {}
 
 func (x *GetReadinessRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[11]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -958,7 +1092,7 @@ func (x *GetReadinessRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReadinessRequest.ProtoReflect.Descriptor instead.
 func (*GetReadinessRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{11}
+	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetReadinessRequest) GetProviderId() string {
@@ -977,7 +1111,7 @@ type GetReadinessResponse struct {
 
 func (x *GetReadinessResponse) Reset() {
 	*x = GetReadinessResponse{}
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[12]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -989,7 +1123,7 @@ func (x *GetReadinessResponse) String() string {
 func (*GetReadinessResponse) ProtoMessage() {}
 
 func (x *GetReadinessResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[12]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1002,7 +1136,7 @@ func (x *GetReadinessResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReadinessResponse.ProtoReflect.Descriptor instead.
 func (*GetReadinessResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{12}
+	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetReadinessResponse) GetReadiness() *ProviderReadiness {
@@ -1023,7 +1157,7 @@ type VerifyProviderRequest struct {
 
 func (x *VerifyProviderRequest) Reset() {
 	*x = VerifyProviderRequest{}
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[13]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1035,7 +1169,7 @@ func (x *VerifyProviderRequest) String() string {
 func (*VerifyProviderRequest) ProtoMessage() {}
 
 func (x *VerifyProviderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[13]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1048,7 +1182,7 @@ func (x *VerifyProviderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyProviderRequest.ProtoReflect.Descriptor instead.
 func (*VerifyProviderRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{13}
+	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *VerifyProviderRequest) GetProviderId() string {
@@ -1081,7 +1215,7 @@ type VerifyProviderResponse struct {
 
 func (x *VerifyProviderResponse) Reset() {
 	*x = VerifyProviderResponse{}
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[14]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1093,7 +1227,7 @@ func (x *VerifyProviderResponse) String() string {
 func (*VerifyProviderResponse) ProtoMessage() {}
 
 func (x *VerifyProviderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[14]
+	mi := &file_compute_manager_v1_setup_setup_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1106,7 +1240,7 @@ func (x *VerifyProviderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyProviderResponse.ProtoReflect.Descriptor instead.
 func (*VerifyProviderResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{14}
+	return file_compute_manager_v1_setup_setup_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *VerifyProviderResponse) GetReadiness() *ProviderReadiness {
@@ -1135,7 +1269,22 @@ const file_compute_manager_v1_setup_setup_proto_rawDesc = "" +
 	"\n" +
 	"permission\x18\x04 \x01(\tR\n" +
 	"permission\x12\x1b\n" +
-	"\tread_only\x18\x05 \x01(\bR\breadOnly\"\xad\x01\n" +
+	"\tread_only\x18\x05 \x01(\bR\breadOnly\"\x97\x03\n" +
+	"\bWorkload\x12\x1a\n" +
+	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x19\n" +
+	"\boffer_id\x18\x02 \x01(\tR\aofferId\x12#\n" +
+	"\rbrowser_slots\x18\x03 \x01(\rR\fbrowserSlots\x12+\n" +
+	"\x11execution_seconds\x18\x04 \x01(\rR\x10executionSeconds\x12#\n" +
+	"\rdrain_seconds\x18\x05 \x01(\rR\fdrainSeconds\x12#\n" +
+	"\rlease_seconds\x18\x06 \x01(\rR\fleaseSeconds\x12\x1d\n" +
+	"\n" +
+	"cpu_millis\x18\a \x01(\rR\tcpuMillis\x12\x1d\n" +
+	"\n" +
+	"memory_mib\x18\b \x01(\rR\tmemoryMib\x12=\n" +
+	"\x1bcompute_manager_review_path\x18\t \x01(\tR\x18computeManagerReviewPath\x12%\n" +
+	"\x0epreflight_path\x18\n" +
+	" \x01(\tR\rpreflightPath\x12\x14\n" +
+	"\x05image\x18\v \x01(\tR\x05image\"\xf6\x01\n" +
 	"\x05Offer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x10\n" +
@@ -1144,7 +1293,8 @@ const file_compute_manager_v1_setup_setup_proto_rawDesc = "" +
 	"\aregions\x18\x05 \x03(\tR\aregions\x12\x1d\n" +
 	"\n" +
 	"vcpu_count\x18\x06 \x01(\rR\tvcpuCount\x12\x1b\n" +
-	"\tmemory_gb\x18\a \x01(\rR\bmemoryGb\"\xfc\x04\n" +
+	"\tmemory_gb\x18\a \x01(\rR\bmemoryGb\x12G\n" +
+	"\tworkloads\x18\b \x03(\v2).vrooli.compute_manager.v1.setup.WorkloadR\tworkloads\"\xfc\x04\n" +
 	"\bProvider\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1f\n" +
@@ -1244,52 +1394,54 @@ func file_compute_manager_v1_setup_setup_proto_rawDescGZIP() []byte {
 	return file_compute_manager_v1_setup_setup_proto_rawDescData
 }
 
-var file_compute_manager_v1_setup_setup_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_compute_manager_v1_setup_setup_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_compute_manager_v1_setup_setup_proto_goTypes = []any{
 	(*ConsoleStep)(nil),            // 0: vrooli.compute_manager.v1.setup.ConsoleStep
 	(*Probe)(nil),                  // 1: vrooli.compute_manager.v1.setup.Probe
-	(*Offer)(nil),                  // 2: vrooli.compute_manager.v1.setup.Offer
-	(*Provider)(nil),               // 3: vrooli.compute_manager.v1.setup.Provider
-	(*ReadinessEvidence)(nil),      // 4: vrooli.compute_manager.v1.setup.ReadinessEvidence
-	(*PriceFact)(nil),              // 5: vrooli.compute_manager.v1.setup.PriceFact
-	(*ProviderReadiness)(nil),      // 6: vrooli.compute_manager.v1.setup.ProviderReadiness
-	(*ListProvidersRequest)(nil),   // 7: vrooli.compute_manager.v1.setup.ListProvidersRequest
-	(*ListProvidersResponse)(nil),  // 8: vrooli.compute_manager.v1.setup.ListProvidersResponse
-	(*BeginSetupStepRequest)(nil),  // 9: vrooli.compute_manager.v1.setup.BeginSetupStepRequest
-	(*BeginSetupStepResponse)(nil), // 10: vrooli.compute_manager.v1.setup.BeginSetupStepResponse
-	(*GetReadinessRequest)(nil),    // 11: vrooli.compute_manager.v1.setup.GetReadinessRequest
-	(*GetReadinessResponse)(nil),   // 12: vrooli.compute_manager.v1.setup.GetReadinessResponse
-	(*VerifyProviderRequest)(nil),  // 13: vrooli.compute_manager.v1.setup.VerifyProviderRequest
-	(*VerifyProviderResponse)(nil), // 14: vrooli.compute_manager.v1.setup.VerifyProviderResponse
-	nil,                            // 15: vrooli.compute_manager.v1.setup.Provider.BillingFactsEntry
-	(*timestamppb.Timestamp)(nil),  // 16: google.protobuf.Timestamp
+	(*Workload)(nil),               // 2: vrooli.compute_manager.v1.setup.Workload
+	(*Offer)(nil),                  // 3: vrooli.compute_manager.v1.setup.Offer
+	(*Provider)(nil),               // 4: vrooli.compute_manager.v1.setup.Provider
+	(*ReadinessEvidence)(nil),      // 5: vrooli.compute_manager.v1.setup.ReadinessEvidence
+	(*PriceFact)(nil),              // 6: vrooli.compute_manager.v1.setup.PriceFact
+	(*ProviderReadiness)(nil),      // 7: vrooli.compute_manager.v1.setup.ProviderReadiness
+	(*ListProvidersRequest)(nil),   // 8: vrooli.compute_manager.v1.setup.ListProvidersRequest
+	(*ListProvidersResponse)(nil),  // 9: vrooli.compute_manager.v1.setup.ListProvidersResponse
+	(*BeginSetupStepRequest)(nil),  // 10: vrooli.compute_manager.v1.setup.BeginSetupStepRequest
+	(*BeginSetupStepResponse)(nil), // 11: vrooli.compute_manager.v1.setup.BeginSetupStepResponse
+	(*GetReadinessRequest)(nil),    // 12: vrooli.compute_manager.v1.setup.GetReadinessRequest
+	(*GetReadinessResponse)(nil),   // 13: vrooli.compute_manager.v1.setup.GetReadinessResponse
+	(*VerifyProviderRequest)(nil),  // 14: vrooli.compute_manager.v1.setup.VerifyProviderRequest
+	(*VerifyProviderResponse)(nil), // 15: vrooli.compute_manager.v1.setup.VerifyProviderResponse
+	nil,                            // 16: vrooli.compute_manager.v1.setup.Provider.BillingFactsEntry
+	(*timestamppb.Timestamp)(nil),  // 17: google.protobuf.Timestamp
 }
 var file_compute_manager_v1_setup_setup_proto_depIdxs = []int32{
-	0,  // 0: vrooli.compute_manager.v1.setup.Provider.console_steps:type_name -> vrooli.compute_manager.v1.setup.ConsoleStep
-	1,  // 1: vrooli.compute_manager.v1.setup.Provider.probes:type_name -> vrooli.compute_manager.v1.setup.Probe
-	2,  // 2: vrooli.compute_manager.v1.setup.Provider.offers:type_name -> vrooli.compute_manager.v1.setup.Offer
-	15, // 3: vrooli.compute_manager.v1.setup.Provider.billing_facts:type_name -> vrooli.compute_manager.v1.setup.Provider.BillingFactsEntry
-	16, // 4: vrooli.compute_manager.v1.setup.ReadinessEvidence.checked_at:type_name -> google.protobuf.Timestamp
-	16, // 5: vrooli.compute_manager.v1.setup.PriceFact.observed_at:type_name -> google.protobuf.Timestamp
-	16, // 6: vrooli.compute_manager.v1.setup.PriceFact.expires_at:type_name -> google.protobuf.Timestamp
-	4,  // 7: vrooli.compute_manager.v1.setup.ProviderReadiness.evidence:type_name -> vrooli.compute_manager.v1.setup.ReadinessEvidence
-	5,  // 8: vrooli.compute_manager.v1.setup.ProviderReadiness.prices:type_name -> vrooli.compute_manager.v1.setup.PriceFact
-	3,  // 9: vrooli.compute_manager.v1.setup.ListProvidersResponse.providers:type_name -> vrooli.compute_manager.v1.setup.Provider
-	6,  // 10: vrooli.compute_manager.v1.setup.GetReadinessResponse.readiness:type_name -> vrooli.compute_manager.v1.setup.ProviderReadiness
-	6,  // 11: vrooli.compute_manager.v1.setup.VerifyProviderResponse.readiness:type_name -> vrooli.compute_manager.v1.setup.ProviderReadiness
-	7,  // 12: vrooli.compute_manager.v1.setup.SetupService.ListProviders:input_type -> vrooli.compute_manager.v1.setup.ListProvidersRequest
-	9,  // 13: vrooli.compute_manager.v1.setup.SetupService.BeginSetupStep:input_type -> vrooli.compute_manager.v1.setup.BeginSetupStepRequest
-	11, // 14: vrooli.compute_manager.v1.setup.SetupService.GetReadiness:input_type -> vrooli.compute_manager.v1.setup.GetReadinessRequest
-	13, // 15: vrooli.compute_manager.v1.setup.SetupService.VerifyProvider:input_type -> vrooli.compute_manager.v1.setup.VerifyProviderRequest
-	8,  // 16: vrooli.compute_manager.v1.setup.SetupService.ListProviders:output_type -> vrooli.compute_manager.v1.setup.ListProvidersResponse
-	10, // 17: vrooli.compute_manager.v1.setup.SetupService.BeginSetupStep:output_type -> vrooli.compute_manager.v1.setup.BeginSetupStepResponse
-	12, // 18: vrooli.compute_manager.v1.setup.SetupService.GetReadiness:output_type -> vrooli.compute_manager.v1.setup.GetReadinessResponse
-	14, // 19: vrooli.compute_manager.v1.setup.SetupService.VerifyProvider:output_type -> vrooli.compute_manager.v1.setup.VerifyProviderResponse
-	16, // [16:20] is the sub-list for method output_type
-	12, // [12:16] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	2,  // 0: vrooli.compute_manager.v1.setup.Offer.workloads:type_name -> vrooli.compute_manager.v1.setup.Workload
+	0,  // 1: vrooli.compute_manager.v1.setup.Provider.console_steps:type_name -> vrooli.compute_manager.v1.setup.ConsoleStep
+	1,  // 2: vrooli.compute_manager.v1.setup.Provider.probes:type_name -> vrooli.compute_manager.v1.setup.Probe
+	3,  // 3: vrooli.compute_manager.v1.setup.Provider.offers:type_name -> vrooli.compute_manager.v1.setup.Offer
+	16, // 4: vrooli.compute_manager.v1.setup.Provider.billing_facts:type_name -> vrooli.compute_manager.v1.setup.Provider.BillingFactsEntry
+	17, // 5: vrooli.compute_manager.v1.setup.ReadinessEvidence.checked_at:type_name -> google.protobuf.Timestamp
+	17, // 6: vrooli.compute_manager.v1.setup.PriceFact.observed_at:type_name -> google.protobuf.Timestamp
+	17, // 7: vrooli.compute_manager.v1.setup.PriceFact.expires_at:type_name -> google.protobuf.Timestamp
+	5,  // 8: vrooli.compute_manager.v1.setup.ProviderReadiness.evidence:type_name -> vrooli.compute_manager.v1.setup.ReadinessEvidence
+	6,  // 9: vrooli.compute_manager.v1.setup.ProviderReadiness.prices:type_name -> vrooli.compute_manager.v1.setup.PriceFact
+	4,  // 10: vrooli.compute_manager.v1.setup.ListProvidersResponse.providers:type_name -> vrooli.compute_manager.v1.setup.Provider
+	7,  // 11: vrooli.compute_manager.v1.setup.GetReadinessResponse.readiness:type_name -> vrooli.compute_manager.v1.setup.ProviderReadiness
+	7,  // 12: vrooli.compute_manager.v1.setup.VerifyProviderResponse.readiness:type_name -> vrooli.compute_manager.v1.setup.ProviderReadiness
+	8,  // 13: vrooli.compute_manager.v1.setup.SetupService.ListProviders:input_type -> vrooli.compute_manager.v1.setup.ListProvidersRequest
+	10, // 14: vrooli.compute_manager.v1.setup.SetupService.BeginSetupStep:input_type -> vrooli.compute_manager.v1.setup.BeginSetupStepRequest
+	12, // 15: vrooli.compute_manager.v1.setup.SetupService.GetReadiness:input_type -> vrooli.compute_manager.v1.setup.GetReadinessRequest
+	14, // 16: vrooli.compute_manager.v1.setup.SetupService.VerifyProvider:input_type -> vrooli.compute_manager.v1.setup.VerifyProviderRequest
+	9,  // 17: vrooli.compute_manager.v1.setup.SetupService.ListProviders:output_type -> vrooli.compute_manager.v1.setup.ListProvidersResponse
+	11, // 18: vrooli.compute_manager.v1.setup.SetupService.BeginSetupStep:output_type -> vrooli.compute_manager.v1.setup.BeginSetupStepResponse
+	13, // 19: vrooli.compute_manager.v1.setup.SetupService.GetReadiness:output_type -> vrooli.compute_manager.v1.setup.GetReadinessResponse
+	15, // 20: vrooli.compute_manager.v1.setup.SetupService.VerifyProvider:output_type -> vrooli.compute_manager.v1.setup.VerifyProviderResponse
+	17, // [17:21] is the sub-list for method output_type
+	13, // [13:17] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_compute_manager_v1_setup_setup_proto_init() }
@@ -1303,7 +1455,7 @@ func file_compute_manager_v1_setup_setup_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_compute_manager_v1_setup_setup_proto_rawDesc), len(file_compute_manager_v1_setup_setup_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

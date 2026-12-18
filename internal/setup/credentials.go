@@ -231,7 +231,7 @@ func initializeEncryptedBackend(ctx context.Context, stdout, stderr io.Writer) e
 
 func enqueueCredentialStoreInput(initialized bool, stdout io.Writer) error {
 	request := operatorcapability.Request{
-		ID:              "credential-store-passphrase",
+		ID:              "credential-store-access:passphrase",
 		Kind:            operatorcapability.KindSecret,
 		ContractVersion: operatorcapability.ContractVersion,
 		Owner:           "vrooli.control-plane",
@@ -250,7 +250,7 @@ func enqueueCredentialStoreInput(initialized bool, stdout io.Writer) error {
 	if err := operatorcapability.Enqueue(request); err != nil {
 		return fmt.Errorf("credential store needs operator input and queueing it failed: %w", err)
 	}
-	_, _ = fmt.Fprintln(stdout, "[PENDING] Credential-store protection will be completed by vrooli-onboarding (credential-store-passphrase).")
+	_, _ = fmt.Fprintln(stdout, "[PENDING] Credential-store protection will be completed by vrooli-onboarding (credential-store-access:passphrase).")
 	return nil
 }
 

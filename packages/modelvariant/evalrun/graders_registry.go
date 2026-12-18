@@ -20,6 +20,7 @@ func GraderRegistry() []GraderDescriptor {
 		{Kind: "numeric", Description: "The first number in the output is within tolerance of the value.", Value: "expected number"},
 		{Kind: "command", Description: "Runs the command with the output on stdin; exit 0 passes.", Value: "argv array"},
 		{Kind: "slop", Description: "Fails when the output contains a configured filler phrase; the built-in rubric is SlopPhrases().", Value: "optional comma-separated extra phrases"},
+		{Kind: "detector", Description: "Fails when the output reads AI-generated to the local prosedetect detector; too-short output fails closed because it cannot be certified human. value optionally names a fitted calibration JSON file (else the suite's detector_calibration, else the shipped prior).", Value: "optional calibration path"},
 	}
 }
 

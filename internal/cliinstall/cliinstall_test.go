@@ -515,13 +515,16 @@ func TestEnsureResourceCLISkipsWhenInstalled(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DiscoverResourceCLI: %v", err)
 	}
-	fingerprint, err := computeResourceCLIFingerprint(item)
+	manifest, err := manager.computeInstallManifest(item)
 	if err != nil {
-		t.Fatalf("compute fingerprint: %v", err)
+		t.Fatalf("compute install manifest: %v", err)
 	}
 	writeInstallMetadataFixture(t, binaryPath+".build.meta", InstallMetadata{
-		Fingerprint: fingerprint,
+		Fingerprint: manifest.Digest,
 	})
+	if err := cliutil.WriteFreshnessManifest(cliutil.FreshnessManifestPath(binaryPath), manifest); err != nil {
+		t.Fatalf("write freshness manifest: %v", err)
+	}
 
 	if err := manager.EnsureResourceCLI("postgres"); err != nil {
 		t.Fatalf("EnsureResourceCLI: %v", err)

@@ -10,7 +10,6 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreq"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/privilegebroker"
-	vruntime "github.com/vrooli/vrooli/internal/runtime"
 	"github.com/vrooli/vrooli/internal/scenario"
 	"github.com/vrooli/vrooli/internal/setupprivilege"
 )
@@ -19,7 +18,7 @@ func TestSetupBrokerTouchesOnlyBrokerAndNeverMarksProjectComplete(t *testing.T) 
 	svc := stubSetupDeps(t)
 	calls := 0
 	var owned privilegebroker.SetupPrivilegeSession
-	svc.deps.currentHost = func() vruntime.Host { return vruntime.Host{OS: "linux", SupportsSetup: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{OS: "linux", SupportsSetup: true} }
 	svc.deps.loadProject = func(string) (scenario.Scenario, error) { return scenario.Scenario{}, nil }
 	inspections := 0
 	svc.deps.inspectPrivilegeBroker = func() privilegebroker.SetupStatus {
@@ -61,7 +60,7 @@ func TestSetupBrokerTouchesOnlyBrokerAndNeverMarksProjectComplete(t *testing.T) 
 
 func TestSetupBrokerUnavailableIsNotSuccess(t *testing.T) {
 	svc := stubSetupDeps(t)
-	svc.deps.currentHost = func() vruntime.Host { return vruntime.Host{OS: "linux", SupportsSetup: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{OS: "linux", SupportsSetup: true} }
 	svc.deps.loadProject = func(string) (scenario.Scenario, error) { return scenario.Scenario{}, nil }
 	svc.deps.osExecutable = func() (string, error) { return "/reviewed/vrooli", nil }
 	for _, available := range []bool{false, true} {
@@ -77,7 +76,7 @@ func TestSetupBrokerUnavailableIsNotSuccess(t *testing.T) {
 
 func TestSetupBrokerSessionOwnership(t *testing.T) {
 	svc := stubSetupDeps(t)
-	svc.deps.currentHost = func() vruntime.Host { return vruntime.Host{SupportsSetup: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true} }
 	svc.deps.loadProject = func(string) (scenario.Scenario, error) { return scenario.Scenario{}, nil }
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

@@ -11,7 +11,7 @@ import (
 // plans. The digest is derived from the types, so a stored field change moves
 // it. A deliberate change must bump installRecordVersion/planVersion and
 // re-pin.
-const installationInventorySchemaDigest = "d88455499ffe1949b4d1400aff6b3ec1f9877023a54f8c322c02f2db699a74e2"
+const installationInventorySchemaDigest = "20586ea3e7812d4dac425a2bfd0430636993cbb2d422cfbb439e965923494f6e"
 
 // The install record and retained plans live in fixed directories; the
 // per-binary sidecars sit beside whatever the manager installed, so they are

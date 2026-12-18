@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+
 	"github.com/vrooli/binaryfetch"
 	"github.com/vrooli/vrooli/internal/credentialauthority"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
@@ -351,9 +353,9 @@ func TestConformance(t *testing.T) {
 func TestEnforceResourceHostRequirementsSkipsNonMutatingActions(t *testing.T) {
 	called := 0
 	prev := enforceHostRequirementsFn
-	enforceHostRequirementsFn = func(_ vrooliruntime.Options) (vrooliruntime.Report, error) {
+	enforceHostRequirementsFn = func(_ vrooliruntime.Options) (hostreqkit.Report, error) {
 		called++
-		return vrooliruntime.Report{}, nil
+		return hostreqkit.Report{}, nil
 	}
 	t.Cleanup(func() { enforceHostRequirementsFn = prev })
 
@@ -438,9 +440,9 @@ func TestUninstallDisablesOnlyAfterSuccessfulRemoval(t *testing.T) {
 func TestEnforceResourceHostRequirementsFiresForMutatingActions(t *testing.T) {
 	prev := enforceHostRequirementsFn
 	var captured []vrooliruntime.Options
-	enforceHostRequirementsFn = func(opts vrooliruntime.Options) (vrooliruntime.Report, error) {
+	enforceHostRequirementsFn = func(opts vrooliruntime.Options) (hostreqkit.Report, error) {
 		captured = append(captured, opts)
-		return vrooliruntime.Report{}, nil
+		return hostreqkit.Report{}, nil
 	}
 	t.Cleanup(func() { enforceHostRequirementsFn = prev })
 
@@ -483,8 +485,8 @@ func TestEnforceResourceHostRequirementsFiresForMutatingActions(t *testing.T) {
 
 func TestEnforceResourceHostRequirementsPropagatesErrors(t *testing.T) {
 	prev := enforceHostRequirementsFn
-	enforceHostRequirementsFn = func(_ vrooliruntime.Options) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{}, errors.New("docker missing")
+	enforceHostRequirementsFn = func(_ vrooliruntime.Options) (hostreqkit.Report, error) {
+		return hostreqkit.Report{}, errors.New("docker missing")
 	}
 	t.Cleanup(func() { enforceHostRequirementsFn = prev })
 
@@ -504,9 +506,9 @@ func TestEnforceResourceHostRequirementsPropagatesErrors(t *testing.T) {
 func TestEnforceResourceHostRequirementsUsesControllerEnvironment(t *testing.T) {
 	prev := enforceHostRequirementsFn
 	var captured vrooliruntime.Options
-	enforceHostRequirementsFn = func(opts vrooliruntime.Options) (vrooliruntime.Report, error) {
+	enforceHostRequirementsFn = func(opts vrooliruntime.Options) (hostreqkit.Report, error) {
 		captured = opts
-		return vrooliruntime.Report{}, nil
+		return hostreqkit.Report{}, nil
 	}
 	t.Cleanup(func() { enforceHostRequirementsFn = prev })
 
@@ -529,9 +531,9 @@ func TestEnforceResourceHostRequirementsUsesProductionForCLIArtifact(t *testing.
 	t.Setenv("VROOLI_CLI_ARTIFACT_MODE", "1")
 	prev := enforceHostRequirementsFn
 	var captured vrooliruntime.Options
-	enforceHostRequirementsFn = func(opts vrooliruntime.Options) (vrooliruntime.Report, error) {
+	enforceHostRequirementsFn = func(opts vrooliruntime.Options) (hostreqkit.Report, error) {
 		captured = opts
-		return vrooliruntime.Report{}, nil
+		return hostreqkit.Report{}, nil
 	}
 	t.Cleanup(func() { enforceHostRequirementsFn = prev })
 
@@ -575,7 +577,7 @@ func TestSingleResourceLifecycleCancelsActualNativeDriverProbe(t *testing.T) {
 	testscenario.WriteProjectResourceConfig(t, root, "cancel-fixture", true)
 	testresource.WriteResourceManifest(t, root, "cancel-fixture", testresource.ResourceManifest("cancel-fixture", testresource.WithResourceDriver("external-cli"), testresource.WithResourceBinary(binary), testresource.WithResourceVersionArgs("--version"), testresource.WithResourceInstall(manifestpkg.ResourceInstall{Command: []string{binary, "install"}})))
 	previous := enforceHostRequirementsFn
-	enforceHostRequirementsFn = func(vrooliruntime.Options) (vrooliruntime.Report, error) { return vrooliruntime.Report{}, nil }
+	enforceHostRequirementsFn = func(vrooliruntime.Options) (hostreqkit.Report, error) { return hostreqkit.Report{}, nil }
 	t.Cleanup(func() { enforceHostRequirementsFn = previous })
 	parent, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -693,7 +695,7 @@ func TestNoReclaimStartRefusesBeforeDriverAndDoesNotLeakPolicy(t *testing.T) {
 	testscenario.WriteProjectResourceConfig(t, root, "admission-fixture", true)
 	testresource.WriteResourceManifest(t, root, "admission-fixture", testresource.ResourceManifest("admission-fixture", testresource.WithResourceDriver("external-cli"), testresource.WithResourceBinary(binary), testresource.WithResourceVersionArgs("--version")))
 	previous := enforceHostRequirementsFn
-	enforceHostRequirementsFn = func(vrooliruntime.Options) (vrooliruntime.Report, error) { return vrooliruntime.Report{}, nil }
+	enforceHostRequirementsFn = func(vrooliruntime.Options) (hostreqkit.Report, error) { return hostreqkit.Report{}, nil }
 	t.Cleanup(func() { enforceHostRequirementsFn = previous })
 	ctx := testContext{stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}}
 	deps := rootcli.HandlerDeps[testContext]{Stdout: func(c testContext) io.Writer { return c.stdout }, Stderr: func(c testContext) io.Writer { return c.stderr }}
@@ -727,4 +729,3 @@ func TestResourceStartHelpHasNoLifecycleSideEffects(t *testing.T) {
 		}
 	}
 }
-

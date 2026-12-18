@@ -7,26 +7,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+
 	"github.com/vrooli/vrooli/internal/hostreq"
 	"github.com/vrooli/vrooli/internal/onboardinghandoff"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	"github.com/vrooli/vrooli/internal/scenario"
 )
-
-func TestResolveProfileCanonicalizesAliases(t *testing.T) {
-	for _, alias := range []string{"presence", "bridge-node", "managed-connection", " Minimal "} {
-		profile, err := ResolveProfile(alias)
-		if err != nil {
-			t.Fatalf("ResolveProfile(%q): %v", alias, err)
-		}
-		if profile.Name != ProfileMinimal {
-			t.Fatalf("ResolveProfile(%q).Name = %q, want %q", alias, profile.Name, ProfileMinimal)
-		}
-	}
-	if _, err := ResolveProfile("staging"); err == nil || !strings.Contains(err.Error(), "supported: development, minimal, production") {
-		t.Fatalf("unknown profile error = %v", err)
-	}
-}
 
 func TestMinimalProfileIsLowResourceNodePosture(t *testing.T) {
 	opts := Options{Profile: "presence"}
@@ -63,7 +49,7 @@ func TestProfileDoesNotOverwriteExplicitSelectors(t *testing.T) {
 	}
 }
 
-func TestDefaultOptionsKeepLegacyGitAndGoBootstrapTools(t *testing.T) {
+func TestDefaultOptionsKeepGitAndGoBootstrapTools(t *testing.T) {
 	opts := Options{}
 	if got := opts.bootstrapTools(); !slices.Equal(got, []string{"git", "go"}) {
 		t.Fatalf("default bootstrap tools = %v, want [git go]", got)
@@ -73,20 +59,12 @@ func TestDefaultOptionsKeepLegacyGitAndGoBootstrapTools(t *testing.T) {
 	}
 }
 
-func TestProfilesAreSortedAndIncludeToolFloors(t *testing.T) {
-	profiles := Profiles()
-	if len(profiles) != 3 {
-		t.Fatalf("profile count = %d, want 3", len(profiles))
+func TestOnboardingApplyGrantSkippedWhenOnboardingDisabled(t *testing.T) {
+	if onboardingApplyGrantRequired(Options{Onboarding: onboardinghandoff.ModeNone}) {
+		t.Fatal("onboarding-disabled setup must not require the onboarding apply grant")
 	}
-	names := make([]string, 0, len(profiles))
-	for _, profile := range profiles {
-		names = append(names, profile.Name)
-		if len(profile.BootstrapTools) == 0 {
-			t.Fatalf("profile %q has no bootstrap tool floor", profile.Name)
-		}
-	}
-	if !slices.Equal(names, []string{ProfileDevelopment, ProfileMinimal, ProfileProduction}) {
-		t.Fatalf("profile order = %v", names)
+	if !onboardingApplyGrantRequired(Options{Onboarding: onboardinghandoff.ModeURL}) {
+		t.Fatal("onboarding handoff must retain its apply grant")
 	}
 }
 
@@ -96,21 +74,21 @@ func TestMinimalProfileSetupSkipsHeavyPhasesAndGo(t *testing.T) {
 	home := t.TempDir()
 	projectScenario := writeProjectFixture(t, root)
 
-	svc.deps.currentHost = func() vrooliruntime.Host { return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(root string) (scenario.Scenario, error) { return projectScenario, nil }
 	var resolvedOpts hostreq.ResolveOptions
 	svc.deps.resolveHostRequirements = func(root, home string, opts hostreq.ResolveOptions) (hostreq.Resolution, error) {
 		resolvedOpts = opts
 		return hostreq.Resolution{}, nil
 	}
-	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: environment}, nil
+	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: environment}, nil
 	}
-	svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: opts.Environment}, nil
+	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: opts.Environment}, nil
 	}
 	var bootstrapTools []string
-	svc.deps.ensureBootstrapTools = func(_ string, _ vrooliruntime.EnsureOptions, tools []string) error {
+	svc.deps.ensureBootstrapTools = func(_ string, _ hostreqkit.EnsureOptions, tools []string) error {
 		bootstrapTools = append([]string(nil), tools...)
 		return nil
 	}

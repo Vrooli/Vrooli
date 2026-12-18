@@ -306,7 +306,7 @@ func TestCapacityMaintenanceReportsActualOutcomes(t *testing.T) {
 				}
 				store.Close()
 				clk.Advance(time.Minute)
-				withCapacitySweepSeams(t, db, hostinventory.Snapshot{GPUs: []hostinventory.GPU{{Index: 0, VRAMBytes: 16 << 30, VRAMUsedBytes: uint64(amount)}}}, nil, fakeMaintAttributor{}, clk.Now())
+				withCapacitySweepSeams(t, db, hostinventory.Snapshot{GPUs: []hostinventory.GPU{{Index: 0, VRAMBytes: 16 << 30, VRAMUsedBytes: uint64(amount), VRAMTotalStatus: "measured", VRAMUsedStatus: "measured"}}}, nil, fakeMaintAttributor{}, clk.Now())
 				oldSweep, oldExec, oldEnforce, oldOpen := capacitySweepFn, capacityExecFn, capacityEnforceFn, openCapacityStoreFn
 				t.Cleanup(func() {
 					capacitySweepFn, capacityExecFn, capacityEnforceFn, openCapacityStoreFn = oldSweep, oldExec, oldEnforce, oldOpen

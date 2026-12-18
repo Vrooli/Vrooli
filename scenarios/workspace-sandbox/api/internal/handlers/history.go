@@ -35,6 +35,10 @@ type ListHistoryResponse struct {
 // The Active tab continues to use GET /sandboxes (status filter); this
 // endpoint is purely for terminal-state listing.
 func (h *Handlers) ListHistory(w http.ResponseWriter, r *http.Request) {
+	h.listHistory(w, r, h.Service.ListHistory)
+}
+
+func (h *Handlers) listHistory(w http.ResponseWriter, r *http.Request, list archiveList) {
 	q := r.URL.Query()
 
 	filter := types.ArchiveListFilter{
@@ -84,7 +88,7 @@ func (h *Handlers) ListHistory(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	archives, total, err := h.Service.ListHistory(r.Context(), filter)
+	archives, total, err := list(r.Context(), filter)
 	if h.HandleDomainError(w, err) {
 		return
 	}

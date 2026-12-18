@@ -3,7 +3,6 @@ package repocontract
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -52,7 +51,7 @@ func LoadDefault(repoRoot string) (*Contract, error) {
 	if repoRoot == "" {
 		return nil, &Error{Kind: ErrInvalidInput, Message: "repo root is required"}
 	}
-	return Load(filepath.Join(filepath.Clean(repoRoot), filepath.FromSlash(defaultContractRelPath)))
+	return Load(ContractPath(repoRoot))
 }
 
 func validateContractDoc(doc contractDoc) error {

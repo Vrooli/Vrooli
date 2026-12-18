@@ -75,6 +75,10 @@ type ListSandboxesResponse struct {
 // ListSandboxes handles sandbox listing.
 // Includes mount health info for active sandboxes.
 func (h *Handlers) ListSandboxes(w http.ResponseWriter, r *http.Request) {
+	h.listSandboxes(w, r, h.Service.List)
+}
+
+func (h *Handlers) listSandboxes(w http.ResponseWriter, r *http.Request, list sandboxList) {
 	filter := &types.ListFilter{}
 
 	// Parse query params
@@ -101,7 +105,7 @@ func (h *Handlers) ListSandboxes(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	result, err := h.Service.List(r.Context(), filter)
+	result, err := list(r.Context(), filter)
 	if h.HandleDomainError(w, err) {
 		return
 	}

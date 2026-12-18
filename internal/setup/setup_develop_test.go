@@ -12,11 +12,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+
 	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
 	"github.com/vrooli/vrooli/internal/hostreq"
 	"github.com/vrooli/vrooli/internal/onboardinghandoff"
 	testresource "github.com/vrooli/vrooli/internal/resources/resourcestest"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	"github.com/vrooli/vrooli/internal/scenario"
 	"github.com/vrooli/vrooli/internal/shell/shelltest"
 	"github.com/vrooli/vrooli/internal/tuning"
@@ -33,16 +34,16 @@ func TestRunDevelopRunsSetupWhenNeededAndStartsNativeServices(t *testing.T) {
 	t.Setenv("VROOLI_API_PORT", "18096")
 	t.Setenv("VROOLI_API_PORT", "18095")
 
-	svc.deps.currentHost = func() vrooliruntime.Host { return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(root string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.resolveHostRequirements = func(root, home string, opts hostreq.ResolveOptions) (hostreq.Resolution, error) {
 		return hostreq.Resolution{}, nil
 	}
-	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: environment}, nil
+	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: environment}, nil
 	}
-	svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: opts.Environment}, nil
+	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: opts.Environment}, nil
 	}
 
 	setupCalls := 0
@@ -121,16 +122,16 @@ func TestRunDevelopSkipsSetupWhenMarkerExists(t *testing.T) {
 		t.Fatalf("write setup marker: %v", err)
 	}
 
-	svc.deps.currentHost = func() vrooliruntime.Host { return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(root string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.resolveHostRequirements = func(root, home string, opts hostreq.ResolveOptions) (hostreq.Resolution, error) {
 		return hostreq.Resolution{}, nil
 	}
-	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: environment}, nil
+	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: environment}, nil
 	}
-	svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: opts.Environment}, nil
+	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: opts.Environment}, nil
 	}
 
 	setupCalls := 0
@@ -162,7 +163,7 @@ func TestRunDevelopSkipsOrchestratorWhenScenariosAreNone(t *testing.T) {
 		t.Fatalf("write setup marker: %v", err)
 	}
 
-	svc.deps.currentHost = func() vrooliruntime.Host { return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(root string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.startProjectAPI = func(root string, spec apiLaunchSpec, stdout, stderr io.Writer) error { return nil }
 	svc.deps.healthCheck = func(port int, timeout time.Duration) error { return nil }
@@ -195,7 +196,7 @@ func TestRunDevelopRestartAPIOnlyRestartsManagedAPIOwner(t *testing.T) {
 		t.Fatalf("write setup marker: %v", err)
 	}
 	t.Setenv("VROOLI_API_PORT", "18095")
-	svc.deps.currentHost = func() vrooliruntime.Host { return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.apiAlreadyHealthy = func(port int) (bool, error) {
 		if port != 18095 {
@@ -261,7 +262,7 @@ func TestRunDevelopAPIStartupStillUnhealthyReturnsBoundedFailure(t *testing.T) {
 	if err := writeSetupCompleteMarker(t, home, root); err != nil {
 		t.Fatal(err)
 	}
-	svc.deps.currentHost = func() vrooliruntime.Host { return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.apiAlreadyHealthy = func(int) (bool, error) { return true, nil }
 	stopCalls, startCalls := 0, 0
@@ -303,7 +304,7 @@ func TestRunDevelopAPIOnlyRestartFailsClosedForUnownedHealthyListener(t *testing
 		t.Fatalf("write setup marker: %v", err)
 	}
 	t.Setenv("VROOLI_API_PORT", "18095")
-	svc.deps.currentHost = func() vrooliruntime.Host { return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.apiAlreadyHealthy = func(int) (bool, error) { return true, nil }
 	svc.deps.stopProjectAPI = func(int) []int { return nil }
@@ -330,16 +331,16 @@ func TestRunDevelopTriggersOnboardingFallback(t *testing.T) {
 		t.Fatalf("write setup marker: %v", err)
 	}
 
-	svc.deps.currentHost = func() vrooliruntime.Host { return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(root string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.resolveHostRequirements = func(root, home string, opts hostreq.ResolveOptions) (hostreq.Resolution, error) {
 		return hostreq.Resolution{}, nil
 	}
-	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: environment}, nil
+	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: environment}, nil
 	}
-	svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: opts.Environment}, nil
+	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: opts.Environment}, nil
 	}
 	svc.deps.startProjectAPI = func(root string, spec apiLaunchSpec, stdout, stderr io.Writer) error { return nil }
 	svc.deps.healthCheck = func(port int, timeout time.Duration) error { return nil }

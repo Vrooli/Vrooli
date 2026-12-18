@@ -18,6 +18,10 @@ func parseLifecycleOptions(command string, args []string, helpText string) (proj
 	if command == "develop" {
 		schema = developOptionsSchema()
 	}
+	return parseLifecycleOptionsWithSchema(command, args, helpText, schema)
+}
+
+func parseLifecycleOptionsWithSchema(command string, args []string, helpText string, schema commandtree.ArgSchema) (projectsetup.Options, error) {
 	parsed, err := commandtree.ParseArgs(command, helpText, schema, args)
 	if err != nil {
 		return projectsetup.Options{}, err
@@ -42,12 +46,10 @@ func parseLifecycleOptions(command string, args []string, helpText string) (proj
 		opts.Profile = profile.Name
 	}
 	if value := strings.ToLower(strings.TrimSpace(parsed.FlagValue("--environment"))); value != "" {
-		switch value {
-		case "development", "production", "minimal":
-			opts.Environment = value
-		default:
+		if !projectsetup.ValidEnvironment(value) {
 			return projectsetup.Options{}, fmt.Errorf("invalid value for --environment: %s", value)
 		}
+		opts.Environment = value
 	}
 	if value := strings.ToLower(strings.TrimSpace(parsed.FlagValue("--resources"))); value != "" {
 		opts.Resources = value
@@ -111,25 +113,35 @@ func diagnosePortArgSchema() commandtree.ArgSchema {
 	}
 }
 
-func lifecycleOptionsSchema() commandtree.ArgSchema {
-	return commandtree.ArgSchema{
-		Options: []commandtree.OptionArg{
-			{Name: "--dry-run", Description: "Preview actions without mutating the host"},
-			{Name: "--bootstrap-only", Description: "Apply only host requirements needed to build a native CLI; internal bootstrap use"},
-			{Name: "--credential-passphrase-stdin", Description: "Read the credential-store passphrase from standard input; internal automation use"},
-			{Name: "--sudo-mode", ValueName: "mode", Description: "Sudo policy (ask|skip|error)"},
-			{Name: "--maintenance-window", Description: "Acknowledge graphical/remote-session interruption risk"},
-			{Name: "--profile", ValueName: "name", Description: "Canonical setup profile (development|production|minimal; aliases: presence, bridge-node, managed-connection)"},
-			{Name: "--environment", Aliases: []string{"--env"}, ValueName: "name", Description: "Environment profile (development|production|minimal)"},
-			{Name: "--resources", ValueName: "value", Description: "Resource selection (enabled|none|comma,list)"},
-			{Name: "--scenarios", ValueName: "value", Description: "Scenario selection (none|all|comma,list)"},
-			{Name: "--yes", Aliases: []string{"-y"}, ValueName: "value", Description: "Confirmation policy forwarded to setup steps"},
-			{Name: "--result-file", ValueName: "path", Description: "Write the versioned terminal setup result JSON to path"},
-			{Name: "--onboarding", ValueName: "mode", Description: "Configuration handoff (auto|browser|cli|url|none)"},
-			{Name: "--selection-b64", ValueName: "payload", Description: "argv-safe setup/v1 Selection payload from the owner"},
-			{Name: "--include-optional", Description: "Apply optional safeguards too (default: skip optional items)"},
-		},
+// setupSelectionOptions are the selectors shared by setup apply, status, and
+// explain. Keeping one declaration prevents an inspection surface from
+// silently accepting a narrower profile selector than the flow it explains.
+func setupSelectionOptions() []commandtree.OptionArg {
+	return []commandtree.OptionArg{
+		{Name: "--profile", ValueName: "name", Description: projectsetup.ProfileFlagDescription()},
+		{Name: "--environment", Aliases: []string{"--env"}, ValueName: "name", Description: "Environment profile (development|production|minimal)"},
+		{Name: "--resources", ValueName: "value", Description: "Resource selection (enabled|none|comma,list)"},
+		{Name: "--scenarios", ValueName: "value", Description: "Scenario selection (none|all|comma,list)"},
+		{Name: "--include-optional", Description: "Apply optional safeguards too (default: skip optional items)"},
 	}
+}
+
+func lifecycleOptionsSchema() commandtree.ArgSchema {
+	options := []commandtree.OptionArg{
+		{Name: "--dry-run", Description: "Preview actions without mutating the host"},
+		{Name: "--bootstrap-only", Description: "Apply only host requirements needed to build a native CLI; internal bootstrap use"},
+		{Name: "--credential-passphrase-stdin", Description: "Read the credential-store passphrase from standard input; internal automation use"},
+		{Name: "--sudo-mode", ValueName: "mode", Description: "Sudo policy (ask|skip|error)"},
+		{Name: "--maintenance-window", Description: "Acknowledge graphical/remote-session interruption risk"},
+	}
+	options = append(options, setupSelectionOptions()...)
+	options = append(options,
+		commandtree.OptionArg{Name: "--yes", Aliases: []string{"-y"}, ValueName: "value", Description: "Confirmation policy forwarded to setup steps"},
+		commandtree.OptionArg{Name: "--result-file", ValueName: "path", Description: "Write the versioned terminal setup result JSON to path"},
+		commandtree.OptionArg{Name: "--onboarding", ValueName: "mode", Description: "Configuration handoff (auto|browser|cli|url|none)"},
+		commandtree.OptionArg{Name: "--selection-b64", ValueName: "payload", Description: "argv-safe setup/v1 Selection payload from the owner"},
+	)
+	return commandtree.ArgSchema{Options: options}
 }
 
 func developOptionsSchema() commandtree.ArgSchema {
@@ -181,39 +193,35 @@ func BuildHelpText() string {
 }
 
 func SetupHelpText() string {
+	notes := []string{
+		"Subcommands:",
+		"  vrooli setup status            Inspect host requirements without applying changes",
+		"  vrooli setup profiles          List canonical setup profiles (--json for machine output)",
+		"  vrooli setup explain <name>    Show full reasons / notes / declarer for one requirement under the selected profile",
+		"  vrooli setup broker            Install/upgrade only the broker and its saved policy",
+		"  vrooli setup scenario <name>   Apply only one scenario's declared host requirements",
+		"",
+		"Privilege & opt-in flags:",
+		"  By default setup skips host changes that require privilege.",
+		"  --sudo-mode=ask enables supported platform elevation. Linux uses a lazy",
+		"    typed session for selected package/repository installs, broker setup,",
+		"    onboarding grant, and fixed AppArmor profiles; other safeguards may",
+		"    still run separate sudo commands, so one password prompt is not assured.",
+		"    macOS retains per-operation sudo; Windows requires Administrator",
+		"    PowerShell. Already-elevated setup runs host changes directly.",
+		"  --include-optional applies optional safeguards too. By default optional items",
+		"    are listed but not installed (visible in the 'Optional' group).",
+		"  --maintenance-window acknowledges graphical/remote-session interruption risk",
+		"    for safeguards whose apply operation may interrupt the active session.",
+		"  --onboarding=auto|browser|cli|url|none selects the configuration handoff.",
+		"    `auto` opens a browser only when the invoking session can show one;",
+		"    otherwise it prints the URL and an exact resume command.",
+		"",
+	}
+	notes = append(notes, projectsetup.ProfileHelpLines()...)
+	notes = append(notes, "", "Pass --verbose (global) to switch the apply / status output to the detailed per-item block format.")
 	return commandtree.HelpText("", "vrooli setup", "Initialize the development environment.", commandtree.Help{
-		Notes: []string{
-			"Subcommands:",
-			"  vrooli setup status            Inspect host requirements without applying changes",
-			"  vrooli setup profiles          List canonical setup profiles (--json for machine output)",
-			"  vrooli setup explain <name>    Show full reasons / notes / declarer for one requirement",
-			"  vrooli setup broker            Install/upgrade only the broker and its saved policy",
-			"  vrooli setup scenario <name>   Apply only one scenario's declared host requirements",
-			"",
-			"Privilege & opt-in flags:",
-			"  By default setup skips host changes that require privilege.",
-			"  --sudo-mode=ask enables supported platform elevation. Linux uses a lazy",
-			"    typed session for selected package/repository installs, broker setup,",
-			"    onboarding grant, and fixed AppArmor profiles; other safeguards may",
-			"    still run separate sudo commands, so one password prompt is not assured.",
-			"    macOS retains per-operation sudo; Windows requires Administrator",
-			"    PowerShell. Already-elevated setup runs host changes directly.",
-			"  --include-optional applies optional safeguards too. By default optional items",
-			"    are listed but not installed (visible in the 'Optional' group).",
-			"  --maintenance-window acknowledges graphical/remote-session interruption risk",
-			"    for safeguards whose apply operation may interrupt the active session.",
-			"  --onboarding=auto|browser|cli|url|none selects the configuration handoff.",
-			"    `auto` opens a browser only when the invoking session can show one;",
-			"    otherwise it prints the URL and an exact resume command.",
-			"",
-			"Profiles:",
-			"  --profile development       full development posture (default bootstrap tools: git, go)",
-			"  --profile production        production posture",
-			"  --profile minimal           low-resource connected node: no resources/scenarios, no generated-package or scenario-CLI builds, no onboarding UI, no Go requirement",
-			"                              aliases: presence, bridge-node, managed-connection",
-			"",
-			"Pass --verbose (global) to switch the apply / status output to the legacy per-item block format.",
-		},
+		Notes: notes,
 	}, lifecycleOptionsSchema())
 }
 

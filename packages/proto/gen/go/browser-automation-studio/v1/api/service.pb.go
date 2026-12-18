@@ -1203,11 +1203,9 @@ type ListExecutionsRequest struct {
 	Offset *int32 `protobuf:"varint,4,opt,name=offset,proto3,oneof" json:"offset,omitempty"`
 	// Filter by project ID.
 	// @format uuid
-	ProjectId *string `protobuf:"bytes,5,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
-	// Include exportability information for each execution.
-	IncludeExportability bool `protobuf:"varint,6,opt,name=include_exportability,json=includeExportability,proto3" json:"include_exportability,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	ProjectId     *string `protobuf:"bytes,5,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListExecutionsRequest) Reset() {
@@ -1275,13 +1273,6 @@ func (x *ListExecutionsRequest) GetProjectId() string {
 	return ""
 }
 
-func (x *ListExecutionsRequest) GetIncludeExportability() bool {
-	if x != nil {
-		return x.IncludeExportability
-	}
-	return false
-}
-
 // ListExecutionsResponse returns a list of executions with pagination.
 type ListExecutionsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1290,10 +1281,7 @@ type ListExecutionsResponse struct {
 	// Total count of matching executions.
 	Total int32 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
 	// Whether more results are available.
-	HasMore bool `protobuf:"varint,3,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
-	// Optional exportability info keyed by execution ID. Populated only when
-	// ListExecutionsRequest.include_exportability is true.
-	Exportability map[string]*ExecutionExportability `protobuf:"bytes,4,rep,name=exportability,proto3" json:"exportability,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	HasMore       bool `protobuf:"varint,3,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1349,88 +1337,6 @@ func (x *ListExecutionsResponse) GetHasMore() bool {
 	return false
 }
 
-func (x *ListExecutionsResponse) GetExportability() map[string]*ExecutionExportability {
-	if x != nil {
-		return x.Exportability
-	}
-	return nil
-}
-
-// ExecutionExportability summarizes which export render-sources are available
-// for a single execution. Returned as a sidecar map on ListExecutionsResponse
-// when the caller requests it.
-type ExecutionExportability struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// True when a proto timeline file is present.
-	HasTimeline bool `protobuf:"varint,1,opt,name=has_timeline,json=hasTimeline,proto3" json:"has_timeline,omitempty"`
-	// True when at least one screenshot was captured.
-	HasScreenshots bool `protobuf:"varint,2,opt,name=has_screenshots,json=hasScreenshots,proto3" json:"has_screenshots,omitempty"`
-	// True when a recorded video artifact is available.
-	HasRecordedVideo bool `protobuf:"varint,3,opt,name=has_recorded_video,json=hasRecordedVideo,proto3" json:"has_recorded_video,omitempty"`
-	// True when this execution has enough material to render an export.
-	IsExportable  bool `protobuf:"varint,4,opt,name=is_exportable,json=isExportable,proto3" json:"is_exportable,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ExecutionExportability) Reset() {
-	*x = ExecutionExportability{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[18]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ExecutionExportability) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ExecutionExportability) ProtoMessage() {}
-
-func (x *ExecutionExportability) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[18]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ExecutionExportability.ProtoReflect.Descriptor instead.
-func (*ExecutionExportability) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{18}
-}
-
-func (x *ExecutionExportability) GetHasTimeline() bool {
-	if x != nil {
-		return x.HasTimeline
-	}
-	return false
-}
-
-func (x *ExecutionExportability) GetHasScreenshots() bool {
-	if x != nil {
-		return x.HasScreenshots
-	}
-	return false
-}
-
-func (x *ExecutionExportability) GetHasRecordedVideo() bool {
-	if x != nil {
-		return x.HasRecordedVideo
-	}
-	return false
-}
-
-func (x *ExecutionExportability) GetIsExportable() bool {
-	if x != nil {
-		return x.IsExportable
-	}
-	return false
-}
-
 // GetExecutionRequest identifies an execution to retrieve.
 type GetExecutionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1443,7 +1349,7 @@ type GetExecutionRequest struct {
 
 func (x *GetExecutionRequest) Reset() {
 	*x = GetExecutionRequest{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[19]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1455,7 +1361,7 @@ func (x *GetExecutionRequest) String() string {
 func (*GetExecutionRequest) ProtoMessage() {}
 
 func (x *GetExecutionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[19]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1468,7 +1374,7 @@ func (x *GetExecutionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetExecutionRequest.ProtoReflect.Descriptor instead.
 func (*GetExecutionRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{19}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetExecutionRequest) GetExecutionId() string {
@@ -1489,7 +1395,7 @@ type GetExecutionResponse struct {
 
 func (x *GetExecutionResponse) Reset() {
 	*x = GetExecutionResponse{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[20]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1501,7 +1407,7 @@ func (x *GetExecutionResponse) String() string {
 func (*GetExecutionResponse) ProtoMessage() {}
 
 func (x *GetExecutionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[20]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1514,7 +1420,7 @@ func (x *GetExecutionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetExecutionResponse.ProtoReflect.Descriptor instead.
 func (*GetExecutionResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{20}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetExecutionResponse) GetExecution() *execution.Execution {
@@ -1538,7 +1444,7 @@ type WaitForExecutionRequest struct {
 
 func (x *WaitForExecutionRequest) Reset() {
 	*x = WaitForExecutionRequest{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[21]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1550,7 +1456,7 @@ func (x *WaitForExecutionRequest) String() string {
 func (*WaitForExecutionRequest) ProtoMessage() {}
 
 func (x *WaitForExecutionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[21]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1563,7 +1469,7 @@ func (x *WaitForExecutionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitForExecutionRequest.ProtoReflect.Descriptor instead.
 func (*WaitForExecutionRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{21}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *WaitForExecutionRequest) GetExecutionId() string {
@@ -1589,13 +1495,16 @@ type ValidateWorkflowRequest struct {
 	BaselineWorkflowId string `protobuf:"bytes,2,opt,name=baseline_workflow_id,json=baselineWorkflowId,proto3" json:"baseline_workflow_id,omitempty"`
 	ExpectedVersion    int32  `protobuf:"varint,3,opt,name=expected_version,json=expectedVersion,proto3" json:"expected_version,omitempty"`
 	RequireAssertion   bool   `protobuf:"varint,4,opt,name=require_assertion,json=requireAssertion,proto3" json:"require_assertion,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Project to validate against. A repair baseline must belong to that project.
+	// Delegated callers need independent Agent Manager authorization for this project.
+	ProjectId     *string `protobuf:"bytes,5,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ValidateWorkflowRequest) Reset() {
 	*x = ValidateWorkflowRequest{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[22]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1607,7 +1516,7 @@ func (x *ValidateWorkflowRequest) String() string {
 func (*ValidateWorkflowRequest) ProtoMessage() {}
 
 func (x *ValidateWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[22]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1620,7 +1529,7 @@ func (x *ValidateWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*ValidateWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{22}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ValidateWorkflowRequest) GetWorkflow() *workflows.WorkflowDefinitionV2 {
@@ -1651,6 +1560,13 @@ func (x *ValidateWorkflowRequest) GetRequireAssertion() bool {
 	return false
 }
 
+func (x *ValidateWorkflowRequest) GetProjectId() string {
+	if x != nil && x.ProjectId != nil {
+		return *x.ProjectId
+	}
+	return ""
+}
+
 // ValidateWorkflowResponse wraps the validation result.
 type ValidateWorkflowResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1662,7 +1578,7 @@ type ValidateWorkflowResponse struct {
 
 func (x *ValidateWorkflowResponse) Reset() {
 	*x = ValidateWorkflowResponse{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[23]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1674,7 +1590,7 @@ func (x *ValidateWorkflowResponse) String() string {
 func (*ValidateWorkflowResponse) ProtoMessage() {}
 
 func (x *ValidateWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[23]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1687,7 +1603,7 @@ func (x *ValidateWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*ValidateWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{23}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ValidateWorkflowResponse) GetResult() *WorkflowValidationResult {
@@ -1723,7 +1639,7 @@ type WorkflowValidationIssue struct {
 
 func (x *WorkflowValidationIssue) Reset() {
 	*x = WorkflowValidationIssue{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[24]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1735,7 +1651,7 @@ func (x *WorkflowValidationIssue) String() string {
 func (*WorkflowValidationIssue) ProtoMessage() {}
 
 func (x *WorkflowValidationIssue) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[24]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1748,7 +1664,7 @@ func (x *WorkflowValidationIssue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowValidationIssue.ProtoReflect.Descriptor instead.
 func (*WorkflowValidationIssue) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{24}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *WorkflowValidationIssue) GetSeverity() base.ValidationSeverity {
@@ -1830,7 +1746,7 @@ type WorkflowValidationStats struct {
 
 func (x *WorkflowValidationStats) Reset() {
 	*x = WorkflowValidationStats{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[25]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1842,7 +1758,7 @@ func (x *WorkflowValidationStats) String() string {
 func (*WorkflowValidationStats) ProtoMessage() {}
 
 func (x *WorkflowValidationStats) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[25]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1855,7 +1771,7 @@ func (x *WorkflowValidationStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowValidationStats.ProtoReflect.Descriptor instead.
 func (*WorkflowValidationStats) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{25}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *WorkflowValidationStats) GetNodeCount() int32 {
@@ -1930,7 +1846,7 @@ type WorkflowValidationResult struct {
 
 func (x *WorkflowValidationResult) Reset() {
 	*x = WorkflowValidationResult{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[26]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1942,7 +1858,7 @@ func (x *WorkflowValidationResult) String() string {
 func (*WorkflowValidationResult) ProtoMessage() {}
 
 func (x *WorkflowValidationResult) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[26]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1955,7 +1871,7 @@ func (x *WorkflowValidationResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowValidationResult.ProtoReflect.Descriptor instead.
 func (*WorkflowValidationResult) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{26}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *WorkflowValidationResult) GetValid() bool {
@@ -2020,7 +1936,7 @@ type RestoreWorkflowVersionResponse struct {
 
 func (x *RestoreWorkflowVersionResponse) Reset() {
 	*x = RestoreWorkflowVersionResponse{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[27]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2032,7 +1948,7 @@ func (x *RestoreWorkflowVersionResponse) String() string {
 func (*RestoreWorkflowVersionResponse) ProtoMessage() {}
 
 func (x *RestoreWorkflowVersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[27]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2045,7 +1961,7 @@ func (x *RestoreWorkflowVersionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreWorkflowVersionResponse.ProtoReflect.Descriptor instead.
 func (*RestoreWorkflowVersionResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{27}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RestoreWorkflowVersionResponse) GetWorkflow() *WorkflowSummary {
@@ -2074,7 +1990,7 @@ type ListWorkflowVersionsRequest struct {
 
 func (x *ListWorkflowVersionsRequest) Reset() {
 	*x = ListWorkflowVersionsRequest{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[28]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2086,7 +2002,7 @@ func (x *ListWorkflowVersionsRequest) String() string {
 func (*ListWorkflowVersionsRequest) ProtoMessage() {}
 
 func (x *ListWorkflowVersionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[28]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2099,7 +2015,7 @@ func (x *ListWorkflowVersionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkflowVersionsRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkflowVersionsRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{28}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListWorkflowVersionsRequest) GetWorkflowId() string {
@@ -2123,7 +2039,7 @@ type GetWorkflowVersionRequest struct {
 
 func (x *GetWorkflowVersionRequest) Reset() {
 	*x = GetWorkflowVersionRequest{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[29]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2135,7 +2051,7 @@ func (x *GetWorkflowVersionRequest) String() string {
 func (*GetWorkflowVersionRequest) ProtoMessage() {}
 
 func (x *GetWorkflowVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[29]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2148,7 +2064,7 @@ func (x *GetWorkflowVersionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkflowVersionRequest.ProtoReflect.Descriptor instead.
 func (*GetWorkflowVersionRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{29}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetWorkflowVersionRequest) GetWorkflowId() string {
@@ -2181,7 +2097,7 @@ type RestoreWorkflowVersionRequest struct {
 
 func (x *RestoreWorkflowVersionRequest) Reset() {
 	*x = RestoreWorkflowVersionRequest{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[30]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2193,7 +2109,7 @@ func (x *RestoreWorkflowVersionRequest) String() string {
 func (*RestoreWorkflowVersionRequest) ProtoMessage() {}
 
 func (x *RestoreWorkflowVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[30]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2206,7 +2122,7 @@ func (x *RestoreWorkflowVersionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreWorkflowVersionRequest.ProtoReflect.Descriptor instead.
 func (*RestoreWorkflowVersionRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{30}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *RestoreWorkflowVersionRequest) GetWorkflowId() string {
@@ -2247,7 +2163,7 @@ type ModifyWorkflowRequest struct {
 
 func (x *ModifyWorkflowRequest) Reset() {
 	*x = ModifyWorkflowRequest{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[31]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2259,7 +2175,7 @@ func (x *ModifyWorkflowRequest) String() string {
 func (*ModifyWorkflowRequest) ProtoMessage() {}
 
 func (x *ModifyWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[31]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2272,7 +2188,7 @@ func (x *ModifyWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModifyWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*ModifyWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{31}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ModifyWorkflowRequest) GetWorkflowId() string {
@@ -2309,7 +2225,7 @@ type GetExecutionTimelineRequest struct {
 
 func (x *GetExecutionTimelineRequest) Reset() {
 	*x = GetExecutionTimelineRequest{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[32]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2321,7 +2237,7 @@ func (x *GetExecutionTimelineRequest) String() string {
 func (*GetExecutionTimelineRequest) ProtoMessage() {}
 
 func (x *GetExecutionTimelineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[32]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2334,7 +2250,7 @@ func (x *GetExecutionTimelineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetExecutionTimelineRequest.ProtoReflect.Descriptor instead.
 func (*GetExecutionTimelineRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{32}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetExecutionTimelineRequest) GetExecutionId() string {
@@ -2356,7 +2272,7 @@ type StopExecutionRequest struct {
 
 func (x *StopExecutionRequest) Reset() {
 	*x = StopExecutionRequest{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[33]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2368,7 +2284,7 @@ func (x *StopExecutionRequest) String() string {
 func (*StopExecutionRequest) ProtoMessage() {}
 
 func (x *StopExecutionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[33]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2381,7 +2297,7 @@ func (x *StopExecutionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopExecutionRequest.ProtoReflect.Descriptor instead.
 func (*StopExecutionRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{33}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *StopExecutionRequest) GetExecutionId() string {
@@ -2402,7 +2318,7 @@ type StopExecutionResponse struct {
 
 func (x *StopExecutionResponse) Reset() {
 	*x = StopExecutionResponse{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[34]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2414,7 +2330,7 @@ func (x *StopExecutionResponse) String() string {
 func (*StopExecutionResponse) ProtoMessage() {}
 
 func (x *StopExecutionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[34]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2427,7 +2343,7 @@ func (x *StopExecutionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopExecutionResponse.ProtoReflect.Descriptor instead.
 func (*StopExecutionResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{34}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *StopExecutionResponse) GetStatus() string {
@@ -2454,7 +2370,7 @@ type ResumeExecutionRequest struct {
 
 func (x *ResumeExecutionRequest) Reset() {
 	*x = ResumeExecutionRequest{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[35]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2466,7 +2382,7 @@ func (x *ResumeExecutionRequest) String() string {
 func (*ResumeExecutionRequest) ProtoMessage() {}
 
 func (x *ResumeExecutionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[35]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2479,7 +2395,7 @@ func (x *ResumeExecutionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeExecutionRequest.ProtoReflect.Descriptor instead.
 func (*ResumeExecutionRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{35}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ResumeExecutionRequest) GetExecutionId() string {
@@ -2515,7 +2431,7 @@ type ResumeExecutionResponse struct {
 
 func (x *ResumeExecutionResponse) Reset() {
 	*x = ResumeExecutionResponse{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[36]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2527,7 +2443,7 @@ func (x *ResumeExecutionResponse) String() string {
 func (*ResumeExecutionResponse) ProtoMessage() {}
 
 func (x *ResumeExecutionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[36]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2540,7 +2456,7 @@ func (x *ResumeExecutionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeExecutionResponse.ProtoReflect.Descriptor instead.
 func (*ResumeExecutionResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{36}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ResumeExecutionResponse) GetExecution() *execution.Execution {
@@ -2563,7 +2479,7 @@ type GetExecutionScreenshotsRequest struct {
 
 func (x *GetExecutionScreenshotsRequest) Reset() {
 	*x = GetExecutionScreenshotsRequest{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[37]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2575,7 +2491,7 @@ func (x *GetExecutionScreenshotsRequest) String() string {
 func (*GetExecutionScreenshotsRequest) ProtoMessage() {}
 
 func (x *GetExecutionScreenshotsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[37]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2588,7 +2504,7 @@ func (x *GetExecutionScreenshotsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetExecutionScreenshotsRequest.ProtoReflect.Descriptor instead.
 func (*GetExecutionScreenshotsRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{37}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *GetExecutionScreenshotsRequest) GetExecutionId() string {
@@ -2610,7 +2526,7 @@ type GetExecutionArtifactsRequest struct {
 
 func (x *GetExecutionArtifactsRequest) Reset() {
 	*x = GetExecutionArtifactsRequest{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[38]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2622,7 +2538,7 @@ func (x *GetExecutionArtifactsRequest) String() string {
 func (*GetExecutionArtifactsRequest) ProtoMessage() {}
 
 func (x *GetExecutionArtifactsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[38]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2635,7 +2551,7 @@ func (x *GetExecutionArtifactsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetExecutionArtifactsRequest.ProtoReflect.Descriptor instead.
 func (*GetExecutionArtifactsRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{38}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *GetExecutionArtifactsRequest) GetExecutionId() string {
@@ -2667,7 +2583,7 @@ type ExecutionFileArtifact struct {
 
 func (x *ExecutionFileArtifact) Reset() {
 	*x = ExecutionFileArtifact{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[39]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2679,7 +2595,7 @@ func (x *ExecutionFileArtifact) String() string {
 func (*ExecutionFileArtifact) ProtoMessage() {}
 
 func (x *ExecutionFileArtifact) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[39]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2692,7 +2608,7 @@ func (x *ExecutionFileArtifact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecutionFileArtifact.ProtoReflect.Descriptor instead.
 func (*ExecutionFileArtifact) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{39}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ExecutionFileArtifact) GetArtifactId() string {
@@ -2751,7 +2667,7 @@ type GetExecutionVideosResponse struct {
 
 func (x *GetExecutionVideosResponse) Reset() {
 	*x = GetExecutionVideosResponse{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[40]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2763,7 +2679,7 @@ func (x *GetExecutionVideosResponse) String() string {
 func (*GetExecutionVideosResponse) ProtoMessage() {}
 
 func (x *GetExecutionVideosResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[40]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2776,7 +2692,7 @@ func (x *GetExecutionVideosResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetExecutionVideosResponse.ProtoReflect.Descriptor instead.
 func (*GetExecutionVideosResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{40}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GetExecutionVideosResponse) GetExecutionId() string {
@@ -2807,7 +2723,7 @@ type GetExecutionTracesResponse struct {
 
 func (x *GetExecutionTracesResponse) Reset() {
 	*x = GetExecutionTracesResponse{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[41]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2819,7 +2735,7 @@ func (x *GetExecutionTracesResponse) String() string {
 func (*GetExecutionTracesResponse) ProtoMessage() {}
 
 func (x *GetExecutionTracesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[41]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2832,7 +2748,7 @@ func (x *GetExecutionTracesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetExecutionTracesResponse.ProtoReflect.Descriptor instead.
 func (*GetExecutionTracesResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{41}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *GetExecutionTracesResponse) GetExecutionId() string {
@@ -2863,7 +2779,7 @@ type GetExecutionHarResponse struct {
 
 func (x *GetExecutionHarResponse) Reset() {
 	*x = GetExecutionHarResponse{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[42]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2875,7 +2791,7 @@ func (x *GetExecutionHarResponse) String() string {
 func (*GetExecutionHarResponse) ProtoMessage() {}
 
 func (x *GetExecutionHarResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[42]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2888,7 +2804,7 @@ func (x *GetExecutionHarResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetExecutionHarResponse.ProtoReflect.Descriptor instead.
 func (*GetExecutionHarResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{42}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetExecutionHarResponse) GetExecutionId() string {
@@ -2922,7 +2838,7 @@ type ScheduleSeedCleanupRequest struct {
 
 func (x *ScheduleSeedCleanupRequest) Reset() {
 	*x = ScheduleSeedCleanupRequest{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[43]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2934,7 +2850,7 @@ func (x *ScheduleSeedCleanupRequest) String() string {
 func (*ScheduleSeedCleanupRequest) ProtoMessage() {}
 
 func (x *ScheduleSeedCleanupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[43]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2947,7 +2863,7 @@ func (x *ScheduleSeedCleanupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScheduleSeedCleanupRequest.ProtoReflect.Descriptor instead.
 func (*ScheduleSeedCleanupRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{43}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ScheduleSeedCleanupRequest) GetExecutionId() string {
@@ -2983,7 +2899,7 @@ type ScheduleSeedCleanupResponse struct {
 
 func (x *ScheduleSeedCleanupResponse) Reset() {
 	*x = ScheduleSeedCleanupResponse{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[44]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2995,7 +2911,7 @@ func (x *ScheduleSeedCleanupResponse) String() string {
 func (*ScheduleSeedCleanupResponse) ProtoMessage() {}
 
 func (x *ScheduleSeedCleanupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[44]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3008,7 +2924,7 @@ func (x *ScheduleSeedCleanupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScheduleSeedCleanupResponse.ProtoReflect.Descriptor instead.
 func (*ScheduleSeedCleanupResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{44}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ScheduleSeedCleanupResponse) GetStatus() string {
@@ -3047,7 +2963,7 @@ type ExecutionArtifactRetentionRequest struct {
 
 func (x *ExecutionArtifactRetentionRequest) Reset() {
 	*x = ExecutionArtifactRetentionRequest{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[45]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3059,7 +2975,7 @@ func (x *ExecutionArtifactRetentionRequest) String() string {
 func (*ExecutionArtifactRetentionRequest) ProtoMessage() {}
 
 func (x *ExecutionArtifactRetentionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[45]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3072,7 +2988,7 @@ func (x *ExecutionArtifactRetentionRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ExecutionArtifactRetentionRequest.ProtoReflect.Descriptor instead.
 func (*ExecutionArtifactRetentionRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{45}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ExecutionArtifactRetentionRequest) GetMaxAgeDays() int32 {
@@ -3146,7 +3062,7 @@ type ExecutionRetentionItem struct {
 
 func (x *ExecutionRetentionItem) Reset() {
 	*x = ExecutionRetentionItem{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[46]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3158,7 +3074,7 @@ func (x *ExecutionRetentionItem) String() string {
 func (*ExecutionRetentionItem) ProtoMessage() {}
 
 func (x *ExecutionRetentionItem) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[46]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3171,7 +3087,7 @@ func (x *ExecutionRetentionItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecutionRetentionItem.ProtoReflect.Descriptor instead.
 func (*ExecutionRetentionItem) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{46}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ExecutionRetentionItem) GetExecutionId() string {
@@ -3263,7 +3179,7 @@ type ExecutionArtifactRetentionResponse struct {
 
 func (x *ExecutionArtifactRetentionResponse) Reset() {
 	*x = ExecutionArtifactRetentionResponse{}
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[47]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3275,7 +3191,7 @@ func (x *ExecutionArtifactRetentionResponse) String() string {
 func (*ExecutionArtifactRetentionResponse) ProtoMessage() {}
 
 func (x *ExecutionArtifactRetentionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[47]
+	mi := &file_browser_automation_studio_v1_api_service_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3288,7 +3204,7 @@ func (x *ExecutionArtifactRetentionResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use ExecutionArtifactRetentionResponse.ProtoReflect.Descriptor instead.
 func (*ExecutionArtifactRetentionResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{47}
+	return file_browser_automation_studio_v1_api_service_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ExecutionArtifactRetentionResponse) GetDryRun() bool {
@@ -3461,7 +3377,7 @@ const file_browser_automation_studio_v1_api_service_proto_rawDesc = "" +
 	"\fcompleted_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampH\x00R\vcompletedAt\x88\x01\x01\x12\x19\n" +
 	"\x05error\x18\x04 \x01(\tH\x01R\x05error\x88\x01\x01B\x0f\n" +
 	"\r_completed_atB\b\n" +
-	"\x06_error\"\x81\x03\n" +
+	"\x06_error\"\xe9\x02\n" +
 	"\x15ListExecutionsRequest\x12.\n" +
 	"\vworkflow_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\n" +
 	"workflowId\x88\x01\x01\x12J\n" +
@@ -3469,28 +3385,18 @@ const file_browser_automation_studio_v1_api_service_proto_rawDesc = "" +
 	"\x05limit\x18\x03 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x01H\x02R\x05limit\x88\x01\x01\x12$\n" +
 	"\x06offset\x18\x04 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00H\x03R\x06offset\x88\x01\x01\x12,\n" +
 	"\n" +
-	"project_id\x18\x05 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x04R\tprojectId\x88\x01\x01\x123\n" +
-	"\x15include_exportability\x18\x06 \x01(\bR\x14includeExportabilityB\x0e\n" +
+	"project_id\x18\x05 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x04R\tprojectId\x88\x01\x01B\x0e\n" +
 	"\f_workflow_idB\t\n" +
 	"\a_statusB\b\n" +
 	"\x06_limitB\t\n" +
 	"\a_offsetB\r\n" +
-	"\v_project_id\"\xf9\x02\n" +
+	"\v_project_idJ\x04\b\x06\x10\aR\x15include_exportability\"\xa7\x01\n" +
 	"\x16ListExecutionsResponse\x12G\n" +
 	"\n" +
 	"executions\x18\x01 \x03(\v2'.browser_automation_studio.v1.ExecutionR\n" +
 	"executions\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x19\n" +
-	"\bhas_more\x18\x03 \x01(\bR\ahasMore\x12m\n" +
-	"\rexportability\x18\x04 \x03(\v2G.browser_automation_studio.v1.ListExecutionsResponse.ExportabilityEntryR\rexportability\x1av\n" +
-	"\x12ExportabilityEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x12J\n" +
-	"\x05value\x18\x02 \x01(\v24.browser_automation_studio.v1.ExecutionExportabilityR\x05value:\x028\x01\"\xb7\x01\n" +
-	"\x16ExecutionExportability\x12!\n" +
-	"\fhas_timeline\x18\x01 \x01(\bR\vhasTimeline\x12'\n" +
-	"\x0fhas_screenshots\x18\x02 \x01(\bR\x0ehasScreenshots\x12,\n" +
-	"\x12has_recorded_video\x18\x03 \x01(\bR\x10hasRecordedVideo\x12#\n" +
-	"\ris_exportable\x18\x04 \x01(\bR\fisExportable\"8\n" +
+	"\bhas_more\x18\x03 \x01(\bR\ahasMoreJ\x04\b\x04\x10\x05R\rexportability\"8\n" +
 	"\x13GetExecutionRequest\x12!\n" +
 	"\fexecution_id\x18\x01 \x01(\tR\vexecutionId\"]\n" +
 	"\x14GetExecutionResponse\x12E\n" +
@@ -3498,12 +3404,15 @@ const file_browser_automation_studio_v1_api_service_proto_rawDesc = "" +
 	"\x17WaitForExecutionRequest\x12+\n" +
 	"\fexecution_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vexecutionId\x12*\n" +
 	"\n" +
-	"timeout_ms\x18\x02 \x01(\x05B\v\xbaH\b\x1a\x06\x18\xf8\xc9\x04(\x01R\ttimeoutMs\"\xf3\x01\n" +
+	"timeout_ms\x18\x02 \x01(\x05B\v\xbaH\b\x1a\x06\x18\xf8\xc9\x04(\x01R\ttimeoutMs\"\xb0\x02\n" +
 	"\x17ValidateWorkflowRequest\x12N\n" +
 	"\bworkflow\x18\x01 \x01(\v22.browser_automation_studio.v1.WorkflowDefinitionV2R\bworkflow\x120\n" +
 	"\x14baseline_workflow_id\x18\x02 \x01(\tR\x12baselineWorkflowId\x12)\n" +
 	"\x10expected_version\x18\x03 \x01(\x05R\x0fexpectedVersion\x12+\n" +
-	"\x11require_assertion\x18\x04 \x01(\bR\x10requireAssertion\"j\n" +
+	"\x11require_assertion\x18\x04 \x01(\bR\x10requireAssertion\x12,\n" +
+	"\n" +
+	"project_id\x18\x05 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\tprojectId\x88\x01\x01B\r\n" +
+	"\v_project_id\"j\n" +
 	"\x18ValidateWorkflowResponse\x12N\n" +
 	"\x06result\x18\x01 \x01(\v26.browser_automation_studio.v1.WorkflowValidationResultR\x06result\"\xb9\x02\n" +
 	"\x17WorkflowValidationIssue\x12L\n" +
@@ -3684,7 +3593,7 @@ func file_browser_automation_studio_v1_api_service_proto_rawDescGZIP() []byte {
 	return file_browser_automation_studio_v1_api_service_proto_rawDescData
 }
 
-var file_browser_automation_studio_v1_api_service_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
+var file_browser_automation_studio_v1_api_service_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
 var file_browser_automation_studio_v1_api_service_proto_goTypes = []any{
 	(*WorkflowSummary)(nil),                    // 0: browser_automation_studio.v1.WorkflowSummary
 	(*WorkflowVersion)(nil),                    // 1: browser_automation_studio.v1.WorkflowVersion
@@ -3704,164 +3613,160 @@ var file_browser_automation_studio_v1_api_service_proto_goTypes = []any{
 	(*ExecuteWorkflowResponse)(nil),            // 15: browser_automation_studio.v1.ExecuteWorkflowResponse
 	(*ListExecutionsRequest)(nil),              // 16: browser_automation_studio.v1.ListExecutionsRequest
 	(*ListExecutionsResponse)(nil),             // 17: browser_automation_studio.v1.ListExecutionsResponse
-	(*ExecutionExportability)(nil),             // 18: browser_automation_studio.v1.ExecutionExportability
-	(*GetExecutionRequest)(nil),                // 19: browser_automation_studio.v1.GetExecutionRequest
-	(*GetExecutionResponse)(nil),               // 20: browser_automation_studio.v1.GetExecutionResponse
-	(*WaitForExecutionRequest)(nil),            // 21: browser_automation_studio.v1.WaitForExecutionRequest
-	(*ValidateWorkflowRequest)(nil),            // 22: browser_automation_studio.v1.ValidateWorkflowRequest
-	(*ValidateWorkflowResponse)(nil),           // 23: browser_automation_studio.v1.ValidateWorkflowResponse
-	(*WorkflowValidationIssue)(nil),            // 24: browser_automation_studio.v1.WorkflowValidationIssue
-	(*WorkflowValidationStats)(nil),            // 25: browser_automation_studio.v1.WorkflowValidationStats
-	(*WorkflowValidationResult)(nil),           // 26: browser_automation_studio.v1.WorkflowValidationResult
-	(*RestoreWorkflowVersionResponse)(nil),     // 27: browser_automation_studio.v1.RestoreWorkflowVersionResponse
-	(*ListWorkflowVersionsRequest)(nil),        // 28: browser_automation_studio.v1.ListWorkflowVersionsRequest
-	(*GetWorkflowVersionRequest)(nil),          // 29: browser_automation_studio.v1.GetWorkflowVersionRequest
-	(*RestoreWorkflowVersionRequest)(nil),      // 30: browser_automation_studio.v1.RestoreWorkflowVersionRequest
-	(*ModifyWorkflowRequest)(nil),              // 31: browser_automation_studio.v1.ModifyWorkflowRequest
-	(*GetExecutionTimelineRequest)(nil),        // 32: browser_automation_studio.v1.GetExecutionTimelineRequest
-	(*StopExecutionRequest)(nil),               // 33: browser_automation_studio.v1.StopExecutionRequest
-	(*StopExecutionResponse)(nil),              // 34: browser_automation_studio.v1.StopExecutionResponse
-	(*ResumeExecutionRequest)(nil),             // 35: browser_automation_studio.v1.ResumeExecutionRequest
-	(*ResumeExecutionResponse)(nil),            // 36: browser_automation_studio.v1.ResumeExecutionResponse
-	(*GetExecutionScreenshotsRequest)(nil),     // 37: browser_automation_studio.v1.GetExecutionScreenshotsRequest
-	(*GetExecutionArtifactsRequest)(nil),       // 38: browser_automation_studio.v1.GetExecutionArtifactsRequest
-	(*ExecutionFileArtifact)(nil),              // 39: browser_automation_studio.v1.ExecutionFileArtifact
-	(*GetExecutionVideosResponse)(nil),         // 40: browser_automation_studio.v1.GetExecutionVideosResponse
-	(*GetExecutionTracesResponse)(nil),         // 41: browser_automation_studio.v1.GetExecutionTracesResponse
-	(*GetExecutionHarResponse)(nil),            // 42: browser_automation_studio.v1.GetExecutionHarResponse
-	(*ScheduleSeedCleanupRequest)(nil),         // 43: browser_automation_studio.v1.ScheduleSeedCleanupRequest
-	(*ScheduleSeedCleanupResponse)(nil),        // 44: browser_automation_studio.v1.ScheduleSeedCleanupResponse
-	(*ExecutionArtifactRetentionRequest)(nil),  // 45: browser_automation_studio.v1.ExecutionArtifactRetentionRequest
-	(*ExecutionRetentionItem)(nil),             // 46: browser_automation_studio.v1.ExecutionRetentionItem
-	(*ExecutionArtifactRetentionResponse)(nil), // 47: browser_automation_studio.v1.ExecutionArtifactRetentionResponse
-	nil,                                      // 48: browser_automation_studio.v1.ListExecutionsResponse.ExportabilityEntry
-	nil,                                      // 49: browser_automation_studio.v1.ExecutionArtifactRetentionResponse.RemovedByStatusEntry
-	(base.ChangeSource)(0),                   // 50: browser_automation_studio.v1.ChangeSource
-	(*timestamppb.Timestamp)(nil),            // 51: google.protobuf.Timestamp
-	(*workflows.WorkflowDefinitionV2)(nil),   // 52: browser_automation_studio.v1.WorkflowDefinitionV2
-	(*execution.ExecutionParameters)(nil),    // 53: browser_automation_studio.v1.ExecutionParameters
-	(*execution.ExecuteWorkflowOptions)(nil), // 54: browser_automation_studio.v1.ExecuteWorkflowOptions
-	(base.ExecutionStatus)(0),                // 55: browser_automation_studio.v1.ExecutionStatus
-	(*execution.Execution)(nil),              // 56: browser_automation_studio.v1.Execution
-	(base.ValidationSeverity)(0),             // 57: browser_automation_studio.v1.ValidationSeverity
-	(actions.ActionType)(0),                  // 58: browser_automation_studio.v1.ActionType
-	(*v1.JsonObject)(nil),                    // 59: common.v1.JsonObject
-	(*execution.ExecuteAdhocRequest)(nil),    // 60: browser_automation_studio.v1.ExecuteAdhocRequest
-	(*execution.ExecuteAdhocResponse)(nil),   // 61: browser_automation_studio.v1.ExecuteAdhocResponse
-	(*timeline.ExecutionTimeline)(nil),       // 62: browser_automation_studio.v1.ExecutionTimeline
-	(*evidence.ReplayPackage)(nil),           // 63: browser_automation_studio.v1.evidence.ReplayPackage
-	(*execution.GetScreenshotsResponse)(nil), // 64: browser_automation_studio.v1.GetScreenshotsResponse
+	(*GetExecutionRequest)(nil),                // 18: browser_automation_studio.v1.GetExecutionRequest
+	(*GetExecutionResponse)(nil),               // 19: browser_automation_studio.v1.GetExecutionResponse
+	(*WaitForExecutionRequest)(nil),            // 20: browser_automation_studio.v1.WaitForExecutionRequest
+	(*ValidateWorkflowRequest)(nil),            // 21: browser_automation_studio.v1.ValidateWorkflowRequest
+	(*ValidateWorkflowResponse)(nil),           // 22: browser_automation_studio.v1.ValidateWorkflowResponse
+	(*WorkflowValidationIssue)(nil),            // 23: browser_automation_studio.v1.WorkflowValidationIssue
+	(*WorkflowValidationStats)(nil),            // 24: browser_automation_studio.v1.WorkflowValidationStats
+	(*WorkflowValidationResult)(nil),           // 25: browser_automation_studio.v1.WorkflowValidationResult
+	(*RestoreWorkflowVersionResponse)(nil),     // 26: browser_automation_studio.v1.RestoreWorkflowVersionResponse
+	(*ListWorkflowVersionsRequest)(nil),        // 27: browser_automation_studio.v1.ListWorkflowVersionsRequest
+	(*GetWorkflowVersionRequest)(nil),          // 28: browser_automation_studio.v1.GetWorkflowVersionRequest
+	(*RestoreWorkflowVersionRequest)(nil),      // 29: browser_automation_studio.v1.RestoreWorkflowVersionRequest
+	(*ModifyWorkflowRequest)(nil),              // 30: browser_automation_studio.v1.ModifyWorkflowRequest
+	(*GetExecutionTimelineRequest)(nil),        // 31: browser_automation_studio.v1.GetExecutionTimelineRequest
+	(*StopExecutionRequest)(nil),               // 32: browser_automation_studio.v1.StopExecutionRequest
+	(*StopExecutionResponse)(nil),              // 33: browser_automation_studio.v1.StopExecutionResponse
+	(*ResumeExecutionRequest)(nil),             // 34: browser_automation_studio.v1.ResumeExecutionRequest
+	(*ResumeExecutionResponse)(nil),            // 35: browser_automation_studio.v1.ResumeExecutionResponse
+	(*GetExecutionScreenshotsRequest)(nil),     // 36: browser_automation_studio.v1.GetExecutionScreenshotsRequest
+	(*GetExecutionArtifactsRequest)(nil),       // 37: browser_automation_studio.v1.GetExecutionArtifactsRequest
+	(*ExecutionFileArtifact)(nil),              // 38: browser_automation_studio.v1.ExecutionFileArtifact
+	(*GetExecutionVideosResponse)(nil),         // 39: browser_automation_studio.v1.GetExecutionVideosResponse
+	(*GetExecutionTracesResponse)(nil),         // 40: browser_automation_studio.v1.GetExecutionTracesResponse
+	(*GetExecutionHarResponse)(nil),            // 41: browser_automation_studio.v1.GetExecutionHarResponse
+	(*ScheduleSeedCleanupRequest)(nil),         // 42: browser_automation_studio.v1.ScheduleSeedCleanupRequest
+	(*ScheduleSeedCleanupResponse)(nil),        // 43: browser_automation_studio.v1.ScheduleSeedCleanupResponse
+	(*ExecutionArtifactRetentionRequest)(nil),  // 44: browser_automation_studio.v1.ExecutionArtifactRetentionRequest
+	(*ExecutionRetentionItem)(nil),             // 45: browser_automation_studio.v1.ExecutionRetentionItem
+	(*ExecutionArtifactRetentionResponse)(nil), // 46: browser_automation_studio.v1.ExecutionArtifactRetentionResponse
+	nil,                                      // 47: browser_automation_studio.v1.ExecutionArtifactRetentionResponse.RemovedByStatusEntry
+	(base.ChangeSource)(0),                   // 48: browser_automation_studio.v1.ChangeSource
+	(*timestamppb.Timestamp)(nil),            // 49: google.protobuf.Timestamp
+	(*workflows.WorkflowDefinitionV2)(nil),   // 50: browser_automation_studio.v1.WorkflowDefinitionV2
+	(*execution.ExecutionParameters)(nil),    // 51: browser_automation_studio.v1.ExecutionParameters
+	(*execution.ExecuteWorkflowOptions)(nil), // 52: browser_automation_studio.v1.ExecuteWorkflowOptions
+	(base.ExecutionStatus)(0),                // 53: browser_automation_studio.v1.ExecutionStatus
+	(*execution.Execution)(nil),              // 54: browser_automation_studio.v1.Execution
+	(base.ValidationSeverity)(0),             // 55: browser_automation_studio.v1.ValidationSeverity
+	(actions.ActionType)(0),                  // 56: browser_automation_studio.v1.ActionType
+	(*v1.JsonObject)(nil),                    // 57: common.v1.JsonObject
+	(*execution.ExecuteAdhocRequest)(nil),    // 58: browser_automation_studio.v1.ExecuteAdhocRequest
+	(*execution.ExecuteAdhocResponse)(nil),   // 59: browser_automation_studio.v1.ExecuteAdhocResponse
+	(*timeline.ExecutionTimeline)(nil),       // 60: browser_automation_studio.v1.ExecutionTimeline
+	(*evidence.ReplayPackage)(nil),           // 61: browser_automation_studio.v1.evidence.ReplayPackage
+	(*execution.GetScreenshotsResponse)(nil), // 62: browser_automation_studio.v1.GetScreenshotsResponse
 }
 var file_browser_automation_studio_v1_api_service_proto_depIdxs = []int32{
-	50, // 0: browser_automation_studio.v1.WorkflowSummary.last_change_source:type_name -> browser_automation_studio.v1.ChangeSource
-	51, // 1: browser_automation_studio.v1.WorkflowSummary.created_at:type_name -> google.protobuf.Timestamp
-	51, // 2: browser_automation_studio.v1.WorkflowSummary.updated_at:type_name -> google.protobuf.Timestamp
-	52, // 3: browser_automation_studio.v1.WorkflowSummary.flow_definition:type_name -> browser_automation_studio.v1.WorkflowDefinitionV2
-	52, // 4: browser_automation_studio.v1.WorkflowVersion.flow_definition:type_name -> browser_automation_studio.v1.WorkflowDefinitionV2
-	51, // 5: browser_automation_studio.v1.WorkflowVersion.created_at:type_name -> google.protobuf.Timestamp
+	48, // 0: browser_automation_studio.v1.WorkflowSummary.last_change_source:type_name -> browser_automation_studio.v1.ChangeSource
+	49, // 1: browser_automation_studio.v1.WorkflowSummary.created_at:type_name -> google.protobuf.Timestamp
+	49, // 2: browser_automation_studio.v1.WorkflowSummary.updated_at:type_name -> google.protobuf.Timestamp
+	50, // 3: browser_automation_studio.v1.WorkflowSummary.flow_definition:type_name -> browser_automation_studio.v1.WorkflowDefinitionV2
+	50, // 4: browser_automation_studio.v1.WorkflowVersion.flow_definition:type_name -> browser_automation_studio.v1.WorkflowDefinitionV2
+	49, // 5: browser_automation_studio.v1.WorkflowVersion.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 6: browser_automation_studio.v1.WorkflowList.workflows:type_name -> browser_automation_studio.v1.WorkflowSummary
 	1,  // 7: browser_automation_studio.v1.WorkflowVersionList.versions:type_name -> browser_automation_studio.v1.WorkflowVersion
 	0,  // 8: browser_automation_studio.v1.ListWorkflowsResponse.workflows:type_name -> browser_automation_studio.v1.WorkflowSummary
 	0,  // 9: browser_automation_studio.v1.GetWorkflowResponse.workflow:type_name -> browser_automation_studio.v1.WorkflowSummary
-	52, // 10: browser_automation_studio.v1.CreateWorkflowRequest.flow_definition:type_name -> browser_automation_studio.v1.WorkflowDefinitionV2
+	50, // 10: browser_automation_studio.v1.CreateWorkflowRequest.flow_definition:type_name -> browser_automation_studio.v1.WorkflowDefinitionV2
 	0,  // 11: browser_automation_studio.v1.CreateWorkflowResponse.workflow:type_name -> browser_automation_studio.v1.WorkflowSummary
-	52, // 12: browser_automation_studio.v1.CreateWorkflowResponse.flow_definition:type_name -> browser_automation_studio.v1.WorkflowDefinitionV2
-	52, // 13: browser_automation_studio.v1.UpdateWorkflowRequest.flow_definition:type_name -> browser_automation_studio.v1.WorkflowDefinitionV2
-	50, // 14: browser_automation_studio.v1.UpdateWorkflowRequest.source:type_name -> browser_automation_studio.v1.ChangeSource
+	50, // 12: browser_automation_studio.v1.CreateWorkflowResponse.flow_definition:type_name -> browser_automation_studio.v1.WorkflowDefinitionV2
+	50, // 13: browser_automation_studio.v1.UpdateWorkflowRequest.flow_definition:type_name -> browser_automation_studio.v1.WorkflowDefinitionV2
+	48, // 14: browser_automation_studio.v1.UpdateWorkflowRequest.source:type_name -> browser_automation_studio.v1.ChangeSource
 	0,  // 15: browser_automation_studio.v1.UpdateWorkflowResponse.workflow:type_name -> browser_automation_studio.v1.WorkflowSummary
-	52, // 16: browser_automation_studio.v1.UpdateWorkflowResponse.flow_definition:type_name -> browser_automation_studio.v1.WorkflowDefinitionV2
-	53, // 17: browser_automation_studio.v1.ExecuteWorkflowRequest.parameters:type_name -> browser_automation_studio.v1.ExecutionParameters
-	54, // 18: browser_automation_studio.v1.ExecuteWorkflowRequest.options:type_name -> browser_automation_studio.v1.ExecuteWorkflowOptions
-	55, // 19: browser_automation_studio.v1.ExecuteWorkflowResponse.status:type_name -> browser_automation_studio.v1.ExecutionStatus
-	51, // 20: browser_automation_studio.v1.ExecuteWorkflowResponse.completed_at:type_name -> google.protobuf.Timestamp
-	55, // 21: browser_automation_studio.v1.ListExecutionsRequest.status:type_name -> browser_automation_studio.v1.ExecutionStatus
-	56, // 22: browser_automation_studio.v1.ListExecutionsResponse.executions:type_name -> browser_automation_studio.v1.Execution
-	48, // 23: browser_automation_studio.v1.ListExecutionsResponse.exportability:type_name -> browser_automation_studio.v1.ListExecutionsResponse.ExportabilityEntry
-	56, // 24: browser_automation_studio.v1.GetExecutionResponse.execution:type_name -> browser_automation_studio.v1.Execution
-	52, // 25: browser_automation_studio.v1.ValidateWorkflowRequest.workflow:type_name -> browser_automation_studio.v1.WorkflowDefinitionV2
-	26, // 26: browser_automation_studio.v1.ValidateWorkflowResponse.result:type_name -> browser_automation_studio.v1.WorkflowValidationResult
-	57, // 27: browser_automation_studio.v1.WorkflowValidationIssue.severity:type_name -> browser_automation_studio.v1.ValidationSeverity
-	58, // 28: browser_automation_studio.v1.WorkflowValidationIssue.node_type:type_name -> browser_automation_studio.v1.ActionType
-	24, // 29: browser_automation_studio.v1.WorkflowValidationResult.errors:type_name -> browser_automation_studio.v1.WorkflowValidationIssue
-	24, // 30: browser_automation_studio.v1.WorkflowValidationResult.warnings:type_name -> browser_automation_studio.v1.WorkflowValidationIssue
-	25, // 31: browser_automation_studio.v1.WorkflowValidationResult.stats:type_name -> browser_automation_studio.v1.WorkflowValidationStats
-	51, // 32: browser_automation_studio.v1.WorkflowValidationResult.checked_at:type_name -> google.protobuf.Timestamp
-	0,  // 33: browser_automation_studio.v1.RestoreWorkflowVersionResponse.workflow:type_name -> browser_automation_studio.v1.WorkflowSummary
-	1,  // 34: browser_automation_studio.v1.RestoreWorkflowVersionResponse.restored_version:type_name -> browser_automation_studio.v1.WorkflowVersion
-	52, // 35: browser_automation_studio.v1.ModifyWorkflowRequest.current_flow:type_name -> browser_automation_studio.v1.WorkflowDefinitionV2
-	59, // 36: browser_automation_studio.v1.ResumeExecutionRequest.parameters:type_name -> common.v1.JsonObject
-	56, // 37: browser_automation_studio.v1.ResumeExecutionResponse.execution:type_name -> browser_automation_studio.v1.Execution
-	59, // 38: browser_automation_studio.v1.ExecutionFileArtifact.payload:type_name -> common.v1.JsonObject
-	39, // 39: browser_automation_studio.v1.GetExecutionVideosResponse.videos:type_name -> browser_automation_studio.v1.ExecutionFileArtifact
-	39, // 40: browser_automation_studio.v1.GetExecutionTracesResponse.traces:type_name -> browser_automation_studio.v1.ExecutionFileArtifact
-	39, // 41: browser_automation_studio.v1.GetExecutionHarResponse.har_files:type_name -> browser_automation_studio.v1.ExecutionFileArtifact
-	55, // 42: browser_automation_studio.v1.ExecutionArtifactRetentionRequest.status:type_name -> browser_automation_studio.v1.ExecutionStatus
-	55, // 43: browser_automation_studio.v1.ExecutionRetentionItem.status:type_name -> browser_automation_studio.v1.ExecutionStatus
-	51, // 44: browser_automation_studio.v1.ExecutionRetentionItem.started_at:type_name -> google.protobuf.Timestamp
-	51, // 45: browser_automation_studio.v1.ExecutionRetentionItem.completed_at:type_name -> google.protobuf.Timestamp
-	46, // 46: browser_automation_studio.v1.ExecutionArtifactRetentionResponse.removed:type_name -> browser_automation_studio.v1.ExecutionRetentionItem
-	46, // 47: browser_automation_studio.v1.ExecutionArtifactRetentionResponse.skipped:type_name -> browser_automation_studio.v1.ExecutionRetentionItem
-	49, // 48: browser_automation_studio.v1.ExecutionArtifactRetentionResponse.removed_by_status:type_name -> browser_automation_studio.v1.ExecutionArtifactRetentionResponse.RemovedByStatusEntry
-	18, // 49: browser_automation_studio.v1.ListExecutionsResponse.ExportabilityEntry.value:type_name -> browser_automation_studio.v1.ExecutionExportability
-	4,  // 50: browser_automation_studio.v1.WorkflowsService.ListWorkflows:input_type -> browser_automation_studio.v1.ListWorkflowsRequest
-	6,  // 51: browser_automation_studio.v1.WorkflowsService.GetWorkflow:input_type -> browser_automation_studio.v1.GetWorkflowRequest
-	8,  // 52: browser_automation_studio.v1.WorkflowsService.CreateWorkflow:input_type -> browser_automation_studio.v1.CreateWorkflowRequest
-	10, // 53: browser_automation_studio.v1.WorkflowsService.UpdateWorkflow:input_type -> browser_automation_studio.v1.UpdateWorkflowRequest
-	12, // 54: browser_automation_studio.v1.WorkflowsService.DeleteWorkflow:input_type -> browser_automation_studio.v1.DeleteWorkflowRequest
-	14, // 55: browser_automation_studio.v1.WorkflowsService.ExecuteWorkflow:input_type -> browser_automation_studio.v1.ExecuteWorkflowRequest
-	60, // 56: browser_automation_studio.v1.WorkflowsService.ExecuteAdhocWorkflow:input_type -> browser_automation_studio.v1.ExecuteAdhocRequest
-	22, // 57: browser_automation_studio.v1.WorkflowsService.ValidateWorkflow:input_type -> browser_automation_studio.v1.ValidateWorkflowRequest
-	22, // 58: browser_automation_studio.v1.WorkflowsService.ValidateResolvedWorkflow:input_type -> browser_automation_studio.v1.ValidateWorkflowRequest
-	31, // 59: browser_automation_studio.v1.WorkflowsService.ModifyWorkflow:input_type -> browser_automation_studio.v1.ModifyWorkflowRequest
-	28, // 60: browser_automation_studio.v1.WorkflowsService.ListWorkflowVersions:input_type -> browser_automation_studio.v1.ListWorkflowVersionsRequest
-	29, // 61: browser_automation_studio.v1.WorkflowsService.GetWorkflowVersion:input_type -> browser_automation_studio.v1.GetWorkflowVersionRequest
-	30, // 62: browser_automation_studio.v1.WorkflowsService.RestoreWorkflowVersion:input_type -> browser_automation_studio.v1.RestoreWorkflowVersionRequest
-	16, // 63: browser_automation_studio.v1.ExecutionsService.ListExecutions:input_type -> browser_automation_studio.v1.ListExecutionsRequest
-	19, // 64: browser_automation_studio.v1.ExecutionsService.GetExecution:input_type -> browser_automation_studio.v1.GetExecutionRequest
-	21, // 65: browser_automation_studio.v1.ExecutionsService.WaitForExecution:input_type -> browser_automation_studio.v1.WaitForExecutionRequest
-	32, // 66: browser_automation_studio.v1.ExecutionsService.GetExecutionTimeline:input_type -> browser_automation_studio.v1.GetExecutionTimelineRequest
-	38, // 67: browser_automation_studio.v1.ExecutionsService.GetExecutionReplayPackage:input_type -> browser_automation_studio.v1.GetExecutionArtifactsRequest
-	33, // 68: browser_automation_studio.v1.ExecutionsService.StopExecution:input_type -> browser_automation_studio.v1.StopExecutionRequest
-	35, // 69: browser_automation_studio.v1.ExecutionsService.ResumeExecution:input_type -> browser_automation_studio.v1.ResumeExecutionRequest
-	37, // 70: browser_automation_studio.v1.ExecutionsService.GetExecutionScreenshots:input_type -> browser_automation_studio.v1.GetExecutionScreenshotsRequest
-	38, // 71: browser_automation_studio.v1.ExecutionsService.GetExecutionRecordedVideos:input_type -> browser_automation_studio.v1.GetExecutionArtifactsRequest
-	38, // 72: browser_automation_studio.v1.ExecutionsService.GetExecutionRecordedTraces:input_type -> browser_automation_studio.v1.GetExecutionArtifactsRequest
-	38, // 73: browser_automation_studio.v1.ExecutionsService.GetExecutionRecordedHar:input_type -> browser_automation_studio.v1.GetExecutionArtifactsRequest
-	43, // 74: browser_automation_studio.v1.ExecutionsService.ScheduleExecutionSeedCleanup:input_type -> browser_automation_studio.v1.ScheduleSeedCleanupRequest
-	45, // 75: browser_automation_studio.v1.ExecutionsService.PreviewExecutionArtifactRetention:input_type -> browser_automation_studio.v1.ExecutionArtifactRetentionRequest
-	45, // 76: browser_automation_studio.v1.ExecutionsService.RunExecutionArtifactRetention:input_type -> browser_automation_studio.v1.ExecutionArtifactRetentionRequest
-	5,  // 77: browser_automation_studio.v1.WorkflowsService.ListWorkflows:output_type -> browser_automation_studio.v1.ListWorkflowsResponse
-	7,  // 78: browser_automation_studio.v1.WorkflowsService.GetWorkflow:output_type -> browser_automation_studio.v1.GetWorkflowResponse
-	9,  // 79: browser_automation_studio.v1.WorkflowsService.CreateWorkflow:output_type -> browser_automation_studio.v1.CreateWorkflowResponse
-	11, // 80: browser_automation_studio.v1.WorkflowsService.UpdateWorkflow:output_type -> browser_automation_studio.v1.UpdateWorkflowResponse
-	13, // 81: browser_automation_studio.v1.WorkflowsService.DeleteWorkflow:output_type -> browser_automation_studio.v1.DeleteWorkflowResponse
-	15, // 82: browser_automation_studio.v1.WorkflowsService.ExecuteWorkflow:output_type -> browser_automation_studio.v1.ExecuteWorkflowResponse
-	61, // 83: browser_automation_studio.v1.WorkflowsService.ExecuteAdhocWorkflow:output_type -> browser_automation_studio.v1.ExecuteAdhocResponse
-	23, // 84: browser_automation_studio.v1.WorkflowsService.ValidateWorkflow:output_type -> browser_automation_studio.v1.ValidateWorkflowResponse
-	23, // 85: browser_automation_studio.v1.WorkflowsService.ValidateResolvedWorkflow:output_type -> browser_automation_studio.v1.ValidateWorkflowResponse
-	11, // 86: browser_automation_studio.v1.WorkflowsService.ModifyWorkflow:output_type -> browser_automation_studio.v1.UpdateWorkflowResponse
-	3,  // 87: browser_automation_studio.v1.WorkflowsService.ListWorkflowVersions:output_type -> browser_automation_studio.v1.WorkflowVersionList
-	1,  // 88: browser_automation_studio.v1.WorkflowsService.GetWorkflowVersion:output_type -> browser_automation_studio.v1.WorkflowVersion
-	27, // 89: browser_automation_studio.v1.WorkflowsService.RestoreWorkflowVersion:output_type -> browser_automation_studio.v1.RestoreWorkflowVersionResponse
-	17, // 90: browser_automation_studio.v1.ExecutionsService.ListExecutions:output_type -> browser_automation_studio.v1.ListExecutionsResponse
-	20, // 91: browser_automation_studio.v1.ExecutionsService.GetExecution:output_type -> browser_automation_studio.v1.GetExecutionResponse
-	20, // 92: browser_automation_studio.v1.ExecutionsService.WaitForExecution:output_type -> browser_automation_studio.v1.GetExecutionResponse
-	62, // 93: browser_automation_studio.v1.ExecutionsService.GetExecutionTimeline:output_type -> browser_automation_studio.v1.ExecutionTimeline
-	63, // 94: browser_automation_studio.v1.ExecutionsService.GetExecutionReplayPackage:output_type -> browser_automation_studio.v1.evidence.ReplayPackage
-	34, // 95: browser_automation_studio.v1.ExecutionsService.StopExecution:output_type -> browser_automation_studio.v1.StopExecutionResponse
-	36, // 96: browser_automation_studio.v1.ExecutionsService.ResumeExecution:output_type -> browser_automation_studio.v1.ResumeExecutionResponse
-	64, // 97: browser_automation_studio.v1.ExecutionsService.GetExecutionScreenshots:output_type -> browser_automation_studio.v1.GetScreenshotsResponse
-	40, // 98: browser_automation_studio.v1.ExecutionsService.GetExecutionRecordedVideos:output_type -> browser_automation_studio.v1.GetExecutionVideosResponse
-	41, // 99: browser_automation_studio.v1.ExecutionsService.GetExecutionRecordedTraces:output_type -> browser_automation_studio.v1.GetExecutionTracesResponse
-	42, // 100: browser_automation_studio.v1.ExecutionsService.GetExecutionRecordedHar:output_type -> browser_automation_studio.v1.GetExecutionHarResponse
-	44, // 101: browser_automation_studio.v1.ExecutionsService.ScheduleExecutionSeedCleanup:output_type -> browser_automation_studio.v1.ScheduleSeedCleanupResponse
-	47, // 102: browser_automation_studio.v1.ExecutionsService.PreviewExecutionArtifactRetention:output_type -> browser_automation_studio.v1.ExecutionArtifactRetentionResponse
-	47, // 103: browser_automation_studio.v1.ExecutionsService.RunExecutionArtifactRetention:output_type -> browser_automation_studio.v1.ExecutionArtifactRetentionResponse
-	77, // [77:104] is the sub-list for method output_type
-	50, // [50:77] is the sub-list for method input_type
-	50, // [50:50] is the sub-list for extension type_name
-	50, // [50:50] is the sub-list for extension extendee
-	0,  // [0:50] is the sub-list for field type_name
+	50, // 16: browser_automation_studio.v1.UpdateWorkflowResponse.flow_definition:type_name -> browser_automation_studio.v1.WorkflowDefinitionV2
+	51, // 17: browser_automation_studio.v1.ExecuteWorkflowRequest.parameters:type_name -> browser_automation_studio.v1.ExecutionParameters
+	52, // 18: browser_automation_studio.v1.ExecuteWorkflowRequest.options:type_name -> browser_automation_studio.v1.ExecuteWorkflowOptions
+	53, // 19: browser_automation_studio.v1.ExecuteWorkflowResponse.status:type_name -> browser_automation_studio.v1.ExecutionStatus
+	49, // 20: browser_automation_studio.v1.ExecuteWorkflowResponse.completed_at:type_name -> google.protobuf.Timestamp
+	53, // 21: browser_automation_studio.v1.ListExecutionsRequest.status:type_name -> browser_automation_studio.v1.ExecutionStatus
+	54, // 22: browser_automation_studio.v1.ListExecutionsResponse.executions:type_name -> browser_automation_studio.v1.Execution
+	54, // 23: browser_automation_studio.v1.GetExecutionResponse.execution:type_name -> browser_automation_studio.v1.Execution
+	50, // 24: browser_automation_studio.v1.ValidateWorkflowRequest.workflow:type_name -> browser_automation_studio.v1.WorkflowDefinitionV2
+	25, // 25: browser_automation_studio.v1.ValidateWorkflowResponse.result:type_name -> browser_automation_studio.v1.WorkflowValidationResult
+	55, // 26: browser_automation_studio.v1.WorkflowValidationIssue.severity:type_name -> browser_automation_studio.v1.ValidationSeverity
+	56, // 27: browser_automation_studio.v1.WorkflowValidationIssue.node_type:type_name -> browser_automation_studio.v1.ActionType
+	23, // 28: browser_automation_studio.v1.WorkflowValidationResult.errors:type_name -> browser_automation_studio.v1.WorkflowValidationIssue
+	23, // 29: browser_automation_studio.v1.WorkflowValidationResult.warnings:type_name -> browser_automation_studio.v1.WorkflowValidationIssue
+	24, // 30: browser_automation_studio.v1.WorkflowValidationResult.stats:type_name -> browser_automation_studio.v1.WorkflowValidationStats
+	49, // 31: browser_automation_studio.v1.WorkflowValidationResult.checked_at:type_name -> google.protobuf.Timestamp
+	0,  // 32: browser_automation_studio.v1.RestoreWorkflowVersionResponse.workflow:type_name -> browser_automation_studio.v1.WorkflowSummary
+	1,  // 33: browser_automation_studio.v1.RestoreWorkflowVersionResponse.restored_version:type_name -> browser_automation_studio.v1.WorkflowVersion
+	50, // 34: browser_automation_studio.v1.ModifyWorkflowRequest.current_flow:type_name -> browser_automation_studio.v1.WorkflowDefinitionV2
+	57, // 35: browser_automation_studio.v1.ResumeExecutionRequest.parameters:type_name -> common.v1.JsonObject
+	54, // 36: browser_automation_studio.v1.ResumeExecutionResponse.execution:type_name -> browser_automation_studio.v1.Execution
+	57, // 37: browser_automation_studio.v1.ExecutionFileArtifact.payload:type_name -> common.v1.JsonObject
+	38, // 38: browser_automation_studio.v1.GetExecutionVideosResponse.videos:type_name -> browser_automation_studio.v1.ExecutionFileArtifact
+	38, // 39: browser_automation_studio.v1.GetExecutionTracesResponse.traces:type_name -> browser_automation_studio.v1.ExecutionFileArtifact
+	38, // 40: browser_automation_studio.v1.GetExecutionHarResponse.har_files:type_name -> browser_automation_studio.v1.ExecutionFileArtifact
+	53, // 41: browser_automation_studio.v1.ExecutionArtifactRetentionRequest.status:type_name -> browser_automation_studio.v1.ExecutionStatus
+	53, // 42: browser_automation_studio.v1.ExecutionRetentionItem.status:type_name -> browser_automation_studio.v1.ExecutionStatus
+	49, // 43: browser_automation_studio.v1.ExecutionRetentionItem.started_at:type_name -> google.protobuf.Timestamp
+	49, // 44: browser_automation_studio.v1.ExecutionRetentionItem.completed_at:type_name -> google.protobuf.Timestamp
+	45, // 45: browser_automation_studio.v1.ExecutionArtifactRetentionResponse.removed:type_name -> browser_automation_studio.v1.ExecutionRetentionItem
+	45, // 46: browser_automation_studio.v1.ExecutionArtifactRetentionResponse.skipped:type_name -> browser_automation_studio.v1.ExecutionRetentionItem
+	47, // 47: browser_automation_studio.v1.ExecutionArtifactRetentionResponse.removed_by_status:type_name -> browser_automation_studio.v1.ExecutionArtifactRetentionResponse.RemovedByStatusEntry
+	4,  // 48: browser_automation_studio.v1.WorkflowsService.ListWorkflows:input_type -> browser_automation_studio.v1.ListWorkflowsRequest
+	6,  // 49: browser_automation_studio.v1.WorkflowsService.GetWorkflow:input_type -> browser_automation_studio.v1.GetWorkflowRequest
+	8,  // 50: browser_automation_studio.v1.WorkflowsService.CreateWorkflow:input_type -> browser_automation_studio.v1.CreateWorkflowRequest
+	10, // 51: browser_automation_studio.v1.WorkflowsService.UpdateWorkflow:input_type -> browser_automation_studio.v1.UpdateWorkflowRequest
+	12, // 52: browser_automation_studio.v1.WorkflowsService.DeleteWorkflow:input_type -> browser_automation_studio.v1.DeleteWorkflowRequest
+	14, // 53: browser_automation_studio.v1.WorkflowsService.ExecuteWorkflow:input_type -> browser_automation_studio.v1.ExecuteWorkflowRequest
+	58, // 54: browser_automation_studio.v1.WorkflowsService.ExecuteAdhocWorkflow:input_type -> browser_automation_studio.v1.ExecuteAdhocRequest
+	21, // 55: browser_automation_studio.v1.WorkflowsService.ValidateWorkflow:input_type -> browser_automation_studio.v1.ValidateWorkflowRequest
+	21, // 56: browser_automation_studio.v1.WorkflowsService.ValidateResolvedWorkflow:input_type -> browser_automation_studio.v1.ValidateWorkflowRequest
+	30, // 57: browser_automation_studio.v1.WorkflowsService.ModifyWorkflow:input_type -> browser_automation_studio.v1.ModifyWorkflowRequest
+	27, // 58: browser_automation_studio.v1.WorkflowsService.ListWorkflowVersions:input_type -> browser_automation_studio.v1.ListWorkflowVersionsRequest
+	28, // 59: browser_automation_studio.v1.WorkflowsService.GetWorkflowVersion:input_type -> browser_automation_studio.v1.GetWorkflowVersionRequest
+	29, // 60: browser_automation_studio.v1.WorkflowsService.RestoreWorkflowVersion:input_type -> browser_automation_studio.v1.RestoreWorkflowVersionRequest
+	16, // 61: browser_automation_studio.v1.ExecutionsService.ListExecutions:input_type -> browser_automation_studio.v1.ListExecutionsRequest
+	18, // 62: browser_automation_studio.v1.ExecutionsService.GetExecution:input_type -> browser_automation_studio.v1.GetExecutionRequest
+	20, // 63: browser_automation_studio.v1.ExecutionsService.WaitForExecution:input_type -> browser_automation_studio.v1.WaitForExecutionRequest
+	31, // 64: browser_automation_studio.v1.ExecutionsService.GetExecutionTimeline:input_type -> browser_automation_studio.v1.GetExecutionTimelineRequest
+	37, // 65: browser_automation_studio.v1.ExecutionsService.GetExecutionReplayPackage:input_type -> browser_automation_studio.v1.GetExecutionArtifactsRequest
+	32, // 66: browser_automation_studio.v1.ExecutionsService.StopExecution:input_type -> browser_automation_studio.v1.StopExecutionRequest
+	34, // 67: browser_automation_studio.v1.ExecutionsService.ResumeExecution:input_type -> browser_automation_studio.v1.ResumeExecutionRequest
+	36, // 68: browser_automation_studio.v1.ExecutionsService.GetExecutionScreenshots:input_type -> browser_automation_studio.v1.GetExecutionScreenshotsRequest
+	37, // 69: browser_automation_studio.v1.ExecutionsService.GetExecutionRecordedVideos:input_type -> browser_automation_studio.v1.GetExecutionArtifactsRequest
+	37, // 70: browser_automation_studio.v1.ExecutionsService.GetExecutionRecordedTraces:input_type -> browser_automation_studio.v1.GetExecutionArtifactsRequest
+	37, // 71: browser_automation_studio.v1.ExecutionsService.GetExecutionRecordedHar:input_type -> browser_automation_studio.v1.GetExecutionArtifactsRequest
+	42, // 72: browser_automation_studio.v1.ExecutionsService.ScheduleExecutionSeedCleanup:input_type -> browser_automation_studio.v1.ScheduleSeedCleanupRequest
+	44, // 73: browser_automation_studio.v1.ExecutionsService.PreviewExecutionArtifactRetention:input_type -> browser_automation_studio.v1.ExecutionArtifactRetentionRequest
+	44, // 74: browser_automation_studio.v1.ExecutionsService.RunExecutionArtifactRetention:input_type -> browser_automation_studio.v1.ExecutionArtifactRetentionRequest
+	5,  // 75: browser_automation_studio.v1.WorkflowsService.ListWorkflows:output_type -> browser_automation_studio.v1.ListWorkflowsResponse
+	7,  // 76: browser_automation_studio.v1.WorkflowsService.GetWorkflow:output_type -> browser_automation_studio.v1.GetWorkflowResponse
+	9,  // 77: browser_automation_studio.v1.WorkflowsService.CreateWorkflow:output_type -> browser_automation_studio.v1.CreateWorkflowResponse
+	11, // 78: browser_automation_studio.v1.WorkflowsService.UpdateWorkflow:output_type -> browser_automation_studio.v1.UpdateWorkflowResponse
+	13, // 79: browser_automation_studio.v1.WorkflowsService.DeleteWorkflow:output_type -> browser_automation_studio.v1.DeleteWorkflowResponse
+	15, // 80: browser_automation_studio.v1.WorkflowsService.ExecuteWorkflow:output_type -> browser_automation_studio.v1.ExecuteWorkflowResponse
+	59, // 81: browser_automation_studio.v1.WorkflowsService.ExecuteAdhocWorkflow:output_type -> browser_automation_studio.v1.ExecuteAdhocResponse
+	22, // 82: browser_automation_studio.v1.WorkflowsService.ValidateWorkflow:output_type -> browser_automation_studio.v1.ValidateWorkflowResponse
+	22, // 83: browser_automation_studio.v1.WorkflowsService.ValidateResolvedWorkflow:output_type -> browser_automation_studio.v1.ValidateWorkflowResponse
+	11, // 84: browser_automation_studio.v1.WorkflowsService.ModifyWorkflow:output_type -> browser_automation_studio.v1.UpdateWorkflowResponse
+	3,  // 85: browser_automation_studio.v1.WorkflowsService.ListWorkflowVersions:output_type -> browser_automation_studio.v1.WorkflowVersionList
+	1,  // 86: browser_automation_studio.v1.WorkflowsService.GetWorkflowVersion:output_type -> browser_automation_studio.v1.WorkflowVersion
+	26, // 87: browser_automation_studio.v1.WorkflowsService.RestoreWorkflowVersion:output_type -> browser_automation_studio.v1.RestoreWorkflowVersionResponse
+	17, // 88: browser_automation_studio.v1.ExecutionsService.ListExecutions:output_type -> browser_automation_studio.v1.ListExecutionsResponse
+	19, // 89: browser_automation_studio.v1.ExecutionsService.GetExecution:output_type -> browser_automation_studio.v1.GetExecutionResponse
+	19, // 90: browser_automation_studio.v1.ExecutionsService.WaitForExecution:output_type -> browser_automation_studio.v1.GetExecutionResponse
+	60, // 91: browser_automation_studio.v1.ExecutionsService.GetExecutionTimeline:output_type -> browser_automation_studio.v1.ExecutionTimeline
+	61, // 92: browser_automation_studio.v1.ExecutionsService.GetExecutionReplayPackage:output_type -> browser_automation_studio.v1.evidence.ReplayPackage
+	33, // 93: browser_automation_studio.v1.ExecutionsService.StopExecution:output_type -> browser_automation_studio.v1.StopExecutionResponse
+	35, // 94: browser_automation_studio.v1.ExecutionsService.ResumeExecution:output_type -> browser_automation_studio.v1.ResumeExecutionResponse
+	62, // 95: browser_automation_studio.v1.ExecutionsService.GetExecutionScreenshots:output_type -> browser_automation_studio.v1.GetScreenshotsResponse
+	39, // 96: browser_automation_studio.v1.ExecutionsService.GetExecutionRecordedVideos:output_type -> browser_automation_studio.v1.GetExecutionVideosResponse
+	40, // 97: browser_automation_studio.v1.ExecutionsService.GetExecutionRecordedTraces:output_type -> browser_automation_studio.v1.GetExecutionTracesResponse
+	41, // 98: browser_automation_studio.v1.ExecutionsService.GetExecutionRecordedHar:output_type -> browser_automation_studio.v1.GetExecutionHarResponse
+	43, // 99: browser_automation_studio.v1.ExecutionsService.ScheduleExecutionSeedCleanup:output_type -> browser_automation_studio.v1.ScheduleSeedCleanupResponse
+	46, // 100: browser_automation_studio.v1.ExecutionsService.PreviewExecutionArtifactRetention:output_type -> browser_automation_studio.v1.ExecutionArtifactRetentionResponse
+	46, // 101: browser_automation_studio.v1.ExecutionsService.RunExecutionArtifactRetention:output_type -> browser_automation_studio.v1.ExecutionArtifactRetentionResponse
+	75, // [75:102] is the sub-list for method output_type
+	48, // [48:75] is the sub-list for method input_type
+	48, // [48:48] is the sub-list for extension type_name
+	48, // [48:48] is the sub-list for extension extendee
+	0,  // [0:48] is the sub-list for field type_name
 }
 
 func init() { file_browser_automation_studio_v1_api_service_proto_init() }
@@ -3875,16 +3780,17 @@ func file_browser_automation_studio_v1_api_service_proto_init() {
 	file_browser_automation_studio_v1_api_service_proto_msgTypes[14].OneofWrappers = []any{}
 	file_browser_automation_studio_v1_api_service_proto_msgTypes[15].OneofWrappers = []any{}
 	file_browser_automation_studio_v1_api_service_proto_msgTypes[16].OneofWrappers = []any{}
-	file_browser_automation_studio_v1_api_service_proto_msgTypes[39].OneofWrappers = []any{}
+	file_browser_automation_studio_v1_api_service_proto_msgTypes[21].OneofWrappers = []any{}
+	file_browser_automation_studio_v1_api_service_proto_msgTypes[38].OneofWrappers = []any{}
+	file_browser_automation_studio_v1_api_service_proto_msgTypes[44].OneofWrappers = []any{}
 	file_browser_automation_studio_v1_api_service_proto_msgTypes[45].OneofWrappers = []any{}
-	file_browser_automation_studio_v1_api_service_proto_msgTypes[46].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_browser_automation_studio_v1_api_service_proto_rawDesc), len(file_browser_automation_studio_v1_api_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   50,
+			NumMessages:   48,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

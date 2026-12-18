@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	blenderrenderer "github.com/vrooli/vrooli/internal/tools/blender-renderer"
-	rendererprofile "github.com/vrooli/vrooli/internal/tools/renderer-profile"
+	rendererprofile "github.com/vrooli/vrooli/packages/resource-deployment/rendererprofile"
 	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
 )
 

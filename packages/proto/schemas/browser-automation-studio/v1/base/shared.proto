@@ -287,12 +287,9 @@ enum ArtifactType {
   ARTIFACT_TYPE_ACCESSIBILITY_SNAPSHOT = 8;
 }
 
-// ExportStatus indicates readiness for execution replay export.
-//
-// Exports package execution artifacts into a downloadable format
-// (replay video, annotated screenshots, step-by-step documentation).
-//
+// @deprecated Used only by the historical ExecutionExportPreview record.
 enum ExportStatus {
+  option deprecated = true;
   // Default/unknown status. Should not be used.
   EXPORT_STATUS_UNSPECIFIED = 0;
 
@@ -401,6 +398,10 @@ enum RecordingSource {
   // Action was manually added by user via recording UI.
   // User explicitly created this action (e.g., "Add Wait" button).
   RECORDING_SOURCE_MANUAL = 2;
+
+  // Result observed on the surface, such as a navigation following a click.
+  // Keep it in the event history. Never compile it into another instruction.
+  RECORDING_SOURCE_OBSERVATION = 3;
 }
 
 // WorkflowEdgeType enumerates visual edge rendering styles in workflow graph UI.

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "test-genie",
-  "input_digest": "sha256:738b19fbe2e7a2a175faf0436b6fa072f14ef2ac80c912521f1a9cc9f7fdaa28",
+  "input_digest": "sha256:268ae42e84e9309572392d5069e83cf2135c4863cbe551d1ed3b998dfad9570e",
   "input_files": [
     "schemas/common/v1/evidence.proto",
     "schemas/common/v1/maturity.proto",

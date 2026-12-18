@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "deployment-manager",
-  "input_digest": "sha256:cb59850044a1ff7cb3e8be8231dfe355439c0fb6c5d8b88a69e3470f714f9e4f",
+  "input_digest": "sha256:d61472bf1013b789822178812aa881813cfe465ff663f923bb48e23d8322eca4",
   "input_files": [
     "schemas/common/v1/evidence.proto",
     "schemas/common/v1/maturity.proto",

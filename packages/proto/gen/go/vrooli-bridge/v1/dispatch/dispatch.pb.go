@@ -9,6 +9,7 @@ package dispatch_v1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -20,6 +21,195 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
+
+type HoldDeviceLeaseRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The attached device the lease reaches, named by its Bridge device id.
+	DeviceId string `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	// The short-lived token device-control holds for this device. It is carried
+	// verbatim on a device-scoped DispatchJob and compared against this record.
+	LeaseToken string `protobuf:"bytes,2,opt,name=lease_token,json=leaseToken,proto3" json:"lease_token,omitempty"`
+	// The actor that holds the lease, for the reach record only.
+	Actor string `protobuf:"bytes,3,opt,name=actor,proto3" json:"actor,omitempty"`
+	// Wall-clock time-to-live. 0 uses the server default.
+	TtlSeconds    int64 `protobuf:"varint,4,opt,name=ttl_seconds,json=ttlSeconds,proto3" json:"ttl_seconds,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HoldDeviceLeaseRequest) Reset() {
+	*x = HoldDeviceLeaseRequest{}
+	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HoldDeviceLeaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HoldDeviceLeaseRequest) ProtoMessage() {}
+
+func (x *HoldDeviceLeaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HoldDeviceLeaseRequest.ProtoReflect.Descriptor instead.
+func (*HoldDeviceLeaseRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *HoldDeviceLeaseRequest) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *HoldDeviceLeaseRequest) GetLeaseToken() string {
+	if x != nil {
+		return x.LeaseToken
+	}
+	return ""
+}
+
+func (x *HoldDeviceLeaseRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+func (x *HoldDeviceLeaseRequest) GetTtlSeconds() int64 {
+	if x != nil {
+		return x.TtlSeconds
+	}
+	return 0
+}
+
+type ReleaseDeviceLeaseRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	DeviceId string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	// When set, only a matching held token is released. Empty releases whatever
+	// record exists for the device (teardown).
+	LeaseToken    string `protobuf:"bytes,2,opt,name=lease_token,json=leaseToken,proto3" json:"lease_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReleaseDeviceLeaseRequest) Reset() {
+	*x = ReleaseDeviceLeaseRequest{}
+	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseDeviceLeaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseDeviceLeaseRequest) ProtoMessage() {}
+
+func (x *ReleaseDeviceLeaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseDeviceLeaseRequest.ProtoReflect.Descriptor instead.
+func (*ReleaseDeviceLeaseRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ReleaseDeviceLeaseRequest) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *ReleaseDeviceLeaseRequest) GetLeaseToken() string {
+	if x != nil {
+		return x.LeaseToken
+	}
+	return ""
+}
+
+type DeviceLeaseResponse struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	DeviceId string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	// True while a lease is held for the device after this call.
+	Held bool `protobuf:"varint,2,opt,name=held,proto3" json:"held,omitempty"`
+	// The reach record's expiry. Unset when no lease is held.
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeviceLeaseResponse) Reset() {
+	*x = DeviceLeaseResponse{}
+	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeviceLeaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeviceLeaseResponse) ProtoMessage() {}
+
+func (x *DeviceLeaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeviceLeaseResponse.ProtoReflect.Descriptor instead.
+func (*DeviceLeaseResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *DeviceLeaseResponse) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *DeviceLeaseResponse) GetHeld() bool {
+	if x != nil {
+		return x.Held
+	}
+	return false
+}
+
+func (x *DeviceLeaseResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
 
 type DispatchJobRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -54,7 +244,7 @@ type DispatchJobRequest struct {
 
 func (x *DispatchJobRequest) Reset() {
 	*x = DispatchJobRequest{}
-	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[0]
+	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -66,7 +256,7 @@ func (x *DispatchJobRequest) String() string {
 func (*DispatchJobRequest) ProtoMessage() {}
 
 func (x *DispatchJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[0]
+	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -79,7 +269,7 @@ func (x *DispatchJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DispatchJobRequest.ProtoReflect.Descriptor instead.
 func (*DispatchJobRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDescGZIP(), []int{0}
+	return file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *DispatchJobRequest) GetNodeId() string {
@@ -163,7 +353,7 @@ type CredentialInjection struct {
 
 func (x *CredentialInjection) Reset() {
 	*x = CredentialInjection{}
-	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[1]
+	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -175,7 +365,7 @@ func (x *CredentialInjection) String() string {
 func (*CredentialInjection) ProtoMessage() {}
 
 func (x *CredentialInjection) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[1]
+	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -188,7 +378,7 @@ func (x *CredentialInjection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialInjection.ProtoReflect.Descriptor instead.
 func (*CredentialInjection) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDescGZIP(), []int{1}
+	return file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CredentialInjection) GetLogicalId() string {
@@ -238,7 +428,7 @@ type DispatchJobResponse struct {
 
 func (x *DispatchJobResponse) Reset() {
 	*x = DispatchJobResponse{}
-	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[2]
+	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -250,7 +440,7 @@ func (x *DispatchJobResponse) String() string {
 func (*DispatchJobResponse) ProtoMessage() {}
 
 func (x *DispatchJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[2]
+	mi := &file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -263,7 +453,7 @@ func (x *DispatchJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DispatchJobResponse.ProtoReflect.Descriptor instead.
 func (*DispatchJobResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDescGZIP(), []int{2}
+	return file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *DispatchJobResponse) GetRunId() string {
@@ -326,7 +516,23 @@ var File_vrooli_bridge_v1_dispatch_dispatch_proto protoreflect.FileDescriptor
 
 const file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDesc = "" +
 	"\n" +
-	"(vrooli-bridge/v1/dispatch/dispatch.proto\x12 vrooli.vrooli_bridge.v1.dispatch\"\x8c\x03\n" +
+	"(vrooli-bridge/v1/dispatch/dispatch.proto\x12 vrooli.vrooli_bridge.v1.dispatch\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8d\x01\n" +
+	"\x16HoldDeviceLeaseRequest\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x1f\n" +
+	"\vlease_token\x18\x02 \x01(\tR\n" +
+	"leaseToken\x12\x14\n" +
+	"\x05actor\x18\x03 \x01(\tR\x05actor\x12\x1f\n" +
+	"\vttl_seconds\x18\x04 \x01(\x03R\n" +
+	"ttlSeconds\"Y\n" +
+	"\x19ReleaseDeviceLeaseRequest\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x1f\n" +
+	"\vlease_token\x18\x02 \x01(\tR\n" +
+	"leaseToken\"\x81\x01\n" +
+	"\x13DeviceLeaseResponse\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x12\n" +
+	"\x04held\x18\x02 \x01(\bR\x04held\x129\n" +
+	"\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x8c\x03\n" +
 	"\x12DispatchJobRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1a\n" +
 	"\bscenario\x18\x02 \x01(\tR\bscenario\x12\x12\n" +
@@ -354,9 +560,11 @@ const file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDesc = "" +
 	"\x04verb\x18\x05 \x01(\tR\x04verb\x12\x12\n" +
 	"\x04args\x18\x06 \x03(\tR\x04args\x12\x16\n" +
 	"\x06queued\x18\a \x01(\bR\x06queued\x12\x1a\n" +
-	"\breplayed\x18\b \x01(\bR\breplayed2\x8d\x01\n" +
+	"\breplayed\x18\b \x01(\bR\breplayed2\x9d\x03\n" +
 	"\x0fDispatchService\x12z\n" +
-	"\vDispatchJob\x124.vrooli.vrooli_bridge.v1.dispatch.DispatchJobRequest\x1a5.vrooli.vrooli_bridge.v1.dispatch.DispatchJobResponseBVZTgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/dispatch;dispatch_v1b\x06proto3"
+	"\vDispatchJob\x124.vrooli.vrooli_bridge.v1.dispatch.DispatchJobRequest\x1a5.vrooli.vrooli_bridge.v1.dispatch.DispatchJobResponse\x12\x82\x01\n" +
+	"\x0fHoldDeviceLease\x128.vrooli.vrooli_bridge.v1.dispatch.HoldDeviceLeaseRequest\x1a5.vrooli.vrooli_bridge.v1.dispatch.DeviceLeaseResponse\x12\x88\x01\n" +
+	"\x12ReleaseDeviceLease\x12;.vrooli.vrooli_bridge.v1.dispatch.ReleaseDeviceLeaseRequest\x1a5.vrooli.vrooli_bridge.v1.dispatch.DeviceLeaseResponseBVZTgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/dispatch;dispatch_v1b\x06proto3"
 
 var (
 	file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDescOnce sync.Once
@@ -370,21 +578,30 @@ func file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDescGZIP() []byte {
 	return file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDescData
 }
 
-var file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_vrooli_bridge_v1_dispatch_dispatch_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_vrooli_bridge_v1_dispatch_dispatch_proto_goTypes = []any{
-	(*DispatchJobRequest)(nil),  // 0: vrooli.vrooli_bridge.v1.dispatch.DispatchJobRequest
-	(*CredentialInjection)(nil), // 1: vrooli.vrooli_bridge.v1.dispatch.CredentialInjection
-	(*DispatchJobResponse)(nil), // 2: vrooli.vrooli_bridge.v1.dispatch.DispatchJobResponse
+	(*HoldDeviceLeaseRequest)(nil),    // 0: vrooli.vrooli_bridge.v1.dispatch.HoldDeviceLeaseRequest
+	(*ReleaseDeviceLeaseRequest)(nil), // 1: vrooli.vrooli_bridge.v1.dispatch.ReleaseDeviceLeaseRequest
+	(*DeviceLeaseResponse)(nil),       // 2: vrooli.vrooli_bridge.v1.dispatch.DeviceLeaseResponse
+	(*DispatchJobRequest)(nil),        // 3: vrooli.vrooli_bridge.v1.dispatch.DispatchJobRequest
+	(*CredentialInjection)(nil),       // 4: vrooli.vrooli_bridge.v1.dispatch.CredentialInjection
+	(*DispatchJobResponse)(nil),       // 5: vrooli.vrooli_bridge.v1.dispatch.DispatchJobResponse
+	(*timestamppb.Timestamp)(nil),     // 6: google.protobuf.Timestamp
 }
 var file_vrooli_bridge_v1_dispatch_dispatch_proto_depIdxs = []int32{
-	1, // 0: vrooli.vrooli_bridge.v1.dispatch.DispatchJobRequest.credential_injections:type_name -> vrooli.vrooli_bridge.v1.dispatch.CredentialInjection
-	0, // 1: vrooli.vrooli_bridge.v1.dispatch.DispatchService.DispatchJob:input_type -> vrooli.vrooli_bridge.v1.dispatch.DispatchJobRequest
-	2, // 2: vrooli.vrooli_bridge.v1.dispatch.DispatchService.DispatchJob:output_type -> vrooli.vrooli_bridge.v1.dispatch.DispatchJobResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	6, // 0: vrooli.vrooli_bridge.v1.dispatch.DeviceLeaseResponse.expires_at:type_name -> google.protobuf.Timestamp
+	4, // 1: vrooli.vrooli_bridge.v1.dispatch.DispatchJobRequest.credential_injections:type_name -> vrooli.vrooli_bridge.v1.dispatch.CredentialInjection
+	3, // 2: vrooli.vrooli_bridge.v1.dispatch.DispatchService.DispatchJob:input_type -> vrooli.vrooli_bridge.v1.dispatch.DispatchJobRequest
+	0, // 3: vrooli.vrooli_bridge.v1.dispatch.DispatchService.HoldDeviceLease:input_type -> vrooli.vrooli_bridge.v1.dispatch.HoldDeviceLeaseRequest
+	1, // 4: vrooli.vrooli_bridge.v1.dispatch.DispatchService.ReleaseDeviceLease:input_type -> vrooli.vrooli_bridge.v1.dispatch.ReleaseDeviceLeaseRequest
+	5, // 5: vrooli.vrooli_bridge.v1.dispatch.DispatchService.DispatchJob:output_type -> vrooli.vrooli_bridge.v1.dispatch.DispatchJobResponse
+	2, // 6: vrooli.vrooli_bridge.v1.dispatch.DispatchService.HoldDeviceLease:output_type -> vrooli.vrooli_bridge.v1.dispatch.DeviceLeaseResponse
+	2, // 7: vrooli.vrooli_bridge.v1.dispatch.DispatchService.ReleaseDeviceLease:output_type -> vrooli.vrooli_bridge.v1.dispatch.DeviceLeaseResponse
+	5, // [5:8] is the sub-list for method output_type
+	2, // [2:5] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_bridge_v1_dispatch_dispatch_proto_init() }
@@ -398,7 +615,7 @@ func file_vrooli_bridge_v1_dispatch_dispatch_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDesc), len(file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

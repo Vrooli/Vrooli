@@ -188,7 +188,7 @@ class PreflightOnboardingResponse(_message.Message):
     def __init__(self, decision: _Optional[_Union[ConnectDecision, str]] = ..., machine_id: _Optional[str] = ..., host: _Optional[str] = ..., port: _Optional[int] = ..., user: _Optional[str] = ..., client_key_fingerprint: _Optional[str] = ..., host_key_fingerprint: _Optional[str] = ..., password_required: _Optional[bool] = ..., message: _Optional[str] = ...) -> None: ...
 
 class StartOnboardingRequest(_message.Message):
-    __slots__ = ("host", "port", "user", "ssh_password", "node_name", "target_revision", "repo_url", "checkout_dir", "control_plane_url", "capabilities", "verify_timeout_seconds", "skip_setup", "skip_prereqs", "provision_sudo", "setup_preset", "source_mode", "selection", "reachability_mode", "machine_id", "retry_of_enrollment_attempt_id", "setup_passphrase", "provision_service_user")
+    __slots__ = ("host", "port", "user", "ssh_password", "node_name", "target_revision", "repo_url", "checkout_dir", "control_plane_url", "capabilities", "verify_timeout_seconds", "skip_setup", "skip_prereqs", "provision_sudo", "setup_preset", "source_mode", "selection", "reachability_mode", "machine_id", "retry_of_enrollment_attempt_id", "setup_passphrase", "provision_service_user", "desktop_companion", "desktop_link")
     HOST_FIELD_NUMBER: _ClassVar[int]
     PORT_FIELD_NUMBER: _ClassVar[int]
     USER_FIELD_NUMBER: _ClassVar[int]
@@ -211,6 +211,8 @@ class StartOnboardingRequest(_message.Message):
     RETRY_OF_ENROLLMENT_ATTEMPT_ID_FIELD_NUMBER: _ClassVar[int]
     SETUP_PASSPHRASE_FIELD_NUMBER: _ClassVar[int]
     PROVISION_SERVICE_USER_FIELD_NUMBER: _ClassVar[int]
+    DESKTOP_COMPANION_FIELD_NUMBER: _ClassVar[int]
+    DESKTOP_LINK_FIELD_NUMBER: _ClassVar[int]
     host: str
     port: int
     user: str
@@ -233,7 +235,9 @@ class StartOnboardingRequest(_message.Message):
     retry_of_enrollment_attempt_id: str
     setup_passphrase: str
     provision_service_user: str
-    def __init__(self, host: _Optional[str] = ..., port: _Optional[int] = ..., user: _Optional[str] = ..., ssh_password: _Optional[str] = ..., node_name: _Optional[str] = ..., target_revision: _Optional[str] = ..., repo_url: _Optional[str] = ..., checkout_dir: _Optional[str] = ..., control_plane_url: _Optional[str] = ..., capabilities: _Optional[_Iterable[str]] = ..., verify_timeout_seconds: _Optional[int] = ..., skip_setup: _Optional[bool] = ..., skip_prereqs: _Optional[bool] = ..., provision_sudo: _Optional[bool] = ..., setup_preset: _Optional[str] = ..., source_mode: _Optional[_Union[SourceMode, str]] = ..., selection: _Optional[_Union[_selection_pb2.Selection, _Mapping]] = ..., reachability_mode: _Optional[str] = ..., machine_id: _Optional[str] = ..., retry_of_enrollment_attempt_id: _Optional[str] = ..., setup_passphrase: _Optional[str] = ..., provision_service_user: _Optional[str] = ...) -> None: ...
+    desktop_companion: bool
+    desktop_link: bool
+    def __init__(self, host: _Optional[str] = ..., port: _Optional[int] = ..., user: _Optional[str] = ..., ssh_password: _Optional[str] = ..., node_name: _Optional[str] = ..., target_revision: _Optional[str] = ..., repo_url: _Optional[str] = ..., checkout_dir: _Optional[str] = ..., control_plane_url: _Optional[str] = ..., capabilities: _Optional[_Iterable[str]] = ..., verify_timeout_seconds: _Optional[int] = ..., skip_setup: _Optional[bool] = ..., skip_prereqs: _Optional[bool] = ..., provision_sudo: _Optional[bool] = ..., setup_preset: _Optional[str] = ..., source_mode: _Optional[_Union[SourceMode, str]] = ..., selection: _Optional[_Union[_selection_pb2.Selection, _Mapping]] = ..., reachability_mode: _Optional[str] = ..., machine_id: _Optional[str] = ..., retry_of_enrollment_attempt_id: _Optional[str] = ..., setup_passphrase: _Optional[str] = ..., provision_service_user: _Optional[str] = ..., desktop_companion: _Optional[bool] = ..., desktop_link: _Optional[bool] = ...) -> None: ...
 
 class ProtectOnboardingRequest(_message.Message):
     __slots__ = ("onboarding_op_id", "machine_id", "node_id", "target", "scope", "cleanup_operation_id", "sealed_passphrase", "declined")

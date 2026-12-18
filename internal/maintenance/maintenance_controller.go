@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	nodestate "github.com/vrooli/platform-go/nodestate"
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/hostsession"
 	"github.com/vrooli/vrooli/internal/portspec"
@@ -223,8 +224,8 @@ var controlPlaneAPIExecutableBasenames = map[string]struct{}{
 // macOS /proc is unavailable, so ps gives us the full command line rather than
 // a separate executable path; isBridgeAgentExecutable handles both forms.
 var bridgeAgentExecutableBasenames = map[string]struct{}{
-	"vrooli-bridge-agent":     {},
-	"vrooli-bridge-agent.exe": {},
+	nodestate.AgentServiceName:          {},
+	nodestate.AgentServiceName + ".exe": {},
 }
 
 // vrooliCLIExecutableBasenames are the `vrooli` CLI entrypoint basenames.

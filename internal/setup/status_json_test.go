@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/vrooli/vrooli/internal/hostreqkit"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 )
 
 // [REQ:BOOT-RECOVERY-001] The JSON status report carries every safeguard's
@@ -14,7 +13,7 @@ import (
 // without parsing prose.
 func TestWriteSetupStatusJSONCarriesSafeguardVerdicts(t *testing.T) {
 	var out bytes.Buffer
-	report := vrooliruntime.Report{
+	report := hostreqkit.Report{
 		Environment: "development",
 		Safeguards: []hostreqkit.SafeguardStatus{
 			{Name: "autoheal_watchdog", Applied: true, ExecutionState: hostreqkit.ExecutionAlreadyPresent, Notes: []string{"validator: accepted"}},

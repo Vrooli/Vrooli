@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
@@ -36,7 +38,7 @@ func TestRestartWaitObservesPreparationInsteadOfPreviousSuccess(t *testing.T) {
 	runner = newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
 		deps.now, deps.sleep = clock.Now, clock.Sleep
 		deps.isPIDRunning = func(int) bool { return true }
-		deps.enforceHostRequirements = func(context.Context, vrooliruntime.Options) (vrooliruntime.Report, error) {
+		deps.enforceHostRequirements = func(context.Context, vrooliruntime.Options) (hostreqkit.Report, error) {
 			current := latestStartOperation(t, home, "alpha")
 			if current.OperationID == previous.OperationID || current.Status != scenarioruntime.StartOperationStatusRunning || current.Operation != lifecycleOperationRestart {
 				t.Fatalf("preflight observed stale operation: %+v", current)
@@ -49,7 +51,7 @@ func TestRestartWaitObservesPreparationInsteadOfPreviousSuccess(t *testing.T) {
 			if !outcome.Attached || !outcome.TimedOut || outcome.Operation == nil || outcome.Operation.OperationID != current.OperationID {
 				t.Fatalf("wait during preparation = %+v; want attachment to %s", outcome, current.OperationID)
 			}
-			return vrooliruntime.Report{}, preflightFailure
+			return hostreqkit.Report{}, preflightFailure
 		}
 	})
 	if _, err := runner.Restart("alpha", StartOptions{}); !errors.Is(err, preflightFailure) {

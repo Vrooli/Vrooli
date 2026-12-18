@@ -78,7 +78,7 @@ func (f setupFlow) provisionWaylandCompanion(resolved resolvedSetup) error {
 		fmt.Fprintln(f.stdout, "[INFO]    Preserving disabled or customized desktop companion")
 		return nil
 	}
-	fmt.Fprintf(f.stdout, "[INFO]    Device Control will install the %s Wayland user socket. Desktop sharing requires a separate local grant.\n", compositor)
+	fmt.Fprintf(f.stdout, "[INFO]    Device Control will install the %s Wayland user socket. At first use, select the screen and allow remote interaction. If GNOME shows Remember This Selection, leave it checked to reuse your choice.\n", compositor)
 	if f.opts.DryRun {
 		return nil
 	}

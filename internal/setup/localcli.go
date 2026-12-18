@@ -260,34 +260,12 @@ func buildLocalCLIBinary(ctx context.Context, sourceRoot, parentDir, outputPath 
 // Legacy source-only sidecars intentionally fail context matching once, after which
 // the rebuilt local image carries the compiler context.
 func ComputeLocalCLIReceipt(root string) (buildinfo.ExecutableBuildReceipt, error) {
-	root, err := filepath.Abs(root)
-	if err != nil {
-		return buildinfo.ExecutableBuildReceipt{}, fmt.Errorf("resolve local CLI source root: %w", err)
-	}
-	stageDir, err := os.MkdirTemp("", "vrooli-local-cli-context-*")
-	if err != nil {
-		return buildinfo.ExecutableBuildReceipt{}, fmt.Errorf("create local CLI context stage: %w", err)
-	}
-	defer os.RemoveAll(stageDir)
-	buildEnv, err := freezeGoBuildEnvironment(root, stageDir)
-	if err != nil {
-		return buildinfo.ExecutableBuildReceipt{}, fmt.Errorf("capture local CLI build environment: %w", err)
-	}
-	flags, err := localCLIBuildFlags(root)
-	if err != nil {
-		return buildinfo.ExecutableBuildReceipt{}, err
-	}
-	receipt, err := localCLIReceipt(context.Background(), root, buildEnv, flags)
-	if err != nil {
-		return buildinfo.ExecutableBuildReceipt{}, err
-	}
-	if err := buildEnv.verifyWorkspaces(); err != nil {
-		return buildinfo.ExecutableBuildReceipt{}, err
-	}
-	if err := buildEnv.verifyNoVendor(); err != nil {
-		return buildinfo.ExecutableBuildReceipt{}, err
-	}
-	return receipt, nil
+	var receipt buildinfo.ExecutableBuildReceipt
+	err := withLocalCLIContextInputs(context.Background(), root, func(root string, buildEnv *goBuildEnvironment, flags []string) (err error) {
+		receipt, err = localCLIReceipt(context.Background(), root, buildEnv, flags)
+		return err
+	})
+	return receipt, err
 }
 
 // ComputeLocalCLIContext resolves the exact Go package closure used by the
@@ -300,37 +278,42 @@ func ComputeLocalCLIContext(root string) (buildinfo.GoBuildContext, error) {
 
 // ResolveLocalCLIContext allows a canceled refresh to stop resolving the compiler closure.
 func ResolveLocalCLIContext(ctx context.Context, root string) (buildinfo.GoBuildContext, error) {
+	var buildContext buildinfo.GoBuildContext
+	err := withLocalCLIContextInputs(ctx, root, func(root string, buildEnv *goBuildEnvironment, flags []string) (err error) {
+		buildContext, err = resolveLocalCLIContext(ctx, root, buildEnv, flags)
+		return err
+	})
+	return buildContext, err
+}
+
+func withLocalCLIContextInputs(ctx context.Context, root string, fn func(root string, buildEnv *goBuildEnvironment, flags []string) error) error {
 	if err := ctx.Err(); err != nil {
-		return buildinfo.GoBuildContext{}, err
+		return err
 	}
 	root, err := filepath.Abs(root)
 	if err != nil {
-		return buildinfo.GoBuildContext{}, fmt.Errorf("resolve local CLI source root: %w", err)
+		return fmt.Errorf("resolve local CLI source root: %w", err)
 	}
 	stageDir, err := os.MkdirTemp("", "vrooli-local-cli-context-*")
 	if err != nil {
-		return buildinfo.GoBuildContext{}, fmt.Errorf("create local CLI context stage: %w", err)
+		return fmt.Errorf("create local CLI context stage: %w", err)
 	}
 	defer os.RemoveAll(stageDir)
 	buildEnv, err := freezeGoBuildEnvironment(root, stageDir)
 	if err != nil {
-		return buildinfo.GoBuildContext{}, fmt.Errorf("capture local CLI build environment: %w", err)
+		return fmt.Errorf("capture local CLI build environment: %w", err)
 	}
 	flags, err := localCLIBuildFlags(root)
 	if err != nil {
-		return buildinfo.GoBuildContext{}, err
+		return err
 	}
-	context, err := resolveLocalCLIContext(ctx, root, buildEnv, flags)
-	if err != nil {
-		return buildinfo.GoBuildContext{}, err
+	if err := fn(root, buildEnv, flags); err != nil {
+		return err
 	}
 	if err := buildEnv.verifyWorkspaces(); err != nil {
-		return buildinfo.GoBuildContext{}, err
+		return err
 	}
-	if err := buildEnv.verifyNoVendor(); err != nil {
-		return buildinfo.GoBuildContext{}, err
-	}
-	return context, nil
+	return buildEnv.verifyNoVendor()
 }
 
 func localCLIBuildFlags(root string) ([]string, error) {

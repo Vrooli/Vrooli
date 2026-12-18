@@ -82,12 +82,6 @@ func RenderWindowsTaskXML(d ServiceDefinition) (RenderedArtifact, error) {
 	return RenderedArtifact{Target: "windows", Files: []RenderedFile{{Name: d.Name + ".xml", Content: b.String()}}}, nil
 }
 
-// WindowsServiceCommandLine is the binPath the Service Control Manager runs
-// for a daemon installed as a Windows service rather than a task.
-func WindowsServiceCommandLine(d ServiceDefinition) string {
-	return windowsArguments(append([]string{d.Executable}, d.Args...))
-}
-
 // windowsArguments joins tokens the way CommandLineToArgvW splits them:
 // tokens with whitespace or quotes are double-quoted with inner quotes
 // backslash-escaped.

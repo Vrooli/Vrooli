@@ -422,10 +422,6 @@ func TestSweepRebuildOrphansProtectsLiveExecutableAndSidecar(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	legacy := executable + ".tmp.12345"
-	if err := os.WriteFile(legacy, []byte("orphan"), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	if err := sweepRebuildOrphans(buildDir, executable, time.Now()); err != nil {
 		t.Fatalf("sweepRebuildOrphans: %v", err)
 	}
@@ -433,9 +429,6 @@ func TestSweepRebuildOrphansProtectsLiveExecutableAndSidecar(t *testing.T) {
 		if _, err := os.Stat(path); err != nil {
 			t.Fatalf("protected path %s removed: %v", path, err)
 		}
-	}
-	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
-		t.Fatalf("legacy rebuild orphan survived sweep: %v", err)
 	}
 }
 

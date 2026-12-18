@@ -120,7 +120,7 @@ func (s *setupService) RunDevelopWithOptions(root, home string, opts Options, st
 			_, _ = fmt.Fprintf(stderr, "[WARN]    Onboarding handoff unavailable: %v\n", handoffErr)
 		}
 	}
-	if strings.EqualFold(strings.TrimSpace(opts.Scenarios), "none") {
+	if strings.EqualFold(strings.TrimSpace(opts.Scenarios), setupNone) {
 		_, _ = fmt.Fprintln(stdout, "Vrooli orchestrator skipped (--scenarios none)")
 		return nil
 	}

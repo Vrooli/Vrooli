@@ -6,11 +6,12 @@ import (
 	"io"
 	"testing"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+
 	"github.com/vrooli/vrooli/internal/hostreq"
 	hostreqspec "github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/operatorcapability"
 	"github.com/vrooli/vrooli/internal/resources"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 )
 
 type resourceRunnerFunc func(name string, args []string, stdout, stderr io.Writer) error
@@ -19,28 +20,28 @@ func (fn resourceRunnerFunc) Run(name string, args []string, stdout, stderr io.W
 	return fn(name, args, stdout, stderr)
 }
 
-func reportFromResolution(environment string, resolution hostreq.Resolution, executed bool) vrooliruntime.Report {
-	report := vrooliruntime.Report{
+func reportFromResolution(environment string, resolution hostreq.Resolution, executed bool) hostreqkit.Report {
+	report := hostreqkit.Report{
 		Environment: environment,
-		Host:        vrooliruntime.Host{OS: "linux", PackageManager: "apt-get"},
-		Tools:       make([]vrooliruntime.ToolStatus, 0, len(resolution.Tools)),
-		Safeguards:  make([]vrooliruntime.SafeguardStatus, 0, len(resolution.Safeguards)),
+		Host:        hostreqkit.Host{OS: "linux", PackageManager: "apt-get"},
+		Tools:       make([]hostreqkit.ToolStatus, 0, len(resolution.Tools)),
+		Safeguards:  make([]hostreqkit.SafeguardStatus, 0, len(resolution.Safeguards)),
 	}
 	for _, requirement := range resolution.Tools {
-		state := vrooliruntime.ExecutionPending
+		state := hostreqkit.ExecutionPending
 		notes := append([]string(nil), requirement.Notes...)
 		if executed {
 			if requirement.Manual {
-				state = vrooliruntime.ExecutionManualActionRequired
+				state = hostreqkit.ExecutionManualActionRequired
 			} else {
-				state = vrooliruntime.ExecutionWouldInstall
+				state = hostreqkit.ExecutionWouldInstall
 				notes = append(notes, "dry-run: would run apt-get install -y "+requirement.Name)
 			}
 		}
 		if requirement.Name == "git" {
-			state = vrooliruntime.ExecutionAlreadyPresent
+			state = hostreqkit.ExecutionAlreadyPresent
 		}
-		report.Tools = append(report.Tools, vrooliruntime.ToolStatus{
+		report.Tools = append(report.Tools, hostreqkit.ToolStatus{
 			Name:           requirement.Name,
 			Kind:           requirement.Kind,
 			Required:       requirement.Required,
@@ -51,15 +52,15 @@ func reportFromResolution(environment string, resolution hostreq.Resolution, exe
 		})
 	}
 	for _, requirement := range resolution.Safeguards {
-		state := vrooliruntime.ExecutionPending
+		state := hostreqkit.ExecutionPending
 		notes := append([]string(nil), requirement.Notes...)
 		if requirement.Manual {
-			state = vrooliruntime.ExecutionManualActionRequired
+			state = hostreqkit.ExecutionManualActionRequired
 		} else if executed {
-			state = vrooliruntime.ExecutionWouldApply
+			state = hostreqkit.ExecutionWouldApply
 			notes = append(notes, "dry-run: would apply "+requirement.Name)
 		}
-		report.Safeguards = append(report.Safeguards, vrooliruntime.SafeguardStatus{
+		report.Safeguards = append(report.Safeguards, hostreqkit.SafeguardStatus{
 			Name:           requirement.Name,
 			Kind:           requirement.Kind,
 			Required:       requirement.Required,
@@ -76,7 +77,7 @@ func stubSetupDeps(t *testing.T) *setupService {
 	t.Helper()
 	deps := defaultSetupDeps()
 	deps.syncResourceSchema = func(root string) error { return nil }
-	deps.ensureBootstrapTools = func(string, vrooliruntime.EnsureOptions, []string) error { return nil }
+	deps.ensureBootstrapTools = func(string, hostreqkit.EnsureOptions, []string) error { return nil }
 	deps.newCLIInstallManager = func(root, home string) (cliInstallManager, error) { return &stubCLIInstallManager{}, nil }
 	deps.recordProjectInstall = func(string, string) error { return nil }
 	// These tests exercise setup orchestration with isolated temporary homes;

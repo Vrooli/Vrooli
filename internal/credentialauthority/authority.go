@@ -611,6 +611,38 @@ func (a *Authority) writeActive(identity Identity, field, version, value string)
 	return nil
 }
 
+// ActiveReferenceVersion returns the committed version marker without fetching
+// a credential value. Use it to invalidate a grant during passive reads. A
+// marker cannot prove that its value is readable, so an authorized consumer
+// still calls ReadActiveExpected at the point of use. Legacy records without
+// a committed reference require fresh provisioning before they can be pinned.
+func (a *Authority) ActiveReferenceVersion(identity Identity, field string) (string, error) {
+	if a == nil || a.store == nil {
+		return "", ErrProviderAbsent
+	}
+	if _, err := ParseIdentity(string(identity)); err != nil {
+		return "", err
+	}
+	field = strings.TrimSpace(field)
+	if field == "" {
+		return "", errors.New("credential field is required")
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	marker, err := a.store.Get(credentialService, versionKey(identity, field))
+	if err != nil {
+		return "", classifyStoreError(err)
+	}
+	version, ok, err := decodeActiveCredentialReference(marker)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", ErrUnconfigured
+	}
+	return version, nil
+}
+
 func (a *Authority) readActive(identity Identity, field string) (string, string, error) {
 	marker, markerErr := a.store.Get(credentialService, versionKey(identity, field))
 	if markerErr == nil {

@@ -1,10 +1,9 @@
 /**
  * Experience telemetry contract.
  *
- * Local-only interaction telemetry for scenario UIs. The event vocabulary is
- * deliberately close to Browser Automation Studio's recorded actions so a
- * session can be read by the same reasoning that reads a BAS recording, and so
- * a frequently observed flow can later be promoted into a workflow.
+ * Local-only interaction telemetry for scenario UIs. The event vocabulary follows
+ * Device Control recordings so the same analysis can identify repeated
+ * interactions for a workflow draft.
  *
  * Nothing here records input values, clipboard contents, IP addresses, or user
  * agents. Identity is the semantic element (test id / role / accessible name),

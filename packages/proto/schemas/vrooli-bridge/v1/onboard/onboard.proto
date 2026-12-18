@@ -459,6 +459,14 @@ message StartOnboardingRequest {
   // installs the machine-wide helper under this principal rather than leaving
   // cleanup/provisioning unavailable.
   string provision_service_user = 24;
+
+  // Opt this paired login into the typed desktop companion on installation.
+  // OS permissions and live view/control authorization remain independent.
+  bool desktop_companion = 26;
+
+  // Keep this Mac's paired user connected over its verified SSH transport
+  // when direct connectivity is unavailable. Bound to this enrollment only.
+  bool desktop_link = 27;
 }
 
 message ProtectOnboardingRequest {

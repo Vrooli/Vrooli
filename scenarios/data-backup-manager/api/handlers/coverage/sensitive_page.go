@@ -90,7 +90,7 @@ func groupSensitive(items []coverage.Suggestion) []sensitiveGroup {
 var ownerNames = map[string]string{
 	"claude-code": "Claude Code", "codex": "Codex", "grok": "Grok", "antigravity": "Antigravity",
 	"workspace-sandbox": "Workspace sandbox", "swarm-manager": "Swarm Manager", "vault": "Vault",
-	"kopia": "Kopia", "browser-automation-studio": "Browser Automation Studio", "notification-hub": "Notification Hub",
+	"kopia": "Kopia", "device-control": "Device Control", "notification-hub": "Notification Hub",
 	"speaker-verification": "Speaker Verification", "web-console": "Web Console", "ollama": "Ollama",
 	"adguard-home": "AdGuard Home", "twilio": "Twilio", "test-genie": "Test Genie",
 }
@@ -107,25 +107,25 @@ func ownerName(owner string) string {
 
 // plainItems say what an item is to the operator, not what its manifest says.
 var plainItems = map[string]string{
-	"claude-code/home":                           "Claude Code history, memory, settings and sign-in",
-	"codex/home":                                 "Codex sessions, memories and sign-in",
-	"grok/home":                                  "Grok sessions, memory and sign-in",
-	"antigravity/home":                           "Antigravity conversations, memory and sign-in",
-	"workspace-sandbox/archives":                 "Saved patches and file copies from sandboxed agent work",
-	"swarm-manager/events-db":                    "Swarm Manager's event history and approvals",
-	"browser-automation-studio/session_profiles": "Saved browser logins",
-	"notification-hub/decision-attachments":      "Files attached to your decisions",
-	"speaker-verification/profiles":              "Saved voice profiles",
-	"vault/data":                                 "Vault's encrypted secrets store",
-	"vault/config":                               "Vault's settings",
-	"kopia/config":                               "Backup tool settings and its repository key",
-	"kopia/state":                                "Backup tool state",
-	"ollama/credentials":                         "Ollama's sign-in key",
-	"web-console/routed-agent-identity":          "The key that identifies your terminal agents",
-	"web-console/routed-control-plane-keys":      "Web Console's signing keys",
-	"notification-hub/vapid-private-key":         "The key that signs your phone notifications",
-	"test-genie/seed_processes":                  "Test Genie's saved test processes",
-	"test-genie/seed_sessions":                   "Test Genie's saved test sessions",
+	"claude-code/home":                      "Claude Code history, memory, settings and sign-in",
+	"codex/home":                            "Codex sessions, memories and sign-in",
+	"grok/home":                             "Grok sessions, memory and sign-in",
+	"antigravity/home":                      "Antigravity conversations, memory and sign-in",
+	"workspace-sandbox/archives":            "Saved patches and file copies from sandboxed agent work",
+	"swarm-manager/events-db":               "Swarm Manager's event history and approvals",
+	"device-control/session_profiles":       "Saved browser logins",
+	"notification-hub/decision-attachments": "Files attached to your decisions",
+	"speaker-verification/profiles":         "Saved voice profiles",
+	"vault/data":                            "Vault's encrypted secrets store",
+	"vault/config":                          "Vault's settings",
+	"kopia/config":                          "Backup tool settings and its repository key",
+	"kopia/state":                           "Backup tool state",
+	"ollama/credentials":                    "Ollama's sign-in key",
+	"web-console/routed-agent-identity":     "The key that identifies your terminal agents",
+	"web-console/routed-control-plane-keys": "Web Console's signing keys",
+	"notification-hub/vapid-private-key":    "The key that signs your phone notifications",
+	"test-genie/seed_processes":             "Test Genie's saved test processes",
+	"test-genie/seed_sessions":              "Test Genie's saved test sessions",
 }
 
 // plainItem is one candidate in the operator's words.

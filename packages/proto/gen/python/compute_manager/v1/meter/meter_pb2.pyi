@@ -24,7 +24,7 @@ class Usage(_message.Message):
     def __init__(self, instance_id: _Optional[str] = ..., tenant: _Optional[str] = ..., quantity: _Optional[int] = ..., started_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., ended_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class Reservation(_message.Message):
-    __slots__ = ("id", "intent_id", "instance_id", "supersedes", "meter_key", "state", "held_at", "settled_at", "quantity")
+    __slots__ = ("id", "intent_id", "instance_id", "supersedes", "meter_key", "state", "held_at", "settled_at", "quantity", "expires_at")
     ID_FIELD_NUMBER: _ClassVar[int]
     INTENT_ID_FIELD_NUMBER: _ClassVar[int]
     INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
@@ -34,6 +34,7 @@ class Reservation(_message.Message):
     HELD_AT_FIELD_NUMBER: _ClassVar[int]
     SETTLED_AT_FIELD_NUMBER: _ClassVar[int]
     QUANTITY_FIELD_NUMBER: _ClassVar[int]
+    EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
     id: str
     intent_id: str
     instance_id: str
@@ -43,7 +44,8 @@ class Reservation(_message.Message):
     held_at: _timestamp_pb2.Timestamp
     settled_at: _timestamp_pb2.Timestamp
     quantity: int
-    def __init__(self, id: _Optional[str] = ..., intent_id: _Optional[str] = ..., instance_id: _Optional[str] = ..., supersedes: _Optional[str] = ..., meter_key: _Optional[str] = ..., state: _Optional[str] = ..., held_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., settled_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., quantity: _Optional[int] = ...) -> None: ...
+    expires_at: _timestamp_pb2.Timestamp
+    def __init__(self, id: _Optional[str] = ..., intent_id: _Optional[str] = ..., instance_id: _Optional[str] = ..., supersedes: _Optional[str] = ..., meter_key: _Optional[str] = ..., state: _Optional[str] = ..., held_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., settled_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., quantity: _Optional[int] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class UsageRequest(_message.Message):
     __slots__ = ("instance_id", "tenant")

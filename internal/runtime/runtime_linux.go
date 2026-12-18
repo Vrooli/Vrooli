@@ -6,7 +6,7 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 )
 
-func currentHost() Host {
+func currentHost() hostreqkit.Host {
 	facts := currentPlatformFacts()
 	return hostreqkit.Host{
 		OS:              facts.OS,
@@ -19,5 +19,5 @@ func currentHost() Host {
 }
 
 func detectPackageManager() string {
-	return hostreqkit.DetectFirstAvailable([]string{"apt-get", "dnf", "yum", "zypper", "pacman", "apk", "brew"})
+	return hostreqkit.DetectFirstAvailable(hostreqkit.LinuxHostPackageManagers())
 }

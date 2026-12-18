@@ -7,33 +7,34 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+
 	"github.com/vrooli/vrooli/internal/hostreq"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/privilegebroker"
 	"github.com/vrooli/vrooli/internal/projectstate"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	"github.com/vrooli/vrooli/internal/scenario"
 )
 
 // statusReport is the canned report returned by inspectRequirements for both
 // the status and explain subcommand tests. It mirrors the shape of a real
 // inspection so the printer + lookup paths are exercised end-to-end.
-func statusReport() vrooliruntime.Report {
+func statusReport() hostreqkit.Report {
 	prov := []hostreqspec.Provenance{{Kind: "root", Name: "vrooli", Source: ".vrooli/service.json"}}
-	return vrooliruntime.Report{
+	return hostreqkit.Report{
 		Environment: "development",
-		Host:        vrooliruntime.Host{OS: "linux", PackageManager: "apt-get"},
-		Tools: []vrooliruntime.ToolStatus{
+		Host:        hostreqkit.Host{OS: "linux", PackageManager: "apt-get"},
+		Tools: []hostreqkit.ToolStatus{
 			{
 				Name: "mcelog", Kind: hostreqspec.KindTool, Required: true,
-				ExecutionState: vrooliruntime.ExecutionAlreadyPresent,
+				ExecutionState: hostreqkit.ExecutionAlreadyPresent,
 				Reasons:        []string{"Capture MCEs as a fallback for rasdaemon"},
 				Notes:          []string{"superseded by rasdaemon (no mcelog package available on this distribution)"},
 				Provenance:     prov,
 			},
 			{
 				Name: "rasdaemon", Kind: hostreqspec.KindTool, Required: true,
-				ExecutionState: vrooliruntime.ExecutionAlreadyPresent,
+				ExecutionState: hostreqkit.ExecutionAlreadyPresent,
 				Provenance:     prov,
 			},
 		},
@@ -46,21 +47,21 @@ func TestRunSetupStatusPrintsGroupedAndDoesNotMutate(t *testing.T) {
 	home := t.TempDir()
 	projectScenario := writeProjectFixture(t, root)
 
-	svc.deps.currentHost = func() vrooliruntime.Host {
-		return vrooliruntime.Host{OS: "linux", PackageManager: "apt-get", SupportsSetup: true, SupportsDevelop: true}
+	svc.deps.currentHost = func() hostreqkit.Host {
+		return hostreqkit.Host{OS: "linux", PackageManager: "apt-get", SupportsSetup: true, SupportsDevelop: true}
 	}
 	svc.deps.loadProject = func(string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.resolveHostRequirements = func(string, string, hostreq.ResolveOptions) (hostreq.Resolution, error) {
 		return hostreq.Resolution{}, nil
 	}
 	inspectCalls := 0
-	svc.deps.inspectRequirements = func(string, hostreq.Resolution) (vrooliruntime.Report, error) {
+	svc.deps.inspectRequirements = func(string, hostreq.Resolution) (hostreqkit.Report, error) {
 		inspectCalls++
 		return statusReport(), nil
 	}
-	svc.deps.ensureRequirements = func(vrooliruntime.EnsureOptions, hostreq.Resolution) (vrooliruntime.Report, error) {
+	svc.deps.ensureRequirements = func(hostreqkit.EnsureOptions, hostreq.Resolution) (hostreqkit.Report, error) {
 		t.Fatal("ensureRequirements must not run during `setup status`")
-		return vrooliruntime.Report{}, nil
+		return hostreqkit.Report{}, nil
 	}
 	svc.deps.inspectPrivilegeBroker = func() privilegebroker.SetupStatus {
 		return privilegebroker.SetupStatus{Supported: true, Reason: "setup was not elevated", Recovery: "Re-run `" + privilegebroker.SetupRecoveryCommand + "`"}
@@ -113,14 +114,14 @@ func TestRunSetupExplainPrintsVerboseBlock(t *testing.T) {
 	home := t.TempDir()
 	projectScenario := writeProjectFixture(t, root)
 
-	svc.deps.currentHost = func() vrooliruntime.Host {
-		return vrooliruntime.Host{OS: "linux", PackageManager: "apt-get", SupportsSetup: true, SupportsDevelop: true}
+	svc.deps.currentHost = func() hostreqkit.Host {
+		return hostreqkit.Host{OS: "linux", PackageManager: "apt-get", SupportsSetup: true, SupportsDevelop: true}
 	}
 	svc.deps.loadProject = func(string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.resolveHostRequirements = func(string, string, hostreq.ResolveOptions) (hostreq.Resolution, error) {
 		return hostreq.Resolution{}, nil
 	}
-	svc.deps.inspectRequirements = func(string, hostreq.Resolution) (vrooliruntime.Report, error) {
+	svc.deps.inspectRequirements = func(string, hostreq.Resolution) (hostreqkit.Report, error) {
 		return statusReport(), nil
 	}
 
@@ -141,20 +142,47 @@ func TestRunSetupExplainPrintsVerboseBlock(t *testing.T) {
 	}
 }
 
+func TestRunSetupExplainAppliesProfileSelection(t *testing.T) {
+	svc := stubSetupDeps(t)
+	root := t.TempDir()
+	home := t.TempDir()
+	projectScenario := writeProjectFixture(t, root)
+
+	svc.deps.currentHost = func() hostreqkit.Host {
+		return hostreqkit.Host{OS: "linux", PackageManager: "apt-get", SupportsSetup: true, SupportsDevelop: true}
+	}
+	svc.deps.loadProject = func(string) (scenario.Scenario, error) { return projectScenario, nil }
+	var got hostreq.ResolveOptions
+	svc.deps.resolveHostRequirements = func(_, _ string, opts hostreq.ResolveOptions) (hostreq.Resolution, error) {
+		got = opts
+		return hostreq.Resolution{}, nil
+	}
+	svc.deps.inspectRequirements = func(string, hostreq.Resolution) (hostreqkit.Report, error) {
+		return statusReport(), nil
+	}
+
+	if err := svc.RunSetupWithOptions(root, home, Options{Subcommand: "explain", ExplainName: "mcelog", Profile: "presence"}, io.Discard, io.Discard); err != nil {
+		t.Fatalf("RunSetupWithOptions(explain profile): %v", err)
+	}
+	if got.Environment != "minimal" || got.Resources != "none" || got.Scenarios != "none" {
+		t.Fatalf("explain profile resolution = %+v", got)
+	}
+}
+
 func TestRunSetupExplainErrorsOnUnknownName(t *testing.T) {
 	svc := stubSetupDeps(t)
 	root := t.TempDir()
 	home := t.TempDir()
 	projectScenario := writeProjectFixture(t, root)
 
-	svc.deps.currentHost = func() vrooliruntime.Host {
-		return vrooliruntime.Host{OS: "linux", PackageManager: "apt-get", SupportsSetup: true, SupportsDevelop: true}
+	svc.deps.currentHost = func() hostreqkit.Host {
+		return hostreqkit.Host{OS: "linux", PackageManager: "apt-get", SupportsSetup: true, SupportsDevelop: true}
 	}
 	svc.deps.loadProject = func(string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.resolveHostRequirements = func(string, string, hostreq.ResolveOptions) (hostreq.Resolution, error) {
 		return hostreq.Resolution{}, nil
 	}
-	svc.deps.inspectRequirements = func(string, hostreq.Resolution) (vrooliruntime.Report, error) {
+	svc.deps.inspectRequirements = func(string, hostreq.Resolution) (hostreqkit.Report, error) {
 		return statusReport(), nil
 	}
 

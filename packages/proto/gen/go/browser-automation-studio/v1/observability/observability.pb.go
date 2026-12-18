@@ -7,7 +7,6 @@
 package observability
 
 import (
-	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	structpb "google.golang.org/protobuf/types/known/structpb"
@@ -365,185 +364,11 @@ func (x *GetMetricsResponse) GetResult() *structpb.Struct {
 	return nil
 }
 
-type GetDebugModeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetDebugModeRequest) Reset() {
-	*x = GetDebugModeRequest{}
-	mi := &file_browser_automation_studio_v1_observability_observability_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetDebugModeRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetDebugModeRequest) ProtoMessage() {}
-
-func (x *GetDebugModeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_observability_observability_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetDebugModeRequest.ProtoReflect.Descriptor instead.
-func (*GetDebugModeRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_observability_observability_proto_rawDescGZIP(), []int{8}
-}
-
-type SetDebugModeRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Whether debug mode should be enabled.
-	Enabled bool `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	// Optional list of component names to scope debug logging to. Empty
-	// means all components when enabled is true.
-	Components []string `protobuf:"bytes,2,rep,name=components,proto3" json:"components,omitempty"`
-	// Optional auto-disable duration in minutes. <=0 falls back to the
-	// server default (30); values >120 are clamped server-side.
-	DurationMinutes int32 `protobuf:"varint,3,opt,name=duration_minutes,json=durationMinutes,proto3" json:"duration_minutes,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
-}
-
-func (x *SetDebugModeRequest) Reset() {
-	*x = SetDebugModeRequest{}
-	mi := &file_browser_automation_studio_v1_observability_observability_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SetDebugModeRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SetDebugModeRequest) ProtoMessage() {}
-
-func (x *SetDebugModeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_observability_observability_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SetDebugModeRequest.ProtoReflect.Descriptor instead.
-func (*SetDebugModeRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_observability_observability_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *SetDebugModeRequest) GetEnabled() bool {
-	if x != nil {
-		return x.Enabled
-	}
-	return false
-}
-
-func (x *SetDebugModeRequest) GetComponents() []string {
-	if x != nil {
-		return x.Components
-	}
-	return nil
-}
-
-func (x *SetDebugModeRequest) GetDurationMinutes() int32 {
-	if x != nil {
-		return x.DurationMinutes
-	}
-	return 0
-}
-
-// DebugModeState is the canonical readout returned by GetDebugMode and
-// SetDebugMode.
-type DebugModeState struct {
-	state      protoimpl.MessageState `protogen:"open.v1"`
-	Enabled    bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	Components []string               `protobuf:"bytes,2,rep,name=components,proto3" json:"components,omitempty"`
-	// ISO-8601 timestamp when debug mode auto-disables. Empty when
-	// enabled is false.
-	ExpiresAt string `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	// Whole minutes remaining before auto-disable. 0 when enabled is false.
-	RemainingMins int32 `protobuf:"varint,4,opt,name=remaining_mins,json=remainingMins,proto3" json:"remaining_mins,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DebugModeState) Reset() {
-	*x = DebugModeState{}
-	mi := &file_browser_automation_studio_v1_observability_observability_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DebugModeState) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DebugModeState) ProtoMessage() {}
-
-func (x *DebugModeState) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_observability_observability_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DebugModeState.ProtoReflect.Descriptor instead.
-func (*DebugModeState) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_observability_observability_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *DebugModeState) GetEnabled() bool {
-	if x != nil {
-		return x.Enabled
-	}
-	return false
-}
-
-func (x *DebugModeState) GetComponents() []string {
-	if x != nil {
-		return x.Components
-	}
-	return nil
-}
-
-func (x *DebugModeState) GetExpiresAt() string {
-	if x != nil {
-		return x.ExpiresAt
-	}
-	return ""
-}
-
-func (x *DebugModeState) GetRemainingMins() int32 {
-	if x != nil {
-		return x.RemainingMins
-	}
-	return 0
-}
-
 var File_browser_automation_studio_v1_observability_observability_proto protoreflect.FileDescriptor
 
 const file_browser_automation_studio_v1_observability_observability_proto_rawDesc = "" +
 	"\n" +
-	">browser-automation-studio/v1/observability/observability.proto\x12*browser_automation_studio.v1.observability\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/protobuf/struct.proto\"J\n" +
+	">browser-automation-studio/v1/observability/observability.proto\x12*browser_automation_studio.v1.observability\x1a\x1cgoogle/protobuf/struct.proto\"J\n" +
 	"\x17GetObservabilityRequest\x12\x14\n" +
 	"\x05depth\x18\x01 \x01(\tR\x05depth\x12\x19\n" +
 	"\bno_cache\x18\x02 \x01(\bR\anoCache\"O\n" +
@@ -557,30 +382,13 @@ const file_browser_automation_studio_v1_observability_observability_proto_rawDes
 	"\x06result\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06result\"\x13\n" +
 	"\x11GetMetricsRequest\"E\n" +
 	"\x12GetMetricsResponse\x12/\n" +
-	"\x06result\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06result\"\x15\n" +
-	"\x13GetDebugModeRequest\"z\n" +
-	"\x13SetDebugModeRequest\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x1e\n" +
-	"\n" +
-	"components\x18\x02 \x03(\tR\n" +
-	"components\x12)\n" +
-	"\x10duration_minutes\x18\x03 \x01(\x05R\x0fdurationMinutes\"\x90\x01\n" +
-	"\x0eDebugModeState\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x1e\n" +
-	"\n" +
-	"components\x18\x02 \x03(\tR\n" +
-	"components\x12\x1d\n" +
-	"\n" +
-	"expires_at\x18\x03 \x01(\tR\texpiresAt\x12%\n" +
-	"\x0eremaining_mins\x18\x04 \x01(\x05R\rremainingMins2\xa6\a\n" +
+	"\x06result\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06result2\x8a\x05\n" +
 	"\x14ObservabilityService\x12\x9d\x01\n" +
 	"\x10GetObservability\x12C.browser_automation_studio.v1.observability.GetObservabilityRequest\x1aD.browser_automation_studio.v1.observability.GetObservabilityResponse\x12\xa9\x01\n" +
 	"\x14RefreshObservability\x12G.browser_automation_studio.v1.observability.RefreshObservabilityRequest\x1aH.browser_automation_studio.v1.observability.RefreshObservabilityResponse\x12\x97\x01\n" +
 	"\x0eGetSessionList\x12A.browser_automation_studio.v1.observability.GetSessionListRequest\x1aB.browser_automation_studio.v1.observability.GetSessionListResponse\x12\x8b\x01\n" +
 	"\n" +
-	"GetMetrics\x12=.browser_automation_studio.v1.observability.GetMetricsRequest\x1a>.browser_automation_studio.v1.observability.GetMetricsResponse\x12\x8b\x01\n" +
-	"\fGetDebugMode\x12?.browser_automation_studio.v1.observability.GetDebugModeRequest\x1a:.browser_automation_studio.v1.observability.DebugModeState\x12\x8b\x01\n" +
-	"\fSetDebugMode\x12?.browser_automation_studio.v1.observability.SetDebugModeRequest\x1a:.browser_automation_studio.v1.observability.DebugModeStateBiZggithub.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/observability;observabilityb\x06proto3"
+	"GetMetrics\x12=.browser_automation_studio.v1.observability.GetMetricsRequest\x1a>.browser_automation_studio.v1.observability.GetMetricsResponseBiZggithub.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/observability;observabilityb\x06proto3"
 
 var (
 	file_browser_automation_studio_v1_observability_observability_proto_rawDescOnce sync.Once
@@ -594,7 +402,7 @@ func file_browser_automation_studio_v1_observability_observability_proto_rawDesc
 	return file_browser_automation_studio_v1_observability_observability_proto_rawDescData
 }
 
-var file_browser_automation_studio_v1_observability_observability_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_browser_automation_studio_v1_observability_observability_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_browser_automation_studio_v1_observability_observability_proto_goTypes = []any{
 	(*GetObservabilityRequest)(nil),      // 0: browser_automation_studio.v1.observability.GetObservabilityRequest
 	(*GetObservabilityResponse)(nil),     // 1: browser_automation_studio.v1.observability.GetObservabilityResponse
@@ -604,33 +412,26 @@ var file_browser_automation_studio_v1_observability_observability_proto_goTypes 
 	(*GetSessionListResponse)(nil),       // 5: browser_automation_studio.v1.observability.GetSessionListResponse
 	(*GetMetricsRequest)(nil),            // 6: browser_automation_studio.v1.observability.GetMetricsRequest
 	(*GetMetricsResponse)(nil),           // 7: browser_automation_studio.v1.observability.GetMetricsResponse
-	(*GetDebugModeRequest)(nil),          // 8: browser_automation_studio.v1.observability.GetDebugModeRequest
-	(*SetDebugModeRequest)(nil),          // 9: browser_automation_studio.v1.observability.SetDebugModeRequest
-	(*DebugModeState)(nil),               // 10: browser_automation_studio.v1.observability.DebugModeState
-	(*structpb.Struct)(nil),              // 11: google.protobuf.Struct
+	(*structpb.Struct)(nil),              // 8: google.protobuf.Struct
 }
 var file_browser_automation_studio_v1_observability_observability_proto_depIdxs = []int32{
-	11, // 0: browser_automation_studio.v1.observability.GetObservabilityResponse.snapshot:type_name -> google.protobuf.Struct
-	11, // 1: browser_automation_studio.v1.observability.RefreshObservabilityResponse.result:type_name -> google.protobuf.Struct
-	11, // 2: browser_automation_studio.v1.observability.GetSessionListResponse.result:type_name -> google.protobuf.Struct
-	11, // 3: browser_automation_studio.v1.observability.GetMetricsResponse.result:type_name -> google.protobuf.Struct
-	0,  // 4: browser_automation_studio.v1.observability.ObservabilityService.GetObservability:input_type -> browser_automation_studio.v1.observability.GetObservabilityRequest
-	2,  // 5: browser_automation_studio.v1.observability.ObservabilityService.RefreshObservability:input_type -> browser_automation_studio.v1.observability.RefreshObservabilityRequest
-	4,  // 6: browser_automation_studio.v1.observability.ObservabilityService.GetSessionList:input_type -> browser_automation_studio.v1.observability.GetSessionListRequest
-	6,  // 7: browser_automation_studio.v1.observability.ObservabilityService.GetMetrics:input_type -> browser_automation_studio.v1.observability.GetMetricsRequest
-	8,  // 8: browser_automation_studio.v1.observability.ObservabilityService.GetDebugMode:input_type -> browser_automation_studio.v1.observability.GetDebugModeRequest
-	9,  // 9: browser_automation_studio.v1.observability.ObservabilityService.SetDebugMode:input_type -> browser_automation_studio.v1.observability.SetDebugModeRequest
-	1,  // 10: browser_automation_studio.v1.observability.ObservabilityService.GetObservability:output_type -> browser_automation_studio.v1.observability.GetObservabilityResponse
-	3,  // 11: browser_automation_studio.v1.observability.ObservabilityService.RefreshObservability:output_type -> browser_automation_studio.v1.observability.RefreshObservabilityResponse
-	5,  // 12: browser_automation_studio.v1.observability.ObservabilityService.GetSessionList:output_type -> browser_automation_studio.v1.observability.GetSessionListResponse
-	7,  // 13: browser_automation_studio.v1.observability.ObservabilityService.GetMetrics:output_type -> browser_automation_studio.v1.observability.GetMetricsResponse
-	10, // 14: browser_automation_studio.v1.observability.ObservabilityService.GetDebugMode:output_type -> browser_automation_studio.v1.observability.DebugModeState
-	10, // 15: browser_automation_studio.v1.observability.ObservabilityService.SetDebugMode:output_type -> browser_automation_studio.v1.observability.DebugModeState
-	10, // [10:16] is the sub-list for method output_type
-	4,  // [4:10] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	8, // 0: browser_automation_studio.v1.observability.GetObservabilityResponse.snapshot:type_name -> google.protobuf.Struct
+	8, // 1: browser_automation_studio.v1.observability.RefreshObservabilityResponse.result:type_name -> google.protobuf.Struct
+	8, // 2: browser_automation_studio.v1.observability.GetSessionListResponse.result:type_name -> google.protobuf.Struct
+	8, // 3: browser_automation_studio.v1.observability.GetMetricsResponse.result:type_name -> google.protobuf.Struct
+	0, // 4: browser_automation_studio.v1.observability.ObservabilityService.GetObservability:input_type -> browser_automation_studio.v1.observability.GetObservabilityRequest
+	2, // 5: browser_automation_studio.v1.observability.ObservabilityService.RefreshObservability:input_type -> browser_automation_studio.v1.observability.RefreshObservabilityRequest
+	4, // 6: browser_automation_studio.v1.observability.ObservabilityService.GetSessionList:input_type -> browser_automation_studio.v1.observability.GetSessionListRequest
+	6, // 7: browser_automation_studio.v1.observability.ObservabilityService.GetMetrics:input_type -> browser_automation_studio.v1.observability.GetMetricsRequest
+	1, // 8: browser_automation_studio.v1.observability.ObservabilityService.GetObservability:output_type -> browser_automation_studio.v1.observability.GetObservabilityResponse
+	3, // 9: browser_automation_studio.v1.observability.ObservabilityService.RefreshObservability:output_type -> browser_automation_studio.v1.observability.RefreshObservabilityResponse
+	5, // 10: browser_automation_studio.v1.observability.ObservabilityService.GetSessionList:output_type -> browser_automation_studio.v1.observability.GetSessionListResponse
+	7, // 11: browser_automation_studio.v1.observability.ObservabilityService.GetMetrics:output_type -> browser_automation_studio.v1.observability.GetMetricsResponse
+	8, // [8:12] is the sub-list for method output_type
+	4, // [4:8] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_browser_automation_studio_v1_observability_observability_proto_init() }
@@ -644,7 +445,7 @@ func file_browser_automation_studio_v1_observability_observability_proto_init() 
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_browser_automation_studio_v1_observability_observability_proto_rawDesc), len(file_browser_automation_studio_v1_observability_observability_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

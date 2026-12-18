@@ -12,7 +12,19 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	platformgo "github.com/vrooli/platform-go"
+	nodestate "github.com/vrooli/platform-go/nodestate"
+	publicbundle "github.com/vrooli/vrooli/packages/node-bundle"
 )
+
+func (e *Engine) bootstrapDir() string {
+	return nodestate.BootstrapDir(e.stateDir)
+}
+
+func (e *Engine) bundlePaths() (vrooliName, bridgeName, agentName string) {
+	return publicbundle.Paths(publicbundle.Target{OS: e.goos, Arch: e.goarch}, false)
+}
 
 func (e *Engine) run(ctx context.Context, spec ExecSpec) (ExecResult, error) {
 	spec.Env = e.withRuntimeEnv(spec.Env)
@@ -41,25 +53,8 @@ func (e *Engine) mergedPATH() string {
 }
 
 func (e *Engine) lookPath(name string) (string, bool) {
-	if strings.TrimSpace(name) == "" {
-		return "", false
-	}
-	exts := []string{""}
-	if e.goos == "windows" && !strings.HasSuffix(strings.ToLower(name), ".exe") {
-		exts = append([]string{".exe", ".cmd", ".bat"}, exts...)
-	}
-	for _, ext := range exts {
-		for _, dir := range filepath.SplitList(e.mergedPATH()) {
-			if dir == "" {
-				dir = "."
-			}
-			candidate := filepath.Join(dir, name+ext)
-			if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
-				if e.goos == "windows" || info.Mode()&0o111 != 0 {
-					return candidate, true
-				}
-			}
-		}
+	if path, ok := findExecutablePath(name, e.goos, e.mergedPATH()); ok {
+		return path, true
 	}
 	if e.rt.LookPath != nil {
 		if path, err := e.rt.LookPath(name); err == nil {
@@ -69,8 +64,44 @@ func (e *Engine) lookPath(name string) (string, bool) {
 	return "", false
 }
 
+// findExecutablePath resolves one bare command name over an explicit PATH for
+// the target OS. It is shared by the engine's PATH lookup and OSExecer so both
+// honor Windows extensions and executable bits identically.
+func findExecutablePath(name, goos, pathValue string) (string, bool) {
+	if strings.TrimSpace(name) == "" {
+		return "", false
+	}
+	exts := []string{""}
+	if goos == platformWindows && !strings.HasSuffix(strings.ToLower(name), ".exe") {
+		exts = append([]string{".exe", ".cmd", ".bat"}, exts...)
+	}
+	for _, ext := range exts {
+		for _, dir := range filepath.SplitList(pathValue) {
+			if dir == "" {
+				dir = "."
+			}
+			candidate := filepath.Join(dir, name+ext)
+			if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+				if goos == platformWindows || info.Mode()&0o111 != 0 {
+					return candidate, true
+				}
+			}
+		}
+	}
+	return "", false
+}
+
+func (e *Engine) refreshProcessPath() {
+	if e.rt.RefreshProcessPath == nil {
+		return
+	}
+	if refreshed := strings.TrimSpace(e.rt.RefreshProcessPath()); refreshed != "" {
+		e.rt.Environ = mergeEnv(e.rt.Environ, []string{"PATH=" + refreshed})
+	}
+}
+
 func (e *Engine) canSudo(ctx context.Context) bool {
-	if e.goos == "windows" {
+	if e.goos == platformWindows {
 		return false
 	}
 	if e.rt.Uid == 0 {
@@ -80,17 +111,34 @@ func (e *Engine) canSudo(ctx context.Context) bool {
 	return err == nil && result.ExitCode == 0
 }
 
-func (e *Engine) rootCommand(name string, args ...string) (string, []string) {
-	if e.goos != "windows" && e.rt.Uid != 0 {
-		return "sudo", append([]string{"-n", name}, args...)
+func (e *Engine) canPromptSudo() bool {
+	if e.goos == platformWindows || e.rt.Uid == 0 || !e.rt.Interactive {
+		return false
 	}
-	return name, args
+	_, found := e.lookPath("sudo")
+	return found
 }
 
 func (e *Engine) runAsRoot(ctx context.Context, spec ExecSpec) (ExecResult, error) {
-	if e.goos != "windows" && e.rt.Uid != 0 {
+	if e.goos != platformWindows && e.rt.Uid != 0 {
 		spec.Args = append([]string{"-n", spec.Name}, spec.Args...)
 		spec.Name = "sudo"
+	}
+	return e.run(ctx, spec)
+}
+
+// runAsRootInteractive is the operator-terminal variant of runAsRoot. It keeps
+// unattended operations strictly non-interactive (`sudo -n`) but lets a
+// deliberate one-command join on a terminal use the operator's normal sudo
+// prompt for a bounded install/autostart action instead of failing outright.
+func (e *Engine) runAsRootInteractive(ctx context.Context, spec ExecSpec) (ExecResult, error) {
+	if e.goos != platformWindows && e.rt.Uid != 0 {
+		args := append([]string{spec.Name}, spec.Args...)
+		if !e.rt.Interactive || e.canSudo(ctx) {
+			args = append([]string{"-n"}, args...)
+		}
+		spec.Name = "sudo"
+		spec.Args = args
 	}
 	return e.run(ctx, spec)
 }
@@ -109,6 +157,10 @@ func (e *Engine) runCombined(ctx context.Context, name string, args []string, di
 
 func (e *Engine) runCapture(ctx context.Context, name string, args []string) (ExecResult, error) {
 	return e.run(ctx, ExecSpec{Name: name, Args: append([]string(nil), args...)})
+}
+
+func (e *Engine) runCaptureEnv(ctx context.Context, name string, args, env []string) (ExecResult, error) {
+	return e.run(ctx, ExecSpec{Name: name, Args: append([]string(nil), args...), Env: append([]string(nil), env...)})
 }
 
 func (e *Engine) streamCommand(ctx context.Context, name string, args []string) (ExecResult, error) {
@@ -186,27 +238,7 @@ func readTrim(path string) string {
 }
 
 func writeFile(path, content string, mode os.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	temp, err := os.CreateTemp(filepath.Dir(path), ".nodebootstrap-file-*")
-	if err != nil {
-		return err
-	}
-	tempPath := temp.Name()
-	defer os.Remove(tempPath)
-	if _, err := temp.WriteString(content); err != nil {
-		_ = temp.Close()
-		return err
-	}
-	if err := temp.Chmod(mode); err != nil {
-		_ = temp.Close()
-		return err
-	}
-	if err := temp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tempPath, path)
+	return platformgo.WriteFileAtomic(path, []byte(content), mode)
 }
 
 func dirHasEntries(path string) bool {
@@ -214,46 +246,31 @@ func dirHasEntries(path string) bool {
 	return err == nil && len(entries) > 0
 }
 
-func parseAgentServiceResult(encoded string) (map[string]any, bool) {
-	if strings.TrimSpace(encoded) == "" {
-		return nil, false
+// agentServiceResult is the typed JSON contract emitted by the node agent's
+// `service install|status|uninstall --json` verbs.
+type agentServiceResult struct {
+	Kind       string `json:"kind"`
+	UnitName   string `json:"unit_name"`
+	UnitPath   string `json:"unit_path"`
+	Detail     string `json:"detail"`
+	PID        int    `json:"pid"`
+	Installed  bool   `json:"installed"`
+	Configured bool   `json:"configured"`
+	Enabled    bool   `json:"enabled"`
+	Running    bool   `json:"running"`
+	Removed    bool   `json:"removed"`
+}
+
+func parseAgentServiceResult(encoded string) (agentServiceResult, bool) {
+	encoded = strings.TrimSpace(encoded)
+	if encoded == "" {
+		return agentServiceResult{}, false
 	}
-	var result map[string]any
+	var result agentServiceResult
 	if err := json.Unmarshal([]byte(encoded), &result); err != nil {
-		// Some callers capture service status together with diagnostics. Try the
-		// last JSON object in the stream.
-		start := strings.LastIndex(encoded, "{")
-		for start >= 0 {
-			if err := json.Unmarshal([]byte(encoded[start:]), &result); err == nil {
-				return result, true
-			}
-			start = strings.LastIndex(encoded[:start], "{")
-		}
-		return nil, false
+		return agentServiceResult{}, false
 	}
 	return result, true
-}
-
-func jsonFieldString(obj map[string]any, keys ...string) string {
-	for _, key := range keys {
-		if value, ok := obj[key]; ok {
-			if text, ok := value.(string); ok && text != "" {
-				return text
-			}
-		}
-	}
-	return ""
-}
-
-func jsonFieldBool(obj map[string]any, keys ...string) bool {
-	for _, key := range keys {
-		if value, ok := obj[key]; ok {
-			if flag, ok := value.(bool); ok {
-				return flag
-			}
-		}
-	}
-	return false
 }
 
 func lookupUserID(name string) (int, bool) {
@@ -280,4 +297,11 @@ func currentUserName() string {
 		return filepath.Base(home)
 	}
 	return ""
+}
+
+// prebuiltSupportPathsFor resolves the canonical host-safeguard support
+// artifacts installed beside the Vrooli CLI for one target.
+func prebuiltSupportPathsFor(goos, dir string) (string, string, string) {
+	watchdog, loop, loopManifest := publicbundle.SupportPaths(publicbundle.Target{OS: goos}, false)
+	return filepath.Join(dir, watchdog), filepath.Join(dir, loop), filepath.Join(dir, loopManifest)
 }

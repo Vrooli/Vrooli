@@ -19,7 +19,6 @@ import (
 	"github.com/vrooli/vrooli/internal/operatorcapability"
 	"github.com/vrooli/vrooli/internal/privilegebroker"
 	"github.com/vrooli/vrooli/internal/projectstate"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	"github.com/vrooli/vrooli/internal/scenario"
 	testscenario "github.com/vrooli/vrooli/internal/scenario/scenariotest"
 	"github.com/vrooli/vrooli/internal/testenv"
@@ -27,8 +26,8 @@ import (
 
 func TestRunSetupReportsFailureInsteadOfCompletion(t *testing.T) {
 	svc := stubSetupDeps(t)
-	svc.deps.currentHost = func() vrooliruntime.Host {
-		return vrooliruntime.Host{OS: "test", SupportsSetup: false}
+	svc.deps.currentHost = func() hostreqkit.Host {
+		return hostreqkit.Host{OS: "test", SupportsSetup: false}
 	}
 
 	var progress bytes.Buffer
@@ -57,13 +56,13 @@ func TestRunSetupUsesNativeRuntimeAndMarksComplete(t *testing.T) {
 	home := t.TempDir()
 	projectScenario := writeProjectFixture(t, root)
 
-	svc.deps.currentHost = func() vrooliruntime.Host { return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(root string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.resolveHostRequirements = func(root, home string, opts hostreq.ResolveOptions) (hostreq.Resolution, error) {
 		return hostreq.Resolution{}, nil
 	}
-	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: environment}, nil
+	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: environment}, nil
 	}
 
 	sequence := []string{}
@@ -76,7 +75,7 @@ func TestRunSetupUsesNativeRuntimeAndMarksComplete(t *testing.T) {
 		sequence = append(sequence, "broker")
 		return opts.setupPrivilegeSession.InstallPrivilegeBroker(ctx, executable)
 	}
-	svc.deps.ensureBootstrapTools = func(gotHome string, opts vrooliruntime.EnsureOptions, _ []string) error {
+	svc.deps.ensureBootstrapTools = func(gotHome string, opts hostreqkit.EnsureOptions, _ []string) error {
 		sequence = append(sequence, "bootstrap")
 		if gotHome != home {
 			t.Fatalf("bootstrap home = %q, want %q", gotHome, home)
@@ -84,7 +83,7 @@ func TestRunSetupUsesNativeRuntimeAndMarksComplete(t *testing.T) {
 		return nil
 	}
 	runtimeCalls := 0
-	svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
+	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
 		sequence = append(sequence, "requirements")
 		runtimeCalls++
 		if opts.DryRun {
@@ -96,7 +95,7 @@ func TestRunSetupUsesNativeRuntimeAndMarksComplete(t *testing.T) {
 		if opts.SetupPrivilegeSession != session || session.closed {
 			t.Fatal("requirements did not receive the active setup privilege session")
 		}
-		return vrooliruntime.Report{Environment: opts.Environment}, nil
+		return hostreqkit.Report{Environment: opts.Environment}, nil
 	}
 	markCompleteCalled := false
 	svc.deps.markComplete = func(gotHome, gotRoot string) error {
@@ -198,25 +197,25 @@ func TestRunSetupWritesConfigurationPendingResultForQueuedInput(t *testing.T) {
 		t.Fatalf("clear operator-input queue: %v", err)
 	}
 
-	svc.deps.currentHost = func() vrooliruntime.Host {
-		return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true}
+	svc.deps.currentHost = func() hostreqkit.Host {
+		return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true}
 	}
 	svc.deps.loadProject = func(string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.resolveHostRequirements = func(string, string, hostreq.ResolveOptions) (hostreq.Resolution, error) {
 		return hostreq.Resolution{}, nil
 	}
-	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: environment}, nil
+	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: environment}, nil
 	}
-	svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: opts.Environment}, nil
+	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: opts.Environment}, nil
 	}
 	svc.deps.discoverCapabilities = func(context.Context, string, string) ([]operatorcapability.Status, error) {
 		return nil, nil
 	}
 	svc.deps.configureCredentialBackend = func(context.Context, io.Writer, io.Writer, string) error {
 		return operatorcapability.Enqueue(operatorcapability.Request{
-			ID:       "credential-store-passphrase",
+			ID:       "credential-store-access:passphrase",
 			Kind:     operatorcapability.KindSecret,
 			Title:    "Protect the encrypted credential store",
 			Required: true,
@@ -245,7 +244,7 @@ func TestRunSetupWritesConfigurationPendingResultForQueuedInput(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load operator-input queue: %v", err)
 	}
-	if len(queue.Requests) != 1 || queue.Requests[0].ID != "credential-store-passphrase" {
+	if len(queue.Requests) != 1 || queue.Requests[0].ID != "credential-store-access:passphrase" {
 		t.Fatalf("operator-input queue = %#v, want one credential-store request", queue.Requests)
 	}
 }
@@ -332,16 +331,16 @@ func TestRunSetupTriggersOnboardingAfterSuccessfulSetup(t *testing.T) {
 	home := t.TempDir()
 	projectScenario := writeProjectFixture(t, root)
 
-	svc.deps.currentHost = func() vrooliruntime.Host { return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(root string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.resolveHostRequirements = func(root, home string, opts hostreq.ResolveOptions) (hostreq.Resolution, error) {
 		return hostreq.Resolution{}, nil
 	}
-	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: environment}, nil
+	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: environment}, nil
 	}
-	svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: opts.Environment}, nil
+	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: opts.Environment}, nil
 	}
 
 	markCompleteCalled := false
@@ -387,16 +386,16 @@ func TestRunSetupCompletesWithDegradedOptionalResource(t *testing.T) {
 		}}),
 	))
 
-	svc.deps.currentHost = func() vrooliruntime.Host { return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(root string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.resolveHostRequirements = func(root, home string, opts hostreq.ResolveOptions) (hostreq.Resolution, error) {
 		return hostreq.Resolution{}, nil
 	}
-	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: environment}, nil
+	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: environment}, nil
 	}
-	svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: opts.Environment}, nil
+	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: opts.Environment}, nil
 	}
 	svc.deps.resourceController = func(root, home string) resourceRunner {
 		return resourceRunnerFunc(func(name string, args []string, stdout, stderr io.Writer) error {
@@ -421,8 +420,8 @@ func TestRunSetupCompletesWithDegradedOptionalResource(t *testing.T) {
 func TestRunSetupRejectsUnsupportedHost(t *testing.T) {
 	svc := stubSetupDeps(t)
 
-	svc.deps.currentHost = func() vrooliruntime.Host {
-		return vrooliruntime.Host{OS: "darwin", SupportsSetup: false, Notes: []string{"unsupported in test"}}
+	svc.deps.currentHost = func() hostreqkit.Host {
+		return hostreqkit.Host{OS: "darwin", SupportsSetup: false, Notes: []string{"unsupported in test"}}
 	}
 
 	err := svc.RunSetupWithOptions(t.TempDir(), t.TempDir(), Options{}, io.Discard, io.Discard)

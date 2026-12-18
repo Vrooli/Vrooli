@@ -12,6 +12,7 @@ import (
 	"deployment-manager/bundles"
 
 	"github.com/vrooli/envkit-go"
+	"github.com/vrooli/repo-contract-go/nativebuild"
 )
 
 // Platform represents a target platform for cross-compilation.
@@ -160,14 +161,10 @@ func (b *Builder) buildForPlatform(ctx context.Context, serviceID string, config
 func (b *Builder) buildGo(ctx context.Context, config *BuildConfig, platform Platform, outputPath string) error {
 	sourceDir := filepath.Join(b.workDir, config.SourceDir)
 
-	// Determine entry point
-	entryPoint := config.EntryPoint
-	if entryPoint == "" {
-		entryPoint = "."
+	args, err := nativebuild.GoArgs(sourceDir, outputPath, config.EntryPoint, config.Args)
+	if err != nil {
+		return err
 	}
-
-	// Build command
-	args := []string{"build", "-buildvcs=false", "-o", outputPath}
 
 	// Add CGO_ENABLED=0 for static binaries by default
 	env := os.Environ()
@@ -190,10 +187,6 @@ func (b *Builder) buildGo(ctx context.Context, config *BuildConfig, platform Pla
 	for k, v := range config.Env {
 		env = append(env, fmt.Sprintf("%s=%s", k, v))
 	}
-
-	// Add extra args (e.g., -ldflags)
-	args = append(args, config.Args...)
-	args = append(args, entryPoint)
 
 	cmd := exec.CommandContext(ctx, "go", args...)
 	cmd.Dir = sourceDir

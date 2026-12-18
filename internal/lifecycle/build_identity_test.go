@@ -418,3 +418,93 @@ func TestProfileBuildIdentityExcludesForeignVariantAndPublishedAssetTrees(t *tes
 		t.Fatal("authored source edit failed to change both identities equally")
 	}
 }
+
+// Independent Go builds capture immutable compiler inputs beside their source
+// directories. The snapshots disappear when a sibling finishes its build.
+func TestScenarioBuildIdentityIgnoresOnlySiblingCompilerSnapshots(t *testing.T) {
+	root := t.TempDir()
+	item := scenario.Scenario{Path: root, Slug: "alpha", Manifest: scenario.ServiceManifest{Components: map[string]scenario.Component{
+		"api":    {Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api", Output: "api/alpha-api"}},
+		"worker": {Build: scenario.ComponentBuild{Kind: "go_module", Dir: "native/worker", Output: "native/alpha-worker"}},
+	}}}
+	input := func(relative string) {
+		p := filepath.Join(root, relative)
+		if err := os.MkdirAll(filepath.Dir(p), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("input"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	identity := func() string {
+		id, err := scenarioBuildIdentity(item)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	input("api/main.go")
+	current := identity()
+	for _, generated := range []string{"vrooli-build-1624533503/packages/cli-core/go.mod", "native/vrooli-build-1/cmd/main.go"} {
+		input(generated)
+		if identity() != current {
+			t.Errorf("compiler snapshot %q changed authored identity", generated)
+		}
+	}
+	for _, authored := range []string{"ui/src/vrooli-build-1/main.go", "vrooli-build-notes/spec.go", "vrooli-build-99999999999/main.go", "native/worker/main.go"} {
+		input(authored)
+		next := identity()
+		if next == current {
+			t.Errorf("authored input %q absent from identity", authored)
+		}
+		current = next
+	}
+}
+
+// Go components sharing a module can compile in parallel. A sibling's staged
+// binary is present from the end of compilation until publication or rollback.
+func TestScenarioBuildIdentityIgnoresActiveArtifactBundle(t *testing.T) {
+	root := t.TempDir()
+	item := scenario.Scenario{Path: root, Slug: "alpha", Manifest: scenario.ServiceManifest{Components: map[string]scenario.Component{
+		"api":    {Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api", Output: "api/alpha-api"}},
+		"helper": {Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api", Output: "api/alpha-helper"}},
+	}}}
+	id := func() string {
+		t.Helper()
+		s, err := scenarioBuildIdentity(item)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	before := id()
+	target := filepath.Join(root, "api", "alpha-helper")
+	bundle, err := stageArtifactBundle([]artifactStageTarget{{Path: target}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bundle.Close()
+	staged, ok := bundle.StagedPath(target)
+	if !ok {
+		t.Fatal("expected staged target")
+	}
+	if err := os.WriteFile(staged, []byte("compiled"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if id() != before {
+		t.Error("unpublished sibling binary changed source identity")
+	}
+	for _, name := range []string{"api/.vrooli-artifact-stage-notes", "unrelated/.vrooli-artifact-stage-123"} {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+		last := id()
+		if err := os.WriteFile(filepath.Join(path, "main.go"), []byte("authored"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if id() == last {
+			t.Errorf("omitted authored path %q", name)
+		}
+	}
+}

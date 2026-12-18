@@ -362,6 +362,9 @@ message ExecuteAdhocRequest {
   ExecutionParameters parameters = 6;
   // Optional execution-mode toggles (artifacts, frame streaming, seed apply).
   ExecuteWorkflowOptions options = 7;
+  // Project that owns the execution evidence, without saving the draft workflow.
+  // Delegated callers need independent Agent Manager authorization for this project.
+  optional string project_id = 8 [(buf.validate.field).string.uuid = true];
 }
 
 // ExecuteWorkflowOptions captures execution-time toggles previously passed as
@@ -504,8 +507,10 @@ message GetScreenshotsResponse {
 // EXPORT PREVIEW
 // =============================================================================
 
-// ExecutionExportPreview summarizes export readiness and metadata.
+// @deprecated Historical movie preview. Read execution evidence through
+// ExecutionsService.GetExecutionReplayPackage.
 message ExecutionExportPreview {
+  option deprecated = true;
   // Execution ID being exported.
   // @format uuid
   string execution_id = 1;

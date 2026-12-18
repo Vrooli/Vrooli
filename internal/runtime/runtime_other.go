@@ -4,7 +4,7 @@ package runtime
 
 import "github.com/vrooli/vrooli/internal/hostreqkit"
 
-func currentHost() Host {
+func currentHost() hostreqkit.Host {
 	facts := currentPlatformFacts()
 	os := facts.OS
 	if os == "" {

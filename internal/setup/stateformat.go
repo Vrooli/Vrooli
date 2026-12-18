@@ -8,9 +8,10 @@ import (
 
 // setupStateSchemaDigest pins the stored shape of format 1: the terminal setup
 // result and the in-progress setup record. The digest is derived from the
-// types, so a stored field change moves it. A deliberate change must bump
-// SetupResultVersion (and the progress record's Version) and re-pin.
-const setupStateSchemaDigest = "081d86eccaf9fb50edb305abd180377fd8f6553ef0abacb173e241a8cc280538"
+// types, so a stored field change moves it. Additive result fields re-pin the
+// digest without changing version 1; breaking contract changes must bump
+// SetupResultVersion (and the progress record's Version).
+const setupStateSchemaDigest = "2219d60bdc46621f6e178063c3ad2878ab30fb18ef257bdc0446d8d6ee1f7c35"
 
 // setupProgressPathPattern names the in-progress record. Project state is
 // scoped by project key, so the directory names are not known at compile time.

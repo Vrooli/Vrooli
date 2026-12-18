@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	nodestate "github.com/vrooli/platform-go/nodestate"
+	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/cliinstall"
 )
 
@@ -86,7 +88,10 @@ func newTestRuntime(t *testing.T, home string, execer Execer, goos, goarch strin
 		Uid:      uid,
 		Now:      func() time.Time { return clock.now },
 		Sleep:    func(d time.Duration) { clock.now = clock.now.Add(d) },
-		ExePath:  filepath.Join(home, ".vrooli", "bin", executableName("vrooli", goos)),
+		ExePath:  filepath.Join(nodestate.RuntimeBinDir(home), executableName("vrooli", goos)),
+		ProbeControlPlane: func(context.Context, string) error {
+			return nil
+		},
 		ProcessElevated: func() (bool, error) {
 			return true, nil
 		},
@@ -112,6 +117,18 @@ func writeText(t *testing.T, path, content string) {
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func writePrebuiltBundle(t *testing.T, dir, goos, fingerprint string) (vrooli, agent, bridge string) {
+	t.Helper()
+	vrooli = filepath.Join(dir, executableName("vrooli", goos))
+	agent = filepath.Join(dir, executableName("vrooli-bridge-agent", goos))
+	bridge = filepath.Join(dir, executableName("vrooli-bridge", goos))
+	for _, path := range []string{vrooli, agent, bridge} {
+		writeExecutable(t, path, "#!/bin/sh\n")
+		writeText(t, path+".fp", fingerprint+"\n")
+	}
+	return vrooli, agent, bridge
 }
 
 func TestParseOptionsDefaultsFlagsAndValidation(t *testing.T) {
@@ -156,6 +173,13 @@ func TestParseOptionsDefaultsFlagsAndValidation(t *testing.T) {
 	if opts.SetupProfile != "minimal" || opts.PresenceOnly != "false" || !opts.SkipPrereqs || !opts.IncludeOptional {
 		t.Fatalf("unexpected posture: %+v", opts)
 	}
+	aliasOpts, err := ParseOptions([]string{"--control-plane-url", "http://cp:18767", "--profile", "presence"}, ParseEnv{Getenv: func(string) string { return "" }, Home: "/h", Hostname: "box", GOOS: "linux"})
+	if err != nil {
+		t.Fatalf("ParseOptions(--profile): %v", err)
+	}
+	if aliasOpts.SetupProfile != "minimal" {
+		t.Fatalf("--profile alias did not resolve canonical minimal: %+v", aliasOpts)
+	}
 	if _, err := ParseOptions([]string{"--help"}, env); !errors.Is(err, ErrHelp) {
 		t.Fatalf("--help error = %v, want ErrHelp", err)
 	}
@@ -164,12 +188,34 @@ func TestParseOptionsDefaultsFlagsAndValidation(t *testing.T) {
 	}
 	for _, bad := range [][]string{
 		{"--control-plane-url", "http://cp", "--setup-profile", "staging"},
-		{"--control-plane-url", "http://cp", "--setup-resources", "enabled;rm"},
 		{"--control-plane-url", "http://cp", "--verify-timeout", "soon"},
 		{"--control-plane-url", "http://cp", "--bogus"},
 	} {
 		if _, err := ParseOptions(bad, ParseEnv{Getenv: func(string) string { return "" }, Home: "/h", GOOS: "linux"}); err == nil {
 			t.Fatalf("ParseOptions(%v) accepted invalid input", bad)
+		}
+	}
+}
+
+func TestParseOptionsValidatesAndNormalizesControlPlaneURL(t *testing.T) {
+	env := ParseEnv{Getenv: func(string) string { return "" }, Home: "/h", Hostname: "host", GOOS: "linux"}
+	opts, err := ParseOptions([]string{"--control-plane-url", "  https://cp.example.com/bridge/  "}, env)
+	if err != nil {
+		t.Fatalf("ParseOptions: %v", err)
+	}
+	if opts.ControlPlaneURL != "https://cp.example.com/bridge" {
+		t.Fatalf("ControlPlaneURL = %q, want normalized base URL", opts.ControlPlaneURL)
+	}
+	for _, raw := range []string{
+		"not-a-url",
+		"ftp://cp.example.com",
+		"http://",
+		"http://user:secret@cp.example.com",
+		"http://cp.example.com?token=1",
+		"http://cp.example.com#fragment",
+	} {
+		if _, err := ParseOptions([]string{"--control-plane-url", raw}, env); err == nil {
+			t.Fatalf("ParseOptions accepted invalid control-plane URL %q", raw)
 		}
 	}
 }
@@ -213,38 +259,11 @@ func TestWindowsDefaultServiceUserComesFromAccount(t *testing.T) {
 	}
 }
 
-func TestParseNeedsSudoNamesBlockedRequirements(t *testing.T) {
-	output := `To finish setup:
-  → Re-run with sudo to install 2 blocked item(s):        sudo vrooli setup
-
-Needs sudo — re-run with ` + "`sudo vrooli setup`" + ` (2):
-  ✗ kdump-tools                 requires root to install
-       apt-get needs root privileges
-  ✗ sysctl-hardening            requires root to apply
-Applied (1):
-  ✓ go-toolchain                installed
-`
-	got := parseNeedsSudo(output)
-	if !strings.Contains(got, "2 root-required requirement(s) skipped for privilege") || !strings.Contains(got, "kdump-tools") || !strings.Contains(got, "sysctl-hardening") {
-		t.Fatalf("parseNeedsSudo = %q", got)
-	}
-	if got := parseNeedsSudo("no blocked items"); got != "" {
-		t.Fatalf("clean output parsed as %q", got)
-	}
-}
-
 func TestPrebuiltFingerprintMismatchFailsBeforeSetup(t *testing.T) {
 	home := t.TempDir()
-	binDir := filepath.Join(home, ".vrooli", "bin")
-	vrooli := filepath.Join(binDir, "vrooli")
-	agent := filepath.Join(binDir, "vrooli-bridge-agent")
-	bridge := filepath.Join(binDir, "vrooli-bridge")
-	writeExecutable(t, vrooli, "#!/bin/sh\n")
-	writeExecutable(t, agent, "#!/bin/sh\n")
-	writeExecutable(t, bridge, "#!/bin/sh\n")
-	writeText(t, vrooli+".fp", "fp-one\n")
+	binDir := nodestate.RuntimeBinDir(home)
+	_, agent, _ := writePrebuiltBundle(t, binDir, "linux", "fp-one")
 	writeText(t, agent+".fp", "fp-two\n")
-	writeText(t, bridge+".fp", "fp-one\n")
 	fake := &fakeExec{}
 	rt, stdout, _, _ := newTestRuntime(t, home, fake, "linux", "amd64", 0)
 	err := RunOptions(context.Background(), []string{"--control-plane-url", "http://cp:18767"}, rt)
@@ -265,23 +284,15 @@ func TestPrebuiltFingerprintMismatchFailsBeforeSetup(t *testing.T) {
 
 func TestNoCodePrebuiltRunConvergesAndSecondRunIsIdempotent(t *testing.T) {
 	home := t.TempDir()
-	sourceRoot := filepath.Join(home, ".vrooli", "src", "abc", "Vrooli")
-	writeText(t, filepath.Join(sourceRoot, ".vrooli", "repo-contract.json"), "{}")
-	writeText(t, filepath.Join(home, ".vrooli", "source-root"), sourceRoot+"\n")
-	releaseBin := filepath.Join(home, ".vrooli", "bin")
-	vrooliPath := filepath.Join(releaseBin, "vrooli")
-	agentPath := filepath.Join(releaseBin, "vrooli-bridge-agent")
-	bridgePath := filepath.Join(releaseBin, "vrooli-bridge")
-	writeExecutable(t, vrooliPath, "#!/bin/sh\n")
-	writeExecutable(t, agentPath, "#!/bin/sh\n")
-	writeExecutable(t, bridgePath, "#!/bin/sh\n")
+	sourceRoot := repocontract.SourceRootInCache(home, "abc")
+	writeText(t, repocontract.ContractPath(sourceRoot), "{}")
+	writeText(t, repocontract.SourceRootPointerPath(home), sourceRoot+"\n")
+	releaseBin := nodestate.RuntimeBinDir(home)
+	vrooliPath, agentPath, bridgePath := writePrebuiltBundle(t, releaseBin, "linux", "fingerprint-abcdef123456")
 	writeExecutable(t, filepath.Join(releaseBin, "vrooli-watchdog"), "#!/bin/sh\n")
 	loopPath := filepath.Join(releaseBin, "vrooli-autoheal-loop")
 	writeExecutable(t, loopPath, "#!/bin/sh\n")
 	writeText(t, loopPath+".freshness.json", `{"version":1}`+"\n")
-	for _, path := range []string{vrooliPath, agentPath, bridgePath} {
-		writeText(t, path+".fp", "fingerprint-abcdef123456\n")
-	}
 	stateDir := filepath.Join(home, ".local", "state", "vrooli-bridge-agent")
 	stableAgent := filepath.Join(home, ".local", "bin", "vrooli-bridge-agent")
 	unitPath := filepath.Join(home, "units", "vrooli-bridge-agent.service")
@@ -405,10 +416,24 @@ func TestNoCodePrebuiltRunConvergesAndSecondRunIsIdempotent(t *testing.T) {
 			t.Fatalf("service install args missing %q: %s", want, installJoined)
 		}
 	}
-	for _, marker := range []string{"node_id", "control_plane.pub", "node-status.json"} {
+	for _, marker := range []string{"node_id", "control_plane.pub", "node-status.json", "bootstrap-report.json"} {
 		if _, err := os.Stat(filepath.Join(stateDir, marker)); err != nil {
 			t.Fatalf("state file %s missing: %v", marker, err)
 		}
+	}
+	report, reportOK, reportErr := ReadBootstrapReport(stateDir)
+	if reportErr != nil || !reportOK {
+		t.Fatalf("bootstrap report: ok=%v err=%v", reportOK, reportErr)
+	}
+	if report.Outcome != BootstrapOutcomeSuccess || report.FailureStep != "" || report.NodeID != "node-requested" || len(report.Steps) == 0 {
+		t.Fatalf("bootstrap report = %+v", report)
+	}
+	reportSteps := map[string]string{}
+	for _, step := range report.Steps {
+		reportSteps[step.ID] = step.Status
+	}
+	if reportSteps["pair-redeem"] != BootstrapStepOK || reportSteps["setup"] != BootstrapStepOK || reportSteps["verify-online"] != BootstrapStepOK {
+		t.Fatalf("bootstrap report steps = %+v", report.Steps)
 	}
 	record, err := os.ReadFile(filepath.Join(home, ".vrooli", "state", "install-record.json"))
 	if err != nil {
@@ -445,9 +470,9 @@ func TestNoCodePrebuiltRunConvergesAndSecondRunIsIdempotent(t *testing.T) {
 	// A new release ships a new digest source root and replaced binaries. The
 	// service unit text stays identical, so only the source identity and binary
 	// fingerprints can distinguish this from an idempotent re-run.
-	upgradedSourceRoot := filepath.Join(home, ".vrooli", "src", "def456", "Vrooli")
-	writeText(t, filepath.Join(upgradedSourceRoot, ".vrooli", "repo-contract.json"), "{}")
-	writeText(t, filepath.Join(home, ".vrooli", "source-root"), upgradedSourceRoot+"\n")
+	upgradedSourceRoot := repocontract.SourceRootInCache(home, "def456")
+	writeText(t, repocontract.ContractPath(upgradedSourceRoot), "{}")
+	writeText(t, repocontract.SourceRootPointerPath(home), upgradedSourceRoot+"\n")
 	writeExecutable(t, vrooliPath, "#!/bin/sh\n# upgraded release\n")
 	writeExecutable(t, agentPath, "#!/bin/sh\n# upgraded release\n")
 	writeExecutable(t, bridgePath, "#!/bin/sh\n# upgraded release\n")
@@ -559,13 +584,8 @@ func TestWindowsServiceUpgradeStopsTaskAndClearsStatusBeforeRestart(t *testing.T
 
 func TestMinimalPrebuiltRequiresWatchdogSupportArtifactsBeforeSetup(t *testing.T) {
 	home := t.TempDir()
-	releaseBin := filepath.Join(home, ".vrooli", "bin")
-	writeExecutable(t, filepath.Join(releaseBin, "vrooli"), "#!/bin/sh\n")
-	writeExecutable(t, filepath.Join(releaseBin, "vrooli-bridge-agent"), "#!/bin/sh\n")
-	writeExecutable(t, filepath.Join(releaseBin, "vrooli-bridge"), "#!/bin/sh\n")
-	for _, name := range []string{"vrooli", "vrooli-bridge-agent", "vrooli-bridge"} {
-		writeText(t, filepath.Join(releaseBin, name+".fp"), "fingerprint-abcdef123456\n")
-	}
+	releaseBin := nodestate.RuntimeBinDir(home)
+	writePrebuiltBundle(t, releaseBin, "linux", "fingerprint-abcdef123456")
 	fake := &fakeExec{}
 	rt, _, _, _ := newTestRuntime(t, home, fake, "linux", "amd64", 0)
 	engine := New(Options{
@@ -595,7 +615,7 @@ func TestProvisionerInstallUsesRootOwnedHelperAndRecordsService(t *testing.T) {
 		case spec.Name == "install":
 			return ExecResult{ExitCode: 0}, nil
 		case spec.Name == helperPath && strings.HasPrefix(joined, "service install"):
-			return ExecResult{ExitCode: 0, Stdout: fmt.Sprintf(`{"kind":"systemd","installed":true,"running":true,"configured":true,"unit_name":"vrooli-bridge-provisioner.service","unit_path":%q}`, unitPath)}, nil
+			return ExecResult{ExitCode: 0, Stdout: fmt.Sprintf(`{"kind":"systemd","installed":true,"running":true,"configured":true,"unit_name":"vrooli-bridge-provisioner.service","unit_path":%q}`, unitPath), Stderr: "diagnostic log line\n"}, nil
 		case spec.Name == "id" && len(spec.Args) == 2 && spec.Args[0] == "-u":
 			if spec.Args[1] == "root" {
 				return ExecResult{Stdout: "0\n"}, nil
@@ -688,7 +708,7 @@ func TestPairingCodeRedeemNeverLeaksCodeAndMapsRejectionToExitFour(t *testing.T)
 
 	// Successful redeem parses node_id and records it without the code.
 	fake.fn = func(spec ExecSpec) (ExecResult, error) {
-		return ExecResult{ExitCode: 0, Stdout: `{"node_id":"node-from-code"}`}, nil
+		return ExecResult{ExitCode: 0, Stdout: `{"node_id":"node-from-code"}`, Stderr: "diagnostic log line\n"}, nil
 	}
 	_, err = engine.stepPairRedeem(context.Background())
 	if err != nil {
@@ -812,8 +832,8 @@ func TestSetupFlagsMatchFixtureOrder(t *testing.T) {
 	home := t.TempDir()
 	rt, _, _, _ := newTestRuntime(t, home, &fakeExec{}, "linux", "amd64", 0)
 	engine := New(Options{}, rt)
-	if flags := engine.setupFlags(context.Background(), false); len(flags) != 0 {
-		t.Fatalf("Linux no-selection flags = %v, want empty", flags)
+	if flags := strings.Join(engine.setupFlags(context.Background(), false), " "); flags != "--onboarding none" {
+		t.Fatalf("Linux no-selection flags = %q, want --onboarding none", flags)
 	}
 	rtDarwin, _, _, _ := newTestRuntime(t, home, &fakeExec{}, "darwin", "amd64", 0)
 	engine = New(Options{
@@ -823,7 +843,7 @@ func TestSetupFlagsMatchFixtureOrder(t *testing.T) {
 		IncludeOptional:  true,
 	}, rtDarwin)
 	got := strings.Join(engine.setupFlags(context.Background(), true), " ")
-	want := "--bootstrap-only --environment development --resources none --scenarios none --include-optional --sudo-mode ask"
+	want := "--bootstrap-only --environment development --resources none --scenarios none --include-optional --onboarding none --sudo-mode ask"
 	if got != want {
 		t.Fatalf("Darwin prebuilt setup flags = %q, want %q", got, want)
 	}
@@ -924,9 +944,9 @@ func TestPrepareDiscoversNodeBundleBesideRunningCLI(t *testing.T) {
 
 func TestPrepareDoesNotUseReleaseSourceWhenRevisionRequested(t *testing.T) {
 	home := t.TempDir()
-	releaseSource := filepath.Join(home, ".vrooli", "src", "release", "Vrooli")
-	writeText(t, filepath.Join(releaseSource, ".vrooli", "repo-contract.json"), "{}\n")
-	writeText(t, filepath.Join(home, ".vrooli", "source-root"), releaseSource+"\n")
+	releaseSource := repocontract.SourceRootInCache(home, "release")
+	writeText(t, repocontract.ContractPath(releaseSource), "{}\n")
+	writeText(t, repocontract.SourceRootPointerPath(home), releaseSource+"\n")
 	rt, _, _, _ := newTestRuntime(t, home, &fakeExec{}, "linux", "amd64", 0)
 	engine := New(Options{
 		ControlPlaneURL: "http://cp:18767",
@@ -950,7 +970,7 @@ func TestPrepareDoesNotUseReleaseSourceWhenRevisionRequested(t *testing.T) {
 
 func TestPreparePinnedRevisionDoesNotUseReleaseNodeBundle(t *testing.T) {
 	home := t.TempDir()
-	bin := filepath.Join(home, ".vrooli", "bin")
+	bin := nodestate.RuntimeBinDir(home)
 	for _, name := range []string{"vrooli", "vrooli-bridge-agent", "vrooli-bridge"} {
 		writeExecutable(t, filepath.Join(bin, name), "#!/bin/sh\n")
 	}

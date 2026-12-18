@@ -8,7 +8,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/platform-go/desktopowner"
+	nodestate "github.com/vrooli/platform-go/nodestate"
 	"github.com/vrooli/vrooli/internal/cliinstall"
+	nodebundle "github.com/vrooli/vrooli/packages/node-bundle"
 )
 
 func (e *Engine) effectiveVrooliBin() string {
@@ -51,74 +54,69 @@ func (e *Engine) agentServiceArgs(ctx context.Context) []string {
 	if bin := e.effectiveVrooliBin(); bin != "" {
 		args = append(args, "--vrooli-bin", bin)
 	}
-	if e.goos != "windows" && e.opts.ProvisionServiceUser != "" {
+	if e.goos != platformWindows && e.opts.ProvisionServiceUser != "" {
 		args = append(args, "--provision-socket", e.opts.ProvisionSocket)
 		if uid, ok := e.resolveUID(ctx, e.opts.ProvisionServiceUser); ok {
 			args = append(args, "--provision-helper-uid", fmt.Sprintf("%d", uid))
 		}
 	}
 	args = append(args, "--presence-only="+e.opts.PresenceOnly)
+	// Installing a binary is never a grant. Persist only the operator's
+	// explicit desktop opt-in in the paired agent's own service arguments.
+	if e.desktopEnabled() {
+		args = append(args, "--desktop-companion")
+	}
 	if e.opts.Capabilities != "" {
 		args = append(args, "--capabilities", e.opts.Capabilities)
 	}
 	return args
 }
 
-func (e *Engine) helperServiceArgs(ctx context.Context) []string {
+// helperServiceArgs builds the provisioning helper service argv. The helper
+// principal and runner identity are explicit so the Windows install path and
+// the POSIX sudo-resolved path share one definition instead of drifting.
+func (e *Engine) helperServiceArgs(ctx context.Context, helperUser string, runnerUID int) []string {
 	args := []string{
 		"--state-dir", e.stateDir,
 		"--provision-helper",
 		"--provision-socket", e.opts.ProvisionSocket,
 	}
-	if e.goos == "windows" {
+	if e.goos == platformWindows {
 		args = append(args, "--provision-client-user", e.opts.ServiceUser)
 	} else {
-		uid := -1
-		if resolved, ok := e.resolveUID(ctx, e.opts.ServiceUser); ok {
-			uid = resolved
-		} else if e.opts.ServiceUser == "" {
-			uid = e.rt.Uid
+		if runnerUID < 0 {
+			if resolved, ok := e.resolveUID(ctx, e.opts.ServiceUser); ok {
+				runnerUID = resolved
+			} else if e.opts.ServiceUser == "" {
+				runnerUID = e.rt.Uid
+			}
 		}
-		args = append(args, "--provision-client-uid", fmt.Sprintf("%d", uid))
+		args = append(args, "--provision-client-uid", fmt.Sprintf("%d", runnerUID))
 	}
-	args = append(args,
+	return append(args,
 		"--provision-client-home", e.home,
-		"--service-user", e.opts.ProvisionServiceUser,
+		"--service-user", helperUser,
 		"--system-service",
 		"--work-dir", e.opts.WorkDir,
 		"--vrooli-bin", e.effectiveVrooliBin(),
 	)
-	return args
 }
 
-func (e *Engine) serviceManagerKind(status map[string]any) string {
-	if kind := jsonFieldString(status, "kind"); kind != "" {
-		return kind
+func (e *Engine) serviceManagerKind(status agentServiceResult) string {
+	if status.Kind != "" {
+		return status.Kind
 	}
-	switch e.goos {
-	case "darwin":
-		return "launchd"
-	case "windows":
-		return "windows-task"
-	default:
-		return "systemd"
-	}
+	return e.defaultServiceManager()
 }
 
-func (e *Engine) recordService(status map[string]any, managerFallback string) error {
-	unitPath := jsonFieldString(status, "unit_path", "unitPath")
-	if unitPath == "" || !filepath.IsAbs(unitPath) {
+func (e *Engine) recordService(status agentServiceResult) error {
+	if status.UnitPath == "" || !filepath.IsAbs(status.UnitPath) {
 		return nil
-	}
-	unitName := jsonFieldString(status, "unit_name", "unitName")
-	manager := e.serviceManagerKind(status)
-	if managerFallback != "" && manager == "" {
-		manager = managerFallback
 	}
 	return e.recordEntries(cliinstall.InstallEntry{
 		Scope: cliinstall.ScopeAgent, Kind: cliinstall.EntryService,
-		Path: unitPath, Prefix: filepath.Dir(unitPath),
-		ServiceManager: manager, ServiceName: unitName,
+		Path: status.UnitPath, Prefix: filepath.Dir(status.UnitPath),
+		ServiceManager: e.serviceManagerKind(status), ServiceName: status.UnitName,
 	})
 }
 
@@ -148,13 +146,13 @@ func (e *Engine) recordEntries(entries ...cliinstall.InstallEntry) error {
 }
 
 func (e *Engine) stepProvisionerInstall(ctx context.Context) (stepResult, error) {
-	if e.goos == "windows" {
+	if e.goos == platformWindows {
 		if e.opts.ProvisionServiceUser == "" {
 			return skip("BRIDGE_PROVISION_SERVICE_USER is unset"), nil
 		}
-		args := append([]string{"service", "install"}, e.helperServiceArgs(ctx)...)
+		args := append([]string{"service", "install"}, e.helperServiceArgs(ctx, e.opts.ProvisionServiceUser, -1)...)
 		args = append(args, "--json")
-		result, err := e.runCombined(ctx, e.agentBin, args, "", nil, nil)
+		result, err := e.runCapture(ctx, e.agentBin, args)
 		if err != nil || result.ExitCode != 0 {
 			e.writeLog(result)
 			code := result.ExitCode
@@ -167,16 +165,16 @@ func (e *Engine) stepProvisionerInstall(ctx context.Context) (stepResult, error)
 		if !parsedOK {
 			return stepResult{}, failf(1, "privileged provisioning helper install returned no service result")
 		}
-		if !jsonFieldBool(parsed, "running") {
+		if !parsed.Running {
 			return stepResult{}, failf(1, "provisioning helper installed but is not running")
 		}
-		if err := e.recordService(parsed, "windows-task"); err != nil {
+		if err := e.recordService(parsed); err != nil {
 			return stepResult{}, failf(1, "could not record privileged provisioning service install: %v", err)
 		}
 		return ok(fmt.Sprintf("helper running as %s; runner %s; pipe %s", e.opts.ProvisionServiceUser, e.opts.ServiceUser, e.opts.ProvisionSocket)), nil
 	}
 
-	if e.opts.ProvisionHelper == "off" {
+	if e.opts.ProvisionHelper == provisionHelperOff {
 		return skip("disabled with --no-provision-helper; Bridge cannot update this node to a pushed revision"), nil
 	}
 	helperUser := e.opts.ProvisionServiceUser
@@ -214,11 +212,12 @@ func (e *Engine) stepProvisionerInstall(ctx context.Context) (stepResult, error)
 		}
 	}
 	rootGroup := "root"
-	if e.goos == "darwin" {
+	if e.goos == platformDarwin {
 		rootGroup = "wheel"
 	}
 	helperDir := "/usr/local/libexec/vrooli-bridge"
-	helperBin := filepath.Join(helperDir, "vrooli-bridge-agent")
+	_, _, agentName := e.bundlePaths()
+	helperBin := filepath.Join(helperDir, agentName)
 	if out, err := e.runAsRoot(ctx, ExecSpec{Name: "install", Args: []string{"-d", "-o", "root", "-g", rootGroup, "-m", "0755", helperDir}, Combined: true}); err != nil || out.ExitCode != 0 {
 		e.writeLog(out)
 		return stepResult{}, failf(1, "could not create %s", helperDir)
@@ -227,9 +226,9 @@ func (e *Engine) stepProvisionerInstall(ctx context.Context) (stepResult, error)
 		e.writeLog(out)
 		return stepResult{}, failf(1, "could not install the root-owned helper binary at %s", helperBin)
 	}
-	args := append([]string{"service", "install"}, e.helperServiceArgsWithUser(ctx, helperUser, runnerUID)...)
+	args := append([]string{"service", "install"}, e.helperServiceArgs(ctx, helperUser, runnerUID)...)
 	args = append(args, "--json")
-	result, err := e.runAsRoot(ctx, ExecSpec{Name: helperBin, Args: args, Combined: true})
+	result, err := e.runAsRoot(ctx, ExecSpec{Name: helperBin, Args: args})
 	if err != nil || result.ExitCode != 0 {
 		e.writeLog(result)
 		code := result.ExitCode
@@ -242,12 +241,8 @@ func (e *Engine) stepProvisionerInstall(ctx context.Context) (stepResult, error)
 	if !parsedOK {
 		return stepResult{}, failf(1, "privileged provisioning helper install returned no service result")
 	}
-	if !jsonFieldBool(parsed, "running") {
-		return stepResult{}, failf(1, "provisioning helper installed but is not running — inspect the vrooli-bridge-provisioner.service service")
-	}
-	managerFallback := "systemd"
-	if e.goos == "darwin" {
-		managerFallback = "launchd"
+	if !parsed.Running {
+		return stepResult{}, failf(1, "provisioning helper installed but is not running — inspect the %s.service service", nodestate.ProvisionerServiceName)
 	}
 	if err := e.recordEntries(cliinstall.InstallEntry{
 		Scope: cliinstall.ScopeAgent, Kind: cliinstall.EntryBinary,
@@ -255,31 +250,14 @@ func (e *Engine) stepProvisionerInstall(ctx context.Context) (stepResult, error)
 	}); err != nil {
 		return stepResult{}, failf(1, "could not record the root-owned helper binary: %v", err)
 	}
-	if err := e.recordService(parsed, managerFallback); err != nil {
+	if err := e.recordService(parsed); err != nil {
 		return stepResult{}, failf(1, "could not record privileged provisioning service install: %v", err)
 	}
 	return ok(fmt.Sprintf("helper running as %s (uid %d) from %s; runner uid %d; socket %s", helperUser, helperUID, helperBin, runnerUID, e.opts.ProvisionSocket)), nil
 }
 
-// helperServiceArgsWithUser mirrors helperServiceArgs but takes the resolved
-// helper principal explicitly (the step may default it to root).
-func (e *Engine) helperServiceArgsWithUser(ctx context.Context, helperUser string, runnerUID int) []string {
-	args := []string{
-		"--state-dir", e.stateDir,
-		"--provision-helper",
-		"--provision-socket", e.opts.ProvisionSocket,
-		"--provision-client-uid", fmt.Sprintf("%d", runnerUID),
-		"--provision-client-home", e.home,
-		"--service-user", helperUser,
-		"--system-service",
-		"--work-dir", e.opts.WorkDir,
-		"--vrooli-bin", e.effectiveVrooliBin(),
-	}
-	return args
-}
-
 func (e *Engine) serviceArtifactMarkerPath() string {
-	return filepath.Join(e.stateDir, ".bootstrap", "service-artifacts.identity")
+	return filepath.Join(e.bootstrapDir(), "service-artifacts.identity")
 }
 
 // serviceArtifactIdentity fingerprints the exact binaries the installed service
@@ -293,7 +271,11 @@ func (e *Engine) serviceArtifactIdentity() string {
 	if agentDigest == "" {
 		return ""
 	}
-	return fmt.Sprintf("agent=%s:%s|cli=%s:%s", agent, agentDigest, cli, fileDigest(cli))
+	identity := fmt.Sprintf("agent=%s:%s|cli=%s:%s", agent, agentDigest, cli, fileDigest(cli))
+	if e.desktopEnabled() {
+		identity += "|desktop-companion"
+	}
+	return identity
 }
 
 func (e *Engine) stepServiceInstall(ctx context.Context) (stepResult, error) {
@@ -303,21 +285,21 @@ func (e *Engine) stepServiceInstall(ctx context.Context) (stepResult, error) {
 	markerFresh := identity != "" && readTrim(markerPath) == identity
 	statusResult, _ := e.runCapture(ctx, e.agentBin, append([]string{"service", "status"}, append(args, "--json")...))
 	existing, existingOK := parseAgentServiceResult(statusResult.Stdout)
-	existingInstalled := existingOK && jsonFieldBool(existing, "installed")
+	existingInstalled := existingOK && existing.Installed
 	if existingOK {
 		installed := existingInstalled
-		running := jsonFieldBool(existing, "running")
-		configured := jsonFieldBool(existing, "configured")
-		unitPath := jsonFieldString(existing, "unit_path", "unitPath")
-		unitName := jsonFieldString(existing, "unit_name", "unitName")
-		if e.goos != "windows" {
+		running := existing.Running
+		configured := existing.Configured
+		unitPath := existing.UnitPath
+		unitName := existing.UnitName
+		if e.goos != platformWindows {
 			if installed && running && unitPath != "" && markerFresh {
 				if info, err := os.Stat(unitPath); err == nil && !info.IsDir() {
 					desired, desiredErr := e.runCapture(ctx, e.agentBin, append([]string{"--print-service-unit"}, args...))
 					current := readFileString(unitPath)
 					if desiredErr == nil && desired.ExitCode == 0 && strings.TrimSpace(desired.Stdout) == strings.TrimSpace(current) {
 						e.agentUnitPath = unitPath
-						if err := e.recordService(map[string]any{"unit_path": unitPath, "unit_name": unitName, "kind": jsonFieldString(existing, "kind")}, e.defaultServiceManager()); err != nil {
+						if err := e.recordService(agentServiceResult{UnitPath: unitPath, UnitName: unitName, Kind: existing.Kind}); err != nil {
 							return stepResult{}, failf(1, "could not record existing node-agent service install: %v", err)
 						}
 						return skip("service already installed, running, and up to date"), nil
@@ -326,7 +308,7 @@ func (e *Engine) stepServiceInstall(ctx context.Context) (stepResult, error) {
 			}
 		} else if installed && configured && running && markerFresh {
 			e.agentUnitPath = unitPath
-			if err := e.recordService(existing, "windows-task"); err != nil {
+			if err := e.recordService(existing); err != nil {
 				return stepResult{}, failf(1, "could not record existing node-agent service install: %v", err)
 			}
 			return skip("service already installed, configured, and running"), nil
@@ -336,7 +318,7 @@ func (e *Engine) stepServiceInstall(ctx context.Context) (stepResult, error) {
 	// A changed binary, unit definition, or profile requires a converged restart.
 	// Windows Task Scheduler cannot reliably restart an already-running task by
 	// re-registering it, so remove the prior task before installing the new one.
-	if e.goos == "windows" && existingInstalled {
+	if e.goos == platformWindows && existingInstalled {
 		uninstallArgs := append([]string{"service", "uninstall"}, args...)
 		uninstallArgs = append(uninstallArgs, "--json")
 		uninstallResult, uninstallErr := e.runCapture(ctx, e.agentBin, uninstallArgs)
@@ -352,7 +334,7 @@ func (e *Engine) stepServiceInstall(ctx context.Context) (stepResult, error) {
 
 	// Never let a pre-restart status record satisfy verify-online after a
 	// service change. The restarted agent must publish a fresh connected record.
-	statusPath := filepath.Join(e.stateDir, "node-status.json")
+	statusPath := nodestate.FilePath(e.stateDir)
 	if removeErr := os.Remove(statusPath); removeErr != nil && !os.IsNotExist(removeErr) {
 		return stepResult{}, failf(1, "could not clear stale node status before service restart: %v", removeErr)
 	}
@@ -366,7 +348,7 @@ func (e *Engine) stepServiceInstall(ctx context.Context) (stepResult, error) {
 		if code == 0 {
 			code = 1
 		}
-		if e.goos == "windows" {
+		if e.goos == platformWindows {
 			return stepResult{}, failf(1, "Windows service install failed (exit %d)", code)
 		}
 		return stepResult{}, failf(1, "node-agent service install failed (exit %d)", code)
@@ -375,13 +357,13 @@ func (e *Engine) stepServiceInstall(ctx context.Context) (stepResult, error) {
 	if !parsedOK {
 		return stepResult{}, failf(1, "node-agent service install returned no service result")
 	}
-	running := jsonFieldBool(parsed, "running")
-	if e.goos == "windows" {
-		if !running || !jsonFieldBool(parsed, "configured") {
+	running := parsed.Running
+	if e.goos == platformWindows {
+		if !running || !parsed.Configured {
 			return stepResult{}, failf(1, "Windows service installed but did not reach configured running state")
 		}
 	} else if !running {
-		return stepResult{}, failf(1, "service installed but not running — inspect: journalctl --user -u vrooli-bridge-agent.service")
+		return stepResult{}, failf(1, "service installed but not running — inspect: journalctl --user -u %s.service", nodestate.AgentServiceName)
 	}
 	if identity == "" {
 		return stepResult{}, failf(1, "node-agent binaries could not be fingerprinted for service convergence")
@@ -389,20 +371,21 @@ func (e *Engine) stepServiceInstall(ctx context.Context) (stepResult, error) {
 	if err := writeFile(markerPath, identity+"\n", 0o600); err != nil {
 		return stepResult{}, failf(1, "record node-agent service artifact identity: %v", err)
 	}
-	e.agentUnitPath = jsonFieldString(parsed, "unit_path", "unitPath")
-	if err := e.recordService(parsed, e.defaultServiceManager()); err != nil {
+	e.agentUnitPath = parsed.UnitPath
+	if err := e.recordService(parsed); err != nil {
 		return stepResult{}, failf(1, "could not record node-agent service install: %v", err)
 	}
-	if e.goos == "windows" {
+	if e.goos == platformWindows {
 		return ok(fmt.Sprintf("service installed and running as %s", e.opts.ServiceUser)), nil
 	}
 	return ok(fmt.Sprintf("service installed and running (presence-only=%s)", e.opts.PresenceOnly)), nil
 }
+
 func (e *Engine) defaultServiceManager() string {
 	switch e.goos {
-	case "darwin":
+	case platformDarwin:
 		return "launchd"
-	case "windows":
+	case platformWindows:
 		return "windows-task"
 	default:
 		return "systemd"
@@ -411,9 +394,9 @@ func (e *Engine) defaultServiceManager() string {
 
 func (e *Engine) stepAutostart(ctx context.Context) (stepResult, error) {
 	switch e.goos {
-	case "windows":
+	case platformWindows:
 		return ok("Task Scheduler boot trigger provides reboot persistence"), nil
-	case "darwin":
+	case platformDarwin:
 		if strings.HasPrefix(e.agentUnitPath, "/Library/LaunchDaemons/") {
 			return ok("system LaunchDaemon KeepAlive handles restart; no GUI login or auto-login is required"), nil
 		}
@@ -430,11 +413,14 @@ func (e *Engine) stepAutostart(ctx context.Context) (stepResult, error) {
 	if result, err := e.runCapture(ctx, "loginctl", []string{"enable-linger", targetUser}); err == nil && result.ExitCode == 0 {
 		return ok("enabled linger for " + targetUser), nil
 	}
-	if e.canSudo(ctx) {
-		result, err := e.runAsRoot(ctx, ExecSpec{Name: "loginctl", Args: []string{"enable-linger", targetUser}})
+	if e.canSudo(ctx) || e.canPromptSudo() {
+		result, err := e.runAsRootInteractive(ctx, ExecSpec{Name: "loginctl", Args: []string{"enable-linger", targetUser}})
 		if err == nil && result.ExitCode == 0 {
 			return ok("enabled linger for " + targetUser + " (via sudo)"), nil
 		}
+	}
+	if e.rt.Interactive && e.goos != platformWindows && e.rt.Uid != 0 {
+		return stepResult{}, failf(1, "could not enable linger for %s (the interactive sudo prompt failed, was cancelled, or sudo is unavailable; needed so the agent survives logout/reboot) — run 'sudo loginctl enable-linger %s' as an admin and re-run", targetUser, targetUser)
 	}
 	return stepResult{}, failf(1, "could not enable linger for %s without an interactive password prompt (needed so the agent survives logout/reboot): provision passwordless sudo (onboard --provision-sudo) or run 'sudo loginctl enable-linger %s' as an admin and re-run", targetUser, targetUser)
 }
@@ -449,13 +435,13 @@ func (e *Engine) stepRecordInstall(_ context.Context) (stepResult, error) {
 	if e.installedCLI != "" {
 		entries = append(entries,
 			cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryBinary, Path: e.installedCLI, Prefix: filepath.Dir(e.installedCLI)},
-			cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryFile, Path: e.installedCLI + ".fp", Prefix: filepath.Dir(e.installedCLI)},
+			cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryFile, Path: e.installedCLI + nodebundle.SidecarSuffix, Prefix: filepath.Dir(e.installedCLI)},
 		)
 	}
 	if e.companionBin != "" {
 		entries = append(entries, cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryBinary, Path: e.companionBin, Prefix: filepath.Dir(e.companionBin)})
 	}
-	supportDir := filepath.Join(e.home, ".vrooli", "bin")
+	supportDir := nodebundle.RuntimeBinDir(e.home)
 	watchdog, loop, loopManifest := e.prebuiltSupportPaths(supportDir)
 	for _, item := range []struct {
 		path string
@@ -496,13 +482,14 @@ func pathWithin(path, parent string) bool {
 	return true
 }
 
-func (e *Engine) stepVerifyOnline(_ context.Context) (stepResult, error) {
+func (e *Engine) stepVerifyOnline(ctx context.Context) (stepResult, error) {
 	timeout := e.opts.VerifyTimeout
 	if timeout <= 0 {
 		timeout = 120
 	}
 	deadline := e.rt.Now().Add(time.Duration(timeout) * time.Second)
 	lastObservation := "no node-status record"
+	var localNetwork string
 	for {
 		status, statusErr := ReadNodeStatus(e.stateDir, e.rt.Now())
 		switch {
@@ -512,13 +499,35 @@ func (e *Engine) stepVerifyOnline(_ context.Context) (stepResult, error) {
 			return ok("agent connected (node status)"), nil
 		case status.State != "":
 			lastObservation = fmt.Sprintf("state=%s fresh=%t node_id=%s", status.State, status.Fresh, status.NodeID)
+			if status.State == nodestate.StateStarting && strings.HasPrefix(status.Detail, "channel/") {
+				lastObservation += fmt.Sprintf(" (%.72s)", status.Detail)
+				if e.goos == platformDarwin && e.desktopEnabled() && !e.opts.DesktopLink && status.NodeID == e.nodeID &&
+					localNetwork == "" && strings.HasSuffix(status.Detail, "/host-unreachable") {
+					localNetwork = e.presentMacNetworkChoice(ctx)
+				}
+			}
 		}
 		if !e.rt.Now().Before(deadline) {
-			if e.goos == "windows" {
-				return stepResult{}, failf(1, "agent did not confirm a live dial-out channel within %ds (%s)", timeout, lastObservation)
+			if localNetwork != "" {
+				lastObservation += ", " + localNetwork
 			}
-			return stepResult{}, failf(1, "agent did not report a live dial-out channel within %ds (%s) — inspect: journalctl --user -u vrooli-bridge-agent.service or %s", timeout, lastObservation, filepath.Join(e.stateDir, "node-status.json"))
+			if e.goos == platformDarwin {
+				args := append([]string{"service", "status"}, e.agentServiceArgs(ctx)...)
+				result, _ := e.runCapture(ctx, e.agentBin, append(args, "--json"))
+				if live, ok := parseAgentServiceResult(result.Stdout); ok {
+					lastObservation += fmt.Sprintf(", launchd running=%t pid=%d %.180s", live.Running, live.PID, live.Detail)
+				}
+				return stepResult{}, failf(1, "agent did not connect within %ds (%s) — inspect the paired user's launchd service with 'vrooli-bridge-agent service status --json', run 'vrooli node status --state-dir %s --json', and check %s / %s", timeout, lastObservation, e.stateDir, nodestate.StdoutLogPath(e.stateDir), nodestate.StderrLogPath(e.stateDir))
+			}
+			if e.goos == platformWindows {
+				return stepResult{}, failf(1, "agent did not confirm a live dial-out channel within %ds (%s) — inspect the '%s' scheduled task, run 'vrooli node status --state-dir %s --json', and check %s", timeout, lastObservation, nodestate.AgentServiceName, e.stateDir, nodestate.StdoutLogPath(e.stateDir))
+			}
+			return stepResult{}, failf(1, "agent did not report a live dial-out channel within %ds (%s) — inspect: journalctl --user -u %s.service or %s", timeout, lastObservation, nodestate.AgentServiceName, nodestate.FilePath(e.stateDir))
 		}
 		e.rt.Sleep(2 * time.Second)
 	}
+}
+
+func (e *Engine) desktopEnabled() bool {
+	return e.opts.DesktopCompanion || e.rt.getenv(desktopowner.OptInEnvironment) == "1"
 }

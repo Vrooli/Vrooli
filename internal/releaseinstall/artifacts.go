@@ -2,33 +2,47 @@ package releaseinstall
 
 import (
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
 	platformgo "github.com/vrooli/platform-go"
+	nodestate "github.com/vrooli/platform-go/nodestate"
 	"github.com/vrooli/vrooli/internal/cliinstall"
-	"github.com/vrooli/vrooli/internal/nodebundle"
+	publicbundle "github.com/vrooli/vrooli/packages/node-bundle"
 )
 
-func (o Options) installNodeBundle(manifest Manifest, extension, targetOS, targetArch string) error {
-	target := nodebundle.Target{OS: targetOS, Arch: targetArch}
+// validateNodeBundleManifest enforces the complete signed node-bundle contract
+// before the release installer creates any destination artifacts. A partial
+// bundle must fail as an authentication/contract error, not leave half an
+// installation behind.
+func validateNodeBundleManifest(manifest Manifest, target publicbundle.Target) error {
+	_, bridge, agent := publicbundle.Paths(target, true)
+	watchdog, loop, loopManifest := publicbundle.SupportPaths(target, true)
+	required := []string{
+		bridge, bridge + publicbundle.SidecarSuffix,
+		agent, agent + publicbundle.SidecarSuffix,
+		watchdog, loop, loopManifest,
+	}
+	for _, asset := range required {
+		if _, ok := manifest[asset]; !ok {
+			return fmt.Errorf("release manifest is missing required node bundle asset %s", asset)
+		}
+	}
+	return nil
+}
+
+func (o Options) installNodeBundle(manifest Manifest, target publicbundle.Target) error {
+	_, bridgeDest, agentDest := publicbundle.Paths(target, false)
 	specs := []struct {
 		asset string
 		dest  string
 	}{
-		{nodebundle.BridgeCLIAssetName(target), "vrooli-bridge" + extension},
-		{nodebundle.AgentAssetName(target), "vrooli-bridge-agent" + extension},
+		{publicbundle.BridgeCLIAssetName(target), bridgeDest},
+		{publicbundle.AgentAssetName(target), agentDest},
 	}
 	for _, spec := range specs {
-		if _, ok := manifest[spec.asset]; !ok {
-			continue
-		}
-		sidecarAsset := spec.asset + ".fp"
-		if _, ok := manifest[sidecarAsset]; !ok {
-			return fmt.Errorf("release manifest lists %s without its required freshness sidecar %s", spec.asset, sidecarAsset)
-		}
+		sidecarAsset := spec.asset + publicbundle.SidecarSuffix
 		work, cleanup, err := o.downloadVerified(manifest, spec.asset)
 		if err != nil {
 			return err
@@ -40,7 +54,7 @@ func (o Options) installNodeBundle(manifest Manifest, extension, targetOS, targe
 		}
 		installErr := installFile(work, filepath.Join(o.InstallDir, spec.dest), 0o755)
 		if installErr == nil {
-			installErr = installFile(sidecarPath, filepath.Join(o.InstallDir, spec.dest+".fp"), 0o644)
+			installErr = installFile(sidecarPath, filepath.Join(o.InstallDir, spec.dest+publicbundle.SidecarSuffix), 0o644)
 		}
 		sidecarCleanup()
 		cleanup()
@@ -50,40 +64,31 @@ func (o Options) installNodeBundle(manifest Manifest, extension, targetOS, targe
 		destination := filepath.Join(o.InstallDir, spec.dest)
 		if err := o.recordInstall(
 			cliinstall.InstallEntry{Scope: cliinstall.ScopeAgent, Kind: cliinstall.EntryBinary, Path: destination, Prefix: o.InstallDir},
-			cliinstall.InstallEntry{Scope: cliinstall.ScopeAgent, Kind: cliinstall.EntryFile, Path: destination + ".fp", Prefix: o.InstallDir},
+			cliinstall.InstallEntry{Scope: cliinstall.ScopeAgent, Kind: cliinstall.EntryFile, Path: destination + publicbundle.SidecarSuffix, Prefix: o.InstallDir},
 		); err != nil {
 			return err
 		}
 		fmt.Fprintf(o.Stdout, "Installed authenticated %s to %s\n", spec.dest, destination)
 	}
-	return o.installSupportArtifacts(manifest, extension, target)
+	return o.installSupportArtifacts(manifest, target)
 }
 
 // installSupportArtifacts installs the prebuilt host support binaries that let
 // a node with no Go toolchain satisfy required safeguards (emergency watchdog
-// and autoheal loop). Older release manifests that predate these assets are
-// still accepted; a partial pair (loop without its freshness manifest) fails.
-func (o Options) installSupportArtifacts(manifest Manifest, extension string, target nodebundle.Target) error {
-	loopAsset := nodebundle.AutohealLoopAssetName(target)
-	loopManifestAsset := nodebundle.AutohealLoopManifestAssetName(target)
-	if _, hasLoop := manifest[loopAsset]; hasLoop {
-		if _, hasManifest := manifest[loopManifestAsset]; !hasManifest {
-			return fmt.Errorf("release manifest lists %s without its required freshness manifest %s", loopAsset, loopManifestAsset)
-		}
-	}
+// and autoheal loop). validateNodeBundleManifest already proved all three
+// assets are present in the signed manifest.
+func (o Options) installSupportArtifacts(manifest Manifest, target publicbundle.Target) error {
+	watchdogDest, loopDest, loopManifestDest := publicbundle.SupportPaths(target, false)
 	specs := []struct {
 		asset      string
 		dest       string
 		executable bool
 	}{
-		{nodebundle.WatchdogAssetName(target), "vrooli-watchdog" + extension, true},
-		{loopAsset, "vrooli-autoheal-loop" + extension, true},
-		{loopManifestAsset, "vrooli-autoheal-loop" + extension + ".freshness.json", false},
+		{publicbundle.WatchdogAssetName(target), watchdogDest, true},
+		{publicbundle.AutohealLoopAssetName(target), loopDest, true},
+		{publicbundle.AutohealLoopManifestAssetName(target), loopManifestDest, false},
 	}
 	for _, spec := range specs {
-		if _, ok := manifest[spec.asset]; !ok {
-			continue
-		}
 		downloadPath, cleanup, err := o.downloadVerified(manifest, spec.asset)
 		if err != nil {
 			return err
@@ -127,7 +132,7 @@ func (o Options) installResourceArtifacts(manifest Manifest, targetOS, targetArc
 	}
 	artifactRoot := o.ResourceArtifactDir
 	if artifactRoot == "" {
-		artifactRoot = filepath.Join(o.Home, ".vrooli", "artifacts")
+		artifactRoot = nodestate.RuntimeArtifactsDir(o.Home)
 	}
 	for lineNumber, raw := range strings.Split(string(data), "\n") {
 		if strings.TrimSpace(raw) == "" {
@@ -192,76 +197,5 @@ func (o Options) downloadVerified(manifest Manifest, asset string) (string, func
 }
 
 func installFile(source, destination string, mode os.FileMode) error {
-	dir := filepath.Dir(destination)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	staged, err := os.CreateTemp(dir, "."+filepath.Base(destination)+".tmp-*")
-	if err != nil {
-		return err
-	}
-	stagedPath := staged.Name()
-	cleanup := true
-	defer func() {
-		if cleanup {
-			_ = os.Remove(stagedPath)
-		}
-	}()
-	input, err := os.Open(source)
-	if err != nil {
-		staged.Close()
-		return err
-	}
-	if _, err := io.Copy(staged, input); err != nil {
-		input.Close()
-		staged.Close()
-		return err
-	}
-	input.Close()
-	if err := staged.Chmod(mode); err != nil {
-		staged.Close()
-		return err
-	}
-	if err := staged.Close(); err != nil {
-		return err
-	}
-	if err := platformgo.AtomicReplace(stagedPath, destination); err != nil {
-		return err
-	}
-	cleanup = false
-	return nil
-}
-
-func writeFileAtomic(destination string, contents []byte, mode os.FileMode) error {
-	dir := filepath.Dir(destination)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	staged, err := os.CreateTemp(dir, "."+filepath.Base(destination)+".tmp-*")
-	if err != nil {
-		return err
-	}
-	stagedPath := staged.Name()
-	cleanup := true
-	defer func() {
-		if cleanup {
-			_ = os.Remove(stagedPath)
-		}
-	}()
-	if _, err := staged.Write(contents); err != nil {
-		staged.Close()
-		return err
-	}
-	if err := staged.Chmod(mode); err != nil {
-		staged.Close()
-		return err
-	}
-	if err := staged.Close(); err != nil {
-		return err
-	}
-	if err := platformgo.AtomicReplace(stagedPath, destination); err != nil {
-		return err
-	}
-	cleanup = false
-	return nil
+	return platformgo.InstallFileAtomic(source, destination, mode)
 }

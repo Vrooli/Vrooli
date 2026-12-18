@@ -23,6 +23,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+
 	"github.com/vrooli/cli-core/cliutil"
 	platform "github.com/vrooli/platform-go"
 	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
@@ -70,8 +72,8 @@ func newLifecycleRunnerForTest(t *testing.T, root, home string, mutate func(*lif
 	}
 	// Stub host-requirement enforcement by default so tests don't need a root
 	// manifest on disk. Tests exercising the enforcement hook override this.
-	deps.enforceHostRequirements = func(context.Context, vrooliruntime.Options) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{}, nil
+	deps.enforceHostRequirements = func(context.Context, vrooliruntime.Options) (hostreqkit.Report, error) {
+		return hostreqkit.Report{}, nil
 	}
 	if mutate != nil {
 		mutate(&deps)
@@ -978,10 +980,10 @@ func TestStartAndRestartCancelBlockedHostRequirementEnforcement(t *testing.T) {
 			defer cancel()
 			entered := make(chan struct{})
 			runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-				deps.enforceHostRequirements = func(ctx context.Context, _ vrooliruntime.Options) (vrooliruntime.Report, error) {
+				deps.enforceHostRequirements = func(ctx context.Context, _ vrooliruntime.Options) (hostreqkit.Report, error) {
 					close(entered)
 					<-ctx.Done()
-					return vrooliruntime.Report{}, ctx.Err()
+					return hostreqkit.Report{}, ctx.Err()
 				}
 			})
 			capture := &captureSink{}
@@ -1038,13 +1040,13 @@ func TestResourceDependencyCancelsBlockedStatusAndHostRequirementCalls(t *testin
 					}
 					return resourcecontrol.Status{Resource: resources.Resource{Name: name, Enabled: true}, StatusCode: resourcecontrol.StatusCodeUnavailable}, nil
 				}
-				deps.enforceHostRequirements = func(ctx context.Context, _ vrooliruntime.Options) (vrooliruntime.Report, error) {
+				deps.enforceHostRequirements = func(ctx context.Context, _ vrooliruntime.Options) (hostreqkit.Report, error) {
 					if blockedCall == "host_requirements" {
 						close(entered)
 						<-ctx.Done()
-						return vrooliruntime.Report{}, ctx.Err()
+						return hostreqkit.Report{}, ctx.Err()
 					}
-					return vrooliruntime.Report{}, nil
+					return hostreqkit.Report{}, nil
 				}
 				deps.runResource = func(context.Context, string, []string, io.Writer, io.Writer) error {
 					return errors.New("resource start ran before blocked preflight cancellation")
@@ -2977,10 +2979,10 @@ func TestRunnerStartEnforcesScenarioHostRequirements(t *testing.T) {
 	var captured vrooliruntime.Options
 	calls := 0
 	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.enforceHostRequirements = func(_ context.Context, opts vrooliruntime.Options) (vrooliruntime.Report, error) {
+		deps.enforceHostRequirements = func(_ context.Context, opts vrooliruntime.Options) (hostreqkit.Report, error) {
 			captured = opts
 			calls++
-			return vrooliruntime.Report{}, nil
+			return hostreqkit.Report{}, nil
 		}
 		// Short-circuit the actual phase execution by forcing a "healthy" early
 		// return path is not possible here; instead keep the runResource/status
@@ -3057,8 +3059,8 @@ func TestRunnerStartPropagatesHostRequirementErrors(t *testing.T) {
 	writeLifecycleFixture(t, root, "alpha")
 
 	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.enforceHostRequirements = func(context.Context, vrooliruntime.Options) (vrooliruntime.Report, error) {
-			return vrooliruntime.Report{}, errors.New("docker missing")
+		deps.enforceHostRequirements = func(context.Context, vrooliruntime.Options) (hostreqkit.Report, error) {
+			return hostreqkit.Report{}, errors.New("docker missing")
 		}
 	})
 	item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
@@ -3087,12 +3089,12 @@ func TestRunnerEnforcesResourceHostRequirementsBeforeStart(t *testing.T) {
 	statusCalls := 0
 	now := time.Unix(0, 0)
 	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.enforceHostRequirements = func(_ context.Context, opts vrooliruntime.Options) (vrooliruntime.Report, error) {
+		deps.enforceHostRequirements = func(_ context.Context, opts vrooliruntime.Options) (hostreqkit.Report, error) {
 			callOrder = append(callOrder, "enforce:"+opts.Label)
 			if opts.Resources == "postgres" {
 				capturedResource = opts
 			}
-			return vrooliruntime.Report{}, nil
+			return hostreqkit.Report{}, nil
 		}
 		deps.resourceStatus = func(_ context.Context, name string, fast bool) (resourcecontrol.Status, error) {
 			statusCalls++
@@ -3159,9 +3161,9 @@ func TestRunnerHostRequirementEnforcementUsesRunnerEnvironment(t *testing.T) {
 
 	var captured vrooliruntime.Options
 	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.enforceHostRequirements = func(_ context.Context, opts vrooliruntime.Options) (vrooliruntime.Report, error) {
+		deps.enforceHostRequirements = func(_ context.Context, opts vrooliruntime.Options) (hostreqkit.Report, error) {
 			captured = opts
-			return vrooliruntime.Report{}, nil
+			return hostreqkit.Report{}, nil
 		}
 	})
 	runner.Environment = "production"

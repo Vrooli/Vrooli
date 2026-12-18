@@ -90,6 +90,9 @@ func (r *Runner) startLocked(name string, opts StartOptions, session *startSessi
 // One invocation admits exactly one operation. A failed retained restart can
 // hand off to a single selection-free recovery attempt under the same lock.
 func (r *Runner) startAttemptLocked(name string, opts StartOptions, session *startSession) (result Result, returnErr error) {
+	// Both normal launches and retained recovery accept zero-value options.
+	// Every operation in this attempt, including cold admission, needs a context.
+	opts.Context = ctxOrBackground(opts.Context)
 	releaseLeasesOnFailure := false
 	defer func() {
 		if releaseLeasesOnFailure && returnErr != nil && !errors.Is(returnErr, errCandidateMayBeRunning) {
@@ -141,7 +144,7 @@ func (r *Runner) startAttemptLocked(name string, opts StartOptions, session *sta
 				cancel()
 				if rollbackErr == nil {
 					rollbackReleaseID, rollbackOperationID = rollbackSelection.ReleaseID, rollbackSelection.OperationID
-					relaunch = restartStopCompleted && cutover != nil && ctxOrBackground(opts.Context).Err() == nil
+					relaunch = restartStopCompleted && cutover != nil && opts.Context.Err() == nil
 					if relaunch {
 						returnErr = fmt.Errorf("%w (prior retained selection restored; check the recovery start for readiness)", returnErr)
 					} else {
@@ -305,6 +308,11 @@ func (r *Runner) startAttemptLocked(name string, opts StartOptions, session *sta
 	releaseLeasesOnFailure = false
 	if opts.providerFence == nil && recorder != nil {
 		opts.providerFence = recorder.providerFence
+	}
+	if opts.providerFence == nil && opts.priorStartOperationErr == nil {
+		if err := recoverColdAdmission(opts.Context, result, opts.priorStartOperation, recorder.linkProviderFence); err != nil {
+			return Result{}, errors.Join(errCandidateMayBeRunning, fmt.Errorf("recover provider admission for %q: %w", name, err))
+		}
 	}
 	if err := opts.providerFence.resumeAtReplacement(opts.Context, result); err != nil {
 		return Result{}, errors.Join(errCandidateMayBeRunning, fmt.Errorf("resume lifecycle fence for %q: %w", name, err))

@@ -38,7 +38,7 @@ func TestSafeguardInspectHonorsDeclaredNotApplicablePlatforms(t *testing.T) {
 			checked++
 			// inspectRequirement is the path `vrooli setup` takes, so the
 			// guard holds whether the handler or the runtime honors the manifest.
-			status := inspectRequirement(Host{OS: goos}, hostreqspec.ResolvedRequirement{Name: manifest.Name, Kind: hostreqspec.KindSafeguard, Required: true})
+			status := inspectRequirement(hostreqkit.Host{OS: goos}, hostreqspec.ResolvedRequirement{Name: manifest.Name, Kind: hostreqspec.KindSafeguard, Required: true})
 			if !requirementSatisfied(status) {
 				t.Errorf("%s declares %s not_applicable but Inspect on %s reports support=%s state=%s; a required safeguard in that state fails setup", manifest.Name, platform, goos, status.SupportClass, status.ExecutionState)
 			}

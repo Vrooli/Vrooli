@@ -12,14 +12,13 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/operatorcapability"
 	"github.com/vrooli/vrooli/internal/projectstate"
-	"github.com/vrooli/vrooli/internal/runtime"
 	"github.com/vrooli/vrooli/internal/testenv"
 )
 
-func requiredBlockedReport(reason hostreqkit.BlockingReason) runtime.Report {
-	return runtime.Report{
+func requiredBlockedReport(reason hostreqkit.BlockingReason) hostreqkit.Report {
+	return hostreqkit.Report{
 		MissingRequired: []string{"buf"},
-		Tools: []runtime.ItemStatus{{
+		Tools: []hostreqkit.ItemStatus{{
 			Name:           "buf",
 			Required:       true,
 			BlockingReason: reason,
@@ -32,14 +31,14 @@ func TestSetupTerminalResultCategories(t *testing.T) {
 	tests := []struct {
 		name      string
 		stage     SetupPhase
-		report    runtime.Report
+		report    hostreqkit.Report
 		err       error
 		category  string
 		retryable bool
 	}{
 		{name: "ordinary success", stage: PhaseFinalize, category: SetupCategorySuccess},
 		{name: "original mac requirement failure", stage: PhaseRequirements, report: requiredBlockedReport(hostreqkit.BlockingNeedsSudo), err: errors.New("buf requires privilege"), category: SetupCategoryRequiredRequirementBlocked, retryable: true},
-		{name: "real unsupported host", stage: PhaseValidation, err: runtime.ErrUnsupportedPlatform, category: SetupCategoryUnsupportedPlatform},
+		{name: "real unsupported host", stage: PhaseValidation, err: hostreqkit.ErrUnsupportedPlatform, category: SetupCategoryUnsupportedPlatform},
 		{name: "network or checksum failure", stage: PhaseRequirements, report: requiredBlockedReport(hostreqkit.BlockingNone), err: errors.New("checksum mismatch"), category: SetupCategoryRequiredRequirementBlocked, retryable: true},
 		{name: "invalid configuration", stage: PhaseResolution, err: errors.New("invalid selector"), category: SetupCategoryInvalidConfiguration},
 		{name: "partial state", stage: PhaseResources, err: errors.New("resource install failed"), category: SetupCategoryPartialState, retryable: true},
@@ -58,6 +57,24 @@ func TestSetupTerminalResultCategories(t *testing.T) {
 	}
 }
 
+func TestSetupTerminalResultCarriesNeedsSudoRequirements(t *testing.T) {
+	report := hostreqkit.Report{Tools: []hostreqkit.ItemStatus{
+		{Name: "sysctl-hardening", BlockingReason: hostreqkit.BlockingNeedsSudo},
+		{Name: "kdump-tools", BlockingReason: hostreqkit.BlockingNeedsSudo},
+		{Name: "go-toolchain", BlockingReason: hostreqkit.BlockingNone},
+	}}
+	result := setupTerminalResult(PhaseFinalize, report, nil)
+	if result.Status != SetupStatusSuccess {
+		t.Fatalf("status = %q, want success", result.Status)
+	}
+	if !reflect.DeepEqual(result.NeedsSudoRequirements, []string{"kdump-tools", "sysctl-hardening"}) {
+		t.Fatalf("needs_sudo_requirements = %#v", result.NeedsSudoRequirements)
+	}
+	if clean := setupTerminalResult(PhaseFinalize, hostreqkit.Report{}, nil); len(clean.NeedsSudoRequirements) != 0 {
+		t.Fatalf("clean result carried needs-sudo requirements: %#v", clean.NeedsSudoRequirements)
+	}
+}
+
 func TestEveryDeclaredPhaseHasAResultCategory(t *testing.T) {
 	allowedDefault := map[SetupPhase]bool{
 		PhaseValidation: true, // validation failures have their host/report classifier.
@@ -71,7 +88,7 @@ func TestEveryDeclaredPhaseHasAResultCategory(t *testing.T) {
 }
 
 func TestSetupTerminalResultPreservesTypedStageValue(t *testing.T) {
-	result := setupTerminalResult(PhaseResources, runtime.Report{}, errors.New("resource failure"))
+	result := setupTerminalResult(PhaseResources, hostreqkit.Report{}, errors.New("resource failure"))
 	if result.Stage != string(PhaseResources) {
 		t.Fatalf("stage = %q, want %q", result.Stage, PhaseResources)
 	}
@@ -79,7 +96,7 @@ func TestSetupTerminalResultPreservesTypedStageValue(t *testing.T) {
 
 func TestFinalSetupResultConfigurationReadsMarker(t *testing.T) {
 	root, home := t.TempDir(), t.TempDir()
-	base := setupTerminalResult(PhaseFinalize, runtime.Report{}, nil)
+	base := setupTerminalResult(PhaseFinalize, hostreqkit.Report{}, nil)
 	ready := &SetupReadiness{Status: ReadinessStatusReady, Source: ReadinessSourceInProcess}
 	pending := finalizeSetupResultConfiguration(base, home, root, nil, ready)
 	if !pending.ConfigurationPending || pending.Category != SetupCategoryConfigurationPending {
@@ -100,7 +117,7 @@ func TestFinalSetupResultConfigurationReadsMarker(t *testing.T) {
 func TestSetupTerminalResultReportsConfigurationPendingWhenInputIsQueued(t *testing.T) {
 	testenv.SetIdentityEnv(t, map[string]string{"HOME": t.TempDir()})
 	if err := operatorcapability.Replace([]operatorcapability.Request{{
-		ID:       "credential-store-passphrase",
+		ID:       "credential-store-access:passphrase",
 		Kind:     operatorcapability.KindSecret,
 		Title:    "Credential-store passphrase",
 		Required: true,
@@ -108,7 +125,7 @@ func TestSetupTerminalResultReportsConfigurationPendingWhenInputIsQueued(t *test
 		t.Fatalf("queue operator input: %v", err)
 	}
 
-	result := setupTerminalResult(PhaseFinalize, runtime.Report{}, nil)
+	result := setupTerminalResult(PhaseFinalize, hostreqkit.Report{}, nil)
 	if result.Status != SetupStatusSuccess || result.Category != SetupCategoryConfigurationPending {
 		t.Fatalf("result = %#v, want successful configuration-pending result", result)
 	}
@@ -118,7 +135,7 @@ func TestSetupTerminalResultReportsConfigurationPendingWhenInputIsQueued(t *test
 }
 
 func TestSetupTerminalResultReportsDegradedOptionalResources(t *testing.T) {
-	result := setupTerminalResult(PhaseFinalize, runtime.Report{}, nil, []string{"reranker"})
+	result := setupTerminalResult(PhaseFinalize, hostreqkit.Report{}, nil, []string{"reranker"})
 	if result.Status != SetupStatusDegraded || result.Category != SetupCategoryDegraded {
 		t.Fatalf("result = %#v, want degraded status/category", result)
 	}

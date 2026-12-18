@@ -66,16 +66,15 @@ func readEnrolledBundleRestoreJournal(path, destination string) (enrolledBundleR
 }
 
 func validateEnrolledBundleRestoreJournal(journal enrolledBundleRestoreJournal, destination string) error {
-	versionValid := journal.Version == enrolledBundleRestoreJournalVersion || journal.Version == legacyEnrolledBundleRestoreJournalVersion
-	if !versionValid || journal.Destination != destination || !isSHA256(journal.CandidateSHA) || !filepath.IsAbs(journal.SnapshotDir) || len(journal.Files) != 3 {
+	if journal.Version != enrolledBundleRestoreJournalVersion || journal.Destination != destination || !isSHA256(journal.CandidateSHA) || !filepath.IsAbs(journal.SnapshotDir) || len(journal.Files) != 3 {
 		return errors.New("enrolled bundle restore journal identity is invalid")
 	}
 	if filepath.Dir(journal.SnapshotDir) != filepath.Dir(destination) || !strings.HasPrefix(filepath.Base(journal.SnapshotDir), ".vrooli-prior-bundle-") {
 		return errors.New("enrolled bundle restore snapshot is outside the destination's managed snapshot directory")
 	}
 	if journal.Phase == "awaiting_coordinator" {
-		if journal.Version != enrolledBundleRestoreJournalVersion {
-			return errors.New("legacy enrolled restore journal cannot await coordinator binding")
+		if strings.TrimSpace(journal.CoordinatorID) != "" {
+			return errors.New("awaiting coordinator restore journal carries a coordinator identity")
 		}
 	} else if journal.Phase != "abandoned" && strings.TrimSpace(journal.CoordinatorID) == "" {
 		return errors.New("enrolled bundle restore journal lacks coordinator identity")

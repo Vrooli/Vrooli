@@ -381,6 +381,9 @@ enum ScreenshotCapturePolicy {
 message StepTelemetryDirective {
   // Whether this step's screenshot should be captured.
   ScreenshotCapturePolicy screenshot = 1;
+  // Live input needs a receipt. Leave the page untouched by evidence
+  // collectors. A separate observation requests text or a screenshot.
+  bool receipt_only = 2;
 }
 
 // CompiledInstruction is sent TO the driver to execute a single action.

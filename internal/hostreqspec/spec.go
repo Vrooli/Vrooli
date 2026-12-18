@@ -5,6 +5,8 @@ import (
 	"runtime"
 	"strings"
 
+	setupcontract "github.com/vrooli/vrooli/packages/setup-contract"
+
 	"github.com/vrooli/binaryfetch"
 )
 
@@ -374,11 +376,11 @@ func PlatformFromGOOS(value string) Platform {
 
 func NormalizeEnvironment(environment string) string {
 	switch strings.ToLower(strings.TrimSpace(environment)) {
-	case "production":
-		return "production"
-	case "minimal":
-		return "minimal"
+	case setupcontract.EnvironmentProduction:
+		return setupcontract.EnvironmentProduction
+	case setupcontract.EnvironmentMinimal:
+		return setupcontract.EnvironmentMinimal
 	default:
-		return "development"
+		return setupcontract.EnvironmentDevelopment
 	}
 }

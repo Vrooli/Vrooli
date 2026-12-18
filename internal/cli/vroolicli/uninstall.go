@@ -158,7 +158,7 @@ func writeUninstallHuman(w io.Writer, value any) error {
 	switch result := value.(type) {
 	case cliinstall.UninstallPlan:
 		_, _ = fmt.Fprintf(w, "Uninstall plan %s (target=%s scope=%s)\n", result.ID, result.Target, result.Scope)
-		writePlanSection(w, "Remove", result.RemoveOrEntries())
+		writePlanSection(w, "Remove", result.Remove)
 		writeDecisionSection(w, "Keep", result.Keep)
 		writeDecisionSection(w, "Cannot attribute", result.CannotAttribute)
 	case cliinstall.RemovalReceipt:

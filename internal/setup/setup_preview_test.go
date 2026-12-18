@@ -9,12 +9,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+
 	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
 	"github.com/vrooli/vrooli/internal/hostreq"
 	hostreqspec "github.com/vrooli/vrooli/internal/hostreqspec"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
 	testresource "github.com/vrooli/vrooli/internal/resources/resourcestest"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	"github.com/vrooli/vrooli/internal/scenario"
 	testscenario "github.com/vrooli/vrooli/internal/scenario/scenariotest"
 )
@@ -26,8 +27,8 @@ func TestRunSetupDryRunUsesApplyPlanningAndSkipsMutations(t *testing.T) {
 	home := t.TempDir()
 	projectScenario := writeProjectFixture(t, root)
 
-	svc.deps.currentHost = func() vrooliruntime.Host {
-		return vrooliruntime.Host{OS: "linux", PackageManager: "apt-get", SupportsSetup: true, SupportsDevelop: true}
+	svc.deps.currentHost = func() hostreqkit.Host {
+		return hostreqkit.Host{OS: "linux", PackageManager: "apt-get", SupportsSetup: true, SupportsDevelop: true}
 	}
 	svc.deps.loadProject = func(root string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.resolveHostRequirements = func(root, home string, opts hostreq.ResolveOptions) (hostreq.Resolution, error) {
@@ -37,12 +38,12 @@ func TestRunSetupDryRunUsesApplyPlanningAndSkipsMutations(t *testing.T) {
 			},
 		}, nil
 	}
-	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
+	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (hostreqkit.Report, error) {
 		return reportFromResolution(environment, resolution, false), nil
 	}
 
 	ensureCalls := 0
-	svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
+	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
 		ensureCalls++
 		if !opts.DryRun {
 			t.Fatal("expected dry-run setup to preserve DryRun=true")
@@ -101,16 +102,16 @@ func TestRunSetupDryRunSkipsOnboarding(t *testing.T) {
 	home := t.TempDir()
 	projectScenario := writeProjectFixture(t, root)
 
-	svc.deps.currentHost = func() vrooliruntime.Host { return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(root string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.resolveHostRequirements = func(root, home string, opts hostreq.ResolveOptions) (hostreq.Resolution, error) {
 		return hostreq.Resolution{}, nil
 	}
-	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: environment}, nil
+	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: environment}, nil
 	}
-	svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: opts.Environment}, nil
+	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: opts.Environment}, nil
 	}
 
 	onboardingCalls := 0
@@ -139,23 +140,23 @@ func TestRunSetupDryRunPrintsSingleGroupedResult(t *testing.T) {
 	home := t.TempDir()
 	projectScenario := writeProjectFixture(t, root)
 
-	svc.deps.currentHost = func() vrooliruntime.Host {
-		return vrooliruntime.Host{OS: "linux", PackageManager: "apt-get", SupportsSetup: true, SupportsDevelop: true}
+	svc.deps.currentHost = func() hostreqkit.Host {
+		return hostreqkit.Host{OS: "linux", PackageManager: "apt-get", SupportsSetup: true, SupportsDevelop: true}
 	}
 	svc.deps.loadProject = func(root string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.resolveHostRequirements = func(root, home string, opts hostreq.ResolveOptions) (hostreq.Resolution, error) {
 		return hostreq.Resolution{}, nil
 	}
-	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{
+	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{
 			Environment: environment,
-			Host:        vrooliruntime.Host{OS: "linux", PackageManager: "apt-get"},
-			Tools: []vrooliruntime.ToolStatus{
+			Host:        hostreqkit.Host{OS: "linux", PackageManager: "apt-get"},
+			Tools: []hostreqkit.ToolStatus{
 				{
 					Name:           "git",
 					Kind:           hostreqspec.KindTool,
 					Required:       true,
-					ExecutionState: vrooliruntime.ExecutionAlreadyPresent,
+					ExecutionState: hostreqkit.ExecutionAlreadyPresent,
 					Reasons:        []string{"repo operations"},
 					Provenance: []hostreqspec.Provenance{
 						{Kind: "root", Name: "vrooli", Source: ".vrooli/service.json"},
@@ -165,19 +166,19 @@ func TestRunSetupDryRunPrintsSingleGroupedResult(t *testing.T) {
 					Name:           "tmux",
 					Kind:           hostreqspec.KindTool,
 					Required:       true,
-					ExecutionState: vrooliruntime.ExecutionPending,
+					ExecutionState: hostreqkit.ExecutionPending,
 					Reasons:        []string{"scenario shell tooling"},
 					Provenance: []hostreqspec.Provenance{
 						{Kind: "scenario", Name: "alpha", Source: "scenarios/alpha/.vrooli/service.json"},
 					},
 				},
 			},
-			Safeguards: []vrooliruntime.SafeguardStatus{
+			Safeguards: []hostreqkit.SafeguardStatus{
 				{
 					Name:           "remote_session_protection",
 					Kind:           hostreqspec.KindSafeguard,
 					Required:       false,
-					ExecutionState: vrooliruntime.ExecutionNotApplicable,
+					ExecutionState: hostreqkit.ExecutionNotApplicable,
 					Notes:          []string{"host does not expose sysctl hooks"},
 					Provenance: []hostreqspec.Provenance{
 						{Kind: "root", Name: "vrooli", Source: ".vrooli/service.json"},
@@ -186,16 +187,16 @@ func TestRunSetupDryRunPrintsSingleGroupedResult(t *testing.T) {
 			},
 		}, nil
 	}
-	svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{
+	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{
 			Environment: opts.Environment,
-			Host:        vrooliruntime.Host{OS: "linux", PackageManager: "apt-get"},
-			Tools: []vrooliruntime.ToolStatus{
+			Host:        hostreqkit.Host{OS: "linux", PackageManager: "apt-get"},
+			Tools: []hostreqkit.ToolStatus{
 				{
 					Name:           "git",
 					Kind:           hostreqspec.KindTool,
 					Required:       true,
-					ExecutionState: vrooliruntime.ExecutionAlreadyPresent,
+					ExecutionState: hostreqkit.ExecutionAlreadyPresent,
 					Reasons:        []string{"repo operations"},
 					Provenance: []hostreqspec.Provenance{
 						{Kind: "root", Name: "vrooli", Source: ".vrooli/service.json"},
@@ -205,7 +206,7 @@ func TestRunSetupDryRunPrintsSingleGroupedResult(t *testing.T) {
 					Name:           "tmux",
 					Kind:           hostreqspec.KindTool,
 					Required:       true,
-					ExecutionState: vrooliruntime.ExecutionWouldInstall,
+					ExecutionState: hostreqkit.ExecutionWouldInstall,
 					Notes:          []string{"dry-run: would run apt-get install -y tmux"},
 					Reasons:        []string{"scenario shell tooling"},
 					Provenance: []hostreqspec.Provenance{
@@ -213,12 +214,12 @@ func TestRunSetupDryRunPrintsSingleGroupedResult(t *testing.T) {
 					},
 				},
 			},
-			Safeguards: []vrooliruntime.SafeguardStatus{
+			Safeguards: []hostreqkit.SafeguardStatus{
 				{
 					Name:           "remote_session_protection",
 					Kind:           hostreqspec.KindSafeguard,
 					Required:       false,
-					ExecutionState: vrooliruntime.ExecutionNotApplicable,
+					ExecutionState: hostreqkit.ExecutionNotApplicable,
 					Notes:          []string{"host does not expose sysctl hooks"},
 					Provenance: []hostreqspec.Provenance{
 						{Kind: "root", Name: "vrooli", Source: ".vrooli/service.json"},
@@ -302,16 +303,16 @@ func TestRunSetupDryRunResolvesRootScenarioAndResourceDeclarations(t *testing.T)
 		),
 	))
 
-	svc.deps.currentHost = func() vrooliruntime.Host {
-		return vrooliruntime.Host{OS: "linux", PackageManager: "apt-get", SupportsSetup: true, SupportsDevelop: true}
+	svc.deps.currentHost = func() hostreqkit.Host {
+		return hostreqkit.Host{OS: "linux", PackageManager: "apt-get", SupportsSetup: true, SupportsDevelop: true}
 	}
 	svc.deps.loadProject = func(root string) (scenario.Scenario, error) { return projectScenario, nil }
 
 	var plannedResolution hostreq.Resolution
-	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
+	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (hostreqkit.Report, error) {
 		return reportFromResolution(environment, resolution, false), nil
 	}
-	svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
+	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
 		plannedResolution = resolution
 		return reportFromResolution(opts.Environment, resolution, true), nil
 	}
@@ -364,16 +365,16 @@ func TestRunSetupDryRunSkipsResourceInstallEvenWhenResourcesSelected(t *testing.
 	home := t.TempDir()
 	projectScenario := writeProjectFixture(t, root)
 
-	svc.deps.currentHost = func() vrooliruntime.Host { return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(root string) (scenario.Scenario, error) { return projectScenario, nil }
 	svc.deps.resolveHostRequirements = func(root, home string, opts hostreq.ResolveOptions) (hostreq.Resolution, error) {
 		return hostreq.Resolution{}, nil
 	}
-	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: environment}, nil
+	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: environment}, nil
 	}
-	svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: opts.Environment}, nil
+	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: opts.Environment}, nil
 	}
 
 	resourceInstallCalls := 0

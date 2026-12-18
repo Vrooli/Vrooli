@@ -10,12 +10,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+
 	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
 	"github.com/vrooli/vrooli/internal/operatorstate"
 	"github.com/vrooli/vrooli/internal/resources"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
 	testresource "github.com/vrooli/vrooli/internal/resources/resourcestest"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	"github.com/vrooli/vrooli/internal/scenario"
 	testscenario "github.com/vrooli/vrooli/internal/scenario/scenariotest"
 	"github.com/vrooli/vrooli/internal/testenv"
@@ -46,9 +47,9 @@ func TestDockerIsDemandedOnlyBySelectedContainerResources(t *testing.T) {
 	originalEnsure := ensureContainerRuntimeFn
 	t.Cleanup(func() { ensureContainerRuntimeFn = originalEnsure })
 	ensures := 0
-	ensureContainerRuntimeFn = func(string, vrooliruntime.EnsureOptions) (vrooliruntime.ItemStatus, error) {
+	ensureContainerRuntimeFn = func(string, hostreqkit.EnsureOptions) (hostreqkit.ItemStatus, error) {
 		ensures++
-		return vrooliruntime.ItemStatus{}, errors.New("daemon unavailable")
+		return hostreqkit.ItemStatus{}, errors.New("daemon unavailable")
 	}
 	if err := preflightDockerResources(root, home, nil, Options{}); err != nil {
 		t.Fatalf("empty selection: %v", err)
@@ -228,12 +229,12 @@ func TestPreflightSelectedContainerResourceUsesRuntimeProviderLadder(t *testing.
 	original := ensureContainerRuntimeFn
 	t.Cleanup(func() { ensureContainerRuntimeFn = original })
 	calls := 0
-	ensureContainerRuntimeFn = func(name string, opts vrooliruntime.EnsureOptions) (vrooliruntime.ItemStatus, error) {
+	ensureContainerRuntimeFn = func(name string, opts hostreqkit.EnsureOptions) (hostreqkit.ItemStatus, error) {
 		calls++
 		if name != "docker" || !opts.AutoInstall {
 			t.Fatalf("provider ensure call = name %q opts %#v", name, opts)
 		}
-		return vrooliruntime.ItemStatus{Installed: true, SelectedProvider: "colima", ExecutionState: "applied"}, nil
+		return hostreqkit.ItemStatus{Installed: true, SelectedProvider: "colima", ExecutionState: "applied"}, nil
 	}
 	if err := preflightDockerResources(root, home, []string{"containerized"}, Options{SudoMode: "ask"}); err != nil {
 		t.Fatalf("preflightDockerResources: %v", err)

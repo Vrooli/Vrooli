@@ -37,8 +37,8 @@ var ownershipMigrationClasses = []string{
 	// flow. Migrating it is what keeps one elevated run from making the
 	// in-flow surface unusable.
 	repocontract.HomeKeyState,
-	"backups",
-	"artifacts",
+	repocontract.HomeKeyBackups,
+	repocontract.HomeKeyArtifacts,
 }
 
 //nolint:gocyclo // ownership migration coordinates discovery, confirmation, mutation, and recovery reporting.
@@ -80,16 +80,8 @@ func runOwnershipMigration(ctx context.Context, locator projectstate.Locator, st
 			Expected:       projectstate.MigrationExpectedIdentity{UID: uid, GID: gid},
 			Cursors:        map[string]string{},
 		}
-	} else {
-		if record.Cursors == nil {
-			record.Cursors = map[string]string{}
-		}
-		// Ledgers written by the first version of this migration had no
-		// continuation cursor. Their counters describe a failed prefix, not
-		// durable progress, so retry from the root without double-counting it.
-		if len(record.Cursors) == 0 && record.Result.Scanned > 0 && len(record.Completed) == 0 {
-			record.Result = projectstate.MigrationResult{}
-		}
+	} else if record.Cursors == nil {
+		record.Cursors = map[string]string{}
 	}
 	record.AppliedThrough = ownershipMigrationVersion
 	record.Scope = scope
@@ -104,14 +96,7 @@ func runOwnershipMigration(ctx context.Context, locator projectstate.Locator, st
 	}
 
 	service := config.RepairService{ResolveRoot: func(class string) (string, error) {
-		key := class
-		switch class {
-		case "artifacts":
-			key = "artifacts"
-		case "backups":
-			key = "backups"
-		}
-		return repocontract.RuntimeHomeEntryPath(locator.Home(), key)
+		return repocontract.RuntimeHomeEntryPath(locator.Home(), class)
 	}}
 	_, _, apply := hostreqkit.InvokingUserIDs()
 	if !apply {
@@ -131,7 +116,7 @@ func runOwnershipMigration(ctx context.Context, locator projectstate.Locator, st
 		}
 		for {
 			request := config.RepairRequest{
-				Scope:       config.RepairScope{RootClass: class, Legacy: true},
+				Scope:       config.RepairScope{RootClass: class},
 				ExpectedUID: uid,
 				ExpectedGID: gid,
 				Apply:       apply,

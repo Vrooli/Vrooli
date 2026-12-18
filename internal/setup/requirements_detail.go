@@ -9,14 +9,13 @@ import (
 
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	valuespkg "github.com/vrooli/vrooli/internal/values"
 )
 
 // renderRequirementVerboseSection prints the pre-existing per-item block
 // (one block per tool/safeguard with reasons, notes, declarer). Used by
 // --verbose and by `vrooli setup explain`.
-func renderRequirementVerboseSection(w io.Writer, heading string, items []vrooliruntime.ItemStatus, executed bool) {
+func renderRequirementVerboseSection(w io.Writer, heading string, items []hostreqkit.ItemStatus, executed bool) {
 	if len(items) == 0 {
 		return
 	}
@@ -28,7 +27,7 @@ func renderRequirementVerboseSection(w io.Writer, heading string, items []vrooli
 }
 
 // renderRequirementVerboseItem prints a single item's full block (no heading).
-func renderRequirementVerboseItem(w io.Writer, item vrooliruntime.ItemStatus, executed bool) {
+func renderRequirementVerboseItem(w io.Writer, item hostreqkit.ItemStatus, executed bool) {
 	_, _ = fmt.Fprintf(
 		w,
 		"  - %s [%s] %s | declared by %s\n",
@@ -53,7 +52,7 @@ func renderRequirementVerboseItem(w io.Writer, item vrooliruntime.ItemStatus, ex
 	}
 }
 
-func operatorChoiceNote(item vrooliruntime.ItemStatus) string {
+func operatorChoiceNote(item hostreqkit.ItemStatus) string {
 	switch item.BlockingReason {
 	case hostreqkit.BlockingOperatorChoiceMissing:
 		return "no operator choice recorded"
@@ -76,7 +75,7 @@ func operatorChoiceLabel(choice hostreqspec.OperatorChoice) string {
 	}
 }
 
-func appendRequirementItems(dst []vrooliruntime.ItemStatus, items []vrooliruntime.ItemStatus) []vrooliruntime.ItemStatus {
+func appendRequirementItems(dst []hostreqkit.ItemStatus, items []hostreqkit.ItemStatus) []hostreqkit.ItemStatus {
 	dst = append(dst, items...)
 	for _, item := range items {
 		if item.Name != "remote_desktop_access" || item.SelectedProvider != "gnome-user-shared" || item.CredentialStoreState == "ready" {
@@ -92,7 +91,7 @@ func appendRequirementItems(dst []vrooliruntime.ItemStatus, items []vrooliruntim
 	return dst
 }
 
-func summarizeHost(host vrooliruntime.Host) string {
+func summarizeHost(host hostreqkit.Host) string {
 	parts := []string{host.OS}
 	if strings.TrimSpace(host.PackageManager) != "" {
 		parts = append(parts, "pkg="+host.PackageManager)
@@ -100,7 +99,7 @@ func summarizeHost(host vrooliruntime.Host) string {
 	return strings.Join(parts, " ")
 }
 
-func summarizeExecutionStates(items []vrooliruntime.ItemStatus, executed bool) string {
+func summarizeExecutionStates(items []hostreqkit.ItemStatus, executed bool) string {
 	counts := map[string]int{}
 	for _, item := range items {
 		counts[describeExecutionState(item, executed)]++
@@ -119,29 +118,29 @@ func summarizeExecutionStates(items []vrooliruntime.ItemStatus, executed bool) s
 	return strings.Join(parts, ", ")
 }
 
-func describeExecutionState(item vrooliruntime.ItemStatus, executed bool) string {
+func describeExecutionState(item hostreqkit.ItemStatus, executed bool) string {
 	switch item.ExecutionState {
-	case vrooliruntime.ExecutionAlreadyPresent:
+	case hostreqkit.ExecutionAlreadyPresent:
 		return "already_present"
-	case vrooliruntime.ExecutionWouldInstall:
+	case hostreqkit.ExecutionWouldInstall:
 		return "would_install"
-	case vrooliruntime.ExecutionWouldApply:
+	case hostreqkit.ExecutionWouldApply:
 		return "would_apply"
-	case vrooliruntime.ExecutionInstalled:
+	case hostreqkit.ExecutionInstalled:
 		return "installed"
-	case vrooliruntime.ExecutionApplied:
+	case hostreqkit.ExecutionApplied:
 		return "applied"
-	case vrooliruntime.ExecutionRebootRequired:
+	case hostreqkit.ExecutionRebootRequired:
 		return "reboot_required"
-	case vrooliruntime.ExecutionManualActionRequired:
+	case hostreqkit.ExecutionManualActionRequired:
 		return "manual_action_required"
-	case vrooliruntime.ExecutionUnsupported:
+	case hostreqkit.ExecutionUnsupported:
 		return "unsupported"
-	case vrooliruntime.ExecutionNotApplicable:
+	case hostreqkit.ExecutionNotApplicable:
 		return "not_applicable"
-	case vrooliruntime.ExecutionFailed:
+	case hostreqkit.ExecutionFailed:
 		return "failed"
-	case vrooliruntime.ExecutionPending:
+	case hostreqkit.ExecutionPending:
 		if executed {
 			return "pending"
 		}
@@ -157,7 +156,7 @@ func describeExecutionState(item vrooliruntime.ItemStatus, executed bool) string
 	}
 }
 
-func describeProvenance(item vrooliruntime.ItemStatus) string {
+func describeProvenance(item hostreqkit.ItemStatus) string {
 	if len(item.Provenance) == 0 {
 		return "unknown"
 	}

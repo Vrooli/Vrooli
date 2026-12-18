@@ -183,7 +183,7 @@ See [docs/README.md](docs/README.md) for full tier documentation.
 **Progress Tracking**: All progress logs go in `docs/PROGRESS.md` (not PRD.md). PRD checkboxes auto-flip via requirement sync.
 - Artifacts live under `coverage/ui-smoke/` (screenshot, console.json, network.json, dom.html, raw.json) and the latest summary is stored at `coverage/ui-smoke/latest.json`.
 - Structure tests invoke the harness automatically. Disable it temporarily by toggling `structure.ui_smoke.enabled` in `.vrooli/testing.json` or extend the default timeouts via `timeout_ms` / `handshake_timeout_ms`.
-- Browser-automation-studio must be running (`browser-automation-studio status --json`). If it is offline the harness fails early so issues surface before release.
+- Device Control must be running (`vrooli scenario status device-control`). If it is offline the harness fails early so issues surface before release.
 
 ## Required Environment Variables
 The lifecycle exports everything automatically when you run `vrooli scenario run`. If you start pieces manually, set these yourself (there are no fallbacks):
@@ -228,5 +228,8 @@ cd ui && VITE_API_BASE_URL="http://localhost:${API_PORT}/api/v1" pnpm run dev --
 ## pnpm Everywhere
 The template assumes pnpm. If you run another package manager, convert lockfiles yourself before committing. Scripts use `pnpm` directly (no `npm` fallbacks) to reduce drift.
 
-## Need Inspiration?
-Open `scenarios/browser-automation-studio/` to see this template taken to completion.
+## Browser assets for desktop bundles
+
+[Device Control](../device-control/bundle/README.md#transfer-interactive-desktop-browser-assets)
+owns the offline browser and driver inventory. Deployment Manager wires the
+API to the verified payload without a separately supervised driver.

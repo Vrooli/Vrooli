@@ -16,8 +16,8 @@ import (
 // BlockingOptionalSkipped, reboot/manual states get their reasons. Without
 // this, status would show every pending item in the generic operator-input
 // bucket regardless of whether it's optional or actionable.
-func AnnotateInspectOnly(report Report, includeOptional bool) Report {
-	annotate := func(items []ItemStatus) []ItemStatus {
+func AnnotateInspectOnly(report hostreqkit.Report, includeOptional bool) hostreqkit.Report {
+	annotate := func(items []hostreqkit.ItemStatus) []hostreqkit.ItemStatus {
 		for index, item := range items {
 			if item.BlockingReason != hostreqkit.BlockingNone {
 				continue
@@ -38,7 +38,7 @@ func AnnotateInspectOnly(report Report, includeOptional bool) Report {
 // isPendingState reports whether a state is "operator could still take an
 // action that changes this." NotApplicable / Unsupported / AlreadyPresent /
 // Failed don't qualify — those are settled outcomes.
-func isPendingState(state ExecutionState) bool {
+func isPendingState(state hostreqkit.ExecutionState) bool {
 	switch state {
 	case hostreqkit.ExecutionPending,
 		hostreqkit.ExecutionWouldInstall,
@@ -54,7 +54,7 @@ func isPendingState(state ExecutionState) bool {
 // fall back to scanning Notes for the typed-sentinel strings emitted by
 // hostreqkit.WithSudo. (Handlers can also set BlockingReason directly; that
 // value is preserved.)
-func annotateBlockingReason(status ItemStatus) ItemStatus {
+func annotateBlockingReason(status hostreqkit.ItemStatus) hostreqkit.ItemStatus {
 	if status.BlockingReason != hostreqkit.BlockingNone {
 		return status
 	}
@@ -99,12 +99,12 @@ func notesContainElevationRequired(notes []string) bool {
 	return false
 }
 
-func inspectResolution(host Host, environment string, resolution hostreq.Resolution) (Report, error) {
-	report := Report{
+func inspectResolution(host hostreqkit.Host, environment string, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+	report := hostreqkit.Report{
 		Environment: environment,
 		Host:        host,
-		Tools:       make([]ToolStatus, 0, len(resolution.Tools)),
-		Safeguards:  make([]SafeguardStatus, 0, len(resolution.Safeguards)),
+		Tools:       make([]hostreqkit.ToolStatus, 0, len(resolution.Tools)),
+		Safeguards:  make([]hostreqkit.SafeguardStatus, 0, len(resolution.Safeguards)),
 	}
 	for _, requirement := range resolution.Tools {
 		report.Tools = append(report.Tools, inspectRequirement(host, requirement))
@@ -115,7 +115,7 @@ func inspectResolution(host Host, environment string, resolution hostreq.Resolut
 	return summarizeReport(report), nil
 }
 
-func inspectRequirement(host Host, requirement hostreqspec.ResolvedRequirement) ItemStatus {
+func inspectRequirement(host hostreqkit.Host, requirement hostreqspec.ResolvedRequirement) hostreqkit.ItemStatus {
 	if len(requirement.Platforms) > 0 && !hostreqspec.ContainsPlatform(requirement.Platforms, host.OS) {
 		return hostreqkit.NotApplicableRequirementStatus(requirement, fmt.Sprintf("declared for %s; current host is %s", strings.Join(requirement.Platforms, ", "), host.OS))
 	}
@@ -141,7 +141,7 @@ func inspectRequirement(host Host, requirement hostreqspec.ResolvedRequirement) 
 // safeguard fail `vrooli setup` on that platform. On 2026-09-15 two handlers
 // did exactly that and blocked every Mac from updating, and thirteen more
 // reported unsupported where their manifests said not_applicable.
-func honorDeclaredNotApplicable(host Host, requirement hostreqspec.ResolvedRequirement, status ItemStatus) ItemStatus {
+func honorDeclaredNotApplicable(host hostreqkit.Host, requirement hostreqspec.ResolvedRequirement, status hostreqkit.ItemStatus) hostreqkit.ItemStatus {
 	if requirement.Kind != hostreqspec.KindSafeguard || status.ExecutionState != hostreqkit.ExecutionUnsupported {
 		return status
 	}
@@ -180,7 +180,7 @@ func declaredSafeguardPlatformStatus(name, platform string) string {
 	return declaredPlatformStatus[name][platform]
 }
 
-func applyRequirement(host Host, status ItemStatus, opts EnsureOptions) (ItemStatus, error) {
+func applyRequirement(host hostreqkit.Host, status hostreqkit.ItemStatus, opts hostreqkit.EnsureOptions) (hostreqkit.ItemStatus, error) {
 	// A malformed or incomplete assembled configuration is an admission
 	// failure, not a handler input. Keep this guard at the common owner apply
 	// boundary so focused CLI calls and full setup cannot run an effect after
@@ -194,13 +194,13 @@ func applyRequirement(host Host, status ItemStatus, opts EnsureOptions) (ItemSta
 	}
 	if h == nil {
 		status.Notes = append(status.Notes, "no native runtime handler registered")
-		status.SupportClass = SupportUnsupported
+		status.SupportClass = hostreqkit.SupportUnsupported
 		return status, nil
 	}
 	return h.Apply(host, status, opts)
 }
 
-func summarizeReport(report Report) Report {
+func summarizeReport(report hostreqkit.Report) hostreqkit.Report {
 	report.MissingRequired = report.MissingRequired[:0]
 	report.MissingOptional = report.MissingOptional[:0]
 	for _, tool := range report.Tools {
@@ -212,7 +212,7 @@ func summarizeReport(report Report) Report {
 	return report
 }
 
-func appendMissingRequirement(report *Report, status ItemStatus) {
+func appendMissingRequirement(report *hostreqkit.Report, status hostreqkit.ItemStatus) {
 	if requirementSatisfied(status) {
 		return
 	}
@@ -223,7 +223,7 @@ func appendMissingRequirement(report *Report, status ItemStatus) {
 	report.MissingOptional = append(report.MissingOptional, status.Name)
 }
 
-func requirementSatisfied(status ItemStatus) bool {
+func requirementSatisfied(status hostreqkit.ItemStatus) bool {
 	// ExecutionAlreadyPresent is the canonical "the requirement is met by some
 	// other path" signal (e.g. mcelog superseded by rasdaemon). Honor it for
 	// both tools and safeguards regardless of Installed/Applied bookkeeping —
@@ -245,7 +245,7 @@ func requirementSatisfied(status ItemStatus) bool {
 	}
 }
 
-func missingRequiredError(report Report, opts EnsureOptions) error {
+func missingRequiredError(report hostreqkit.Report, opts hostreqkit.EnsureOptions) error {
 	if opts.DryRun {
 		return nil
 	}
@@ -259,8 +259,8 @@ func missingRequiredError(report Report, opts EnsureOptions) error {
 	return fmt.Errorf("%s", message)
 }
 
-func missingRequiredDetails(report Report) []string {
-	statuses := make(map[string]ItemStatus, len(report.Tools)+len(report.Safeguards))
+func missingRequiredDetails(report hostreqkit.Report) []string {
+	statuses := make(map[string]hostreqkit.ItemStatus, len(report.Tools)+len(report.Safeguards))
 	for _, item := range report.Tools {
 		statuses[item.Name] = item
 	}
@@ -298,7 +298,7 @@ func compactRequirementNote(note string) string {
 	return compact
 }
 
-func missingRequiredToolInstallCommands(report Report) []string {
+func missingRequiredToolInstallCommands(report hostreqkit.Report) []string {
 	commands := make([]string, 0, len(report.Tools))
 	for _, tool := range report.Tools {
 		if !tool.Required || requirementSatisfied(tool) {

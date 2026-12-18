@@ -85,7 +85,7 @@ func WriteOwnedFileAtomic(path string, data []byte, perm os.FileMode) error {
 // must hold the same cross-process lock as every other writer of this path.
 // It is suitable for a file domain that already owns its serialization.
 func WriteOwnedFileAtomicLocked(path string, data []byte, perm os.FileMode) error {
-	return publishOwnedFile(path, perm, func(dst io.Writer) error {
+	return WriteOwnedFileAtomicStreamLocked(path, perm, func(dst io.Writer) error {
 		_, err := io.Copy(dst, bytes.NewReader(data))
 		return err
 	})
@@ -103,10 +103,20 @@ func writeOwnedFileAtomicStream(path string, perm os.FileMode, write func(io.Wri
 		return err
 	}
 	defer release()
-	return publishOwnedFile(path, perm, write)
+	return WriteOwnedFileAtomicStreamLocked(path, perm, write)
 }
 
-func publishOwnedFile(path string, perm os.FileMode, write func(io.Writer) error) error {
+// WriteOwnedFileAtomicStreamLocked streams into an existing directory when
+// the caller exclusively owns this path, e.g. inside a private staging tree.
+// It syncs the new inode before rename. The caller must persist the directory
+// entry before publishing the tree. The callback must not retain or close w.
+func WriteOwnedFileAtomicStreamLocked(path string, perm os.FileMode, write func(io.Writer) error) error {
+	if write == nil {
+		return fmt.Errorf("config: stream writer is required")
+	}
+	if path == "" {
+		return fmt.Errorf("config: empty file path")
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".vrooli-owned-*")
 	if err != nil {
 		return err

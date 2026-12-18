@@ -5,21 +5,17 @@ package platform
 import (
 	"context"
 	"fmt"
-	"os"
 	"os/exec"
 	"strconv"
 	"strings"
 	"time"
-
-	"golang.org/x/sys/windows/svc"
-	"golang.org/x/sys/windows/svc/mgr"
 )
 
 func installNativeService(options NativeServiceOptions) (NativeServiceResult, error) {
 	if options.Name == "" || options.Path == "" {
 		return NativeServiceResult{}, fmt.Errorf("platform: task name and path are required")
 	}
-	if err := os.WriteFile(options.Path, []byte(options.Content), 0o600); err != nil {
+	if err := WriteFileAtomic(options.Path, []byte(options.Content), 0o600); err != nil {
 		return NativeServiceResult{}, err
 	}
 	if err := registerWindowsTask(options.Name, options.Content); err != nil {
@@ -67,11 +63,6 @@ func windowsOperatorTaskLifecycle(verb string) error {
 }
 
 func nativeServiceStatus(options NativeServiceOptions) (NativeServiceResult, error) {
-	if options.Kind == KindDaemon && options.Name != runtimeSupervisorService {
-		if result, found := scmServiceStatus(options); found {
-			return result, nil
-		}
-	}
 	result := NativeServiceResult{Name: options.Name, Path: options.Path, Scope: "machine", State: ServiceStateUnknown, Evidence: ServiceEvidence{Source: "TaskScheduler.COM"}}
 	var snapshot WindowsTaskSnapshot
 	var err error
@@ -114,41 +105,6 @@ func nativeServiceStatus(options NativeServiceOptions) (NativeServiceResult, err
 	}
 	result.Running = result.State == ServiceStateRunning
 	return result, nil
-}
-
-// scmServiceStatus reports a registered Windows service, or found=false when
-// no service of that name exists so the caller can fall back to a task.
-func scmServiceStatus(options NativeServiceOptions) (NativeServiceResult, bool) {
-	machine, err := mgr.Connect()
-	if err != nil {
-		return NativeServiceResult{}, false
-	}
-	defer machine.Disconnect()
-	service, err := machine.OpenService(options.Name)
-	if err != nil {
-		return NativeServiceResult{}, false
-	}
-	defer service.Close()
-	result := NativeServiceResult{Name: options.Name, Scope: "machine", State: ServiceStateUnknown, Evidence: ServiceEvidence{Source: "scm"}}
-	status, err := service.Query()
-	if err != nil {
-		result.Evidence.Detail = err.Error()
-		return result, true
-	}
-	result.Evidence.RawState = strconv.Itoa(int(status.State))
-	switch status.State {
-	case svc.Running:
-		result.State = ServiceStateRunning
-	case svc.Stopped:
-		result.State = ServiceStateStopped
-	default:
-		result.State = ServiceStateUnknown
-	}
-	result.Running = result.State == ServiceStateRunning
-	if config, err := service.Config(); err == nil {
-		result.Enabled = config.StartType == mgr.StartAutomatic
-	}
-	return result, true
 }
 
 func nativeServiceLogs(NativeServiceOptions, int) ([]byte, error) {

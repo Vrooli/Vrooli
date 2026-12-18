@@ -21,6 +21,21 @@ message Probe {
   string permission = 4;
   bool read_only = 5;
 }
+// A workload describes an advisory sizing comparison on a catalog offer.
+// No field grants capacity, authorizes a provider mutation or quotes spend.
+message Workload {
+  string scenario = 1;
+  string offer_id = 2;
+  uint32 browser_slots = 3;
+  uint32 execution_seconds = 4;
+  uint32 drain_seconds = 5;
+  uint32 lease_seconds = 6;
+  uint32 cpu_millis = 7;
+  uint32 memory_mib = 8;
+  string compute_manager_review_path = 9;
+  string preflight_path = 10;
+  string image = 11;
+}
 message Offer {
   string id = 1;
   string label = 2;
@@ -31,6 +46,7 @@ message Offer {
   uint32 vcpu_count = 6;
   // Provider's nominal GB label, not a measured count of usable bytes.
   uint32 memory_gb = 7;
+  repeated Workload workloads = 8;
 }
 message Provider {
   string id = 1;

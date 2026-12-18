@@ -64,7 +64,7 @@ func setupCredentialOwnerScope(root, home, resourcesSelector, scenariosSelector 
 	owners := map[string]struct{}{"project": {}}
 	resourceSelector := strings.ToLower(strings.TrimSpace(resourcesSelector))
 	switch resourceSelector {
-	case "none":
+	case setupNone:
 	case "", "enabled":
 		names, err := resources.NewController(root, home).EnabledResourceNames()
 		if err != nil {
@@ -82,7 +82,7 @@ func setupCredentialOwnerScope(root, home, resourcesSelector, scenariosSelector 
 	}
 	scenarioSelector := strings.ToLower(strings.TrimSpace(scenariosSelector))
 	switch scenarioSelector {
-	case "", "none":
+	case "", setupNone:
 	case "all":
 		report, err := scenario.DiscoverReport(root, scenario.SandboxEnv{})
 		if err != nil {

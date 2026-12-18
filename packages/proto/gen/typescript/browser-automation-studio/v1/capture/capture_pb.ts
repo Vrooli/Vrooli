@@ -147,15 +147,11 @@ export type CaptureRequest = Message<"browser_automation_studio.v1.capture.Captu
   label: string;
 
   /**
-   * Optional raw `bas/flows`-shape JSON (a WorkflowDefinitionV2 protojson
-   * body) describing a specific interaction to drive *after* the navigate,
-   * inside the same perf-trace window. Empty = the default navigate+settle
-   * capture. The server compiles this with its standard flow-JSON converter
-   * and splices the interaction's nodes/edges after the navigate node, so a
-   * CAPTURE_TYPE_PERFORMANCE trace spans the interaction (scroll, drag,
-   * click/type sequences). Selector tokens (`@selector/`) resolve server-side
-   * against the executor's manifest root, which is NOT the target scenario on
-   * this path — perf flows must use literal `[data-testid=…]` selectors.
+   * Optional read-only WorkflowDefinitionV2 JSON for a performance trace.
+   * Capture checks admission before composing the interaction after navigation.
+   * A scenario=<slug> URL binds @selector/ references and @scenario/self to
+   * that scenario's project. Literal URLs support waits and scrolling only.
+   * Use supervised workflows for scripts, input, mutations or isolation.
    *
    * @generated from field: string interaction_flow_json = 8;
    */

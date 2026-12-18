@@ -61,7 +61,7 @@ func TestValidateSupportMatchesCapabilityFlags(t *testing.T) {
 }
 
 func TestUnsupportedHostErrorsIncludePlatformNotes(t *testing.T) {
-	host := Host{
+	host := hostreqkit.Host{
 		OS:              "darwin",
 		SupportsSetup:   false,
 		SupportsDevelop: false,
@@ -101,7 +101,7 @@ func TestEnsureRequirementsSupportsDeclaredToolAndSafeguard(t *testing.T) {
 	}
 
 	var operations []string
-	report, err := EnsureRequirements(EnsureOptions{
+	report, err := EnsureRequirements(hostreqkit.EnsureOptions{
 		Environment: "development",
 		DryRun:      true,
 		AutoInstall: true,
@@ -124,10 +124,10 @@ func TestEnsureRequirementsSupportsDeclaredToolAndSafeguard(t *testing.T) {
 	}
 
 	tmux := findStatus(t, report.Tools, "tmux")
-	if tmux.SupportClass != SupportSupported {
+	if tmux.SupportClass != hostreqkit.SupportSupported {
 		t.Fatalf("tmux support class = %q", tmux.SupportClass)
 	}
-	if tmux.ExecutionState != ExecutionWouldInstall {
+	if tmux.ExecutionState != hostreqkit.ExecutionWouldInstall {
 		t.Fatalf("tmux execution state = %q", tmux.ExecutionState)
 	}
 	if !containsNote(tmux.Notes, "dry-run: would run") {
@@ -135,10 +135,10 @@ func TestEnsureRequirementsSupportsDeclaredToolAndSafeguard(t *testing.T) {
 	}
 
 	bats := findStatus(t, report.Tools, "bats")
-	if bats.SupportClass != SupportManualOnly {
+	if bats.SupportClass != hostreqkit.SupportManualOnly {
 		t.Fatalf("bats support class = %q", bats.SupportClass)
 	}
-	if bats.ExecutionState != ExecutionManualActionRequired {
+	if bats.ExecutionState != hostreqkit.ExecutionManualActionRequired {
 		t.Fatalf("bats execution state = %q", bats.ExecutionState)
 	}
 
@@ -146,13 +146,13 @@ func TestEnsureRequirementsSupportsDeclaredToolAndSafeguard(t *testing.T) {
 	if safeguard.Kind != hostreqspec.KindSafeguard {
 		t.Fatalf("safeguard kind = %q", safeguard.Kind)
 	}
-	if safeguard.ExecutionState != ExecutionWouldApply {
+	if safeguard.ExecutionState != hostreqkit.ExecutionWouldApply {
 		t.Fatalf("safeguard execution state = %q", safeguard.ExecutionState)
 	}
 }
 
 func TestOptionalSafeguardWithNonDefaultConfigIsApplyableWhenOptedIn(t *testing.T) {
-	status := ItemStatus{
+	status := hostreqkit.ItemStatus{
 		Required:         false,
 		OperatorChoice:   hostreqspec.OperatorChoiceOptedIn,
 		ExecutionState:   hostreqkit.ExecutionPending,
@@ -165,7 +165,7 @@ func TestOptionalSafeguardWithNonDefaultConfigIsApplyableWhenOptedIn(t *testing.
 }
 
 func TestOptionalSafeguardWithDefaultConfigStaysSkippedWithoutIncludeOptional(t *testing.T) {
-	status := ItemStatus{
+	status := hostreqkit.ItemStatus{
 		Required:       false,
 		OperatorChoice: hostreqspec.OperatorChoiceOptedIn,
 		ExecutionState: hostreqkit.ExecutionPending,
@@ -180,7 +180,7 @@ func TestOptionalSafeguardWithDefaultConfigStaysSkippedWithoutIncludeOptional(t 
 }
 
 func TestOptionalSafeguardNotRecordedStaysSkipped(t *testing.T) {
-	status := ItemStatus{Required: false, ExecutionState: hostreqkit.ExecutionPending}
+	status := hostreqkit.ItemStatus{Required: false, ExecutionState: hostreqkit.ExecutionPending}
 	updated, skip := skipOptional(status, false)
 	if !skip || updated.BlockingReason != hostreqkit.BlockingOptionalSkipped {
 		t.Fatalf("updated=%#v skip=%v; not-recorded optional should remain skipped", updated, skip)
@@ -200,11 +200,11 @@ func TestEnsureRequirementsReportsFailedInstallWithoutPretendingSuccess(t *testi
 		}
 		return "", os.ErrNotExist
 	}
-	hostreqkit.RunCommandFn = func(name string, args []string, opts EnsureOptions) error {
+	hostreqkit.RunCommandFn = func(name string, args []string, opts hostreqkit.EnsureOptions) error {
 		return errors.New("install exploded")
 	}
 
-	report, err := EnsureRequirements(EnsureOptions{
+	report, err := EnsureRequirements(hostreqkit.EnsureOptions{
 		Environment: "development",
 		AutoInstall: true,
 		SudoMode:    "ask",
@@ -221,7 +221,7 @@ func TestEnsureRequirementsReportsFailedInstallWithoutPretendingSuccess(t *testi
 	if tmux.Installed {
 		t.Fatalf("tmux should remain uninstalled: %+v", tmux)
 	}
-	if tmux.ExecutionState != ExecutionFailed {
+	if tmux.ExecutionState != hostreqkit.ExecutionFailed {
 		t.Fatalf("tmux execution state = %q", tmux.ExecutionState)
 	}
 	if !containsNote(tmux.Notes, "install exploded") {
@@ -230,17 +230,17 @@ func TestEnsureRequirementsReportsFailedInstallWithoutPretendingSuccess(t *testi
 }
 
 func TestMissingRequiredErrorIncludesToolInstallRemediation(t *testing.T) {
-	err := missingRequiredError(Report{
+	err := missingRequiredError(hostreqkit.Report{
 		Environment:     "development",
 		MissingRequired: []string{"secret-tool"},
-		Tools: []ToolStatus{{
+		Tools: []hostreqkit.ToolStatus{{
 			Name:           "secret-tool",
 			Kind:           hostreqspec.KindTool,
 			Required:       true,
 			ExecutionState: hostreqkit.ExecutionFailed,
 			Notes:          []string{"managed launcher exists but its payload is missing"},
 		}},
-	}, EnsureOptions{})
+	}, hostreqkit.EnsureOptions{})
 	if err == nil {
 		t.Fatal("expected missing host requirement error")
 	}
@@ -253,10 +253,10 @@ func TestMissingRequiredErrorIncludesToolInstallRemediation(t *testing.T) {
 }
 
 func TestMissingRequiredErrorOmitsInstallRemediationForProbeFailures(t *testing.T) {
-	err := missingRequiredError(Report{
+	err := missingRequiredError(hostreqkit.Report{
 		Environment:     "development",
 		MissingRequired: []string{"go"},
-		Tools: []ToolStatus{{
+		Tools: []hostreqkit.ToolStatus{{
 			Name:           "go",
 			Kind:           hostreqspec.KindTool,
 			Command:        "go",
@@ -265,7 +265,7 @@ func TestMissingRequiredErrorOmitsInstallRemediationForProbeFailures(t *testing.
 			BlockingReason: hostreqkit.BlockingProbeFailed,
 			Notes:          []string{"version probe failed, so the required 1.25.12 pin could not be verified: exit status 1: go: cannot determine current directory: stat .: permission denied"},
 		}},
-	}, EnsureOptions{})
+	}, hostreqkit.EnsureOptions{})
 	if err == nil {
 		t.Fatal("expected missing host requirement error")
 	}
@@ -287,10 +287,10 @@ func TestInspectRequirementsMarksUnknownHandlerUnsupported(t *testing.T) {
 		t.Fatalf("InspectRequirements: %v", err)
 	}
 	status := findStatus(t, report.Tools, "missing-tool")
-	if status.SupportClass != SupportUnsupported {
+	if status.SupportClass != hostreqkit.SupportUnsupported {
 		t.Fatalf("support class = %q", status.SupportClass)
 	}
-	if status.ExecutionState != ExecutionUnsupported {
+	if status.ExecutionState != hostreqkit.ExecutionUnsupported {
 		t.Fatalf("execution state = %q", status.ExecutionState)
 	}
 }
@@ -324,24 +324,24 @@ func TestInspectRequirementsIncludesNewCoreHandlers(t *testing.T) {
 	}
 
 	git := findStatus(t, report.Tools, "git")
-	if !git.Installed || git.SupportClass != SupportSupported {
+	if !git.Installed || git.SupportClass != hostreqkit.SupportSupported {
 		t.Fatalf("git status = %+v", git)
 	}
-	if git.ExecutionState != ExecutionAlreadyPresent {
+	if git.ExecutionState != hostreqkit.ExecutionAlreadyPresent {
 		t.Fatalf("git execution state = %q", git.ExecutionState)
 	}
 	jq := findStatus(t, report.Tools, "jq")
-	if jq.SupportClass != SupportSupported || jq.PackageName != "jq" {
+	if jq.SupportClass != hostreqkit.SupportSupported || jq.PackageName != "jq" {
 		t.Fatalf("jq status = %+v", jq)
 	}
-	if jq.ExecutionState != ExecutionPending {
+	if jq.ExecutionState != hostreqkit.ExecutionPending {
 		t.Fatalf("jq execution state = %q", jq.ExecutionState)
 	}
 	if !contains(report.MissingRequired, "jq") {
 		t.Fatalf("missing required = %v", report.MissingRequired)
 	}
 	ffmpeg := findStatus(t, report.Tools, "ffmpeg")
-	if ffmpeg.SupportClass != SupportSupported || ffmpeg.PackageName != "ffmpeg" {
+	if ffmpeg.SupportClass != hostreqkit.SupportSupported || ffmpeg.PackageName != "ffmpeg" {
 		t.Fatalf("ffmpeg status = %+v", ffmpeg)
 	}
 }
@@ -367,13 +367,13 @@ func TestInspectRequirementsIncludesStripeHandler(t *testing.T) {
 	}
 
 	stripe := findStatus(t, report.Tools, "stripe")
-	if stripe.SupportClass != SupportSupported {
+	if stripe.SupportClass != hostreqkit.SupportSupported {
 		t.Fatalf("stripe support class = %q", stripe.SupportClass)
 	}
 	if stripe.PackageName != "stripe" {
 		t.Fatalf("stripe package name = %q", stripe.PackageName)
 	}
-	if stripe.ExecutionState != ExecutionPending {
+	if stripe.ExecutionState != hostreqkit.ExecutionPending {
 		t.Fatalf("stripe execution state = %q", stripe.ExecutionState)
 	}
 }
@@ -402,7 +402,7 @@ func TestRemoteSessionProtectionClassifiesUnsupportedAndNotApplicable(t *testing
 		}
 	}
 
-	applied := inspectRequirement(Host{
+	applied := inspectRequirement(hostreqkit.Host{
 		OS:              "linux",
 		SupportsSysctl:  true,
 		SupportsSystemd: true,
@@ -413,24 +413,24 @@ func TestRemoteSessionProtectionClassifiesUnsupportedAndNotApplicable(t *testing
 	if !applied.Applied {
 		t.Fatalf("expected applied safeguard, got %+v", applied)
 	}
-	if applied.ExecutionState != ExecutionAlreadyPresent {
+	if applied.ExecutionState != hostreqkit.ExecutionAlreadyPresent {
 		t.Fatalf("applied execution state = %q", applied.ExecutionState)
 	}
 
-	unsupported := inspectRequirement(Host{
+	unsupported := inspectRequirement(hostreqkit.Host{
 		OS: "darwin",
 	}, hostreqspec.ResolvedRequirement{
 		Name: "remote_session_protection",
 		Kind: hostreqspec.KindSafeguard,
 	})
-	if unsupported.SupportClass != SupportUnsupported {
+	if unsupported.SupportClass != hostreqkit.SupportUnsupported {
 		t.Fatalf("unsupported class = %q", unsupported.SupportClass)
 	}
-	if unsupported.ExecutionState != ExecutionUnsupported {
+	if unsupported.ExecutionState != hostreqkit.ExecutionUnsupported {
 		t.Fatalf("unsupported execution state = %q", unsupported.ExecutionState)
 	}
 
-	notApplicable := inspectRequirement(Host{
+	notApplicable := inspectRequirement(hostreqkit.Host{
 		OS:              "linux",
 		SupportsSysctl:  false,
 		SupportsSystemd: false,
@@ -438,21 +438,21 @@ func TestRemoteSessionProtectionClassifiesUnsupportedAndNotApplicable(t *testing
 		Name: "remote_session_protection",
 		Kind: hostreqspec.KindSafeguard,
 	})
-	if notApplicable.SupportClass != SupportNotApplicable {
+	if notApplicable.SupportClass != hostreqkit.SupportNotApplicable {
 		t.Fatalf("notApplicable class = %q", notApplicable.SupportClass)
 	}
-	if notApplicable.ExecutionState != ExecutionNotApplicable {
+	if notApplicable.ExecutionState != hostreqkit.ExecutionNotApplicable {
 		t.Fatalf("notApplicable execution state = %q", notApplicable.ExecutionState)
 	}
 }
 
 func TestInspectRequirementReportsPlatformMismatchAsNotApplicable(t *testing.T) {
-	status := inspectRequirement(Host{OS: "macos"}, hostreqspec.ResolvedRequirement{
+	status := inspectRequirement(hostreqkit.Host{OS: "macos"}, hostreqspec.ResolvedRequirement{
 		Name:      "linux_only",
 		Kind:      hostreqspec.KindSafeguard,
 		Platforms: []string{"linux"},
 	})
-	if status.SupportClass != SupportNotApplicable || status.ExecutionState != ExecutionNotApplicable {
+	if status.SupportClass != hostreqkit.SupportNotApplicable || status.ExecutionState != hostreqkit.ExecutionNotApplicable {
 		t.Fatalf("status = %+v, want typed NotApplicable", status)
 	}
 	if len(status.Notes) != 1 || !strings.Contains(status.Notes[0], "current host is macos") {
@@ -483,27 +483,27 @@ func TestRemoteSessionProtectionApplyRunsManagedScript(t *testing.T) {
 		args []string
 	}
 	calls := []commandCall{}
-	hostreqkit.RunCommandFn = func(name string, args []string, opts EnsureOptions) error {
+	hostreqkit.RunCommandFn = func(name string, args []string, opts hostreqkit.EnsureOptions) error {
 		calls = append(calls, commandCall{name: name, args: append([]string(nil), args...)})
 		return nil
 	}
 
-	status, err := applyRequirement(Host{
+	status, err := applyRequirement(hostreqkit.Host{
 		OS:              "linux",
 		SupportsSysctl:  true,
 		SupportsSystemd: true,
-	}, ItemStatus{
+	}, hostreqkit.ItemStatus{
 		Name:         "remote_session_protection",
 		Kind:         hostreqspec.KindSafeguard,
 		Required:     true,
-		SupportClass: SupportSupported,
-	}, EnsureOptions{
+		SupportClass: hostreqkit.SupportSupported,
+	}, hostreqkit.EnsureOptions{
 		SudoMode: "ask",
 	})
 	if err != nil {
 		t.Fatalf("applyRequirement: %v", err)
 	}
-	if !status.Applied || status.ExecutionState != ExecutionApplied {
+	if !status.Applied || status.ExecutionState != hostreqkit.ExecutionApplied {
 		t.Fatalf("status = %+v", status)
 	}
 	if len(calls) != 8 {
@@ -556,7 +556,7 @@ func TestInstallCommandMappings(t *testing.T) {
 		return "", os.ErrNotExist
 	}
 
-	command, args, err := hostreqkit.InstallCommand(Host{OS: "linux", PackageManager: "apt-get"}, "jq", "ask")
+	command, args, err := hostreqkit.InstallCommand(hostreqkit.Host{OS: "linux", PackageManager: "apt-get"}, "jq", "ask")
 	if err != nil {
 		t.Fatalf("linux InstallCommand: %v", err)
 	}
@@ -564,7 +564,7 @@ func TestInstallCommandMappings(t *testing.T) {
 		t.Fatalf("linux install command = %s %v", command, args)
 	}
 
-	command, args, err = hostreqkit.InstallCommand(Host{OS: "darwin", PackageManager: "brew"}, "jq", "ask")
+	command, args, err = hostreqkit.InstallCommand(hostreqkit.Host{OS: "darwin", PackageManager: "brew"}, "jq", "ask")
 	if err != nil {
 		t.Fatalf("darwin InstallCommand: %v", err)
 	}
@@ -592,15 +592,15 @@ func TestGenericToolSudoSkippedRemainsSupportedAndNeedsSudo(t *testing.T) {
 		DefaultPackage: "openjdk-17-jre",
 	})
 	req := hostreqspec.ResolvedRequirement{Name: "java", Kind: hostreqspec.KindTool, Required: true}
-	status := h.Inspect(Host{OS: "linux", PackageManager: "apt-get"}, req)
-	out, err := h.Apply(Host{OS: "linux", PackageManager: "apt-get"}, status, EnsureOptions{SudoMode: "skip"})
+	status := h.Inspect(hostreqkit.Host{OS: "linux", PackageManager: "apt-get"}, req)
+	out, err := h.Apply(hostreqkit.Host{OS: "linux", PackageManager: "apt-get"}, status, hostreqkit.EnsureOptions{SudoMode: "skip"})
 	if err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
-	if out.SupportClass != SupportSupported {
+	if out.SupportClass != hostreqkit.SupportSupported {
 		t.Fatalf("SupportClass = %q, want supported", out.SupportClass)
 	}
-	if out.ExecutionState != ExecutionFailed {
+	if out.ExecutionState != hostreqkit.ExecutionFailed {
 		t.Fatalf("ExecutionState = %q, want failed", out.ExecutionState)
 	}
 	if out.BlockingReason != hostreqkit.BlockingNeedsSudo {
@@ -723,7 +723,7 @@ func containsJoined(values []string, target string) bool {
 	return false
 }
 
-func findStatus(t *testing.T, items []ItemStatus, name string) ItemStatus {
+func findStatus(t *testing.T, items []hostreqkit.ItemStatus, name string) hostreqkit.ItemStatus {
 	t.Helper()
 	for _, item := range items {
 		if item.Name == name {
@@ -731,7 +731,7 @@ func findStatus(t *testing.T, items []ItemStatus, name string) ItemStatus {
 		}
 	}
 	t.Fatalf("status %q not found", name)
-	return ItemStatus{}
+	return hostreqkit.ItemStatus{}
 }
 
 func TestRequirementSatisfiedTreatsAlreadyPresentAsSatisfied(t *testing.T) {
@@ -739,7 +739,7 @@ func TestRequirementSatisfiedTreatsAlreadyPresentAsSatisfied(t *testing.T) {
 	// ExecutionAlreadyPresent (e.g. superseded by rasdaemon) without setting
 	// Installed=true. Before the fix, summarizeReport would still flag it as
 	// missing.
-	status := ItemStatus{
+	status := hostreqkit.ItemStatus{
 		Name:           "mcelog",
 		Kind:           hostreqspec.KindTool,
 		Required:       true,
@@ -752,7 +752,7 @@ func TestRequirementSatisfiedTreatsAlreadyPresentAsSatisfied(t *testing.T) {
 }
 
 func TestMarkOptionalSkippedTagsBlockingReason(t *testing.T) {
-	in := ItemStatus{Name: "x", Required: false, ExecutionState: hostreqkit.ExecutionPending}
+	in := hostreqkit.ItemStatus{Name: "x", Required: false, ExecutionState: hostreqkit.ExecutionPending}
 	out := markOptionalSkipped(in)
 	if out.BlockingReason != hostreqkit.BlockingOptionalSkipped {
 		t.Fatalf("BlockingReason = %q", out.BlockingReason)
@@ -781,7 +781,7 @@ func TestApplyRequirementRefusesInvalidAssembledConfigBeforeHandler(t *testing.T
 	// bypass the admission failure and reach the safeguard handler.
 	status.SupportClass = hostreqkit.SupportSupported
 	status.Config = map[string]any{"target": "6666@192.0.2.1/eth0,6666@192.0.2.2/00:11:22:33:44:55"}
-	updated, err := applyRequirement(Host{OS: "linux"}, status, EnsureOptions{DryRun: true})
+	updated, err := applyRequirement(hostreqkit.Host{OS: "linux"}, status, hostreqkit.EnsureOptions{DryRun: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -793,7 +793,7 @@ func TestApplyRequirementRefusesInvalidAssembledConfigBeforeHandler(t *testing.T
 func TestAnnotateBlockingReasonDetectsSudoSentinel(t *testing.T) {
 	// Handlers fold privileged-command errors into Notes via fmt.Sprintf.
 	// annotateBlockingReason should pick up the typed sentinel substring.
-	status := ItemStatus{
+	status := hostreqkit.ItemStatus{
 		ExecutionState: hostreqkit.ExecutionFailed,
 		Notes:          []string{"install kdump-tools failed: sudo skipped: automatic install skipped because --sudo-mode=skip"},
 	}
@@ -804,7 +804,7 @@ func TestAnnotateBlockingReasonDetectsSudoSentinel(t *testing.T) {
 }
 
 func TestAnnotateBlockingReasonPreservesExplicitValue(t *testing.T) {
-	status := ItemStatus{
+	status := hostreqkit.ItemStatus{
 		ExecutionState: hostreqkit.ExecutionFailed,
 		BlockingReason: hostreqkit.BlockingNeedsEnv,
 		Notes:          []string{"sudo skipped"},
@@ -816,10 +816,10 @@ func TestAnnotateBlockingReasonPreservesExplicitValue(t *testing.T) {
 }
 
 func TestAnnotateBlockingReasonDerivesFromExecutionState(t *testing.T) {
-	if got := annotateBlockingReason(ItemStatus{ExecutionState: hostreqkit.ExecutionRebootRequired}).BlockingReason; got != hostreqkit.BlockingNeedsReboot {
+	if got := annotateBlockingReason(hostreqkit.ItemStatus{ExecutionState: hostreqkit.ExecutionRebootRequired}).BlockingReason; got != hostreqkit.BlockingNeedsReboot {
 		t.Fatalf("reboot_required -> %q", got)
 	}
-	if got := annotateBlockingReason(ItemStatus{ExecutionState: hostreqkit.ExecutionManualActionRequired}).BlockingReason; got != hostreqkit.BlockingManual {
+	if got := annotateBlockingReason(hostreqkit.ItemStatus{ExecutionState: hostreqkit.ExecutionManualActionRequired}).BlockingReason; got != hostreqkit.BlockingManual {
 		t.Fatalf("manual_action_required -> %q", got)
 	}
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/nodebundle"
+	publicbundle "github.com/vrooli/vrooli/packages/node-bundle"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
 
@@ -39,8 +40,9 @@ func run(args []string) int {
 	allowMissingDarwinKeychain := flags.Bool("allow-missing-darwin-keychain", false,
 		"permit building darwin from a non-darwin host, producing a CLI/node bundle with no macOS credential backend; never use for a release")
 	nodeBundle := flags.Bool("node-bundle", false, "build the Vrooli CLI plus Bridge CLI and node agent as one node bundle")
+	printNodeTargets := flags.Bool("print-node-targets", false, "print the supported node-bundle target matrix as a JSON string array and exit")
+	verifyNodeBundle := flags.Bool("verify-node-bundle", false, "verify a release-layout node bundle directory contains every supported target artifact")
 	releaseLayout := flags.Bool("release-layout", false, "use release asset filenames for --node-bundle output (versus installed executable names)")
-	matrixJSON := flags.Bool("matrix-json", false, "print the supported target matrix as JSON")
 	resourceArtifacts := flags.Bool("resource-artifacts", false, "build and stage release-signable resource controller and service artifacts")
 	resourceSelection := flags.String("resource", "", "comma-separated resource names to stage (defaults to every supported resource)")
 	platformSelection := flags.String("platform", "", "comma-separated resource platforms to stage (for example linux-amd64)")
@@ -53,13 +55,25 @@ func run(args []string) int {
 	if err := flags.Parse(args); err != nil {
 		return invalidInvocationExitCode
 	}
-	if *matrixJSON {
-		payload, err := json.Marshal(buildinfo.DistributionTargets())
+	if *printNodeTargets {
+		values := make([]string, 0, len(publicbundle.Targets()))
+		for _, target := range publicbundle.Targets() {
+			values = append(values, target.OS+"/"+target.Arch)
+		}
+		encoded, err := json.Marshal(values)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
-		fmt.Println(string(payload))
+		fmt.Println(string(encoded))
+		return 0
+	}
+	if *verifyNodeBundle {
+		if err := nodebundle.VerifyReleaseLayout(*outDir); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		fmt.Printf("verified complete release node bundle in %s\n", *outDir)
 		return 0
 	}
 	if *verifyReleaseManifest {
@@ -119,6 +133,12 @@ func run(args []string) int {
 				return 1
 			}
 			fmt.Printf("%s/%s: node bundle %s (fingerprint %s)\n", target.OS, target.Arch, result.Vrooli, result.Fingerprint)
+		}
+		if *releaseLayout && *all {
+			if err := nodebundle.VerifyReleaseLayout(*outDir); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
 		}
 		return 0
 	}
@@ -189,7 +209,7 @@ func run(args []string) int {
 		return 0
 	}
 	if strings.TrimSpace(*goos) == "" || strings.TrimSpace(*goarch) == "" || strings.TrimSpace(*output) == "" {
-		fmt.Fprintln(os.Stderr, "--goos, --goarch, and --output are required (or use --all/--targets/--matrix-json)")
+		fmt.Fprintln(os.Stderr, "--goos, --goarch, and --output are required (or use --all/--targets)")
 		return invalidInvocationExitCode
 	}
 	return buildOne(*root, *output, *version, buildinfo.DistributionTarget{OS: *goos, Arch: *goarch}, *allowMissingDarwinKeychain)

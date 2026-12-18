@@ -30,9 +30,10 @@ const (
 )
 
 const (
-	helpersChoco = "choco"
-	helpersSudo  = "sudo"
-	helpersYum   = "yum"
+	helpersChoco  = "choco"
+	helpersSudo   = "sudo"
+	helpersYum    = "yum"
+	helpersZypper = "zypper"
 )
 
 const (

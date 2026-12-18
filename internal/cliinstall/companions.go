@@ -18,17 +18,9 @@ import (
 )
 
 var (
-	companionNames    = []string{"vrooli-api", "vrooli-agent-launcher", "vrooli-policy-runner", "vrooli-gocacheprog"}
-	legacyBundleNames = append([]string{"vrooli", "vrooli-atomic-install"}, companionNames...)
-	bundleNames       = append(append([]string{}, legacyBundleNames...), "vrooli-watchdog")
+	companionNames = []string{"vrooli-api", "vrooli-agent-launcher", "vrooli-policy-runner", "vrooli-gocacheprog"}
+	bundleNames    = append(append([]string{"vrooli", "vrooli-atomic-install"}, companionNames...), "vrooli-watchdog")
 )
-
-func manifestBundleNames(manifest map[string]string) []string {
-	if _, ok := manifest["vrooli-watchdog"]; ok {
-		return bundleNames
-	}
-	return legacyBundleNames
-}
 
 // PrepareBundle creates a private, immutable-by-convention copy of a complete
 // build. A source changing during the copy causes the whole preparation to fail.
@@ -265,7 +257,7 @@ func VerifyPreparedBundle(sourceDir, manifestSHA string) error {
 	if err != nil {
 		return err
 	}
-	for _, name := range manifestBundleNames(expected) {
+	for _, name := range bundleNames {
 		actual, err := installedImageSHA(filepath.Join(sourceDir, name))
 		if err != nil {
 			return fmt.Errorf("inspect prepared %s: %w", name, err)
@@ -286,7 +278,7 @@ func PreparedBundleRootSHA(sourceDir, manifestSHA string) (string, error) {
 	return expected["vrooli"], nil
 }
 
-// PreparedBundleWatchdogSHA returns the manifest-bound watchdog digest, or empty for a legacy bundle.
+// PreparedBundleWatchdogSHA returns the manifest-bound watchdog digest.
 func PreparedBundleWatchdogSHA(sourceDir, manifestSHA string) (string, error) {
 	expected, err := readPreparedManifest(sourceDir, manifestSHA)
 	if err != nil {
@@ -404,15 +396,12 @@ func readPreparedManifest(sourceDir, manifestSHA string) (map[string]string, err
 		}
 		expected[fields[1]] = fields[0]
 	}
-	for _, name := range legacyBundleNames {
+	for _, name := range bundleNames {
 		if !rootCLIBuildIdentity.MatchString(expected[name]) {
 			return nil, fmt.Errorf("missing prepared image %s", name)
 		}
 	}
-	if sha, ok := expected["vrooli-watchdog"]; ok && !rootCLIBuildIdentity.MatchString(sha) {
-		return nil, fmt.Errorf("invalid watchdog digest")
-	}
-	if len(expected) != len(manifestBundleNames(expected)) {
+	if len(expected) != len(bundleNames) {
 		return nil, fmt.Errorf("unexpected bundle manifest entry")
 	}
 	return expected, nil

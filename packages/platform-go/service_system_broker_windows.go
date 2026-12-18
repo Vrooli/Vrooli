@@ -433,9 +433,6 @@ func windowsInstalledTaskPlanFromSnapshot(snapshot WindowsTaskSnapshot) (nativeS
 func registerWindowsSystemBroker(p nativeSystemBrokerPlan) (ServiceInstallResult, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if e := retireWindowsLegacySupervisor(); e != nil {
-		return ServiceInstallResult{}, e
-	}
 	if _, _, old, e := windowsInstalledTaskPlan(); e == nil {
 		if e = stopWindowsOperatorTask(ctx, old, true); e != nil {
 			return ServiceInstallResult{}, e

@@ -18,10 +18,13 @@ func TestValidateSelectionContractRejectsUnknownVersion(t *testing.T) {
 	}
 }
 
-func TestValidateSelectionContractAcceptsLegacyAndCurrentVersions(t *testing.T) {
-	for _, version := range []string{"", SelectionSchemaVersion} {
-		if err := ValidateSelectionContract(&setupv1.Selection{SchemaVersion: version}); err != nil {
-			t.Fatalf("version %q rejected: %v", version, err)
+func TestValidateSelectionContractRequiresCurrentVersion(t *testing.T) {
+	if err := ValidateSelectionContract(&setupv1.Selection{SchemaVersion: SelectionSchemaVersion}); err != nil {
+		t.Fatalf("current version rejected: %v", err)
+	}
+	for _, version := range []string{"", "v99"} {
+		if err := ValidateSelectionContract(&setupv1.Selection{SchemaVersion: version}); err == nil {
+			t.Fatalf("version %q accepted", version)
 		}
 	}
 }

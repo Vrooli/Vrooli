@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -374,36 +375,57 @@ func pruneDeadReplaces(ctx context.Context, modFile, sumFile, moduleDir string, 
 	if err != nil {
 		return err
 	}
-	if err := runGo(ctx, moduleDir, append(append([]string{"mod", "edit"}, drops...), modFile)...); err != nil {
-		return fmt.Errorf("go mod edit -dropreplace: %w", err)
-	}
 	restore := func() error {
 		if err := os.WriteFile(modFile, modSeeded, 0o644); err != nil {
 			return err
 		}
 		return os.WriteFile(sumFile, sumSeeded, 0o644)
 	}
-	if err := tidy(); err != nil {
-		return restore()
+	try := func(edits []string) (bool, error) {
+		if err := runGo(ctx, moduleDir, append(append([]string{"mod", "edit"}, edits...), modFile)...); err != nil {
+			return false, fmt.Errorf("go mod edit -dropreplace: %w", err)
+		}
+		if err := tidy(); err != nil {
+			return false, restore()
+		}
+		pruned, err := parseGoMod(ctx, modFile)
+		if err != nil {
+			return false, err
+		}
+		// Reject a newly resolved published copy or any other change in
+		// requirements. Only the replacement list is ours to prune here.
+		if len(pruned.Require) != len(view.Require) {
+			return false, restore()
+		}
+		for _, req := range view.Require {
+			if !requiresVersion(pruned, req.Path, req.Version) {
+				return false, restore()
+			}
+		}
+		return true, nil
 	}
-	// A dropped replace must have been dead: if tidy now records a requirement
-	// it did not before (for example by resolving a published copy of an
-	// in-repo module path), the replace was live, so keep the seeded state.
-	pruned, err := parseGoMod(ctx, modFile)
+	if ok, err := try(drops); ok || err != nil {
+		return err
+	}
+	// Tidy also loads dependencies' tests. These can need local modules
+	// absent from our own require block. Preserve their reachable graph,
+	// then verify pruning unrelated replacements independently.
+	reachable, err := requiredInRepoModules(ctx, view, topo)
 	if err != nil {
 		return err
 	}
-	for _, req := range pruned.Require {
-		if _, ok := required[req.Path]; !ok {
-			return restore()
+	var unrelated []string
+	for _, edit := range drops {
+		module := strings.TrimPrefix(edit, "-dropreplace=")
+		if _, found := slices.BinarySearch(reachable, module); !found {
+			unrelated = append(unrelated, edit)
 		}
 	}
-	for _, req := range view.Require {
-		if !requiresVersion(pruned, req.Path, req.Version) {
-			return restore()
-		}
+	if len(unrelated) == 0 || len(unrelated) == len(drops) {
+		return nil
 	}
-	return nil
+	_, err = try(unrelated)
+	return err
 }
 
 func requiresVersion(view goModView, path, version string) bool {

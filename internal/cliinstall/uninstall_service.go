@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/shell"
 
 	"github.com/vrooli/vrooli/internal/artifactledger"
@@ -17,7 +18,7 @@ import (
 
 const (
 	installRecordVersion = 2
-	planVersion          = 1
+	planVersion          = 2
 	breakGlassAudience   = trustposture.BreakGlassUninstallAudience
 	breakGlassScope      = trustposture.BreakGlassUninstallScope
 )
@@ -168,16 +169,13 @@ type UninstallPlan struct {
 	RecordDigest string       `json:"record_digest"`
 	// PlanHash covers the resolved artifact lists, not the request, id, or
 	// timestamps. Bridge binds its cleanup capability to this stable value.
-	PlanHash        string              `json:"plan_hash"`
-	Remove          []InstallEntry      `json:"remove"`
-	Keep            []UninstallDecision `json:"keep"`
-	CannotAttribute []UninstallDecision `json:"cannot_attribute"`
-	// Entries is retained as the apply set and compatibility view. It is
-	// always equal to Remove for newly written plans.
-	Entries  []InstallEntry        `json:"entries"`
-	Disk     []DiskSnapshot        `json:"disk"`
-	Applied  []RemovalReceiptEntry `json:"applied,omitempty"`
-	Attempts []RemovalAttempt      `json:"attempts,omitempty"`
+	PlanHash        string                `json:"plan_hash"`
+	Remove          []InstallEntry        `json:"remove"`
+	Keep            []UninstallDecision   `json:"keep"`
+	CannotAttribute []UninstallDecision   `json:"cannot_attribute"`
+	Disk            []DiskSnapshot        `json:"disk"`
+	Applied         []RemovalReceiptEntry `json:"applied,omitempty"`
+	Attempts        []RemovalAttempt      `json:"attempts,omitempty"`
 }
 
 type UninstallDecision struct {
@@ -185,19 +183,12 @@ type UninstallDecision struct {
 	Reason string `json:"reason"`
 }
 
-func (p UninstallPlan) RemoveOrEntries() []InstallEntry {
-	if p.Remove != nil {
-		return p.Remove
-	}
-	return p.Entries
-}
-
 // ComputePlanHash returns the stable digest of the resolved artifact
 // classification. It intentionally excludes the caller's request, plan id,
 // record digest, and timestamps so retries and transport changes cannot alter
 // the authorization subject.
 func ComputePlanHash(plan UninstallPlan) string {
-	return cleanupplan.HashResolvedArtifacts(plan.RemoveOrEntries(), plan.Keep, plan.CannotAttribute)
+	return cleanupplan.HashResolvedArtifacts(plan.Remove, plan.Keep, plan.CannotAttribute)
 }
 
 type RemovalReceiptEntry struct {
@@ -261,20 +252,10 @@ type Remover interface {
 	Remove(InstallEntry) error
 }
 
-// BreakGlassVerifier is injected by the process entry point. It must verify
-// the signed credential, audience, lifetime, and destructive scope.
-type BreakGlassVerifier func(token string, now time.Time) error
-
-// BoundBreakGlassVerifier adds the frozen operation context to the existing
-// signature/lifetime check. It is optional so older non-Bridge callers retain
-// their compatibility path while cleanup can require complete binding.
+// BoundBreakGlassVerifier is injected by the process entry point. It must
+// verify the signed credential, audience, lifetime, destructive scope, and its
+// binding to the frozen request and plan before any removal.
 type BoundBreakGlassVerifier func(token string, request UninstallRequest, plan UninstallPlan, now time.Time) error
-
-type UninstallOption func(*uninstallService)
-
-func WithBoundBreakGlassVerifier(verify BoundBreakGlassVerifier) UninstallOption {
-	return func(s *uninstallService) { s.boundVerify = verify }
-}
 
 // NewFileRemover is intentionally the only production constructor for the
 // unexported real remover. cmd/vrooli is the only caller; tests inject a
@@ -371,25 +352,9 @@ func removeHostPackage(entry InstallEntry) error {
 	if manager == "" || packageName == "" {
 		return fmt.Errorf("remove package: manager and package name are required")
 	}
-	var command string
-	var args []string
-	switch manager {
-	case "brew", "homebrew":
-		command, args = "brew", []string{"uninstall", "--", packageName}
-	case "apt", "apt-get":
-		command, args = manager, []string{"remove", "-y", "--", packageName}
-	case "dnf", "yum":
-		command, args = manager, []string{"remove", "-y", packageName}
-	case "pacman":
-		command, args = manager, []string{"-Rns", "--noconfirm", packageName}
-	case "winget":
-		command, args = manager, []string{"uninstall", "--id", packageName, "--exact", "--silent"}
-	case "apk":
-		command, args = manager, []string{"del", packageName}
-	case "scoop":
-		command, args = manager, []string{"uninstall", packageName}
-	default:
-		return fmt.Errorf("remove package %q: unsupported package manager %q", packageName, manager)
+	command, args, err := hostreqkit.PackageRemovalCommand(manager, packageName)
+	if err != nil {
+		return fmt.Errorf("remove package %q: %w", packageName, err)
 	}
 	return runNativeRemovalCommand(command, args...)
 }
@@ -425,12 +390,11 @@ func runNativeRemovalCommand(name string, args ...string) error {
 }
 
 type uninstallService struct {
-	root        string
-	home        string
-	planDir     string
-	remover     Remover
-	verify      BreakGlassVerifier
-	boundVerify BoundBreakGlassVerifier
-	hostname    func() (string, error)
-	now         func() time.Time
+	root     string
+	home     string
+	planDir  string
+	remover  Remover
+	verify   BoundBreakGlassVerifier
+	hostname func() (string, error)
+	now      func() time.Time
 }

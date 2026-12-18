@@ -90,7 +90,7 @@ func buildNativeSystemBrokerPlan(target string, o ServiceInstallOptions, roots n
 		return p, errors.New("platform: canonical LaunchDaemon path required")
 	}
 	if target == "windows" && roots.Unit != "VrooliRuntimeSupervisor" {
-		return p, errors.New("platform: fixed SCM broker service required")
+		return p, errors.New("platform: fixed runtime supervisor task required")
 	}
 	descriptor, e := json.Marshal(nativeSystemBrokerDescriptor{Version: nativeSystemBrokerSchemaVersion, Options: *b, ExecutablePath: image})
 	if e != nil {

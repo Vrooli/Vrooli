@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	repocontracttest "github.com/vrooli/repo-contract-go/repocontracttest"
 	"github.com/vrooli/vrooli/internal/lifecycle/retainedruntime"
 	"github.com/vrooli/vrooli/internal/process"
 	"github.com/vrooli/vrooli/internal/scenario"
@@ -77,6 +78,7 @@ func TestRetainedRuntimeLaunchSurvivesPoisonedSource(t *testing.T) {
 		Name: "register-project-hook", Exec: []string{hookCommand, "hooks", "register"}, OnError: "continue",
 	})
 	writeLifecycleFixtureManifest(t, root, manifest)
+	repocontracttest.WriteRepoContract(t, root, "scenarios")
 	source := filepath.Join(root, "scenarios", "alpha")
 	hookSource := filepath.Join(t.TempDir(), "hook.go")
 	hookPath := filepath.Join(source, "bin", hookCommand)

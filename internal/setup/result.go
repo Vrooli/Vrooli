@@ -14,7 +14,6 @@ import (
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/operatorcapability"
-	"github.com/vrooli/vrooli/internal/runtime"
 )
 
 // SetupResultVersion is the wire contract version written by --result-file.
@@ -40,16 +39,17 @@ const (
 // setup output remains on stdout/stderr; this document is deliberately written
 // to a separate caller-provided path so automation never has to parse prose.
 type SetupResult struct {
-	Version              string            `json:"version"`
-	Status               string            `json:"status"`
-	Category             string            `json:"category"`
-	Stage                string            `json:"stage"`
-	Retryable            bool              `json:"retryable"`
-	BlockedRequirements  []string          `json:"blocked_requirements,omitempty"`
-	Remediation          string            `json:"remediation"`
-	ConfigurationPending bool              `json:"configuration_pending,omitempty"`
-	DegradedResources    []string          `json:"degraded_resources,omitempty"`
-	Onboarding           *OnboardingResult `json:"onboarding,omitempty"`
+	Version               string            `json:"version"`
+	Status                string            `json:"status"`
+	Category              string            `json:"category"`
+	Stage                 string            `json:"stage"`
+	Retryable             bool              `json:"retryable"`
+	BlockedRequirements   []string          `json:"blocked_requirements,omitempty"`
+	NeedsSudoRequirements []string          `json:"needs_sudo_requirements,omitempty"`
+	Remediation           string            `json:"remediation"`
+	ConfigurationPending  bool              `json:"configuration_pending,omitempty"`
+	DegradedResources     []string          `json:"degraded_resources,omitempty"`
+	Onboarding            *OnboardingResult `json:"onboarding,omitempty"`
 	// Readiness is setup's own verified verdict. It is additive: a consumer
 	// that branches on Version and ignores unknown fields is unaffected, so
 	// SetupResultVersion is deliberately unchanged.
@@ -66,7 +66,7 @@ type OnboardingResult struct {
 }
 
 func setupTerminalResult(stage SetupPhase, report hostreqkit.Report, runErr error, degraded ...[]string) SetupResult {
-	result := SetupResult{Version: SetupResultVersion, Stage: string(stage)}
+	result := SetupResult{Version: SetupResultVersion, Stage: string(stage), NeedsSudoRequirements: needsSudoRequirementNames(report)}
 	if runErr == nil {
 		result.Status = SetupStatusSuccess
 		result.Category = SetupCategorySuccess
@@ -92,7 +92,7 @@ func setupTerminalResult(stage SetupPhase, report hostreqkit.Report, runErr erro
 	}
 
 	result.Status = SetupStatusFailed
-	if errors.Is(runErr, runtime.ErrUnsupportedPlatform) {
+	if errors.Is(runErr, hostreqkit.ErrUnsupportedPlatform) {
 		result.Category = SetupCategoryUnsupportedPlatform
 		result.Retryable = false
 		result.Remediation = "This host platform is not supported by vrooli setup. Use a supported host or update vrooli when support is available."
@@ -141,6 +141,19 @@ func blockedRequirementNames(report hostreqkit.Report) []string {
 	blocked := append([]string(nil), report.MissingRequired...)
 	slices.Sort(blocked)
 	return blocked
+}
+
+func needsSudoRequirementNames(report hostreqkit.Report) []string {
+	items := appendRequirementItems(nil, report.Tools)
+	items = appendRequirementItems(items, report.Safeguards)
+	names := make([]string, 0)
+	for _, item := range items {
+		if item.BlockingReason == hostreqkit.BlockingNeedsSudo && strings.TrimSpace(item.Name) != "" {
+			names = append(names, item.Name)
+		}
+	}
+	slices.Sort(names)
+	return names
 }
 
 func requirementRemediation(report hostreqkit.Report) string {

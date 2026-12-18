@@ -11,39 +11,8 @@ import (
 
 	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/vrooli/internal/buildinfo"
+	publicbundle "github.com/vrooli/vrooli/packages/node-bundle"
 )
-
-func TestAssetNamesAndLayoutsCoverEveryTarget(t *testing.T) {
-	for _, target := range Targets() {
-		if !Supported(target) {
-			t.Fatalf("matrix target %+v is not supported", target)
-		}
-		ext := extension(target.OS)
-		if got, want := CLIAssetName(target), "vrooli_"+target.OS+"_"+target.Arch+ext; got != want {
-			t.Fatalf("CLI asset name = %q, want %q", got, want)
-		}
-		if got, want := BridgeCLIAssetName(target), "vrooli-bridge-cli_"+target.OS+"_"+target.Arch+ext; got != want {
-			t.Fatalf("Bridge CLI asset name = %q, want %q", got, want)
-		}
-		if got, want := AgentAssetName(target), "vrooli-bridge-agent_"+target.OS+"_"+target.Arch+ext; got != want {
-			t.Fatalf("agent asset name = %q, want %q", got, want)
-		}
-		cli, bridge, agent := Paths(target, false)
-		if cli != "vrooli"+ext || bridge != "vrooli-bridge"+ext || agent != "vrooli-bridge-agent"+ext {
-			t.Fatalf("local paths for %+v = %q %q %q", target, cli, bridge, agent)
-		}
-		watchdog, loop, loopManifest := SupportPaths(target, false)
-		if watchdog != "vrooli-watchdog"+ext || loop != "vrooli-autoheal-loop"+ext || loopManifest != loop+".freshness.json" {
-			t.Fatalf("support paths for %+v = %q %q %q", target, watchdog, loop, loopManifest)
-		}
-		if got := AutohealLoopManifestAssetName(target); got != AutohealLoopAssetName(target)+".freshness.json" {
-			t.Fatalf("loop manifest asset = %q", got)
-		}
-	}
-	if Supported(Target{OS: "plan9", Arch: "amd64"}) {
-		t.Fatal("unsupported target was accepted")
-	}
-}
 
 func TestBuildProducesSharedSidecarsAndExpectedModuleBuilds(t *testing.T) {
 	root := t.TempDir()
@@ -135,8 +104,8 @@ func TestBuildSkipExistingAdoptsCompleteBundleWithoutBuilding(t *testing.T) {
 	root := t.TempDir()
 	outDir := filepath.Join(t.TempDir(), "release")
 	target := Target{OS: "windows", Arch: "amd64"}
-	cli, bridge, agent := Paths(target, true)
-	watchdog, loop, loopManifest := SupportPaths(target, true)
+	cli, bridge, agent := publicbundle.Paths(target, true)
+	watchdog, loop, loopManifest := publicbundle.SupportPaths(target, true)
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -234,4 +203,11 @@ func mustWatchdogFingerprint(t *testing.T, root string) string {
 		t.Fatal(err)
 	}
 	return fingerprint
+}
+
+func TestVerifyReleaseLayoutRejectsIncompleteDirectory(t *testing.T) {
+	err := VerifyReleaseLayout(t.TempDir())
+	if err == nil || !strings.Contains(err.Error(), "missing required release artifact") {
+		t.Fatalf("VerifyReleaseLayout error = %v", err)
+	}
 }

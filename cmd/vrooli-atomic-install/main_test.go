@@ -75,8 +75,8 @@ func TestParseInvocationAcceptedShapesSelectOneMode(t *testing.T) {
 		{"snapshot lease exec", []string{"installer", "--snapshot-lease-exec", "root", "snapshot", "--", "cmd"}, modeSnapshotLeaseExec},
 		{"try snapshot lease exec", []string{"installer", "--try-snapshot-lease-exec", "root", "snapshot", "--", "cmd"}, modeTrySnapshotLeaseExec},
 		{"prune install snapshots", []string{"installer", "--prune-install-snapshots", "root"}, modePruneInstallSnapshots},
-		{"prune hub snapshots", []string{"installer", "--prune-hub-snapshots", "root", "current", "legacy", "--", "retire"}, modePruneHubSnapshots},
-		{"prune hub snapshots args", []string{"installer", "--prune-hub-snapshots", "root", "current", "legacy", "--", "retire", "arg"}, modePruneHubSnapshots},
+		{"prune hub snapshots", []string{"installer", "--prune-hub-snapshots", "root", "current", "--", "retire"}, modePruneHubSnapshots},
+		{"prune hub snapshots args", []string{"installer", "--prune-hub-snapshots", "root", "current", "--", "retire", "arg"}, modePruneHubSnapshots},
 		{"positional install", []string{"installer", "source", "dest"}, modeAtomicInstall},
 		{"positional install with current hash", []string{"installer", "source", "dest", "hash"}, modeAtomicInstallExpected},
 		{"legacy three argument fallback", []string{"installer", "--unknown", "dest"}, modeAtomicInstall},
@@ -112,7 +112,7 @@ func TestParseInvocationRejectsUnsupportedShapes(t *testing.T) {
 		{"unmatched seven argument form", []string{"installer", "--unknown", "a", "b", "c", "d", "e"}},
 		{"snapshot lock separator in wrong position", []string{"installer", "--snapshot-lock-exec", "root", "wrong", "cmd"}},
 		{"snapshot lease separator in wrong position", []string{"installer", "--snapshot-lease-exec", "root", "snapshot", "wrong", "cmd"}},
-		{"prune hub separator in wrong position", []string{"installer", "--prune-hub-snapshots", "root", "current", "legacy", "wrong", "retire"}},
+		{"prune hub separator in wrong position", []string{"installer", "--prune-hub-snapshots", "root", "current", "wrong", "retire"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

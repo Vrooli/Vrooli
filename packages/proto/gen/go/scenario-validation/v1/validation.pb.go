@@ -1329,7 +1329,7 @@ type StartValidationRunRequest struct {
 	DesktopBinding   *DesktopValidationBinding `protobuf:"bytes,5,opt,name=desktop_binding,json=desktopBinding,proto3" json:"desktop_binding,omitempty"`
 	CapabilitySubset []string                  `protobuf:"bytes,6,rep,name=capability_subset,json=capabilitySubset,proto3" json:"capability_subset,omitempty"`
 	// Absent runs the default catalog. Present-empty is invalid, never all.
-	// Paths are normalized, registered BAS cases; flows are not selectable.
+	// Paths are normalized, registered browser cases. Flows are not selectable.
 	// Use StartSelectedValidationRun when this field is present.
 	BrowserCaseSelector *BrowserCaseSelector `protobuf:"bytes,7,opt,name=browser_case_selector,json=browserCaseSelector,proto3" json:"browser_case_selector,omitempty"`
 	// Test Genie phase selected by the descriptor for this durable run.
@@ -1425,10 +1425,15 @@ func (x *StartValidationRunRequest) GetPhase() string {
 }
 
 type BrowserCaseSelector struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CasePaths     []string               `protobuf:"bytes,1,rep,name=case_paths,json=casePaths,proto3" json:"case_paths,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	CasePaths []string               `protobuf:"bytes,1,rep,name=case_paths,json=casePaths,proto3" json:"case_paths,omitempty"`
+	// A reviewed, standalone observer selection is pinned to the SHA-256
+	// digest of its scenario, exact paths and authored sources. Only accepted
+	// with capability_subset = ["workflow.observer"] on a local owner socket.
+	// Providers that do not support the capability must reject the request.
+	ObserverDigest string `protobuf:"bytes,2,opt,name=observer_digest,json=observerDigest,proto3" json:"observer_digest,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *BrowserCaseSelector) Reset() {
@@ -1466,6 +1471,13 @@ func (x *BrowserCaseSelector) GetCasePaths() []string {
 		return x.CasePaths
 	}
 	return nil
+}
+
+func (x *BrowserCaseSelector) GetObserverDigest() string {
+	if x != nil {
+		return x.ObserverDigest
+	}
+	return ""
 }
 
 // DesktopValidationBinding identifies a target-owned desktop renderer for a
@@ -2342,10 +2354,11 @@ const file_scenario_validation_v1_validation_proto_rawDesc = "" +
 	"\x0fdesktop_binding\x18\x05 \x01(\v27.vrooli.scenario_validation.v1.DesktopValidationBindingR\x0edesktopBinding\x12+\n" +
 	"\x11capability_subset\x18\x06 \x03(\tR\x10capabilitySubset\x12f\n" +
 	"\x15browser_case_selector\x18\a \x01(\v22.vrooli.scenario_validation.v1.BrowserCaseSelectorR\x13browserCaseSelector\x12\x14\n" +
-	"\x05phase\x18\b \x01(\tR\x05phase\"4\n" +
+	"\x05phase\x18\b \x01(\tR\x05phase\"]\n" +
 	"\x13BrowserCaseSelector\x12\x1d\n" +
 	"\n" +
-	"case_paths\x18\x01 \x03(\tR\tcasePaths\"\x9b\x06\n" +
+	"case_paths\x18\x01 \x03(\tR\tcasePaths\x12'\n" +
+	"\x0fobserver_digest\x18\x02 \x01(\tR\x0eobserverDigest\"\x9b\x06\n" +
 	"\x18DesktopValidationBinding\x12\x1b\n" +
 	"\ttarget_id\x18\x01 \x01(\tR\btargetId\x12!\n" +
 	"\fcdp_endpoint\x18\x02 \x01(\tR\vcdpEndpoint\x12\x1f\n" +

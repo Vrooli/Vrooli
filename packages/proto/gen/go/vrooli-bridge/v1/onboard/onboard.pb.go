@@ -996,8 +996,14 @@ type StartOnboardingRequest struct {
 	// installs the machine-wide helper under this principal rather than leaving
 	// cleanup/provisioning unavailable.
 	ProvisionServiceUser string `protobuf:"bytes,24,opt,name=provision_service_user,json=provisionServiceUser,proto3" json:"provision_service_user,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Opt this paired login into the typed desktop companion on installation.
+	// OS permissions and live view/control authorization remain independent.
+	DesktopCompanion bool `protobuf:"varint,26,opt,name=desktop_companion,json=desktopCompanion,proto3" json:"desktop_companion,omitempty"`
+	// Keep this Mac's paired user connected over its verified SSH transport
+	// when direct connectivity is unavailable. Bound to this enrollment only.
+	DesktopLink   bool `protobuf:"varint,27,opt,name=desktop_link,json=desktopLink,proto3" json:"desktop_link,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StartOnboardingRequest) Reset() {
@@ -1182,6 +1188,20 @@ func (x *StartOnboardingRequest) GetProvisionServiceUser() string {
 		return x.ProvisionServiceUser
 	}
 	return ""
+}
+
+func (x *StartOnboardingRequest) GetDesktopCompanion() bool {
+	if x != nil {
+		return x.DesktopCompanion
+	}
+	return false
+}
+
+func (x *StartOnboardingRequest) GetDesktopLink() bool {
+	if x != nil {
+		return x.DesktopLink
+	}
+	return false
 }
 
 type ProtectOnboardingRequest struct {
@@ -2088,7 +2108,7 @@ const file_vrooli_bridge_v1_onboard_onboard_proto_rawDesc = "" +
 	"\x16client_key_fingerprint\x18\x06 \x01(\tR\x14clientKeyFingerprint\x120\n" +
 	"\x14host_key_fingerprint\x18\a \x01(\tR\x12hostKeyFingerprint\x12+\n" +
 	"\x11password_required\x18\b \x01(\bR\x10passwordRequired\x12\x18\n" +
-	"\amessage\x18\t \x01(\tR\amessage\"\x98\a\n" +
+	"\amessage\x18\t \x01(\tR\amessage\"\xe8\a\n" +
 	"\x16StartOnboardingRequest\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\x05R\x04port\x12\x12\n" +
@@ -2115,7 +2135,9 @@ const file_vrooli_bridge_v1_onboard_onboard_proto_rawDesc = "" +
 	"machine_id\x18\x15 \x01(\tR\tmachineId\x12B\n" +
 	"\x1eretry_of_enrollment_attempt_id\x18\x16 \x01(\tR\x1aretryOfEnrollmentAttemptId\x12)\n" +
 	"\x10setup_passphrase\x18\x17 \x01(\tR\x0fsetupPassphrase\x124\n" +
-	"\x16provision_service_user\x18\x18 \x01(\tR\x14provisionServiceUserJ\x04\b\x10\x10\x11J\x04\b\x11\x10\x12J\x04\b\x12\x10\x13\"\xa5\x02\n" +
+	"\x16provision_service_user\x18\x18 \x01(\tR\x14provisionServiceUser\x12+\n" +
+	"\x11desktop_companion\x18\x1a \x01(\bR\x10desktopCompanion\x12!\n" +
+	"\fdesktop_link\x18\x1b \x01(\bR\vdesktopLinkJ\x04\b\x10\x10\x11J\x04\b\x11\x10\x12J\x04\b\x12\x10\x13\"\xa5\x02\n" +
 	"\x18ProtectOnboardingRequest\x12(\n" +
 	"\x10onboarding_op_id\x18\x01 \x01(\tR\x0eonboardingOpId\x12\x1d\n" +
 	"\n" +

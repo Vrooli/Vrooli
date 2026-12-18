@@ -24,6 +24,7 @@ describe("selector registry and UI utilities", () => {
     expect(isTierKey("unknown")).toBe(false);
     expect(buildScenarioOptions(undefined, "new-scenario")[0]).toBe("new-scenario");
     expect(buildScenarioOptions(undefined, "PICKER")).toContain("picker-wheel");
+    expect(buildScenarioOptions(undefined, "device")).toContain("device-control");
   });
 
   it("merges class names and safely formats unknown errors", () => {

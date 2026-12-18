@@ -15,22 +15,8 @@ import (
 	"github.com/vrooli/vrooli/internal/repocontractmeta"
 )
 
-//nolint:gocyclo // record normalization handles legacy field aliases and mutually exclusive ownership forms.
+//nolint:gocyclo // record normalization handles field cleanup and mutually exclusive ownership forms.
 func normalizeRecord(record InstallRecord) InstallRecord {
-	if record.Version == 0 {
-		record.Version = installRecordVersion
-	}
-	if record.Version < installRecordVersion {
-		for i := range record.Entries {
-			if record.Entries[i].Kind == EntryPackage && record.Entries[i].Provenance.ObservedBefore == "" {
-				record.Entries[i].Provenance = InstallProvenance{
-					ObservedBefore: ObservedUnknown,
-					Attributable:   false,
-				}
-			}
-		}
-		record.Version = installRecordVersion
-	}
 	if record.Entries == nil {
 		record.Entries = []InstallEntry{}
 	}

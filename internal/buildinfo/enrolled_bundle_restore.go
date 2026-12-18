@@ -10,7 +10,6 @@ import (
 )
 
 const enrolledBundleRestoreJournalVersion = 2
-const legacyEnrolledBundleRestoreJournalVersion = 1
 
 var verifyEnrolledRootUpdateFn = verifyCurrentEnrolledRootUpdate
 

@@ -12,7 +12,6 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/projectstate"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	setupassets "github.com/vrooli/vrooli/internal/setup/assets"
 	"github.com/vrooli/vrooli/internal/setupprivilege"
 )
@@ -77,7 +76,7 @@ func (s *setupService) RunSetupWithOptions(root, home string, opts Options, stdo
 			opts.Resources = setupNone
 		}
 	}
-	var terminalReport vrooliruntime.Report
+	var terminalReport hostreqkit.Report
 	var terminalReportErr error
 	var degradedResources []string
 	var onboardingResult *OnboardingResult
@@ -149,7 +148,7 @@ func (s *setupService) runScenarioHostSetup(root, home string, opts Options, std
 		return fmt.Errorf("setup scenario requires a scenario name")
 	}
 	resolution, err := s.deps.resolveHostRequirements(root, home, hostreq.ResolveOptions{
-		ExcludeRoot: true, Environment: "minimal", When: "setup", Resources: setupNone,
+		ExcludeRoot: true, Environment: EnvironmentMinimal, When: "setup", Resources: setupNone,
 		Scenarios: name, Platform: hostreqspec.CurrentPlatform(),
 	})
 	if err != nil {
@@ -163,9 +162,9 @@ func (s *setupService) runScenarioHostSetup(root, home string, opts Options, std
 		return err
 	}
 	var assetBaseline setupassets.Inspection
-	opts.Environment, opts.Resources, opts.Scenarios = "minimal", setupNone, name
-	ensure := vrooliruntime.EnsureOptions{
-		Context: opts.Context, Environment: "minimal", SudoMode: opts.SudoMode, DryRun: opts.DryRun,
+	opts.Environment, opts.Resources, opts.Scenarios = EnvironmentMinimal, setupNone, name
+	ensure := hostreqkit.EnsureOptions{
+		Context: opts.Context, Environment: EnvironmentMinimal, SudoMode: opts.SudoMode, DryRun: opts.DryRun,
 		AutoInstall: true, IncludeOptional: opts.IncludeOptional, Stdout: stdout, Stderr: stderr,
 	}
 	if opts.DryRun {

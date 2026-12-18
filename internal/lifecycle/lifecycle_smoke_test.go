@@ -618,3 +618,37 @@ func TestListeningPIDsDetectsLiveListener(t *testing.T) {
 		t.Fatalf("expected current pid %d to own listener on port %d", os.Getpid(), port)
 	}
 }
+func TestRestartPreservesServingInstanceWhenPreparedArtifactsDrift(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		testkitgo.SkipPlatform(t, "lifecycle process management currently targets linux")
+	}
+	root, home := t.TempDir(), t.TempDir()
+	manifest := lifecycleFixtureManifest("alpha")
+	src := filepath.Join(root, "scenarios", "alpha", "api", "main.go")
+	edit := filepath.Join(root, "editor-input")
+	// The last setup step models an editor save after this component built.
+	// An in-build consistency check cannot see that subsequent change.
+	manifest.Lifecycle.Setup.Steps = []scenario.PhaseStep{{
+		Name: "fixture-save", Exec: []string{"cp", edit, src},
+	}}
+	writeLifecycleFixtureManifest(t, root, manifest)
+	original, err := os.ReadFile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	testkitgo.WriteFile(t, edit, string(original))
+	runner := newLifecycleRunnerForTest(t, root, home, nil)
+	if _, err := runner.Start("alpha", StartOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	cleanupRunner(t, runner, "alpha", StopOptions{})
+	before := liveScenarioPID(t, home, "alpha")
+	testkitgo.WriteFile(t, edit, "package main\nfunc main(){ unavailable() }\n")
+	_, err = runner.Restart("alpha", StartOptions{ForceSetup: true})
+	if after := liveScenarioPID(t, home, "alpha"); after != before {
+		t.Fatalf("edit interrupted running instance %d -> %d (restart result %v)", before, after, err)
+	}
+	if err == nil || !strings.Contains(err.Error(), "was not stopped") {
+		t.Fatalf("expected an actionable pre-stop rejection, got %v", err)
+	}
+}

@@ -335,33 +335,17 @@ func PruneHubSnapshots(root, current string, now time.Time, retire func(string, 
 	})
 }
 
-// PruneHubSnapshotsFromPointers reads the current and legacy locator files only
-// after acquiring snapshots.lock, so pruning cannot use a stale pointer while
-// waiting for root admission.
-func PruneHubSnapshotsFromPointers(root, currentPointer, legacyPointer string, now time.Time, retire func(string, *os.File) error) error {
+// PruneHubSnapshotsFromPointer reads the active locator only after acquiring
+// snapshots.lock, so pruning cannot use a stale pointer while waiting for root
+// admission.
+func PruneHubSnapshotsFromPointer(root, currentPointer string, now time.Time, retire func(string, *os.File) error) error {
 	return WithSnapshotLock(root, func() error {
-		current, err := readCurrentSnapshotPointer(currentPointer, legacyPointer)
-		if err != nil {
+		data, err := os.ReadFile(currentPointer)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
-		return pruneHubSnapshotsUnderRoot(root, current, now, retire)
+		return pruneHubSnapshotsUnderRoot(root, strings.TrimSpace(string(data)), now, retire)
 	})
-}
-
-func readCurrentSnapshotPointer(currentPointer, legacyPointer string) (string, error) {
-	current, err := os.ReadFile(currentPointer)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return "", err
-	}
-	currentPath := strings.TrimSpace(string(current))
-	if currentPath != "" {
-		return currentPath, nil
-	}
-	legacy, err := os.ReadFile(legacyPointer)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return "", err
-	}
-	return strings.TrimSpace(string(legacy)), nil
 }
 
 func pruneHubSnapshotsUnderRoot(root, current string, now time.Time, retire func(string, *os.File) error) error {

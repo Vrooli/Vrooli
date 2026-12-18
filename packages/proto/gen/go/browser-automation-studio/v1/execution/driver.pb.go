@@ -1330,7 +1330,10 @@ func (x *StepOutcome) GetSelectorMatchCount() int32 {
 type StepTelemetryDirective struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Whether this step's screenshot should be captured.
-	Screenshot    ScreenshotCapturePolicy `protobuf:"varint,1,opt,name=screenshot,proto3,enum=browser_automation_studio.v1.ScreenshotCapturePolicy" json:"screenshot,omitempty"`
+	Screenshot ScreenshotCapturePolicy `protobuf:"varint,1,opt,name=screenshot,proto3,enum=browser_automation_studio.v1.ScreenshotCapturePolicy" json:"screenshot,omitempty"`
+	// Live input needs a receipt. Leave the page untouched by evidence
+	// collectors. A separate observation requests text or a screenshot.
+	ReceiptOnly   bool `protobuf:"varint,2,opt,name=receipt_only,json=receiptOnly,proto3" json:"receipt_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1370,6 +1373,13 @@ func (x *StepTelemetryDirective) GetScreenshot() ScreenshotCapturePolicy {
 		return x.Screenshot
 	}
 	return ScreenshotCapturePolicy_SCREENSHOT_CAPTURE_POLICY_UNSPECIFIED
+}
+
+func (x *StepTelemetryDirective) GetReceiptOnly() bool {
+	if x != nil {
+		return x.ReceiptOnly
+	}
+	return false
 }
 
 // CompiledInstruction is sent TO the driver to execute a single action.
@@ -2021,11 +2031,12 @@ const file_browser_automation_studio_v1_execution_driver_proto_rawDesc = "" +
 	"\x11_element_snapshotB\x10\n" +
 	"\x0e_used_selectorB\x16\n" +
 	"\x14_selector_confidenceB\x17\n" +
-	"\x15_selector_match_count\"o\n" +
+	"\x15_selector_match_count\"\x92\x01\n" +
 	"\x16StepTelemetryDirective\x12U\n" +
 	"\n" +
 	"screenshot\x18\x01 \x01(\x0e25.browser_automation_studio.v1.ScreenshotCapturePolicyR\n" +
-	"screenshot\"\x9c\x05\n" +
+	"screenshot\x12!\n" +
+	"\freceipt_only\x18\x02 \x01(\bR\vreceiptOnly\"\x9c\x05\n" +
 	"\x13CompiledInstruction\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\x05R\x05index\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12&\n" +

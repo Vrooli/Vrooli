@@ -7,8 +7,10 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
+	"github.com/vrooli/api-core/retention"
 	"github.com/vrooli/vrooli/internal/baselinefloor"
 	"github.com/vrooli/vrooli/internal/scenario"
 )
@@ -87,7 +89,7 @@ func scenarioBuildIdentity(item scenario.Scenario) (string, error) {
 			if relativeErr != nil {
 				return relativeErr
 			}
-			if filepath.ToSlash(relative) == "docs" {
+			if filepath.ToSlash(relative) == "docs" || isComponentSnapshot(item, relative) || generatedOutputs.stages(relative) {
 				return filepath.SkipDir
 			}
 			if generatedOutputs.contains(filepath.ToSlash(relative)) {
@@ -241,11 +243,53 @@ func buildIdentityRuntimeDocs(paths []string, excluded buildIdentityExclusions) 
 	return docs, nil
 }
 
+// captureGoBuildInputs stages its immutable closure beside the Go component.
+// A sibling can remove the whole tree between WalkDir and ReadFile. Match
+// only the producer's reserved names at those parents, even while the marker
+// is being created or removed. Errors on authored inputs must still surface.
+func isComponentSnapshot(item scenario.Scenario, relative string) bool {
+	if !retention.IsBuildSnapshotTemporaryName(relative) {
+		return false
+	}
+	components := item.ProfileComponents
+	if components == nil {
+		components = item.Manifest.Components
+	}
+	for _, c := range components {
+		dir := filepath.Clean(filepath.FromSlash(c.Build.Dir))
+		if c.Build.Kind == "go_module" && dir != "." && filepath.Dir(dir) == filepath.Dir(relative) {
+			return true
+		}
+	}
+	return false
+}
+
 func generatedIdentityMetadata(name string) bool {
 	return strings.HasPrefix(name, ".vrooli-") || strings.HasSuffix(name, ".freshness.json") || name == "coverage.out"
 }
 
 type generatedOutputSet map[string]struct{}
+
+// stageArtifactBundle publishes from a private MkdirTemp under each output
+// parent. A parallel compiler can see another component's staged binary, or
+// race removal of the entire bundle. Only reserve the producer's exact names.
+func (s generatedOutputSet) stages(relative string) bool {
+	suffix, ok := strings.CutPrefix(filepath.Base(relative), artifactStagePrefix)
+	if !ok {
+		return false
+	}
+	n, err := strconv.ParseUint(suffix, 10, 32)
+	if err != nil || strconv.FormatUint(n, 10) != suffix {
+		return false
+	}
+	parent := filepath.Dir(relative)
+	for path := range s {
+		if parent == filepath.Dir(filepath.FromSlash(path)) {
+			return true
+		}
+	}
+	return false
+}
 
 func (s generatedOutputSet) contains(path string) bool {
 	path = filepath.ToSlash(filepath.Clean(path))

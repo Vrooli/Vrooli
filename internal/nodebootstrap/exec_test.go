@@ -29,3 +29,10 @@ func TestOSExecerResolvesCommandFromOverriddenPATH(t *testing.T) {
 		t.Fatalf("result = %+v", result)
 	}
 }
+
+func TestDefaultRuntimeHonorsNonInteractiveEnv(t *testing.T) {
+	t.Setenv("VROOLI_NONINTERACTIVE", "true")
+	if DefaultRuntime().Interactive {
+		t.Fatal("DefaultRuntime stayed interactive with VROOLI_NONINTERACTIVE=true")
+	}
+}

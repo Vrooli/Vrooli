@@ -17,8 +17,11 @@ import (
 	"runtime"
 	"strings"
 
+	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/cliinstall"
-	"github.com/vrooli/vrooli/internal/nodebundle"
+	"github.com/vrooli/vrooli/internal/hostreqspec"
+	publicbundle "github.com/vrooli/vrooli/packages/node-bundle"
+	setupcontract "github.com/vrooli/vrooli/packages/setup-contract"
 )
 
 // Options describes one authenticated release installation.
@@ -37,6 +40,7 @@ type Options struct {
 	CLIOnly             bool
 	RunSetup            bool
 	Profile             string
+	NoResources         bool
 	ResourceArtifactDir string
 	NoPathUpdate        bool
 
@@ -53,9 +57,11 @@ type Options struct {
 
 // Result reports the installed paths after a successful release install.
 type Result struct {
-	InstallDir string
-	BinaryPath string
-	SourceRoot string
+	InstallDir  string
+	BinaryPath  string
+	SourceRoot  string
+	ReceiptPath string
+	Release     *ReleaseInfo
 }
 
 // SetupExitError preserves the setup process exit code without reprinting its
@@ -78,6 +84,11 @@ func Install(ctx context.Context, opts Options) (Result, error) {
 	if opts.RunSetup && (opts.CLIOnly || !opts.InstallSource) {
 		return Result{}, errors.New("--run-setup requires source installation (do not combine it with --no-source or --cli-only)")
 	}
+	resolvedProfile, err := opts.resolveProfile()
+	if err != nil {
+		return Result{}, err
+	}
+	skipResources := opts.NoResources || resolvedProfile.SkipResourceArtifacts
 	if err := VerifyManifestSignature(opts.ManifestPath, opts.SignaturePath, opts.PublicKeyPath); err != nil {
 		return Result{}, err
 	}
@@ -86,19 +97,19 @@ func Install(ctx context.Context, opts Options) (Result, error) {
 		return Result{}, err
 	}
 	targetOS, targetArch := opts.GOOS, opts.GOARCH
-	extension := ""
-	if targetOS == "windows" {
-		extension = ".exe"
+	target := publicbundle.Target{OS: targetOS, Arch: targetArch}
+	if !publicbundle.Supported(target) {
+		return Result{}, fmt.Errorf("unsupported release target %s/%s", targetOS, targetArch)
 	}
-	asset := nodebundle.CLIAssetName(nodebundle.Target{OS: targetOS, Arch: targetArch})
+	asset := publicbundle.CLIAssetName(target)
 	if err := manifest.VerifyFile(asset, opts.BinaryPath); err != nil {
 		return Result{}, err
 	}
 	sidecar := opts.SidecarPath
 	if sidecar == "" {
-		sidecar = opts.BinaryPath + ".fp"
+		sidecar = opts.BinaryPath + publicbundle.SidecarSuffix
 	}
-	if err := manifest.VerifyFile(asset+".fp", sidecar); err != nil {
+	if err := manifest.VerifyFile(asset+publicbundle.SidecarSuffix, sidecar); err != nil {
 		return Result{}, err
 	}
 	if info, err := os.Stat(sidecar); err != nil || info.IsDir() || info.Size() == 0 {
@@ -109,56 +120,115 @@ func Install(ctx context.Context, opts Options) (Result, error) {
 			return Result{}, errors.New("Vrooli release manifest has no valid source archive digest")
 		}
 	}
+	if !opts.CLIOnly {
+		if err := validateNodeBundleManifest(manifest, target); err != nil {
+			return Result{}, err
+		}
+	}
+	var releaseInfo *ReleaseInfo
+	if _, ok := manifest[InfoAsset]; ok {
+		infoPath, cleanup, infoErr := opts.downloadVerified(manifest, InfoAsset)
+		if infoErr != nil {
+			return Result{}, infoErr
+		}
+		data, readErr := os.ReadFile(infoPath)
+		cleanup()
+		if readErr != nil {
+			return Result{}, fmt.Errorf("read release provenance: %w", readErr)
+		}
+		parsed, parseErr := loadReleaseInfo(data)
+		if parseErr != nil {
+			return Result{}, parseErr
+		}
+		if err := validateReleaseInfo(parsed, manifest, target); err != nil {
+			return Result{}, fmt.Errorf("release provenance: %w", err)
+		}
+		releaseInfo = &parsed
+		fmt.Fprintf(opts.Stdout, "Authenticated release %s (%s, revision %s)\n", parsed.Version, parsed.Channel, shortRevision(&parsed))
+	}
 	if err := os.MkdirAll(opts.InstallDir, 0o755); err != nil {
 		return Result{}, fmt.Errorf("create install directory: %w", err)
 	}
-	installedBinary := filepath.Join(opts.InstallDir, "vrooli"+extension)
+	cliName, _, _ := publicbundle.Paths(target, false)
+	installedBinary := filepath.Join(opts.InstallDir, cliName)
 	if err := installFile(opts.BinaryPath, installedBinary, 0o755); err != nil {
 		return Result{}, fmt.Errorf("install Vrooli CLI: %w", err)
 	}
-	if err := installFile(sidecar, installedBinary+".fp", 0o644); err != nil {
+	if err := installFile(sidecar, installedBinary+publicbundle.SidecarSuffix, 0o644); err != nil {
 		return Result{}, fmt.Errorf("install Vrooli CLI freshness sidecar: %w", err)
 	}
 	result := Result{InstallDir: opts.InstallDir, BinaryPath: installedBinary}
 	if err := opts.recordInstall(
 		cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryBinary, Path: installedBinary, Prefix: opts.InstallDir},
-		cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryFile, Path: installedBinary + ".fp", Prefix: opts.InstallDir},
+		cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryFile, Path: installedBinary + publicbundle.SidecarSuffix, Prefix: opts.InstallDir},
 	); err != nil {
 		return result, err
 	}
 	fmt.Fprintf(opts.Stdout, "Installed authenticated Vrooli CLI to %s\n", installedBinary)
-	if opts.CLIOnly {
-		return result, nil
-	}
-	if err := opts.installNodeBundle(manifest, extension, targetOS, targetArch); err != nil {
-		return result, err
-	}
-	if err := opts.installResourceArtifacts(manifest, targetOS, targetArch); err != nil {
-		return result, err
-	}
-	if opts.InstallSource {
-		root, err := opts.installSource(manifest)
-		if err != nil {
+	if !opts.CLIOnly {
+		if err := opts.installNodeBundle(manifest, target); err != nil {
 			return result, err
 		}
-		result.SourceRoot = root
-		sourceRecordPath := root
-		sourceRecordPrefix := filepath.Dir(root)
-		if strings.TrimSpace(opts.SourceDir) == "" {
-			sourceRecordPath = filepath.Dir(root)
-			sourceRecordPrefix = filepath.Join(opts.Home, ".vrooli", "src")
+		if !skipResources {
+			if err := opts.installResourceArtifacts(manifest, targetOS, targetArch); err != nil {
+				return result, err
+			}
 		}
-		if err := opts.recordInstall(
-			cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryDirectory, Path: sourceRecordPath, Prefix: sourceRecordPrefix},
-			cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryFile, Path: filepath.Join(opts.Home, ".vrooli", "source-root"), Prefix: filepath.Join(opts.Home, ".vrooli")},
-		); err != nil {
+		if opts.InstallSource {
+			root, err := opts.installSource(manifest)
+			if err != nil {
+				return result, err
+			}
+			result.SourceRoot = root
+			sourceRecordPath := root
+			sourceRecordPrefix := filepath.Dir(root)
+			if strings.TrimSpace(opts.SourceDir) == "" {
+				sourceRecordPath = filepath.Dir(root)
+				sourceRecordPrefix = repocontract.SourceCacheRoot(opts.Home)
+			}
+			sourceRootPointer := repocontract.SourceRootPointerPath(opts.Home)
+			if err := opts.recordInstall(
+				cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryDirectory, Path: sourceRecordPath, Prefix: sourceRecordPrefix},
+				cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryFile, Path: sourceRootPointer, Prefix: filepath.Dir(sourceRootPointer)},
+			); err != nil {
+				return result, err
+			}
+			fmt.Fprintf(opts.Stdout, "Installed authenticated Vrooli source to %s\n", root)
+			fmt.Fprintf(opts.Stdout, "Recorded source root in %s\n", sourceRootPointer)
+		}
+		if opts.targetOS() != string(hostreqspec.PlatformWindows) && !opts.NoPathUpdate && !pathContainsDir(os.Getenv("PATH"), opts.InstallDir) {
+			if opts.RunSetup {
+				fmt.Fprintf(opts.Stdout, "%s is not on this shell PATH; setup is managing PATH for future shells\n", opts.InstallDir)
+			} else {
+				fmt.Fprintf(opts.Stdout, "Add %s to PATH, then run: vrooli setup\n", opts.InstallDir)
+			}
+		}
+	}
+	if releaseInfo != nil {
+		receipt := Receipt{
+			Version:      releaseInfo.Version,
+			Channel:      releaseInfo.Channel,
+			Revision:     releaseInfo.Revision,
+			Dirty:        releaseInfo.Dirty,
+			BuiltAt:      releaseInfo.BuiltAt,
+			SourceDigest: sourceDigestForReceipt(result.SourceRoot != "", manifest),
+			InstallDir:   opts.InstallDir,
+			BinaryPath:   installedBinary,
+			SourceRoot:   result.SourceRoot,
+			SetupProfile: opts.Profile,
+			CLIOnly:      opts.CLIOnly,
+		}
+		receiptPath, receiptErr := writeReceipt(opts.Home, receipt)
+		if receiptErr != nil {
+			return result, receiptErr
+		}
+		result.ReceiptPath = receiptPath
+		result.Release = releaseInfo
+		if err := opts.recordInstall(cliinstall.InstallEntry{
+			Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryFile, Path: receiptPath, Prefix: filepath.Dir(receiptPath),
+		}); err != nil {
 			return result, err
 		}
-		fmt.Fprintf(opts.Stdout, "Installed authenticated Vrooli source to %s\n", root)
-		fmt.Fprintf(opts.Stdout, "Recorded source root in %s\n", filepath.Join(opts.Home, ".vrooli", "source-root"))
-	}
-	if opts.targetOS() != "windows" && !opts.NoPathUpdate && !pathContainsDir(os.Getenv("PATH"), opts.InstallDir) {
-		fmt.Fprintf(opts.Stdout, "Add %s to PATH, then run: vrooli setup\n", opts.InstallDir)
 	}
 	if opts.RunSetup {
 		code, err := opts.runSetup(ctx, installedBinary, result.SourceRoot)
@@ -170,6 +240,43 @@ func Install(ctx context.Context, opts Options) (Result, error) {
 		}
 	}
 	return result, nil
+}
+
+func sourceDigestForReceipt(sourceInstalled bool, manifest Manifest) string {
+	if !sourceInstalled {
+		return ""
+	}
+	return manifest[SourceAsset]
+}
+
+func shortRevision(info *ReleaseInfo) string {
+	if info == nil {
+		return ""
+	}
+	revision := strings.TrimSpace(info.Revision)
+	if len(revision) > 12 {
+		revision = revision[:12]
+	}
+	if info.Dirty {
+		revision += "+dirty"
+	}
+	return revision
+}
+
+// resolveProfile resolves the canonical setup profile, if named. The profile
+// controls both the setup handoff and the release artifact footprint: a
+// profile that selects no resources must not download and install managed
+// resource artifacts on a low-resource node.
+func (o *Options) resolveProfile() (setupcontract.Profile, error) {
+	if strings.TrimSpace(o.Profile) == "" {
+		return setupcontract.Profile{}, nil
+	}
+	profile, err := setupcontract.Resolve(o.Profile)
+	if err != nil {
+		return setupcontract.Profile{}, fmt.Errorf("--profile: %w", err)
+	}
+	o.Profile = profile.Name
+	return profile, nil
 }
 
 func (o *Options) applyDefaults() error {
@@ -190,7 +297,7 @@ func (o *Options) applyDefaults() error {
 		o.Home = home
 	}
 	if o.InstallDir == "" {
-		o.InstallDir = filepath.Join(o.Home, ".vrooli", "bin")
+		o.InstallDir = publicbundle.RuntimeBinDir(o.Home)
 	}
 	if o.GOOS == "" {
 		o.GOOS = runtime.GOOS

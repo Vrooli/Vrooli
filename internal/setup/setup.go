@@ -30,7 +30,7 @@ const (
 )
 
 const (
-	defaultEnvironment = "development"
+	defaultEnvironment = EnvironmentDevelopment
 	defaultAPIPort     = 8092
 	onboardingSlug     = "vrooli-onboarding"
 	onboardingSkipEnv  = "VROOLI_SKIP_ONBOARDING"
@@ -107,6 +107,14 @@ type Options struct {
 	profile *Profile
 }
 
+// onboardingApplyGrantRequired reports whether this setup invocation needs the
+// privileged onboarding-apply sudoers grant. A node/profile that disables the
+// onboarding handoff has no UI or API consumer for that grant, so requiring it
+// would add a privileged host mutation for an unused capability.
+func onboardingApplyGrantRequired(opts Options) bool {
+	return opts.Onboarding != onboardinghandoff.ModeNone
+}
+
 type apiLaunchSpec struct {
 	Command string
 	Args    []string
@@ -130,19 +138,19 @@ type setupPrivilegeSession interface {
 }
 
 type setupDeps struct {
-	currentHost                 func() vrooliruntime.Host
+	currentHost                 func() hostreqkit.Host
 	loadProject                 func(string) (scenario.Scenario, error)
 	markComplete                func(string, string) error
 	syncResourceSchema          func(string) error
 	newCLIInstallManager        func(root, home string) (cliInstallManager, error)
 	recordProjectInstall        func(root, home string) error
 	resolveHostRequirements     func(root, home string, opts hostreq.ResolveOptions) (hostreq.Resolution, error)
-	inspectRequirements         func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error)
-	ensureRequirements          func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error)
+	inspectRequirements         func(environment string, resolution hostreq.Resolution) (hostreqkit.Report, error)
+	ensureRequirements          func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error)
 	inspectSetupAssetPlan       func(context.Context, string, setupassets.Plan, string) (setupassets.Inspection, error)
 	applySetupAssetPlan         func(context.Context, string, string, string, setupassets.Inspection, io.Writer, io.Writer, setupprivilege.A2AssetCommitSession) error
 	newSetupPrivilegeSession    func(context.Context, string, io.Writer, io.Writer) setupPrivilegeSession
-	ensureBootstrapTools        func(home string, opts vrooliruntime.EnsureOptions, tools []string) error
+	ensureBootstrapTools        func(home string, opts hostreqkit.EnsureOptions, tools []string) error
 	elevationFacts              func() hostreqkit.ElevationFacts
 	newPortsManager             func(root, home string) (*ports.Manager, error)
 	startProjectAPI             func(root string, spec apiLaunchSpec, stdout, stderr io.Writer) error

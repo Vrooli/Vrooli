@@ -72,6 +72,12 @@ const (
 	// MachineServiceGetMachineDriftProcedure is the fully-qualified name of the MachineService's
 	// GetMachineDrift RPC.
 	MachineServiceGetMachineDriftProcedure = "/vrooli.vrooli_bridge.v1.machines.MachineService/GetMachineDrift"
+	// MachineServiceSetDesktopLinkProcedure is the fully-qualified name of the MachineService's
+	// SetDesktopLink RPC.
+	MachineServiceSetDesktopLinkProcedure = "/vrooli.vrooli_bridge.v1.machines.MachineService/SetDesktopLink"
+	// MachineServiceUpdatePairedAgentProcedure is the fully-qualified name of the MachineService's
+	// UpdatePairedAgent RPC.
+	MachineServiceUpdatePairedAgentProcedure = "/vrooli.vrooli_bridge.v1.machines.MachineService/UpdatePairedAgent"
 	// MachineServiceRevokeMachineNodeProcedure is the fully-qualified name of the MachineService's
 	// RevokeMachineNode RPC.
 	MachineServiceRevokeMachineNodeProcedure = "/vrooli.vrooli_bridge.v1.machines.MachineService/RevokeMachineNode"
@@ -101,6 +107,12 @@ type MachineServiceClient interface {
 	GetMachineConfiguration(context.Context, *connect.Request[machines.GetMachineRequest]) (*connect.Response[machines.GetMachineResponse], error)
 	ApplyMachineConfiguration(context.Context, *connect.Request[machines.ApplyMachinePolicyRequest]) (*connect.Response[machines.ApplyMachinePolicyResponse], error)
 	GetMachineDrift(context.Context, *connect.Request[machines.GetMachineRequest]) (*connect.Response[machines.GetMachineResponse], error)
+	// Carry the paired desktop's authenticated Bridge calls over its existing
+	// verified SSH connection. This does not grant screen or input access.
+	SetDesktopLink(context.Context, *connect.Request[machines.SetDesktopLinkRequest]) (*connect.Response[machines.DesktopLink], error)
+	// Refresh only the agent running for the reviewed Mac login. The controller
+	// selects and signs the build. No enrollment or service settings change.
+	UpdatePairedAgent(context.Context, *connect.Request[machines.UpdatePairedAgentRequest]) (*connect.Response[machines.UpdatePairedAgentResponse], error)
 	RevokeMachineNode(context.Context, *connect.Request[machines.RevokeMachineNodeRequest]) (*connect.Response[machines.RevokeMachineNodeResponse], error)
 	RepairMachine(context.Context, *connect.Request[machines.RepairMachineRequest]) (*connect.Response[machines.RepairMachineResponse], error)
 	MergeMachines(context.Context, *connect.Request[machines.MergeMachinesRequest]) (*connect.Response[machines.MergeMachinesResponse], error)
@@ -197,6 +209,18 @@ func NewMachineServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(machineServiceMethods.ByName("GetMachineDrift")),
 			connect.WithClientOptions(opts...),
 		),
+		setDesktopLink: connect.NewClient[machines.SetDesktopLinkRequest, machines.DesktopLink](
+			httpClient,
+			baseURL+MachineServiceSetDesktopLinkProcedure,
+			connect.WithSchema(machineServiceMethods.ByName("SetDesktopLink")),
+			connect.WithClientOptions(opts...),
+		),
+		updatePairedAgent: connect.NewClient[machines.UpdatePairedAgentRequest, machines.UpdatePairedAgentResponse](
+			httpClient,
+			baseURL+MachineServiceUpdatePairedAgentProcedure,
+			connect.WithSchema(machineServiceMethods.ByName("UpdatePairedAgent")),
+			connect.WithClientOptions(opts...),
+		),
 		revokeMachineNode: connect.NewClient[machines.RevokeMachineNodeRequest, machines.RevokeMachineNodeResponse](
 			httpClient,
 			baseURL+MachineServiceRevokeMachineNodeProcedure,
@@ -239,6 +263,8 @@ type machineServiceClient struct {
 	getMachineConfiguration      *connect.Client[machines.GetMachineRequest, machines.GetMachineResponse]
 	applyMachineConfiguration    *connect.Client[machines.ApplyMachinePolicyRequest, machines.ApplyMachinePolicyResponse]
 	getMachineDrift              *connect.Client[machines.GetMachineRequest, machines.GetMachineResponse]
+	setDesktopLink               *connect.Client[machines.SetDesktopLinkRequest, machines.DesktopLink]
+	updatePairedAgent            *connect.Client[machines.UpdatePairedAgentRequest, machines.UpdatePairedAgentResponse]
 	revokeMachineNode            *connect.Client[machines.RevokeMachineNodeRequest, machines.RevokeMachineNodeResponse]
 	repairMachine                *connect.Client[machines.RepairMachineRequest, machines.RepairMachineResponse]
 	mergeMachines                *connect.Client[machines.MergeMachinesRequest, machines.MergeMachinesResponse]
@@ -313,6 +339,16 @@ func (c *machineServiceClient) GetMachineDrift(ctx context.Context, req *connect
 	return c.getMachineDrift.CallUnary(ctx, req)
 }
 
+// SetDesktopLink calls vrooli.vrooli_bridge.v1.machines.MachineService.SetDesktopLink.
+func (c *machineServiceClient) SetDesktopLink(ctx context.Context, req *connect.Request[machines.SetDesktopLinkRequest]) (*connect.Response[machines.DesktopLink], error) {
+	return c.setDesktopLink.CallUnary(ctx, req)
+}
+
+// UpdatePairedAgent calls vrooli.vrooli_bridge.v1.machines.MachineService.UpdatePairedAgent.
+func (c *machineServiceClient) UpdatePairedAgent(ctx context.Context, req *connect.Request[machines.UpdatePairedAgentRequest]) (*connect.Response[machines.UpdatePairedAgentResponse], error) {
+	return c.updatePairedAgent.CallUnary(ctx, req)
+}
+
 // RevokeMachineNode calls vrooli.vrooli_bridge.v1.machines.MachineService.RevokeMachineNode.
 func (c *machineServiceClient) RevokeMachineNode(ctx context.Context, req *connect.Request[machines.RevokeMachineNodeRequest]) (*connect.Response[machines.RevokeMachineNodeResponse], error) {
 	return c.revokeMachineNode.CallUnary(ctx, req)
@@ -350,6 +386,12 @@ type MachineServiceHandler interface {
 	GetMachineConfiguration(context.Context, *connect.Request[machines.GetMachineRequest]) (*connect.Response[machines.GetMachineResponse], error)
 	ApplyMachineConfiguration(context.Context, *connect.Request[machines.ApplyMachinePolicyRequest]) (*connect.Response[machines.ApplyMachinePolicyResponse], error)
 	GetMachineDrift(context.Context, *connect.Request[machines.GetMachineRequest]) (*connect.Response[machines.GetMachineResponse], error)
+	// Carry the paired desktop's authenticated Bridge calls over its existing
+	// verified SSH connection. This does not grant screen or input access.
+	SetDesktopLink(context.Context, *connect.Request[machines.SetDesktopLinkRequest]) (*connect.Response[machines.DesktopLink], error)
+	// Refresh only the agent running for the reviewed Mac login. The controller
+	// selects and signs the build. No enrollment or service settings change.
+	UpdatePairedAgent(context.Context, *connect.Request[machines.UpdatePairedAgentRequest]) (*connect.Response[machines.UpdatePairedAgentResponse], error)
 	RevokeMachineNode(context.Context, *connect.Request[machines.RevokeMachineNodeRequest]) (*connect.Response[machines.RevokeMachineNodeResponse], error)
 	RepairMachine(context.Context, *connect.Request[machines.RepairMachineRequest]) (*connect.Response[machines.RepairMachineResponse], error)
 	MergeMachines(context.Context, *connect.Request[machines.MergeMachinesRequest]) (*connect.Response[machines.MergeMachinesResponse], error)
@@ -441,6 +483,18 @@ func NewMachineServiceHandler(svc MachineServiceHandler, opts ...connect.Handler
 		connect.WithSchema(machineServiceMethods.ByName("GetMachineDrift")),
 		connect.WithHandlerOptions(opts...),
 	)
+	machineServiceSetDesktopLinkHandler := connect.NewUnaryHandler(
+		MachineServiceSetDesktopLinkProcedure,
+		svc.SetDesktopLink,
+		connect.WithSchema(machineServiceMethods.ByName("SetDesktopLink")),
+		connect.WithHandlerOptions(opts...),
+	)
+	machineServiceUpdatePairedAgentHandler := connect.NewUnaryHandler(
+		MachineServiceUpdatePairedAgentProcedure,
+		svc.UpdatePairedAgent,
+		connect.WithSchema(machineServiceMethods.ByName("UpdatePairedAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
 	machineServiceRevokeMachineNodeHandler := connect.NewUnaryHandler(
 		MachineServiceRevokeMachineNodeProcedure,
 		svc.RevokeMachineNode,
@@ -493,6 +547,10 @@ func NewMachineServiceHandler(svc MachineServiceHandler, opts ...connect.Handler
 			machineServiceApplyMachineConfigurationHandler.ServeHTTP(w, r)
 		case MachineServiceGetMachineDriftProcedure:
 			machineServiceGetMachineDriftHandler.ServeHTTP(w, r)
+		case MachineServiceSetDesktopLinkProcedure:
+			machineServiceSetDesktopLinkHandler.ServeHTTP(w, r)
+		case MachineServiceUpdatePairedAgentProcedure:
+			machineServiceUpdatePairedAgentHandler.ServeHTTP(w, r)
 		case MachineServiceRevokeMachineNodeProcedure:
 			machineServiceRevokeMachineNodeHandler.ServeHTTP(w, r)
 		case MachineServiceRepairMachineProcedure:
@@ -560,6 +618,14 @@ func (UnimplementedMachineServiceHandler) ApplyMachineConfiguration(context.Cont
 
 func (UnimplementedMachineServiceHandler) GetMachineDrift(context.Context, *connect.Request[machines.GetMachineRequest]) (*connect.Response[machines.GetMachineResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.machines.MachineService.GetMachineDrift is not implemented"))
+}
+
+func (UnimplementedMachineServiceHandler) SetDesktopLink(context.Context, *connect.Request[machines.SetDesktopLinkRequest]) (*connect.Response[machines.DesktopLink], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.machines.MachineService.SetDesktopLink is not implemented"))
+}
+
+func (UnimplementedMachineServiceHandler) UpdatePairedAgent(context.Context, *connect.Request[machines.UpdatePairedAgentRequest]) (*connect.Response[machines.UpdatePairedAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.machines.MachineService.UpdatePairedAgent is not implemented"))
 }
 
 func (UnimplementedMachineServiceHandler) RevokeMachineNode(context.Context, *connect.Request[machines.RevokeMachineNodeRequest]) (*connect.Response[machines.RevokeMachineNodeResponse], error) {

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file compute-manager/v1/setup/setup.proto.
  */
 export const file_compute_manager_v1_setup_setup: GenFile = /*@__PURE__*/
-  fileDesc("CiRjb21wdXRlLW1hbmFnZXIvdjEvc2V0dXAvc2V0dXAucHJvdG8SH3Zyb29saS5jb21wdXRlX21hbmFnZXIudjEuc2V0dXAibAoLQ29uc29sZVN0ZXASCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSFAoMaW5zdHJ1Y3Rpb25zGAMgASgJEgsKA3VybBgEIAEoCRIQCghkZWNpc2lvbhgFIAEoCRINCgVzdGF0ZRgGIAEoCSJYCgVQcm9iZRIKCgJpZBgBIAEoCRIOCgZtZXRob2QYAiABKAkSDAoEcGF0aBgDIAEoCRISCgpwZXJtaXNzaW9uGAQgASgJEhEKCXJlYWRfb25seRgFIAEoCCJ3CgVPZmZlchIKCgJpZBgBIAEoCRINCgVsYWJlbBgCIAEoCRILCgNjcHUYAyABKAkSDgoGbWVtb3J5GAQgASgJEg8KB3JlZ2lvbnMYBSADKAkSEgoKdmNwdV9jb3VudBgGIAEoDRIRCgltZW1vcnlfZ2IYByABKA0i5QMKCFByb3ZpZGVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLY29uc29sZV91cmwYAyABKAkSHQoVY3JlZGVudGlhbF9sb2dpY2FsX2lkGAQgASgJEhgKEGNyZWRlbnRpYWxfZmllbGQYBSABKAkSGAoQY3JlZGVudGlhbF9sYWJlbBgGIAEoCRIZChFjcmVkZW50aWFsX3Njb3BlcxgHIAMoCRJDCg1jb25zb2xlX3N0ZXBzGAggAygLMiwudnJvb2xpLmNvbXB1dGVfbWFuYWdlci52MS5zZXR1cC5Db25zb2xlU3RlcBI2CgZwcm9iZXMYCSADKAsyJi52cm9vbGkuY29tcHV0ZV9tYW5hZ2VyLnYxLnNldHVwLlByb2JlEjYKBm9mZmVycxgKIAMoCzImLnZyb29saS5jb21wdXRlX21hbmFnZXIudjEuc2V0dXAuT2ZmZXISUgoNYmlsbGluZ19mYWN0cxgLIAMoCzI7LnZyb29saS5jb21wdXRlX21hbmFnZXIudjEuc2V0dXAuUHJvdmlkZXIuQmlsbGluZ0ZhY3RzRW50cnkaMwoRQmlsbGluZ0ZhY3RzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKsAQoRUmVhZGluZXNzRXZpZGVuY2USCgoCaWQYASABKAkSDQoFc3RhdGUYAiABKAkSEAoIdmVyaWZpZWQYAyABKAgSDgoGZGV0YWlsGAQgASgJEi4KCmNoZWNrZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnNvdXJjZV91cmwYBiABKAkSFgoOc291cmNlX3ZlcnNpb24YByABKAkivQIKCVByaWNlRmFjdBIQCghwcm92aWRlchgBIAEoCRIQCghvZmZlcl9pZBgCIAEoCRIOCgZyZWdpb24YAyABKAkSDAoEc2l6ZRgEIAEoCRIQCghjdXJyZW5jeRgFIAEoCRIeChZzZXJ2ZXJfbWlub3JfcGVyX21vbnRoGAYgASgDEhwKFGlwdjRfbWlub3JfcGVyX21vbnRoGAcgASgDEhEKCXRheF9iYXNpcxgIIAEoCRISCgpzb3VyY2VfdXJsGAkgASgJEhYKDnNvdXJjZV92ZXJzaW9uGAogASgJEi8KC29ic2VydmVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpleHBpcmVzX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLTAgoRUHJvdmlkZXJSZWFkaW5lc3MSEwoLcHJvdmlkZXJfaWQYASABKAkSDwoHY3VycmVudBgCIAEoCRJECghldmlkZW5jZRgDIAMoCzIyLnZyb29saS5jb21wdXRlX21hbmFnZXIudjEuc2V0dXAuUmVhZGluZXNzRXZpZGVuY2USGQoRY3JlZGVudGlhbF9zdGF0dXMYBCABKAkSEwoLYWN0aXZlX3N0ZXAYBSABKAkSDgoGYXNrX2lkGAYgASgJEhMKC2xhc3RfYW5zd2VyGAcgASgJEhgKEHB1cmNoYXNlX2VuYWJsZWQYCCABKAgSOgoGcHJpY2VzGAkgAygLMioudnJvb2xpLmNvbXB1dGVfbWFuYWdlci52MS5zZXR1cC5QcmljZUZhY3QSJwofbWFya2V0X3NvdXJjZV9jcmVkZW50aWFsX3N0YXR1cxgKIAEoCSIWChRMaXN0UHJvdmlkZXJzUmVxdWVzdCJVChVMaXN0UHJvdmlkZXJzUmVzcG9uc2USPAoJcHJvdmlkZXJzGAEgAygLMikudnJvb2xpLmNvbXB1dGVfbWFuYWdlci52MS5zZXR1cC5Qcm92aWRlciI9ChVCZWdpblNldHVwU3RlcFJlcXVlc3QSEwoLcHJvdmlkZXJfaWQYASABKAkSDwoHc3RlcF9pZBgCIAEoCSI3ChZCZWdpblNldHVwU3RlcFJlc3BvbnNlEg4KBmFza19pZBgBIAEoCRINCgVzdGF0ZRgCIAEoCSIqChNHZXRSZWFkaW5lc3NSZXF1ZXN0EhMKC3Byb3ZpZGVyX2lkGAEgASgJIl0KFEdldFJlYWRpbmVzc1Jlc3BvbnNlEkUKCXJlYWRpbmVzcxgBIAEoCzIyLnZyb29saS5jb21wdXRlX21hbmFnZXIudjEuc2V0dXAuUHJvdmlkZXJSZWFkaW5lc3MiSgoVVmVyaWZ5UHJvdmlkZXJSZXF1ZXN0EhMKC3Byb3ZpZGVyX2lkGAEgASgJEg4KBnJlZ2lvbhgCIAEoCRIMCgRzaXplGAMgASgJIl8KFlZlcmlmeVByb3ZpZGVyUmVzcG9uc2USRQoJcmVhZGluZXNzGAEgASgLMjIudnJvb2xpLmNvbXB1dGVfbWFuYWdlci52MS5zZXR1cC5Qcm92aWRlclJlYWRpbmVzczKTBAoMU2V0dXBTZXJ2aWNlEn4KDUxpc3RQcm92aWRlcnMSNS52cm9vbGkuY29tcHV0ZV9tYW5hZ2VyLnYxLnNldHVwLkxpc3RQcm92aWRlcnNSZXF1ZXN0GjYudnJvb2xpLmNvbXB1dGVfbWFuYWdlci52MS5zZXR1cC5MaXN0UHJvdmlkZXJzUmVzcG9uc2USgQEKDkJlZ2luU2V0dXBTdGVwEjYudnJvb2xpLmNvbXB1dGVfbWFuYWdlci52MS5zZXR1cC5CZWdpblNldHVwU3RlcFJlcXVlc3QaNy52cm9vbGkuY29tcHV0ZV9tYW5hZ2VyLnYxLnNldHVwLkJlZ2luU2V0dXBTdGVwUmVzcG9uc2USewoMR2V0UmVhZGluZXNzEjQudnJvb2xpLmNvbXB1dGVfbWFuYWdlci52MS5zZXR1cC5HZXRSZWFkaW5lc3NSZXF1ZXN0GjUudnJvb2xpLmNvbXB1dGVfbWFuYWdlci52MS5zZXR1cC5HZXRSZWFkaW5lc3NSZXNwb25zZRKBAQoOVmVyaWZ5UHJvdmlkZXISNi52cm9vbGkuY29tcHV0ZV9tYW5hZ2VyLnYxLnNldHVwLlZlcmlmeVByb3ZpZGVyUmVxdWVzdBo3LnZyb29saS5jb21wdXRlX21hbmFnZXIudjEuc2V0dXAuVmVyaWZ5UHJvdmlkZXJSZXNwb25zZUJSWlBnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL2NvbXB1dGUtbWFuYWdlci92MS9zZXR1cDtzZXR1cF92MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("CiRjb21wdXRlLW1hbmFnZXIvdjEvc2V0dXAvc2V0dXAucHJvdG8SH3Zyb29saS5jb21wdXRlX21hbmFnZXIudjEuc2V0dXAibAoLQ29uc29sZVN0ZXASCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSFAoMaW5zdHJ1Y3Rpb25zGAMgASgJEgsKA3VybBgEIAEoCRIQCghkZWNpc2lvbhgFIAEoCRINCgVzdGF0ZRgGIAEoCSJYCgVQcm9iZRIKCgJpZBgBIAEoCRIOCgZtZXRob2QYAiABKAkSDAoEcGF0aBgDIAEoCRISCgpwZXJtaXNzaW9uGAQgASgJEhEKCXJlYWRfb25seRgFIAEoCCKCAgoIV29ya2xvYWQSEAoIc2NlbmFyaW8YASABKAkSEAoIb2ZmZXJfaWQYAiABKAkSFQoNYnJvd3Nlcl9zbG90cxgDIAEoDRIZChFleGVjdXRpb25fc2Vjb25kcxgEIAEoDRIVCg1kcmFpbl9zZWNvbmRzGAUgASgNEhUKDWxlYXNlX3NlY29uZHMYBiABKA0SEgoKY3B1X21pbGxpcxgHIAEoDRISCgptZW1vcnlfbWliGAggASgNEiMKG2NvbXB1dGVfbWFuYWdlcl9yZXZpZXdfcGF0aBgJIAEoCRIWCg5wcmVmbGlnaHRfcGF0aBgKIAEoCRINCgVpbWFnZRgLIAEoCSK1AQoFT2ZmZXISCgoCaWQYASABKAkSDQoFbGFiZWwYAiABKAkSCwoDY3B1GAMgASgJEg4KBm1lbW9yeRgEIAEoCRIPCgdyZWdpb25zGAUgAygJEhIKCnZjcHVfY291bnQYBiABKA0SEQoJbWVtb3J5X2diGAcgASgNEjwKCXdvcmtsb2FkcxgIIAMoCzIpLnZyb29saS5jb21wdXRlX21hbmFnZXIudjEuc2V0dXAuV29ya2xvYWQi5QMKCFByb3ZpZGVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLY29uc29sZV91cmwYAyABKAkSHQoVY3JlZGVudGlhbF9sb2dpY2FsX2lkGAQgASgJEhgKEGNyZWRlbnRpYWxfZmllbGQYBSABKAkSGAoQY3JlZGVudGlhbF9sYWJlbBgGIAEoCRIZChFjcmVkZW50aWFsX3Njb3BlcxgHIAMoCRJDCg1jb25zb2xlX3N0ZXBzGAggAygLMiwudnJvb2xpLmNvbXB1dGVfbWFuYWdlci52MS5zZXR1cC5Db25zb2xlU3RlcBI2CgZwcm9iZXMYCSADKAsyJi52cm9vbGkuY29tcHV0ZV9tYW5hZ2VyLnYxLnNldHVwLlByb2JlEjYKBm9mZmVycxgKIAMoCzImLnZyb29saS5jb21wdXRlX21hbmFnZXIudjEuc2V0dXAuT2ZmZXISUgoNYmlsbGluZ19mYWN0cxgLIAMoCzI7LnZyb29saS5jb21wdXRlX21hbmFnZXIudjEuc2V0dXAuUHJvdmlkZXIuQmlsbGluZ0ZhY3RzRW50cnkaMwoRQmlsbGluZ0ZhY3RzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKsAQoRUmVhZGluZXNzRXZpZGVuY2USCgoCaWQYASABKAkSDQoFc3RhdGUYAiABKAkSEAoIdmVyaWZpZWQYAyABKAgSDgoGZGV0YWlsGAQgASgJEi4KCmNoZWNrZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnNvdXJjZV91cmwYBiABKAkSFgoOc291cmNlX3ZlcnNpb24YByABKAkivQIKCVByaWNlRmFjdBIQCghwcm92aWRlchgBIAEoCRIQCghvZmZlcl9pZBgCIAEoCRIOCgZyZWdpb24YAyABKAkSDAoEc2l6ZRgEIAEoCRIQCghjdXJyZW5jeRgFIAEoCRIeChZzZXJ2ZXJfbWlub3JfcGVyX21vbnRoGAYgASgDEhwKFGlwdjRfbWlub3JfcGVyX21vbnRoGAcgASgDEhEKCXRheF9iYXNpcxgIIAEoCRISCgpzb3VyY2VfdXJsGAkgASgJEhYKDnNvdXJjZV92ZXJzaW9uGAogASgJEi8KC29ic2VydmVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpleHBpcmVzX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLTAgoRUHJvdmlkZXJSZWFkaW5lc3MSEwoLcHJvdmlkZXJfaWQYASABKAkSDwoHY3VycmVudBgCIAEoCRJECghldmlkZW5jZRgDIAMoCzIyLnZyb29saS5jb21wdXRlX21hbmFnZXIudjEuc2V0dXAuUmVhZGluZXNzRXZpZGVuY2USGQoRY3JlZGVudGlhbF9zdGF0dXMYBCABKAkSEwoLYWN0aXZlX3N0ZXAYBSABKAkSDgoGYXNrX2lkGAYgASgJEhMKC2xhc3RfYW5zd2VyGAcgASgJEhgKEHB1cmNoYXNlX2VuYWJsZWQYCCABKAgSOgoGcHJpY2VzGAkgAygLMioudnJvb2xpLmNvbXB1dGVfbWFuYWdlci52MS5zZXR1cC5QcmljZUZhY3QSJwofbWFya2V0X3NvdXJjZV9jcmVkZW50aWFsX3N0YXR1cxgKIAEoCSIWChRMaXN0UHJvdmlkZXJzUmVxdWVzdCJVChVMaXN0UHJvdmlkZXJzUmVzcG9uc2USPAoJcHJvdmlkZXJzGAEgAygLMikudnJvb2xpLmNvbXB1dGVfbWFuYWdlci52MS5zZXR1cC5Qcm92aWRlciI9ChVCZWdpblNldHVwU3RlcFJlcXVlc3QSEwoLcHJvdmlkZXJfaWQYASABKAkSDwoHc3RlcF9pZBgCIAEoCSI3ChZCZWdpblNldHVwU3RlcFJlc3BvbnNlEg4KBmFza19pZBgBIAEoCRINCgVzdGF0ZRgCIAEoCSIqChNHZXRSZWFkaW5lc3NSZXF1ZXN0EhMKC3Byb3ZpZGVyX2lkGAEgASgJIl0KFEdldFJlYWRpbmVzc1Jlc3BvbnNlEkUKCXJlYWRpbmVzcxgBIAEoCzIyLnZyb29saS5jb21wdXRlX21hbmFnZXIudjEuc2V0dXAuUHJvdmlkZXJSZWFkaW5lc3MiSgoVVmVyaWZ5UHJvdmlkZXJSZXF1ZXN0EhMKC3Byb3ZpZGVyX2lkGAEgASgJEg4KBnJlZ2lvbhgCIAEoCRIMCgRzaXplGAMgASgJIl8KFlZlcmlmeVByb3ZpZGVyUmVzcG9uc2USRQoJcmVhZGluZXNzGAEgASgLMjIudnJvb2xpLmNvbXB1dGVfbWFuYWdlci52MS5zZXR1cC5Qcm92aWRlclJlYWRpbmVzczKTBAoMU2V0dXBTZXJ2aWNlEn4KDUxpc3RQcm92aWRlcnMSNS52cm9vbGkuY29tcHV0ZV9tYW5hZ2VyLnYxLnNldHVwLkxpc3RQcm92aWRlcnNSZXF1ZXN0GjYudnJvb2xpLmNvbXB1dGVfbWFuYWdlci52MS5zZXR1cC5MaXN0UHJvdmlkZXJzUmVzcG9uc2USgQEKDkJlZ2luU2V0dXBTdGVwEjYudnJvb2xpLmNvbXB1dGVfbWFuYWdlci52MS5zZXR1cC5CZWdpblNldHVwU3RlcFJlcXVlc3QaNy52cm9vbGkuY29tcHV0ZV9tYW5hZ2VyLnYxLnNldHVwLkJlZ2luU2V0dXBTdGVwUmVzcG9uc2USewoMR2V0UmVhZGluZXNzEjQudnJvb2xpLmNvbXB1dGVfbWFuYWdlci52MS5zZXR1cC5HZXRSZWFkaW5lc3NSZXF1ZXN0GjUudnJvb2xpLmNvbXB1dGVfbWFuYWdlci52MS5zZXR1cC5HZXRSZWFkaW5lc3NSZXNwb25zZRKBAQoOVmVyaWZ5UHJvdmlkZXISNi52cm9vbGkuY29tcHV0ZV9tYW5hZ2VyLnYxLnNldHVwLlZlcmlmeVByb3ZpZGVyUmVxdWVzdBo3LnZyb29saS5jb21wdXRlX21hbmFnZXIudjEuc2V0dXAuVmVyaWZ5UHJvdmlkZXJSZXNwb25zZUJSWlBnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL2NvbXB1dGUtbWFuYWdlci92MS9zZXR1cDtzZXR1cF92MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message vrooli.compute_manager.v1.setup.ConsoleStep
@@ -94,6 +94,76 @@ export const ProbeSchema: GenMessage<Probe> = /*@__PURE__*/
   messageDesc(file_compute_manager_v1_setup_setup, 1);
 
 /**
+ * A workload describes an advisory sizing comparison on a catalog offer.
+ * No field grants capacity, authorizes a provider mutation or quotes spend.
+ *
+ * @generated from message vrooli.compute_manager.v1.setup.Workload
+ */
+export type Workload = Message<"vrooli.compute_manager.v1.setup.Workload"> & {
+  /**
+   * @generated from field: string scenario = 1;
+   */
+  scenario: string;
+
+  /**
+   * @generated from field: string offer_id = 2;
+   */
+  offerId: string;
+
+  /**
+   * @generated from field: uint32 browser_slots = 3;
+   */
+  browserSlots: number;
+
+  /**
+   * @generated from field: uint32 execution_seconds = 4;
+   */
+  executionSeconds: number;
+
+  /**
+   * @generated from field: uint32 drain_seconds = 5;
+   */
+  drainSeconds: number;
+
+  /**
+   * @generated from field: uint32 lease_seconds = 6;
+   */
+  leaseSeconds: number;
+
+  /**
+   * @generated from field: uint32 cpu_millis = 7;
+   */
+  cpuMillis: number;
+
+  /**
+   * @generated from field: uint32 memory_mib = 8;
+   */
+  memoryMib: number;
+
+  /**
+   * @generated from field: string compute_manager_review_path = 9;
+   */
+  computeManagerReviewPath: string;
+
+  /**
+   * @generated from field: string preflight_path = 10;
+   */
+  preflightPath: string;
+
+  /**
+   * @generated from field: string image = 11;
+   */
+  image: string;
+};
+
+/**
+ * Describes the message vrooli.compute_manager.v1.setup.Workload.
+ * Use `create(WorkloadSchema)` to create a new message.
+ */
+export const WorkloadSchema: GenMessage<Workload> = /*@__PURE__*/
+  messageDesc(file_compute_manager_v1_setup_setup, 2);
+
+/**
  * @generated from message vrooli.compute_manager.v1.setup.Offer
  */
 export type Offer = Message<"vrooli.compute_manager.v1.setup.Offer"> & {
@@ -135,6 +205,11 @@ export type Offer = Message<"vrooli.compute_manager.v1.setup.Offer"> & {
    * @generated from field: uint32 memory_gb = 7;
    */
   memoryGb: number;
+
+  /**
+   * @generated from field: repeated vrooli.compute_manager.v1.setup.Workload workloads = 8;
+   */
+  workloads: Workload[];
 };
 
 /**
@@ -142,7 +217,7 @@ export type Offer = Message<"vrooli.compute_manager.v1.setup.Offer"> & {
  * Use `create(OfferSchema)` to create a new message.
  */
 export const OfferSchema: GenMessage<Offer> = /*@__PURE__*/
-  messageDesc(file_compute_manager_v1_setup_setup, 2);
+  messageDesc(file_compute_manager_v1_setup_setup, 3);
 
 /**
  * @generated from message vrooli.compute_manager.v1.setup.Provider
@@ -209,7 +284,7 @@ export type Provider = Message<"vrooli.compute_manager.v1.setup.Provider"> & {
  * Use `create(ProviderSchema)` to create a new message.
  */
 export const ProviderSchema: GenMessage<Provider> = /*@__PURE__*/
-  messageDesc(file_compute_manager_v1_setup_setup, 3);
+  messageDesc(file_compute_manager_v1_setup_setup, 4);
 
 /**
  * @generated from message vrooli.compute_manager.v1.setup.ReadinessEvidence
@@ -256,7 +331,7 @@ export type ReadinessEvidence = Message<"vrooli.compute_manager.v1.setup.Readine
  * Use `create(ReadinessEvidenceSchema)` to create a new message.
  */
 export const ReadinessEvidenceSchema: GenMessage<ReadinessEvidence> = /*@__PURE__*/
-  messageDesc(file_compute_manager_v1_setup_setup, 4);
+  messageDesc(file_compute_manager_v1_setup_setup, 5);
 
 /**
  * @generated from message vrooli.compute_manager.v1.setup.PriceFact
@@ -328,7 +403,7 @@ export type PriceFact = Message<"vrooli.compute_manager.v1.setup.PriceFact"> & {
  * Use `create(PriceFactSchema)` to create a new message.
  */
 export const PriceFactSchema: GenMessage<PriceFact> = /*@__PURE__*/
-  messageDesc(file_compute_manager_v1_setup_setup, 5);
+  messageDesc(file_compute_manager_v1_setup_setup, 6);
 
 /**
  * @generated from message vrooli.compute_manager.v1.setup.ProviderReadiness
@@ -390,7 +465,7 @@ export type ProviderReadiness = Message<"vrooli.compute_manager.v1.setup.Provide
  * Use `create(ProviderReadinessSchema)` to create a new message.
  */
 export const ProviderReadinessSchema: GenMessage<ProviderReadiness> = /*@__PURE__*/
-  messageDesc(file_compute_manager_v1_setup_setup, 6);
+  messageDesc(file_compute_manager_v1_setup_setup, 7);
 
 /**
  * @generated from message vrooli.compute_manager.v1.setup.ListProvidersRequest
@@ -403,7 +478,7 @@ export type ListProvidersRequest = Message<"vrooli.compute_manager.v1.setup.List
  * Use `create(ListProvidersRequestSchema)` to create a new message.
  */
 export const ListProvidersRequestSchema: GenMessage<ListProvidersRequest> = /*@__PURE__*/
-  messageDesc(file_compute_manager_v1_setup_setup, 7);
+  messageDesc(file_compute_manager_v1_setup_setup, 8);
 
 /**
  * @generated from message vrooli.compute_manager.v1.setup.ListProvidersResponse
@@ -420,7 +495,7 @@ export type ListProvidersResponse = Message<"vrooli.compute_manager.v1.setup.Lis
  * Use `create(ListProvidersResponseSchema)` to create a new message.
  */
 export const ListProvidersResponseSchema: GenMessage<ListProvidersResponse> = /*@__PURE__*/
-  messageDesc(file_compute_manager_v1_setup_setup, 8);
+  messageDesc(file_compute_manager_v1_setup_setup, 9);
 
 /**
  * @generated from message vrooli.compute_manager.v1.setup.BeginSetupStepRequest
@@ -442,7 +517,7 @@ export type BeginSetupStepRequest = Message<"vrooli.compute_manager.v1.setup.Beg
  * Use `create(BeginSetupStepRequestSchema)` to create a new message.
  */
 export const BeginSetupStepRequestSchema: GenMessage<BeginSetupStepRequest> = /*@__PURE__*/
-  messageDesc(file_compute_manager_v1_setup_setup, 9);
+  messageDesc(file_compute_manager_v1_setup_setup, 10);
 
 /**
  * @generated from message vrooli.compute_manager.v1.setup.BeginSetupStepResponse
@@ -464,7 +539,7 @@ export type BeginSetupStepResponse = Message<"vrooli.compute_manager.v1.setup.Be
  * Use `create(BeginSetupStepResponseSchema)` to create a new message.
  */
 export const BeginSetupStepResponseSchema: GenMessage<BeginSetupStepResponse> = /*@__PURE__*/
-  messageDesc(file_compute_manager_v1_setup_setup, 10);
+  messageDesc(file_compute_manager_v1_setup_setup, 11);
 
 /**
  * @generated from message vrooli.compute_manager.v1.setup.GetReadinessRequest
@@ -481,7 +556,7 @@ export type GetReadinessRequest = Message<"vrooli.compute_manager.v1.setup.GetRe
  * Use `create(GetReadinessRequestSchema)` to create a new message.
  */
 export const GetReadinessRequestSchema: GenMessage<GetReadinessRequest> = /*@__PURE__*/
-  messageDesc(file_compute_manager_v1_setup_setup, 11);
+  messageDesc(file_compute_manager_v1_setup_setup, 12);
 
 /**
  * @generated from message vrooli.compute_manager.v1.setup.GetReadinessResponse
@@ -498,7 +573,7 @@ export type GetReadinessResponse = Message<"vrooli.compute_manager.v1.setup.GetR
  * Use `create(GetReadinessResponseSchema)` to create a new message.
  */
 export const GetReadinessResponseSchema: GenMessage<GetReadinessResponse> = /*@__PURE__*/
-  messageDesc(file_compute_manager_v1_setup_setup, 12);
+  messageDesc(file_compute_manager_v1_setup_setup, 13);
 
 /**
  * @generated from message vrooli.compute_manager.v1.setup.VerifyProviderRequest
@@ -525,7 +600,7 @@ export type VerifyProviderRequest = Message<"vrooli.compute_manager.v1.setup.Ver
  * Use `create(VerifyProviderRequestSchema)` to create a new message.
  */
 export const VerifyProviderRequestSchema: GenMessage<VerifyProviderRequest> = /*@__PURE__*/
-  messageDesc(file_compute_manager_v1_setup_setup, 13);
+  messageDesc(file_compute_manager_v1_setup_setup, 14);
 
 /**
  * @generated from message vrooli.compute_manager.v1.setup.VerifyProviderResponse
@@ -542,7 +617,7 @@ export type VerifyProviderResponse = Message<"vrooli.compute_manager.v1.setup.Ve
  * Use `create(VerifyProviderResponseSchema)` to create a new message.
  */
 export const VerifyProviderResponseSchema: GenMessage<VerifyProviderResponse> = /*@__PURE__*/
-  messageDesc(file_compute_manager_v1_setup_setup, 14);
+  messageDesc(file_compute_manager_v1_setup_setup, 15);
 
 /**
  * @generated from service vrooli.compute_manager.v1.setup.SetupService

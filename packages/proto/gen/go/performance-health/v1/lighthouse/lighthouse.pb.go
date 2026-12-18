@@ -74,6 +74,57 @@ func (LighthouseOutcome) EnumDescriptor() ([]byte, []int) {
 	return file_performance_health_v1_lighthouse_lighthouse_proto_rawDescGZIP(), []int{0}
 }
 
+// A cold landing measurement describes a fresh, signed-out page shell.
+// Authenticated application journeys are separate performance captures.
+type LighthouseScope int32
+
+const (
+	LighthouseScope_LIGHTHOUSE_SCOPE_UNSPECIFIED       LighthouseScope = 0
+	LighthouseScope_LIGHTHOUSE_SCOPE_CONFIGURED_PAGES  LighthouseScope = 1
+	LighthouseScope_LIGHTHOUSE_SCOPE_ANONYMOUS_LANDING LighthouseScope = 2
+)
+
+// Enum value maps for LighthouseScope.
+var (
+	LighthouseScope_name = map[int32]string{
+		0: "LIGHTHOUSE_SCOPE_UNSPECIFIED",
+		1: "LIGHTHOUSE_SCOPE_CONFIGURED_PAGES",
+		2: "LIGHTHOUSE_SCOPE_ANONYMOUS_LANDING",
+	}
+	LighthouseScope_value = map[string]int32{
+		"LIGHTHOUSE_SCOPE_UNSPECIFIED":       0,
+		"LIGHTHOUSE_SCOPE_CONFIGURED_PAGES":  1,
+		"LIGHTHOUSE_SCOPE_ANONYMOUS_LANDING": 2,
+	}
+)
+
+func (x LighthouseScope) Enum() *LighthouseScope {
+	p := new(LighthouseScope)
+	*p = x
+	return p
+}
+
+func (x LighthouseScope) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LighthouseScope) Descriptor() protoreflect.EnumDescriptor {
+	return file_performance_health_v1_lighthouse_lighthouse_proto_enumTypes[1].Descriptor()
+}
+
+func (LighthouseScope) Type() protoreflect.EnumType {
+	return &file_performance_health_v1_lighthouse_lighthouse_proto_enumTypes[1]
+}
+
+func (x LighthouseScope) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LighthouseScope.Descriptor instead.
+func (LighthouseScope) EnumDescriptor() ([]byte, []int) {
+	return file_performance_health_v1_lighthouse_lighthouse_proto_rawDescGZIP(), []int{1}
+}
+
 // LighthouseAccessibilityStatus classifies Lighthouse accessibility evidence.
 type LighthouseAccessibilityStatus int32
 
@@ -107,11 +158,11 @@ func (x LighthouseAccessibilityStatus) String() string {
 }
 
 func (LighthouseAccessibilityStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_performance_health_v1_lighthouse_lighthouse_proto_enumTypes[1].Descriptor()
+	return file_performance_health_v1_lighthouse_lighthouse_proto_enumTypes[2].Descriptor()
 }
 
 func (LighthouseAccessibilityStatus) Type() protoreflect.EnumType {
-	return &file_performance_health_v1_lighthouse_lighthouse_proto_enumTypes[1]
+	return &file_performance_health_v1_lighthouse_lighthouse_proto_enumTypes[2]
 }
 
 func (x LighthouseAccessibilityStatus) Number() protoreflect.EnumNumber {
@@ -120,13 +171,23 @@ func (x LighthouseAccessibilityStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use LighthouseAccessibilityStatus.Descriptor instead.
 func (LighthouseAccessibilityStatus) EnumDescriptor() ([]byte, []int) {
-	return file_performance_health_v1_lighthouse_lighthouse_proto_rawDescGZIP(), []int{1}
+	return file_performance_health_v1_lighthouse_lighthouse_proto_rawDescGZIP(), []int{2}
 }
 
 type RunLighthouseRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scenario      string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
-	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Scenario string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	// Optional scenario directory for configured-page measurements only.
+	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	// A canonical route declared exactly once in the scenario's Lighthouse config.
+	// This mode requires the private owner socket and a fresh, anonymous browser.
+	RoutePath string `protobuf:"bytes,3,opt,name=route_path,json=routePath,proto3" json:"route_path,omitempty"`
+	// Supply 1 or 3 with route_path. Three loads produce category medians.
+	ColdLoads uint32 `protobuf:"varint,4,opt,name=cold_loads,json=coldLoads,proto3" json:"cold_loads,omitempty"`
+	// For a single approved cold load, supply this exact loopback HTTP URL and
+	// cold_loads=1. Omit path and route_path. The private owner checks the
+	// discovered UI origin and the declared page before loading anything.
+	ReviewedUrl   string `protobuf:"bytes,5,opt,name=reviewed_url,json=reviewedUrl,proto3" json:"reviewed_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -175,14 +236,39 @@ func (x *RunLighthouseRequest) GetPath() string {
 	return ""
 }
 
+func (x *RunLighthouseRequest) GetRoutePath() string {
+	if x != nil {
+		return x.RoutePath
+	}
+	return ""
+}
+
+func (x *RunLighthouseRequest) GetColdLoads() uint32 {
+	if x != nil {
+		return x.ColdLoads
+	}
+	return 0
+}
+
+func (x *RunLighthouseRequest) GetReviewedUrl() string {
+	if x != nil {
+		return x.ReviewedUrl
+	}
+	return ""
+}
+
 type RunLighthouseResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Scenario string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
 	Outcome  LighthouseOutcome      `protobuf:"varint,2,opt,name=outcome,proto3,enum=vrooli.performance_health.v1.lighthouse.LighthouseOutcome" json:"outcome,omitempty"`
 	Pages    []*PageScore           `protobuf:"bytes,3,rep,name=pages,proto3" json:"pages,omitempty"`
 	// Human-readable reason when skipped/failed.
-	Reason        string               `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
-	Metrics       *v1.ExecutionMetrics `protobuf:"bytes,5,opt,name=metrics,proto3" json:"metrics,omitempty"`
+	Reason    string               `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	Metrics   *v1.ExecutionMetrics `protobuf:"bytes,5,opt,name=metrics,proto3" json:"metrics,omitempty"`
+	RoutePath string               `protobuf:"bytes,6,opt,name=route_path,json=routePath,proto3" json:"route_path,omitempty"`
+	// Completed, verified measurements of route_path. No partial score is returned.
+	ColdLoads     uint32          `protobuf:"varint,7,opt,name=cold_loads,json=coldLoads,proto3" json:"cold_loads,omitempty"`
+	Scope         LighthouseScope `protobuf:"varint,8,opt,name=scope,proto3,enum=vrooli.performance_health.v1.lighthouse.LighthouseScope" json:"scope,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -252,7 +338,28 @@ func (x *RunLighthouseResponse) GetMetrics() *v1.ExecutionMetrics {
 	return nil
 }
 
-// PageScore is one Lighthouse run against one page.
+func (x *RunLighthouseResponse) GetRoutePath() string {
+	if x != nil {
+		return x.RoutePath
+	}
+	return ""
+}
+
+func (x *RunLighthouseResponse) GetColdLoads() uint32 {
+	if x != nil {
+		return x.ColdLoads
+	}
+	return 0
+}
+
+func (x *RunLighthouseResponse) GetScope() LighthouseScope {
+	if x != nil {
+		return x.Scope
+	}
+	return LighthouseScope_LIGHTHOUSE_SCOPE_UNSPECIFIED
+}
+
+// PageScore is the result of a single load or the median of three cold loads.
 type PageScore struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Url   string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
@@ -266,8 +373,12 @@ type PageScore struct {
 	Violations []string `protobuf:"bytes,6,rep,name=violations,proto3" json:"violations,omitempty"`
 	// Explicitly classifies the accessibility score as evidence, not a judge.
 	AccessibilityStatus LighthouseAccessibilityStatus `protobuf:"varint,7,opt,name=accessibility_status,json=accessibilityStatus,proto3,enum=vrooli.performance_health.v1.lighthouse.LighthouseAccessibilityStatus" json:"accessibility_status,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Blocking subset of violations, evaluated against the reported scores.
+	ErrorViolations []string `protobuf:"bytes,8,rep,name=error_violations,json=errorViolations,proto3" json:"error_violations,omitempty"`
+	// Largest contentful paint when every measured load supplied it.
+	LcpMs         *int64 `protobuf:"varint,9,opt,name=lcp_ms,json=lcpMs,proto3,oneof" json:"lcp_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PageScore) Reset() {
@@ -349,20 +460,44 @@ func (x *PageScore) GetAccessibilityStatus() LighthouseAccessibilityStatus {
 	return LighthouseAccessibilityStatus_LIGHTHOUSE_ACCESSIBILITY_STATUS_UNSPECIFIED
 }
 
+func (x *PageScore) GetErrorViolations() []string {
+	if x != nil {
+		return x.ErrorViolations
+	}
+	return nil
+}
+
+func (x *PageScore) GetLcpMs() int64 {
+	if x != nil && x.LcpMs != nil {
+		return *x.LcpMs
+	}
+	return 0
+}
+
 var File_performance_health_v1_lighthouse_lighthouse_proto protoreflect.FileDescriptor
 
 const file_performance_health_v1_lighthouse_lighthouse_proto_rawDesc = "" +
 	"\n" +
-	"1performance-health/v1/lighthouse/lighthouse.proto\x12'vrooli.performance_health.v1.lighthouse\x1a\x17common/v1/metrics.proto\"F\n" +
+	"1performance-health/v1/lighthouse/lighthouse.proto\x12'vrooli.performance_health.v1.lighthouse\x1a\x17common/v1/metrics.proto\"\xa7\x01\n" +
 	"\x14RunLighthouseRequest\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"\xa2\x02\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1d\n" +
+	"\n" +
+	"route_path\x18\x03 \x01(\tR\troutePath\x12\x1d\n" +
+	"\n" +
+	"cold_loads\x18\x04 \x01(\rR\tcoldLoads\x12!\n" +
+	"\freviewed_url\x18\x05 \x01(\tR\vreviewedUrl\"\xb0\x03\n" +
 	"\x15RunLighthouseResponse\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12T\n" +
 	"\aoutcome\x18\x02 \x01(\x0e2:.vrooli.performance_health.v1.lighthouse.LighthouseOutcomeR\aoutcome\x12H\n" +
 	"\x05pages\x18\x03 \x03(\v22.vrooli.performance_health.v1.lighthouse.PageScoreR\x05pages\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\x125\n" +
-	"\ametrics\x18\x05 \x01(\v2\x1b.common.v1.ExecutionMetricsR\ametrics\"\xb9\x02\n" +
+	"\ametrics\x18\x05 \x01(\v2\x1b.common.v1.ExecutionMetricsR\ametrics\x12\x1d\n" +
+	"\n" +
+	"route_path\x18\x06 \x01(\tR\troutePath\x12\x1d\n" +
+	"\n" +
+	"cold_loads\x18\a \x01(\rR\tcoldLoads\x12N\n" +
+	"\x05scope\x18\b \x01(\x0e28.vrooli.performance_health.v1.lighthouse.LighthouseScopeR\x05scope\"\x8b\x03\n" +
 	"\tPageScore\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12 \n" +
 	"\vperformance\x18\x02 \x01(\x01R\vperformance\x12$\n" +
@@ -372,12 +507,19 @@ const file_performance_health_v1_lighthouse_lighthouse_proto_rawDesc = "" +
 	"\n" +
 	"violations\x18\x06 \x03(\tR\n" +
 	"violations\x12y\n" +
-	"\x14accessibility_status\x18\a \x01(\x0e2F.vrooli.performance_health.v1.lighthouse.LighthouseAccessibilityStatusR\x13accessibilityStatus*\x95\x01\n" +
+	"\x14accessibility_status\x18\a \x01(\x0e2F.vrooli.performance_health.v1.lighthouse.LighthouseAccessibilityStatusR\x13accessibilityStatus\x12)\n" +
+	"\x10error_violations\x18\b \x03(\tR\x0ferrorViolations\x12\x1a\n" +
+	"\x06lcp_ms\x18\t \x01(\x03H\x00R\x05lcpMs\x88\x01\x01B\t\n" +
+	"\a_lcp_ms*\x95\x01\n" +
 	"\x11LighthouseOutcome\x12\"\n" +
 	"\x1eLIGHTHOUSE_OUTCOME_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19LIGHTHOUSE_OUTCOME_SCORED\x10\x01\x12\x1e\n" +
 	"\x1aLIGHTHOUSE_OUTCOME_SKIPPED\x10\x02\x12\x1d\n" +
-	"\x19LIGHTHOUSE_OUTCOME_FAILED\x10\x03*\x89\x01\n" +
+	"\x19LIGHTHOUSE_OUTCOME_FAILED\x10\x03*\x82\x01\n" +
+	"\x0fLighthouseScope\x12 \n" +
+	"\x1cLIGHTHOUSE_SCOPE_UNSPECIFIED\x10\x00\x12%\n" +
+	"!LIGHTHOUSE_SCOPE_CONFIGURED_PAGES\x10\x01\x12&\n" +
+	"\"LIGHTHOUSE_SCOPE_ANONYMOUS_LANDING\x10\x02*\x89\x01\n" +
 	"\x1dLighthouseAccessibilityStatus\x12/\n" +
 	"+LIGHTHOUSE_ACCESSIBILITY_STATUS_UNSPECIFIED\x10\x00\x127\n" +
 	"3LIGHTHOUSE_ACCESSIBILITY_STATUS_OBSERVED_NON_GATING\x10\x012\xa4\x01\n" +
@@ -396,28 +538,30 @@ func file_performance_health_v1_lighthouse_lighthouse_proto_rawDescGZIP() []byte
 	return file_performance_health_v1_lighthouse_lighthouse_proto_rawDescData
 }
 
-var file_performance_health_v1_lighthouse_lighthouse_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_performance_health_v1_lighthouse_lighthouse_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_performance_health_v1_lighthouse_lighthouse_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_performance_health_v1_lighthouse_lighthouse_proto_goTypes = []any{
 	(LighthouseOutcome)(0),             // 0: vrooli.performance_health.v1.lighthouse.LighthouseOutcome
-	(LighthouseAccessibilityStatus)(0), // 1: vrooli.performance_health.v1.lighthouse.LighthouseAccessibilityStatus
-	(*RunLighthouseRequest)(nil),       // 2: vrooli.performance_health.v1.lighthouse.RunLighthouseRequest
-	(*RunLighthouseResponse)(nil),      // 3: vrooli.performance_health.v1.lighthouse.RunLighthouseResponse
-	(*PageScore)(nil),                  // 4: vrooli.performance_health.v1.lighthouse.PageScore
-	(*v1.ExecutionMetrics)(nil),        // 5: common.v1.ExecutionMetrics
+	(LighthouseScope)(0),               // 1: vrooli.performance_health.v1.lighthouse.LighthouseScope
+	(LighthouseAccessibilityStatus)(0), // 2: vrooli.performance_health.v1.lighthouse.LighthouseAccessibilityStatus
+	(*RunLighthouseRequest)(nil),       // 3: vrooli.performance_health.v1.lighthouse.RunLighthouseRequest
+	(*RunLighthouseResponse)(nil),      // 4: vrooli.performance_health.v1.lighthouse.RunLighthouseResponse
+	(*PageScore)(nil),                  // 5: vrooli.performance_health.v1.lighthouse.PageScore
+	(*v1.ExecutionMetrics)(nil),        // 6: common.v1.ExecutionMetrics
 }
 var file_performance_health_v1_lighthouse_lighthouse_proto_depIdxs = []int32{
 	0, // 0: vrooli.performance_health.v1.lighthouse.RunLighthouseResponse.outcome:type_name -> vrooli.performance_health.v1.lighthouse.LighthouseOutcome
-	4, // 1: vrooli.performance_health.v1.lighthouse.RunLighthouseResponse.pages:type_name -> vrooli.performance_health.v1.lighthouse.PageScore
-	5, // 2: vrooli.performance_health.v1.lighthouse.RunLighthouseResponse.metrics:type_name -> common.v1.ExecutionMetrics
-	1, // 3: vrooli.performance_health.v1.lighthouse.PageScore.accessibility_status:type_name -> vrooli.performance_health.v1.lighthouse.LighthouseAccessibilityStatus
-	2, // 4: vrooli.performance_health.v1.lighthouse.LighthouseService.RunLighthouse:input_type -> vrooli.performance_health.v1.lighthouse.RunLighthouseRequest
-	3, // 5: vrooli.performance_health.v1.lighthouse.LighthouseService.RunLighthouse:output_type -> vrooli.performance_health.v1.lighthouse.RunLighthouseResponse
-	5, // [5:6] is the sub-list for method output_type
-	4, // [4:5] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	5, // 1: vrooli.performance_health.v1.lighthouse.RunLighthouseResponse.pages:type_name -> vrooli.performance_health.v1.lighthouse.PageScore
+	6, // 2: vrooli.performance_health.v1.lighthouse.RunLighthouseResponse.metrics:type_name -> common.v1.ExecutionMetrics
+	1, // 3: vrooli.performance_health.v1.lighthouse.RunLighthouseResponse.scope:type_name -> vrooli.performance_health.v1.lighthouse.LighthouseScope
+	2, // 4: vrooli.performance_health.v1.lighthouse.PageScore.accessibility_status:type_name -> vrooli.performance_health.v1.lighthouse.LighthouseAccessibilityStatus
+	3, // 5: vrooli.performance_health.v1.lighthouse.LighthouseService.RunLighthouse:input_type -> vrooli.performance_health.v1.lighthouse.RunLighthouseRequest
+	4, // 6: vrooli.performance_health.v1.lighthouse.LighthouseService.RunLighthouse:output_type -> vrooli.performance_health.v1.lighthouse.RunLighthouseResponse
+	6, // [6:7] is the sub-list for method output_type
+	5, // [5:6] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_performance_health_v1_lighthouse_lighthouse_proto_init() }
@@ -425,12 +569,13 @@ func file_performance_health_v1_lighthouse_lighthouse_proto_init() {
 	if File_performance_health_v1_lighthouse_lighthouse_proto != nil {
 		return
 	}
+	file_performance_health_v1_lighthouse_lighthouse_proto_msgTypes[2].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_performance_health_v1_lighthouse_lighthouse_proto_rawDesc), len(file_performance_health_v1_lighthouse_lighthouse_proto_rawDesc)),
-			NumEnums:      2,
+			NumEnums:      3,
 			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   1,

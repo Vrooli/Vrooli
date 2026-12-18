@@ -66,6 +66,7 @@ type artifactBundleMember struct {
 }
 
 const (
+	artifactStagePrefix       = ".vrooli-artifact-stage-"
 	artifactBundleLinkName    = ".vrooli-artifact-bundle-link.json"
 	artifactBundleJournalName = ".vrooli-artifact-bundle-journal.json"
 	artifactBundleLeaseName   = ".vrooli-artifact-stage-active.lock"
@@ -386,7 +387,7 @@ func validateArtifactBundleJournal(path string, journal artifactBundleJournal, a
 	roots := make(map[string]struct{}, len(journal.Roots))
 	for _, root := range journal.Roots {
 		absolute, err := filepath.Abs(root)
-		if err != nil || absolute != filepath.Clean(root) || !strings.HasPrefix(filepath.Base(absolute), ".vrooli-artifact-stage-") {
+		if err != nil || absolute != filepath.Clean(root) || !strings.HasPrefix(filepath.Base(absolute), artifactStagePrefix) {
 			return fmt.Errorf("artifact bundle journal contains invalid stage root %q", root)
 		}
 		if _, duplicate := roots[absolute]; duplicate {
@@ -560,7 +561,7 @@ func createArtifactStage(parent, target string, directory bool) (stageRoot, stag
 	if err := reapArtifactStages(parent); err != nil {
 		return "", "", func() {}, err
 	}
-	stageRoot, err = os.MkdirTemp(parent, ".vrooli-artifact-stage-")
+	stageRoot, err = os.MkdirTemp(parent, artifactStagePrefix)
 	if err != nil {
 		return "", "", func() {}, err
 	}
@@ -618,7 +619,7 @@ func reapArtifactStages(parent string) error {
 		return err
 	}
 	for _, entry := range entries {
-		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), ".vrooli-artifact-stage-") {
+		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), artifactStagePrefix) {
 			continue
 		}
 		stageRoot := filepath.Join(parent, entry.Name())
@@ -665,7 +666,7 @@ func reapArtifactStages(parent string) error {
 
 func recoverAbandonedArtifactBundle(stageRoot string) error {
 	stageRoot, err := filepath.Abs(stageRoot)
-	if err != nil || filepath.Clean(stageRoot) != stageRoot || !strings.HasPrefix(filepath.Base(stageRoot), ".vrooli-artifact-stage-") {
+	if err != nil || filepath.Clean(stageRoot) != stageRoot || !strings.HasPrefix(filepath.Base(stageRoot), artifactStagePrefix) {
 		return errors.New("artifact bundle stage root is not canonical")
 	}
 	rootInfo, err := os.Lstat(stageRoot)
@@ -754,7 +755,7 @@ func recoverAbandonedArtifactBundle(stageRoot string) error {
 	}
 	for _, root := range journal.Roots {
 		clean := filepath.Clean(root)
-		if !filepath.IsAbs(clean) || !strings.HasPrefix(filepath.Base(clean), ".vrooli-artifact-stage-") {
+		if !filepath.IsAbs(clean) || !strings.HasPrefix(filepath.Base(clean), artifactStagePrefix) {
 			return fmt.Errorf("artifact bundle journal contains invalid stage root %q", root)
 		}
 		if err := os.RemoveAll(clean); err != nil {

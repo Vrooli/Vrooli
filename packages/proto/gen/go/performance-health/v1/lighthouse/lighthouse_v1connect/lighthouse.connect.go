@@ -41,8 +41,7 @@ const (
 // LighthouseServiceClient is a client for the
 // vrooli.performance_health.v1.lighthouse.LighthouseService service.
 type LighthouseServiceClient interface {
-	// RunLighthouse scores a scenario's pages and returns category scores plus
-	// any threshold violations, or a clean skip when Lighthouse is unavailable.
+	// RunLighthouse measures configured pages or a single reviewed local route.
 	RunLighthouse(context.Context, *connect.Request[lighthouse.RunLighthouseRequest]) (*connect.Response[lighthouse.RunLighthouseResponse], error)
 }
 
@@ -80,8 +79,7 @@ func (c *lighthouseServiceClient) RunLighthouse(ctx context.Context, req *connec
 // LighthouseServiceHandler is an implementation of the
 // vrooli.performance_health.v1.lighthouse.LighthouseService service.
 type LighthouseServiceHandler interface {
-	// RunLighthouse scores a scenario's pages and returns category scores plus
-	// any threshold violations, or a clean skip when Lighthouse is unavailable.
+	// RunLighthouse measures configured pages or a single reviewed local route.
 	RunLighthouse(context.Context, *connect.Request[lighthouse.RunLighthouseRequest]) (*connect.Response[lighthouse.RunLighthouseResponse], error)
 }
 

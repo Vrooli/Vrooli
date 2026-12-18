@@ -38,6 +38,7 @@ func TestInstallCommandLinuxManagers(t *testing.T) {
 		{"apt", helpersSudo, "apt-get install -y testpkg"},
 		{"dnf", helpersSudo, "dnf install -y testpkg"},
 		{"yum", helpersSudo, "yum install -y testpkg"},
+		{"zypper", helpersSudo, "zypper install -y testpkg"},
 		{"pacman", helpersSudo, "pacman -S --noconfirm testpkg"},
 		{"apk", helpersSudo, "apk add testpkg"},
 		{"brew", "brew", "install testpkg"},
@@ -705,5 +706,63 @@ func TestSysctlApplierInspectStates(t *testing.T) {
 	readFailure := applier.Inspect(Host{OS: "linux", SupportsSysctl: true}, requirement)
 	if readFailure.Applied || readFailure.ExecutionState != ExecutionPending {
 		t.Fatalf("read-failure status = %+v", readFailure)
+	}
+}
+
+func TestPackageRemovalCommandUsesCanonicalManagers(t *testing.T) {
+	tests := []struct {
+		manager string
+		command string
+		args    string
+	}{
+		{manager: "apt", command: "apt-get", args: "remove -y -- testpkg"},
+		{manager: "apt-get", command: "apt-get", args: "remove -y -- testpkg"},
+		{manager: "dnf", command: "dnf", args: "remove -y testpkg"},
+		{manager: "yum", command: "yum", args: "remove -y testpkg"},
+		{manager: "zypper", command: "zypper", args: "remove -y testpkg"},
+		{manager: "pacman", command: "pacman", args: "-Rns --noconfirm testpkg"},
+		{manager: "apk", command: "apk", args: "del testpkg"},
+		{manager: "homebrew", command: "brew", args: "uninstall -- testpkg"},
+		{manager: "winget", command: "winget", args: "uninstall --id testpkg --exact --silent"},
+		{manager: "choco", command: "choco", args: "uninstall testpkg -y"},
+		{manager: "scoop", command: "scoop", args: "uninstall testpkg"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.manager, func(t *testing.T) {
+			command, args, err := PackageRemovalCommand(tt.manager, "testpkg")
+			if err != nil {
+				t.Fatalf("PackageRemovalCommand: %v", err)
+			}
+			if command != tt.command || strings.Join(args, " ") != tt.args {
+				t.Fatalf("got %s %v, want %s %s", command, args, tt.command, tt.args)
+			}
+		})
+	}
+	if _, _, err := PackageRemovalCommand("unknown", "testpkg"); err == nil {
+		t.Fatal("expected error for unsupported package manager")
+	}
+}
+
+func TestLinuxPackageManagerCandidatesAreSupportedByInstall(t *testing.T) {
+	for _, manager := range LinuxPackageManagers() {
+		if manager == helpersBrew {
+			t.Fatalf("LinuxPackageManagers must contain only system managers, got %q", manager)
+		}
+		if _, _, err := InstallCommandPreview(Host{OS: "linux", PackageManager: manager}, "testpkg"); err != nil {
+			t.Fatalf("LinuxPackageManagers entry %q is not installable: %v", manager, err)
+		}
+	}
+}
+
+func TestWindowsAndDarwinPackageManagerCandidatesAreInstallable(t *testing.T) {
+	for _, manager := range WindowsHostPackageManagers() {
+		if _, _, err := InstallCommandPreview(Host{OS: "windows", PackageManager: manager}, "Git.Git"); err != nil {
+			t.Fatalf("WindowsHostPackageManagers entry %q is not installable: %v", manager, err)
+		}
+	}
+	for _, manager := range DarwinHostPackageManagers() {
+		if _, _, err := InstallCommandPreview(Host{OS: "darwin", PackageManager: manager}, "jq"); err != nil {
+			t.Fatalf("DarwinHostPackageManagers entry %q is not installable: %v", manager, err)
+		}
 	}
 }

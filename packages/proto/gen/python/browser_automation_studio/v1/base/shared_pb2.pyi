@@ -91,6 +91,7 @@ class RecordingSource(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     RECORDING_SOURCE_UNSPECIFIED: _ClassVar[RecordingSource]
     RECORDING_SOURCE_AUTO: _ClassVar[RecordingSource]
     RECORDING_SOURCE_MANUAL: _ClassVar[RecordingSource]
+    RECORDING_SOURCE_OBSERVATION: _ClassVar[RecordingSource]
 
 class WorkflowEdgeType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -200,6 +201,7 @@ NETWORK_EVENT_TYPE_FAILURE: NetworkEventType
 RECORDING_SOURCE_UNSPECIFIED: RecordingSource
 RECORDING_SOURCE_AUTO: RecordingSource
 RECORDING_SOURCE_MANUAL: RecordingSource
+RECORDING_SOURCE_OBSERVATION: RecordingSource
 WORKFLOW_EDGE_TYPE_UNSPECIFIED: WorkflowEdgeType
 WORKFLOW_EDGE_TYPE_DEFAULT: WorkflowEdgeType
 WORKFLOW_EDGE_TYPE_SMOOTHSTEP: WorkflowEdgeType

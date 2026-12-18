@@ -128,7 +128,7 @@ Focus: Enterprise compliance, CLI automation, visual builder
 - **Repo-level guides**:
   - `docs/testing/guides/requirement-tracking.md` — Full requirement system docs
   - `docs/testing/guides/requirement-tracking-quick-start.md` — Quick reference
-  - `docs/testing/guides/ui-automation-with-bas.md` — Browser automation for UI validation
+  - [Test Genie](../../../docs/TESTING.md) — Browser automation for UI validation
 
 ---
 

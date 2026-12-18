@@ -322,7 +322,7 @@ message StartValidationRunRequest {
   DesktopValidationBinding desktop_binding = 5;
   repeated string capability_subset = 6;
   // Absent runs the default catalog. Present-empty is invalid, never all.
-  // Paths are normalized, registered BAS cases; flows are not selectable.
+  // Paths are normalized, registered browser cases. Flows are not selectable.
   // Use StartSelectedValidationRun when this field is present.
   BrowserCaseSelector browser_case_selector = 7;
   // Test Genie phase selected by the descriptor for this durable run.
@@ -331,6 +331,11 @@ message StartValidationRunRequest {
 
 message BrowserCaseSelector {
   repeated string case_paths = 1;
+  // A reviewed, standalone observer selection is pinned to the SHA-256
+  // digest of its scenario, exact paths and authored sources. Only accepted
+  // with capability_subset = ["workflow.observer"] on a local owner socket.
+  // Providers that do not support the capability must reject the request.
+  string observer_digest = 2;
 }
 
 // DesktopValidationBinding identifies a target-owned desktop renderer for a

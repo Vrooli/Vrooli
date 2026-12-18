@@ -29,17 +29,9 @@ func discoverAndQueueCapabilities(
 		return fmt.Errorf("load existing operator inputs: %w", err)
 	}
 	existing := make(map[string]struct{}, len(pending.Requests))
-	legacyStorePassphrasePending := false
 	for _, request := range pending.Requests {
 		if request.CapabilityID != "" && request.InputID != "" {
 			existing[request.CapabilityID+":"+request.InputID] = struct{}{}
-		}
-		// Preserve the pre-contract queue ID while older setup producers are
-		// still present. It maps to the same generic store-access action and
-		// must not cause a duplicate prompt.
-		if request.ID == setupCredentialStorePassphrase {
-			existing["credential-store-access:passphrase"] = struct{}{}
-			legacyStorePassphrasePending = true
 		}
 	}
 	for _, status := range statuses {
@@ -57,9 +49,6 @@ func discoverAndQueueCapabilities(
 				return fmt.Errorf("capability %q produced malformed operator input ID %q", status.Descriptor.ID, request.ID)
 			}
 			if _, needed := missing[inputID]; !needed {
-				continue
-			}
-			if legacyStorePassphrasePending && status.Descriptor.ID == "credential-store-access" && inputID == "confirm" {
 				continue
 			}
 			if _, alreadyPending := existing[status.Descriptor.ID+":"+inputID]; alreadyPending {

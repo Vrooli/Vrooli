@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	nodestate "github.com/vrooli/platform-go/nodestate"
 )
 
 func (e *Engine) stepBuildAgent(ctx context.Context) (stepResult, error) {
@@ -16,34 +18,29 @@ func (e *Engine) stepBuildAgent(ctx context.Context) (stepResult, error) {
 		}
 		return skip(fmt.Sprintf("received prebuilt %s; no node-side build", e.agentBin)), nil
 	}
-	if _, found := e.lookPath("go"); !found {
-		return stepResult{}, failf(1, "go is required to build the node-agent")
-	}
-	binDir := filepath.Join(e.stateDir, "bin")
-	if err := os.MkdirAll(binDir, 0o700); err != nil {
-		return stepResult{}, failf(1, "create bootstrap bin directory: %v", err)
-	}
-	out := filepath.Join(binDir, executableName("vrooli-bridge-agent", e.goos))
-	moduleDir := filepath.Join(e.opts.CheckoutDir, "scenarios", "vrooli-bridge", "agent")
-	env := []string{"CGO_ENABLED=0", "GOWORK=off"}
-	result, err := e.runCombined(ctx, "go", []string{"build", "-trimpath", "-o", out, "."}, moduleDir, env, nil)
-	e.writeLog(result)
-	if err != nil || result.ExitCode != 0 || !isExecutable(out, e.goos) {
-		code := result.ExitCode
-		if code == 0 {
-			code = 1
-		}
-		return stepResult{}, failf(1, "node-agent build failed (exit %d)", code)
+	_, _, agentName := e.bundlePaths()
+	out, err := e.buildBridgeBinary(ctx, "node-agent", filepath.Join(e.opts.CheckoutDir, "scenarios", "vrooli-bridge", "agent"), agentName)
+	if err != nil {
+		return stepResult{}, err
 	}
 	e.agentBin = out
 	return ok("built " + out), nil
 }
 
-func (e *Engine) stepInstallStableAgent(_ context.Context) (stepResult, error) {
-	if e.goos == "windows" {
+func (e *Engine) stepInstallStableAgent(ctx context.Context) (stepResult, error) {
+	if e.goos == platformWindows {
 		return skip("Windows uses the installed agent path directly"), nil
 	}
-	destination := filepath.Join(e.home, ".local", "bin", "vrooli-bridge-agent")
+	if e.goos == platformDarwin && e.desktopEnabled() {
+		path, err := e.installPairedMacApp(ctx)
+		if err != nil {
+			return stepResult{}, failf(1, "install Vrooli Bridge.app: %v", err)
+		}
+		e.agentBin = path
+		return ok("signed paired-user Bridge installed at " + path), nil
+	}
+	_, _, agentName := e.bundlePaths()
+	destination := filepath.Join(nodestate.LocalBinDir(e.home), agentName)
 	if err := copyFile(e.agentBin, destination, 0o700); err != nil {
 		return stepResult{}, failf(1, "install stable agent launcher: %v", err)
 	}
@@ -58,15 +55,24 @@ func (e *Engine) stepBuildCLI(ctx context.Context) (stepResult, error) {
 		}
 		return skip(fmt.Sprintf("received prebuilt %s; no node-side build", e.bridgeCLI)), nil
 	}
+	_, bridgeName, _ := e.bundlePaths()
+	out, err := e.buildBridgeBinary(ctx, "Bridge CLI", filepath.Join(e.opts.CheckoutDir, "scenarios", "vrooli-bridge", "cli"), bridgeName)
+	if err != nil {
+		return stepResult{}, err
+	}
+	e.bridgeCLI = out
+	return ok("built " + out), nil
+}
+
+func (e *Engine) buildBridgeBinary(ctx context.Context, label, moduleDir, binaryName string) (string, error) {
 	if _, found := e.lookPath("go"); !found {
-		return stepResult{}, failf(1, "go is required to build the vrooli-bridge CLI")
+		return "", failf(1, "go is required to build the %s", label)
 	}
 	binDir := filepath.Join(e.stateDir, "bin")
 	if err := os.MkdirAll(binDir, 0o700); err != nil {
-		return stepResult{}, failf(1, "create bootstrap bin directory: %v", err)
+		return "", failf(1, "create bootstrap bin directory: %v", err)
 	}
-	out := filepath.Join(binDir, executableName("vrooli-bridge", e.goos))
-	moduleDir := filepath.Join(e.opts.CheckoutDir, "scenarios", "vrooli-bridge", "cli")
+	out := filepath.Join(binDir, binaryName)
 	env := []string{"CGO_ENABLED=0", "GOWORK=off"}
 	result, err := e.runCombined(ctx, "go", []string{"build", "-trimpath", "-o", out, "."}, moduleDir, env, nil)
 	e.writeLog(result)
@@ -75,10 +81,9 @@ func (e *Engine) stepBuildCLI(ctx context.Context) (stepResult, error) {
 		if code == 0 {
 			code = 1
 		}
-		return stepResult{}, failf(1, "Bridge CLI build failed (exit %d)", code)
+		return "", failf(1, "%s build failed (exit %d)", label, code)
 	}
-	e.bridgeCLI = out
-	return ok("built " + out), nil
+	return out, nil
 }
 
 func (e *Engine) stepNodeKey(ctx context.Context) (stepResult, error) {
@@ -86,8 +91,16 @@ func (e *Engine) stepNodeKey(ctx context.Context) (stepResult, error) {
 		return stepResult{}, failf(1, "no node-agent binary is available")
 	}
 	result, err := e.runCapture(ctx, e.agentBin, []string{"--print-public-key", "--state-dir", e.stateDir})
-	if err != nil || result.ExitCode != 0 {
-		return stepResult{}, failf(1, "agent failed to produce a public key")
+	if err != nil {
+		return stepResult{}, failf(1, "start node agent for pairing: %v", err)
+	}
+	if result.ExitCode != 0 {
+		// This invocation only prints a public key. Never forward stdout.
+		detail := strings.TrimSpace(result.Stderr)
+		if detail == "" {
+			detail = "no diagnostic from the node agent"
+		}
+		return stepResult{}, failf(1, "node agent identity check failed (exit %d): %.500s", result.ExitCode, detail)
 	}
 	publicKey := strings.TrimSpace(result.Stdout)
 	if publicKey == "" {
@@ -98,8 +111,8 @@ func (e *Engine) stepNodeKey(ctx context.Context) (stepResult, error) {
 }
 
 func (e *Engine) stepPairRedeem(ctx context.Context) (stepResult, error) {
-	pinPath := filepath.Join(e.stateDir, "control_plane.pub")
-	nodeIDPath := filepath.Join(e.stateDir, "node_id")
+	pinPath := nodestate.ControlPlaneKeyPath(e.stateDir)
+	nodeIDPath := nodestate.NodeIDPath(e.stateDir)
 	if !e.opts.ReconcilePairing && fileNonEmpty(pinPath) && fileNonEmpty(nodeIDPath) {
 		e.nodeID = readTrim(nodeIDPath)
 		return skip("already paired as " + e.nodeID), nil
@@ -142,7 +155,7 @@ func (e *Engine) stepPairRedeem(ctx context.Context) (stepResult, error) {
 		args = append(args, "--capabilities", e.opts.Capabilities)
 	}
 	env := []string{"BRIDGE_PAIRING_CODE=" + pairingCode}
-	result, err := e.runCombined(ctx, e.bridgeCLI, args, "", env, nil)
+	result, err := e.runCaptureEnv(ctx, e.bridgeCLI, args, env)
 	if err != nil || result.ExitCode != 0 {
 		code := result.ExitCode
 		if code == 0 {
@@ -169,15 +182,15 @@ func (e *Engine) stepPairRedeem(ctx context.Context) (stepResult, error) {
 }
 
 func (e *Engine) stepPinVerify(_ context.Context) (stepResult, error) {
-	pinPath := filepath.Join(e.stateDir, "control_plane.pub")
+	pinPath := nodestate.ControlPlaneKeyPath(e.stateDir)
 	if !fileNonEmpty(pinPath) {
 		return stepResult{}, failf(1, "pinned control-plane key missing at %s (the agent refuses to start without it)", pinPath)
 	}
 	if e.nodeID == "" {
-		e.nodeID = readTrim(filepath.Join(e.stateDir, "node_id"))
+		e.nodeID = readTrim(nodestate.NodeIDPath(e.stateDir))
 	}
 	if e.nodeID == "" {
-		return stepResult{}, failf(1, "no recorded node id at %s", filepath.Join(e.stateDir, "node_id"))
+		return stepResult{}, failf(1, "no recorded node id at %s", nodestate.NodeIDPath(e.stateDir))
 	}
 	return ok("pinned key present, node " + e.nodeID), nil
 }

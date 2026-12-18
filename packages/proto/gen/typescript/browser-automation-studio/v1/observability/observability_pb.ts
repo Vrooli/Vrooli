@@ -4,7 +4,6 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
 import { file_google_protobuf_struct } from "@bufbuild/protobuf/wkt";
 import type { JsonObject, Message } from "@bufbuild/protobuf";
 
@@ -12,7 +11,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file browser-automation-studio/v1/observability/observability.proto.
  */
 export const file_browser_automation_studio_v1_observability_observability: GenFile = /*@__PURE__*/
-  fileDesc("Cj5icm93c2VyLWF1dG9tYXRpb24tc3R1ZGlvL3YxL29ic2VydmFiaWxpdHkvb2JzZXJ2YWJpbGl0eS5wcm90bxIqYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5vYnNlcnZhYmlsaXR5IjoKF0dldE9ic2VydmFiaWxpdHlSZXF1ZXN0Eg0KBWRlcHRoGAEgASgJEhAKCG5vX2NhY2hlGAIgASgIIkUKGEdldE9ic2VydmFiaWxpdHlSZXNwb25zZRIpCghzbmFwc2hvdBgBIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QiHQobUmVmcmVzaE9ic2VydmFiaWxpdHlSZXF1ZXN0IkcKHFJlZnJlc2hPYnNlcnZhYmlsaXR5UmVzcG9uc2USJwoGcmVzdWx0GAEgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdCIXChVHZXRTZXNzaW9uTGlzdFJlcXVlc3QiQQoWR2V0U2Vzc2lvbkxpc3RSZXNwb25zZRInCgZyZXN1bHQYASABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0IhMKEUdldE1ldHJpY3NSZXF1ZXN0Ij0KEkdldE1ldHJpY3NSZXNwb25zZRInCgZyZXN1bHQYASABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0IhUKE0dldERlYnVnTW9kZVJlcXVlc3QiVAoTU2V0RGVidWdNb2RlUmVxdWVzdBIPCgdlbmFibGVkGAEgASgIEhIKCmNvbXBvbmVudHMYAiADKAkSGAoQZHVyYXRpb25fbWludXRlcxgDIAEoBSJhCg5EZWJ1Z01vZGVTdGF0ZRIPCgdlbmFibGVkGAEgASgIEhIKCmNvbXBvbmVudHMYAiADKAkSEgoKZXhwaXJlc19hdBgDIAEoCRIWCg5yZW1haW5pbmdfbWlucxgEIAEoBTKmBwoUT2JzZXJ2YWJpbGl0eVNlcnZpY2USnQEKEEdldE9ic2VydmFiaWxpdHkSQy5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLm9ic2VydmFiaWxpdHkuR2V0T2JzZXJ2YWJpbGl0eVJlcXVlc3QaRC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLm9ic2VydmFiaWxpdHkuR2V0T2JzZXJ2YWJpbGl0eVJlc3BvbnNlEqkBChRSZWZyZXNoT2JzZXJ2YWJpbGl0eRJHLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEub2JzZXJ2YWJpbGl0eS5SZWZyZXNoT2JzZXJ2YWJpbGl0eVJlcXVlc3QaSC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLm9ic2VydmFiaWxpdHkuUmVmcmVzaE9ic2VydmFiaWxpdHlSZXNwb25zZRKXAQoOR2V0U2Vzc2lvbkxpc3QSQS5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLm9ic2VydmFiaWxpdHkuR2V0U2Vzc2lvbkxpc3RSZXF1ZXN0GkIuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5vYnNlcnZhYmlsaXR5LkdldFNlc3Npb25MaXN0UmVzcG9uc2USiwEKCkdldE1ldHJpY3MSPS5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLm9ic2VydmFiaWxpdHkuR2V0TWV0cmljc1JlcXVlc3QaPi5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLm9ic2VydmFiaWxpdHkuR2V0TWV0cmljc1Jlc3BvbnNlEosBCgxHZXREZWJ1Z01vZGUSPy5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLm9ic2VydmFiaWxpdHkuR2V0RGVidWdNb2RlUmVxdWVzdBo6LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEub2JzZXJ2YWJpbGl0eS5EZWJ1Z01vZGVTdGF0ZRKLAQoMU2V0RGVidWdNb2RlEj8uYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5vYnNlcnZhYmlsaXR5LlNldERlYnVnTW9kZVJlcXVlc3QaOi5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLm9ic2VydmFiaWxpdHkuRGVidWdNb2RlU3RhdGVCaVpnZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9icm93c2VyLWF1dG9tYXRpb24tc3R1ZGlvL3YxL29ic2VydmFiaWxpdHk7b2JzZXJ2YWJpbGl0eWIGcHJvdG8z", [file_buf_validate_validate, file_google_protobuf_struct]);
+  fileDesc("Cj5icm93c2VyLWF1dG9tYXRpb24tc3R1ZGlvL3YxL29ic2VydmFiaWxpdHkvb2JzZXJ2YWJpbGl0eS5wcm90bxIqYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5vYnNlcnZhYmlsaXR5IjoKF0dldE9ic2VydmFiaWxpdHlSZXF1ZXN0Eg0KBWRlcHRoGAEgASgJEhAKCG5vX2NhY2hlGAIgASgIIkUKGEdldE9ic2VydmFiaWxpdHlSZXNwb25zZRIpCghzbmFwc2hvdBgBIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QiHQobUmVmcmVzaE9ic2VydmFiaWxpdHlSZXF1ZXN0IkcKHFJlZnJlc2hPYnNlcnZhYmlsaXR5UmVzcG9uc2USJwoGcmVzdWx0GAEgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdCIXChVHZXRTZXNzaW9uTGlzdFJlcXVlc3QiQQoWR2V0U2Vzc2lvbkxpc3RSZXNwb25zZRInCgZyZXN1bHQYASABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0IhMKEUdldE1ldHJpY3NSZXF1ZXN0Ij0KEkdldE1ldHJpY3NSZXNwb25zZRInCgZyZXN1bHQYASABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0MooFChRPYnNlcnZhYmlsaXR5U2VydmljZRKdAQoQR2V0T2JzZXJ2YWJpbGl0eRJDLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEub2JzZXJ2YWJpbGl0eS5HZXRPYnNlcnZhYmlsaXR5UmVxdWVzdBpELmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEub2JzZXJ2YWJpbGl0eS5HZXRPYnNlcnZhYmlsaXR5UmVzcG9uc2USqQEKFFJlZnJlc2hPYnNlcnZhYmlsaXR5EkcuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5vYnNlcnZhYmlsaXR5LlJlZnJlc2hPYnNlcnZhYmlsaXR5UmVxdWVzdBpILmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEub2JzZXJ2YWJpbGl0eS5SZWZyZXNoT2JzZXJ2YWJpbGl0eVJlc3BvbnNlEpcBCg5HZXRTZXNzaW9uTGlzdBJBLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEub2JzZXJ2YWJpbGl0eS5HZXRTZXNzaW9uTGlzdFJlcXVlc3QaQi5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLm9ic2VydmFiaWxpdHkuR2V0U2Vzc2lvbkxpc3RSZXNwb25zZRKLAQoKR2V0TWV0cmljcxI9LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEub2JzZXJ2YWJpbGl0eS5HZXRNZXRyaWNzUmVxdWVzdBo+LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEub2JzZXJ2YWJpbGl0eS5HZXRNZXRyaWNzUmVzcG9uc2VCaVpnZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9icm93c2VyLWF1dG9tYXRpb24tc3R1ZGlvL3YxL29ic2VydmFiaWxpdHk7b2JzZXJ2YWJpbGl0eWIGcHJvdG8z", [file_google_protobuf_struct]);
 
 /**
  * @generated from message browser_automation_studio.v1.observability.GetObservabilityRequest
@@ -154,101 +153,17 @@ export const GetMetricsResponseSchema: GenMessage<GetMetricsResponse> = /*@__PUR
   messageDesc(file_browser_automation_studio_v1_observability_observability, 7);
 
 /**
- * @generated from message browser_automation_studio.v1.observability.GetDebugModeRequest
- */
-export type GetDebugModeRequest = Message<"browser_automation_studio.v1.observability.GetDebugModeRequest"> & {
-};
-
-/**
- * Describes the message browser_automation_studio.v1.observability.GetDebugModeRequest.
- * Use `create(GetDebugModeRequestSchema)` to create a new message.
- */
-export const GetDebugModeRequestSchema: GenMessage<GetDebugModeRequest> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_observability_observability, 8);
-
-/**
- * @generated from message browser_automation_studio.v1.observability.SetDebugModeRequest
- */
-export type SetDebugModeRequest = Message<"browser_automation_studio.v1.observability.SetDebugModeRequest"> & {
-  /**
-   * Whether debug mode should be enabled.
-   *
-   * @generated from field: bool enabled = 1;
-   */
-  enabled: boolean;
-
-  /**
-   * Optional list of component names to scope debug logging to. Empty
-   * means all components when enabled is true.
-   *
-   * @generated from field: repeated string components = 2;
-   */
-  components: string[];
-
-  /**
-   * Optional auto-disable duration in minutes. <=0 falls back to the
-   * server default (30); values >120 are clamped server-side.
-   *
-   * @generated from field: int32 duration_minutes = 3;
-   */
-  durationMinutes: number;
-};
-
-/**
- * Describes the message browser_automation_studio.v1.observability.SetDebugModeRequest.
- * Use `create(SetDebugModeRequestSchema)` to create a new message.
- */
-export const SetDebugModeRequestSchema: GenMessage<SetDebugModeRequest> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_observability_observability, 9);
-
-/**
- * DebugModeState is the canonical readout returned by GetDebugMode and
- * SetDebugMode.
+ * @stability beta
  *
- * @generated from message browser_automation_studio.v1.observability.DebugModeState
- */
-export type DebugModeState = Message<"browser_automation_studio.v1.observability.DebugModeState"> & {
-  /**
-   * @generated from field: bool enabled = 1;
-   */
-  enabled: boolean;
-
-  /**
-   * @generated from field: repeated string components = 2;
-   */
-  components: string[];
-
-  /**
-   * ISO-8601 timestamp when debug mode auto-disables. Empty when
-   * enabled is false.
-   *
-   * @generated from field: string expires_at = 3;
-   */
-  expiresAt: string;
-
-  /**
-   * Whole minutes remaining before auto-disable. 0 when enabled is false.
-   *
-   * @generated from field: int32 remaining_mins = 4;
-   */
-  remainingMins: number;
-};
-
-/**
- * Describes the message browser_automation_studio.v1.observability.DebugModeState.
- * Use `create(DebugModeStateSchema)` to create a new message.
- */
-export const DebugModeStateSchema: GenMessage<DebugModeState> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_observability_observability, 10);
-
-/**
+ * Private operator diagnostics for Device Control's local browser driver.
+ * The driver owns the snapshot structure. The API authenticates each
+ * read on the command channel and filters provider errors.
+ *
  * @generated from service browser_automation_studio.v1.observability.ObservabilityService
  */
 export const ObservabilityService: GenService<{
   /**
-   * GetObservability returns the playwright-driver observability snapshot
-   * at the requested depth. depth/no_cache map to the legacy query
-   * parameters.
+   * Read a snapshot at the requested depth.
    *
    * @generated from rpc browser_automation_studio.v1.observability.ObservabilityService.GetObservability
    */
@@ -287,26 +202,6 @@ export const ObservabilityService: GenService<{
     methodKind: "unary";
     input: typeof GetMetricsRequestSchema;
     output: typeof GetMetricsResponseSchema;
-  },
-  /**
-   * GetDebugMode reports the in-process debug-mode toggle state.
-   *
-   * @generated from rpc browser_automation_studio.v1.observability.ObservabilityService.GetDebugMode
-   */
-  getDebugMode: {
-    methodKind: "unary";
-    input: typeof GetDebugModeRequestSchema;
-    output: typeof DebugModeStateSchema;
-  },
-  /**
-   * SetDebugMode enables or disables debug mode in-process.
-   *
-   * @generated from rpc browser_automation_studio.v1.observability.ObservabilityService.SetDebugMode
-   */
-  setDebugMode: {
-    methodKind: "unary";
-    input: typeof SetDebugModeRequestSchema;
-    output: typeof DebugModeStateSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_browser_automation_studio_v1_observability_observability, 0);

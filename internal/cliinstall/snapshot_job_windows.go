@@ -84,27 +84,26 @@ func snapshotRootJobNames(root string) ([]string, error) {
 }
 
 func snapshotWitnessNames(prefix, lockPath string) ([]string, error) {
-	names := make([]string, 0, 2)
 	name, identityErr := snapshotJobObjectName(prefix, lockPath)
 	if identityErr == nil {
-		names = append(names, name)
-	} else if !errors.Is(identityErr, os.ErrNotExist) {
+		return []string{name}, nil
+	}
+	if !errors.Is(identityErr, os.ErrNotExist) {
 		return nil, identityErr
 	}
-	legacyName, legacyErr := snapshotLegacyPathJobObjectName(prefix, lockPath)
-	if legacyErr != nil {
-		return nil, legacyErr
+	// Markerless snapshots have no lock file to identify; derive a stable
+	// witness from the canonical lock path instead.
+	pathName, err := snapshotPathJobObjectName(prefix, lockPath)
+	if err != nil {
+		return nil, err
 	}
-	if len(names) == 0 || names[0] != legacyName {
-		names = append(names, legacyName)
-	}
-	return names, nil
+	return []string{pathName}, nil
 }
 
-func snapshotLegacyPathJobObjectName(prefix, lockPath string) (string, error) {
+func snapshotPathJobObjectName(prefix, lockPath string) (string, error) {
 	canonicalDir, err := filepath.EvalSymlinks(filepath.Dir(lockPath))
 	if err != nil {
-		return "", fmt.Errorf("resolve legacy snapshot lock directory: %w", err)
+		return "", fmt.Errorf("resolve snapshot lock directory: %w", err)
 	}
 	canonical := strings.ToLower(filepath.ToSlash(filepath.Join(canonicalDir, filepath.Base(lockPath))))
 	digest := sha256.Sum256([]byte(canonical))

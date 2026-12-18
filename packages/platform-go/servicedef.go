@@ -23,6 +23,8 @@ type ServiceDefinition struct {
 	// Label is the launchd label (reverse-DNS). Windows task and service
 	// names are passed to the installer, not rendered; see CoreUnit.Windows.
 	Label string
+	// AssociatedBundleID identifies the app responsible for a launchd job.
+	AssociatedBundleID string
 	// Description is the human-readable summary the native manager displays.
 	Description string
 	// DocumentationURL is the https URL of the owning source file; see
@@ -439,8 +441,8 @@ type CoreUnit struct {
 	Systemd string `json:"systemd"`
 	// Launchd is the label; a timer shares its service's plist and has none.
 	Launchd string `json:"launchd,omitempty"`
-	// Windows is the SCM service or Task Scheduler task name; a timer shares
-	// its service's task and has none.
+	// Windows is the Task Scheduler task name; a timer shares its service's
+	// task and has none.
 	Windows string `json:"windows,omitempty"`
 	// OwnerPath is the repository path of the code that renders the unit.
 	OwnerPath string `json:"owner_path"`

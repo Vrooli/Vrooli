@@ -39,8 +39,34 @@ class Probe(_message.Message):
     read_only: bool
     def __init__(self, id: _Optional[str] = ..., method: _Optional[str] = ..., path: _Optional[str] = ..., permission: _Optional[str] = ..., read_only: _Optional[bool] = ...) -> None: ...
 
+class Workload(_message.Message):
+    __slots__ = ("scenario", "offer_id", "browser_slots", "execution_seconds", "drain_seconds", "lease_seconds", "cpu_millis", "memory_mib", "compute_manager_review_path", "preflight_path", "image")
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    OFFER_ID_FIELD_NUMBER: _ClassVar[int]
+    BROWSER_SLOTS_FIELD_NUMBER: _ClassVar[int]
+    EXECUTION_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    DRAIN_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    LEASE_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    CPU_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    MEMORY_MIB_FIELD_NUMBER: _ClassVar[int]
+    COMPUTE_MANAGER_REVIEW_PATH_FIELD_NUMBER: _ClassVar[int]
+    PREFLIGHT_PATH_FIELD_NUMBER: _ClassVar[int]
+    IMAGE_FIELD_NUMBER: _ClassVar[int]
+    scenario: str
+    offer_id: str
+    browser_slots: int
+    execution_seconds: int
+    drain_seconds: int
+    lease_seconds: int
+    cpu_millis: int
+    memory_mib: int
+    compute_manager_review_path: str
+    preflight_path: str
+    image: str
+    def __init__(self, scenario: _Optional[str] = ..., offer_id: _Optional[str] = ..., browser_slots: _Optional[int] = ..., execution_seconds: _Optional[int] = ..., drain_seconds: _Optional[int] = ..., lease_seconds: _Optional[int] = ..., cpu_millis: _Optional[int] = ..., memory_mib: _Optional[int] = ..., compute_manager_review_path: _Optional[str] = ..., preflight_path: _Optional[str] = ..., image: _Optional[str] = ...) -> None: ...
+
 class Offer(_message.Message):
-    __slots__ = ("id", "label", "cpu", "memory", "regions", "vcpu_count", "memory_gb")
+    __slots__ = ("id", "label", "cpu", "memory", "regions", "vcpu_count", "memory_gb", "workloads")
     ID_FIELD_NUMBER: _ClassVar[int]
     LABEL_FIELD_NUMBER: _ClassVar[int]
     CPU_FIELD_NUMBER: _ClassVar[int]
@@ -48,6 +74,7 @@ class Offer(_message.Message):
     REGIONS_FIELD_NUMBER: _ClassVar[int]
     VCPU_COUNT_FIELD_NUMBER: _ClassVar[int]
     MEMORY_GB_FIELD_NUMBER: _ClassVar[int]
+    WORKLOADS_FIELD_NUMBER: _ClassVar[int]
     id: str
     label: str
     cpu: str
@@ -55,7 +82,8 @@ class Offer(_message.Message):
     regions: _containers.RepeatedScalarFieldContainer[str]
     vcpu_count: int
     memory_gb: int
-    def __init__(self, id: _Optional[str] = ..., label: _Optional[str] = ..., cpu: _Optional[str] = ..., memory: _Optional[str] = ..., regions: _Optional[_Iterable[str]] = ..., vcpu_count: _Optional[int] = ..., memory_gb: _Optional[int] = ...) -> None: ...
+    workloads: _containers.RepeatedCompositeFieldContainer[Workload]
+    def __init__(self, id: _Optional[str] = ..., label: _Optional[str] = ..., cpu: _Optional[str] = ..., memory: _Optional[str] = ..., regions: _Optional[_Iterable[str]] = ..., vcpu_count: _Optional[int] = ..., memory_gb: _Optional[int] = ..., workloads: _Optional[_Iterable[_Union[Workload, _Mapping]]] = ...) -> None: ...
 
 class Provider(_message.Message):
     __slots__ = ("id", "name", "console_url", "credential_logical_id", "credential_field", "credential_label", "credential_scopes", "console_steps", "probes", "offers", "billing_facts")

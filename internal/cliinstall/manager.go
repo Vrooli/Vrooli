@@ -1001,12 +1001,11 @@ func (m *Manager) installedBinaryCurrent(item InstallableCLI, meta InstallMetada
 		manifestOK = false
 	}
 	// A stale running CLI can only reuse a publication when the image is
-	// bound to the same source snapshot as the metadata. A legacy manifest
-	// without an image digest remains useful for ordinary setup checks.
+	// bound to the same source snapshot as the metadata. A manifest without an
+	// image digest cannot vouch for the installed bytes.
 	bound := manifestOK && manifest.ImageSHA256 != "" && manifest.Digest == meta.Fingerprint
-	// A crash between the executable rename and sidecar publication may
-	// leave a perfectly valid native header next to the previous receipt.
-	// Never downgrade such a mismatch to the legacy metadata-only path.
+	// A crash between the executable rename and sidecar publication may leave
+	// a valid native header next to the previous receipt; refuse that mismatch.
 	if intent == refreshRunning || (manifestOK && manifest.ImageSHA256 != "") {
 		if !bound {
 			return false, nil
@@ -1023,25 +1022,7 @@ func (m *Manager) installedBinaryCurrent(item InstallableCLI, meta InstallMetada
 		}
 	}
 
-	// Compatibility/bootstrap path for installs produced before the stat-cache
-	// manifest existed (or with a damaged/incompatible sidecar).  Compute once,
-	// then persist the manifest so the next invocation is bounded by stat reads.
-	currentManifest, computeErr := m.computeInstallManifest(item)
-	if computeErr != nil {
-		return false, computeErr
-	}
-	current := strings.TrimSpace(meta.Fingerprint) == currentManifest.Digest
-	if current {
-		if bound {
-			currentManifest.ImageSHA256 = manifest.ImageSHA256
-		}
-		if writeErr := cliutil.WriteFreshnessManifest(manifestPath, currentManifest); writeErr != nil {
-			// A current binary remains safe to use if the cache cannot be written;
-			// the next check will repeat this compatibility path.
-			return true, nil
-		}
-	}
-	return current, nil
+	return false, nil
 }
 
 func freshnessManifestMatchesSpec(manifest cliutil.FreshnessManifest, spec cliutil.FreshnessSpec) bool {

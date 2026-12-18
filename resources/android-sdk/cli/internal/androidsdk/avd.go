@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/vrooli/platform-go/substrate"
 )
 
 var (
@@ -33,6 +35,10 @@ type avdProfile struct {
 type avdReady struct {
 	Profile string `json:"profile"`
 	Serial  string `json:"serial"`
+	// Plan is the machine-derived launch decision this boot used. It travels
+	// with the receipt so a caller can record why these flags were chosen. It is
+	// a pointer so avdReady stays comparable for a reused-emulator check.
+	Plan *substrate.LaunchPlan `json:"plan,omitempty"`
 }
 
 // ExitCode is part of the lifecycle CLI contract. Internal diagnostics remain
@@ -322,6 +328,20 @@ func (p *avdProcess) stop() {
 	<-p.exited
 }
 
+// envPositiveInt reads a positive integer override, returning 0 (meaning
+// "derive from the machine") for an empty or invalid value rather than failing.
+func envPositiveInt(name string) int {
+	value := strings.TrimSpace(os.Getenv(name))
+	if value == "" {
+		return 0
+	}
+	number, err := strconv.Atoi(value)
+	if err != nil || number <= 0 {
+		return 0
+	}
+	return number
+}
+
 func (layout sdkLayout) launchAVD(ctx context.Context, runtimeDir string, profile avdProfile, serverPort string) (avdReady, *avdProcess, error) {
 	name := profile.ID
 	port, releasePort, err := reserveAVDPort(runtimeDir, layout.AVDHome != "")
@@ -340,8 +360,27 @@ func (layout sdkLayout) launchAVD(ctx context.Context, runtimeDir string, profil
 		return avdReady{}, nil, err
 	}
 	defer logFile.Close()
-	cmd := exec.Command(layout.emulatorPath(), "-avd", name, "-port", strconv.Itoa(port), "-no-snapshot",
-		"-no-audio", "-no-boot-anim", "-no-window", "-gpu", "swiftshader_indirect", "-accel", "on")
+	// The guest is a headless, hardware-accelerated Android runtime. Its launch
+	// is derived from the machine profile rather than hard-coded: the software
+	// renderer (correct for a headless guest with no host GPU surface), the
+	// hardware accelerator the machine actually offers, and a core/memory budget
+	// scaled to this host. An operator can force any field through the
+	// ANDROID_EMULATOR_* overrides.
+	plan := substrate.PlanLaunch(substrate.LinuxKVM, substrate.CurrentMachine(), substrate.LaunchOptions{
+		Headless: true,
+		Accel:    substrate.AccelMode(strings.TrimSpace(os.Getenv("ANDROID_EMULATOR_ACCEL"))),
+		GPU:      substrate.GPUMode(strings.TrimSpace(os.Getenv("ANDROID_EMULATOR_GPU"))),
+		Cores:    envPositiveInt("ANDROID_EMULATOR_CORES"),
+		MemoryMB: envPositiveInt("ANDROID_EMULATOR_MEMORY_MB"),
+	})
+	args := []string{
+		"-avd", name, "-port", strconv.Itoa(port), "-no-snapshot", "-no-audio", "-no-boot-anim",
+		"-gpu", string(plan.GPU), "-accel", string(plan.Accel), "-cores", strconv.Itoa(plan.Cores), "-memory", strconv.Itoa(plan.MemoryMB),
+	}
+	if plan.Headless {
+		args = append(args, "-no-window")
+	}
+	cmd := exec.Command(layout.emulatorPath(), args...)
 	cmd.Env = append(sdkEnvironment(layout), "ANDROID_ADB_SERVER_PORT="+serverPort)
 	cmd.SysProcAttr = androidSDKDetachedProcessAttrs()
 	cmd.Stdout, cmd.Stderr = logFile, logFile
@@ -364,6 +403,7 @@ func (layout sdkLayout) launchAVD(ctx context.Context, runtimeDir string, profil
 		<-exited
 		return avdReady{}, nil, fmt.Errorf("%w (see %s)", err, logPath)
 	}
+	ready.Plan = &plan
 	return ready, &avdProcess{process: cmd.Process, exited: exited}, nil
 }
 

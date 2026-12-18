@@ -21,7 +21,7 @@ import (
 
 const (
 	usageExitCode = 2
-	usageText     = "usage: vrooli-atomic-install --rebaseline-status | --verify-runtime-paths BIN_DIR SOURCE_POINTER | --install-project-bundle SOURCE_DIR BIN_DIR SOURCE_POINTER SOURCE_ROOT | --install-bundle-owned BUNDLE MANIFEST SOURCE_ROOT | --publish-source-owned BUNDLE MANIFEST SOURCE_ROOT | --abort-bundle BIN_DIR | --resume-bundle BIN_DIR | SOURCE DEST [EXPECTED_CURRENT_SHA256] | --companions SOURCE_DIR BIN_DIR ROOT_SHA256 | --prepare-bundle SOURCE_DIR OUTPUT_DIR | --prepare-hub-bundle SOURCE_DIR OUTPUT_DIR POINTER | --verify-bundle SOURCE_DIR MANIFEST_SHA256 | --prepared-companions SOURCE_DIR BIN_DIR ROOT_SHA256 MANIFEST_SHA256 | --publish-source BUNDLE BIN_DIR MANIFEST_SHA256 SOURCE_ROOT POINTER | --snapshot-lock-exec ROOT -- COMMAND... | --snapshot-lease-exec ROOT SNAPSHOT -- COMMAND... | --try-snapshot-lease-exec ROOT SNAPSHOT -- COMMAND... | --prune-install-snapshots ROOT | --prune-hub-snapshots ROOT CURRENT_POINTER LEGACY_POINTER -- RETIRE_COMMAND [ARGS...]"
+	usageText     = "usage: vrooli-atomic-install --rebaseline-status | --verify-runtime-paths BIN_DIR SOURCE_POINTER | --install-project-bundle SOURCE_DIR BIN_DIR SOURCE_POINTER SOURCE_ROOT | --install-bundle-owned BUNDLE MANIFEST SOURCE_ROOT | --publish-source-owned BUNDLE MANIFEST SOURCE_ROOT | --abort-bundle BIN_DIR | --resume-bundle BIN_DIR | SOURCE DEST [EXPECTED_CURRENT_SHA256] | --companions SOURCE_DIR BIN_DIR ROOT_SHA256 | --prepare-bundle SOURCE_DIR OUTPUT_DIR | --prepare-hub-bundle SOURCE_DIR OUTPUT_DIR POINTER | --verify-bundle SOURCE_DIR MANIFEST_SHA256 | --prepared-companions SOURCE_DIR BIN_DIR ROOT_SHA256 MANIFEST_SHA256 | --publish-source BUNDLE BIN_DIR MANIFEST_SHA256 SOURCE_ROOT POINTER | --snapshot-lock-exec ROOT -- COMMAND... | --snapshot-lease-exec ROOT SNAPSHOT -- COMMAND... | --try-snapshot-lease-exec ROOT SNAPSHOT -- COMMAND... | --prune-install-snapshots ROOT | --prune-hub-snapshots ROOT CURRENT_POINTER -- RETIRE_COMMAND [ARGS...]"
 )
 
 type invocationMode uint8
@@ -140,7 +140,7 @@ func parseInvocation(args []string) (invocation, error) {
 			mode = modePruneInstallSnapshots
 		}
 	case "--prune-hub-snapshots":
-		if len(args) >= 7 && args[5] == "--" {
+		if len(args) >= 6 && args[4] == "--" {
 			mode = modePruneHubSnapshots
 		}
 	}
@@ -212,8 +212,8 @@ func run(args []string, stderr io.Writer) int {
 	case modePruneInstallSnapshots:
 		err = cliinstall.PruneInstallSnapshots(args[2], time.Now())
 	case modePruneHubSnapshots:
-		err = cliinstall.PruneHubSnapshotsFromPointers(args[2], args[3], args[4], time.Now(), func(snapshot string, lease *os.File) error {
-			command := append(append([]string(nil), args[6:]...), "runtime", "update", "retire-snapshot", snapshot)
+		err = cliinstall.PruneHubSnapshotsFromPointer(args[2], args[3], time.Now(), func(snapshot string, lease *os.File) error {
+			command := append(append([]string(nil), args[5:]...), "runtime", "update", "retire-snapshot", snapshot)
 			return runQuietCommand(command, lease, args[2], snapshot)
 		})
 	case modeSnapshotRoot:

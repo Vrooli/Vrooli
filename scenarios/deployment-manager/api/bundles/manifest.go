@@ -3,6 +3,8 @@ package bundles
 
 import (
 	"deployment-manager/codesigning"
+
+	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 	runtimeManifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 )
 
@@ -13,7 +15,7 @@ type Manifest struct {
 	Components          *runtimeManifest.ComponentsSource        `json:"components,omitempty"`
 	Peers               []runtimeManifest.Peer                   `json:"peers,omitempty"`
 	ProgramBindingPeers []runtimeManifest.Peer                   `json:"program_binding_peers,omitempty"`
-	ToolProfiles        []runtimeManifest.ToolProfilePackage     `json:"tool_profiles,omitempty"`
+	ToolProfiles        []resourcedeployment.ToolProfilePackage  `json:"tool_profiles,omitempty"`
 	CatalogRequirements []string                                 `json:"catalog_requirements,omitempty"`
 	SchemaVersion       string                                   `json:"schema_version"`
 	Distribution        string                                   `json:"distribution,omitempty"`

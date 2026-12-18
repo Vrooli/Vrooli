@@ -101,7 +101,7 @@ func beginOrdinaryBundleWithSource(home, source, bin, manifestSHA string, sameCo
 		return "", closeErr
 	}
 
-	for _, name := range append(append([]string{}, manifestBundleNames(manifest)...), "SHA256SUMS") {
+	for _, name := range append(append([]string{}, bundleNames...), "SHA256SUMS") {
 		data, err := os.ReadFile(filepath.Join(source, name))
 		if err != nil {
 			return "", err

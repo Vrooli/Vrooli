@@ -319,7 +319,6 @@ func StopScope(ref ScopeRef) error { return stopScope(ref) }
 // StopScopeContext preserves StopScope's ownership guards and bounds the
 // Linux user-manager command by ctx. A timed-out manager request still attempts
 // the guarded cgroup.kill fallback. It never targets a scope by process name.
-// The compatibility StopScope entrypoint retains its existing behavior.
 func StopScopeContext(ctx context.Context, ref ScopeRef) error {
 	return stopScopeContext(ctx, ref)
 }

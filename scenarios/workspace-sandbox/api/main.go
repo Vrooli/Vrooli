@@ -19,6 +19,7 @@ import (
 
 	"github.com/vrooli/api-core/connectx"
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/health"
 	"github.com/vrooli/api-core/lifecycle"
 	"github.com/vrooli/api-core/preflight"
@@ -54,6 +55,7 @@ import (
 type Server struct {
 	config              config.Config
 	db                  *sql.DB
+	pools               *database.RoutedDB
 	router              *mux.Router
 	driver              driver.Driver
 	handlers            *handlers.Handlers
@@ -102,9 +104,10 @@ func NewServer() (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve SQLite path: %w", err)
 	}
-	db, err := database.Connect(context.Background(), database.Config{
-		Driver: database.DriverSQLite,
-		DSN:    dsn,
+	pools, err := database.Open(context.Background(), database.Config{
+		Driver:       database.DriverSQLite,
+		DSN:          dsn,
+		MaxOpenConns: 1,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to database: %w", err)
@@ -112,7 +115,8 @@ func NewServer() (*Server, error) {
 
 	// SQLite serializes writes; cap the pool to a single connection so the
 	// pragmas applied by the DSN govern every transaction.
-	db.SetMaxOpenConns(1)
+	db := pools.Primary()
+	pools.SetTestPoolInitializer(func(ctx context.Context, pool *sql.DB) error { return repository.EnsureSchema(ctx, pool, clk) })
 
 	// EnsureSchema owns startup DDL: apply the embedded schema, run legacy
 	// migrations, reconcile declared additive columns through api-core, and
@@ -371,6 +375,7 @@ func NewServer() (*Server, error) {
 	srv := &Server{
 		config:           cfg,
 		db:               db,
+		pools:            pools,
 		router:           mux.NewRouter(),
 		driver:           driverSlot,
 		handlers:         h,
@@ -481,7 +486,13 @@ func (s *Server) setupRoutes() {
 
 // Router returns the HTTP handler for use with server.Run
 func (s *Server) Router() http.Handler {
-	return gorillahandlers.RecoveryHandler()(s.router)
+	var handler http.Handler = s.router
+	if s.pools != nil {
+		handler = devrouting.WithIsolatedRoutes(handler, s.pools, func(ws devrouting.Workspace) http.Handler {
+			return handlers.InventoryRoutes(repository.NewSandboxRepository(ws.Database, s.clock).List, repository.NewArchiveRepository(ws.Database, s.clock).List)
+		})
+	}
+	return gorillahandlers.RecoveryHandler()(handler)
 }
 
 // apiCoreServerConfig keeps the domain-specific persistent lifecycle service
@@ -528,7 +539,9 @@ func (s *Server) Cleanup() error {
 	if s.lifecycleRecon != nil {
 		s.lifecycleRecon.Stop()
 	}
-	if s.db != nil {
+	if s.pools != nil {
+		cleanupErr = errors.Join(cleanupErr, s.pools.Close())
+	} else if s.db != nil {
 		cleanupErr = errors.Join(cleanupErr, s.db.Close())
 	}
 	return cleanupErr

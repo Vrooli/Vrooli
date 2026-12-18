@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "unit-health",
-  "input_digest": "sha256:229bab0d06a98cbc02c9e8353ac26bbcfa9df86ba535325110f940b35d654df4",
+  "input_digest": "sha256:69a925d4539f2f7ee65dc871129ed4720e20f8aa83599a568c131bc7cb0315f9",
   "input_files": [
     "schemas/common/v1/evidence.proto",
     "schemas/common/v1/maturity.proto",

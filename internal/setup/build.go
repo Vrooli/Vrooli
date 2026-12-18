@@ -175,7 +175,7 @@ func shortCommit(commit string) string {
 // fixtures as build inputs to the control plane.
 var buildCohortSourcePaths = []string{
 	"cmd/vrooli", "cmd/vrooli-watchdog", "cmd/vrooli-api", "cmd/vrooli-atomic-install", "cmd/vrooli-agent-launcher", "cmd/vrooli-gocacheprog", "cmd/vrooli-policy-runner",
-	"internal", "cli", "packages", "scenarios/scenario-to-desktop/runtime", "go.mod", "go.sum",
+	"internal", "cli", "packages", "go.mod", "go.sum",
 }
 
 func buildProjectBinary(root, outputPath, target string, fingerprintPaths []string, gitCommit, buildTime string, env []string, goCommand string, goFlags []string, stdout, stderr io.Writer) error {

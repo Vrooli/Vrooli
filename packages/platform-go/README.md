@@ -141,3 +141,7 @@ The opt-in `PLATFORM_GO_GATE_PROBE=1 go test -race . -run
 -count=1 -v` checks delayed native submission after actual owner death,
 condition-passed/pre-exec stop, literal gate paths, legacy ungated digests and
 barrier-controlled cross-process preparation/revocation.
+
+## Host runtime discovery
+
+[hostruntime.Detect](hostruntime/detect.go) supplies one set of local execution candidates to Bridge heartbeats and Device Control placement. The Linux KVM probe requires usable device access. Windows checks the [hypervisor present capability](https://learn.microsoft.com/en-us/virtualization/api/hypervisor-platform/funcs/whvgetcapability) through the platform API. A positive observation still requires a successful provider probe, available capacity and authorization before starting a workload.

@@ -6,49 +6,66 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
+	nodestate "github.com/vrooli/platform-go/nodestate"
+
 	"github.com/vrooli/vrooli/internal/cliinstall"
+	projectsetup "github.com/vrooli/vrooli/internal/setup"
 )
 
+// postRuntimeCLI returns the host-native Vrooli CLI used by post-online
+// maintenance. Darwin prebuilt runs build their own runtime CLI; every other
+// host uses the same effective CLI that setup used (the materialized prebuilt
+// CLI or the running release/install CLI).
+func (e *Engine) postRuntimeCLI() string {
+	candidate := e.runtimeCLI
+	if candidate == "" {
+		candidate = e.effectiveVrooliBin()
+	}
+	if candidate == "" || !isExecutable(candidate, e.goos) {
+		return ""
+	}
+	return candidate
+}
+
 func (e *Engine) stepBuildProjectBinaries(ctx context.Context) (stepResult, error) {
-	if e.runtimeCLI == "" || !isExecutable(e.runtimeCLI, e.goos) {
+	if e.opts.SetupProfile == projectsetup.ProfileMinimal {
+		return skip("low-resource setup profile does not build control-plane binaries"), nil
+	}
+	cli := e.postRuntimeCLI()
+	if cli == "" {
 		return skip("no runtime vrooli CLI to build with"), nil
 	}
 	env := []string{"VROOLI_SOURCE_ROOT=" + e.opts.CheckoutDir}
-	result, err := e.runCombined(ctx, e.runtimeCLI, []string{"build"}, e.opts.CheckoutDir, env, nil)
+	result, err := e.runCombined(ctx, cli, []string{"build"}, e.opts.CheckoutDir, env, nil)
 	e.writeLog(result)
 	if err != nil || result.ExitCode != 0 {
 		return ok("project binary build failed; the control-plane API will start from source (see output above)"), nil
 	}
-	return ok(fmt.Sprintf("project binaries built into %s", filepath.Join(e.opts.CheckoutDir, ".vrooli", "build"))), nil
+	return ok(fmt.Sprintf("project binaries built into %s", filepath.Join(e.opts.CheckoutDir, nodestate.RuntimeDirName, "build"))), nil
 }
 
 func (e *Engine) stepRestartStale(ctx context.Context) (stepResult, error) {
-	budget := 0
-	if raw := strings.TrimSpace(e.rt.getenv("BRIDGE_RESTART_STALE_BUDGET")); raw != "" {
-		if parsed, err := strconv.Atoi(raw); err == nil {
-			budget = parsed
-		}
-	}
+	budget := restartBudget(e)
 	if budget <= 0 {
 		return skip("deferred; set BRIDGE_RESTART_STALE_BUDGET to a positive bounded budget for an explicit maintenance window"), nil
 	}
-	if e.runtimeCLI == "" || !isExecutable(e.runtimeCLI, e.goos) {
+	cli := e.postRuntimeCLI()
+	if cli == "" {
 		return skip("no runtime vrooli CLI to restart scenarios with"), nil
 	}
-	listResult, listErr := e.runCapture(ctx, e.runtimeCLI, []string{"scenario", "list", "--json"})
+	listResult, listErr := e.runCapture(ctx, cli, []string{"scenario", "list", "--json"})
 	if listErr != nil || listResult.ExitCode != 0 {
 		recoverResult, recoverErr := e.run(ctx, ExecSpec{
-			Name: e.runtimeCLI, Args: []string{"develop", "--scenarios", "none", "--onboarding", "none", "--sudo-mode", "skip"},
+			Name: cli, Args: []string{"develop", "--scenarios", "none", "--onboarding", "none", "--sudo-mode", "skip"},
 			Stdout: e.logOut, Stderr: e.logOut,
 		})
 		if recoverErr != nil || recoverResult.ExitCode != 0 {
 			return skip("could not list running scenarios, even after restarting the control-plane API"), nil
 		}
-		listResult, listErr = e.runCapture(ctx, e.runtimeCLI, []string{"scenario", "list", "--json"})
+		listResult, listErr = e.runCapture(ctx, cli, []string{"scenario", "list", "--json"})
 		if listErr != nil || listResult.ExitCode != 0 {
 			return skip("could not list running scenarios, even after restarting the control-plane API"), nil
 		}
@@ -72,7 +89,7 @@ func (e *Engine) stepRestartStale(ctx context.Context) (stepResult, error) {
 			deferred += " " + scenario.Name
 			continue
 		}
-		freshness, freshErr := e.runCapture(ctx, e.runtimeCLI, []string{"scenario", "freshness", scenario.Name, "--json"})
+		freshness, freshErr := e.runCapture(ctx, cli, []string{"scenario", "freshness", scenario.Name, "--json"})
 		if freshErr != nil || freshness.ExitCode != 0 {
 			continue
 		}
@@ -82,7 +99,7 @@ func (e *Engine) stepRestartStale(ctx context.Context) (stepResult, error) {
 		if json.Unmarshal([]byte(freshness.Stdout), &state) != nil || !state.Stale {
 			continue
 		}
-		restart, restartErr := e.runCapture(ctx, e.runtimeCLI, []string{"scenario", "restart", scenario.Name})
+		restart, restartErr := e.runCapture(ctx, cli, []string{"scenario", "restart", scenario.Name})
 		if restartErr == nil && restart.ExitCode == 0 {
 			restarted++
 		} else {
@@ -101,14 +118,7 @@ func (e *Engine) stepRestartStale(ctx context.Context) (stepResult, error) {
 }
 
 func (e *Engine) artifactRoot() string {
-	if e.goos == "windows" {
-		localAppData := e.rt.getenv("LOCALAPPDATA")
-		if localAppData == "" {
-			localAppData = filepath.Join(e.home, "AppData", "Local")
-		}
-		return filepath.Join(localAppData, "Vrooli", "Bridge", "bootstrap")
-	}
-	return filepath.Join(e.home, ".local", "lib", "vrooli-bridge", "bootstrap")
+	return nodestate.OnboardingArtifactsDir(e.goos, e.home, e.rt.getenv("LOCALAPPDATA"))
 }
 
 func (e *Engine) forgetInstallPrefix(prefix string) {

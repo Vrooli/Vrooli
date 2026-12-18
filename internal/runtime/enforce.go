@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+
 	"github.com/vrooli/vrooli/internal/hostreq"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 )
@@ -33,33 +35,33 @@ type Options struct {
 // host probes or installers. Production callers use Enforce.
 type enforceDeps struct {
 	resolve func(root, home string, opts hostreq.ResolveOptions) (hostreq.Resolution, error)
-	ensure  func(opts EnsureOptions, resolution hostreq.Resolution) (Report, error)
+	ensure  func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error)
 }
 
-func Enforce(opts Options) (Report, error) {
+func Enforce(opts Options) (hostreqkit.Report, error) {
 	return EnforceContext(context.Background(), opts)
 }
 
 // EnforceContext preserves an operation's cancellation through host
 // requirement installation. Requirement resolution is local manifest work;
 // the potentially blocking ensure phase receives ctx directly.
-func EnforceContext(ctx context.Context, opts Options) (Report, error) {
+func EnforceContext(ctx context.Context, opts Options) (hostreqkit.Report, error) {
 	return enforceWithContext(ctx, enforceDeps{
 		resolve: hostreq.Resolve,
 		ensure:  EnsureRequirements,
 	}, opts)
 }
 
-func enforceWithDeps(deps enforceDeps, opts Options) (Report, error) {
+func enforceWithDeps(deps enforceDeps, opts Options) (hostreqkit.Report, error) {
 	return enforceWithContext(context.Background(), deps, opts)
 }
 
-func enforceWithContext(ctx context.Context, deps enforceDeps, opts Options) (Report, error) {
+func enforceWithContext(ctx context.Context, deps enforceDeps, opts Options) (hostreqkit.Report, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	if err := ctx.Err(); err != nil {
-		return Report{}, err
+		return hostreqkit.Report{}, err
 	}
 	if deps.resolve == nil {
 		deps.resolve = hostreq.Resolve
@@ -82,16 +84,16 @@ func enforceWithContext(ctx context.Context, deps enforceDeps, opts Options) (Re
 		Platform:      platform,
 	})
 	if err != nil {
-		return Report{}, fmt.Errorf("resolve host requirements (%s): %w", describeEnforcementLabel(opts.Label), err)
+		return hostreqkit.Report{}, fmt.Errorf("resolve host requirements (%s): %w", describeEnforcementLabel(opts.Label), err)
 	}
 	if err := ctx.Err(); err != nil {
-		return Report{}, err
+		return hostreqkit.Report{}, err
 	}
 	if len(resolution.Tools) == 0 && len(resolution.Safeguards) == 0 {
-		return Report{}, nil
+		return hostreqkit.Report{}, nil
 	}
 
-	report, ensureErr := deps.ensure(EnsureOptions{
+	report, ensureErr := deps.ensure(hostreqkit.EnsureOptions{
 		Context:     ctx,
 		Environment: opts.Environment,
 		SudoMode:    opts.SudoMode,

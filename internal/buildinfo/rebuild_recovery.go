@@ -72,27 +72,5 @@ func sweepRebuildOrphans(buildDir, executable string, now time.Time) error {
 		}
 	}
 
-	executableDir := filepath.Dir(executable)
-	legacyPrefix := filepath.Base(executable) + ".tmp."
-	legacyEntries, err := os.ReadDir(executableDir)
-	if err != nil {
-		return err
-	}
-	for _, entry := range legacyEntries {
-		suffix, ok := strings.CutPrefix(entry.Name(), legacyPrefix)
-		if !ok || suffix == "" || strings.Trim(suffix, "0123456789") != "" {
-			continue
-		}
-		info, err := entry.Info()
-		if err != nil {
-			return err
-		}
-		if !info.Mode().IsRegular() {
-			continue
-		}
-		if err := os.Remove(filepath.Join(executableDir, entry.Name())); err != nil && !os.IsNotExist(err) {
-			return err
-		}
-	}
 	return nil
 }

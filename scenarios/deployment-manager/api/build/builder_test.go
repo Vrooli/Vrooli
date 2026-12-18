@@ -1,6 +1,7 @@
 package build
 
 import (
+	"bytes"
 	"context"
 	"net/http/httptest"
 	"os"
@@ -9,6 +10,9 @@ import (
 	"testing"
 
 	"deployment-manager/bundles"
+
+	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/repo-contract-go/repocontracttest"
 )
 
 func TestOutputPathsAndPlatformFiltering(t *testing.T) {
@@ -47,8 +51,12 @@ func TestBuilderBuildsGoAndCustomTargets(t *testing.T) {
 	if err != nil || !result.AllSucceeded || len(result.Results) != 1 {
 		t.Fatalf("go build failed: result=%+v err=%v", result, err)
 	}
-	if _, err := os.Stat(result.Results[0].OutputPath); err != nil {
+	binary, err := os.ReadFile(result.Results[0].OutputPath)
+	if err != nil {
 		t.Fatalf("built binary missing: %v", err)
+	}
+	if len(binary) == 0 || bytes.Contains(binary, []byte(filepath.ToSlash(goDir))) {
+		t.Fatal("expected a Go binary without an embedded build directory")
 	}
 	custom := &BuildConfig{Type: "custom", SourceDir: "goapp", Args: []string{"sh", "-c", "printf custom > '{{output}}'"}, OutputPattern: "bin/{{platform}}/custom"}
 	result, err = b.BuildAll(context.Background(), "custom", custom, []string{"linux-x64"})
@@ -61,6 +69,29 @@ func TestBuilderBuildsGoAndCustomTargets(t *testing.T) {
 	}
 	if len(logs) < 2 || !strings.Contains(logs[0], "build succeeded") {
 		t.Fatalf("expected success logs: %v", logs)
+	}
+}
+
+func TestGoServiceCarriesRuntimeHomeWithoutCheckout(t *testing.T) {
+	root := newBuildContractFixtureRepo(t)
+	repocontracttest.WriteRelativeFile(t, root, "go.mod", "module github.com/vrooli/vrooli\n\ngo 1.22\n")
+	repocontracttest.WriteRelativeFile(t, root, "internal/buildinfo/home.go", "package buildinfo\nvar RuntimeHomeSnapshotBase64 string\n")
+	repocontracttest.WriteRelativeFile(t, root, "main.go", `package main
+import "github.com/vrooli/vrooli/internal/buildinfo"
+func main(){ println(buildinfo.RuntimeHomeSnapshotBase64) }
+`)
+	flag, err := repocontract.RuntimeHomeBuildFlag(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, pin, _ := strings.Cut(flag, "=")
+	out := filepath.Join(root, "service")
+	if err := NewBuilder(root, nil).buildGo(t.Context(), &BuildConfig{}, SupportedPlatforms[0], out); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(out)
+	if err != nil || pin == "" || !bytes.Contains(data, []byte(pin)) {
+		t.Fatalf("missing runtime home in the release executable: %v", err)
 	}
 }
 

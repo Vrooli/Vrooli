@@ -3,8 +3,9 @@ package setup
 import (
 	"testing"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+
 	"github.com/vrooli/vrooli/internal/hostreqspec"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 )
 
 // describeExecutionState owns the human label every state carries through to
@@ -13,21 +14,21 @@ import (
 // is hostile to operators reading the report. Cover every constant so a future
 // addition produces a compiler/test signal.
 func TestDescribeExecutionStateCoversAllStates(t *testing.T) {
-	cases := map[vrooliruntime.ExecutionState]string{
-		vrooliruntime.ExecutionAlreadyPresent:       "already_present",
-		vrooliruntime.ExecutionWouldInstall:         "would_install",
-		vrooliruntime.ExecutionWouldApply:           "would_apply",
-		vrooliruntime.ExecutionInstalled:            "installed",
-		vrooliruntime.ExecutionApplied:              "applied",
-		vrooliruntime.ExecutionRebootRequired:       "reboot_required",
-		vrooliruntime.ExecutionManualActionRequired: "manual_action_required",
-		vrooliruntime.ExecutionUnsupported:          "unsupported",
-		vrooliruntime.ExecutionNotApplicable:        "not_applicable",
-		vrooliruntime.ExecutionFailed:               "failed",
+	cases := map[hostreqkit.ExecutionState]string{
+		hostreqkit.ExecutionAlreadyPresent:       "already_present",
+		hostreqkit.ExecutionWouldInstall:         "would_install",
+		hostreqkit.ExecutionWouldApply:           "would_apply",
+		hostreqkit.ExecutionInstalled:            "installed",
+		hostreqkit.ExecutionApplied:              "applied",
+		hostreqkit.ExecutionRebootRequired:       "reboot_required",
+		hostreqkit.ExecutionManualActionRequired: "manual_action_required",
+		hostreqkit.ExecutionUnsupported:          "unsupported",
+		hostreqkit.ExecutionNotApplicable:        "not_applicable",
+		hostreqkit.ExecutionFailed:               "failed",
 	}
 
 	for state, want := range cases {
-		item := vrooliruntime.ItemStatus{
+		item := hostreqkit.ItemStatus{
 			ExecutionState: state,
 			Kind:           hostreqspec.KindTool,
 		}
@@ -41,8 +42,8 @@ func TestDescribeExecutionStateCoversAllStates(t *testing.T) {
 // ExecutionRebootRequired must round-trip through the runtime re-export so
 // callers using either package observe the same enum value.
 func TestExecutionRebootRequiredReExport(t *testing.T) {
-	if vrooliruntime.ExecutionRebootRequired != "reboot_required" {
+	if hostreqkit.ExecutionRebootRequired != "reboot_required" {
 		t.Fatalf("ExecutionRebootRequired wire value = %q, want %q",
-			vrooliruntime.ExecutionRebootRequired, "reboot_required")
+			hostreqkit.ExecutionRebootRequired, "reboot_required")
 	}
 }

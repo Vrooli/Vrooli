@@ -206,51 +206,28 @@ class ExecuteWorkflowResponse(_message.Message):
     def __init__(self, execution_id: _Optional[str] = ..., status: _Optional[_Union[_shared_pb2.ExecutionStatus, str]] = ..., completed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., error: _Optional[str] = ...) -> None: ...
 
 class ListExecutionsRequest(_message.Message):
-    __slots__ = ("workflow_id", "status", "limit", "offset", "project_id", "include_exportability")
+    __slots__ = ("workflow_id", "status", "limit", "offset", "project_id")
     WORKFLOW_ID_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     LIMIT_FIELD_NUMBER: _ClassVar[int]
     OFFSET_FIELD_NUMBER: _ClassVar[int]
     PROJECT_ID_FIELD_NUMBER: _ClassVar[int]
-    INCLUDE_EXPORTABILITY_FIELD_NUMBER: _ClassVar[int]
     workflow_id: str
     status: _shared_pb2.ExecutionStatus
     limit: int
     offset: int
     project_id: str
-    include_exportability: bool
-    def __init__(self, workflow_id: _Optional[str] = ..., status: _Optional[_Union[_shared_pb2.ExecutionStatus, str]] = ..., limit: _Optional[int] = ..., offset: _Optional[int] = ..., project_id: _Optional[str] = ..., include_exportability: _Optional[bool] = ...) -> None: ...
+    def __init__(self, workflow_id: _Optional[str] = ..., status: _Optional[_Union[_shared_pb2.ExecutionStatus, str]] = ..., limit: _Optional[int] = ..., offset: _Optional[int] = ..., project_id: _Optional[str] = ...) -> None: ...
 
 class ListExecutionsResponse(_message.Message):
-    __slots__ = ("executions", "total", "has_more", "exportability")
-    class ExportabilityEntry(_message.Message):
-        __slots__ = ("key", "value")
-        KEY_FIELD_NUMBER: _ClassVar[int]
-        VALUE_FIELD_NUMBER: _ClassVar[int]
-        key: str
-        value: ExecutionExportability
-        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[ExecutionExportability, _Mapping]] = ...) -> None: ...
+    __slots__ = ("executions", "total", "has_more")
     EXECUTIONS_FIELD_NUMBER: _ClassVar[int]
     TOTAL_FIELD_NUMBER: _ClassVar[int]
     HAS_MORE_FIELD_NUMBER: _ClassVar[int]
-    EXPORTABILITY_FIELD_NUMBER: _ClassVar[int]
     executions: _containers.RepeatedCompositeFieldContainer[_execution_pb2.Execution]
     total: int
     has_more: bool
-    exportability: _containers.MessageMap[str, ExecutionExportability]
-    def __init__(self, executions: _Optional[_Iterable[_Union[_execution_pb2.Execution, _Mapping]]] = ..., total: _Optional[int] = ..., has_more: _Optional[bool] = ..., exportability: _Optional[_Mapping[str, ExecutionExportability]] = ...) -> None: ...
-
-class ExecutionExportability(_message.Message):
-    __slots__ = ("has_timeline", "has_screenshots", "has_recorded_video", "is_exportable")
-    HAS_TIMELINE_FIELD_NUMBER: _ClassVar[int]
-    HAS_SCREENSHOTS_FIELD_NUMBER: _ClassVar[int]
-    HAS_RECORDED_VIDEO_FIELD_NUMBER: _ClassVar[int]
-    IS_EXPORTABLE_FIELD_NUMBER: _ClassVar[int]
-    has_timeline: bool
-    has_screenshots: bool
-    has_recorded_video: bool
-    is_exportable: bool
-    def __init__(self, has_timeline: _Optional[bool] = ..., has_screenshots: _Optional[bool] = ..., has_recorded_video: _Optional[bool] = ..., is_exportable: _Optional[bool] = ...) -> None: ...
+    def __init__(self, executions: _Optional[_Iterable[_Union[_execution_pb2.Execution, _Mapping]]] = ..., total: _Optional[int] = ..., has_more: _Optional[bool] = ...) -> None: ...
 
 class GetExecutionRequest(_message.Message):
     __slots__ = ("execution_id",)
@@ -273,16 +250,18 @@ class WaitForExecutionRequest(_message.Message):
     def __init__(self, execution_id: _Optional[str] = ..., timeout_ms: _Optional[int] = ...) -> None: ...
 
 class ValidateWorkflowRequest(_message.Message):
-    __slots__ = ("workflow", "baseline_workflow_id", "expected_version", "require_assertion")
+    __slots__ = ("workflow", "baseline_workflow_id", "expected_version", "require_assertion", "project_id")
     WORKFLOW_FIELD_NUMBER: _ClassVar[int]
     BASELINE_WORKFLOW_ID_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_VERSION_FIELD_NUMBER: _ClassVar[int]
     REQUIRE_ASSERTION_FIELD_NUMBER: _ClassVar[int]
+    PROJECT_ID_FIELD_NUMBER: _ClassVar[int]
     workflow: _definition_pb2.WorkflowDefinitionV2
     baseline_workflow_id: str
     expected_version: int
     require_assertion: bool
-    def __init__(self, workflow: _Optional[_Union[_definition_pb2.WorkflowDefinitionV2, _Mapping]] = ..., baseline_workflow_id: _Optional[str] = ..., expected_version: _Optional[int] = ..., require_assertion: _Optional[bool] = ...) -> None: ...
+    project_id: str
+    def __init__(self, workflow: _Optional[_Union[_definition_pb2.WorkflowDefinitionV2, _Mapping]] = ..., baseline_workflow_id: _Optional[str] = ..., expected_version: _Optional[int] = ..., require_assertion: _Optional[bool] = ..., project_id: _Optional[str] = ...) -> None: ...
 
 class ValidateWorkflowResponse(_message.Message):
     __slots__ = ("result",)

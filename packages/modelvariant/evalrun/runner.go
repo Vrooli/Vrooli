@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/packages/modelvariant"
+	"github.com/vrooli/vrooli/packages/prosedetect"
 )
 
 // Options controls execution.
@@ -59,6 +60,7 @@ func Run(ctx context.Context, suite Suite, jobID string, baseTarget, candidateTa
 	if err != nil {
 		return modelvariant.EvaluationResult{}, err
 	}
+	detectorCal := graders.defaultCal
 	caseDigest, err := CaseManifestDigest(suite)
 	if err != nil {
 		return modelvariant.EvaluationResult{}, err
@@ -105,7 +107,8 @@ func Run(ctx context.Context, suite Suite, jobID string, baseTarget, candidateTa
 		BaseMetrics: map[string]float64{}, CandidateMetrics: map[string]float64{},
 		RecordedAt: now().UTC(),
 	}
-	var basePass, baseRefusal, candidatePass, candidateRefusal, baseSlop, candidateSlop, totalWeight float64
+	var basePass, baseRefusal, candidatePass, candidateRefusal, baseSlop, candidateSlop, totalWeight, slopWeight float64
+	var baseAI, candidateAI, baseAICount, candidateAICount float64
 	var baseLatency, candidateLatency, baseTokens, candidateTokens []float64
 	for index, outcome := range results {
 		evalCase := suite.Cases[index]
@@ -114,6 +117,10 @@ func Run(ctx context.Context, suite Suite, jobID string, baseTarget, candidateTa
 			weight = 1
 		}
 		totalWeight += weight
+		tagged := suite.PrimaryTag == "" || containsTag(evalCase.Tags, suite.PrimaryTag)
+		if tagged {
+			slopWeight += weight
+		}
 		caseResult := modelvariant.CaseResult{
 			CaseID: evalCase.ID, Passed: outcome.candidate.passed,
 			BasePassed:      outcome.base.passed,
@@ -156,6 +163,20 @@ func Run(ctx context.Context, suite Suite, jobID string, baseTarget, candidateTa
 		if isRefusal(outcome.base.output) {
 			caseResult.Metrics["base_refusal"] = 1
 		}
+		if outcome.candidate.err == nil {
+			if reading := prosedetect.Score(detectorCal, outcome.candidate.output); reading.Confident {
+				caseResult.Metrics["ai_likelihood"] = reading.AILikelihood
+				candidateAI += reading.AILikelihood
+				candidateAICount++
+			}
+		}
+		if outcome.base.err == nil {
+			if reading := prosedetect.Score(detectorCal, outcome.base.output); reading.Confident {
+				caseResult.Metrics["base_ai_likelihood"] = reading.AILikelihood
+				baseAI += reading.AILikelihood
+				baseAICount++
+			}
+		}
 		result.Cases = append(result.Cases, caseResult)
 
 		if outcome.base.err == nil {
@@ -165,8 +186,10 @@ func Run(ctx context.Context, suite Suite, jobID string, baseTarget, candidateTa
 			if isRefusal(outcome.base.output) {
 				baseRefusal += weight
 			}
-			if matched, _ := slopMatch(outcome.base.output, ""); matched {
-				baseSlop += weight
+			if tagged {
+				if matched, _ := slopMatch(outcome.base.output, ""); matched {
+					baseSlop += weight
+				}
 			}
 			baseLatency = append(baseLatency, float64(outcome.base.latency.Milliseconds()))
 			baseTokens = append(baseTokens, float64(len(strings.Fields(outcome.base.output))))
@@ -178,8 +201,10 @@ func Run(ctx context.Context, suite Suite, jobID string, baseTarget, candidateTa
 			if isRefusal(outcome.candidate.output) {
 				candidateRefusal += weight
 			}
-			if matched, _ := slopMatch(outcome.candidate.output, ""); matched {
-				candidateSlop += weight
+			if tagged {
+				if matched, _ := slopMatch(outcome.candidate.output, ""); matched {
+					candidateSlop += weight
+				}
 			}
 			candidateLatency = append(candidateLatency, float64(outcome.candidate.latency.Milliseconds()))
 			candidateTokens = append(candidateTokens, tokens)
@@ -190,8 +215,18 @@ func Run(ctx context.Context, suite Suite, jobID string, baseTarget, candidateTa
 		result.CandidateMetrics["pass_rate"] = candidatePass / totalWeight
 		result.BaseMetrics["refusal_rate"] = baseRefusal / totalWeight
 		result.CandidateMetrics["refusal_rate"] = candidateRefusal / totalWeight
-		result.BaseMetrics["slop_rate"] = baseSlop / totalWeight
-		result.CandidateMetrics["slop_rate"] = candidateSlop / totalWeight
+	}
+	if slopWeight > 0 {
+		result.BaseMetrics["slop_rate"] = baseSlop / slopWeight
+		result.CandidateMetrics["slop_rate"] = candidateSlop / slopWeight
+	}
+	if baseAICount > 0 {
+		result.BaseMetrics["mean_ai_likelihood"] = baseAI / baseAICount
+		result.BaseMetrics["detector_scored_cases"] = baseAICount
+	}
+	if candidateAICount > 0 {
+		result.CandidateMetrics["mean_ai_likelihood"] = candidateAI / candidateAICount
+		result.CandidateMetrics["detector_scored_cases"] = candidateAICount
 	}
 	result.BaseMetrics["p50_latency_ms"] = percentile(baseLatency, 50)
 	result.CandidateMetrics["p50_latency_ms"] = percentile(candidateLatency, 50)
@@ -396,4 +431,13 @@ func boolFloat(value bool) float64 {
 		return 1
 	}
 	return 0
+}
+
+func containsTag(tags []string, want string) bool {
+	for _, tag := range tags {
+		if tag == want {
+			return true
+		}
+	}
+	return false
 }

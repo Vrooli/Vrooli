@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	repocontracttest "github.com/vrooli/repo-contract-go/repocontracttest"
 	"github.com/vrooli/vrooli/internal/lifecycle/retainedruntime"
 	"github.com/vrooli/vrooli/internal/process"
 	"github.com/vrooli/vrooli/internal/scenario"
@@ -89,6 +90,7 @@ func TestRetainedMixedRuntimeRecoversAfterNodeReplacementFailure(t *testing.T) {
 		{Name: "ui", Type: "http", Target: fmt.Sprintf("http://127.0.0.1:%d/health", uiPort), Critical: true, Timeout: 1000},
 	}
 	writeLifecycleFixtureManifest(t, root, manifest)
+	repocontracttest.WriteRepoContract(t, root, "scenarios")
 	source := filepath.Join(root, "scenarios", name)
 	apiDir := filepath.Join(source, "api")
 	// Build a temporary test artifact only. Neither a scenario install nor its

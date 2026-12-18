@@ -6,7 +6,7 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 )
 
-func currentHost() Host {
+func currentHost() hostreqkit.Host {
 	facts := currentPlatformFacts()
 	return hostreqkit.Host{
 		OS:              facts.OS,
@@ -24,5 +24,5 @@ func currentHost() Host {
 }
 
 func packageManager() string {
-	return hostreqkit.DetectFirstAvailable([]string{"brew"})
+	return hostreqkit.DetectFirstAvailable(hostreqkit.DarwinHostPackageManagers())
 }

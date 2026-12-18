@@ -9,6 +9,7 @@ import (
 
 	apilifecycle "github.com/vrooli/api-core/lifecycle"
 	"github.com/vrooli/vrooli/internal/scenario"
+	"github.com/vrooli/vrooli/internal/scenarioruntime"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 )
 
@@ -114,11 +115,8 @@ func lifecycleInventoryDiagnostic(standing *commonv1.LifecycleStanding) string {
 }
 
 func validateDrainedStanding(scenario, operationID string, prepared, drained *commonv1.LifecycleStanding) error {
-	if err := validateStatusStanding(scenario, drained); err != nil {
+	if err := validateDrainedOperation(scenario, operationID, drained); err != nil {
 		return err
-	}
-	if drained.GetOperationId() != operationID {
-		return fmt.Errorf("lifecycle provider %q drain returned operation %q, want %q", scenario, drained.GetOperationId(), operationID)
 	}
 	if drained.GetProvider() != prepared.GetProvider() || drained.GetProviderInstanceId() != prepared.GetProviderInstanceId() {
 		return fmt.Errorf("lifecycle provider %q drain changed provider identity", scenario)
@@ -128,6 +126,16 @@ func validateDrainedStanding(scenario, operationID string, prepared, drained *co
 	}
 	if drained.GetInterlock() != prepared.GetInterlock() || drained.GetFencePersistence() != prepared.GetFencePersistence() {
 		return fmt.Errorf("lifecycle provider %q drain changed fence persistence contract", scenario)
+	}
+	return nil
+}
+
+func validateDrainedOperation(scenario, operationID string, drained *commonv1.LifecycleStanding) error {
+	if err := validateStatusStanding(scenario, drained); err != nil {
+		return err
+	}
+	if drained.GetOperationId() != operationID {
+		return fmt.Errorf("lifecycle provider %q drain returned operation %q, want %q", scenario, drained.GetOperationId(), operationID)
 	}
 	if !drained.GetAdmissionClosed() {
 		return fmt.Errorf("lifecycle provider %q reopened admission while draining", scenario)
@@ -148,6 +156,15 @@ func (f *providerFence) resumeAtReplacement(ctx context.Context, replacement Res
 	if f == nil || !f.active {
 		return nil
 	}
+	client, err := replacementProvider(f.scenario, replacement)
+	if err != nil {
+		return err
+	}
+	f.client = client
+	return f.resume(ctx)
+}
+
+func replacementProvider(slug string, replacement Result) (*apilifecycle.Client, error) {
 	ports := replacement.AllocatedPorts
 	// Fresh starts report manifest port names, while reused registry views
 	// report environment names. Resolve both against the API declaration.
@@ -158,20 +175,72 @@ func (f *providerFence) resumeAtReplacement(ctx context.Context, replacement Res
 		}
 		if allocated, ok := ports[declared.Name]; ok {
 			if port != 0 && port != allocated {
-				return fmt.Errorf("replacement lifecycle provider %q reports conflicting API ports", f.scenario)
+				return nil, fmt.Errorf("replacement lifecycle provider %q reports conflicting API ports", slug)
 			}
 			port = allocated
 		}
 	}
 	if port <= 0 || port > 65535 {
-		return fmt.Errorf("replacement lifecycle provider %q has no valid API port", f.scenario)
+		return nil, fmt.Errorf("replacement lifecycle provider %q has no valid API port", slug)
 	}
-	client, err := apilifecycle.NewClient(&http.Client{Timeout: 10 * time.Second}, fmt.Sprintf("http://127.0.0.1:%d", port))
+	return apilifecycle.NewClient(&http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, fmt.Sprintf("http://127.0.0.1:%d", port))
+}
+
+// A failed launch may leave no listening predecessor to prepare on the next
+// start. The durable owner can still be closed while its health probe passes.
+// Recover only a terminal, registry-linked attempt for this exact instance.
+// Status and Resume form a compare-and-swap. Never infer permission from the
+// presence of a maintenance token or loopback listener alone.
+func recoverColdAdmission(ctx context.Context, replacement Result, prior *scenarioruntime.StartOperation, link func(string) error) error {
+	if prior == nil || replacement.AlreadyRunning || prior.FenceOperationID == "" ||
+		(prior.Operation != lifecycleOperationRestart && prior.Operation != lifecycleOperationStart) ||
+		(prior.Status != scenarioruntime.StartOperationStatusFailed && prior.Status != scenarioruntime.StartOperationStatusAbandoned) {
+		return nil
+	}
+	item := replacement.Scenario
+	key := scenarioruntime.InstanceKey{Scenario: item.Slug, Variant: item.Variant}.Normalize()
+	if prior.Scenario != key.Scenario || prior.Variant != key.Variant || isExecutionOwner(item.Slug) || !scenarioDeclaresPortEnv(item, "API_PORT") {
+		return nil
+	}
+	client, err := replacementProvider(item.Slug, replacement)
 	if err != nil {
 		return err
 	}
-	f.client = client
-	return f.resume(ctx)
+	status, err := client.Status(ctx, &commonv1.LifecycleStatusRequest{})
+	if err != nil {
+		return fmt.Errorf("read replacement maintenance status: %w", err)
+	}
+	standing := status.GetStanding()
+	if err := validateStatusStanding(item.Slug, standing); err != nil {
+		return err
+	}
+	if !standing.GetAdmissionClosed() {
+		return nil
+	}
+	if standing.GetFencePersistence() != commonv1.LifecycleFencePersistence_LIFECYCLE_FENCE_PERSISTENCE_OPERATION_DURABLE ||
+		standing.GetInterlock() == "" || standing.GetRevision() < 1 {
+		return fmt.Errorf("replacement provider %q lacks a durable maintenance identity", item.Slug)
+	}
+	if err := validateDrainedOperation(item.Slug, prior.FenceOperationID, standing); err != nil {
+		return err
+	}
+	if err := link(prior.FenceOperationID); err != nil {
+		return err
+	}
+	response, err := client.Resume(ctx, &commonv1.LifecycleResumeRequest{
+		OperationId: prior.FenceOperationID, FenceToken: standing.GetFenceToken(), Revision: standing.GetRevision(),
+	})
+	if err != nil {
+		return fmt.Errorf("resume inherited maintenance operation: %w", err)
+	}
+	opened := response.GetStanding()
+	if err := validateStatusStanding(item.Slug, opened); err != nil {
+		return err
+	}
+	if opened.GetProviderInstanceId() != standing.GetProviderInstanceId() || opened.GetAdmissionClosed() {
+		return fmt.Errorf("replacement provider %q did not reopen admission", item.Slug)
+	}
+	return nil
 }
 
 func (f *providerFence) resume(ctx context.Context) error {

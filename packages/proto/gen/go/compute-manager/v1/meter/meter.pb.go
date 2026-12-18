@@ -99,16 +99,19 @@ func (x *Usage) GetEndedAt() *timestamppb.Timestamp {
 }
 
 type Reservation struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	IntentId      string                 `protobuf:"bytes,2,opt,name=intent_id,json=intentId,proto3" json:"intent_id,omitempty"`
-	InstanceId    string                 `protobuf:"bytes,3,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
-	Supersedes    string                 `protobuf:"bytes,4,opt,name=supersedes,proto3" json:"supersedes,omitempty"`
-	MeterKey      string                 `protobuf:"bytes,5,opt,name=meter_key,json=meterKey,proto3" json:"meter_key,omitempty"`
-	State         string                 `protobuf:"bytes,6,opt,name=state,proto3" json:"state,omitempty"`
-	HeldAt        *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=held_at,json=heldAt,proto3" json:"held_at,omitempty"`
-	SettledAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=settled_at,json=settledAt,proto3" json:"settled_at,omitempty"`
-	Quantity      int64                  `protobuf:"varint,9,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	IntentId   string                 `protobuf:"bytes,2,opt,name=intent_id,json=intentId,proto3" json:"intent_id,omitempty"`
+	InstanceId string                 `protobuf:"bytes,3,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
+	Supersedes string                 `protobuf:"bytes,4,opt,name=supersedes,proto3" json:"supersedes,omitempty"`
+	MeterKey   string                 `protobuf:"bytes,5,opt,name=meter_key,json=meterKey,proto3" json:"meter_key,omitempty"`
+	State      string                 `protobuf:"bytes,6,opt,name=state,proto3" json:"state,omitempty"`
+	HeldAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=held_at,json=heldAt,proto3" json:"held_at,omitempty"`
+	SettledAt  *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=settled_at,json=settledAt,proto3" json:"settled_at,omitempty"`
+	Quantity   int64                  `protobuf:"varint,9,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	// Authoritative subscription hold deadline. Missing on historical rows.
+	// The rental expiry is independent and belongs to the instance.
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -204,6 +207,13 @@ func (x *Reservation) GetQuantity() int64 {
 		return x.Quantity
 	}
 	return 0
+}
+
+func (x *Reservation) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
 }
 
 type UsageRequest struct {
@@ -506,7 +516,7 @@ const file_compute_manager_v1_meter_meter_proto_rawDesc = "" +
 	"\bquantity\x18\x03 \x01(\x03R\bquantity\x129\n" +
 	"\n" +
 	"started_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x125\n" +
-	"\bended_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\"\xba\x02\n" +
+	"\bended_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\"\xf5\x02\n" +
 	"\vReservation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tintent_id\x18\x02 \x01(\tR\bintentId\x12\x1f\n" +
@@ -520,7 +530,10 @@ const file_compute_manager_v1_meter_meter_proto_rawDesc = "" +
 	"\aheld_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x06heldAt\x129\n" +
 	"\n" +
 	"settled_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tsettledAt\x12\x1a\n" +
-	"\bquantity\x18\t \x01(\x03R\bquantity\"G\n" +
+	"\bquantity\x18\t \x01(\x03R\bquantity\x129\n" +
+	"\n" +
+	"expires_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"G\n" +
 	"\fUsageRequest\x12\x1f\n" +
 	"\vinstance_id\x18\x01 \x01(\tR\n" +
 	"instanceId\x12\x16\n" +
@@ -568,23 +581,24 @@ var file_compute_manager_v1_meter_meter_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
 }
 var file_compute_manager_v1_meter_meter_proto_depIdxs = []int32{
-	8, // 0: vrooli.compute_manager.v1.meter.Usage.started_at:type_name -> google.protobuf.Timestamp
-	8, // 1: vrooli.compute_manager.v1.meter.Usage.ended_at:type_name -> google.protobuf.Timestamp
-	8, // 2: vrooli.compute_manager.v1.meter.Reservation.held_at:type_name -> google.protobuf.Timestamp
-	8, // 3: vrooli.compute_manager.v1.meter.Reservation.settled_at:type_name -> google.protobuf.Timestamp
-	0, // 4: vrooli.compute_manager.v1.meter.UsageResponse.usage:type_name -> vrooli.compute_manager.v1.meter.Usage
-	1, // 5: vrooli.compute_manager.v1.meter.ReservationsResponse.reservations:type_name -> vrooli.compute_manager.v1.meter.Reservation
-	2, // 6: vrooli.compute_manager.v1.meter.MeterService.Usage:input_type -> vrooli.compute_manager.v1.meter.UsageRequest
-	4, // 7: vrooli.compute_manager.v1.meter.MeterService.Reservations:input_type -> vrooli.compute_manager.v1.meter.ReservationsRequest
-	6, // 8: vrooli.compute_manager.v1.meter.MeterService.Ceiling:input_type -> vrooli.compute_manager.v1.meter.CeilingRequest
-	3, // 9: vrooli.compute_manager.v1.meter.MeterService.Usage:output_type -> vrooli.compute_manager.v1.meter.UsageResponse
-	5, // 10: vrooli.compute_manager.v1.meter.MeterService.Reservations:output_type -> vrooli.compute_manager.v1.meter.ReservationsResponse
-	7, // 11: vrooli.compute_manager.v1.meter.MeterService.Ceiling:output_type -> vrooli.compute_manager.v1.meter.CeilingResponse
-	9, // [9:12] is the sub-list for method output_type
-	6, // [6:9] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	8,  // 0: vrooli.compute_manager.v1.meter.Usage.started_at:type_name -> google.protobuf.Timestamp
+	8,  // 1: vrooli.compute_manager.v1.meter.Usage.ended_at:type_name -> google.protobuf.Timestamp
+	8,  // 2: vrooli.compute_manager.v1.meter.Reservation.held_at:type_name -> google.protobuf.Timestamp
+	8,  // 3: vrooli.compute_manager.v1.meter.Reservation.settled_at:type_name -> google.protobuf.Timestamp
+	8,  // 4: vrooli.compute_manager.v1.meter.Reservation.expires_at:type_name -> google.protobuf.Timestamp
+	0,  // 5: vrooli.compute_manager.v1.meter.UsageResponse.usage:type_name -> vrooli.compute_manager.v1.meter.Usage
+	1,  // 6: vrooli.compute_manager.v1.meter.ReservationsResponse.reservations:type_name -> vrooli.compute_manager.v1.meter.Reservation
+	2,  // 7: vrooli.compute_manager.v1.meter.MeterService.Usage:input_type -> vrooli.compute_manager.v1.meter.UsageRequest
+	4,  // 8: vrooli.compute_manager.v1.meter.MeterService.Reservations:input_type -> vrooli.compute_manager.v1.meter.ReservationsRequest
+	6,  // 9: vrooli.compute_manager.v1.meter.MeterService.Ceiling:input_type -> vrooli.compute_manager.v1.meter.CeilingRequest
+	3,  // 10: vrooli.compute_manager.v1.meter.MeterService.Usage:output_type -> vrooli.compute_manager.v1.meter.UsageResponse
+	5,  // 11: vrooli.compute_manager.v1.meter.MeterService.Reservations:output_type -> vrooli.compute_manager.v1.meter.ReservationsResponse
+	7,  // 12: vrooli.compute_manager.v1.meter.MeterService.Ceiling:output_type -> vrooli.compute_manager.v1.meter.CeilingResponse
+	10, // [10:13] is the sub-list for method output_type
+	7,  // [7:10] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_compute_manager_v1_meter_meter_proto_init() }

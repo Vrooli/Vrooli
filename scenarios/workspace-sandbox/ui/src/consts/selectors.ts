@@ -196,8 +196,8 @@ export const SELECTORS = {
   projectRootInput: "project-root-input",
   ownerInput: "owner-input",
   ownerTypeSelect: "owner-type-select",
-  submitCreate: "submit-create",
-  cancelCreate: "cancel-create",
+  submitCreate: literalSelectors.createDialog.submitButton,
+  cancelCreate: literalSelectors.createDialog.cancelButton,
 
   // Launch agent dialog
   launchDialog: "launch-agent-dialog",

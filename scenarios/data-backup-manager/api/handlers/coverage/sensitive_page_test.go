@@ -174,3 +174,10 @@ func TestSensitiveGroupsFormQuestionMatchesThePageSwitchesAndStartsHostSettingsO
 		t.Error("no option applies the group selection")
 	}
 }
+
+func TestDeviceControlExplainsSensitiveProfileBackup(t *testing.T) {
+	item := coverage.Suggestion{Owner: "device-control", Name: "session_profiles"}
+	if name, label := ownerName(item.Owner), plainItem(item); name != "Device Control" || label != "Saved browser logins" {
+		t.Fatalf("sensitive profile consent identifies %q, %q", name, label)
+	}
+}

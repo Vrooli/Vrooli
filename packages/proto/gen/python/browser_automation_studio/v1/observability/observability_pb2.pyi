@@ -1,9 +1,7 @@
-from buf.validate import validate_pb2 as _validate_pb2
 from google.protobuf import struct_pb2 as _struct_pb2
-from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
-from collections.abc import Iterable as _Iterable, Mapping as _Mapping
+from collections.abc import Mapping as _Mapping
 from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
@@ -51,29 +49,3 @@ class GetMetricsResponse(_message.Message):
     RESULT_FIELD_NUMBER: _ClassVar[int]
     result: _struct_pb2.Struct
     def __init__(self, result: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ...) -> None: ...
-
-class GetDebugModeRequest(_message.Message):
-    __slots__ = ()
-    def __init__(self) -> None: ...
-
-class SetDebugModeRequest(_message.Message):
-    __slots__ = ("enabled", "components", "duration_minutes")
-    ENABLED_FIELD_NUMBER: _ClassVar[int]
-    COMPONENTS_FIELD_NUMBER: _ClassVar[int]
-    DURATION_MINUTES_FIELD_NUMBER: _ClassVar[int]
-    enabled: bool
-    components: _containers.RepeatedScalarFieldContainer[str]
-    duration_minutes: int
-    def __init__(self, enabled: _Optional[bool] = ..., components: _Optional[_Iterable[str]] = ..., duration_minutes: _Optional[int] = ...) -> None: ...
-
-class DebugModeState(_message.Message):
-    __slots__ = ("enabled", "components", "expires_at", "remaining_mins")
-    ENABLED_FIELD_NUMBER: _ClassVar[int]
-    COMPONENTS_FIELD_NUMBER: _ClassVar[int]
-    EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
-    REMAINING_MINS_FIELD_NUMBER: _ClassVar[int]
-    enabled: bool
-    components: _containers.RepeatedScalarFieldContainer[str]
-    expires_at: str
-    remaining_mins: int
-    def __init__(self, enabled: _Optional[bool] = ..., components: _Optional[_Iterable[str]] = ..., expires_at: _Optional[str] = ..., remaining_mins: _Optional[int] = ...) -> None: ...

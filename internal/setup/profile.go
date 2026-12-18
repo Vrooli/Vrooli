@@ -1,115 +1,58 @@
 package setup
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
-	"sort"
 	"strings"
 
 	"github.com/vrooli/vrooli/internal/onboardinghandoff"
+	"github.com/vrooli/vrooli/packages/setup-contract"
 )
 
-// Canonical setup profiles are the single description of the host posture a
-// caller wants. Installers, Bridge onboarding, and the CLI all name one of
-// these instead of coordinating environment/resource/scenario flags and
-// skipping phases by hand. Explicit selectors supplied alongside a profile
-// still win for their own field, while profile-owned phase policy (such as
-// skipping repository generated-package builds) remains in force.
+// Canonical setup profiles are defined once in packages/setup-contract so the
+// control-plane CLI, installers, and Bridge onboarding share one registry.
+// Explicit selectors supplied alongside a profile still win for their own
+// field, while profile-owned phase policy remains in force.
 const (
-	ProfileDevelopment = "development"
-	ProfileProduction  = "production"
-	ProfileMinimal     = "minimal"
+	ProfileDevelopment = setupcontract.ProfileDevelopment
+	ProfileProduction  = setupcontract.ProfileProduction
+	ProfileMinimal     = setupcontract.ProfileMinimal
+
+	EnvironmentDevelopment = setupcontract.EnvironmentDevelopment
+	EnvironmentProduction  = setupcontract.EnvironmentProduction
+	EnvironmentMinimal     = setupcontract.EnvironmentMinimal
 )
 
-// Profile describes one canonical setup posture. Fields with empty strings
-// mean "leave the existing default/selector alone". BootstrapTools is the
-// explicit toolchain floor setup must materialize before any requirement can
-// run; it is never inferred by individual callers.
-type Profile struct {
-	Name                  string   `json:"name"`
-	Description           string   `json:"description"`
-	Environment           string   `json:"environment"`
-	Resources             string   `json:"resources,omitempty"`
-	Scenarios             string   `json:"scenarios,omitempty"`
-	Onboarding            string   `json:"onboarding,omitempty"`
-	BootstrapTools        []string `json:"bootstrap_tools"`
-	SkipGeneratedPackages bool     `json:"skip_generated_packages"`
-	SkipScenarioCLIs      bool     `json:"skip_scenario_clis"`
-}
-
-var setupProfiles = map[string]Profile{
-	ProfileDevelopment: {
-		Name:           ProfileDevelopment,
-		Description:    "Full local development host: development environment, default workload selection, and repository generation.",
-		Environment:    "development",
-		BootstrapTools: []string{"git", "go"},
-	},
-	ProfileProduction: {
-		Name:           ProfileProduction,
-		Description:    "Managed production host: production environment and selected workloads.",
-		Environment:    "production",
-		BootstrapTools: []string{"git", "go"},
-	},
-	ProfileMinimal: {
-		Name:                  ProfileMinimal,
-		Description:           "Low-resource connected node: minimal environment, no resources/scenarios, no generated-package or scenario-CLI builds, no onboarding UI, and no Go toolchain requirement.",
-		Environment:           "minimal",
-		Resources:             setupNone,
-		Scenarios:             setupNone,
-		Onboarding:            string(onboardinghandoff.ModeNone),
-		BootstrapTools:        []string{"git"},
-		SkipGeneratedPackages: true,
-		SkipScenarioCLIs:      true,
-	},
-}
-
-// setupProfileAliases keeps legacy/operator-facing names on the same canonical
-// profiles instead of inventing parallel behaviors.
-var setupProfileAliases = map[string]string{
-	"presence":           ProfileMinimal,
-	"bridge-node":        ProfileMinimal,
-	"managed-connection": ProfileMinimal,
-}
+// Profile describes one canonical setup posture.
+type Profile = setupcontract.Profile
 
 // ResolveProfile returns the canonical profile for an operator-facing name.
-// Empty input is not a profile; callers should check for it before calling.
 func ResolveProfile(name string) (Profile, error) {
-	key := strings.ToLower(strings.TrimSpace(name))
-	if key == "" {
-		return Profile{}, fmt.Errorf("setup profile is required")
-	}
-	if canonical, ok := setupProfileAliases[key]; ok {
-		key = canonical
-	}
-	profile, ok := setupProfiles[key]
-	if !ok {
-		names := make([]string, 0, len(setupProfiles))
-		for candidate := range setupProfiles {
-			names = append(names, candidate)
-		}
-		sort.Strings(names)
-		return Profile{}, fmt.Errorf("unknown setup profile %q (supported: %s)", name, strings.Join(names, ", "))
-	}
-	profile.BootstrapTools = append([]string(nil), profile.BootstrapTools...)
-	return profile, nil
+	return setupcontract.Resolve(name)
 }
 
-// Profiles returns the canonical setup profiles in stable name order.
-func Profiles() []Profile {
-	names := make([]string, 0, len(setupProfiles))
-	for name := range setupProfiles {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	result := make([]Profile, 0, len(names))
-	for _, name := range names {
-		profile := setupProfiles[name]
-		profile.BootstrapTools = append([]string(nil), profile.BootstrapTools...)
-		result = append(result, profile)
-	}
-	return result
-}
+// ProfileNames returns the canonical setup profile names in stable order.
+func ProfileNames() []string { return setupcontract.Names() }
+
+// ProfileAliasNames returns the accepted profile alias names in stable order.
+func ProfileAliasNames() []string { return setupcontract.AliasNames() }
+
+// Profiles returns the canonical setup profiles in stable name order, including
+// each profile's accepted aliases so query surfaces need not restate them.
+func Profiles() []Profile { return setupcontract.All() }
+
+// ProfileFlagDescription builds the canonical flag description from the profile
+// registry so new profiles or aliases do not require editing CLI help by hand.
+func ProfileFlagDescription() string { return setupcontract.FlagDescription() }
+
+// ProfileHelpLines renders the aligned profile help block from the registry.
+func ProfileHelpLines() []string { return setupcontract.HelpLines() }
+
+// EnvironmentNames returns the supported setup environment names in stable order.
+func EnvironmentNames() []string { return setupcontract.Environments() }
+
+// ValidEnvironment reports whether name is a supported setup environment.
+func ValidEnvironment(name string) bool { return setupcontract.ValidEnvironment(name) }
 
 // applyProfile resolves opts.Profile and fills only unset selection fields.
 // Explicit flags remain authoritative for the fields they name.
@@ -156,21 +99,8 @@ func (o Options) skipScenarioCLIs() bool {
 // renderSetupProfiles is the machine- and human-readable query surface for
 // setup profiles. Callers can discover the host posture before choosing it.
 func renderSetupProfiles(opts Options, stdout io.Writer) error {
-	profiles := Profiles()
-	if opts.JSON {
-		payload := struct {
-			Version  string    `json:"version"`
-			Profiles []Profile `json:"profiles"`
-		}{Version: "v1", Profiles: profiles}
-		encoded, err := json.MarshalIndent(payload, "", "  ")
-		if err != nil {
-			return fmt.Errorf("marshal setup profiles: %w", err)
-		}
-		_, err = fmt.Fprintln(stdout, string(encoded))
-		return err
-	}
-	for _, profile := range profiles {
-		_, _ = fmt.Fprintf(stdout, "%s\t%s\n", profile.Name, profile.Description)
+	if err := setupcontract.RenderProfiles(stdout, opts.JSON); err != nil {
+		return fmt.Errorf("render setup profiles: %w", err)
 	}
 	return nil
 }

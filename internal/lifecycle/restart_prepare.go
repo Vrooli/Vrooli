@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/vrooli/vrooli/internal/lifecycle/transition"
 	"github.com/vrooli/vrooli/internal/logx"
@@ -116,8 +117,20 @@ func (r *Runner) prepareReplacementArtifacts(ctx context.Context, item scenario.
 	}
 	if _, err := r.runWithLifecycleLog(startLifecycleLogContext(instanceLogName(item), operation, "setup", runID), func(logWriter, childWriter io.Writer) error {
 		// The running instance is the one this restart is replacing.
-		_, execErr := r.executePhaseDetailed(withOwnedInstances(ctx, view.Instance.InstanceID), item, "setup", env, logWriter, childWriter, force)
-		return execErr
+		if _, err := r.executePhaseDetailed(withOwnedInstances(ctx, view.Instance.InstanceID), item, "setup", env, logWriter, childWriter, force); err != nil {
+			return err
+		}
+		// Each build checks its own inputs. A sibling can still change
+		// while another component compiles. Check the complete set once
+		// more before draining the serving instance.
+		stale, reasons, err := r.evaluateSetupChecksWithBuildEnvContext(ctx, item, false, buildEnv)
+		if err != nil {
+			return fmt.Errorf("verify prepared components: %w", err)
+		}
+		if stale {
+			return fmt.Errorf("prepared components already need rebuilding: %s", strings.Join(reasons, ", "))
+		}
+		return nil
 	}); err != nil {
 		return fmt.Errorf("prepare replacement artifacts for %s: %w", item.Slug, err)
 	}

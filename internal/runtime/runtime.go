@@ -20,41 +20,6 @@ import (
 	"github.com/vrooli/vrooli/internal/safeguards"
 )
 
-var ErrUnsupportedPlatform = hostreqkit.ErrUnsupportedPlatform
-
-// These compatibility names remain next to the runtime operations while
-// callers migrate to hostreqkit's canonical requirement result types.
-type (
-	SupportClass    = hostreqkit.SupportClass
-	ExecutionState  = hostreqkit.ExecutionState
-	ItemStatus      = hostreqkit.ItemStatus
-	ToolStatus      = hostreqkit.ToolStatus
-	SafeguardStatus = hostreqkit.SafeguardStatus
-	Report          = hostreqkit.Report
-)
-
-const (
-	SupportSupported              = hostreqkit.SupportSupported
-	SupportUnsupported            = hostreqkit.SupportUnsupported
-	SupportNotApplicable          = hostreqkit.SupportNotApplicable
-	SupportManualOnly             = hostreqkit.SupportManualOnly
-	ExecutionPending              = hostreqkit.ExecutionPending
-	ExecutionAlreadyPresent       = hostreqkit.ExecutionAlreadyPresent
-	ExecutionWouldInstall         = hostreqkit.ExecutionWouldInstall
-	ExecutionWouldApply           = hostreqkit.ExecutionWouldApply
-	ExecutionInstalled            = hostreqkit.ExecutionInstalled
-	ExecutionApplied              = hostreqkit.ExecutionApplied
-	ExecutionRebootRequired       = hostreqkit.ExecutionRebootRequired
-	ExecutionManualActionRequired = hostreqkit.ExecutionManualActionRequired
-	ExecutionUnsupported          = hostreqkit.ExecutionUnsupported
-	ExecutionNotApplicable        = hostreqkit.ExecutionNotApplicable
-	ExecutionFailed               = hostreqkit.ExecutionFailed
-)
-
-type Host = hostreqkit.Host
-
-type EnsureOptions = hostreqkit.EnsureOptions
-
 type PortabilityBacklogReport struct {
 	NotImplemented int      `json:"not_implemented"`
 	Total          int      `json:"total_safeguards"`
@@ -103,9 +68,7 @@ func SafeguardInvariantCoverage() (hostreqkit.Coverage, error) {
 }
 
 // SafeguardHostStateAudit compares declared safeguard artifacts with the
-// current host observation. The legacy NVIDIA policy path is accepted as an
-// adoption-equivalent observation until the operator can install the owned
-// replacement with privilege.
+// current host observation.
 func SafeguardHostStateAudit() (hostinventory.AuditReport, error) {
 	manifests, err := safeguardManifests()
 	if err != nil {
@@ -130,28 +93,22 @@ func SafeguardHostStateAudit() (hostinventory.AuditReport, error) {
 			declared = append(declared, hostinventory.DeclaredArtifact{Owner: manifest.Name, Path: path})
 			if hash, hashErr := hostinventory.HashFile(path); hashErr == nil {
 				observed = append(observed, hostinventory.ObservedArtifact{Path: path, ContentHash: hash})
-				continue
-			}
-			if manifest.Name == "nvidia_driver" {
-				if hash, hashErr := hostinventory.HashFile("/etc/apt/apt.conf.d/52unattended-upgrades-nvidia-blacklist"); hashErr == nil {
-					observed = append(observed, hostinventory.ObservedArtifact{Path: path, ContentHash: hash})
-				}
 			}
 		}
 	}
 	return hostinventory.AuditArtifacts(declared, observed), nil
 }
 
-func Current() Host {
+func Current() hostreqkit.Host {
 	return currentHost()
 }
 
-func InspectRequirements(environment string, resolution hostreq.Resolution) (Report, error) {
+func InspectRequirements(environment string, resolution hostreq.Resolution) (hostreqkit.Report, error) {
 	env := hostreqspec.NormalizeEnvironment(environment)
 	return inspectResolution(Current(), env, resolution)
 }
 
-func EnsureRequirements(opts EnsureOptions, resolution hostreq.Resolution) (Report, error) {
+func EnsureRequirements(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
 	opts.Environment = hostreqspec.NormalizeEnvironment(opts.Environment)
 	return ensureResolution(opts, resolution)
 }
@@ -162,7 +119,7 @@ func EnsureRequirements(opts EnsureOptions, resolution hostreq.Resolution) (Repo
 // (a not-applicable tool is returned as such, never installed) and the
 // url/release fetch path (no sudo, into ~/.vrooli/bin). A tool with no
 // registered handler comes back unsupported.
-func EnsureTool(name string, opts EnsureOptions) (ItemStatus, error) {
+func EnsureTool(name string, opts hostreqkit.EnsureOptions) (hostreqkit.ItemStatus, error) {
 	opts.Environment = hostreqspec.NormalizeEnvironment(opts.Environment)
 	host := Current()
 	requirement := hostreqspec.ResolvedRequirement{
@@ -174,7 +131,7 @@ func EnsureTool(name string, opts EnsureOptions) (ItemStatus, error) {
 	if status.ExecutionState == hostreqkit.ExecutionAlreadyPresent {
 		if reconciler, ok := lookupHandler(requirement.Kind, requirement.Name); ok == nil && reconciler != nil {
 			if present, supported := reconciler.(interface {
-				ReconcilePresent(host Host, status ItemStatus, opts EnsureOptions) (ItemStatus, error)
+				ReconcilePresent(host hostreqkit.Host, status hostreqkit.ItemStatus, opts hostreqkit.EnsureOptions) (hostreqkit.ItemStatus, error)
 			}); supported {
 				updated, reconcileErr := present.ReconcilePresent(host, status, opts)
 				if reconcileErr != nil {
@@ -196,17 +153,17 @@ func EnsureTool(name string, opts EnsureOptions) (ItemStatus, error) {
 // project setup lifecycle. It is the narrow, auditable path for high-risk host
 // state (kernel drivers, firewall rules, and similar) when an operator needs
 // to repair one capability rather than re-run every setup requirement.
-func EnsureSafeguard(name string, opts EnsureOptions) (ItemStatus, error) {
+func EnsureSafeguard(name string, opts hostreqkit.EnsureOptions) (hostreqkit.ItemStatus, error) {
 	name = strings.ReplaceAll(strings.ToLower(strings.TrimSpace(name)), "-", "_")
 	opts.Environment = hostreqspec.NormalizeEnvironment(opts.Environment)
 	host := Current()
 	root, err := os.Getwd()
 	if err != nil {
-		return ItemStatus{}, fmt.Errorf("resolve project root for safeguard %q: %w", name, err)
+		return hostreqkit.ItemStatus{}, fmt.Errorf("resolve project root for safeguard %q: %w", name, err)
 	}
 	requirement, err := hostreq.ResolveSafeguard(root, name, host.OS)
 	if err != nil {
-		return ItemStatus{}, err
+		return hostreqkit.ItemStatus{}, err
 	}
 	status := inspectRequirement(host, requirement)
 	if requirementSatisfied(status) {
@@ -222,10 +179,10 @@ func EnsureSafeguard(name string, opts EnsureOptions) (ItemStatus, error) {
 // InspectSafeguard performs the unprivileged read half of focused safeguard
 // handling. It never calls Apply and is the control-plane boundary for
 // observed host state consumers.
-func InspectSafeguard(name string) (ItemStatus, error) {
+func InspectSafeguard(name string) (hostreqkit.ItemStatus, error) {
 	root, err := os.Getwd()
 	if err != nil {
-		return ItemStatus{}, fmt.Errorf("resolve project root for safeguard %q: %w", name, err)
+		return hostreqkit.ItemStatus{}, fmt.Errorf("resolve project root for safeguard %q: %w", name, err)
 	}
 	return InspectSafeguardAt(root, name)
 }
@@ -233,15 +190,15 @@ func InspectSafeguard(name string) (ItemStatus, error) {
 // InspectSafeguardAt performs the unprivileged read half of focused safeguard
 // handling against an explicit repository root. It never calls Apply and is
 // safe for typed consumers running from a scenario module directory.
-func InspectSafeguardAt(root, name string) (ItemStatus, error) {
+func InspectSafeguardAt(root, name string) (hostreqkit.ItemStatus, error) {
 	name = strings.ReplaceAll(strings.ToLower(strings.TrimSpace(name)), "-", "_")
 	if name == "" {
-		return ItemStatus{}, fmt.Errorf("safeguard name is required")
+		return hostreqkit.ItemStatus{}, fmt.Errorf("safeguard name is required")
 	}
 	host := Current()
 	requirement, err := hostreq.ResolveSafeguard(root, name, host.OS)
 	if err != nil {
-		return ItemStatus{}, err
+		return hostreqkit.ItemStatus{}, err
 	}
 	return inspectRequirement(host, requirement), nil
 }
@@ -370,10 +327,10 @@ func ListObservedSafeguardsAt(root string, now func() time.Time) ([]hostreqkit.O
 	return result, nil
 }
 
-func ensureResolution(opts EnsureOptions, resolution hostreq.Resolution) (Report, error) {
+func ensureResolution(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
 	report, err := inspectResolution(Current(), opts.Environment, resolution)
 	if err != nil {
-		return Report{}, err
+		return hostreqkit.Report{}, err
 	}
 	if !opts.AutoInstall {
 		return report, missingRequiredError(report, opts)
@@ -392,7 +349,7 @@ func ensureResolution(opts EnsureOptions, resolution hostreq.Resolution) (Report
 		}
 		updated, applyErr := applyRequirement(report.Host, status, opts)
 		if applyErr != nil {
-			return Report{}, applyErr
+			return hostreqkit.Report{}, applyErr
 		}
 		report.Tools[index] = annotateBlockingReason(updated)
 	}
@@ -409,7 +366,7 @@ func ensureResolution(opts EnsureOptions, resolution hostreq.Resolution) (Report
 		}
 		updated, applyErr := applyRequirement(report.Host, status, opts)
 		if applyErr != nil {
-			return Report{}, applyErr
+			return hostreqkit.Report{}, applyErr
 		}
 		report.Safeguards[index] = annotateBlockingReason(updated)
 	}
@@ -423,12 +380,12 @@ func ensureResolution(opts EnsureOptions, resolution hostreq.Resolution) (Report
 // stays in whatever Pending-flavored state Inspect returned, but we tag it so
 // the renderer routes it into the "Optional — opt in with --include-optional"
 // group instead of the generic Pending bucket.
-func markOptionalSkipped(status ItemStatus) ItemStatus {
+func markOptionalSkipped(status hostreqkit.ItemStatus) hostreqkit.ItemStatus {
 	status.BlockingReason = hostreqkit.BlockingOptionalSkipped
 	return status
 }
 
-func skipOptional(status ItemStatus, includeOptional bool) (ItemStatus, bool) {
+func skipOptional(status hostreqkit.ItemStatus, includeOptional bool) (hostreqkit.ItemStatus, bool) {
 	if status.Required || !isPendingState(status.ExecutionState) {
 		return status, false
 	}

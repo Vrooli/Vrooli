@@ -13,7 +13,6 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	hostreqspec "github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/privilegebroker"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	setupassets "github.com/vrooli/vrooli/internal/setup/assets"
 	"github.com/vrooli/vrooli/internal/setupprivilege"
 )
@@ -25,15 +24,15 @@ func TestPlanScenarioAssetsSkipsScenariosWithoutAssetPlans(t *testing.T) {
 	}
 	previewCalls := 0
 	flow := setupFlow{
-		service: &setupService{deps: setupDeps{ensureRequirements: func(vrooliruntime.EnsureOptions, hostreq.Resolution) (vrooliruntime.Report, error) {
+		service: &setupService{deps: setupDeps{ensureRequirements: func(hostreqkit.EnsureOptions, hostreq.Resolution) (hostreqkit.Report, error) {
 			previewCalls++
-			return vrooliruntime.Report{}, nil
+			return hostreqkit.Report{}, nil
 		}}},
 		root:   root,
 		opts:   Options{Scenarios: "alpha"},
 		stdout: io.Discard,
 	}
-	plans, err := flow.planScenarioAssets(hostreq.Resolution{}, vrooliruntime.EnsureOptions{})
+	plans, err := flow.planScenarioAssets(hostreq.Resolution{}, hostreqkit.EnsureOptions{})
 	if err != nil {
 		t.Fatalf("planScenarioAssets: %v", err)
 	}
@@ -68,12 +67,12 @@ func TestPlanScenarioAssetsUsesSelectedScenarioManifestAndToolPreview(t *testing
 	}
 	flow := setupFlow{
 		service: &setupService{deps: setupDeps{
-			ensureRequirements: func(opts vrooliruntime.EnsureOptions, _ hostreq.Resolution) (vrooliruntime.Report, error) {
+			ensureRequirements: func(opts hostreqkit.EnsureOptions, _ hostreq.Resolution) (hostreqkit.Report, error) {
 				previewCalls++
 				if !opts.DryRun {
 					t.Fatal("asset tool validation must use a read-only host-tool preview")
 				}
-				return vrooliruntime.Report{Host: hostreqkit.Host{OS: "linux", PackageManager: "apt"}, Tools: toolPackages}, nil
+				return hostreqkit.Report{Host: hostreqkit.Host{OS: "linux", PackageManager: "apt"}, Tools: toolPackages}, nil
 			},
 			inspectSetupAssetPlan: func(_ context.Context, gotRoot string, gotPlan setupassets.Plan, gotPath string) (setupassets.Inspection, error) {
 				inspectCalls++
@@ -87,7 +86,7 @@ func TestPlanScenarioAssetsUsesSelectedScenarioManifestAndToolPreview(t *testing
 		opts:   Options{Context: context.Background(), Scenarios: "compute-manager"},
 		stdout: io.Discard,
 	}
-	plans, err := flow.planScenarioAssets(hostreq.Resolution{}, vrooliruntime.EnsureOptions{})
+	plans, err := flow.planScenarioAssets(hostreq.Resolution{}, hostreqkit.EnsureOptions{})
 	if err != nil {
 		t.Fatalf("planScenarioAssets: %v", err)
 	}
@@ -113,7 +112,7 @@ func TestApplyAssetPlansUsesTheActiveSetupPrivilegeSession(t *testing.T) {
 	}}
 	flow := setupFlow{service: service, opts: Options{Context: context.Background(), SudoMode: "ask"}, stdout: io.Discard, stderr: io.Discard}
 	resolved := resolvedSetup{
-		ensure:     vrooliruntime.EnsureOptions{SetupPrivilegeSession: session},
+		ensure:     hostreqkit.EnsureOptions{SetupPrivilegeSession: session},
 		assetPlans: []scenarioAssetPlan{{name: "compute-manager"}},
 	}
 	if err := flow.applyAssetPlans(resolved); err != nil {
@@ -175,13 +174,13 @@ func TestScenarioSetupKeepsPrivilegeSessionThroughAssetCommit(t *testing.T) {
 		}
 		return session
 	}
-	toolReport := vrooliruntime.Report{Host: hostreqkit.Host{OS: "linux", PackageManager: "apt"}, Tools: []hostreqkit.ToolStatus{
+	toolReport := hostreqkit.Report{Host: hostreqkit.Host{OS: "linux", PackageManager: "apt"}, Tools: []hostreqkit.ToolStatus{
 		{Name: "qemu", PackageName: "qemu-system-x86"},
 		{Name: "qemu-arm", PackageName: "qemu-system-arm"},
 		{Name: "cloud-localds", PackageName: "cloud-image-utils"},
 	}}
 	ensureCalls := 0
-	svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, _ hostreq.Resolution) (vrooliruntime.Report, error) {
+	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, _ hostreq.Resolution) (hostreqkit.Report, error) {
 		ensureCalls++
 		if ensureCalls == 1 {
 			if !opts.DryRun || opts.SetupPrivilegeSession != nil {

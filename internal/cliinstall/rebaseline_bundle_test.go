@@ -119,42 +119,52 @@ func TestRetainRebaselineBundleReturnsVisiblePathWhenParentSyncFails(t *testing.
 	}
 }
 
-func TestRetainLegacyAndWatchdogBundles(t *testing.T) {
-	for _, legacy := range []bool{false, true} {
-		t.Run(fmt.Sprintf("legacy=%t", legacy), func(t *testing.T) {
-			source := t.TempDir()
-			names := bundleNames
-			if legacy {
-				names = legacyBundleNames
-			}
-			var manifestData []byte
-			for _, name := range names {
-				data := []byte(name)
-				if err := os.WriteFile(filepath.Join(source, name), data, 0o700); err != nil {
-					t.Fatal(err)
-				}
-				manifestData = append(manifestData, []byte(fmt.Sprintf("%x  %s\n", sha256.Sum256(data), name))...)
-			}
-			if err := os.WriteFile(filepath.Join(source, "SHA256SUMS"), manifestData, 0o600); err != nil {
-				t.Fatal(err)
-			}
-			manifest := fmt.Sprintf("%x", sha256.Sum256(manifestData))
-			retained, err := RetainRebaselineBundle(t.TempDir(), source, manifest)
-			if err != nil {
-				t.Fatal(err)
-			}
-			watchdog, err := PreparedBundleWatchdogSHA(retained, manifest)
-			if err != nil || (watchdog == "") != legacy {
-				t.Fatalf("watchdog digest %q, error %v", watchdog, err)
-			}
-			if !legacy {
-				if err := os.WriteFile(filepath.Join(retained, "vrooli-watchdog"), []byte("tampered"), 0o700); err != nil {
-					t.Fatal(err)
-				}
-				if err := VerifyPreparedBundle(retained, manifest); err == nil {
-					t.Fatal("accepted tampered watchdog")
-				}
-			}
-		})
+func TestRetainPreparedBundleRequiresWatchdog(t *testing.T) {
+	source := t.TempDir()
+	withoutWatchdog := bundleNames[:len(bundleNames)-1]
+	var manifestData []byte
+	for _, name := range withoutWatchdog {
+		data := []byte(name)
+		if err := os.WriteFile(filepath.Join(source, name), data, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		manifestData = append(manifestData, []byte(fmt.Sprintf("%x  %s\n", sha256.Sum256(data), name))...)
+	}
+	if err := os.WriteFile(filepath.Join(source, "SHA256SUMS"), manifestData, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	manifest := fmt.Sprintf("%x", sha256.Sum256(manifestData))
+	if _, err := RetainRebaselineBundle(t.TempDir(), source, manifest); err == nil {
+		t.Fatal("accepted prepared bundle without a watchdog")
+	}
+}
+
+func TestRetainPreparedBundleRejectsTamperedWatchdog(t *testing.T) {
+	source := t.TempDir()
+	var manifestData []byte
+	for _, name := range bundleNames {
+		data := []byte(name)
+		if err := os.WriteFile(filepath.Join(source, name), data, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		manifestData = append(manifestData, []byte(fmt.Sprintf("%x  %s\n", sha256.Sum256(data), name))...)
+	}
+	if err := os.WriteFile(filepath.Join(source, "SHA256SUMS"), manifestData, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	manifest := fmt.Sprintf("%x", sha256.Sum256(manifestData))
+	retained, err := RetainRebaselineBundle(t.TempDir(), source, manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	watchdog, err := PreparedBundleWatchdogSHA(retained, manifest)
+	if err != nil || watchdog == "" {
+		t.Fatalf("watchdog digest %q, error %v", watchdog, err)
+	}
+	if err := os.WriteFile(filepath.Join(retained, "vrooli-watchdog"), []byte("tampered"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := VerifyPreparedBundle(retained, manifest); err == nil {
+		t.Fatal("accepted tampered watchdog")
 	}
 }

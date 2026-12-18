@@ -1,18 +1,24 @@
 package browseraccess
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
+	"time"
+
+	"github.com/vrooli/api-core/browserinteraction"
+	"github.com/vrooli/cli-core/browserclient"
+	"github.com/vrooli/cli-core/mcpstdio"
 )
 
-// ServeMCP provides a persistent stdio MCP adapter over the same BAS HTTP
+// ServeMCP provides a persistent stdio MCP adapter over the Device Control HTTP
 // session broker. It is a client transport only; it never owns a browser.
 func ServeMCP(ctx context.Context, input io.Reader, output io.Writer, baseURL, identityToken, grantReceipt string, client *http.Client) error {
 	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
@@ -23,333 +29,193 @@ func ServeMCP(ctx context.Context, input io.Reader, output io.Writer, baseURL, i
 		return missingBrowserContext("VROOLI_BROWSER_GRANT_RECEIPT")
 	}
 	if baseURL == "" {
-		return missingBrowserContext("BAS_BROWSER_API_URL")
+		return missingBrowserContext("DEVICE_CONTROL_API_BASE_URL")
 	}
-	parsed, err := url.Parse(baseURL)
-	if err != nil || parsed == nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
-		return errors.New("BAS_BROWSER_API_URL must be absolute http(s)")
+	endpoint, err := browserEndpoint(baseURL)
+	if err != nil {
+		return err
 	}
 
 	if client == nil {
-		client = &http.Client{}
+		client = &http.Client{Timeout: 45 * time.Second}
 	}
-	server := &mcpBrowser{baseURL: baseURL, token: identityToken, grant: grantReceipt, client: client}
-	scanner := bufio.NewScanner(input)
-	scanner.Buffer(make([]byte, 4096), 2<<20)
-	writer := bufio.NewWriter(output)
-	for scanner.Scan() {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		default:
-		}
-		var request struct {
-			JSONRPC string          `json:"jsonrpc"`
-			ID      json.RawMessage `json:"id"`
-			Method  string          `json:"method"`
-			Params  json.RawMessage `json:"params"`
-		}
-		if err := json.Unmarshal(scanner.Bytes(), &request); err != nil {
-			if err := writeMCP(writer, map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": -32700, "message": "invalid JSON-RPC request"}}); err != nil {
-				return err
+	broker := &brokerClient{baseURL: endpoint, token: identityToken, grant: grantReceipt, client: client}
+	return mcpstdio.Server{
+		Name: "vrooli-browser", Version: "2.0.0",
+		Tools: browserTools(), Call: func(ctx context.Context, q mcpstdio.Call) (object, error) {
+			var args object
+			if err := json.Unmarshal(q.Arguments, &args); err != nil {
+				return nil, errors.New("invalid browser tool arguments")
 			}
-			continue
-		}
-		if len(request.ID) == 0 {
-			if request.Method == "notifications/initialized" {
-				continue
-			}
-			continue
-		}
-		var result any
-		var callErr error
-		switch request.Method {
-		case "initialize":
-			result = map[string]any{"protocolVersion": "2024-11-05", "capabilities": map[string]any{"tools": map[string]any{"listChanged": false}}, "serverInfo": map[string]any{"name": "vrooli-browser", "version": "1"}}
-		case "ping":
-			result = map[string]any{}
-		case "tools/list":
-			result = map[string]any{"tools": browserTools()}
-		case "tools/call":
-			var params struct {
-				Name      string         `json:"name"`
-				Arguments map[string]any `json:"arguments"`
-			}
-			if err := json.Unmarshal(request.Params, &params); err != nil {
-				callErr = fmt.Errorf("invalid tools/call params: %w", err)
-			} else {
-				result, callErr = server.call(ctx, params.Name, params.Arguments)
-			}
-		default:
-			callErr = fmt.Errorf("unsupported MCP method %q", request.Method)
-		}
-		response := map[string]any{"jsonrpc": "2.0", "id": request.ID}
-		if callErr != nil {
-			response["error"] = map[string]any{"code": -32000, "message": callErr.Error()}
-		} else {
-			response["result"] = result
-		}
-		if err := writeMCP(writer, response); err != nil {
-			return err
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		return err
-	}
-	return writer.Flush()
+			return broker.call(ctx, q.Name, args)
+		},
+		MaxRequestBytes: 2 << 20, CallTimeout: 60 * time.Second,
+	}.Serve(ctx, input, output)
 }
 
-type mcpBrowser struct {
-	baseURL, token, grant string
-	client                *http.Client
+type object = map[string]any
+
+type tool struct {
+	name, description string
+	method, path      string
+	fields            object
+	required          []string
 }
 
-func browserTools() []map[string]any {
-	return []map[string]any{
-		{"name": "browser_capabilities", "description": "Read the current Agent Manager permission profile and per-backend capability/identity negotiation before opening a browser session", "inputSchema": schema(map[string]any{"required": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}}, nil)},
-		{"name": "browser_open", "description": "Open a session under the Agent Manager run's trusted permission profile", "inputSchema": schema(map[string]any{"start_url": map[string]any{"type": "string"}, "backend": map[string]any{"type": "string"}, "reuse_mode": map[string]any{"type": "string"}}, []string{"start_url"})},
-		{"name": "browser_observe", "description": "Observe an authorized existing session", "inputSchema": schema(map[string]any{"session_id": map[string]any{"type": "string"}}, []string{"session_id"})},
-		{"name": "browser_act", "description": "Run one typed navigate, click, or input instruction on an authorized session", "inputSchema": schema(map[string]any{"session_id": map[string]any{"type": "string"}, "instruction": map[string]any{"type": "object", "properties": map[string]any{"action": map[string]any{"type": "object", "properties": map[string]any{"type": map[string]any{"type": "string", "enum": []string{"ACTION_TYPE_NAVIGATE", "ACTION_TYPE_CLICK", "ACTION_TYPE_INPUT"}}, "navigate": map[string]any{"type": "object"}, "click": map[string]any{"type": "object"}, "input": map[string]any{"type": "object"}}, "required": []string{"type"}}}}, "target_url": map[string]any{"type": "string"}}, []string{"session_id", "instruction"})},
-		{"name": "browser_trace", "description": "Read authorized trace history", "inputSchema": schema(map[string]any{"session_id": map[string]any{"type": "string"}}, []string{"session_id"})},
-		{"name": "browser_draft_trace", "description": "Compile a deterministic unsaved workflow draft from the current authorized session trace; does not persist a project workflow", "inputSchema": schema(map[string]any{"session_id": map[string]any{"type": "string"}, "name": map[string]any{"type": "string"}, "description": map[string]any{"type": "string"}, "assertions": map[string]any{"type": "array", "items": map[string]any{"type": "object"}}}, []string{"session_id", "name", "assertions"})},
-		{"name": "browser_promote_trace", "description": "Request project-scoped trace promotion; project_id is an intent and BAS requires an independent owner scope receipt", "inputSchema": schema(map[string]any{"session_id": map[string]any{"type": "string"}, "project_id": map[string]any{"type": "string"}, "name": map[string]any{"type": "string"}, "assertions": map[string]any{"type": "array", "items": map[string]any{"type": "object"}}}, []string{"session_id", "project_id", "name", "assertions"})},
-		{"name": "browser_close", "description": "Close an authorized broker session", "inputSchema": schema(map[string]any{"session_id": map[string]any{"type": "string"}}, []string{"session_id"})},
+var operations = browserinteraction.Actions()
+
+// The input catalog is also the dispatch allowlist. Supplied fields travel
+// unchanged to the same resource used by the CLI and program runtime.
+var catalog = func() []tool {
+	text := object{"type": "string", "minLength": 1}
+	coord := object{"type": "integer", "minimum": 0, "maximum": 10000}
+	delta := object{"type": "integer", "minimum": -10000, "maximum": 10000}
+	version := object{"type": "integer", "minimum": 1, "maximum": 2147483647}
+	assertions := object{"type": "array", "minItems": 1, "maxItems": 50, "items": object{"type": "object"}}
+	session := func(name, description, method, path string, props object, required ...string) tool {
+		if props == nil {
+			props = object{}
+		}
+		props["session_id"] = text
+		return tool{"browser_" + name, description, method, path, props, append([]string{"session_id"}, required...)}
 	}
+	return []tool{
+		{"browser_capabilities", "Find available browsers and allowed operations before opening a session.", "GET", "/browser/capabilities/profile", object{"required": object{"type": "array", "items": text}}, nil},
+		{"browser_open", "Start an isolated browser by default. Personal tabs require explicit sharing.", "POST", "/browser/sessions", object{"start_url": text, "backend": text, "reuse_mode": text}, []string{"start_url"}},
+		{"browser_screenshot", "Return a screenshot of one HTTP(S) page in a fresh isolated browser and close it.", "", "", object{"url": text, "width": object{"type": "integer", "minimum": 240, "maximum": 4096}, "height": object{"type": "integer", "minimum": 180, "maximum": 4096}}, []string{"url"}},
+		session("elements", "Read accessible roles, names, states and element references. Refresh after a page change.", "GET", "accessibility-tree", nil),
+		session("observe", "Get the current browser image and page information.", "POST", "observe", nil),
+		session("act", "Use one operation. Click, hover, focus, type or fill by ref from browser_elements or by selector. Use url for navigation, key for keyboard or deltas for scroll.", "POST", "task", object{
+			"operation": object{"type": "string", "enum": operations}, "ref": object{"type": "string", "pattern": "^e[0-9]+$"},
+			"selector": text, "value": object{"type": "string"}, "url": text, "key": text,
+			"modifiers": object{"type": "array", "maxItems": 1, "items": object{"type": "string", "enum": []string{"ctrl", "meta"}}},
+			"x":         coord, "y": coord, "delta_x": delta, "delta_y": delta,
+		}, "operation"),
+		session("lighthouse", "Measure one anonymous cold load of the exact local page open in this fresh managed session. The scenario must declare this route in .vrooli/lighthouse.json. No session cookies or live state are used.", "POST", "lighthouse", object{"scenario": text}, "scenario"),
+		session("trace", "Read redacted interaction history.", "GET", "trace", nil),
+		session("draft_trace", "Preview without saving. Use stable selectors in a fresh managed session, observe after every action (including open) and provide one typed check per action, e.g. {\"type\":\"ACTION_TYPE_ASSERT\",\"assert\":{\"selector\":\"#done\",\"mode\":\"ASSERTION_MODE_VISIBLE\"}}.", "POST", "trace/draft", object{"name": text, "description": object{"type": "string"}, "assertions": assertions}, "name", "assertions"),
+		session("promote_trace", "Save the reviewed trace privately for this run. Specify project_id only for an approved project write. Follow browser_draft_trace requirements.", "POST", "trace/promote", object{"project_id": text, "name": text, "description": object{"type": "string"}, "assertions": assertions}, "name", "assertions"),
+		session("validate_workflow", "Read and validate one private revision, including node IDs and required replay inputs. Does not run the workflow.", "POST", "validate", object{"workflow_id": text, "workflow_version": version}, "workflow_id", "workflow_version"),
+		session("repair_workflow", "Save a new private revision by changing one click or input selector. Use a stable ID, data-testid or aria-label and preserve the recorded check.", "POST", "repair", object{"workflow_id": text, "workflow_version": version, "node_id": text, "selector": text}, "workflow_id", "workflow_version", "node_id", "selector"),
+		session("replay_workflow", "Run the exact saved revision in this session under current permissions. Supply only the required string inputs. Never supply credentials.", "POST", "replay", object{"workflow_id": text, "workflow_version": version, "parameters": object{"type": "object", "additionalProperties": object{"type": "string"}}}, "workflow_id", "workflow_version"),
+		session("close", "Release the session.", "POST", "close", nil),
+	}
+}()
+
+func browserTools() []object {
+	tools := make([]object, 0, len(catalog))
+	for _, t := range catalog {
+		schema := object{"type": "object", "properties": t.fields, "additionalProperties": false}
+		if len(t.required) > 0 {
+			schema["required"] = t.required
+		}
+		tools = append(tools, object{"name": t.name, "description": t.description, "inputSchema": schema})
+	}
+	return tools
 }
 
-func schema(properties map[string]any, required []string) map[string]any {
-	return map[string]any{"type": "object", "properties": properties, "required": required}
-}
-
-func (b *mcpBrowser) call(ctx context.Context, name string, args map[string]any) (any, error) {
+func (b *brokerClient) call(ctx context.Context, name string, args object) (object, error) {
 	if err := rejectAuthorityArguments(args); err != nil {
 		return nil, fmt.Errorf("MCP %w", err)
 	}
-	path, method := "", http.MethodPost
-	var body any
-	str := func(key string) (string, error) {
-		v, ok := args[key].(string)
-		if !ok || strings.TrimSpace(v) == "" {
-			return "", fmt.Errorf("%s is required", key)
+	i := slices.IndexFunc(catalog, func(t tool) bool { return t.name == name })
+	if i < 0 {
+		return nil, errors.New("unknown browser tool")
+	}
+	spec := catalog[i]
+	for key := range args {
+		if _, ok := spec.fields[key]; !ok {
+			return nil, fmt.Errorf("unsupported %s field %q", name, key)
 		}
-		return v, nil
+	}
+	for _, key := range spec.required {
+		if key == "workflow_version" {
+			continue
+		}
+		if key == "assertions" {
+			if list, _ := args[key].([]any); len(list) == 0 {
+				return nil, errors.New("assertions must be a non-empty typed assertion array")
+			}
+		} else if value, _ := args[key].(string); strings.TrimSpace(value) == "" {
+			return nil, fmt.Errorf("%s is required", key)
+		}
+	}
+	path := spec.path
+	body := maps.Clone(args)
+	if _, ok := spec.fields["session_id"]; ok {
+		id := args["session_id"].(string)
+		if !browserinteraction.ValidSessionID(id) {
+			return nil, errors.New("invalid browser session ID")
+		}
+		if _, ok := spec.fields["workflow_id"]; ok {
+			var err error
+			path, err = workflowPath(path, body)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if project, ok := body["project_id"]; ok {
+			if value, _ := project.(string); strings.TrimSpace(value) == "" {
+				return nil, errors.New("project_id cannot be blank")
+			}
+		}
+		path = "/browser/sessions/" + id + "/" + path
+		delete(body, "session_id")
 	}
 	switch name {
+	case "browser_screenshot":
+		target, err := screenshotTarget(ctx, args["url"].(string), "", "")
+		if err != nil {
+			return nil, err
+		}
+		dimensions := make([]int, 2)
+		for i, key := range []string{"width", "height"} {
+			if raw, ok := args[key]; ok {
+				n, valid := raw.(float64)
+				if !valid || n < 1 || n > 4096 || n != float64(int(n)) {
+					return nil, errors.New("screenshot dimensions must be positive integers")
+				}
+				dimensions[i] = int(n)
+			}
+		}
+		data, err := b.screenshot(ctx, target, dimensions[0], dimensions[1])
+		if err != nil {
+			return nil, err
+		}
+		return browserclient.MCPResult(data)
 	case "browser_capabilities":
-		required, _ := args["required"].([]any)
-		values := make([]string, 0, len(required))
-		for _, v := range required {
-			s, ok := v.(string)
+		var required []string
+		if raw, ok := args["required"]; ok {
+			list, ok := raw.([]any)
 			if !ok {
-				return nil, errors.New("required entries must be strings")
+				return nil, errors.New("required must be an array")
 			}
-			values = append(values, s)
-		}
-		path = "/browser/capabilities/profile?required=" + url.QueryEscape(strings.Join(values, ","))
-		method = http.MethodGet
-	case "browser_open":
-		if _, supplied := args["permission_ref"]; supplied {
-			return nil, errors.New("permission_ref is derived from trusted Agent Manager run context and cannot be supplied by the MCP caller")
-		}
-		startURL, err := str("start_url")
-		if err != nil {
-			return nil, err
-		}
-		// The Broker derives the profile from authenticated Agent Manager run
-		// context. The MCP caller can select a URL and backend, never a profile.
-		body = map[string]any{"start_url": startURL, "backend": args["backend"], "reuse_mode": args["reuse_mode"]}
-		path = "/browser/sessions"
-	case "browser_observe", "browser_act", "browser_trace", "browser_draft_trace", "browser_promote_trace", "browser_close":
-		sessionID, err := str("session_id")
-		if err != nil {
-			return nil, err
-		}
-		path = "/browser/sessions/" + url.PathEscape(sessionID)
-		switch name {
-		case "browser_observe":
-			path += "/observe"
-			body = map[string]any{}
-		case "browser_act":
-			instruction, ok := args["instruction"].(map[string]any)
-			if !ok {
-				return nil, errors.New("instruction must be a typed BAS object")
-			}
-			task, err := mcpTaskFromInstruction(instruction, args["target_url"])
-			if err != nil {
-				return nil, err
-			}
-			body = task
-			path += "/task"
-		case "browser_trace":
-			path += "/trace"
-			method = http.MethodGet
-		case "browser_draft_trace":
-			for key := range args {
-				if key != "session_id" && key != "name" && key != "description" && key != "assertions" {
-					return nil, fmt.Errorf("unsupported browser_draft_trace field %q", key)
+			for _, value := range list {
+				item, ok := value.(string)
+				if !ok || item == "" {
+					return nil, errors.New("required entries must be strings")
 				}
+				required = append(required, item)
 			}
-			flowName, err := str("name")
-			if err != nil {
-				return nil, err
-			}
-			assertions, ok := args["assertions"].([]any)
-			if !ok || len(assertions) == 0 {
-				return nil, errors.New("assertions must be a non-empty typed assertion array")
-			}
-			description := ""
-			if value, present := args["description"]; present {
-				var valid bool
-				description, valid = value.(string)
-				if !valid {
-					return nil, errors.New("description must be a string")
-				}
-			}
-			body = map[string]any{"name": flowName, "description": description, "assertions": assertions}
-			path += "/trace/draft"
-		case "browser_promote_trace":
-			projectID, err := str("project_id")
-			if err != nil {
-				return nil, err
-			}
-			flowName, err := str("name")
-			if err != nil {
-				return nil, err
-			}
-			assertions, ok := args["assertions"].([]any)
-			if !ok || len(assertions) == 0 {
-				return nil, errors.New("assertions must be a non-empty typed assertion array")
-			}
-			// Project ID selects the requested destination only. BAS independently
-			// verifies project scope from trusted run context before persistence.
-			body = map[string]any{"project_id": projectID, "name": flowName, "assertions": assertions}
-			path += "/trace/promote"
-		case "browser_close":
-			path += "/close"
-			body = map[string]any{}
 		}
-	default:
-		return nil, fmt.Errorf("unknown browser tool %q", name)
-	}
-	var payload io.Reader
-	if body != nil {
-		data, err := json.Marshal(body)
-		if err != nil {
-			return nil, err
+		path += "?required=" + url.QueryEscape(strings.Join(required, ","))
+	case "browser_act":
+		if !slices.Contains(operations, args["operation"].(string)) {
+			return nil, errors.New("unsupported browser operation")
 		}
-		payload = strings.NewReader(string(data))
 	}
-	req, err := http.NewRequestWithContext(ctx, method, b.baseURL+path, payload)
+	var payload any
+	if spec.method == "POST" {
+		payload = body
+	}
+	data, err := b.request(ctx, spec.method, path, payload)
 	if err != nil {
 		return nil, err
-	}
-	req.Header.Set("X-Agent-Identity-Token", b.token)
-	req.Header.Set("X-Vrooli-Browser-Grant-Receipt", b.grant)
-	req.Header.Set("Accept", "application/json")
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	resp, err := b.client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		// Do not reflect upstream bodies into tool errors: owner error pages may
-		// contain sensitive run/profile metadata or hostile content.
-		return nil, fmt.Errorf("BAS browser request returned HTTP %d", resp.StatusCode)
 	}
 	if len(data) == 0 {
-		return map[string]any{"closed": true}, nil
+		data = []byte(`{"closed":true}`)
 	}
-	var value any
-	if err := json.Unmarshal(data, &value); err != nil {
-		return nil, err
-	}
-	safeData, err := json.Marshal(redactAuthorityFields(value))
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"content": []any{map[string]any{"type": "text", "text": string(safeData)}}}, nil
-}
-
-// mcpTaskFromInstruction accepts the canonical proto-JSON action oneof for
-// only the operations supported by the existing Broker task contract. It
-// converts that typed instruction into the existing safe REST task shape;
-// callers never send compiled Go interface fields, scripts or CDP data.
-func mcpTaskFromInstruction(instruction map[string]any, targetURL any) (map[string]any, error) {
-	for key := range instruction {
-		if key != "index" && key != "node_id" && key != "action" {
-			return nil, fmt.Errorf("unsupported MCP instruction field %q", key)
-		}
-	}
-	action, ok := instruction["action"].(map[string]any)
-	if !ok {
-		return nil, errors.New("instruction.action must be a typed BAS action")
-	}
-	for key := range action {
-		if key != "type" && key != "navigate" && key != "click" && key != "input" {
-			return nil, fmt.Errorf("unsupported MCP action field %q", key)
-		}
-	}
-	typeName, ok := action["type"].(string)
-	if !ok {
-		return nil, errors.New("instruction.action.type is required")
-	}
-	task := map[string]any{}
-	switch typeName {
-	case "ACTION_TYPE_NAVIGATE":
-		params, ok := action["navigate"].(map[string]any)
-		if !ok || len(params) != 1 {
-			return nil, errors.New("navigate action requires only a typed navigate payload")
-		}
-		urlValue, ok := params["url"].(string)
-		if !ok || strings.TrimSpace(urlValue) == "" || targetURL != nil && targetURL != urlValue {
-			return nil, errors.New("navigate action URL must match target_url when supplied")
-		}
-		task["operation"], task["url"] = "navigate", urlValue
-	case "ACTION_TYPE_CLICK":
-		params, ok := action["click"].(map[string]any)
-		if !ok || len(params) != 1 {
-			return nil, errors.New("click action requires only a selector")
-		}
-		selector, ok := params["selector"].(string)
-		if !ok || strings.TrimSpace(selector) == "" || targetURL != nil {
-			return nil, errors.New("click action requires selector and no target_url")
-		}
-		task["operation"], task["selector"] = "click", selector
-	case "ACTION_TYPE_INPUT":
-		params, ok := action["input"].(map[string]any)
-		if !ok {
-			return nil, errors.New("input action requires a typed input payload")
-		}
-		for key := range params {
-			if key != "selector" && key != "value" && key != "clearFirst" && key != "clear_first" {
-				return nil, fmt.Errorf("unsupported MCP input field %q", key)
-			}
-		}
-		selector, ok := params["selector"].(string)
-		if !ok || strings.TrimSpace(selector) == "" || targetURL != nil {
-			return nil, errors.New("input action requires selector and no target_url")
-		}
-		value, _ := params["value"].(string)
-		clearFirst, _ := params["clearFirst"].(bool)
-		if raw, exists := params["clear_first"]; exists {
-			clearFirst, _ = raw.(bool)
-		}
-		operation := "type"
-		if clearFirst {
-			operation = "fill"
-		}
-		task["operation"], task["selector"], task["value"] = operation, selector, value
-	default:
-		return nil, fmt.Errorf("unsupported typed MCP action %q", typeName)
-	}
-	return task, nil
+	return browserclient.MCPResult(data)
 }
 
 func rejectAuthorityArguments(value any) error {
@@ -378,45 +244,4 @@ func rejectAuthorityArguments(value any) error {
 		}
 	}
 	return nil
-}
-
-func redactAuthorityFields(value any) any {
-	blocked := map[string]struct{}{
-		"permissionref": {}, "permissionprofile": {}, "profile": {}, "profileref": {}, "profileid": {},
-		"identityprofile": {}, "identityevidence": {}, "identitytoken": {}, "grantreceipt": {},
-		"browsergrantreceipt": {}, "credential": {}, "credentialid": {}, "credentials": {},
-	}
-	switch current := value.(type) {
-	case map[string]any:
-		for key, nested := range current {
-			normalized := strings.ToLower(strings.NewReplacer("_", "", "-", "").Replace(key))
-			if _, denied := blocked[normalized]; denied {
-				delete(current, key)
-				continue
-			}
-			current[key] = redactAuthorityFields(nested)
-		}
-		return current
-	case []any:
-		for index := range current {
-			current[index] = redactAuthorityFields(current[index])
-		}
-		return current
-	default:
-		return value
-	}
-}
-
-func writeMCP(w *bufio.Writer, value any) error {
-	data, err := json.Marshal(value)
-	if err != nil {
-		return err
-	}
-	if _, err = w.Write(data); err != nil {
-		return err
-	}
-	if err = w.WriteByte('\n'); err != nil {
-		return err
-	}
-	return w.Flush()
 }

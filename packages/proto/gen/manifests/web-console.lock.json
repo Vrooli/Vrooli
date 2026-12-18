@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "web-console",
-  "input_digest": "sha256:35d77f5b761f18f8c7feb7a0d7e4434f8efa9baf4659e552d1d6464ea4a98338",
+  "input_digest": "sha256:b6d02e2407af3febd402e686d3581723d822e71970a1a00ab2dc688f49a5de56",
   "input_files": [
     "schemas/common/v1/integrations.proto",
     "schemas/setup/v1/operator_input.proto",

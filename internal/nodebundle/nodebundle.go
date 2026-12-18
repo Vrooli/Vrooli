@@ -1,8 +1,7 @@
-// Package nodebundle is the single authority for the cross-platform Bridge
-// node bundle: the Vrooli CLI, Bridge CLI, and node agent for one target, their
-// release/local filenames, and their shared freshness sidecar. Release
-// packaging, Bridge onboarding prebuilds, and the release installer all consume
-// this contract instead of re-declaring module paths or asset names.
+// Package nodebundle builds the cross-platform Bridge node bundle described by
+// packages/node-bundle. It owns module build orchestration, freshness sidecars,
+// and prebuilt support artifacts on top of the shared target and filename
+// contract consumed by release packaging, Bridge prebuilds, and the installer.
 package nodebundle
 
 import (
@@ -18,84 +17,44 @@ import (
 
 	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/vrooli/internal/buildinfo"
+	publicbundle "github.com/vrooli/vrooli/packages/node-bundle"
 )
 
 // Target is one supported node bundle target, shared with the release matrix.
-type Target = buildinfo.DistributionTarget
+type Target = publicbundle.Target
 
-// Targets returns the supported node bundle targets in stable order.
-func Targets() []Target { return buildinfo.DistributionTargets() }
-
-// Supported reports whether target is in the supported release/node matrix.
-func Supported(target Target) bool {
-	for _, candidate := range Targets() {
-		if candidate == target {
-			return true
+// VerifyReleaseLayout proves every supported target has the complete release
+// node bundle on disk: CLI, Bridge CLI, agent, their sidecars, watchdog,
+// autoheal loop, and loop freshness manifest, plus a cgo-enabled Darwin CLI.
+// Release packaging and CI call this after adopting prebuilt artifacts.
+func VerifyReleaseLayout(outDir string) error {
+	outDir = strings.TrimSpace(outDir)
+	if outDir == "" {
+		return errors.New("node bundle output directory is required")
+	}
+	for _, target := range publicbundle.Targets() {
+		cli, bridge, agent := publicbundle.Paths(target, true)
+		watchdog, loop, loopManifest := publicbundle.SupportPaths(target, true)
+		files := []string{
+			cli, cli + publicbundle.SidecarSuffix,
+			bridge, bridge + publicbundle.SidecarSuffix,
+			agent, agent + publicbundle.SidecarSuffix,
+			watchdog, loop, loopManifest,
+		}
+		for _, name := range files {
+			path := filepath.Join(outDir, name)
+			info, err := os.Stat(path)
+			if err != nil || info.IsDir() || info.Size() == 0 {
+				return fmt.Errorf("node bundle for %s/%s is missing required release artifact %s", target.OS, target.Arch, name)
+			}
+		}
+		if target.OS == "darwin" {
+			if err := buildinfo.VerifyDarwinKeychainLinked(filepath.Join(outDir, cli), target); err != nil {
+				return err
+			}
 		}
 	}
-	return false
-}
-
-func extension(goos string) string {
-	if goos == "windows" {
-		return ".exe"
-	}
-	return ""
-}
-
-// CLIAssetName returns the release asset name of the Vrooli CLI for target.
-func CLIAssetName(target Target) string {
-	return buildinfo.DistributionAssetName(target)
-}
-
-// BridgeCLIAssetName returns the release asset name of the Bridge CLI for target.
-func BridgeCLIAssetName(target Target) string {
-	return fmt.Sprintf("vrooli-bridge-cli_%s_%s%s", target.OS, target.Arch, extension(target.OS))
-}
-
-// AgentAssetName returns the release asset name of the node agent for target.
-func AgentAssetName(target Target) string {
-	return fmt.Sprintf("vrooli-bridge-agent_%s_%s%s", target.OS, target.Arch, extension(target.OS))
-}
-
-// WatchdogAssetName returns the release asset name of the emergency watchdog
-// binary that the host safeguard publishes for target.
-func WatchdogAssetName(target Target) string {
-	return fmt.Sprintf("vrooli-watchdog_%s_%s%s", target.OS, target.Arch, extension(target.OS))
-}
-
-// AutohealLoopAssetName returns the release asset name of the autoheal loop
-// binary for target.
-func AutohealLoopAssetName(target Target) string {
-	return fmt.Sprintf("vrooli-autoheal-loop_%s_%s%s", target.OS, target.Arch, extension(target.OS))
-}
-
-// AutohealLoopManifestAssetName returns the release asset name of the autoheal
-// loop freshness manifest that accompanies its prebuilt binary.
-func AutohealLoopManifestAssetName(target Target) string {
-	return AutohealLoopAssetName(target) + cliutil.FreshnessManifestSuffix
-}
-
-// Paths returns the CLI, Bridge CLI, and agent binary paths for one layout.
-// Release layout uses versioned release asset names; local layout uses the
-// installed executable names the node bootstrap and Bridge transport expect.
-func Paths(target Target, releaseLayout bool) (string, string, string) {
-	if releaseLayout {
-		return CLIAssetName(target), BridgeCLIAssetName(target), AgentAssetName(target)
-	}
-	suffix := extension(target.OS)
-	return "vrooli" + suffix, "vrooli-bridge" + suffix, "vrooli-bridge-agent" + suffix
-}
-
-// SupportPaths returns the watchdog, autoheal loop, and autoheal loop freshness
-// manifest names for one layout.
-func SupportPaths(target Target, releaseLayout bool) (string, string, string) {
-	if releaseLayout {
-		return WatchdogAssetName(target), AutohealLoopAssetName(target), AutohealLoopManifestAssetName(target)
-	}
-	suffix := extension(target.OS)
-	loop := "vrooli-autoheal-loop" + suffix
-	return "vrooli-watchdog" + suffix, loop, loop + cliutil.FreshnessManifestSuffix
+	return nil
 }
 
 // BuildOptions describes one node bundle build.
@@ -137,7 +96,7 @@ type BuildResult struct {
 // so a node never needs Go or a source build when a complete bundle is present.
 func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 	target := options.Target
-	if !Supported(target) {
+	if !publicbundle.Supported(target) {
 		return BuildResult{}, fmt.Errorf("unsupported bridge node target %s/%s", target.OS, target.Arch)
 	}
 	root := strings.TrimSpace(options.Root)
@@ -159,14 +118,14 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return BuildResult{}, fmt.Errorf("create node bundle output directory: %w", err)
 	}
-	cliName, bridgeName, agentName := Paths(target, options.ReleaseLayout)
+	cliName, bridgeName, agentName := publicbundle.Paths(target, options.ReleaseLayout)
 	cliPath := filepath.Join(outDir, cliName)
 	bridgePath := filepath.Join(outDir, bridgeName)
 	agentPath := filepath.Join(outDir, agentName)
 	cliSidecar := cliPath + ".fp"
 	bridgeSidecar := bridgePath + ".fp"
 	agentSidecar := agentPath + ".fp"
-	watchdogName, loopName, loopManifestName := SupportPaths(target, options.ReleaseLayout)
+	watchdogName, loopName, loopManifestName := publicbundle.SupportPaths(target, options.ReleaseLayout)
 	watchdogPath := filepath.Join(outDir, watchdogName)
 	loopPath := filepath.Join(outDir, loopName)
 	loopManifestPath := filepath.Join(outDir, loopManifestName)
@@ -282,6 +241,13 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 		{label: "autoheal loop", fn: loopJob},
 	}
 
+	// Only Bridge's installed-layout bundle includes this optional desktop
+	// binary. Public release inventories have a separate publication contract.
+	var companion string
+	if target.OS == "windows" && !options.ReleaseLayout {
+		companion = filepath.Join(outDir, publicbundle.WindowsCompanion)
+		jobs = append(jobs, job{label: "Windows desktop companion", fn: moduleJob("desktop companion", filepath.Join("scenarios", "device-control", "api", "cmd", "desktop-companion"), companion)})
+	}
 	buildCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	errs := make([]error, len(jobs))
@@ -316,7 +282,14 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 	if fingerprint == "" {
 		return BuildResult{}, errors.New("shared Vrooli freshness sidecar is empty")
 	}
-	for _, sidecar := range []string{bridgeSidecar, agentSidecar} {
+	sidecars := []string{bridgeSidecar, agentSidecar}
+	if companion != "" {
+		if !fileNonEmpty(companion) {
+			return BuildResult{}, errors.New("missing Windows desktop companion")
+		}
+		sidecars = append(sidecars, companion+publicbundle.SidecarSuffix)
+	}
+	for _, sidecar := range sidecars {
 		if writeErr := os.WriteFile(sidecar, []byte(fingerprint+"\n"), 0o644); writeErr != nil {
 			return BuildResult{}, fmt.Errorf("write node bundle sidecar %s: %w", filepath.Base(sidecar), writeErr)
 		}

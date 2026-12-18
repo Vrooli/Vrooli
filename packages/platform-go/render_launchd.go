@@ -25,6 +25,9 @@ func RenderLaunchd(d ServiceDefinition) (RenderedArtifact, error) {
 	b.WriteString(`<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">` + "\n")
 	b.WriteString(`<plist version="1.0">` + "\n<dict>\n")
 	fmt.Fprintf(&b, "  <key>Label</key>\n  <string>%s</string>\n", xmlText(d.Label))
+	if d.AssociatedBundleID != "" {
+		fmt.Fprintf(&b, "  <key>AssociatedBundleIdentifiers</key>\n  <array><string>%s</string></array>\n", xmlText(d.AssociatedBundleID))
+	}
 	b.WriteString("  <key>ProgramArguments</key>\n  <array>\n")
 	for _, arg := range append([]string{d.Executable}, d.Args...) {
 		fmt.Fprintf(&b, "    <string>%s</string>\n", xmlText(arg))

@@ -46,9 +46,13 @@ func connectChrome(ctx context.Context, client *http.Client, resolve func(contex
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		var failure struct {
-			Error string `json:"error"`
+			Error           string `json:"error"`
+			ApprovalPending bool   `json:"approval_pending"`
 		}
 		if json.Unmarshal(data, &failure) == nil {
+			if failure.ApprovalPending && (failure.Error == "chrome_offline" || failure.Error == "chrome_opt_in_required") {
+				return nil, fmt.Errorf("%s. A request to share a Chrome tab is waiting in the Web Console conversation. Retry only after the person approves and shares the intended tab", failure.Error)
+			}
 			switch failure.Error {
 			case "chrome_offline", "chrome_opt_in_required", "chrome_busy", "chrome_timeout", "chrome_identity_required":
 				return nil, errors.New(failure.Error)

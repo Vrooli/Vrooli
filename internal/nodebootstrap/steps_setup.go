@@ -6,18 +6,19 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
+	platformgo "github.com/vrooli/platform-go"
+	repocontract "github.com/vrooli/repo-contract-go"
 	projectsetup "github.com/vrooli/vrooli/internal/setup"
 )
 
-func (e *Engine) setupFlags(ctx context.Context, bootstrapOnly bool) []string {
+// setupSelectionFlags is the single mapping from node join selection options to
+// the shared setup CLI selectors. Both the initial setup step and Darwin's
+// native finalization consume it so a new selector cannot drift between them.
+func (e *Engine) setupSelectionFlags() []string {
 	var flags []string
-	if bootstrapOnly {
-		flags = append(flags, "--bootstrap-only")
-	}
 	if e.opts.SetupProfile != "" {
 		flags = append(flags, "--profile", e.opts.SetupProfile)
 	}
@@ -33,19 +34,34 @@ func (e *Engine) setupFlags(ctx context.Context, bootstrapOnly bool) []string {
 	if e.opts.IncludeOptional {
 		flags = append(flags, "--include-optional")
 	}
-	if e.goos == "darwin" && e.canSudo(ctx) {
-		flags = append(flags, "--sudo-mode", "ask")
-	}
 	return flags
 }
 
-func (e *Engine) copyProtoSnapshot() {
-	target := filepath.Join(e.stateDir, ".bootstrap", "source-proto-go")
-	_ = os.RemoveAll(target)
-	source := filepath.Join(e.opts.CheckoutDir, "packages", "proto", "gen", "go")
-	if info, err := os.Stat(source); err == nil && info.IsDir() {
-		_ = copyDir(source, target)
+func (e *Engine) setupFlags(ctx context.Context, bootstrapOnly bool) []string {
+	var flags []string
+	if bootstrapOnly {
+		flags = append(flags, "--bootstrap-only")
 	}
+	flags = append(flags, e.setupSelectionFlags()...)
+	// A fleet node bootstrap never opens a configuration UI on the node;
+	// configuration is owned by the control plane or a later explicit setup run.
+	flags = append(flags, "--onboarding", "none")
+	flags = append(flags, e.setupSudoFlags(ctx)...)
+	return flags
+}
+
+// setupSudoFlags selects the native sudo posture shared by the initial setup
+// step and Darwin's native finalization. A one-command interactive join may use
+// the operator's normal sudo password; unattended transports (no terminal) keep
+// the safe non-interactive default so setup can never hang on a hidden prompt.
+func (e *Engine) setupSudoFlags(ctx context.Context) []string {
+	switch {
+	case e.goos == platformDarwin && (e.canSudo(ctx) || e.rt.Interactive):
+		return []string{"--sudo-mode", "ask"}
+	case e.goos == platformLinux && e.rt.Uid != 0 && e.rt.Interactive && !e.canSudo(ctx):
+		return []string{"--sudo-mode", "ask"}
+	}
+	return nil
 }
 
 // setupSourceIdentity names the exact source tree and revision that node-side
@@ -60,7 +76,7 @@ func (e *Engine) setupSourceIdentity() (string, string) {
 	if digest := releaseSourceDigest(e.home, e.opts.SourceDir); digest != "" {
 		return "release:" + digest, "release source " + shortDisplay(digest)
 	}
-	if revision := strings.TrimSpace(e.revisionSHA); revision != "" && revision != "working-tree" && !strings.HasSuffix(revision, "+dirty") {
+	if revision := strings.TrimSpace(e.revisionSHA); revision != "" && revision != revisionWorkingTree && !strings.HasSuffix(revision, "+dirty") {
 		return "revision:" + revision, revision
 	}
 	if fingerprint := strings.TrimSpace(e.prebuiltFingerprint); fingerprint != "" {
@@ -71,20 +87,7 @@ func (e *Engine) setupSourceIdentity() (string, string) {
 }
 
 func releaseSourceDigest(home, sourceDir string) string {
-	sourceDir = strings.TrimSpace(sourceDir)
-	if home == "" || sourceDir == "" {
-		return ""
-	}
-	srcBase := filepath.Join(home, ".vrooli", "src")
-	rel, err := filepath.Rel(srcBase, filepath.Clean(sourceDir))
-	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return ""
-	}
-	parts := strings.Split(filepath.ToSlash(rel), "/")
-	if len(parts) == 2 && parts[1] == "Vrooli" && strings.TrimSpace(parts[0]) != "" {
-		return parts[0]
-	}
-	return ""
+	return repocontract.SourceDigestFromRoot(home, sourceDir)
 }
 
 func shortDisplay(value string) string {
@@ -103,19 +106,20 @@ func (e *Engine) stepSetup(ctx context.Context) (stepResult, error) {
 		return stepResult{}, failf(1, "%v", err)
 	}
 	e.repairIdentityOwnership(ctx)
-	e.copyProtoSnapshot()
+	if e.prebuilt && e.goos == platformDarwin {
+		e.copyProtoSnapshot()
+	}
 	if e.opts.SkipSetup {
 		return skip("--skip-setup (node cannot run jobs until setup is run later)"), nil
 	}
 
-	bootstrapState := filepath.Join(e.stateDir, ".bootstrap")
+	bootstrapState := e.bootstrapDir()
 	if err := os.MkdirAll(bootstrapState, 0o700); err != nil {
 		return stepResult{}, failf(1, "create bootstrap state directory: %v", err)
 	}
-	flags := e.setupFlags(ctx, e.goos == "darwin" && e.prebuilt)
+	flags := e.setupFlags(ctx, e.goos == platformDarwin && e.prebuilt)
 	identity, label := e.setupSourceIdentity()
 	e.setupIdentity = identity
-	e.setupLabel = label
 	// Setup policy belongs to one exact source revision and profile. Release
 	// installs use distinct digest source roots, working-tree ships use their
 	// content digest, and pinned clones use the resolved commit, so an upgrade
@@ -139,7 +143,7 @@ func (e *Engine) stepSetup(ctx context.Context) (stepResult, error) {
 		return stepResult{}, failf(1, "no Vrooli CLI is available for setup")
 	}
 	elevated := false
-	if e.goos != "darwin" && e.canSudo(ctx) {
+	if e.goos != platformDarwin && e.canSudo(ctx) {
 		elevated = true
 		if e.rt.Uid != 0 {
 			name = "sudo"
@@ -147,12 +151,18 @@ func (e *Engine) stepSetup(ctx context.Context) (stepResult, error) {
 		}
 	}
 	env := []string{"VROOLI_SOURCE_ROOT=" + e.opts.CheckoutDir}
-	result, err := e.runCombined(ctx, name, args, e.opts.CheckoutDir, env, nil)
+	// Stream setup diagnostics live to stderr while keeping stdout reserved for
+	// the VBOOTSTRAP marker stream. Fake executors may still return captured
+	// output, so write it when present.
+	result, err := e.run(ctx, ExecSpec{
+		Name: name, Args: args, Dir: e.opts.CheckoutDir, Env: env,
+		Stdout: e.logOut, Stderr: e.logOut,
+	})
 	e.writeLog(result)
+	setupResult, hasResult := readSetupResult(resultFile)
+	_ = os.Remove(resultFile)
 	if err != nil || result.ExitCode != 0 {
-		category := readSetupCategory(resultFile)
-		_ = os.Remove(resultFile)
-		if category == "unsupported_platform" {
+		if hasResult && setupResult.Category == projectsetup.SetupCategoryUnsupportedPlatform {
 			return stepResult{}, failf(ExitUnsupported, "vrooli setup reports this node's platform is unsupported. Use a supported host or update vrooli when support is available.")
 		}
 		code := result.ExitCode
@@ -161,8 +171,7 @@ func (e *Engine) stepSetup(ctx context.Context) (stepResult, error) {
 		}
 		return stepResult{}, failf(1, "vrooli setup failed (exit %d) — see output above", code)
 	}
-	_ = os.Remove(resultFile)
-	skipped := parseNeedsSudo(result.Stdout)
+	skipped := formatNeedsSudoRequirements(setupResult, hasResult)
 	if err := writeFile(e.setupSentinel, "", 0o600); err != nil {
 		return stepResult{}, failf(1, "record setup sentinel: %v", err)
 	}
@@ -177,63 +186,44 @@ func (e *Engine) stepSetup(ctx context.Context) (stepResult, error) {
 	return ok(detail), nil
 }
 
-func readSetupCategory(path string) string {
-	var result struct {
-		Category string `json:"category"`
+func readSetupResult(path string) (projectsetup.SetupResult, bool) {
+	data, err := os.ReadFile(path)
+	if err != nil || len(data) == 0 {
+		return projectsetup.SetupResult{}, false
 	}
-	if err := json.Unmarshal([]byte(readFileString(path)), &result); err != nil {
-		return ""
+	var result projectsetup.SetupResult
+	if err := json.Unmarshal(data, &result); err != nil || result.Version != projectsetup.SetupResultVersion {
+		return projectsetup.SetupResult{}, false
 	}
-	return strings.TrimSpace(result.Category)
+	return result, true
 }
 
-// parseNeedsSudo extracts the root-required item names from setup's grouped
-// "Needs sudo" report.
-func parseNeedsSudo(output string) string {
-	inSection := false
-	var names []string
-	for _, line := range strings.Split(output, "\n") {
-		if strings.HasPrefix(line, "Needs sudo") {
-			inSection = true
-			continue
-		}
-		if !inSection {
-			continue
-		}
-		if len(line) > 0 && line[0] != ' ' {
-			inSection = false
-			continue
-		}
-		if strings.HasPrefix(line, "  ") && len(line) > 2 && line[2] != ' ' {
-			fields := strings.Fields(line)
-			if len(fields) >= 2 {
-				names = append(names, strings.ReplaceAll(fields[1], `"`, ""))
-			}
-		}
-	}
-	if len(names) == 0 {
-		// Distinguish a header with no parseable items from a clean run.
-		if strings.Contains(output, "Needs sudo") {
-			return "ran unprivileged; root-required requirements were skipped (see setup output above)"
-		}
+func formatNeedsSudoRequirements(result projectsetup.SetupResult, hasResult bool) string {
+	if !hasResult || len(result.NeedsSudoRequirements) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%d root-required requirement(s) skipped for privilege: %s", len(names), strings.Join(names, ","))
+	return fmt.Sprintf("%d root-required requirement(s) skipped for privilege: %s", len(result.NeedsSudoRequirements), strings.Join(result.NeedsSudoRequirements, ","))
 }
 
 func (e *Engine) toolchainDirs() []string {
-	return []string{
-		filepath.Join(e.home, ".vrooli", "bin"),
-		filepath.Join(e.home, ".local", "bin"),
-		filepath.Join(e.home, "go", "bin"),
-		"/usr/local/go/bin",
-		"/opt/homebrew/bin",
-		"/usr/local/bin",
+	localAppData := ""
+	if e.goos == platformWindows {
+		localAppData = strings.TrimSpace(e.rt.getenv("LOCALAPPDATA"))
+		if localAppData == "" {
+			localAppData = filepath.Join(e.home, "AppData", "Local")
+		}
 	}
+	dirs := platformgo.DefaultPathEntries(e.goos, e.home, localAppData)
+	if e.goos == platformWindows {
+		if programFiles := strings.TrimSpace(e.rt.getenv("ProgramFiles")); programFiles != "" {
+			dirs = append([]string{filepath.Join(programFiles, "Go", "bin")}, dirs...)
+		}
+	}
+	return dirs
 }
 
 func (e *Engine) stepToolchain(ctx context.Context) (stepResult, error) {
-	if e.prebuilt && e.goos != "darwin" {
+	if e.prebuilt && e.goos != platformDarwin {
 		return skip("prebuilt binaries received; no node-side source build toolchain required"), nil
 	}
 	required := []string{"go"}
@@ -266,7 +256,7 @@ func (e *Engine) stepToolchain(ctx context.Context) (stepResult, error) {
 		if e.opts.SetupProfile == projectsetup.ProfileMinimal && !e.prebuilt {
 			return stepResult{}, failf(1, "build toolchain(s) missing after setup: %s — the low-resource setup profile does not install Go, and no complete prebuilt node bundle was transferred; use onboarding that ships prebuilt binaries (working-tree or signed release bundle) or select a development/production setup profile for a source build", strings.Join(absent, " "))
 		}
-		return stepResult{}, failf(1, "build toolchain(s) missing after setup: %s — the node's 'vrooli setup' toolchain requirements did not deliver them (checked PATH and known install dirs: $HOME/.vrooli/bin, $HOME/.local/bin, $HOME/go/bin, /usr/local/go/bin, /opt/homebrew/bin, /usr/local/bin). Run 'vrooli setup status' on this node to see why (e.g. a group skipped for privilege) then re-run; use --skip-setup only if you provision these another way.", strings.Join(absent, " "))
+		return stepResult{}, failf(1, "build toolchain(s) missing after setup: %s — the node's 'vrooli setup' toolchain requirements did not deliver them (checked PATH and known install dirs: %s). Run 'vrooli setup status' on this node to see why (e.g. a group skipped for privilege) then re-run; use --skip-setup only if you provision these another way.", strings.Join(absent, " "), strings.Join(e.toolchainDirs(), ", "))
 	}
 	if len(recovered) > 0 {
 		return ok("build toolchains resolve — recovered off-PATH and amended PATH: " + strings.Join(recovered, ", ")), nil
@@ -274,213 +264,10 @@ func (e *Engine) stepToolchain(ctx context.Context) (stepResult, error) {
 	return ok("build toolchains resolve on PATH"), nil
 }
 
-func (e *Engine) stepRefreshProto(ctx context.Context) (stepResult, error) {
-	if !e.prebuilt || e.goos != "darwin" {
-		return skip("proto refresh is only required before the Darwin native bootstrap build"), nil
-	}
-	protoDir := filepath.Join(e.opts.CheckoutDir, "packages", "proto")
-	result, err := e.runCombined(ctx, "buf", []string{"generate", "--template", "buf.gen.go.yaml"}, protoDir, nil, nil)
-	e.writeLog(result)
-	if err == nil && result.ExitCode == 0 {
-		return ok("selected protobuf Go view refreshed from " + e.opts.CheckoutDir), nil
-	}
-	snapshotDir := filepath.Join(e.stateDir, ".bootstrap", "source-proto-go")
-	if _, statErr := os.Stat(filepath.Join(snapshotDir, "cli", "v1", "runtime.pb.go")); statErr != nil {
-		return stepResult{}, failf(1, "protobuf refresh failed and the shipped Go contract snapshot is unavailable")
-	}
-	targetDir := filepath.Join(e.opts.CheckoutDir, "packages", "proto", "gen", "go")
-	if err := os.RemoveAll(targetDir); err != nil {
-		return stepResult{}, failf(1, "reset Go contract view: %v", err)
-	}
-	if err := copyDir(snapshotDir, targetDir); err != nil {
-		return stepResult{}, failf(1, "restore Go contract view: %v", err)
-	}
-	runtimeFile := filepath.Join(targetDir, "cli", "v1", "runtime.pb.go")
-	channelFile := filepath.Join(targetDir, "vrooli-bridge", "v1", "channel", "channel.pb.go")
-	if !strings.Contains(readFileString(runtimeFile), "DesktopSession") || !strings.Contains(readFileString(channelFile), "DeviceSyncUrl") {
-		return stepResult{}, failf(1, "shipped Go contract snapshot does not contain the required native CLI contracts")
-	}
-	snapshotHash := fileSHA256(filepath.Join(snapshotDir, "cli", "v1", "runtime.pb.go"))
-	targetHash := fileSHA256(runtimeFile)
-	return ok(fmt.Sprintf("restored checked-in Go contracts from the shipped tree; optional proto plugins unavailable (runtime.pb.go snapshot=%s target=%s)", snapshotHash[:16], targetHash[:16])), nil
-}
-
-func (e *Engine) stepBuildNativeVrooli(ctx context.Context) (stepResult, error) {
-	if !e.prebuilt || e.goos != "darwin" {
-		return skip("native Vrooli build is only required for Darwin bootstrap artifacts"), nil
-	}
-	installDir := filepath.Join(e.home, ".vrooli", "bin")
-	e.runtimeCLI = filepath.Join(installDir, "vrooli")
-	if err := os.MkdirAll(installDir, 0o755); err != nil {
-		return stepResult{}, failf(1, "create CLI install directory: %v", err)
-	}
-	goFlags := envValue(e.rt.Environ, "GOFLAGS")
-	if !strings.Contains(" "+goFlags+" ", " -p=") {
-		if goFlags != "" {
-			goFlags += " "
-		}
-		goFlags += "-p=1"
-	}
-	if !strings.Contains(" "+goFlags+" ", " -mod=") {
-		if goFlags != "" {
-			goFlags += " "
-		}
-		goFlags += "-mod=mod"
-	}
-	gmp := envValue(e.rt.Environ, "GOMAXPROCS")
-	if gmp == "" {
-		gmp = "1"
-	}
-	env := []string{"GOMAXPROCS=" + gmp, "GOFLAGS=" + goFlags, "CGO_ENABLED=1", "GOWORK=off"}
-	result, err := e.runCombined(ctx, "go", []string{"build", "-trimpath", "-o", e.runtimeCLI, "./cmd/vrooli"}, e.opts.CheckoutDir, env, nil)
-	e.writeLog(result)
-	if err != nil || result.ExitCode != 0 {
-		return stepResult{}, failf(1, "native macOS Vrooli build failed; the final CLI must link the Keychain backend")
-	}
-	if !isExecutable(e.runtimeCLI, e.goos) {
-		return stepResult{}, failf(1, "native macOS Vrooli build produced no executable at %s", e.runtimeCLI)
-	}
-	sourceKey := e.setupIdentity
-	if sourceKey == "" {
-		sourceKey = e.opts.SourceDigest
-	}
-	if sourceKey == "" {
-		sourceKey = e.revisionSHA
-	}
-	if err := writeFile(e.runtimeCLI+".fp", sourceKey+"\n", 0o600); err != nil {
-		return stepResult{}, failf(1, "record native CLI freshness: %v", err)
-	}
-	if err := e.installPrebuiltSupportBinaries(installDir); err != nil {
-		return stepResult{}, failf(1, "%v", err)
-	}
-	return ok("native CGO-enabled Vrooli CLI installed at " + e.runtimeCLI), nil
-}
-
-func (e *Engine) stepBuildNativeCompanion(ctx context.Context) (stepResult, error) {
-	if e.goos != "darwin" {
-		return skip("native companion build is only required on Darwin"), nil
-	}
-	companionDir := filepath.Join(e.opts.CheckoutDir, "scenarios", "device-control", "api")
-	installDir := filepath.Join(e.home, ".vrooli", "bin")
-	destination := filepath.Join(installDir, "device-control-companion")
-	if err := os.MkdirAll(installDir, 0o755); err != nil {
-		return stepResult{}, failf(1, "create companion install directory: %v", err)
-	}
-	tempFile, err := os.CreateTemp(installDir, ".device-control-companion-*")
-	if err != nil {
-		return stepResult{}, failf(1, "could not create a temporary native companion path")
-	}
-	tempPath := tempFile.Name()
-	_ = tempFile.Close()
-	gmp := envValue(e.rt.Environ, "GOMAXPROCS")
-	if gmp == "" {
-		gmp = "1"
-	}
-	env := []string{"GOMAXPROCS=" + gmp, "GOFLAGS=" + envValue(e.rt.Environ, "GOFLAGS"), "CGO_ENABLED=1", "GOWORK=off"}
-	result, buildErr := e.runCombined(ctx, "go", []string{"build", "-trimpath", "-ldflags", "-s -w -X main.companionVersion=0.1.0", "-o", tempPath, "./cmd/desktop-companion"}, companionDir, env, nil)
-	e.writeLog(result)
-	if buildErr != nil || result.ExitCode != 0 || !isExecutable(tempPath, e.goos) {
-		_ = os.Remove(tempPath)
-		return stepResult{}, failf(1, "native macOS Device Control companion build failed; the final companion must link ScreenCaptureKit/CoreGraphics")
-	}
-	fileInfo, fileErr := e.runCapture(ctx, "file", []string{tempPath})
-	if fileErr != nil || fileInfo.ExitCode != 0 || !strings.Contains(fileInfo.Stdout, "Mach-O") {
-		_ = os.Remove(tempPath)
-		return stepResult{}, failf(1, "native macOS Device Control companion is not a Mach-O executable")
-	}
-	linkage, otoolErr := e.runCapture(ctx, "otool", []string{"-L", tempPath})
-	if otoolErr != nil || linkage.ExitCode != 0 || !strings.Contains(linkage.Stdout, "ScreenCaptureKit") {
-		_ = os.Remove(tempPath)
-		return stepResult{}, failf(1, "native companion is missing the ScreenCaptureKit framework linkage")
-	}
-	if !strings.Contains(linkage.Stdout, "CoreGraphics") {
-		_ = os.Remove(tempPath)
-		return stepResult{}, failf(1, "native companion is missing the CoreGraphics framework linkage")
-	}
-	if err := os.Chmod(tempPath, 0o700); err != nil {
-		_ = os.Remove(tempPath)
-		return stepResult{}, failf(1, "set companion permissions: %v", err)
-	}
-	if err := os.Rename(tempPath, destination); err != nil {
-		_ = os.Remove(tempPath)
-		return stepResult{}, failf(1, "install companion: %v", err)
-	}
-	e.companionBin = destination
-	return ok(fmt.Sprintf("native CGO-enabled Device Control companion installed at %s (Mach-O; ScreenCaptureKit/CoreGraphics linked)", destination)), nil
-}
-
-func (e *Engine) stepFinalizeSetup(ctx context.Context) (stepResult, error) {
-	if e.opts.SkipSetup {
-		return skip("--skip-setup (native setup deferred)"), nil
-	}
-	if !e.prebuilt || e.goos != "darwin" {
-		return skip("setup completed with the received Vrooli CLI"), nil
-	}
-	bootstrapState := filepath.Join(e.stateDir, ".bootstrap")
-	if err := os.MkdirAll(bootstrapState, 0o700); err != nil {
-		return stepResult{}, failf(1, "create bootstrap state directory: %v", err)
-	}
-	resultFile := filepath.Join(bootstrapState, "setup-final-result.json")
-	_ = os.Remove(resultFile)
-	args := []string{"setup"}
-	if e.opts.SetupProfile != "" {
-		args = append(args, "--profile", e.opts.SetupProfile)
-	}
-	if e.opts.SetupEnvironment != "" {
-		args = append(args, "--environment", e.opts.SetupEnvironment)
-	}
-	if e.opts.SetupResources != "" {
-		args = append(args, "--resources", e.opts.SetupResources)
-	} else {
-		args = append(args, "--resources", "none")
-	}
-	if e.opts.SetupScenarios != "" {
-		args = append(args, "--scenarios", e.opts.SetupScenarios)
-	} else {
-		args = append(args, "--scenarios", "none")
-	}
-	if e.opts.IncludeOptional {
-		args = append(args, "--include-optional")
-	}
-	if e.canSudo(ctx) {
-		args = append(args, "--sudo-mode", "ask")
-	}
-	if e.opts.CredentialPassphraseStdin {
-		args = append(args, "--credential-passphrase-stdin")
-	}
-	args = append(args, "--result-file", resultFile, "--onboarding", "none")
-	budgetSeconds := 1800
-	if raw := strings.TrimSpace(e.rt.getenv("BRIDGE_SETUP_FINALIZE_TIMEOUT")); raw != "" {
-		if parsed, err := strconv.Atoi(raw); err == nil {
-			budgetSeconds = parsed
-		}
-	}
-	heartbeatSeconds := 60
-	if raw := strings.TrimSpace(e.rt.getenv("BRIDGE_SETUP_HEARTBEAT_SECONDS")); raw != "" {
-		if parsed, err := strconv.Atoi(raw); err == nil {
-			heartbeatSeconds = parsed
-		}
-	}
-	env := []string{"VROOLI_SOURCE_ROOT=" + e.opts.CheckoutDir}
-	rc, output, err := e.runBoundedSetup(ctx, e.runtimeCLI, args, e.opts.CheckoutDir, env, e.opts.CredentialPassphraseStdin, budgetSeconds, heartbeatSeconds)
-	e.logf("%s", strings.TrimRight(output, "\n"))
-	_ = os.Remove(resultFile)
-	if err != nil || rc == 124 {
-		if rc == 124 {
-			last := lastOutputLine(output)
-			return stepResult{}, failf(1, "native macOS vrooli setup did not finish within %ds (last output: %s); a package compiled from source (for example a Homebrew formula without a bottle) or a macOS permission dialog on this Mac's screen is the usual cause — let the build finish or approve the dialog, then re-run onboarding", budgetSeconds, last)
-		}
-		return stepResult{}, failf(1, "native macOS vrooli setup failed (exit %d) — see output above", rc)
-	}
-	if e.setupSentinel != "" {
-		if err := writeFile(e.setupSentinel, "", 0o600); err != nil {
-			return stepResult{}, failf(1, "record setup sentinel: %v", err)
-		}
-	}
-	return ok("complete setup applied with the native Keychain-enabled CLI"), nil
-}
-
 func (e *Engine) runBoundedSetup(ctx context.Context, name string, args []string, dir string, env []string, pipeStdin bool, budgetSeconds, heartbeatSeconds int) (int, string, error) {
+	if budgetSeconds <= 0 {
+		budgetSeconds = 1800
+	}
 	if heartbeatSeconds <= 0 {
 		heartbeatSeconds = 60
 	}

@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/vrooli/vrooli/internal/hostreqkit"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	valuespkg "github.com/vrooli/vrooli/internal/values"
 )
 
@@ -36,7 +35,7 @@ const (
 	renderModeVerbose
 )
 
-func renderSetupRequirementResult(w io.Writer, opts Options, report vrooliruntime.Report) {
+func renderSetupRequirementResult(w io.Writer, opts Options, report hostreqkit.Report) {
 	if w == nil {
 		return
 	}
@@ -55,7 +54,7 @@ func renderSetupRequirementResult(w io.Writer, opts Options, report vrooliruntim
 		w,
 		"[INFO]    Selection: resources=%s scenarios=%s\n",
 		displaySelection(opts.Resources, "enabled"),
-		displaySelection(opts.Scenarios, "none"),
+		displaySelection(opts.Scenarios, setupNone),
 	)
 	mode := renderModeGrouped
 	if opts.Verbose {
@@ -64,7 +63,7 @@ func renderSetupRequirementResult(w io.Writer, opts Options, report vrooliruntim
 	renderSetupRequirementOverview(w, report, true, mode)
 }
 
-func renderSetupRequirementOverview(w io.Writer, report vrooliruntime.Report, executed bool, mode renderMode) {
+func renderSetupRequirementOverview(w io.Writer, report hostreqkit.Report, executed bool, mode renderMode) {
 	items := appendRequirementItems(nil, report.Tools)
 	items = appendRequirementItems(items, report.Safeguards)
 	if len(items) == 0 {
@@ -92,7 +91,7 @@ func renderSetupRequirementOverview(w io.Writer, report vrooliruntime.Report, ex
 //
 // Render order: action block → Failed → NeedsSudo → NeedsOperatorInput →
 // Optional → Applied → AlreadyPresent → NotApplicable → Unsupported → Δ.
-func renderGrouped(w io.Writer, report vrooliruntime.Report) {
+func renderGrouped(w io.Writer, report hostreqkit.Report) {
 	items := appendRequirementItems(nil, report.Tools)
 	items = appendRequirementItems(items, report.Safeguards)
 	groups := groupItemsByOutcome(items)
@@ -195,7 +194,7 @@ func renderActionBlock(w io.Writer, groups outcomeGroups, cmd string) {
 	_, _ = fmt.Fprintln(w)
 }
 
-func renderGroupedItem(w io.Writer, marker string, item vrooliruntime.ItemStatus, attachDetail bool) {
+func renderGroupedItem(w io.Writer, marker string, item hostreqkit.ItemStatus, attachDetail bool) {
 	headline := primaryNote(item)
 	if headline == "" {
 		headline = operatorChoiceNote(item)
@@ -237,17 +236,17 @@ func renderGroupedItem(w io.Writer, marker string, item vrooliruntime.ItemStatus
 // reboot). Each carries a different action-block command in
 // renderActionBlock.
 type outcomeGroups struct {
-	Failed             []vrooliruntime.ItemStatus
-	NeedsSudo          []vrooliruntime.ItemStatus
-	NeedsOperatorInput []vrooliruntime.ItemStatus
-	Optional           []vrooliruntime.ItemStatus
-	Applied            []vrooliruntime.ItemStatus
-	AlreadyPresent     []vrooliruntime.ItemStatus
-	NotApplicable      []vrooliruntime.ItemStatus
-	Unsupported        []vrooliruntime.ItemStatus
+	Failed             []hostreqkit.ItemStatus
+	NeedsSudo          []hostreqkit.ItemStatus
+	NeedsOperatorInput []hostreqkit.ItemStatus
+	Optional           []hostreqkit.ItemStatus
+	Applied            []hostreqkit.ItemStatus
+	AlreadyPresent     []hostreqkit.ItemStatus
+	NotApplicable      []hostreqkit.ItemStatus
+	Unsupported        []hostreqkit.ItemStatus
 }
 
-func groupItemsByOutcome(items []vrooliruntime.ItemStatus) outcomeGroups {
+func groupItemsByOutcome(items []hostreqkit.ItemStatus) outcomeGroups {
 	var groups outcomeGroups
 	for _, item := range items {
 		// BlockingReason takes precedence over ExecutionState for routing —
@@ -271,22 +270,22 @@ func groupItemsByOutcome(items []vrooliruntime.ItemStatus) outcomeGroups {
 		}
 
 		switch item.ExecutionState {
-		case vrooliruntime.ExecutionFailed:
+		case hostreqkit.ExecutionFailed:
 			groups.Failed = append(groups.Failed, item)
-		case vrooliruntime.ExecutionRebootRequired,
-			vrooliruntime.ExecutionManualActionRequired:
+		case hostreqkit.ExecutionRebootRequired,
+			hostreqkit.ExecutionManualActionRequired:
 			groups.NeedsOperatorInput = append(groups.NeedsOperatorInput, item)
-		case vrooliruntime.ExecutionPending,
-			vrooliruntime.ExecutionWouldInstall,
-			vrooliruntime.ExecutionWouldApply:
+		case hostreqkit.ExecutionPending,
+			hostreqkit.ExecutionWouldInstall,
+			hostreqkit.ExecutionWouldApply:
 			groups.NeedsOperatorInput = append(groups.NeedsOperatorInput, item)
-		case vrooliruntime.ExecutionInstalled, vrooliruntime.ExecutionApplied:
+		case hostreqkit.ExecutionInstalled, hostreqkit.ExecutionApplied:
 			groups.Applied = append(groups.Applied, item)
-		case vrooliruntime.ExecutionAlreadyPresent:
+		case hostreqkit.ExecutionAlreadyPresent:
 			groups.AlreadyPresent = append(groups.AlreadyPresent, item)
-		case vrooliruntime.ExecutionNotApplicable:
+		case hostreqkit.ExecutionNotApplicable:
 			groups.NotApplicable = append(groups.NotApplicable, item)
-		case vrooliruntime.ExecutionUnsupported:
+		case hostreqkit.ExecutionUnsupported:
 			groups.Unsupported = append(groups.Unsupported, item)
 		default:
 			groups.NeedsOperatorInput = append(groups.NeedsOperatorInput, item)
@@ -303,11 +302,11 @@ func groupItemsByOutcome(items []vrooliruntime.ItemStatus) outcomeGroups {
 	return groups
 }
 
-func sortByName(items []vrooliruntime.ItemStatus) {
+func sortByName(items []hostreqkit.ItemStatus) {
 	sort.SliceStable(items, func(i, j int) bool { return items[i].Name < items[j].Name })
 }
 
-func itemNames(items []vrooliruntime.ItemStatus) string {
+func itemNames(items []hostreqkit.ItemStatus) string {
 	names := make([]string, 0, len(items))
 	for _, item := range items {
 		names = append(names, item.Name)
@@ -320,9 +319,9 @@ func deltaSummary(groups outcomeGroups) string {
 	applied := 0
 	for _, item := range groups.Applied {
 		switch item.ExecutionState {
-		case vrooliruntime.ExecutionInstalled:
+		case hostreqkit.ExecutionInstalled:
 			installed++
-		case vrooliruntime.ExecutionApplied:
+		case hostreqkit.ExecutionApplied:
 			applied++
 		default:
 			// would_install / would_apply / pending counted as planned.
@@ -342,7 +341,7 @@ func deltaSummary(groups outcomeGroups) string {
 // primaryNote picks the most operator-relevant single line from item.Notes.
 // Notes are accumulated across Inspect/Apply, so the last entry is usually
 // the most recent and most actionable.
-func primaryNote(item vrooliruntime.ItemStatus) string {
+func primaryNote(item hostreqkit.ItemStatus) string {
 	notes := valuespkg.UniqueStringsOrdered(item.Notes)
 	if len(notes) == 0 {
 		return ""
@@ -353,7 +352,7 @@ func primaryNote(item vrooliruntime.ItemStatus) string {
 // failureDetail returns multi-line failure context for the indented detail
 // block under a Failed item. It surfaces all distinct notes since they often
 // include the captured stderr tail and the install-command resolution error.
-func failureDetail(item vrooliruntime.ItemStatus) string {
+func failureDetail(item hostreqkit.ItemStatus) string {
 	notes := valuespkg.UniqueStringsOrdered(item.Notes)
 	if len(notes) <= 1 {
 		return ""

@@ -365,10 +365,62 @@ class ApplyMachinePolicyResponse(_message.Message):
     def __init__(self, machine: _Optional[_Union[Machine, _Mapping]] = ..., policy: _Optional[_Union[EffectivePolicy, _Mapping]] = ...) -> None: ...
 
 class RevokeMachineNodeRequest(_message.Message):
-    __slots__ = ("machine_id",)
+    __slots__ = ("machine_id", "expected_enrollment")
     MACHINE_ID_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_ENROLLMENT_FIELD_NUMBER: _ClassVar[int]
     machine_id: str
-    def __init__(self, machine_id: _Optional[str] = ...) -> None: ...
+    expected_enrollment: ReviewedEnrollment
+    def __init__(self, machine_id: _Optional[str] = ..., expected_enrollment: _Optional[_Union[ReviewedEnrollment, _Mapping]] = ...) -> None: ...
+
+class ReviewedEnrollment(_message.Message):
+    __slots__ = ("machine_id", "node_id", "enrollment_generation")
+    MACHINE_ID_FIELD_NUMBER: _ClassVar[int]
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    ENROLLMENT_GENERATION_FIELD_NUMBER: _ClassVar[int]
+    machine_id: str
+    node_id: str
+    enrollment_generation: int
+    def __init__(self, machine_id: _Optional[str] = ..., node_id: _Optional[str] = ..., enrollment_generation: _Optional[int] = ...) -> None: ...
+
+class SetDesktopLinkRequest(_message.Message):
+    __slots__ = ("enrollment", "enabled")
+    ENROLLMENT_FIELD_NUMBER: _ClassVar[int]
+    ENABLED_FIELD_NUMBER: _ClassVar[int]
+    enrollment: ReviewedEnrollment
+    enabled: bool
+    def __init__(self, enrollment: _Optional[_Union[ReviewedEnrollment, _Mapping]] = ..., enabled: _Optional[bool] = ...) -> None: ...
+
+class DesktopLink(_message.Message):
+    __slots__ = ("enrollment", "enabled", "connected")
+    ENROLLMENT_FIELD_NUMBER: _ClassVar[int]
+    ENABLED_FIELD_NUMBER: _ClassVar[int]
+    CONNECTED_FIELD_NUMBER: _ClassVar[int]
+    enrollment: ReviewedEnrollment
+    enabled: bool
+    connected: bool
+    def __init__(self, enrollment: _Optional[_Union[ReviewedEnrollment, _Mapping]] = ..., enabled: _Optional[bool] = ..., connected: _Optional[bool] = ...) -> None: ...
+
+class UpdatePairedAgentRequest(_message.Message):
+    __slots__ = ("enrollment",)
+    ENROLLMENT_FIELD_NUMBER: _ClassVar[int]
+    enrollment: ReviewedEnrollment
+    def __init__(self, enrollment: _Optional[_Union[ReviewedEnrollment, _Mapping]] = ...) -> None: ...
+
+class UpdatePairedAgentResponse(_message.Message):
+    __slots__ = ("enrollment", "build_sha256", "installed_sha256", "changed", "connected", "dry_run")
+    ENROLLMENT_FIELD_NUMBER: _ClassVar[int]
+    BUILD_SHA256_FIELD_NUMBER: _ClassVar[int]
+    INSTALLED_SHA256_FIELD_NUMBER: _ClassVar[int]
+    CHANGED_FIELD_NUMBER: _ClassVar[int]
+    CONNECTED_FIELD_NUMBER: _ClassVar[int]
+    DRY_RUN_FIELD_NUMBER: _ClassVar[int]
+    enrollment: ReviewedEnrollment
+    build_sha256: str
+    installed_sha256: str
+    changed: bool
+    connected: bool
+    dry_run: bool
+    def __init__(self, enrollment: _Optional[_Union[ReviewedEnrollment, _Mapping]] = ..., build_sha256: _Optional[str] = ..., installed_sha256: _Optional[str] = ..., changed: _Optional[bool] = ..., connected: _Optional[bool] = ..., dry_run: _Optional[bool] = ...) -> None: ...
 
 class RevokeMachineNodeResponse(_message.Message):
     __slots__ = ("machine", "revoked_node_id")

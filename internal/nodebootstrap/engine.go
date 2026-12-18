@@ -7,7 +7,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+
+	nodestate "github.com/vrooli/platform-go/nodestate"
+	repocontract "github.com/vrooli/repo-contract-go"
+	projectsetup "github.com/vrooli/vrooli/internal/setup"
+	publicbundle "github.com/vrooli/vrooli/packages/node-bundle"
 )
 
 // ExitError carries the bootstrap contract exit code after markers and the
@@ -42,6 +48,150 @@ type stepResult struct {
 func ok(detail string) stepResult   { return stepResult{detail: detail} }
 func skip(detail string) stepResult { return stepResult{skipped: true, detail: detail} }
 
+// bootstrapStep is the single ordered description of one node-join step.
+// Execution (Run) and the read-only plan query both consume this list, so a
+// new step cannot be executed without also appearing in `vrooli node plan`.
+// Skip is an optional static prediction of a step that configuration or
+// platform makes inapplicable before any runtime discovery.
+type bootstrapStep struct {
+	ID     string
+	Phase  string
+	Detail string
+	Skip   func(*Engine) string
+	Run    func(context.Context) (stepResult, error)
+}
+
+func (e *Engine) bootstrapSteps() []bootstrapStep {
+	isWindows := func(e *Engine) bool { return e.goos == platformWindows }
+	notDarwinPrebuilt := func(e *Engine) bool { return !e.prebuilt || e.goos != platformDarwin }
+	return []bootstrapStep{
+		{ID: "detect-os", Phase: "preflight", Detail: "identify platform", Run: e.stepDetectOS},
+		{ID: "control-plane", Phase: "preflight", Detail: "verify control-plane reachability", Run: e.stepControlPlane},
+		{ID: "prebuilt-artifacts", Phase: "acquire", Detail: "verify transferred prebuilt binaries", Skip: func(e *Engine) string {
+			if !e.prebuilt {
+				return "no complete prebuilt bundle supplied; source-build path remains available"
+			}
+			return ""
+		}, Run: e.stepPrebuiltArtifacts},
+		{ID: "prereqs", Phase: "acquire", Detail: "ensure clone prerequisites", Skip: func(e *Engine) string {
+			if e.prebuilt && e.opts.SourceDir != "" {
+				return "pre-synced tree and prebuilt binaries need no clone prerequisites"
+			}
+			if e.opts.SkipPrereqs {
+				return "--skip-prereqs"
+			}
+			return ""
+		}, Run: e.stepPrereqs},
+		{ID: "clone", Phase: "acquire", Detail: "clone/converge " + e.opts.RepoURL, Run: e.stepClone},
+		{ID: "setup", Phase: "setup", Detail: "vrooli setup", Skip: func(e *Engine) string {
+			if e.opts.SkipSetup {
+				return "--skip-setup (node cannot run jobs until setup is run later)"
+			}
+			return ""
+		}, Run: e.stepSetup},
+		{ID: "toolchain", Phase: "build", Detail: "verify build toolchains resolve", Skip: func(e *Engine) string {
+			if e.prebuilt && e.goos != platformDarwin {
+				return "prebuilt binaries received; no node-side source build toolchain required"
+			}
+			return ""
+		}, Run: e.stepToolchain},
+		{ID: "proto-refresh", Phase: "build", Detail: "refresh the selected protobuf artifact from the shipped tree", Skip: func(e *Engine) string {
+			if notDarwinPrebuilt(e) {
+				return "proto refresh is only required before the Darwin native bootstrap build"
+			}
+			return ""
+		}, Run: e.stepRefreshProto},
+		{ID: "native-vrooli", Phase: "build", Detail: "build the host-native Vrooli CLI", Skip: func(e *Engine) string {
+			if notDarwinPrebuilt(e) {
+				return "native Vrooli build is only required for Darwin bootstrap artifacts"
+			}
+			return ""
+		}, Run: e.stepBuildNativeVrooli},
+		{ID: "native-companion", Phase: "build", Detail: "build the host-native Device Control companion", Skip: func(e *Engine) string {
+			if e.goos != platformDarwin && e.goos != platformWindows {
+				return "desktop companion is installed by the Linux login"
+			}
+			if e.opts.SetupProfile == projectsetup.ProfileMinimal && !e.desktopEnabled() {
+				return "low-resource setup profile does not build the native desktop companion"
+			}
+			return ""
+		}, Run: e.stepBuildNativeCompanion},
+		{ID: "setup-finalize", Phase: "build", Detail: "complete setup with the host-native CLI", Skip: func(e *Engine) string {
+			if e.opts.SkipSetup {
+				return "--skip-setup (native setup deferred)"
+			}
+			if notDarwinPrebuilt(e) {
+				return "setup completed with the received Vrooli CLI"
+			}
+			return ""
+		}, Run: e.stepFinalizeSetup},
+		{ID: "build-agent", Phase: "build", Detail: "prepare node-agent", Skip: func(e *Engine) string {
+			if e.prebuilt {
+				return "received prebuilt node agent; no node-side build"
+			}
+			return ""
+		}, Run: e.stepBuildAgent},
+		{ID: "stable-agent", Phase: "build", Detail: "install stable typed-helper launcher", Skip: func(e *Engine) string {
+			if isWindows(e) {
+				return "Windows uses the installed agent path directly"
+			}
+			return ""
+		}, Run: e.stepInstallStableAgent},
+		{ID: "build-cli", Phase: "build", Detail: "prepare vrooli-bridge CLI", Skip: func(e *Engine) string {
+			if e.prebuilt {
+				return "received prebuilt Bridge CLI; no node-side build"
+			}
+			return ""
+		}, Run: e.stepBuildCLI},
+		{ID: "node-key", Phase: "pairing", Detail: "generate/load node keypair", Run: e.stepNodeKey},
+		{ID: "pair-redeem", Phase: "pairing", Detail: "pair with the control plane + pin its key", Skip: func(e *Engine) string {
+			if e.pairingMode() == pairingModeAlreadyPaired {
+				return "already paired as " + readTrim(nodestate.NodeIDPath(e.stateDir))
+			}
+			return ""
+		}, Run: e.stepPairRedeem},
+		{ID: "pin-verify", Phase: "pairing", Detail: "verify pinned control-plane key", Run: e.stepPinVerify},
+		{ID: "provisioner-install", Phase: "service", Detail: "install privileged provisioning helper", Skip: func(e *Engine) string {
+			if isWindows(e) && e.opts.ProvisionServiceUser == "" {
+				return "BRIDGE_PROVISION_SERVICE_USER is unset"
+			}
+			if !isWindows(e) && e.opts.ProvisionHelper == provisionHelperOff {
+				return "disabled with --no-provision-helper; Bridge cannot update this node to a pushed revision"
+			}
+			return ""
+		}, Run: e.stepProvisionerInstall},
+		{ID: "service-install", Phase: "service", Detail: "install + start node-agent service", Run: e.stepServiceInstall},
+		{ID: "autostart", Phase: "service", Detail: "enable native auto-start", Run: e.stepAutostart},
+		{ID: "install-record", Phase: "service", Detail: "record bootstrap-owned artifacts", Run: e.stepRecordInstall},
+		{ID: "verify-online", Phase: "verify", Detail: "confirm dial-out channel is live", Run: e.stepVerifyOnline},
+		{ID: "project-binaries", Phase: "finish", Detail: "build the project-level Vrooli binaries", Skip: func(e *Engine) string {
+			if e.opts.SetupProfile == projectsetup.ProfileMinimal {
+				return "low-resource setup profile does not build control-plane binaries"
+			}
+			return ""
+		}, Run: e.stepBuildProjectBinaries},
+		{ID: "restart-stale", Phase: "finish", Detail: "restart running scenarios left on older code", Skip: func(e *Engine) string {
+			if restartBudget(e) <= 0 {
+				return "deferred; set BRIDGE_RESTART_STALE_BUDGET to a positive bounded budget for an explicit maintenance window"
+			}
+			return ""
+		}, Run: e.stepRestartStale},
+		{ID: "prune-artifacts", Phase: "finish", Detail: "remove earlier onboarding artifacts", Run: e.stepPruneArtifacts},
+	}
+}
+
+func restartBudget(e *Engine) int {
+	raw := strings.TrimSpace(e.rt.getenv("BRIDGE_RESTART_STALE_BUDGET"))
+	if raw == "" {
+		return 0
+	}
+	parsed, err := strconv.Atoi(raw)
+	if err != nil {
+		return 0
+	}
+	return parsed
+}
+
 // Engine executes one node bootstrap. It is single-use: construct it, call Run.
 type Engine struct {
 	rt   Runtime
@@ -59,7 +209,6 @@ type Engine struct {
 	revisionSHA          string
 	setupDigest          string
 	setupIdentity        string
-	setupLabel           string
 	setupSentinel        string
 	gitBaseNote          string
 	prebuilt             bool
@@ -78,6 +227,9 @@ type Engine struct {
 	stateDir      string
 
 	extraPathDirs []string
+
+	report       BootstrapReport
+	reportActive bool
 }
 
 // New constructs an Engine over resolved options and process seams.
@@ -110,12 +262,10 @@ func RunOptions(ctx context.Context, args []string, rt Runtime) error {
 
 func (e *Engine) prepare() {
 	opts := &e.opts
-	vrooliExt := executableName("vrooli", e.goos)
-	agentExt := executableName("vrooli-bridge-agent", e.goos)
-	bridgeExt := executableName("vrooli-bridge", e.goos)
+	vrooliName, bridgeName, agentName := e.bundlePaths()
 	// Prefer the canonical release bin directory, then the directory the running
 	// CLI came from so a custom VROOLI_INSTALL_DIR bundle is still recognized.
-	candidateDirs := []string{filepath.Join(e.home, ".vrooli", "bin")}
+	candidateDirs := []string{publicbundle.RuntimeBinDir(e.home)}
 	if exeDir := filepath.Dir(e.rt.ExePath); exeDir != "" && exeDir != "." && exeDir != candidateDirs[0] {
 		candidateDirs = append(candidateDirs, exeDir)
 	}
@@ -129,7 +279,7 @@ func (e *Engine) prepare() {
 		return ""
 	}
 	if opts.VrooliBin == "" {
-		opts.VrooliBin = findExecutable(vrooliExt)
+		opts.VrooliBin = findExecutable(vrooliName)
 	}
 	// A release-installed node bundle belongs to the exact release source tree
 	// installed with it. Use the bundle (and source-root) only when no explicit
@@ -139,13 +289,13 @@ func (e *Engine) prepare() {
 	useReleaseBundle := opts.SourceDir == "" && !opts.CheckoutExplicit && strings.TrimSpace(opts.Revision) == ""
 	if useReleaseBundle {
 		if opts.AgentBin == "" {
-			opts.AgentBin = findExecutable(agentExt)
+			opts.AgentBin = findExecutable(agentName)
 		}
 		if opts.BridgeCLI == "" {
-			opts.BridgeCLI = findExecutable(bridgeExt)
+			opts.BridgeCLI = findExecutable(bridgeName)
 		}
 		if root := readSourceRoot(e.home); root != "" {
-			if info, err := os.Stat(filepath.Join(root, ".vrooli", "repo-contract.json")); err == nil && !info.IsDir() {
+			if info, err := os.Stat(repocontract.ContractPath(root)); err == nil && !info.IsDir() {
 				opts.SourceDir = root
 				opts.CheckoutDir = root
 			}
@@ -159,12 +309,12 @@ func (e *Engine) prepare() {
 	e.agentBin = opts.AgentBin
 	e.bridgeCLI = opts.BridgeCLI
 	if opts.ProvisionHelper == "" {
-		opts.ProvisionHelper = "auto"
+		opts.ProvisionHelper = provisionHelperAuto
 	}
 }
 
 func readSourceRoot(home string) string {
-	data, err := os.ReadFile(filepath.Join(home, ".vrooli", "source-root"))
+	data, err := os.ReadFile(repocontract.SourceRootPointerPath(home))
 	if err != nil {
 		return ""
 	}
@@ -198,7 +348,9 @@ func (e *Engine) logf(format string, args ...any) {
 
 func (e *Engine) step(ctx context.Context, id, detail string, fn func(context.Context) (stepResult, error)) error {
 	e.startStep(id, detail)
+	started := e.rt.Now()
 	result, err := fn(ctx)
+	elapsed := e.rt.Now().Sub(started).Milliseconds()
 	if err != nil {
 		code := 1
 		failureDetail := err.Error()
@@ -207,6 +359,8 @@ func (e *Engine) step(ctx context.Context, id, detail string, fn func(context.Co
 			code = sf.code
 			failureDetail = sf.detail
 		}
+		e.recordStepReport(id, BootstrapStepFail, failureDetail, elapsed)
+		e.markReportFailed(code, id, failureDetail)
 		if e.currentStep != "" {
 			e.marker("step-fail", e.currentStep, failureDetail)
 			e.logf("    FAIL: %s: %s", e.currentStep, failureDetail)
@@ -216,9 +370,11 @@ func (e *Engine) step(ctx context.Context, id, detail string, fn func(context.Co
 		return &ExitError{Code: code}
 	}
 	if result.skipped {
+		e.recordStepReport(id, BootstrapStepSkip, result.detail, elapsed)
 		e.marker("step-skip", e.currentStep, result.detail)
 		e.logf("    skip: %s %s", e.currentStep, result.detail)
 	} else {
+		e.recordStepReport(id, BootstrapStepOK, result.detail, elapsed)
 		e.marker("step-ok", e.currentStep, result.detail)
 		e.logf("    ok: %s %s", e.currentStep, result.detail)
 	}
@@ -236,54 +392,54 @@ func (e *Engine) startStep(id, detail string) {
 // subprocesses; the caller receives an ExitError after run-fail is emitted.
 func (e *Engine) Run(ctx context.Context) error {
 	e.prepare()
+	e.beginReport()
 	e.marker("run-start", "", "vrooli-bridge node bootstrap")
 	e.logf("vrooli-bridge bootstrap: node=%s cp=%s checkout=%s state=%s",
 		e.opts.NodeName, e.opts.ControlPlaneURL, e.opts.CheckoutDir, e.stateDir)
 
-	steps := []struct {
-		id     string
-		detail string
-		fn     func(context.Context) (stepResult, error)
-	}{
-		{"detect-os", "identify platform", e.stepDetectOS},
-		{"prebuilt-artifacts", "verify transferred prebuilt binaries", e.stepPrebuiltArtifacts},
-		{"prereqs", "ensure clone prerequisites", e.stepPrereqs},
-		{"clone", "clone/converge " + e.opts.RepoURL, e.stepClone},
-		{"setup", "vrooli setup", e.stepSetup},
-		{"toolchain", "verify build toolchains resolve", e.stepToolchain},
-		{"proto-refresh", "refresh the selected protobuf artifact from the shipped tree", e.stepRefreshProto},
-		{"native-vrooli", "build the host-native Vrooli CLI", e.stepBuildNativeVrooli},
-		{"native-companion", "build the host-native Device Control companion", e.stepBuildNativeCompanion},
-		{"setup-finalize", "complete setup with the host-native CLI", e.stepFinalizeSetup},
-		{"build-agent", "prepare node-agent", e.stepBuildAgent},
-		{"stable-agent", "install stable typed-helper launcher", e.stepInstallStableAgent},
-		{"build-cli", "prepare vrooli-bridge CLI", e.stepBuildCLI},
-		{"node-key", "generate/load node keypair", e.stepNodeKey},
-		{"pair-redeem", "pair with the control plane + pin its key", e.stepPairRedeem},
-		{"pin-verify", "verify pinned control-plane key", e.stepPinVerify},
-		{"provisioner-install", "install privileged provisioning helper", e.stepProvisionerInstall},
-		{"service-install", "install + start node-agent service", e.stepServiceInstall},
-		{"autostart", "enable native auto-start", e.stepAutostart},
-		{"install-record", "record bootstrap-owned artifacts", e.stepRecordInstall},
-		{"verify-online", "confirm dial-out channel is live", e.stepVerifyOnline},
-		{"project-binaries", "build the project-level Vrooli binaries", e.stepBuildProjectBinaries},
-		{"restart-stale", "restart running scenarios left on older code", e.stepRestartStale},
-		{"prune-artifacts", "remove earlier onboarding artifacts", e.stepPruneArtifacts},
-	}
-	for _, item := range steps {
+	for _, item := range e.bootstrapSteps() {
 		if err := ctx.Err(); err != nil {
+			e.markReportFailed(1, item.ID, err.Error())
+			e.finishReport(BootstrapOutcomeFailed)
 			return err
 		}
-		if err := e.step(ctx, item.id, item.detail, item.fn); err != nil {
+		if err := e.step(ctx, item.ID, item.Detail, item.Run); err != nil {
+			e.finishReport(BootstrapOutcomeFailed)
 			return err
 		}
-		if item.id == "pair-redeem" {
+		if item.ID == "control-plane" {
+			// Persist intent only after the endpoint is proven reachable, so a bad
+			// URL never becomes the saved resume configuration.
+			e.persistJoinConfig()
+		}
+		if item.ID == "pair-redeem" {
 			e.emitNodeIDMarker()
 		}
 	}
+	e.finishReport(BootstrapOutcomeSuccess)
 	e.marker("run-ok", "", fmt.Sprintf("node %s paired and online", e.nodeID))
 	e.logf("bootstrap complete: node %s is paired, online, and set to auto-start.", e.nodeID)
 	return nil
+}
+
+const (
+	pairingModeAlreadyPaired   = "already-paired"
+	pairingModeRedeemCode      = "redeem-code"
+	pairingModeRequestApproval = "request-approval"
+)
+
+// pairingMode predicts how the pairing step will obtain node identity. It
+// never reveals or embeds the pairing code value.
+func (e *Engine) pairingMode() string {
+	pinPath := nodestate.ControlPlaneKeyPath(e.stateDir)
+	nodeIDPath := nodestate.NodeIDPath(e.stateDir)
+	if !e.opts.ReconcilePairing && fileNonEmpty(pinPath) && fileNonEmpty(nodeIDPath) {
+		return pairingModeAlreadyPaired
+	}
+	if strings.TrimSpace(e.rt.getenv("BRIDGE_PAIRING_CODE")) != "" {
+		return pairingModeRedeemCode
+	}
+	return pairingModeRequestApproval
 }
 
 func (e *Engine) emitNodeIDMarker() {

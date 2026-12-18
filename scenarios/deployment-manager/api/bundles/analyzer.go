@@ -107,7 +107,10 @@ func FetchSkeletonBundle(ctx context.Context, scenario string) (*Manifest, error
 		manifest.Ports.Reserved = []int{}
 	}
 	applyOnDemandCLIMetadata(&manifest)
-	if manifest.App.Scenario == "web-console" {
+	switch manifest.App.Scenario {
+	case browserOwner:
+		prepareDeviceControl(&manifest, "", "")
+	case "web-console":
 		prepareConsolePeers(&manifest, func() bool { return browserPayloadReady(resolveScenarioRoot(browserOwner)) })
 	}
 	return &manifest, nil

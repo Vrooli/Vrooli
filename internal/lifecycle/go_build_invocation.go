@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/scenario"
 )
 
@@ -255,13 +256,30 @@ func componentGoBuildInvocation(repoRoot string, item scenario.Scenario, compone
 		return goBuildInvocation{}, err
 	}
 	var embedded string
+	var linker []string
 	if symbol := strings.TrimSpace(component.Build.SourceIdentitySymbol); symbol != "" {
 		identity, identityErr := scenarioBuildIdentity(item)
 		if identityErr != nil {
 			return goBuildInvocation{}, fmt.Errorf("compute source identity: %w", identityErr)
 		}
 		embedded = identity
-		argv = withGoBuildFlags(argv, []string{"-ldflags", "-X " + symbol + "=" + identity})
+		linker = append(linker, "-X "+symbol+"="+identity)
+	}
+	// The same binary can later serve from a retained tree, detached from
+	// this checkout. Bind the repository's runtime directories now, in the
+	// invocation shared by the freshness check and the actual Go compiler.
+	declaration := filepath.Join(item.SourcePath(), ".vrooli", "runtime-release.json")
+	if _, err := os.Stat(declaration); err == nil {
+		home, err := repocontract.RuntimeHomeBuildFlag(repoRoot)
+		if err != nil {
+			return goBuildInvocation{}, fmt.Errorf("prepare runtime home for retainable component: %w", err)
+		}
+		linker = append(linker, home)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return goBuildInvocation{}, fmt.Errorf("inspect runtime release declaration: %w", err)
+	}
+	if len(linker) > 0 {
+		argv = withGoBuildFlags(argv, []string{"-ldflags", strings.Join(linker, " ")})
 	}
 	if len(target.Tags) > 0 {
 		argv = withGoBuildFlags(argv, []string{"-tags", strings.Join(target.Tags, ",")})

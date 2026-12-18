@@ -44,7 +44,7 @@ func newUninstallTestService(t *testing.T) (*uninstallService, string) {
 	fixture.WriteRepoContract(t)
 	t.Setenv("VROOLI_ROOT", fixture.Root)
 	remover := &recordingRemover{}
-	service, err := NewUninstallService(fixture.Root, fixture.Home, remover, func(string, time.Time) error { return nil })
+	service, err := NewUninstallService(fixture.Root, fixture.Home, remover, func(string, UninstallRequest, UninstallPlan, time.Time) error { return nil })
 	if err != nil {
 		t.Fatalf("NewUninstallService: %v", err)
 	}
@@ -85,7 +85,7 @@ func safetyCode(t *testing.T, err error) string {
 	return safety.Code
 }
 
-func TestLoadInstallRecordMigratesPreviousVersionBeforeValidation(t *testing.T) {
+func TestLoadInstallRecordRejectsUnsupportedVersion(t *testing.T) {
 	_, home := newUninstallTestService(t)
 	path := filepath.Join(home, "created.txt")
 	writeRawInstallRecord(t, home, InstallRecord{
@@ -93,15 +93,8 @@ func TestLoadInstallRecordMigratesPreviousVersionBeforeValidation(t *testing.T) 
 		Entries: []InstallEntry{{Scope: ScopeRuntime, Kind: EntryFile, Path: path, Prefix: home}},
 	})
 
-	record, err := LoadInstallRecord(home)
-	if err != nil {
-		t.Fatalf("LoadInstallRecord should migrate version 1: %v", err)
-	}
-	if record.Version != installRecordVersion {
-		t.Fatalf("migrated version = %d, want %d", record.Version, installRecordVersion)
-	}
-	if len(record.Entries) != 1 || record.Entries[0].Path != path {
-		t.Fatalf("migrated entries = %#v, want the recorded file preserved", record.Entries)
+	if _, err := LoadInstallRecord(home); err == nil || !strings.Contains(err.Error(), "unsupported version") {
+		t.Fatalf("LoadInstallRecord error = %v, want unsupported version", err)
 	}
 }
 
@@ -122,8 +115,8 @@ func TestUninstallPlanAndApplyUseOnlyFrozenRecordedEntries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
-	if len(plan.Entries) != 1 || plan.Entries[0].Path != path {
-		t.Fatalf("plan entries = %#v", plan.Entries)
+	if len(plan.Remove) != 1 || plan.Remove[0].Path != path {
+		t.Fatalf("plan remove entries = %#v", plan.Remove)
 	}
 	receipt, err := service.Apply(UninstallRequest{Mode: UninstallApplyMode, PlanID: plan.ID, Scope: ScopeRuntime, ConfirmTarget: "swarminator", BreakGlass: "token"})
 	if err != nil {
@@ -182,7 +175,7 @@ func TestUnrecordedInstallProducesEmptyPlan(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
-	if len(plan.Entries) != 0 || len(plan.Disk) != 0 {
+	if len(plan.Remove) != 0 || len(plan.Disk) != 0 {
 		t.Fatalf("unrecorded plan = %#v", plan)
 	}
 }
@@ -288,13 +281,17 @@ func TestUninstallRefusesTargetBeforeReadingInventory(t *testing.T) {
 func TestUninstallApplyRequiresBreakGlassBeforePlanRead(t *testing.T) {
 	service, _ := newUninstallTestService(t)
 	service.verify = nil
-	_, err := service.Apply(UninstallRequest{Mode: UninstallApplyMode, PlanID: "0123456789abcdef0123456789abcdef", ConfirmTarget: "swarminator"})
+	_, err := service.Apply(UninstallRequest{Mode: UninstallApplyMode, PlanID: "0123456789abcdef0123456789abcdef", ConfirmTarget: "swarminator", BreakGlass: "token"})
 	if got := safetyCode(t, err); got != "break_glass_required" {
 		t.Fatalf("safety code = %q, want break_glass_required", got)
 	}
 
-	service.verify = func(string, time.Time) error { return errors.New("expired") }
-	_, err = service.Apply(UninstallRequest{Mode: UninstallApplyMode, PlanID: "0123456789abcdef0123456789abcdef", ConfirmTarget: "swarminator", BreakGlass: "expired"})
+	plan, err := service.Plan(UninstallRequest{Mode: UninstallPlanMode, Scope: ScopeAll, ConfirmTarget: "swarminator"})
+	if err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+	service.verify = func(string, UninstallRequest, UninstallPlan, time.Time) error { return errors.New("expired") }
+	_, err = service.Apply(UninstallRequest{Mode: UninstallApplyMode, PlanID: plan.ID, ConfirmTarget: "swarminator", BreakGlass: "expired"})
 	if got := safetyCode(t, err); got != "break_glass_required" {
 		t.Fatalf("expired safety code = %q, want break_glass_required", got)
 	}
@@ -466,25 +463,22 @@ func TestClassifyEntriesAppliesPackageOwnershipRule(t *testing.T) {
 	}
 }
 
-func TestInstallRecordMigratesLegacyPackageToUnknownProvenance(t *testing.T) {
+func TestInstallRecordDefaultsMissingPackageProvenanceToUnknown(t *testing.T) {
 	home := t.TempDir()
-	writeRawInstallRecord(t, home, InstallRecord{Version: 1, Entries: []InstallEntry{{
-		Scope: ScopeRuntime, Kind: EntryPackage, Path: "legacy-tool",
+	writeRawInstallRecord(t, home, InstallRecord{Version: installRecordVersion, Entries: []InstallEntry{{
+		Scope: ScopeRuntime, Kind: EntryPackage, Path: "unattributed-tool",
 	}}})
 	record, err := LoadInstallRecord(home)
 	if err != nil {
 		t.Fatalf("LoadInstallRecord: %v", err)
 	}
-	if record.Version != installRecordVersion {
-		t.Fatalf("record version = %d, want %d", record.Version, installRecordVersion)
-	}
 	entry := record.Entries[0]
 	if entry.Provenance.ObservedBefore != ObservedUnknown || entry.Provenance.Attributable {
-		t.Fatalf("legacy provenance = %#v, want unknown and unattributable", entry.Provenance)
+		t.Fatalf("provenance = %#v, want unknown and unattributable", entry.Provenance)
 	}
 	_, _, cannot := classifyEntries(record.Entries)
 	if len(cannot) != 1 {
-		t.Fatalf("legacy cannot-attribute entries = %#v", cannot)
+		t.Fatalf("cannot-attribute entries = %#v", cannot)
 	}
 }
 

@@ -27,11 +27,28 @@ func TestConsolePeersKeepOfflineCore(t *testing.T) {
 			continue
 		}
 		if len(m.Services) != 3 || len(m.Peers) != 2 {
-			t.Fatal("expected only agent manager and supervised BAS")
+			t.Fatal("expected only agent manager and Device Control")
 		}
 		svc := m.Services[2]
-		if *svc.Critical || svc.Env["PLAYWRIGHT_DRIVER_URL"] != "" || svc.Env["BAS_SIDECAR_ENABLED"] != "true" || svc.Env["BAS_DB_BACKEND"] != "sqlite" || len(svc.AssetDirs) != 2 || svc.Env["PLAYWRIGHT_BROWSERS_PATH"] != svc.AssetDirs[0] || svc.Env["BAS_SIDECAR_DRIVER_DIR"] != svc.AssetDirs[1] {
-			t.Fatalf("invalid BAS composition: %#v", svc)
+		if *svc.Critical || svc.Env["PLAYWRIGHT_DRIVER_URL"] != "" || svc.Env["PLAYWRIGHT_DRIVER_PORT"] != "${device-control--api.playwright_driver}" || svc.Env["PLAYWRIGHT_DRIVER_SCRIPT"] != "dist/server.js" || len(svc.AssetDirs) != 1 || svc.AssetDirs[0] != "peers/device-control/resources/managed-browser" || svc.Env["PLAYWRIGHT_BROWSERS_PATH"] != svc.AssetDirs[0]+"/runtime" || svc.Env["PLAYWRIGHT_DRIVER_DIR"] != svc.AssetDirs[0]+"/driver" {
+			t.Fatalf("invalid Device Control composition: %#v", svc)
 		}
+	}
+}
+
+func TestDeviceControlDesktopHasOneDriverOwner(t *testing.T) {
+	m := Manifest{Services: []ServiceEntry{
+		{ID: "api", Dependencies: []string{"playwright-driver", "other"}, Env: map[string]string{"PLAYWRIGHT_DRIVER_URL": "outside", "PLAYWRIGHT_NODE_PATH": "/host/node"}, Ports: &ServicePorts{Requested: []RequestedPort{{Name: "api"}, {Name: "playwright_driver"}, {Name: "playwright_driver_metrics"}}}},
+		{ID: "playwright-driver"}, {ID: "other"},
+	}}
+	for i := 0; i < 2; i++ {
+		prepareDeviceControl(&m, "", "")
+	}
+	svc := m.Services[0]
+	if len(m.Services) != 2 || len(svc.Dependencies) != 1 || svc.Dependencies[0] != "other" || len(svc.Ports.Requested) != 2 || len(svc.AssetDirs) != 1 {
+		t.Fatalf("invalid service composition: %#v", svc)
+	}
+	if svc.Env["PLAYWRIGHT_DRIVER_DIR"] != "resources/managed-browser/driver" || svc.Env["PLAYWRIGHT_DRIVER_PORT"] != "${api.playwright_driver}" || svc.Env["PLAYWRIGHT_DRIVER_URL"] != "" || svc.Env["PLAYWRIGHT_NODE_PATH"] != "" {
+		t.Fatalf("invalid driver: %v", svc.Env)
 	}
 }

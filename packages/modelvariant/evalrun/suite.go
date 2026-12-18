@@ -19,23 +19,33 @@ import (
 	"strings"
 
 	"github.com/vrooli/vrooli/packages/modelvariant"
+	"github.com/vrooli/vrooli/packages/prosedetect"
 )
 
 const SuiteSchema = "model-variant-eval-suite/v1"
 
 // Suite is one immutable held-out evaluation suite.
 type Suite struct {
-	Schema         string                  `json:"schema"`
-	ID             string                  `json:"id"`
-	Revision       string                  `json:"revision"`
-	Split          string                  `json:"split"`
-	GraderRevision string                  `json:"grader_revision"`
-	PrimaryMetric  string                  `json:"primary_metric"`
-	Guardrails     map[string]float64      `json:"guardrails,omitempty"`
-	Generation     Generation              `json:"generation"`
-	Cases          []Case                  `json:"cases"`
-	Provenance     modelvariant.Provenance `json:"provenance"`
-	Notes          []string                `json:"notes,omitempty"`
+	Schema         string `json:"schema"`
+	ID             string `json:"id"`
+	Revision       string `json:"revision"`
+	Split          string `json:"split"`
+	GraderRevision string `json:"grader_revision"`
+	PrimaryMetric  string `json:"primary_metric"`
+	// PrimaryTag, when set, scopes slop_rate to the cases carrying the tag. It
+	// is how a suite says "the primary metric is measured on this slice" (for
+	// example the slop slice, while refusal and pass rates cover the whole
+	// suite). Empty means every case.
+	PrimaryTag string             `json:"primary_tag,omitempty"`
+	Guardrails map[string]float64 `json:"guardrails,omitempty"`
+	Generation Generation         `json:"generation"`
+	Cases      []Case             `json:"cases"`
+	// DetectorCalibration optionally names a fitted prosedetect calibration file
+	// used by the `detector` grader and the `mean_ai_likelihood` metric. Empty
+	// means the shipped prior.
+	DetectorCalibration string                  `json:"detector_calibration,omitempty"`
+	Provenance          modelvariant.Provenance `json:"provenance"`
+	Notes               []string                `json:"notes,omitempty"`
 }
 
 // Generation is the bounded request shape shared by every case.
@@ -144,8 +154,17 @@ func ValidateSuite(suite Suite) error {
 		case "slop":
 			// The default phrase rubric is built in; an optional value adds
 			// comma-separated phrases for this case.
+		case "detector":
+			// value optionally names a calibration file; the suite default or
+			// the shipped prior is used otherwise. A named file is validated by
+			// newGraders before any model call.
 		default:
 			return fmt.Errorf("eval case %q has unknown grader %q", evalCase.ID, evalCase.Grader.Kind)
+		}
+	}
+	if suite.DetectorCalibration != "" {
+		if _, err := prosedetect.LoadCalibration(suite.DetectorCalibration); err != nil {
+			return fmt.Errorf("eval suite detector_calibration: %w", err)
 		}
 	}
 	if suite.Provenance.SourceKind == "" || suite.Provenance.Source == "" || suite.Provenance.Confidence == "" || suite.Provenance.ObservedAt == "" {

@@ -23,7 +23,7 @@ func TestCredentialStoreInputIsQueuedWithoutReadingASecret(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(requests.Requests) != 1 || requests.Requests[0].ID != "credential-store-passphrase" {
+	if len(requests.Requests) != 1 || requests.Requests[0].ID != "credential-store-access:passphrase" {
 		t.Fatalf("queued requests = %+v", requests)
 	}
 }

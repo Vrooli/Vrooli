@@ -138,19 +138,19 @@ func TestCreateRejectsJourneyOutsideProviderCatalog(t *testing.T) {
 	}
 }
 
-func TestExecuteCellCarriesDeploymentModeToTransport(t *testing.T) {
+func TestExecuteCellCarriesPipelineAndDeploymentModeToTransport(t *testing.T) {
 	store, err := NewFileStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	seen := make(chan string, 1)
 	service := NewService(store, Executors{Local: localFunc(func(_ context.Context, request CellRequest) CellResult {
-		seen <- request.DeploymentMode
+		seen <- request.PipelineID + "/" + request.DeploymentMode
 		return CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_UNAVAILABLE, Reason: "test transport"}
 	})})
 	selection := baseSelection()
 	selection.DeploymentMode = "bundled"
-	run, err := service.Create(selection)
+	run, err := service.CreateForPipeline("build42", selection)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,8 +160,8 @@ func TestExecuteCellCarriesDeploymentModeToTransport(t *testing.T) {
 	if _, err := service.Wait(context.Background(), run.RunID); err != nil {
 		t.Fatal(err)
 	}
-	if got := <-seen; got != "bundled" {
-		t.Fatalf("transport deployment mode = %q, want bundled", got)
+	if got := <-seen; got != "build42/bundled" {
+		t.Fatalf("transport identity = %q, want build42/bundled", got)
 	}
 }
 
@@ -498,7 +498,7 @@ func TestRerunSelectorCreatesIndependentRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	service := NewService(store, Executors{})
-	original, err := service.Create(baseSelection())
+	original, err := service.CreateForPipeline("build-original", baseSelection())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -515,6 +515,10 @@ func TestRerunSelectorCreatesIndependentRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if rerun.PipelineID != "" {
+		t.Fatal("manual rerun inherited a build receipt")
+	}
+
 	if rerun.RunID == original.RunID || rerun.ParentRunID != original.RunID {
 		t.Fatalf("rerun did not get independent provenance: %#v", rerun)
 	}

@@ -360,27 +360,7 @@ func newUninstaller(root, home string) (cliinstall.Uninstaller, error) {
 	if err != nil {
 		return nil, err
 	}
-	verify := func(token string, now time.Time) error {
-		public, err := os.ReadFile(paths.Public)
-		if err != nil {
-			return fmt.Errorf("read pinned break-glass public key: %w", err)
-		}
-		target, err := os.Hostname()
-		if err != nil || strings.TrimSpace(target) == "" {
-			return fmt.Errorf("resolve local break-glass target: %w", err)
-		}
-		claims, err := trustposture.Verify(ed25519.PublicKey(public), token, cliinstall.UninstallBreakGlassAudience, target, now)
-		if err != nil {
-			return err
-		}
-		for _, scope := range claims.Scopes {
-			if scope == "*" || scope == cliinstall.UninstallBreakGlassScope || scope == "vrooli:*" {
-				return nil
-			}
-		}
-		return fmt.Errorf("break-glass: scope %q is required", cliinstall.UninstallBreakGlassScope)
-	}
-	boundVerify := func(token string, request cliinstall.UninstallRequest, plan cliinstall.UninstallPlan, now time.Time) error {
+	verify := func(token string, request cliinstall.UninstallRequest, plan cliinstall.UninstallPlan, now time.Time) error {
 		public, err := os.ReadFile(paths.Public)
 		if err != nil {
 			return fmt.Errorf("read pinned break-glass public key: %w", err)
@@ -408,7 +388,7 @@ func newUninstaller(root, home string) (cliinstall.Uninstaller, error) {
 		return fmt.Errorf("break-glass: scope %q is required", cliinstall.UninstallBreakGlassScope)
 	}
 	deferredServiceNames := strings.Split(os.Getenv("VROOLI_BRIDGE_DEFER_SERVICE_STOPS"), ",")
-	return cliinstall.NewUninstallService(root, home, cliinstall.NewFileRemover(home, deferredServiceNames...), verify, cliinstall.WithBoundBreakGlassVerifier(boundVerify))
+	return cliinstall.NewUninstallService(root, home, cliinstall.NewFileRemover(home, deferredServiceNames...), verify)
 }
 
 // reassertCodingAgentShims repairs the coding-agent alias set on process entry.

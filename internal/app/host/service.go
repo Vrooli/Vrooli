@@ -93,7 +93,7 @@ func (Service) Install(ctx context.Context, tool string, opts InstallOptions) (h
 	if ctx == nil {
 		return hostreqkit.ItemStatus{}, fmt.Errorf("host install context is nil")
 	}
-	return hostruntime.EnsureTool(tool, hostruntime.EnsureOptions{
+	return hostruntime.EnsureTool(tool, hostreqkit.EnsureOptions{
 		Context: ctx, AutoInstall: true, IncludeOptional: true, DryRun: opts.DryRun, SudoMode: opts.SudoMode,
 	})
 }
@@ -115,7 +115,7 @@ func (Service) Safeguard(ctx context.Context, name string, opts SafeguardOptions
 	case strings.EqualFold(name, "audit"), strings.EqualFold(name, "host-state-audit"):
 		return hostruntime.SafeguardHostStateAudit()
 	default:
-		status, err := hostruntime.EnsureSafeguard(strings.ReplaceAll(strings.ToLower(name), "-", "_"), hostruntime.EnsureOptions{
+		status, err := hostruntime.EnsureSafeguard(strings.ReplaceAll(strings.ToLower(name), "-", "_"), hostreqkit.EnsureOptions{
 			AutoInstall: true, DryRun: opts.DryRun, MaintenanceWindow: opts.MaintenanceWindow, SudoMode: opts.SudoMode,
 		})
 		return status, err

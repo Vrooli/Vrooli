@@ -24,7 +24,7 @@ Deployment work is divided into four planes. A component belongs to exactly one.
 |-------|-----------|-----|
 | Governance | `deployment-manager` | Decide whether a build may ship; record what shipped |
 | Ramp | `scenario-to-*` | Build, package, sign, publish, and exercise for one target family |
-| Evidence | `browser-automation-studio`, `workflow-health`, `vrooli-emulator`, `test-genie` | Produce the evidence a gate decides on |
+| Evidence | `device-control`, `workflow-health`, `vrooli-emulator`, `test-genie` | Produce the evidence a gate decides on |
 | Reach | `vrooli-bridge` | Run flows on machines and operating systems that are not the local host |
 
 Three rules follow.

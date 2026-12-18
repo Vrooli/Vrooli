@@ -27,10 +27,6 @@ const (
 	SourceRootEnvVar = "VROOLI_SOURCE_ROOT"
 	// SourceRootFallbackEnvVar falls back to the active Vrooli root when set.
 	SourceRootFallbackEnvVar = "VROOLI_ROOT"
-	// SourceRootPointerFile is retained for compatibility with callers that
-	// render the relative runtime-home location. Use
-	// repocontract.SourceRootPointerPath for an absolute path.
-	SourceRootPointerFile = ".vrooli/source-root"
 	// FingerprintPathsEnvVar overrides which relative paths participate in the fingerprint.
 	FingerprintPathsEnvVar = "VROOLI_FINGERPRINT_PATHS"
 	// BuildTargetEnvVar overrides the go build target used by RebuildAndReexec.

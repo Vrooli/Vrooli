@@ -55,12 +55,12 @@ func TestSnapshotJobNamesUseLockFileIdentityAcrossDOSPathAliases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(leaseNames) != 2 || len(leaseAliasNames) != 2 || leaseNames[0] != leaseName || leaseAliasNames[0] != leaseName {
+	if len(leaseNames) != 1 || len(leaseAliasNames) != 1 || leaseNames[0] != leaseName || leaseAliasNames[0] != leaseName {
 		t.Fatalf("file-ID witness differs across DOS aliases: %v versus %v", leaseNames, leaseAliasNames)
 	}
 }
 
-func TestMarkerlessStaleSnapshotStillPrunesAndLegacyNameCanBlock(t *testing.T) {
+func TestMarkerlessStaleSnapshotStillPrunesAndPathNameCanBlock(t *testing.T) {
 	root := t.TempDir()
 	snapshot := filepath.Join(root, "install-bundle.a1b2c3d4")
 	if err := os.Mkdir(snapshot, 0o700); err != nil {
@@ -76,24 +76,24 @@ func TestMarkerlessStaleSnapshotStillPrunesAndLegacyNameCanBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(names) != 1 {
-		t.Fatalf("markerless snapshot witness names=%v; want legacy path name only", names)
+		t.Fatalf("markerless snapshot witness names=%v; want one path-derived name", names)
 	}
-	legacyName := names[0]
+	pathName := names[0]
 	state, err := inspectSnapshotJobNamesUsing(names, func(name string) (snapshotJobState, error) {
-		if name != legacyName {
-			t.Fatalf("probed %q, want legacy name %q", name, legacyName)
+		if name != pathName {
+			t.Fatalf("probed %q, want path-derived name %q", name, pathName)
 		}
 		return snapshotJobActive, nil
 	})
 	if err != nil || state != snapshotJobActive {
-		t.Fatalf("markerless legacy state=%v error=%v; want active", state, err)
+		t.Fatalf("markerless state=%v error=%v; want active", state, err)
 	}
 
 	if err := PruneInstallSnapshots(root, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(snapshot); !os.IsNotExist(err) {
-		t.Fatalf("stale markerless snapshot remains after absent legacy witness: %v", err)
+		t.Fatalf("stale markerless snapshot remains after absent path witness: %v", err)
 	}
 }
 

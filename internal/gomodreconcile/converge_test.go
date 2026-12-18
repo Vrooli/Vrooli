@@ -294,6 +294,26 @@ func TestConvergeReplacesOnlyInRepoModulesTheImportClosureLoads(t *testing.T) {
 	})
 }
 
+func TestConvergePrunesUnrelatedReplacementDespiteDependencyTestImports(t *testing.T) {
+	offlineGo(t)
+	consumerDir, topo := inRepoChainFixture(t, false, "\nreplace example.com/dead => ../../../packages/dead\n")
+	dead := filepath.Join(topo["example.com/parent"], "..", "dead")
+	writeModule(t, dead, "module example.com/dead\n\ngo 1.25.0\n", map[string]string{"dead.go": "package dead\n"})
+	topo["example.com/dead"] = dead
+	test := "package parent\n\nimport _ \"example.com/leaf\"\n"
+	if err := os.WriteFile(filepath.Join(topo["example.com/parent"], "parent_test.go"), []byte(test), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	conv := mustConverge(t, filepath.Join(consumerDir, "go.mod"), topo)
+	if len(conv.Dropped) != 1 || conv.Dropped[0] != "example.com/dead" || !strings.Contains(conv.GoModAfter, "replace example.com/leaf") {
+		t.Fatalf("dependency tests require leaf only:\n%s", conv.GoModAfter)
+	}
+	if err := conv.Write(); err != nil {
+		t.Fatal(err)
+	}
+	assertTidy(t, consumerDir)
+}
+
 func TestConvergeDropsStaleInRepoReplace(t *testing.T) {
 	offlineGo(t)
 	consumerDir, topo := inRepoChainFixture(t, false, "\nreplace example.com/leaf => ../../../packages/leaf\n")

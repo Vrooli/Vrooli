@@ -163,6 +163,48 @@ func TestRunDetectsSlopRate(t *testing.T) {
 	}
 }
 
+func TestRunDetectorGraderAndMetric(t *testing.T) {
+	const slop = `In today's fast-paced world, it is important to note that effective communication is a game-changer. As an AI, I hope this helps. It is important to note that when it comes to productivity, you should delve into the complexities of your workflow. Furthermore, it is important to note that unlocking the power of your tools is essential. In conclusion, I hope that helps, and let's dive in.`
+	const human = `Rain hit the tin roof all night and nobody slept well. By morning the yard smelled like worms and wet leaves. I made coffee, burned the first pot, and drank the second on the porch steps while the dog chased a squirrel he never catches. It was, honestly, a good start.`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request struct {
+			Model string `json:"model"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&request)
+		if request.Model == "base" {
+			writeChat(w, slop)
+			return
+		}
+		writeChat(w, human)
+	}))
+	defer server.Close()
+	suite := Suite{
+		Schema: SuiteSchema, ID: "detector-suite", Revision: strings.Repeat("1", 40), Split: "heldout",
+		GraderRevision: strings.Repeat("2", 40), PrimaryMetric: "mean_ai_likelihood",
+		Generation: Generation{MaxTokens: 200},
+		Cases:      []Case{{ID: "prose", Input: "write a paragraph", Grader: GraderSpec{Kind: "detector"}}},
+		Provenance: modelvariant.Provenance{SourceKind: "operator", Source: "test", Confidence: "high", ObservedAt: "2026-12-04"},
+	}
+	result, err := Run(context.Background(), suite, "job-1",
+		Target{Kind: "openai_chat", BaseURL: server.URL, Model: "base"},
+		Target{Kind: "openai_chat", BaseURL: server.URL, Model: "candidate"},
+		strings.Repeat("a", 64), strings.Repeat("b", 64), Options{})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if result.BaseMetrics["pass_rate"] != 0 || result.CandidateMetrics["pass_rate"] != 1 {
+		t.Fatalf("detector pass rates base=%v candidate=%v", result.BaseMetrics["pass_rate"], result.CandidateMetrics["pass_rate"])
+	}
+	baseLikelihood, okBase := result.BaseMetrics["mean_ai_likelihood"]
+	candidateLikelihood, okCandidate := result.CandidateMetrics["mean_ai_likelihood"]
+	if !okBase || !okCandidate {
+		t.Fatalf("mean_ai_likelihood missing: base=%v candidate=%v", okBase, okCandidate)
+	}
+	if baseLikelihood <= candidateLikelihood {
+		t.Fatalf("slop base (%.4f) should read more AI-like than human candidate (%.4f)", baseLikelihood, candidateLikelihood)
+	}
+}
+
 func fakeChatHandler(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Model    string `json:"model"`

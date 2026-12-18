@@ -16,13 +16,10 @@ func TestStopRecordedWindowsTaskUsesSharedNativeUninstaller(t *testing.T) {
 		return platformgo.NativeServiceResult{}, nil
 	}
 	path := filepath.Join("tasks", "vrooli-bridge-agent.xml")
-	if err := stopRecordedService(InstallEntry{ServiceManager: "windows-service", ServiceName: "vrooli-bridge-agent", Path: path}); err != nil {
-		t.Fatalf("stopRecordedService: %v", err)
-	}
 	if err := stopRecordedService(InstallEntry{ServiceManager: "windows-task", Path: path}); err != nil {
 		t.Fatalf("stopRecordedService derived name: %v", err)
 	}
-	if len(captured) != 2 {
+	if len(captured) != 1 {
 		t.Fatalf("uninstall calls = %d", len(captured))
 	}
 	for _, call := range captured {

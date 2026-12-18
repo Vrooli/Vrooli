@@ -8,11 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+
 	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
 	"github.com/vrooli/vrooli/internal/hostreq"
 	hostreqspec "github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/projectstate"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/shell/shelltest"
 	"github.com/vrooli/vrooli/internal/testenv"
@@ -79,7 +80,7 @@ func TestEnsureBootstrapPackageManagerInstallsHomebrewOnFreshDarwin(t *testing.T
 		return nil
 	}
 	err := ensureBootstrapPackageManager(
-		vrooliruntime.Host{OS: "darwin"}, t.TempDir(), vrooliruntime.EnsureOptions{}, lookPath, run,
+		hostreqkit.Host{OS: "darwin"}, t.TempDir(), hostreqkit.EnsureOptions{}, lookPath, run,
 	)
 	if err != nil {
 		t.Fatalf("ensureBootstrapPackageManager: %v", err)
@@ -92,7 +93,7 @@ func TestEnsureBootstrapPackageManagerInstallsHomebrewOnFreshDarwin(t *testing.T
 func TestEnsureBootstrapPackageManagerLeavesLinuxPackageManagerAlone(t *testing.T) {
 	calls := 0
 	err := ensureBootstrapPackageManager(
-		vrooliruntime.Host{OS: "linux", PackageManager: "apt-get"}, t.TempDir(), vrooliruntime.EnsureOptions{},
+		hostreqkit.Host{OS: "linux", PackageManager: "apt-get"}, t.TempDir(), hostreqkit.EnsureOptions{},
 		func(string) (string, error) { calls++; return "", exec.ErrNotFound },
 		func(shell.Spec) error { calls++; return nil },
 	)

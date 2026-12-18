@@ -253,11 +253,14 @@ func ParseSetupOptions(args []string) (projectsetup.Options, error) {
 			if len(parsed.Positionals) != 1 {
 				return projectsetup.Options{}, clipolicy.UsageErrorf("setup explain", "setup explain requires exactly one requirement name")
 			}
-			return projectsetup.Options{
-				Subcommand:  "explain",
-				ExplainName: strings.TrimSpace(parsed.Positionals[0]),
-				Verbose:     parsed.HasFlag("--verbose"),
-			}, nil
+			opts, err := parseLifecycleOptionsWithSchema("setup explain", rest, SetupExplainHelpText(), setupExplainArgSchema())
+			if err != nil {
+				return projectsetup.Options{}, err
+			}
+			opts.Subcommand = "explain"
+			opts.ExplainName = strings.TrimSpace(parsed.Positionals[0])
+			opts.Verbose = parsed.HasFlag("--verbose")
+			return opts, nil
 		case "profiles":
 			parsed, err := commandtree.ParseArgs("setup profiles", SetupProfilesHelpText(), setupProfilesArgSchema(), rest)
 			if err != nil {
@@ -339,11 +342,11 @@ func SetupProfilesHelpText() string {
 }
 
 func setupExplainArgSchema() commandtree.ArgSchema {
+	options := setupSelectionOptions()
+	options = append(options, commandtree.OptionArg{Name: "--verbose", Description: "Show the detailed per-item block"})
 	return commandtree.ArgSchema{
 		Positionals: []commandtree.PositionalArg{{Name: "name", Required: true, Description: "Requirement name"}},
-		Options: []commandtree.OptionArg{
-			{Name: "--verbose", Description: "Currently a no-op for explain (kept for symmetry)"},
-		},
+		Options:     options,
 	}
 }
 
@@ -377,7 +380,7 @@ func withoutOption(args []string, name string) []string {
 }
 
 func SetupExplainHelpText() string {
-	return commandtree.HelpText("", "vrooli setup explain <name>", "Show full reasons, notes, and provenance for one requirement.", commandtree.Help{}, setupExplainArgSchema())
+	return commandtree.HelpText("", "vrooli setup explain <name> [options]", "Show full reasons, notes, and provenance for one requirement under the selected setup profile.", commandtree.Help{}, setupExplainArgSchema())
 }
 
 func setupBrokerArgSchema() commandtree.ArgSchema {

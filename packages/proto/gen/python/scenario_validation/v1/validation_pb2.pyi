@@ -284,10 +284,12 @@ class StartValidationRunRequest(_message.Message):
     def __init__(self, scenario: _Optional[str] = ..., path: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., parent_run_id: _Optional[str] = ..., desktop_binding: _Optional[_Union[DesktopValidationBinding, _Mapping]] = ..., capability_subset: _Optional[_Iterable[str]] = ..., browser_case_selector: _Optional[_Union[BrowserCaseSelector, _Mapping]] = ..., phase: _Optional[str] = ...) -> None: ...
 
 class BrowserCaseSelector(_message.Message):
-    __slots__ = ("case_paths",)
+    __slots__ = ("case_paths", "observer_digest")
     CASE_PATHS_FIELD_NUMBER: _ClassVar[int]
+    OBSERVER_DIGEST_FIELD_NUMBER: _ClassVar[int]
     case_paths: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, case_paths: _Optional[_Iterable[str]] = ...) -> None: ...
+    observer_digest: str
+    def __init__(self, case_paths: _Optional[_Iterable[str]] = ..., observer_digest: _Optional[str] = ...) -> None: ...
 
 class DesktopValidationBinding(_message.Message):
     __slots__ = ("target_id", "cdp_endpoint", "renderer_id", "renderer_url", "renderer_title", "scenario_name", "artifact_digest", "context_id", "profile_id", "cdp_transport", "workflow_path", "workflow_id", "bundled_runtime", "api_url", "test_database_root", "browser_automation_studio_variant", "isolation_lease_id", "prepare_isolation_restart", "resume_isolation_restart")

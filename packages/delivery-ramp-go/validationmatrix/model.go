@@ -179,6 +179,9 @@ type MatrixProfile struct {
 }
 
 type MatrixRun struct {
+	// Set only by the build owner, never by the public selection. A rerun
+	// cannot attach its results to the original pipeline.
+	PipelineID     string                     `json:"pipeline_id,omitempty"`
 	RunID          string                     `json:"run_id"`
 	IdempotencyKey string                     `json:"idempotency_key,omitempty"`
 	Matrix         *domainv1.ValidationMatrix `json:"matrix"`
@@ -202,6 +205,7 @@ type ReleaseReportStatus struct {
 }
 
 type CellRequest struct {
+	PipelineID                     string
 	RunID                          string
 	MatrixID                       string
 	Command                        string
@@ -370,12 +374,12 @@ func (s MatrixSelection) validate() error {
 		return fmt.Errorf("unsupported deployment mode %q", s.DeploymentMode)
 	}
 	if variant := strings.TrimSpace(s.BrowserAutomationStudioVariant); variant != "" {
-		_, scenario, parsedVariant, err := cliutil.SplitAddress("browser-automation-studio@" + variant)
-		expected := "browser-automation-studio@" + strings.ToLower(variant)
+		_, scenario, parsedVariant, err := cliutil.SplitAddress("device-control@" + variant)
+		expected := "device-control@" + strings.ToLower(variant)
 		if strings.EqualFold(variant, cliutil.DefaultVariant) {
-			expected = "browser-automation-studio"
+			expected = "device-control"
 		}
-		if err != nil || scenario != "browser-automation-studio" || parsedVariant == "" || cliutil.InstanceSlug(scenario, parsedVariant) != expected {
+		if err != nil || scenario != "device-control" || parsedVariant == "" || cliutil.InstanceSlug(scenario, parsedVariant) != expected {
 			return fmt.Errorf("invalid browser automation studio instance variant %q", s.BrowserAutomationStudioVariant)
 		}
 	}

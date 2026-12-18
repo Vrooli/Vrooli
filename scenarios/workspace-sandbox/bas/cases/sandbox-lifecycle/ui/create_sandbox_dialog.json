@@ -3,10 +3,12 @@
     "name": "create-sandbox-dialog",
     "description": "Validates that the create sandbox dialog opens and displays form fields",
     "labels": {
+      "requires_confirmation": "true",
+      "routed_isolation": "true",
       "reset": "none",
       "requirements_json": "[\"REQ-P0-001\"]"
     },
-    "execution_mode": "observer"
+    "execution_mode": "mutating"
   },
   "settings": {
     "viewport_width": 1440,
@@ -125,6 +127,20 @@
           "label": "Click cancel to close dialog"
         }
       }
+    },
+    {
+      "id": "wait-dialog-closed",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/createDialog.root",
+          "state": "WAIT_STATE_HIDDEN",
+          "timeout_ms": 5000
+        },
+        "metadata": {
+          "label": "Verify Cancel dismissed the dialog"
+        }
+      }
     }
   ],
   "edges": [
@@ -168,6 +184,12 @@
       "id": "e7",
       "source": "assert-cancel-button",
       "target": "click-cancel",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e8",
+      "source": "click-cancel",
+      "target": "wait-dialog-closed",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     }
   ]

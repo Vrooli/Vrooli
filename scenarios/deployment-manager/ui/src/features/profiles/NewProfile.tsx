@@ -7,6 +7,7 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../../components/ui/label";
 import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { buildScenarioOptions } from "../../lib/tiers";
 import { createProfile, listProfiles } from "../../lib/api";
 
 const TIER_INFO = [
@@ -32,19 +33,10 @@ export function NewProfile() {
     queryFn: listProfiles,
   });
 
-  const scenarioOptions = useMemo(() => {
-    const existing = Array.from(new Set((profiles ?? []).map((p) => p.scenario).filter(Boolean)));
-    const defaults = ["picker-wheel", "system-monitor", "browser-automation-studio"];
-    const combined = Array.from(new Set([...existing, ...defaults]));
-    const typed = formData.scenario.trim().toLowerCase();
-    const filtered = combined.filter((name) =>
-      typed ? name.toLowerCase().includes(typed) : true
-    );
-    if (typed && !combined.some((name) => name.toLowerCase() === typed)) {
-      filtered.unshift(formData.scenario);
-    }
-    return filtered.slice(0, 8);
-  }, [profiles, formData.scenario]);
+  const scenarioOptions = useMemo(
+    () => buildScenarioOptions(profiles, formData.scenario, 8),
+    [profiles, formData.scenario]
+  );
 
   const createMutation = useMutation({
     mutationFn: createProfile,

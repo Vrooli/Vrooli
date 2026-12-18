@@ -20,12 +20,12 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/tuning"
 	"github.com/vrooli/vrooli/internal/values"
+	publicbundle "github.com/vrooli/vrooli/packages/node-bundle"
 
 	"github.com/vrooli/vrooli/internal/shell"
 )
 
 const (
-	buildTargetWindows = string(hostreqspec.PlatformWindows)
 	buildTargetUnknown = "unknown"
 )
 
@@ -34,34 +34,17 @@ const (
 // cross-build contract use GOOS names rather than deployment manifest names.
 const distributionTargetDarwinOS = string(hostreqspec.PlatformDarwin)
 
-// DistributionTarget is one supported prebuilt Vrooli CLI platform. This list
-// is the single source of truth consumed by the release workflow and bridge.
-type DistributionTarget struct {
-	OS   string `json:"os"`
-	Arch string `json:"arch"`
-}
-
-var distributionTargets = []DistributionTarget{
-	{OS: string(hostreqspec.PlatformLinux), Arch: "amd64"},
-	{OS: string(hostreqspec.PlatformLinux), Arch: "arm64"},
-	{OS: distributionTargetDarwinOS, Arch: "amd64"},
-	{OS: distributionTargetDarwinOS, Arch: "arm64"},
-	{OS: string(hostreqspec.PlatformWindows), Arch: "amd64"},
-	{OS: string(hostreqspec.PlatformWindows), Arch: "arm64"},
-}
+// DistributionTarget is one supported prebuilt Vrooli CLI platform. The target
+// matrix and asset naming are owned once by packages/node-bundle so release
+// packaging, Bridge prebuilds, and the installer cannot drift.
+type DistributionTarget = publicbundle.Target
 
 // DistributionTargets returns a copy of the supported release matrix.
-func DistributionTargets() []DistributionTarget {
-	return append([]DistributionTarget(nil), distributionTargets...)
-}
+func DistributionTargets() []DistributionTarget { return publicbundle.Targets() }
 
 // DistributionAssetName returns the canonical release asset name.
 func DistributionAssetName(target DistributionTarget) string {
-	suffix := ""
-	if target.OS == buildTargetWindows {
-		suffix = ".exe"
-	}
-	return fmt.Sprintf("vrooli_%s_%s%s", target.OS, target.Arch, suffix)
+	return publicbundle.CLIAssetName(target)
 }
 
 // DistributionBuildOptions describes one cross-compiled CLI artifact.
@@ -398,6 +381,13 @@ func distributionCgoSetting(target DistributionTarget, allowMissingDarwinKeychai
 // settings and fails when a darwin artifact was produced without cgo. A Go
 // binary carries CGO_ENABLED in its build info, so this holds on any host and
 // cannot be defeated by an environment that quietly disabled cgo mid-build.
+// VerifyDarwinKeychainLinked proves a staged Darwin CLI includes the cgo
+// macOS Keychain adapter. Release tooling calls it after adopting prebuilt
+// binaries that bypassed BuildDistribution's own check.
+func VerifyDarwinKeychainLinked(output string, target DistributionTarget) error {
+	return verifyDarwinKeychainLinked(output, target, false)
+}
+
 func verifyDarwinKeychainLinked(output string, target DistributionTarget, allowMissingDarwinKeychain bool) error {
 	if target.OS != distributionTargetDarwinOS || allowMissingDarwinKeychain {
 		return nil
@@ -421,12 +411,7 @@ func verifyDarwinKeychainLinked(output string, target DistributionTarget, allowM
 }
 
 func isDistributionTarget(target DistributionTarget) bool {
-	for _, supported := range distributionTargets {
-		if target == supported {
-			return true
-		}
-	}
-	return false
+	return publicbundle.Supported(target)
 }
 
 func resolveDistributionGitCommit(root string) string {

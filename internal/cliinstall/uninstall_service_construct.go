@@ -18,7 +18,7 @@ import (
 
 // NewUninstallService builds the safe orchestration layer around an injected
 // remover. It does not construct or retain any production deletion primitive.
-func NewUninstallService(root, home string, remover Remover, verify BreakGlassVerifier, options ...UninstallOption) (Uninstaller, error) {
+func NewUninstallService(root, home string, remover Remover, verify BoundBreakGlassVerifier) (Uninstaller, error) {
 	if strings.TrimSpace(home) == "" {
 		return nil, errors.New("uninstall: home is required")
 	}
@@ -45,9 +45,6 @@ func NewUninstallService(root, home string, remover Remover, verify BreakGlassVe
 		verify:   verify,
 		hostname: os.Hostname,
 		now:      time.Now,
-	}
-	for _, option := range options {
-		option(service)
 	}
 	return service, nil
 }

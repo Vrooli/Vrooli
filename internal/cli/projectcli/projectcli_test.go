@@ -168,6 +168,19 @@ func TestParseSetupOptionsExplainAcceptsName(t *testing.T) {
 	}
 }
 
+func TestParseSetupOptionsExplainAcceptsProfileAndSelectors(t *testing.T) {
+	opts, err := ParseSetupOptions([]string{"explain", "mcelog", "--profile", "presence", "--include-optional"})
+	if err != nil {
+		t.Fatalf("ParseSetupOptions(explain profile): %v", err)
+	}
+	if opts.ExplainName != "mcelog" || opts.Profile != projectsetup.ProfileMinimal || !opts.IncludeOptional {
+		t.Fatalf("explain options = %+v", opts)
+	}
+	if _, err := ParseSetupOptions([]string{"explain", "mcelog", "--profile", "staging"}); err == nil {
+		t.Fatal("explain accepted an unknown profile")
+	}
+}
+
 func TestParseCleanupRequestRejectsUnknownTarget(t *testing.T) {
 	if _, err := ParseCleanupRequest([]string{"bogus"}); err == nil {
 		t.Fatal("expected cleanup target error")

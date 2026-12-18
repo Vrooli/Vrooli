@@ -65,7 +65,7 @@ func retainRebaselineBundle(home, source, manifestSHA string, copyImage func(str
 		return "", err
 	}
 	defer os.RemoveAll(stage)
-	for _, name := range manifestBundleNames(manifest) {
+	for _, name := range bundleNames {
 		if _, err := copyImage(filepath.Join(source, name), filepath.Join(stage, name), manifest[name], 0o700); err != nil {
 			return "", fmt.Errorf("retain %s: %w", name, err)
 		}

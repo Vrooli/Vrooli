@@ -1,3 +1,6 @@
+import datetime
+
+from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
@@ -5,6 +8,36 @@ from collections.abc import Iterable as _Iterable, Mapping as _Mapping
 from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
+
+class HoldDeviceLeaseRequest(_message.Message):
+    __slots__ = ("device_id", "lease_token", "actor", "ttl_seconds")
+    DEVICE_ID_FIELD_NUMBER: _ClassVar[int]
+    LEASE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_FIELD_NUMBER: _ClassVar[int]
+    TTL_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    device_id: str
+    lease_token: str
+    actor: str
+    ttl_seconds: int
+    def __init__(self, device_id: _Optional[str] = ..., lease_token: _Optional[str] = ..., actor: _Optional[str] = ..., ttl_seconds: _Optional[int] = ...) -> None: ...
+
+class ReleaseDeviceLeaseRequest(_message.Message):
+    __slots__ = ("device_id", "lease_token")
+    DEVICE_ID_FIELD_NUMBER: _ClassVar[int]
+    LEASE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    device_id: str
+    lease_token: str
+    def __init__(self, device_id: _Optional[str] = ..., lease_token: _Optional[str] = ...) -> None: ...
+
+class DeviceLeaseResponse(_message.Message):
+    __slots__ = ("device_id", "held", "expires_at")
+    DEVICE_ID_FIELD_NUMBER: _ClassVar[int]
+    HELD_FIELD_NUMBER: _ClassVar[int]
+    EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
+    device_id: str
+    held: bool
+    expires_at: _timestamp_pb2.Timestamp
+    def __init__(self, device_id: _Optional[str] = ..., held: _Optional[bool] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class DispatchJobRequest(_message.Message):
     __slots__ = ("node_id", "scenario", "verb", "args", "timeout_seconds", "device_id", "lease_token", "credential_injections", "request_id", "deployment_tier")

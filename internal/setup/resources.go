@@ -7,15 +7,16 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+
 	"github.com/vrooli/vrooli/internal/operatorstate"
 	"github.com/vrooli/vrooli/internal/resources"
 	resourcecatalog "github.com/vrooli/vrooli/internal/resources/catalog"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 )
 
 const (
 	resourcesEnabled = "enabled"
-	resourcesNone    = "none"
+	resourcesNone    = setupNone
 )
 
 // resourceSelection keeps the planned groups with their names so later setup
@@ -191,7 +192,7 @@ func preflightDockerResources(root, home string, names []string, opts Options) e
 	if len(needsDocker) == 0 {
 		return nil
 	}
-	status, err := ensureContainerRuntimeFn("docker", vrooliruntime.EnsureOptions{
+	status, err := ensureContainerRuntimeFn("docker", hostreqkit.EnsureOptions{
 		Context: opts.Context, Environment: opts.Environment, SudoMode: opts.SudoMode, DryRun: opts.DryRun,
 		AutoInstall: true, IncludeOptional: opts.IncludeOptional, MaintenanceWindow: opts.MaintenanceWindow,
 	})

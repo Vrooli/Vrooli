@@ -71,7 +71,7 @@ export function getFitnessColor(score: number): string {
 // Scenario Options
 // ============================================================================
 
-const DEFAULT_SCENARIOS = ["picker-wheel", "system-monitor", "browser-automation-studio"];
+const DEFAULT_SCENARIOS = ["picker-wheel", "system-monitor", "device-control"];
 
 export function buildScenarioOptions(
   profiles: DeploymentProfile[] | undefined,

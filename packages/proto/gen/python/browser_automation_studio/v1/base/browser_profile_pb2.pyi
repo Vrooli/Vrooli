@@ -1,4 +1,5 @@
 from google.protobuf.internal import containers as _containers
+from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
 from collections.abc import Iterable as _Iterable, Mapping as _Mapping
@@ -6,8 +7,23 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
 
+class BrowserNetworkMode(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    BROWSER_NETWORK_MODE_UNSPECIFIED: _ClassVar[BrowserNetworkMode]
+    BROWSER_NETWORK_MODE_ONLINE: _ClassVar[BrowserNetworkMode]
+    BROWSER_NETWORK_MODE_SLOW_3G: _ClassVar[BrowserNetworkMode]
+    BROWSER_NETWORK_MODE_HIGH_LATENCY: _ClassVar[BrowserNetworkMode]
+    BROWSER_NETWORK_MODE_OFFLINE: _ClassVar[BrowserNetworkMode]
+    BROWSER_NETWORK_MODE_INTERRUPT: _ClassVar[BrowserNetworkMode]
+BROWSER_NETWORK_MODE_UNSPECIFIED: BrowserNetworkMode
+BROWSER_NETWORK_MODE_ONLINE: BrowserNetworkMode
+BROWSER_NETWORK_MODE_SLOW_3G: BrowserNetworkMode
+BROWSER_NETWORK_MODE_HIGH_LATENCY: BrowserNetworkMode
+BROWSER_NETWORK_MODE_OFFLINE: BrowserNetworkMode
+BROWSER_NETWORK_MODE_INTERRUPT: BrowserNetworkMode
+
 class BrowserProfile(_message.Message):
-    __slots__ = ("preset", "fingerprint", "behavior", "anti_detection", "proxy", "extra_headers", "motion_preference", "interaction_state")
+    __slots__ = ("preset", "fingerprint", "behavior", "anti_detection", "proxy", "extra_headers", "motion_preference", "interaction_state", "simulation", "header_origins")
     class ExtraHeadersEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -23,6 +39,8 @@ class BrowserProfile(_message.Message):
     EXTRA_HEADERS_FIELD_NUMBER: _ClassVar[int]
     MOTION_PREFERENCE_FIELD_NUMBER: _ClassVar[int]
     INTERACTION_STATE_FIELD_NUMBER: _ClassVar[int]
+    SIMULATION_FIELD_NUMBER: _ClassVar[int]
+    HEADER_ORIGINS_FIELD_NUMBER: _ClassVar[int]
     preset: str
     fingerprint: FingerprintSettings
     behavior: BehaviorSettings
@@ -31,7 +49,21 @@ class BrowserProfile(_message.Message):
     extra_headers: _containers.ScalarMap[str, str]
     motion_preference: str
     interaction_state: str
-    def __init__(self, preset: _Optional[str] = ..., fingerprint: _Optional[_Union[FingerprintSettings, _Mapping]] = ..., behavior: _Optional[_Union[BehaviorSettings, _Mapping]] = ..., anti_detection: _Optional[_Union[AntiDetectionSettings, _Mapping]] = ..., proxy: _Optional[_Union[ProxySettings, _Mapping]] = ..., extra_headers: _Optional[_Mapping[str, str]] = ..., motion_preference: _Optional[str] = ..., interaction_state: _Optional[str] = ...) -> None: ...
+    simulation: BrowserSimulation
+    header_origins: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, preset: _Optional[str] = ..., fingerprint: _Optional[_Union[FingerprintSettings, _Mapping]] = ..., behavior: _Optional[_Union[BehaviorSettings, _Mapping]] = ..., anti_detection: _Optional[_Union[AntiDetectionSettings, _Mapping]] = ..., proxy: _Optional[_Union[ProxySettings, _Mapping]] = ..., extra_headers: _Optional[_Mapping[str, str]] = ..., motion_preference: _Optional[str] = ..., interaction_state: _Optional[str] = ..., simulation: _Optional[_Union[BrowserSimulation, _Mapping]] = ..., header_origins: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class BrowserSimulation(_message.Message):
+    __slots__ = ("network", "offline_node_id", "online_node_id", "cpu_slowdown")
+    NETWORK_FIELD_NUMBER: _ClassVar[int]
+    OFFLINE_NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    ONLINE_NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    CPU_SLOWDOWN_FIELD_NUMBER: _ClassVar[int]
+    network: BrowserNetworkMode
+    offline_node_id: str
+    online_node_id: str
+    cpu_slowdown: int
+    def __init__(self, network: _Optional[_Union[BrowserNetworkMode, str]] = ..., offline_node_id: _Optional[str] = ..., online_node_id: _Optional[str] = ..., cpu_slowdown: _Optional[int] = ...) -> None: ...
 
 class FingerprintSettings(_message.Message):
     __slots__ = ("viewport_width", "viewport_height", "device_scale_factor", "hardware_concurrency", "device_memory", "user_agent", "user_agent_preset", "locale", "timezone_id", "geolocation_enabled", "latitude", "longitude", "accuracy", "color_scheme")

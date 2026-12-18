@@ -3,12 +3,22 @@ package repocontract
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 const (
 	defaultContractRelPath = ".vrooli/repo-contract.json"
 	supportedMajorVersion  = 1
 )
+
+// ContractPath returns the canonical repo-contract file path under repoRoot.
+func ContractPath(repoRoot string) string {
+	repoRoot = strings.TrimSpace(repoRoot)
+	if repoRoot == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Clean(repoRoot), filepath.FromSlash(defaultContractRelPath))
+}
 
 type contractDoc struct {
 	Schema      string          `json:"$schema"`

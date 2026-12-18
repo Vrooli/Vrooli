@@ -410,10 +410,9 @@ func (ArtifactType) EnumDescriptor() ([]byte, []int) {
 	return file_browser_automation_studio_v1_base_shared_proto_rawDescGZIP(), []int{4}
 }
 
-// ExportStatus indicates readiness for execution replay export.
+// @deprecated Used only by the historical ExecutionExportPreview record.
 //
-// Exports package execution artifacts into a downloadable format
-// (replay video, annotated screenshots, step-by-step documentation).
+// Deprecated: Marked as deprecated in browser-automation-studio/v1/base/shared.proto.
 type ExportStatus int32
 
 const (
@@ -655,6 +654,9 @@ const (
 	// Action was manually added by user via recording UI.
 	// User explicitly created this action (e.g., "Add Wait" button).
 	RecordingSource_RECORDING_SOURCE_MANUAL RecordingSource = 2
+	// Result observed on the surface, such as a navigation following a click.
+	// Keep it in the event history. Never compile it into another instruction.
+	RecordingSource_RECORDING_SOURCE_OBSERVATION RecordingSource = 3
 )
 
 // Enum value maps for RecordingSource.
@@ -663,11 +665,13 @@ var (
 		0: "RECORDING_SOURCE_UNSPECIFIED",
 		1: "RECORDING_SOURCE_AUTO",
 		2: "RECORDING_SOURCE_MANUAL",
+		3: "RECORDING_SOURCE_OBSERVATION",
 	}
 	RecordingSource_value = map[string]int32{
 		"RECORDING_SOURCE_UNSPECIFIED": 0,
 		"RECORDING_SOURCE_AUTO":        1,
 		"RECORDING_SOURCE_MANUAL":      2,
+		"RECORDING_SOURCE_OBSERVATION": 3,
 	}
 )
 
@@ -1779,13 +1783,13 @@ const file_browser_automation_studio_v1_base_shared_proto_rawDesc = "" +
 	"\x1aARTIFACT_TYPE_DOM_SNAPSHOT\x10\x05\x12\x17\n" +
 	"\x13ARTIFACT_TYPE_TRACE\x10\x06\x12\x18\n" +
 	"\x14ARTIFACT_TYPE_CUSTOM\x10\a\x12(\n" +
-	"$ARTIFACT_TYPE_ACCESSIBILITY_SNAPSHOT\x10\b*\x99\x01\n" +
+	"$ARTIFACT_TYPE_ACCESSIBILITY_SNAPSHOT\x10\b*\x9d\x01\n" +
 	"\fExportStatus\x12\x1d\n" +
 	"\x19EXPORT_STATUS_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13EXPORT_STATUS_READY\x10\x01\x12\x19\n" +
 	"\x15EXPORT_STATUS_PENDING\x10\x02\x12\x17\n" +
 	"\x13EXPORT_STATUS_ERROR\x10\x03\x12\x1d\n" +
-	"\x19EXPORT_STATUS_UNAVAILABLE\x10\x04*\xae\x02\n" +
+	"\x19EXPORT_STATUS_UNAVAILABLE\x10\x04\x1a\x02\x18\x01*\xae\x02\n" +
 	"\fSelectorType\x12\x1d\n" +
 	"\x19SELECTOR_TYPE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11SELECTOR_TYPE_CSS\x10\x01\x12\x17\n" +
@@ -1803,11 +1807,12 @@ const file_browser_automation_studio_v1_base_shared_proto_rawDesc = "" +
 	"\x1eNETWORK_EVENT_TYPE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aNETWORK_EVENT_TYPE_REQUEST\x10\x01\x12\x1f\n" +
 	"\x1bNETWORK_EVENT_TYPE_RESPONSE\x10\x02\x12\x1e\n" +
-	"\x1aNETWORK_EVENT_TYPE_FAILURE\x10\x03*k\n" +
+	"\x1aNETWORK_EVENT_TYPE_FAILURE\x10\x03*\x8d\x01\n" +
 	"\x0fRecordingSource\x12 \n" +
 	"\x1cRECORDING_SOURCE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15RECORDING_SOURCE_AUTO\x10\x01\x12\x1b\n" +
-	"\x17RECORDING_SOURCE_MANUAL\x10\x02*\xd6\x01\n" +
+	"\x17RECORDING_SOURCE_MANUAL\x10\x02\x12 \n" +
+	"\x1cRECORDING_SOURCE_OBSERVATION\x10\x03*\xd6\x01\n" +
 	"\x10WorkflowEdgeType\x12\"\n" +
 	"\x1eWORKFLOW_EDGE_TYPE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aWORKFLOW_EDGE_TYPE_DEFAULT\x10\x01\x12!\n" +

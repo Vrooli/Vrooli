@@ -32,10 +32,10 @@ func TestWaylandCompanionSetup(t *testing.T) {
 	home, root := t.TempDir(), t.TempDir()
 	write := func(path, body string) {
 		t.Helper()
-		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(path, []byte(body), 0700); err != nil {
+		if err := os.WriteFile(path, []byte(body), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -54,7 +54,7 @@ func TestWaylandCompanionSetup(t *testing.T) {
 		}
 	}
 	run()
-	if !bytes.Contains(out.Bytes(), []byte("separate local grant")) {
+	if !bytes.Contains(out.Bytes(), []byte("At first use, select the screen and allow remote interaction")) {
 		t.Fatal(out.String())
 	}
 	flow.opts.DryRun = false
@@ -90,7 +90,7 @@ type mediaFixture struct {
 func (m *mediaFixture) Active() bool { return m.active }
 func (m *mediaFixture) InstallPackage(manager, name string) error {
 	m.calls = append(m.calls, manager+"/"+name)
-	return os.WriteFile(filepath.Join(m.dir, "ffmpeg"), []byte("#!/bin/sh\necho ' V..... libvpx VP8'\n"), 0700)
+	return os.WriteFile(filepath.Join(m.dir, "ffmpeg"), []byte("#!/bin/sh\necho ' V..... libvpx VP8'\n"), 0o700)
 }
 
 func TestWaylandMediaSession(t *testing.T) {
@@ -100,7 +100,7 @@ func TestWaylandMediaSession(t *testing.T) {
 	m := &mediaFixture{dir: t.TempDir()}
 	t.Setenv("PATH", m.dir)
 	for tool, body := range map[string]string{"gst-launch-1.0": "exit 0", "gst-inspect-1.0": "exit 0", "ffmpeg": "echo ' V..... libvpx-vp9 VP9'"} {
-		if err := os.WriteFile(filepath.Join(m.dir, tool), []byte("#!/bin/sh\n"+body+"\n"), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(m.dir, tool), []byte("#!/bin/sh\n"+body+"\n"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}

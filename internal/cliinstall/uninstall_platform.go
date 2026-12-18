@@ -77,7 +77,7 @@ func stopRecordedService(entry InstallEntry) error {
 			domain = launchdDomainForPath(entry.Path)
 		}
 		return runNativeServiceCommand("launchctl", "bootout", domain+"/"+name)
-	case manager == "windows-service" || manager == "windows-task":
+	case manager == "windows-task":
 		if name == "" {
 			name = strings.TrimSuffix(filepath.Base(entry.Path), filepath.Ext(entry.Path))
 		}

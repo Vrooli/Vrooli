@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from common.v1 import metrics_pb2 as common_dot_v1_dot_metrics__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n1performance-health/v1/lighthouse/lighthouse.proto\x12\'vrooli.performance_health.v1.lighthouse\x1a\x17\x63ommon/v1/metrics.proto\"F\n\x14RunLighthouseRequest\x12\x1a\n\x08scenario\x18\x01 \x01(\tR\x08scenario\x12\x12\n\x04path\x18\x02 \x01(\tR\x04path\"\xa2\x02\n\x15RunLighthouseResponse\x12\x1a\n\x08scenario\x18\x01 \x01(\tR\x08scenario\x12T\n\x07outcome\x18\x02 \x01(\x0e\x32:.vrooli.performance_health.v1.lighthouse.LighthouseOutcomeR\x07outcome\x12H\n\x05pages\x18\x03 \x03(\x0b\x32\x32.vrooli.performance_health.v1.lighthouse.PageScoreR\x05pages\x12\x16\n\x06reason\x18\x04 \x01(\tR\x06reason\x12\x35\n\x07metrics\x18\x05 \x01(\x0b\x32\x1b.common.v1.ExecutionMetricsR\x07metrics\"\xb9\x02\n\tPageScore\x12\x10\n\x03url\x18\x01 \x01(\tR\x03url\x12 \n\x0bperformance\x18\x02 \x01(\x01R\x0bperformance\x12$\n\raccessibility\x18\x03 \x01(\x01R\raccessibility\x12%\n\x0e\x62\x65st_practices\x18\x04 \x01(\x01R\rbestPractices\x12\x10\n\x03seo\x18\x05 \x01(\x01R\x03seo\x12\x1e\n\nviolations\x18\x06 \x03(\tR\nviolations\x12y\n\x14\x61\x63\x63\x65ssibility_status\x18\x07 \x01(\x0e\x32\x46.vrooli.performance_health.v1.lighthouse.LighthouseAccessibilityStatusR\x13\x61\x63\x63\x65ssibilityStatus*\x95\x01\n\x11LighthouseOutcome\x12\"\n\x1eLIGHTHOUSE_OUTCOME_UNSPECIFIED\x10\x00\x12\x1d\n\x19LIGHTHOUSE_OUTCOME_SCORED\x10\x01\x12\x1e\n\x1aLIGHTHOUSE_OUTCOME_SKIPPED\x10\x02\x12\x1d\n\x19LIGHTHOUSE_OUTCOME_FAILED\x10\x03*\x89\x01\n\x1dLighthouseAccessibilityStatus\x12/\n+LIGHTHOUSE_ACCESSIBILITY_STATUS_UNSPECIFIED\x10\x00\x12\x37\n3LIGHTHOUSE_ACCESSIBILITY_STATUS_OBSERVED_NON_GATING\x10\x01\x32\xa4\x01\n\x11LighthouseService\x12\x8e\x01\n\rRunLighthouse\x12=.vrooli.performance_health.v1.lighthouse.RunLighthouseRequest\x1a>.vrooli.performance_health.v1.lighthouse.RunLighthouseResponseB_Z]github.com/vrooli/vrooli/packages/proto/gen/go/performance-health/v1/lighthouse;lighthouse_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n1performance-health/v1/lighthouse/lighthouse.proto\x12\'vrooli.performance_health.v1.lighthouse\x1a\x17\x63ommon/v1/metrics.proto\"\xa7\x01\n\x14RunLighthouseRequest\x12\x1a\n\x08scenario\x18\x01 \x01(\tR\x08scenario\x12\x12\n\x04path\x18\x02 \x01(\tR\x04path\x12\x1d\n\nroute_path\x18\x03 \x01(\tR\troutePath\x12\x1d\n\ncold_loads\x18\x04 \x01(\rR\tcoldLoads\x12!\n\x0creviewed_url\x18\x05 \x01(\tR\x0breviewedUrl\"\xb0\x03\n\x15RunLighthouseResponse\x12\x1a\n\x08scenario\x18\x01 \x01(\tR\x08scenario\x12T\n\x07outcome\x18\x02 \x01(\x0e\x32:.vrooli.performance_health.v1.lighthouse.LighthouseOutcomeR\x07outcome\x12H\n\x05pages\x18\x03 \x03(\x0b\x32\x32.vrooli.performance_health.v1.lighthouse.PageScoreR\x05pages\x12\x16\n\x06reason\x18\x04 \x01(\tR\x06reason\x12\x35\n\x07metrics\x18\x05 \x01(\x0b\x32\x1b.common.v1.ExecutionMetricsR\x07metrics\x12\x1d\n\nroute_path\x18\x06 \x01(\tR\troutePath\x12\x1d\n\ncold_loads\x18\x07 \x01(\rR\tcoldLoads\x12N\n\x05scope\x18\x08 \x01(\x0e\x32\x38.vrooli.performance_health.v1.lighthouse.LighthouseScopeR\x05scope\"\x8b\x03\n\tPageScore\x12\x10\n\x03url\x18\x01 \x01(\tR\x03url\x12 \n\x0bperformance\x18\x02 \x01(\x01R\x0bperformance\x12$\n\raccessibility\x18\x03 \x01(\x01R\raccessibility\x12%\n\x0e\x62\x65st_practices\x18\x04 \x01(\x01R\rbestPractices\x12\x10\n\x03seo\x18\x05 \x01(\x01R\x03seo\x12\x1e\n\nviolations\x18\x06 \x03(\tR\nviolations\x12y\n\x14\x61\x63\x63\x65ssibility_status\x18\x07 \x01(\x0e\x32\x46.vrooli.performance_health.v1.lighthouse.LighthouseAccessibilityStatusR\x13\x61\x63\x63\x65ssibilityStatus\x12)\n\x10\x65rror_violations\x18\x08 \x03(\tR\x0f\x65rrorViolations\x12\x1a\n\x06lcp_ms\x18\t \x01(\x03H\x00R\x05lcpMs\x88\x01\x01\x42\t\n\x07_lcp_ms*\x95\x01\n\x11LighthouseOutcome\x12\"\n\x1eLIGHTHOUSE_OUTCOME_UNSPECIFIED\x10\x00\x12\x1d\n\x19LIGHTHOUSE_OUTCOME_SCORED\x10\x01\x12\x1e\n\x1aLIGHTHOUSE_OUTCOME_SKIPPED\x10\x02\x12\x1d\n\x19LIGHTHOUSE_OUTCOME_FAILED\x10\x03*\x82\x01\n\x0fLighthouseScope\x12 \n\x1cLIGHTHOUSE_SCOPE_UNSPECIFIED\x10\x00\x12%\n!LIGHTHOUSE_SCOPE_CONFIGURED_PAGES\x10\x01\x12&\n\"LIGHTHOUSE_SCOPE_ANONYMOUS_LANDING\x10\x02*\x89\x01\n\x1dLighthouseAccessibilityStatus\x12/\n+LIGHTHOUSE_ACCESSIBILITY_STATUS_UNSPECIFIED\x10\x00\x12\x37\n3LIGHTHOUSE_ACCESSIBILITY_STATUS_OBSERVED_NON_GATING\x10\x01\x32\xa4\x01\n\x11LighthouseService\x12\x8e\x01\n\rRunLighthouse\x12=.vrooli.performance_health.v1.lighthouse.RunLighthouseRequest\x1a>.vrooli.performance_health.v1.lighthouse.RunLighthouseResponseB_Z]github.com/vrooli/vrooli/packages/proto/gen/go/performance-health/v1/lighthouse;lighthouse_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -33,16 +33,18 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'performance_health.v1.light
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'Z]github.com/vrooli/vrooli/packages/proto/gen/go/performance-health/v1/lighthouse;lighthouse_v1'
-  _globals['_LIGHTHOUSEOUTCOME']._serialized_start=801
-  _globals['_LIGHTHOUSEOUTCOME']._serialized_end=950
-  _globals['_LIGHTHOUSEACCESSIBILITYSTATUS']._serialized_start=953
-  _globals['_LIGHTHOUSEACCESSIBILITYSTATUS']._serialized_end=1090
-  _globals['_RUNLIGHTHOUSEREQUEST']._serialized_start=119
-  _globals['_RUNLIGHTHOUSEREQUEST']._serialized_end=189
-  _globals['_RUNLIGHTHOUSERESPONSE']._serialized_start=192
-  _globals['_RUNLIGHTHOUSERESPONSE']._serialized_end=482
-  _globals['_PAGESCORE']._serialized_start=485
-  _globals['_PAGESCORE']._serialized_end=798
-  _globals['_LIGHTHOUSESERVICE']._serialized_start=1093
-  _globals['_LIGHTHOUSESERVICE']._serialized_end=1257
+  _globals['_LIGHTHOUSEOUTCOME']._serialized_start=1123
+  _globals['_LIGHTHOUSEOUTCOME']._serialized_end=1272
+  _globals['_LIGHTHOUSESCOPE']._serialized_start=1275
+  _globals['_LIGHTHOUSESCOPE']._serialized_end=1405
+  _globals['_LIGHTHOUSEACCESSIBILITYSTATUS']._serialized_start=1408
+  _globals['_LIGHTHOUSEACCESSIBILITYSTATUS']._serialized_end=1545
+  _globals['_RUNLIGHTHOUSEREQUEST']._serialized_start=120
+  _globals['_RUNLIGHTHOUSEREQUEST']._serialized_end=287
+  _globals['_RUNLIGHTHOUSERESPONSE']._serialized_start=290
+  _globals['_RUNLIGHTHOUSERESPONSE']._serialized_end=722
+  _globals['_PAGESCORE']._serialized_start=725
+  _globals['_PAGESCORE']._serialized_end=1120
+  _globals['_LIGHTHOUSESERVICE']._serialized_start=1548
+  _globals['_LIGHTHOUSESERVICE']._serialized_end=1712
 # @@protoc_insertion_point(module_scope)

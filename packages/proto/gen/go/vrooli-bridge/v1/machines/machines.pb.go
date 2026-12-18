@@ -2054,10 +2054,13 @@ func (x *ApplyMachinePolicyResponse) GetPolicy() *EffectivePolicy {
 // Revocation is deliberately separate from Machine archive/removal and SSH
 // cleanup. It revokes the current paired Node locally first.
 type RevokeMachineNodeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	MachineId     string                 `protobuf:"bytes,1,opt,name=machine_id,json=machineId,proto3" json:"machine_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Exactly one target. A scoped request omits machine_id so an older
+	// server cannot accidentally revoke the latest node instead.
+	MachineId          string              `protobuf:"bytes,1,opt,name=machine_id,json=machineId,proto3" json:"machine_id,omitempty"`
+	ExpectedEnrollment *ReviewedEnrollment `protobuf:"bytes,2,opt,name=expected_enrollment,json=expectedEnrollment,proto3" json:"expected_enrollment,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *RevokeMachineNodeRequest) Reset() {
@@ -2097,6 +2100,314 @@ func (x *RevokeMachineNodeRequest) GetMachineId() string {
 	return ""
 }
 
+func (x *RevokeMachineNodeRequest) GetExpectedEnrollment() *ReviewedEnrollment {
+	if x != nil {
+		return x.ExpectedEnrollment
+	}
+	return nil
+}
+
+type ReviewedEnrollment struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	MachineId            string                 `protobuf:"bytes,1,opt,name=machine_id,json=machineId,proto3" json:"machine_id,omitempty"`
+	NodeId               string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	EnrollmentGeneration int64                  `protobuf:"varint,3,opt,name=enrollment_generation,json=enrollmentGeneration,proto3" json:"enrollment_generation,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *ReviewedEnrollment) Reset() {
+	*x = ReviewedEnrollment{}
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewedEnrollment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewedEnrollment) ProtoMessage() {}
+
+func (x *ReviewedEnrollment) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewedEnrollment.ProtoReflect.Descriptor instead.
+func (*ReviewedEnrollment) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *ReviewedEnrollment) GetMachineId() string {
+	if x != nil {
+		return x.MachineId
+	}
+	return ""
+}
+
+func (x *ReviewedEnrollment) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *ReviewedEnrollment) GetEnrollmentGeneration() int64 {
+	if x != nil {
+		return x.EnrollmentGeneration
+	}
+	return 0
+}
+
+type SetDesktopLinkRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enrollment    *ReviewedEnrollment    `protobuf:"bytes,1,opt,name=enrollment,proto3" json:"enrollment,omitempty"`
+	Enabled       bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetDesktopLinkRequest) Reset() {
+	*x = SetDesktopLinkRequest{}
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetDesktopLinkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetDesktopLinkRequest) ProtoMessage() {}
+
+func (x *SetDesktopLinkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetDesktopLinkRequest.ProtoReflect.Descriptor instead.
+func (*SetDesktopLinkRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *SetDesktopLinkRequest) GetEnrollment() *ReviewedEnrollment {
+	if x != nil {
+		return x.Enrollment
+	}
+	return nil
+}
+
+func (x *SetDesktopLinkRequest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type DesktopLink struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enrollment    *ReviewedEnrollment    `protobuf:"bytes,1,opt,name=enrollment,proto3" json:"enrollment,omitempty"`
+	Enabled       bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Connected     bool                   `protobuf:"varint,3,opt,name=connected,proto3" json:"connected,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesktopLink) Reset() {
+	*x = DesktopLink{}
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesktopLink) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesktopLink) ProtoMessage() {}
+
+func (x *DesktopLink) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesktopLink.ProtoReflect.Descriptor instead.
+func (*DesktopLink) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *DesktopLink) GetEnrollment() *ReviewedEnrollment {
+	if x != nil {
+		return x.Enrollment
+	}
+	return nil
+}
+
+func (x *DesktopLink) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *DesktopLink) GetConnected() bool {
+	if x != nil {
+		return x.Connected
+	}
+	return false
+}
+
+type UpdatePairedAgentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enrollment    *ReviewedEnrollment    `protobuf:"bytes,1,opt,name=enrollment,proto3" json:"enrollment,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdatePairedAgentRequest) Reset() {
+	*x = UpdatePairedAgentRequest{}
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdatePairedAgentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdatePairedAgentRequest) ProtoMessage() {}
+
+func (x *UpdatePairedAgentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdatePairedAgentRequest.ProtoReflect.Descriptor instead.
+func (*UpdatePairedAgentRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *UpdatePairedAgentRequest) GetEnrollment() *ReviewedEnrollment {
+	if x != nil {
+		return x.Enrollment
+	}
+	return nil
+}
+
+type UpdatePairedAgentResponse struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Enrollment *ReviewedEnrollment    `protobuf:"bytes,1,opt,name=enrollment,proto3" json:"enrollment,omitempty"`
+	// The controller build and the installed, locally signed binary differ.
+	BuildSha256     string `protobuf:"bytes,2,opt,name=build_sha256,json=buildSha256,proto3" json:"build_sha256,omitempty"`
+	InstalledSha256 string `protobuf:"bytes,3,opt,name=installed_sha256,json=installedSha256,proto3" json:"installed_sha256,omitempty"`
+	Changed         bool   `protobuf:"varint,4,opt,name=changed,proto3" json:"changed,omitempty"`
+	Connected       bool   `protobuf:"varint,5,opt,name=connected,proto3" json:"connected,omitempty"`
+	DryRun          bool   `protobuf:"varint,6,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *UpdatePairedAgentResponse) Reset() {
+	*x = UpdatePairedAgentResponse{}
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdatePairedAgentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdatePairedAgentResponse) ProtoMessage() {}
+
+func (x *UpdatePairedAgentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdatePairedAgentResponse.ProtoReflect.Descriptor instead.
+func (*UpdatePairedAgentResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *UpdatePairedAgentResponse) GetEnrollment() *ReviewedEnrollment {
+	if x != nil {
+		return x.Enrollment
+	}
+	return nil
+}
+
+func (x *UpdatePairedAgentResponse) GetBuildSha256() string {
+	if x != nil {
+		return x.BuildSha256
+	}
+	return ""
+}
+
+func (x *UpdatePairedAgentResponse) GetInstalledSha256() string {
+	if x != nil {
+		return x.InstalledSha256
+	}
+	return ""
+}
+
+func (x *UpdatePairedAgentResponse) GetChanged() bool {
+	if x != nil {
+		return x.Changed
+	}
+	return false
+}
+
+func (x *UpdatePairedAgentResponse) GetConnected() bool {
+	if x != nil {
+		return x.Connected
+	}
+	return false
+}
+
+func (x *UpdatePairedAgentResponse) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
 type RevokeMachineNodeResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Machine       *Machine               `protobuf:"bytes,1,opt,name=machine,proto3" json:"machine,omitempty"`
@@ -2107,7 +2418,7 @@ type RevokeMachineNodeResponse struct {
 
 func (x *RevokeMachineNodeResponse) Reset() {
 	*x = RevokeMachineNodeResponse{}
-	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[32]
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2119,7 +2430,7 @@ func (x *RevokeMachineNodeResponse) String() string {
 func (*RevokeMachineNodeResponse) ProtoMessage() {}
 
 func (x *RevokeMachineNodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[32]
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2132,7 +2443,7 @@ func (x *RevokeMachineNodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeMachineNodeResponse.ProtoReflect.Descriptor instead.
 func (*RevokeMachineNodeResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{32}
+	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *RevokeMachineNodeResponse) GetMachine() *Machine {
@@ -2161,7 +2472,7 @@ type RepairMachineRequest struct {
 
 func (x *RepairMachineRequest) Reset() {
 	*x = RepairMachineRequest{}
-	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[33]
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2173,7 +2484,7 @@ func (x *RepairMachineRequest) String() string {
 func (*RepairMachineRequest) ProtoMessage() {}
 
 func (x *RepairMachineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[33]
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2186,7 +2497,7 @@ func (x *RepairMachineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RepairMachineRequest.ProtoReflect.Descriptor instead.
 func (*RepairMachineRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{33}
+	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RepairMachineRequest) GetMachineId() string {
@@ -2207,7 +2518,7 @@ type RepairMachineResponse struct {
 
 func (x *RepairMachineResponse) Reset() {
 	*x = RepairMachineResponse{}
-	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[34]
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2219,7 +2530,7 @@ func (x *RepairMachineResponse) String() string {
 func (*RepairMachineResponse) ProtoMessage() {}
 
 func (x *RepairMachineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[34]
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2232,7 +2543,7 @@ func (x *RepairMachineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RepairMachineResponse.ProtoReflect.Descriptor instead.
 func (*RepairMachineResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{34}
+	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *RepairMachineResponse) GetMachine() *Machine {
@@ -2269,7 +2580,7 @@ type MergeMachinesRequest struct {
 
 func (x *MergeMachinesRequest) Reset() {
 	*x = MergeMachinesRequest{}
-	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[35]
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2281,7 +2592,7 @@ func (x *MergeMachinesRequest) String() string {
 func (*MergeMachinesRequest) ProtoMessage() {}
 
 func (x *MergeMachinesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[35]
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2294,7 +2605,7 @@ func (x *MergeMachinesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergeMachinesRequest.ProtoReflect.Descriptor instead.
 func (*MergeMachinesRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{35}
+	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *MergeMachinesRequest) GetFromMachineId() string {
@@ -2321,7 +2632,7 @@ type MergeMachinesResponse struct {
 
 func (x *MergeMachinesResponse) Reset() {
 	*x = MergeMachinesResponse{}
-	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[36]
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2333,7 +2644,7 @@ func (x *MergeMachinesResponse) String() string {
 func (*MergeMachinesResponse) ProtoMessage() {}
 
 func (x *MergeMachinesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[36]
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2346,7 +2657,7 @@ func (x *MergeMachinesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergeMachinesResponse.ProtoReflect.Descriptor instead.
 func (*MergeMachinesResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{36}
+	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *MergeMachinesResponse) GetMachine() *Machine {
@@ -2377,7 +2688,7 @@ type RotateMachineCredentialStoreRequest struct {
 
 func (x *RotateMachineCredentialStoreRequest) Reset() {
 	*x = RotateMachineCredentialStoreRequest{}
-	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[37]
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2389,7 +2700,7 @@ func (x *RotateMachineCredentialStoreRequest) String() string {
 func (*RotateMachineCredentialStoreRequest) ProtoMessage() {}
 
 func (x *RotateMachineCredentialStoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[37]
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2402,7 +2713,7 @@ func (x *RotateMachineCredentialStoreRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use RotateMachineCredentialStoreRequest.ProtoReflect.Descriptor instead.
 func (*RotateMachineCredentialStoreRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{37}
+	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *RotateMachineCredentialStoreRequest) GetMachineId() string {
@@ -2429,7 +2740,7 @@ type RotateMachineCredentialStoreResponse struct {
 
 func (x *RotateMachineCredentialStoreResponse) Reset() {
 	*x = RotateMachineCredentialStoreResponse{}
-	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[38]
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2441,7 +2752,7 @@ func (x *RotateMachineCredentialStoreResponse) String() string {
 func (*RotateMachineCredentialStoreResponse) ProtoMessage() {}
 
 func (x *RotateMachineCredentialStoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[38]
+	mi := &file_vrooli_bridge_v1_machines_machines_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2454,7 +2765,7 @@ func (x *RotateMachineCredentialStoreResponse) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use RotateMachineCredentialStoreResponse.ProtoReflect.Descriptor instead.
 func (*RotateMachineCredentialStoreResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{38}
+	return file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *RotateMachineCredentialStoreResponse) GetMachineId() string {
@@ -2661,10 +2972,40 @@ const file_vrooli_bridge_v1_machines_machines_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xac\x01\n" +
 	"\x1aApplyMachinePolicyResponse\x12C\n" +
 	"\amachine\x18\x01 \x01(\v2).vrooli.vrooli_bridge.v1.machines.MachineR\amachine\x12I\n" +
-	"\x06policy\x18\x02 \x01(\v21.vrooli.vrooli_bridge.v1.machines.EffectivePolicyR\x06policy\"9\n" +
+	"\x06policy\x18\x02 \x01(\v21.vrooli.vrooli_bridge.v1.machines.EffectivePolicyR\x06policy\"\xa0\x01\n" +
 	"\x18RevokeMachineNodeRequest\x12\x1d\n" +
 	"\n" +
-	"machine_id\x18\x01 \x01(\tR\tmachineId\"\x88\x01\n" +
+	"machine_id\x18\x01 \x01(\tR\tmachineId\x12e\n" +
+	"\x13expected_enrollment\x18\x02 \x01(\v24.vrooli.vrooli_bridge.v1.machines.ReviewedEnrollmentR\x12expectedEnrollment\"\x81\x01\n" +
+	"\x12ReviewedEnrollment\x12\x1d\n" +
+	"\n" +
+	"machine_id\x18\x01 \x01(\tR\tmachineId\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x123\n" +
+	"\x15enrollment_generation\x18\x03 \x01(\x03R\x14enrollmentGeneration\"\x87\x01\n" +
+	"\x15SetDesktopLinkRequest\x12T\n" +
+	"\n" +
+	"enrollment\x18\x01 \x01(\v24.vrooli.vrooli_bridge.v1.machines.ReviewedEnrollmentR\n" +
+	"enrollment\x12\x18\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\"\x9b\x01\n" +
+	"\vDesktopLink\x12T\n" +
+	"\n" +
+	"enrollment\x18\x01 \x01(\v24.vrooli.vrooli_bridge.v1.machines.ReviewedEnrollmentR\n" +
+	"enrollment\x12\x18\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x1c\n" +
+	"\tconnected\x18\x03 \x01(\bR\tconnected\"p\n" +
+	"\x18UpdatePairedAgentRequest\x12T\n" +
+	"\n" +
+	"enrollment\x18\x01 \x01(\v24.vrooli.vrooli_bridge.v1.machines.ReviewedEnrollmentR\n" +
+	"enrollment\"\x90\x02\n" +
+	"\x19UpdatePairedAgentResponse\x12T\n" +
+	"\n" +
+	"enrollment\x18\x01 \x01(\v24.vrooli.vrooli_bridge.v1.machines.ReviewedEnrollmentR\n" +
+	"enrollment\x12!\n" +
+	"\fbuild_sha256\x18\x02 \x01(\tR\vbuildSha256\x12)\n" +
+	"\x10installed_sha256\x18\x03 \x01(\tR\x0finstalledSha256\x12\x18\n" +
+	"\achanged\x18\x04 \x01(\bR\achanged\x12\x1c\n" +
+	"\tconnected\x18\x05 \x01(\bR\tconnected\x12\x17\n" +
+	"\adry_run\x18\x06 \x01(\bR\x06dryRun\"\x88\x01\n" +
 	"\x19RevokeMachineNodeResponse\x12C\n" +
 	"\amachine\x18\x01 \x01(\v2).vrooli.vrooli_bridge.v1.machines.MachineR\amachine\x12&\n" +
 	"\x0frevoked_node_id\x18\x02 \x01(\tR\rrevokedNodeId\"5\n" +
@@ -2690,7 +3031,7 @@ const file_vrooli_bridge_v1_machines_machines_proto_rawDesc = "" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x18\n" +
 	"\aresumed\x18\x03 \x01(\bR\aresumed\x12!\n" +
 	"\fagent_unlock\x18\x04 \x01(\tR\vagentUnlock\x12\x16\n" +
-	"\x06detail\x18\x05 \x01(\tR\x06detail2\xe6\x12\n" +
+	"\x06detail\x18\x05 \x01(\tR\x06detail2\xef\x14\n" +
 	"\x0eMachineService\x12\x80\x01\n" +
 	"\rCreateMachine\x126.vrooli.vrooli_bridge.v1.machines.CreateMachineRequest\x1a7.vrooli.vrooli_bridge.v1.machines.CreateMachineResponse\x12w\n" +
 	"\n" +
@@ -2705,7 +3046,9 @@ const file_vrooli_bridge_v1_machines_machines_proto_rawDesc = "" +
 	"\x12ApplyMachinePolicy\x12;.vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyRequest\x1a<.vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyResponse\x12\x84\x01\n" +
 	"\x17GetMachineConfiguration\x123.vrooli.vrooli_bridge.v1.machines.GetMachineRequest\x1a4.vrooli.vrooli_bridge.v1.machines.GetMachineResponse\x12\x96\x01\n" +
 	"\x19ApplyMachineConfiguration\x12;.vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyRequest\x1a<.vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyResponse\x12|\n" +
-	"\x0fGetMachineDrift\x123.vrooli.vrooli_bridge.v1.machines.GetMachineRequest\x1a4.vrooli.vrooli_bridge.v1.machines.GetMachineResponse\x12\x8c\x01\n" +
+	"\x0fGetMachineDrift\x123.vrooli.vrooli_bridge.v1.machines.GetMachineRequest\x1a4.vrooli.vrooli_bridge.v1.machines.GetMachineResponse\x12x\n" +
+	"\x0eSetDesktopLink\x127.vrooli.vrooli_bridge.v1.machines.SetDesktopLinkRequest\x1a-.vrooli.vrooli_bridge.v1.machines.DesktopLink\x12\x8c\x01\n" +
+	"\x11UpdatePairedAgent\x12:.vrooli.vrooli_bridge.v1.machines.UpdatePairedAgentRequest\x1a;.vrooli.vrooli_bridge.v1.machines.UpdatePairedAgentResponse\x12\x8c\x01\n" +
 	"\x11RevokeMachineNode\x12:.vrooli.vrooli_bridge.v1.machines.RevokeMachineNodeRequest\x1a;.vrooli.vrooli_bridge.v1.machines.RevokeMachineNodeResponse\x12\x80\x01\n" +
 	"\rRepairMachine\x126.vrooli.vrooli_bridge.v1.machines.RepairMachineRequest\x1a7.vrooli.vrooli_bridge.v1.machines.RepairMachineResponse\x12\x80\x01\n" +
 	"\rMergeMachines\x126.vrooli.vrooli_bridge.v1.machines.MergeMachinesRequest\x1a7.vrooli.vrooli_bridge.v1.machines.MergeMachinesResponse\x12\xad\x01\n" +
@@ -2723,7 +3066,7 @@ func file_vrooli_bridge_v1_machines_machines_proto_rawDescGZIP() []byte {
 	return file_vrooli_bridge_v1_machines_machines_proto_rawDescData
 }
 
-var file_vrooli_bridge_v1_machines_machines_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
+var file_vrooli_bridge_v1_machines_machines_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
 var file_vrooli_bridge_v1_machines_machines_proto_goTypes = []any{
 	(*ConnectionLocator)(nil),                    // 0: vrooli.vrooli_bridge.v1.machines.ConnectionLocator
 	(*NodeLineage)(nil),                          // 1: vrooli.vrooli_bridge.v1.machines.NodeLineage
@@ -2757,31 +3100,36 @@ var file_vrooli_bridge_v1_machines_machines_proto_goTypes = []any{
 	(*ApplyMachinePolicyRequest)(nil),            // 29: vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyRequest
 	(*ApplyMachinePolicyResponse)(nil),           // 30: vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyResponse
 	(*RevokeMachineNodeRequest)(nil),             // 31: vrooli.vrooli_bridge.v1.machines.RevokeMachineNodeRequest
-	(*RevokeMachineNodeResponse)(nil),            // 32: vrooli.vrooli_bridge.v1.machines.RevokeMachineNodeResponse
-	(*RepairMachineRequest)(nil),                 // 33: vrooli.vrooli_bridge.v1.machines.RepairMachineRequest
-	(*RepairMachineResponse)(nil),                // 34: vrooli.vrooli_bridge.v1.machines.RepairMachineResponse
-	(*MergeMachinesRequest)(nil),                 // 35: vrooli.vrooli_bridge.v1.machines.MergeMachinesRequest
-	(*MergeMachinesResponse)(nil),                // 36: vrooli.vrooli_bridge.v1.machines.MergeMachinesResponse
-	(*RotateMachineCredentialStoreRequest)(nil),  // 37: vrooli.vrooli_bridge.v1.machines.RotateMachineCredentialStoreRequest
-	(*RotateMachineCredentialStoreResponse)(nil), // 38: vrooli.vrooli_bridge.v1.machines.RotateMachineCredentialStoreResponse
-	nil,                           // 39: vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyRequest.OverridesEntry
-	(*timestamppb.Timestamp)(nil), // 40: google.protobuf.Timestamp
+	(*ReviewedEnrollment)(nil),                   // 32: vrooli.vrooli_bridge.v1.machines.ReviewedEnrollment
+	(*SetDesktopLinkRequest)(nil),                // 33: vrooli.vrooli_bridge.v1.machines.SetDesktopLinkRequest
+	(*DesktopLink)(nil),                          // 34: vrooli.vrooli_bridge.v1.machines.DesktopLink
+	(*UpdatePairedAgentRequest)(nil),             // 35: vrooli.vrooli_bridge.v1.machines.UpdatePairedAgentRequest
+	(*UpdatePairedAgentResponse)(nil),            // 36: vrooli.vrooli_bridge.v1.machines.UpdatePairedAgentResponse
+	(*RevokeMachineNodeResponse)(nil),            // 37: vrooli.vrooli_bridge.v1.machines.RevokeMachineNodeResponse
+	(*RepairMachineRequest)(nil),                 // 38: vrooli.vrooli_bridge.v1.machines.RepairMachineRequest
+	(*RepairMachineResponse)(nil),                // 39: vrooli.vrooli_bridge.v1.machines.RepairMachineResponse
+	(*MergeMachinesRequest)(nil),                 // 40: vrooli.vrooli_bridge.v1.machines.MergeMachinesRequest
+	(*MergeMachinesResponse)(nil),                // 41: vrooli.vrooli_bridge.v1.machines.MergeMachinesResponse
+	(*RotateMachineCredentialStoreRequest)(nil),  // 42: vrooli.vrooli_bridge.v1.machines.RotateMachineCredentialStoreRequest
+	(*RotateMachineCredentialStoreResponse)(nil), // 43: vrooli.vrooli_bridge.v1.machines.RotateMachineCredentialStoreResponse
+	nil,                           // 44: vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyRequest.OverridesEntry
+	(*timestamppb.Timestamp)(nil), // 45: google.protobuf.Timestamp
 }
 var file_vrooli_bridge_v1_machines_machines_proto_depIdxs = []int32{
-	40, // 0: vrooli.vrooli_bridge.v1.machines.NodeLineage.linked_at:type_name -> google.protobuf.Timestamp
-	40, // 1: vrooli.vrooli_bridge.v1.machines.NodeLineage.superseded_at:type_name -> google.protobuf.Timestamp
+	45, // 0: vrooli.vrooli_bridge.v1.machines.NodeLineage.linked_at:type_name -> google.protobuf.Timestamp
+	45, // 1: vrooli.vrooli_bridge.v1.machines.NodeLineage.superseded_at:type_name -> google.protobuf.Timestamp
 	0,  // 2: vrooli.vrooli_bridge.v1.machines.Machine.locators:type_name -> vrooli.vrooli_bridge.v1.machines.ConnectionLocator
 	1,  // 3: vrooli.vrooli_bridge.v1.machines.Machine.node_lineage:type_name -> vrooli.vrooli_bridge.v1.machines.NodeLineage
-	40, // 4: vrooli.vrooli_bridge.v1.machines.Machine.created_at:type_name -> google.protobuf.Timestamp
-	40, // 5: vrooli.vrooli_bridge.v1.machines.Machine.updated_at:type_name -> google.protobuf.Timestamp
-	40, // 6: vrooli.vrooli_bridge.v1.machines.Machine.archived_at:type_name -> google.protobuf.Timestamp
-	40, // 7: vrooli.vrooli_bridge.v1.machines.Machine.removed_at:type_name -> google.protobuf.Timestamp
-	40, // 8: vrooli.vrooli_bridge.v1.machines.Machine.applied_at:type_name -> google.protobuf.Timestamp
+	45, // 4: vrooli.vrooli_bridge.v1.machines.Machine.created_at:type_name -> google.protobuf.Timestamp
+	45, // 5: vrooli.vrooli_bridge.v1.machines.Machine.updated_at:type_name -> google.protobuf.Timestamp
+	45, // 6: vrooli.vrooli_bridge.v1.machines.Machine.archived_at:type_name -> google.protobuf.Timestamp
+	45, // 7: vrooli.vrooli_bridge.v1.machines.Machine.removed_at:type_name -> google.protobuf.Timestamp
+	45, // 8: vrooli.vrooli_bridge.v1.machines.Machine.applied_at:type_name -> google.protobuf.Timestamp
 	0,  // 9: vrooli.vrooli_bridge.v1.machines.CreateMachineRequest.locators:type_name -> vrooli.vrooli_bridge.v1.machines.ConnectionLocator
 	2,  // 10: vrooli.vrooli_bridge.v1.machines.CreateMachineResponse.machine:type_name -> vrooli.vrooli_bridge.v1.machines.Machine
-	40, // 11: vrooli.vrooli_bridge.v1.machines.EnrollmentAttempt.created_at:type_name -> google.protobuf.Timestamp
-	40, // 12: vrooli.vrooli_bridge.v1.machines.EnrollmentAttempt.terminal_at:type_name -> google.protobuf.Timestamp
-	40, // 13: vrooli.vrooli_bridge.v1.machines.MachineAuditEvent.created_at:type_name -> google.protobuf.Timestamp
+	45, // 11: vrooli.vrooli_bridge.v1.machines.EnrollmentAttempt.created_at:type_name -> google.protobuf.Timestamp
+	45, // 12: vrooli.vrooli_bridge.v1.machines.EnrollmentAttempt.terminal_at:type_name -> google.protobuf.Timestamp
+	45, // 13: vrooli.vrooli_bridge.v1.machines.MachineAuditEvent.created_at:type_name -> google.protobuf.Timestamp
 	2,  // 14: vrooli.vrooli_bridge.v1.machines.GetMachineResponse.machine:type_name -> vrooli.vrooli_bridge.v1.machines.Machine
 	6,  // 15: vrooli.vrooli_bridge.v1.machines.GetMachineResponse.enrollment_attempts:type_name -> vrooli.vrooli_bridge.v1.machines.EnrollmentAttempt
 	7,  // 16: vrooli.vrooli_bridge.v1.machines.GetMachineResponse.current_node:type_name -> vrooli.vrooli_bridge.v1.machines.CurrentNodeProjection
@@ -2793,59 +3141,68 @@ var file_vrooli_bridge_v1_machines_machines_proto_depIdxs = []int32{
 	2,  // 22: vrooli.vrooli_bridge.v1.machines.ListMachinesResponse.machines:type_name -> vrooli.vrooli_bridge.v1.machines.Machine
 	2,  // 23: vrooli.vrooli_bridge.v1.machines.ArchiveMachineResponse.machine:type_name -> vrooli.vrooli_bridge.v1.machines.Machine
 	2,  // 24: vrooli.vrooli_bridge.v1.machines.RemoveMachineResponse.machine:type_name -> vrooli.vrooli_bridge.v1.machines.Machine
-	40, // 25: vrooli.vrooli_bridge.v1.machines.MachineTrust.updated_at:type_name -> google.protobuf.Timestamp
+	45, // 25: vrooli.vrooli_bridge.v1.machines.MachineTrust.updated_at:type_name -> google.protobuf.Timestamp
 	18, // 26: vrooli.vrooli_bridge.v1.machines.GetMachineTrustResponse.trust:type_name -> vrooli.vrooli_bridge.v1.machines.MachineTrust
 	18, // 27: vrooli.vrooli_bridge.v1.machines.ReviewMachineHostKeyResponse.trust:type_name -> vrooli.vrooli_bridge.v1.machines.MachineTrust
-	40, // 28: vrooli.vrooli_bridge.v1.machines.MachineCleanup.created_at:type_name -> google.protobuf.Timestamp
-	40, // 29: vrooli.vrooli_bridge.v1.machines.MachineCleanup.updated_at:type_name -> google.protobuf.Timestamp
-	40, // 30: vrooli.vrooli_bridge.v1.machines.MachineCleanup.acknowledged_at:type_name -> google.protobuf.Timestamp
+	45, // 28: vrooli.vrooli_bridge.v1.machines.MachineCleanup.created_at:type_name -> google.protobuf.Timestamp
+	45, // 29: vrooli.vrooli_bridge.v1.machines.MachineCleanup.updated_at:type_name -> google.protobuf.Timestamp
+	45, // 30: vrooli.vrooli_bridge.v1.machines.MachineCleanup.acknowledged_at:type_name -> google.protobuf.Timestamp
 	23, // 31: vrooli.vrooli_bridge.v1.machines.RequestMachineSSHCleanupResponse.cleanup:type_name -> vrooli.vrooli_bridge.v1.machines.MachineCleanup
 	23, // 32: vrooli.vrooli_bridge.v1.machines.UpdateMachineCleanupResponse.cleanup:type_name -> vrooli.vrooli_bridge.v1.machines.MachineCleanup
-	39, // 33: vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyRequest.overrides:type_name -> vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyRequest.OverridesEntry
+	44, // 33: vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyRequest.overrides:type_name -> vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyRequest.OverridesEntry
 	2,  // 34: vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyResponse.machine:type_name -> vrooli.vrooli_bridge.v1.machines.Machine
 	28, // 35: vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyResponse.policy:type_name -> vrooli.vrooli_bridge.v1.machines.EffectivePolicy
-	2,  // 36: vrooli.vrooli_bridge.v1.machines.RevokeMachineNodeResponse.machine:type_name -> vrooli.vrooli_bridge.v1.machines.Machine
-	2,  // 37: vrooli.vrooli_bridge.v1.machines.RepairMachineResponse.machine:type_name -> vrooli.vrooli_bridge.v1.machines.Machine
-	2,  // 38: vrooli.vrooli_bridge.v1.machines.MergeMachinesResponse.machine:type_name -> vrooli.vrooli_bridge.v1.machines.Machine
-	3,  // 39: vrooli.vrooli_bridge.v1.machines.MachineService.CreateMachine:input_type -> vrooli.vrooli_bridge.v1.machines.CreateMachineRequest
-	5,  // 40: vrooli.vrooli_bridge.v1.machines.MachineService.GetMachine:input_type -> vrooli.vrooli_bridge.v1.machines.GetMachineRequest
-	12, // 41: vrooli.vrooli_bridge.v1.machines.MachineService.ListMachines:input_type -> vrooli.vrooli_bridge.v1.machines.ListMachinesRequest
-	14, // 42: vrooli.vrooli_bridge.v1.machines.MachineService.ArchiveMachine:input_type -> vrooli.vrooli_bridge.v1.machines.ArchiveMachineRequest
-	16, // 43: vrooli.vrooli_bridge.v1.machines.MachineService.RemoveMachine:input_type -> vrooli.vrooli_bridge.v1.machines.RemoveMachineRequest
-	19, // 44: vrooli.vrooli_bridge.v1.machines.MachineService.GetMachineTrust:input_type -> vrooli.vrooli_bridge.v1.machines.GetMachineTrustRequest
-	21, // 45: vrooli.vrooli_bridge.v1.machines.MachineService.ReviewMachineHostKey:input_type -> vrooli.vrooli_bridge.v1.machines.ReviewMachineHostKeyRequest
-	24, // 46: vrooli.vrooli_bridge.v1.machines.MachineService.RequestMachineSSHCleanup:input_type -> vrooli.vrooli_bridge.v1.machines.RequestMachineSSHCleanupRequest
-	26, // 47: vrooli.vrooli_bridge.v1.machines.MachineService.UpdateMachineCleanup:input_type -> vrooli.vrooli_bridge.v1.machines.UpdateMachineCleanupRequest
-	29, // 48: vrooli.vrooli_bridge.v1.machines.MachineService.ApplyMachinePolicy:input_type -> vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyRequest
-	5,  // 49: vrooli.vrooli_bridge.v1.machines.MachineService.GetMachineConfiguration:input_type -> vrooli.vrooli_bridge.v1.machines.GetMachineRequest
-	29, // 50: vrooli.vrooli_bridge.v1.machines.MachineService.ApplyMachineConfiguration:input_type -> vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyRequest
-	5,  // 51: vrooli.vrooli_bridge.v1.machines.MachineService.GetMachineDrift:input_type -> vrooli.vrooli_bridge.v1.machines.GetMachineRequest
-	31, // 52: vrooli.vrooli_bridge.v1.machines.MachineService.RevokeMachineNode:input_type -> vrooli.vrooli_bridge.v1.machines.RevokeMachineNodeRequest
-	33, // 53: vrooli.vrooli_bridge.v1.machines.MachineService.RepairMachine:input_type -> vrooli.vrooli_bridge.v1.machines.RepairMachineRequest
-	35, // 54: vrooli.vrooli_bridge.v1.machines.MachineService.MergeMachines:input_type -> vrooli.vrooli_bridge.v1.machines.MergeMachinesRequest
-	37, // 55: vrooli.vrooli_bridge.v1.machines.MachineService.RotateMachineCredentialStore:input_type -> vrooli.vrooli_bridge.v1.machines.RotateMachineCredentialStoreRequest
-	4,  // 56: vrooli.vrooli_bridge.v1.machines.MachineService.CreateMachine:output_type -> vrooli.vrooli_bridge.v1.machines.CreateMachineResponse
-	11, // 57: vrooli.vrooli_bridge.v1.machines.MachineService.GetMachine:output_type -> vrooli.vrooli_bridge.v1.machines.GetMachineResponse
-	13, // 58: vrooli.vrooli_bridge.v1.machines.MachineService.ListMachines:output_type -> vrooli.vrooli_bridge.v1.machines.ListMachinesResponse
-	15, // 59: vrooli.vrooli_bridge.v1.machines.MachineService.ArchiveMachine:output_type -> vrooli.vrooli_bridge.v1.machines.ArchiveMachineResponse
-	17, // 60: vrooli.vrooli_bridge.v1.machines.MachineService.RemoveMachine:output_type -> vrooli.vrooli_bridge.v1.machines.RemoveMachineResponse
-	20, // 61: vrooli.vrooli_bridge.v1.machines.MachineService.GetMachineTrust:output_type -> vrooli.vrooli_bridge.v1.machines.GetMachineTrustResponse
-	22, // 62: vrooli.vrooli_bridge.v1.machines.MachineService.ReviewMachineHostKey:output_type -> vrooli.vrooli_bridge.v1.machines.ReviewMachineHostKeyResponse
-	25, // 63: vrooli.vrooli_bridge.v1.machines.MachineService.RequestMachineSSHCleanup:output_type -> vrooli.vrooli_bridge.v1.machines.RequestMachineSSHCleanupResponse
-	27, // 64: vrooli.vrooli_bridge.v1.machines.MachineService.UpdateMachineCleanup:output_type -> vrooli.vrooli_bridge.v1.machines.UpdateMachineCleanupResponse
-	30, // 65: vrooli.vrooli_bridge.v1.machines.MachineService.ApplyMachinePolicy:output_type -> vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyResponse
-	11, // 66: vrooli.vrooli_bridge.v1.machines.MachineService.GetMachineConfiguration:output_type -> vrooli.vrooli_bridge.v1.machines.GetMachineResponse
-	30, // 67: vrooli.vrooli_bridge.v1.machines.MachineService.ApplyMachineConfiguration:output_type -> vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyResponse
-	11, // 68: vrooli.vrooli_bridge.v1.machines.MachineService.GetMachineDrift:output_type -> vrooli.vrooli_bridge.v1.machines.GetMachineResponse
-	32, // 69: vrooli.vrooli_bridge.v1.machines.MachineService.RevokeMachineNode:output_type -> vrooli.vrooli_bridge.v1.machines.RevokeMachineNodeResponse
-	34, // 70: vrooli.vrooli_bridge.v1.machines.MachineService.RepairMachine:output_type -> vrooli.vrooli_bridge.v1.machines.RepairMachineResponse
-	36, // 71: vrooli.vrooli_bridge.v1.machines.MachineService.MergeMachines:output_type -> vrooli.vrooli_bridge.v1.machines.MergeMachinesResponse
-	38, // 72: vrooli.vrooli_bridge.v1.machines.MachineService.RotateMachineCredentialStore:output_type -> vrooli.vrooli_bridge.v1.machines.RotateMachineCredentialStoreResponse
-	56, // [56:73] is the sub-list for method output_type
-	39, // [39:56] is the sub-list for method input_type
-	39, // [39:39] is the sub-list for extension type_name
-	39, // [39:39] is the sub-list for extension extendee
-	0,  // [0:39] is the sub-list for field type_name
+	32, // 36: vrooli.vrooli_bridge.v1.machines.RevokeMachineNodeRequest.expected_enrollment:type_name -> vrooli.vrooli_bridge.v1.machines.ReviewedEnrollment
+	32, // 37: vrooli.vrooli_bridge.v1.machines.SetDesktopLinkRequest.enrollment:type_name -> vrooli.vrooli_bridge.v1.machines.ReviewedEnrollment
+	32, // 38: vrooli.vrooli_bridge.v1.machines.DesktopLink.enrollment:type_name -> vrooli.vrooli_bridge.v1.machines.ReviewedEnrollment
+	32, // 39: vrooli.vrooli_bridge.v1.machines.UpdatePairedAgentRequest.enrollment:type_name -> vrooli.vrooli_bridge.v1.machines.ReviewedEnrollment
+	32, // 40: vrooli.vrooli_bridge.v1.machines.UpdatePairedAgentResponse.enrollment:type_name -> vrooli.vrooli_bridge.v1.machines.ReviewedEnrollment
+	2,  // 41: vrooli.vrooli_bridge.v1.machines.RevokeMachineNodeResponse.machine:type_name -> vrooli.vrooli_bridge.v1.machines.Machine
+	2,  // 42: vrooli.vrooli_bridge.v1.machines.RepairMachineResponse.machine:type_name -> vrooli.vrooli_bridge.v1.machines.Machine
+	2,  // 43: vrooli.vrooli_bridge.v1.machines.MergeMachinesResponse.machine:type_name -> vrooli.vrooli_bridge.v1.machines.Machine
+	3,  // 44: vrooli.vrooli_bridge.v1.machines.MachineService.CreateMachine:input_type -> vrooli.vrooli_bridge.v1.machines.CreateMachineRequest
+	5,  // 45: vrooli.vrooli_bridge.v1.machines.MachineService.GetMachine:input_type -> vrooli.vrooli_bridge.v1.machines.GetMachineRequest
+	12, // 46: vrooli.vrooli_bridge.v1.machines.MachineService.ListMachines:input_type -> vrooli.vrooli_bridge.v1.machines.ListMachinesRequest
+	14, // 47: vrooli.vrooli_bridge.v1.machines.MachineService.ArchiveMachine:input_type -> vrooli.vrooli_bridge.v1.machines.ArchiveMachineRequest
+	16, // 48: vrooli.vrooli_bridge.v1.machines.MachineService.RemoveMachine:input_type -> vrooli.vrooli_bridge.v1.machines.RemoveMachineRequest
+	19, // 49: vrooli.vrooli_bridge.v1.machines.MachineService.GetMachineTrust:input_type -> vrooli.vrooli_bridge.v1.machines.GetMachineTrustRequest
+	21, // 50: vrooli.vrooli_bridge.v1.machines.MachineService.ReviewMachineHostKey:input_type -> vrooli.vrooli_bridge.v1.machines.ReviewMachineHostKeyRequest
+	24, // 51: vrooli.vrooli_bridge.v1.machines.MachineService.RequestMachineSSHCleanup:input_type -> vrooli.vrooli_bridge.v1.machines.RequestMachineSSHCleanupRequest
+	26, // 52: vrooli.vrooli_bridge.v1.machines.MachineService.UpdateMachineCleanup:input_type -> vrooli.vrooli_bridge.v1.machines.UpdateMachineCleanupRequest
+	29, // 53: vrooli.vrooli_bridge.v1.machines.MachineService.ApplyMachinePolicy:input_type -> vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyRequest
+	5,  // 54: vrooli.vrooli_bridge.v1.machines.MachineService.GetMachineConfiguration:input_type -> vrooli.vrooli_bridge.v1.machines.GetMachineRequest
+	29, // 55: vrooli.vrooli_bridge.v1.machines.MachineService.ApplyMachineConfiguration:input_type -> vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyRequest
+	5,  // 56: vrooli.vrooli_bridge.v1.machines.MachineService.GetMachineDrift:input_type -> vrooli.vrooli_bridge.v1.machines.GetMachineRequest
+	33, // 57: vrooli.vrooli_bridge.v1.machines.MachineService.SetDesktopLink:input_type -> vrooli.vrooli_bridge.v1.machines.SetDesktopLinkRequest
+	35, // 58: vrooli.vrooli_bridge.v1.machines.MachineService.UpdatePairedAgent:input_type -> vrooli.vrooli_bridge.v1.machines.UpdatePairedAgentRequest
+	31, // 59: vrooli.vrooli_bridge.v1.machines.MachineService.RevokeMachineNode:input_type -> vrooli.vrooli_bridge.v1.machines.RevokeMachineNodeRequest
+	38, // 60: vrooli.vrooli_bridge.v1.machines.MachineService.RepairMachine:input_type -> vrooli.vrooli_bridge.v1.machines.RepairMachineRequest
+	40, // 61: vrooli.vrooli_bridge.v1.machines.MachineService.MergeMachines:input_type -> vrooli.vrooli_bridge.v1.machines.MergeMachinesRequest
+	42, // 62: vrooli.vrooli_bridge.v1.machines.MachineService.RotateMachineCredentialStore:input_type -> vrooli.vrooli_bridge.v1.machines.RotateMachineCredentialStoreRequest
+	4,  // 63: vrooli.vrooli_bridge.v1.machines.MachineService.CreateMachine:output_type -> vrooli.vrooli_bridge.v1.machines.CreateMachineResponse
+	11, // 64: vrooli.vrooli_bridge.v1.machines.MachineService.GetMachine:output_type -> vrooli.vrooli_bridge.v1.machines.GetMachineResponse
+	13, // 65: vrooli.vrooli_bridge.v1.machines.MachineService.ListMachines:output_type -> vrooli.vrooli_bridge.v1.machines.ListMachinesResponse
+	15, // 66: vrooli.vrooli_bridge.v1.machines.MachineService.ArchiveMachine:output_type -> vrooli.vrooli_bridge.v1.machines.ArchiveMachineResponse
+	17, // 67: vrooli.vrooli_bridge.v1.machines.MachineService.RemoveMachine:output_type -> vrooli.vrooli_bridge.v1.machines.RemoveMachineResponse
+	20, // 68: vrooli.vrooli_bridge.v1.machines.MachineService.GetMachineTrust:output_type -> vrooli.vrooli_bridge.v1.machines.GetMachineTrustResponse
+	22, // 69: vrooli.vrooli_bridge.v1.machines.MachineService.ReviewMachineHostKey:output_type -> vrooli.vrooli_bridge.v1.machines.ReviewMachineHostKeyResponse
+	25, // 70: vrooli.vrooli_bridge.v1.machines.MachineService.RequestMachineSSHCleanup:output_type -> vrooli.vrooli_bridge.v1.machines.RequestMachineSSHCleanupResponse
+	27, // 71: vrooli.vrooli_bridge.v1.machines.MachineService.UpdateMachineCleanup:output_type -> vrooli.vrooli_bridge.v1.machines.UpdateMachineCleanupResponse
+	30, // 72: vrooli.vrooli_bridge.v1.machines.MachineService.ApplyMachinePolicy:output_type -> vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyResponse
+	11, // 73: vrooli.vrooli_bridge.v1.machines.MachineService.GetMachineConfiguration:output_type -> vrooli.vrooli_bridge.v1.machines.GetMachineResponse
+	30, // 74: vrooli.vrooli_bridge.v1.machines.MachineService.ApplyMachineConfiguration:output_type -> vrooli.vrooli_bridge.v1.machines.ApplyMachinePolicyResponse
+	11, // 75: vrooli.vrooli_bridge.v1.machines.MachineService.GetMachineDrift:output_type -> vrooli.vrooli_bridge.v1.machines.GetMachineResponse
+	34, // 76: vrooli.vrooli_bridge.v1.machines.MachineService.SetDesktopLink:output_type -> vrooli.vrooli_bridge.v1.machines.DesktopLink
+	36, // 77: vrooli.vrooli_bridge.v1.machines.MachineService.UpdatePairedAgent:output_type -> vrooli.vrooli_bridge.v1.machines.UpdatePairedAgentResponse
+	37, // 78: vrooli.vrooli_bridge.v1.machines.MachineService.RevokeMachineNode:output_type -> vrooli.vrooli_bridge.v1.machines.RevokeMachineNodeResponse
+	39, // 79: vrooli.vrooli_bridge.v1.machines.MachineService.RepairMachine:output_type -> vrooli.vrooli_bridge.v1.machines.RepairMachineResponse
+	41, // 80: vrooli.vrooli_bridge.v1.machines.MachineService.MergeMachines:output_type -> vrooli.vrooli_bridge.v1.machines.MergeMachinesResponse
+	43, // 81: vrooli.vrooli_bridge.v1.machines.MachineService.RotateMachineCredentialStore:output_type -> vrooli.vrooli_bridge.v1.machines.RotateMachineCredentialStoreResponse
+	63, // [63:82] is the sub-list for method output_type
+	44, // [44:63] is the sub-list for method input_type
+	44, // [44:44] is the sub-list for extension type_name
+	44, // [44:44] is the sub-list for extension extendee
+	0,  // [0:44] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_bridge_v1_machines_machines_proto_init() }
@@ -2859,7 +3216,7 @@ func file_vrooli_bridge_v1_machines_machines_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_bridge_v1_machines_machines_proto_rawDesc), len(file_vrooli_bridge_v1_machines_machines_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   40,
+			NumMessages:   45,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

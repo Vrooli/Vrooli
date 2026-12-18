@@ -8,34 +8,33 @@ import (
 
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 )
 
-func sampleMixedReport() vrooliruntime.Report {
+func sampleMixedReport() hostreqkit.Report {
 	prov := []hostreqspec.Provenance{{Kind: "root", Name: "vrooli", Source: ".vrooli/service.json"}}
-	return vrooliruntime.Report{
+	return hostreqkit.Report{
 		Environment: "development",
-		Host:        vrooliruntime.Host{OS: "linux", PackageManager: "apt-get"},
-		Tools: []vrooliruntime.ToolStatus{
-			{Name: "git", Kind: hostreqspec.KindTool, Required: true, ExecutionState: vrooliruntime.ExecutionAlreadyPresent, Provenance: prov},
-			{Name: "docker", Kind: hostreqspec.KindTool, Required: true, ExecutionState: vrooliruntime.ExecutionAlreadyPresent, Provenance: prov},
+		Host:        hostreqkit.Host{OS: "linux", PackageManager: "apt-get"},
+		Tools: []hostreqkit.ToolStatus{
+			{Name: "git", Kind: hostreqspec.KindTool, Required: true, ExecutionState: hostreqkit.ExecutionAlreadyPresent, Provenance: prov},
+			{Name: "docker", Kind: hostreqspec.KindTool, Required: true, ExecutionState: hostreqkit.ExecutionAlreadyPresent, Provenance: prov},
 			{
 				Name: "kdump-tools", Kind: hostreqspec.KindTool, Required: true,
-				ExecutionState: vrooliruntime.ExecutionFailed,
+				ExecutionState: hostreqkit.ExecutionFailed,
 				Notes:          []string{"debconf-set-selections failed: exit status 1", "Package kdump-tools not configured"},
 				Provenance:     prov,
 			},
 			{
 				Name: "mcelog", Kind: hostreqspec.KindTool, Required: true,
-				ExecutionState: vrooliruntime.ExecutionAlreadyPresent,
+				ExecutionState: hostreqkit.ExecutionAlreadyPresent,
 				Notes:          []string{"superseded by rasdaemon (no mcelog package available on this distribution)"},
 				Provenance:     prov,
 			},
 		},
-		Safeguards: []vrooliruntime.SafeguardStatus{
-			{Name: "crashkernel_reserve", Kind: hostreqspec.KindSafeguard, Required: false, ExecutionState: vrooliruntime.ExecutionPending, Notes: []string{"crashkernel pending: will add crashkernel=512M-:256M"}, Provenance: prov},
-			{Name: "edac_modules", Kind: hostreqspec.KindSafeguard, Required: false, ExecutionState: vrooliruntime.ExecutionNotApplicable, Provenance: prov},
-			{Name: "nat_protection", Kind: hostreqspec.KindSafeguard, Required: false, ExecutionState: vrooliruntime.ExecutionApplied, Provenance: prov},
+		Safeguards: []hostreqkit.SafeguardStatus{
+			{Name: "crashkernel_reserve", Kind: hostreqspec.KindSafeguard, Required: false, ExecutionState: hostreqkit.ExecutionPending, Notes: []string{"crashkernel pending: will add crashkernel=512M-:256M"}, Provenance: prov},
+			{Name: "edac_modules", Kind: hostreqspec.KindSafeguard, Required: false, ExecutionState: hostreqkit.ExecutionNotApplicable, Provenance: prov},
+			{Name: "nat_protection", Kind: hostreqspec.KindSafeguard, Required: false, ExecutionState: hostreqkit.ExecutionApplied, Provenance: prov},
 		},
 	}
 }
@@ -97,12 +96,12 @@ func TestRenderGroupedFailureAttachesDetail(t *testing.T) {
 
 func TestRenderGroupedAllPresentCollapses(t *testing.T) {
 	prov := []hostreqspec.Provenance{{Kind: "root", Name: "vrooli", Source: ".vrooli/service.json"}}
-	report := vrooliruntime.Report{
+	report := hostreqkit.Report{
 		Environment: "development",
-		Host:        vrooliruntime.Host{OS: "linux", PackageManager: "apt-get"},
-		Tools: []vrooliruntime.ToolStatus{
-			{Name: "git", Kind: hostreqspec.KindTool, Required: true, ExecutionState: vrooliruntime.ExecutionAlreadyPresent, Provenance: prov},
-			{Name: "jq", Kind: hostreqspec.KindTool, Required: true, ExecutionState: vrooliruntime.ExecutionAlreadyPresent, Provenance: prov},
+		Host:        hostreqkit.Host{OS: "linux", PackageManager: "apt-get"},
+		Tools: []hostreqkit.ToolStatus{
+			{Name: "git", Kind: hostreqspec.KindTool, Required: true, ExecutionState: hostreqkit.ExecutionAlreadyPresent, Provenance: prov},
+			{Name: "jq", Kind: hostreqspec.KindTool, Required: true, ExecutionState: hostreqkit.ExecutionAlreadyPresent, Provenance: prov},
 		},
 	}
 	var sb strings.Builder
@@ -122,26 +121,26 @@ func TestRenderGroupedAllPresentCollapses(t *testing.T) {
 
 func TestRenderGroupedSplitsByBlockingReason(t *testing.T) {
 	prov := []hostreqspec.Provenance{{Kind: "root", Name: "vrooli", Source: ".vrooli/service.json"}}
-	report := vrooliruntime.Report{
+	report := hostreqkit.Report{
 		Environment: "development",
-		Host:        vrooliruntime.Host{OS: "linux", PackageManager: "apt-get"},
-		Tools: []vrooliruntime.ToolStatus{
+		Host:        hostreqkit.Host{OS: "linux", PackageManager: "apt-get"},
+		Tools: []hostreqkit.ToolStatus{
 			{
 				Name:           "kdump-tools",
 				Kind:           hostreqspec.KindTool,
 				Required:       true,
-				ExecutionState: vrooliruntime.ExecutionFailed,
+				ExecutionState: hostreqkit.ExecutionFailed,
 				BlockingReason: hostreqkit.BlockingNeedsSudo,
 				Notes:          []string{"debconf-set-selections failed: sudo skipped"},
 				Provenance:     prov,
 			},
 		},
-		Safeguards: []vrooliruntime.SafeguardStatus{
+		Safeguards: []hostreqkit.SafeguardStatus{
 			{
 				Name:           "tcp_tuning",
 				Kind:           hostreqspec.KindSafeguard,
 				Required:       false,
-				ExecutionState: vrooliruntime.ExecutionPending,
+				ExecutionState: hostreqkit.ExecutionPending,
 				BlockingReason: hostreqkit.BlockingOptionalSkipped,
 				Provenance:     prov,
 			},
@@ -149,7 +148,7 @@ func TestRenderGroupedSplitsByBlockingReason(t *testing.T) {
 				Name:           "crashkernel_reserve",
 				Kind:           hostreqspec.KindSafeguard,
 				Required:       false,
-				ExecutionState: vrooliruntime.ExecutionPending,
+				ExecutionState: hostreqkit.ExecutionPending,
 				BlockingReason: hostreqkit.BlockingOptionalSkipped,
 				Provenance:     prov,
 			},
@@ -226,22 +225,22 @@ func TestActionBlockUsesCurrentExecutable(t *testing.T) {
 	vrooliExecutableFn = func() (string, error) { lookups++; return exePath, nil }
 
 	prov := []hostreqspec.Provenance{{Kind: "root", Name: "vrooli", Source: ".vrooli/service.json"}}
-	report := vrooliruntime.Report{
+	report := hostreqkit.Report{
 		Environment: "development",
-		Host:        vrooliruntime.Host{OS: "linux", PackageManager: "apt-get"},
-		Tools: []vrooliruntime.ToolStatus{
+		Host:        hostreqkit.Host{OS: "linux", PackageManager: "apt-get"},
+		Tools: []hostreqkit.ToolStatus{
 			{
 				Name: "kdump-tools", Kind: hostreqspec.KindTool, Required: true,
-				ExecutionState: vrooliruntime.ExecutionFailed,
+				ExecutionState: hostreqkit.ExecutionFailed,
 				BlockingReason: hostreqkit.BlockingNeedsSudo,
 				Notes:          []string{"sudo skipped"},
 				Provenance:     prov,
 			},
 		},
-		Safeguards: []vrooliruntime.SafeguardStatus{
+		Safeguards: []hostreqkit.SafeguardStatus{
 			{
 				Name: "tcp_tuning", Kind: hostreqspec.KindSafeguard, Required: false,
-				ExecutionState: vrooliruntime.ExecutionPending,
+				ExecutionState: hostreqkit.ExecutionPending,
 				BlockingReason: hostreqkit.BlockingOptionalSkipped,
 				Provenance:     prov,
 			},

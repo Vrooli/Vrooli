@@ -5,8 +5,9 @@ import (
 	"io"
 	"testing"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+
 	"github.com/vrooli/vrooli/internal/hostreq"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	"github.com/vrooli/vrooli/internal/scenario"
 	testscenario "github.com/vrooli/vrooli/internal/scenario/scenariotest"
 	"github.com/vrooli/vrooli/internal/testenv"
@@ -20,7 +21,7 @@ func TestRunSetupPassesScenarioSelectionToResolver(t *testing.T) {
 	home := t.TempDir()
 	projectScenario := writeProjectFixture(t, root)
 
-	svc.deps.currentHost = func() vrooliruntime.Host { return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(root string) (scenario.Scenario, error) { return projectScenario, nil }
 
 	var captured hostreq.ResolveOptions
@@ -28,11 +29,11 @@ func TestRunSetupPassesScenarioSelectionToResolver(t *testing.T) {
 		captured = opts
 		return hostreq.Resolution{}, nil
 	}
-	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: environment}, nil
+	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: environment}, nil
 	}
-	svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: opts.Environment}, nil
+	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: opts.Environment}, nil
 	}
 	svc.deps.markComplete = func(string, string) error { return nil }
 
@@ -51,18 +52,18 @@ func TestRunSetupSelectionHandoffSuppliesResolverSelectors(t *testing.T) {
 	home := t.TempDir()
 	projectScenario := writeProjectFixture(t, root)
 
-	svc.deps.currentHost = func() vrooliruntime.Host { return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(root string) (scenario.Scenario, error) { return projectScenario, nil }
 	var captured hostreq.ResolveOptions
 	svc.deps.resolveHostRequirements = func(root, home string, opts hostreq.ResolveOptions) (hostreq.Resolution, error) {
 		captured = opts
 		return hostreq.Resolution{}, nil
 	}
-	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: environment}, nil
+	svc.deps.inspectRequirements = func(environment string, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: environment}, nil
 	}
-	svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: opts.Environment}, nil
+	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: opts.Environment}, nil
 	}
 	svc.deps.markComplete = func(string, string) error { return nil }
 
@@ -87,15 +88,15 @@ func TestRunSetupCleanDefaultResolvesOnlyRequiredResources(t *testing.T) {
 	))
 
 	svc := stubSetupDeps(t)
-	svc.deps.currentHost = func() vrooliruntime.Host { return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true} }
+	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(string) (scenario.Scenario, error) { return projectScenario, nil }
 	var captured hostreq.ResolveOptions
 	svc.deps.resolveHostRequirements = func(root, home string, opts hostreq.ResolveOptions) (hostreq.Resolution, error) {
 		captured = opts
 		return hostreq.Resolution{}, nil
 	}
-	svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error) {
-		return vrooliruntime.Report{Environment: opts.Environment}, nil
+	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
+		return hostreqkit.Report{Environment: opts.Environment}, nil
 	}
 
 	if err := svc.RunSetupWithOptions(root, home, Options{DryRun: true}, io.Discard, io.Discard); err != nil {

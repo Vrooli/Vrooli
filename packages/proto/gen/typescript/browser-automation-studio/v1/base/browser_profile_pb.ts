@@ -2,24 +2,24 @@
 // @generated from file browser-automation-studio/v1/base/browser_profile.proto (package browser_automation_studio.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file browser-automation-studio/v1/base/browser_profile.proto.
  */
 export const file_browser_automation_studio_v1_base_browser_profile: GenFile = /*@__PURE__*/
-  fileDesc("Cjdicm93c2VyLWF1dG9tYXRpb24tc3R1ZGlvL3YxL2Jhc2UvYnJvd3Nlcl9wcm9maWxlLnByb3RvEhxicm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxIokFCg5Ccm93c2VyUHJvZmlsZRITCgZwcmVzZXQYASABKAlIAIgBARJLCgtmaW5nZXJwcmludBgCIAEoCzIxLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuRmluZ2VycHJpbnRTZXR0aW5nc0gBiAEBEkUKCGJlaGF2aW9yGAMgASgLMi4uYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5CZWhhdmlvclNldHRpbmdzSAKIAQESUAoOYW50aV9kZXRlY3Rpb24YBCABKAsyMy5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLkFudGlEZXRlY3Rpb25TZXR0aW5nc0gDiAEBEj8KBXByb3h5GAUgASgLMisuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5Qcm94eVNldHRpbmdzSASIAQESVQoNZXh0cmFfaGVhZGVycxgGIAMoCzI+LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuQnJvd3NlclByb2ZpbGUuRXh0cmFIZWFkZXJzRW50cnkSHgoRbW90aW9uX3ByZWZlcmVuY2UYByABKAlIBYgBARIeChFpbnRlcmFjdGlvbl9zdGF0ZRgIIAEoCUgGiAEBGjMKEUV4dHJhSGVhZGVyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFCCQoHX3ByZXNldEIOCgxfZmluZ2VycHJpbnRCCwoJX2JlaGF2aW9yQhEKD19hbnRpX2RldGVjdGlvbkIICgZfcHJveHlCFAoSX21vdGlvbl9wcmVmZXJlbmNlQhQKEl9pbnRlcmFjdGlvbl9zdGF0ZSKXBQoTRmluZ2VycHJpbnRTZXR0aW5ncxIbCg52aWV3cG9ydF93aWR0aBgBIAEoBUgAiAEBEhwKD3ZpZXdwb3J0X2hlaWdodBgCIAEoBUgBiAEBEiAKE2RldmljZV9zY2FsZV9mYWN0b3IYAyABKAFIAogBARIhChRoYXJkd2FyZV9jb25jdXJyZW5jeRgEIAEoBUgDiAEBEhoKDWRldmljZV9tZW1vcnkYBSABKAVIBIgBARIXCgp1c2VyX2FnZW50GAYgASgJSAWIAQESHgoRdXNlcl9hZ2VudF9wcmVzZXQYByABKAlIBogBARITCgZsb2NhbGUYCCABKAlIB4gBARIYCgt0aW1lem9uZV9pZBgJIAEoCUgIiAEBEiAKE2dlb2xvY2F0aW9uX2VuYWJsZWQYCiABKAhICYgBARIVCghsYXRpdHVkZRgLIAEoAUgKiAEBEhYKCWxvbmdpdHVkZRgMIAEoAUgLiAEBEhUKCGFjY3VyYWN5GA0gASgBSAyIAQESGQoMY29sb3Jfc2NoZW1lGA4gASgJSA2IAQFCEQoPX3ZpZXdwb3J0X3dpZHRoQhIKEF92aWV3cG9ydF9oZWlnaHRCFgoUX2RldmljZV9zY2FsZV9mYWN0b3JCFwoVX2hhcmR3YXJlX2NvbmN1cnJlbmN5QhAKDl9kZXZpY2VfbWVtb3J5Qg0KC191c2VyX2FnZW50QhQKEl91c2VyX2FnZW50X3ByZXNldEIJCgdfbG9jYWxlQg4KDF90aW1lem9uZV9pZEIWChRfZ2VvbG9jYXRpb25fZW5hYmxlZEILCglfbGF0aXR1ZGVCDAoKX2xvbmdpdHVkZUILCglfYWNjdXJhY3lCDwoNX2NvbG9yX3NjaGVtZSLSBwoQQmVoYXZpb3JTZXR0aW5ncxIdChB0eXBpbmdfZGVsYXlfbWluGAEgASgFSACIAQESHQoQdHlwaW5nX2RlbGF5X21heBgCIAEoBUgBiAEBEiMKFnR5cGluZ19zdGFydF9kZWxheV9taW4YDiABKAVIAogBARIjChZ0eXBpbmdfc3RhcnRfZGVsYXlfbWF4GA8gASgFSAOIAQESIwoWdHlwaW5nX3Bhc3RlX3RocmVzaG9sZBgQIAEoBUgEiAEBEiQKF3R5cGluZ192YXJpYW5jZV9lbmFibGVkGBEgASgISAWIAQESIQoUbW91c2VfbW92ZW1lbnRfc3R5bGUYAyABKAlIBogBARIgChNtb3VzZV9qaXR0ZXJfYW1vdW50GAQgASgBSAeIAQESHAoPY2xpY2tfZGVsYXlfbWluGAUgASgFSAiIAQESHAoPY2xpY2tfZGVsYXlfbWF4GAYgASgFSAmIAQESGQoMc2Nyb2xsX3N0eWxlGAcgASgJSAqIAQESHQoQc2Nyb2xsX3NwZWVkX21pbhgIIAEoBUgLiAEBEh0KEHNjcm9sbF9zcGVlZF9tYXgYCSABKAVIDIgBARIgChNtaWNyb19wYXVzZV9lbmFibGVkGAogASgISA2IAQESHwoSbWljcm9fcGF1c2VfbWluX21zGAsgASgFSA6IAQESHwoSbWljcm9fcGF1c2VfbWF4X21zGAwgASgFSA+IAQESIgoVbWljcm9fcGF1c2VfZnJlcXVlbmN5GA0gASgBSBCIAQFCEwoRX3R5cGluZ19kZWxheV9taW5CEwoRX3R5cGluZ19kZWxheV9tYXhCGQoXX3R5cGluZ19zdGFydF9kZWxheV9taW5CGQoXX3R5cGluZ19zdGFydF9kZWxheV9tYXhCGQoXX3R5cGluZ19wYXN0ZV90aHJlc2hvbGRCGgoYX3R5cGluZ192YXJpYW5jZV9lbmFibGVkQhcKFV9tb3VzZV9tb3ZlbWVudF9zdHlsZUIWChRfbW91c2Vfaml0dGVyX2Ftb3VudEISChBfY2xpY2tfZGVsYXlfbWluQhIKEF9jbGlja19kZWxheV9tYXhCDwoNX3Njcm9sbF9zdHlsZUITChFfc2Nyb2xsX3NwZWVkX21pbkITChFfc2Nyb2xsX3NwZWVkX21heEIWChRfbWljcm9fcGF1c2VfZW5hYmxlZEIVChNfbWljcm9fcGF1c2VfbWluX21zQhUKE19taWNyb19wYXVzZV9tYXhfbXNCGAoWX21pY3JvX3BhdXNlX2ZyZXF1ZW5jeSLqBgoVQW50aURldGVjdGlvblNldHRpbmdzEioKHWRpc2FibGVfYXV0b21hdGlvbl9jb250cm9sbGVkGAEgASgISACIAQESGwoOZGlzYWJsZV93ZWJydGMYAiABKAhIAYgBARImChlwYXRjaF9uYXZpZ2F0b3Jfd2ViZHJpdmVyGAMgASgISAKIAQESJAoXcGF0Y2hfbmF2aWdhdG9yX3BsdWdpbnMYBCABKAhIA4gBARImChlwYXRjaF9uYXZpZ2F0b3JfbGFuZ3VhZ2VzGAUgASgISASIAQESGAoLcGF0Y2hfd2ViZ2wYBiABKAhIBYgBARIZCgxwYXRjaF9jYW52YXMYByABKAhIBogBARIgChNwYXRjaF9hdWRpb19jb250ZXh0GAogASgISAeIAQESJgoZaGVhZGxlc3NfZGV0ZWN0aW9uX2J5cGFzcxgIIAEoCEgIiAEBEhgKC3BhdGNoX2ZvbnRzGAsgASgISAmIAQESJAoXcGF0Y2hfc2NyZWVuX3Byb3BlcnRpZXMYDCABKAhICogBARIeChFwYXRjaF9iYXR0ZXJ5X2FwaRgNIAEoCEgLiAEBEiEKFHBhdGNoX2Nvbm5lY3Rpb25fYXBpGA4gASgISAyIAQESHQoQYWRfYmxvY2tpbmdfbW9kZRgJIAEoCUgNiAEBEh0KFWFkX2Jsb2NraW5nX3doaXRlbGlzdBgPIAMoCUIgCh5fZGlzYWJsZV9hdXRvbWF0aW9uX2NvbnRyb2xsZWRCEQoPX2Rpc2FibGVfd2VicnRjQhwKGl9wYXRjaF9uYXZpZ2F0b3Jfd2ViZHJpdmVyQhoKGF9wYXRjaF9uYXZpZ2F0b3JfcGx1Z2luc0IcChpfcGF0Y2hfbmF2aWdhdG9yX2xhbmd1YWdlc0IOCgxfcGF0Y2hfd2ViZ2xCDwoNX3BhdGNoX2NhbnZhc0IWChRfcGF0Y2hfYXVkaW9fY29udGV4dEIcChpfaGVhZGxlc3NfZGV0ZWN0aW9uX2J5cGFzc0IOCgxfcGF0Y2hfZm9udHNCGgoYX3BhdGNoX3NjcmVlbl9wcm9wZXJ0aWVzQhQKEl9wYXRjaF9iYXR0ZXJ5X2FwaUIXChVfcGF0Y2hfY29ubmVjdGlvbl9hcGlCEwoRX2FkX2Jsb2NraW5nX21vZGUiuQEKDVByb3h5U2V0dGluZ3MSFAoHZW5hYmxlZBgBIAEoCEgAiAEBEhMKBnNlcnZlchgCIAEoCUgBiAEBEhMKBmJ5cGFzcxgDIAEoCUgCiAEBEhUKCHVzZXJuYW1lGAQgASgJSAOIAQESFQoIcGFzc3dvcmQYBSABKAlIBIgBAUIKCghfZW5hYmxlZEIJCgdfc2VydmVyQgkKB19ieXBhc3NCCwoJX3VzZXJuYW1lQgsKCV9wYXNzd29yZEJXWlVnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL2Jyb3dzZXItYXV0b21hdGlvbi1zdHVkaW8vdjEvYmFzZTtiYXNlYgZwcm90bzM");
+  fileDesc("Cjdicm93c2VyLWF1dG9tYXRpb24tc3R1ZGlvL3YxL2Jhc2UvYnJvd3Nlcl9wcm9maWxlLnByb3RvEhxicm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxIvoFCg5Ccm93c2VyUHJvZmlsZRITCgZwcmVzZXQYASABKAlIAIgBARJLCgtmaW5nZXJwcmludBgCIAEoCzIxLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuRmluZ2VycHJpbnRTZXR0aW5nc0gBiAEBEkUKCGJlaGF2aW9yGAMgASgLMi4uYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5CZWhhdmlvclNldHRpbmdzSAKIAQESUAoOYW50aV9kZXRlY3Rpb24YBCABKAsyMy5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLkFudGlEZXRlY3Rpb25TZXR0aW5nc0gDiAEBEj8KBXByb3h5GAUgASgLMisuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5Qcm94eVNldHRpbmdzSASIAQESVQoNZXh0cmFfaGVhZGVycxgGIAMoCzI+LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuQnJvd3NlclByb2ZpbGUuRXh0cmFIZWFkZXJzRW50cnkSHgoRbW90aW9uX3ByZWZlcmVuY2UYByABKAlIBYgBARIeChFpbnRlcmFjdGlvbl9zdGF0ZRgIIAEoCUgGiAEBEkgKCnNpbXVsYXRpb24YCSABKAsyLy5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLkJyb3dzZXJTaW11bGF0aW9uSAeIAQESFgoOaGVhZGVyX29yaWdpbnMYCiADKAkaMwoRRXh0cmFIZWFkZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4AUIJCgdfcHJlc2V0Qg4KDF9maW5nZXJwcmludEILCglfYmVoYXZpb3JCEQoPX2FudGlfZGV0ZWN0aW9uQggKBl9wcm94eUIUChJfbW90aW9uX3ByZWZlcmVuY2VCFAoSX2ludGVyYWN0aW9uX3N0YXRlQg0KC19zaW11bGF0aW9uIp0BChFCcm93c2VyU2ltdWxhdGlvbhJBCgduZXR3b3JrGAEgASgOMjAuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5Ccm93c2VyTmV0d29ya01vZGUSFwoPb2ZmbGluZV9ub2RlX2lkGAIgASgJEhYKDm9ubGluZV9ub2RlX2lkGAMgASgJEhQKDGNwdV9zbG93ZG93bhgEIAEoDSKjBQoTRmluZ2VycHJpbnRTZXR0aW5ncxIbCg52aWV3cG9ydF93aWR0aBgBIAEoBUgAiAEBEhwKD3ZpZXdwb3J0X2hlaWdodBgCIAEoBUgBiAEBEiAKE2RldmljZV9zY2FsZV9mYWN0b3IYAyABKAFIAogBARIlChRoYXJkd2FyZV9jb25jdXJyZW5jeRgEIAEoBUICGAFIA4gBARIeCg1kZXZpY2VfbWVtb3J5GAUgASgFQgIYAUgEiAEBEhcKCnVzZXJfYWdlbnQYBiABKAlIBYgBARIiChF1c2VyX2FnZW50X3ByZXNldBgHIAEoCUICGAFIBogBARITCgZsb2NhbGUYCCABKAlIB4gBARIYCgt0aW1lem9uZV9pZBgJIAEoCUgIiAEBEiAKE2dlb2xvY2F0aW9uX2VuYWJsZWQYCiABKAhICYgBARIVCghsYXRpdHVkZRgLIAEoAUgKiAEBEhYKCWxvbmdpdHVkZRgMIAEoAUgLiAEBEhUKCGFjY3VyYWN5GA0gASgBSAyIAQESGQoMY29sb3Jfc2NoZW1lGA4gASgJSA2IAQFCEQoPX3ZpZXdwb3J0X3dpZHRoQhIKEF92aWV3cG9ydF9oZWlnaHRCFgoUX2RldmljZV9zY2FsZV9mYWN0b3JCFwoVX2hhcmR3YXJlX2NvbmN1cnJlbmN5QhAKDl9kZXZpY2VfbWVtb3J5Qg0KC191c2VyX2FnZW50QhQKEl91c2VyX2FnZW50X3ByZXNldEIJCgdfbG9jYWxlQg4KDF90aW1lem9uZV9pZEIWChRfZ2VvbG9jYXRpb25fZW5hYmxlZEILCglfbGF0aXR1ZGVCDAoKX2xvbmdpdHVkZUILCglfYWNjdXJhY3lCDwoNX2NvbG9yX3NjaGVtZSLSBwoQQmVoYXZpb3JTZXR0aW5ncxIdChB0eXBpbmdfZGVsYXlfbWluGAEgASgFSACIAQESHQoQdHlwaW5nX2RlbGF5X21heBgCIAEoBUgBiAEBEiMKFnR5cGluZ19zdGFydF9kZWxheV9taW4YDiABKAVIAogBARIjChZ0eXBpbmdfc3RhcnRfZGVsYXlfbWF4GA8gASgFSAOIAQESIwoWdHlwaW5nX3Bhc3RlX3RocmVzaG9sZBgQIAEoBUgEiAEBEiQKF3R5cGluZ192YXJpYW5jZV9lbmFibGVkGBEgASgISAWIAQESIQoUbW91c2VfbW92ZW1lbnRfc3R5bGUYAyABKAlIBogBARIgChNtb3VzZV9qaXR0ZXJfYW1vdW50GAQgASgBSAeIAQESHAoPY2xpY2tfZGVsYXlfbWluGAUgASgFSAiIAQESHAoPY2xpY2tfZGVsYXlfbWF4GAYgASgFSAmIAQESGQoMc2Nyb2xsX3N0eWxlGAcgASgJSAqIAQESHQoQc2Nyb2xsX3NwZWVkX21pbhgIIAEoBUgLiAEBEh0KEHNjcm9sbF9zcGVlZF9tYXgYCSABKAVIDIgBARIgChNtaWNyb19wYXVzZV9lbmFibGVkGAogASgISA2IAQESHwoSbWljcm9fcGF1c2VfbWluX21zGAsgASgFSA6IAQESHwoSbWljcm9fcGF1c2VfbWF4X21zGAwgASgFSA+IAQESIgoVbWljcm9fcGF1c2VfZnJlcXVlbmN5GA0gASgBSBCIAQFCEwoRX3R5cGluZ19kZWxheV9taW5CEwoRX3R5cGluZ19kZWxheV9tYXhCGQoXX3R5cGluZ19zdGFydF9kZWxheV9taW5CGQoXX3R5cGluZ19zdGFydF9kZWxheV9tYXhCGQoXX3R5cGluZ19wYXN0ZV90aHJlc2hvbGRCGgoYX3R5cGluZ192YXJpYW5jZV9lbmFibGVkQhcKFV9tb3VzZV9tb3ZlbWVudF9zdHlsZUIWChRfbW91c2Vfaml0dGVyX2Ftb3VudEISChBfY2xpY2tfZGVsYXlfbWluQhIKEF9jbGlja19kZWxheV9tYXhCDwoNX3Njcm9sbF9zdHlsZUITChFfc2Nyb2xsX3NwZWVkX21pbkITChFfc2Nyb2xsX3NwZWVkX21heEIWChRfbWljcm9fcGF1c2VfZW5hYmxlZEIVChNfbWljcm9fcGF1c2VfbWluX21zQhUKE19taWNyb19wYXVzZV9tYXhfbXNCGAoWX21pY3JvX3BhdXNlX2ZyZXF1ZW5jeSKeBwoVQW50aURldGVjdGlvblNldHRpbmdzEi4KHWRpc2FibGVfYXV0b21hdGlvbl9jb250cm9sbGVkGAEgASgIQgIYAUgAiAEBEh8KDmRpc2FibGVfd2VicnRjGAIgASgIQgIYAUgBiAEBEioKGXBhdGNoX25hdmlnYXRvcl93ZWJkcml2ZXIYAyABKAhCAhgBSAKIAQESKAoXcGF0Y2hfbmF2aWdhdG9yX3BsdWdpbnMYBCABKAhCAhgBSAOIAQESKgoZcGF0Y2hfbmF2aWdhdG9yX2xhbmd1YWdlcxgFIAEoCEICGAFIBIgBARIcCgtwYXRjaF93ZWJnbBgGIAEoCEICGAFIBYgBARIdCgxwYXRjaF9jYW52YXMYByABKAhCAhgBSAaIAQESJAoTcGF0Y2hfYXVkaW9fY29udGV4dBgKIAEoCEICGAFIB4gBARIqChloZWFkbGVzc19kZXRlY3Rpb25fYnlwYXNzGAggASgIQgIYAUgIiAEBEhwKC3BhdGNoX2ZvbnRzGAsgASgIQgIYAUgJiAEBEigKF3BhdGNoX3NjcmVlbl9wcm9wZXJ0aWVzGAwgASgIQgIYAUgKiAEBEiIKEXBhdGNoX2JhdHRlcnlfYXBpGA0gASgIQgIYAUgLiAEBEiUKFHBhdGNoX2Nvbm5lY3Rpb25fYXBpGA4gASgIQgIYAUgMiAEBEh0KEGFkX2Jsb2NraW5nX21vZGUYCSABKAlIDYgBARIdChVhZF9ibG9ja2luZ193aGl0ZWxpc3QYDyADKAlCIAoeX2Rpc2FibGVfYXV0b21hdGlvbl9jb250cm9sbGVkQhEKD19kaXNhYmxlX3dlYnJ0Y0IcChpfcGF0Y2hfbmF2aWdhdG9yX3dlYmRyaXZlckIaChhfcGF0Y2hfbmF2aWdhdG9yX3BsdWdpbnNCHAoaX3BhdGNoX25hdmlnYXRvcl9sYW5ndWFnZXNCDgoMX3BhdGNoX3dlYmdsQg8KDV9wYXRjaF9jYW52YXNCFgoUX3BhdGNoX2F1ZGlvX2NvbnRleHRCHAoaX2hlYWRsZXNzX2RldGVjdGlvbl9ieXBhc3NCDgoMX3BhdGNoX2ZvbnRzQhoKGF9wYXRjaF9zY3JlZW5fcHJvcGVydGllc0IUChJfcGF0Y2hfYmF0dGVyeV9hcGlCFwoVX3BhdGNoX2Nvbm5lY3Rpb25fYXBpQhMKEV9hZF9ibG9ja2luZ19tb2RlIrkBCg1Qcm94eVNldHRpbmdzEhQKB2VuYWJsZWQYASABKAhIAIgBARITCgZzZXJ2ZXIYAiABKAlIAYgBARITCgZieXBhc3MYAyABKAlIAogBARIVCgh1c2VybmFtZRgEIAEoCUgDiAEBEhUKCHBhc3N3b3JkGAUgASgJSASIAQFCCgoIX2VuYWJsZWRCCQoHX3NlcnZlckIJCgdfYnlwYXNzQgsKCV91c2VybmFtZUILCglfcGFzc3dvcmQq6gEKEkJyb3dzZXJOZXR3b3JrTW9kZRIkCiBCUk9XU0VSX05FVFdPUktfTU9ERV9VTlNQRUNJRklFRBAAEh8KG0JST1dTRVJfTkVUV09SS19NT0RFX09OTElORRABEiAKHEJST1dTRVJfTkVUV09SS19NT0RFX1NMT1dfM0cQAhIlCiFCUk9XU0VSX05FVFdPUktfTU9ERV9ISUdIX0xBVEVOQ1kQAxIgChxCUk9XU0VSX05FVFdPUktfTU9ERV9PRkZMSU5FEAQSIgoeQlJPV1NFUl9ORVRXT1JLX01PREVfSU5URVJSVVBUEAVCV1pVZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9icm93c2VyLWF1dG9tYXRpb24tc3R1ZGlvL3YxL2Jhc2U7YmFzZWIGcHJvdG8z");
 
 /**
- * BrowserProfile contains anti-detection and human-like behavior settings.
+ * BrowserProfile contains rendering, interaction and connection preferences.
  *
  * @generated from message browser_automation_studio.v1.BrowserProfile
  */
 export type BrowserProfile = Message<"browser_automation_studio.v1.BrowserProfile"> & {
   /**
-   * Preset name: "stealth", "balanced", "fast", "none", or empty for custom.
+   * Optional input behavior preset.
    *
    * @generated from field: optional string preset = 1;
    */
@@ -40,7 +40,7 @@ export type BrowserProfile = Message<"browser_automation_studio.v1.BrowserProfil
   behavior?: BehaviorSettings | undefined;
 
   /**
-   * Bot detection bypass settings.
+   * Content filtering settings. Deprecated patches are inert.
    *
    * @generated from field: optional browser_automation_studio.v1.AntiDetectionSettings anti_detection = 4;
    */
@@ -54,7 +54,7 @@ export type BrowserProfile = Message<"browser_automation_studio.v1.BrowserProfil
   proxy?: ProxySettings | undefined;
 
   /**
-   * Custom HTTP headers sent with every request.
+   * Custom HTTP headers restricted to header_origins.
    * Keys like "Host", "Content-Length", and "Cookie" are blocked.
    *
    * @generated from field: map<string, string> extra_headers = 6;
@@ -62,7 +62,7 @@ export type BrowserProfile = Message<"browser_automation_studio.v1.BrowserProfil
   extraHeaders: { [key: string]: string };
 
   /**
-   * Capture-only preference for CSS prefers-reduced-motion emulation.
+   * Requested prefers-reduced-motion value for captures and isolated tests.
    *
    * no-preference, reduce
    *
@@ -79,6 +79,22 @@ export type BrowserProfile = Message<"browser_automation_studio.v1.BrowserProfil
    * @generated from field: optional string interaction_state = 8;
    */
   interactionState?: string | undefined;
+
+  /**
+   * A fresh execution's test conditions. Never applies to personal sessions.
+   *
+   * @generated from field: optional browser_automation_studio.v1.BrowserSimulation simulation = 9;
+   */
+  simulation?: BrowserSimulation | undefined;
+
+  /**
+   * Exact HTTP(S) origins authorized to receive extra_headers. Origins must
+   * have no userinfo, path, query, fragment or wildcard. Required whenever
+   * extra_headers is set. A redirect never extends this authority.
+   *
+   * @generated from field: repeated string header_origins = 10;
+   */
+  headerOrigins: string[];
 };
 
 /**
@@ -87,6 +103,47 @@ export type BrowserProfile = Message<"browser_automation_studio.v1.BrowserProfil
  */
 export const BrowserProfileSchema: GenMessage<BrowserProfile> = /*@__PURE__*/
   messageDesc(file_browser_automation_studio_v1_base_browser_profile, 0);
+
+/**
+ * BrowserSimulation affects only the isolated context under test. Requested
+ * conditions are retained alongside the execution. A driver without support
+ * must reject the request before running instructions.
+ *
+ * @generated from message browser_automation_studio.v1.BrowserSimulation
+ */
+export type BrowserSimulation = Message<"browser_automation_studio.v1.BrowserSimulation"> & {
+  /**
+   * @generated from field: browser_automation_studio.v1.BrowserNetworkMode network = 1;
+   */
+  network: BrowserNetworkMode;
+
+  /**
+   * For INTERRUPT only. Apply offline before the first named instruction and
+   * restore online before the second. Both nodes must run in order.
+   *
+   * @generated from field: string offline_node_id = 2;
+   */
+  offlineNodeId: string;
+
+  /**
+   * @generated from field: string online_node_id = 3;
+   */
+  onlineNodeId: string;
+
+  /**
+   * 0 or 1 for native speed, 4 or 6 for Chromium renderer CPU throttling.
+   *
+   * @generated from field: uint32 cpu_slowdown = 4;
+   */
+  cpuSlowdown: number;
+};
+
+/**
+ * Describes the message browser_automation_studio.v1.BrowserSimulation.
+ * Use `create(BrowserSimulationSchema)` to create a new message.
+ */
+export const BrowserSimulationSchema: GenMessage<BrowserSimulation> = /*@__PURE__*/
+  messageDesc(file_browser_automation_studio_v1_base_browser_profile, 1);
 
 /**
  * FingerprintSettings controls browser identity and device characteristics.
@@ -116,16 +173,14 @@ export type FingerprintSettings = Message<"browser_automation_studio.v1.Fingerpr
   deviceScaleFactor?: number | undefined;
 
   /**
-   * CPU cores to report
-   *
-   * @generated from field: optional int32 hardware_concurrency = 4;
+   * @generated from field: optional int32 hardware_concurrency = 4 [deprecated = true];
+   * @deprecated
    */
   hardwareConcurrency?: number | undefined;
 
   /**
-   * GB of RAM to report
-   *
-   * @generated from field: optional int32 device_memory = 5;
+   * @generated from field: optional int32 device_memory = 5 [deprecated = true];
+   * @deprecated
    */
   deviceMemory?: number | undefined;
 
@@ -139,9 +194,8 @@ export type FingerprintSettings = Message<"browser_automation_studio.v1.Fingerpr
   userAgent?: string | undefined;
 
   /**
-   * chrome-win, chrome-mac, firefox-linux, etc.
-   *
-   * @generated from field: optional string user_agent_preset = 7;
+   * @generated from field: optional string user_agent_preset = 7 [deprecated = true];
+   * @deprecated
    */
   userAgentPreset?: string | undefined;
 
@@ -200,7 +254,7 @@ export type FingerprintSettings = Message<"browser_automation_studio.v1.Fingerpr
  * Use `create(FingerprintSettingsSchema)` to create a new message.
  */
 export const FingerprintSettingsSchema: GenMessage<FingerprintSettings> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_base_browser_profile, 1);
+  messageDesc(file_browser_automation_studio_v1_base_browser_profile, 2);
 
 /**
  * BehaviorSettings controls human-like interaction patterns.
@@ -325,108 +379,91 @@ export type BehaviorSettings = Message<"browser_automation_studio.v1.BehaviorSet
  * Use `create(BehaviorSettingsSchema)` to create a new message.
  */
 export const BehaviorSettingsSchema: GenMessage<BehaviorSettings> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_base_browser_profile, 2);
+  messageDesc(file_browser_automation_studio_v1_base_browser_profile, 3);
 
 /**
- * AntiDetectionSettings controls bot detection bypass techniques.
+ * Legacy filtering and browser identity fields. Retired patches keep their wire IDs.
  *
  * @generated from message browser_automation_studio.v1.AntiDetectionSettings
  */
 export type AntiDetectionSettings = Message<"browser_automation_studio.v1.AntiDetectionSettings"> & {
   /**
-   * Browser launch modifications
+   * Deprecated identity patches. These tags must not be reassigned.
    *
-   * --disable-blink-features=AutomationControlled
-   *
-   * @generated from field: optional bool disable_automation_controlled = 1;
+   * @generated from field: optional bool disable_automation_controlled = 1 [deprecated = true];
+   * @deprecated
    */
   disableAutomationControlled?: boolean | undefined;
 
   /**
-   * Prevent IP leak via WebRTC
-   *
-   * @generated from field: optional bool disable_webrtc = 2;
+   * @generated from field: optional bool disable_webrtc = 2 [deprecated = true];
+   * @deprecated
    */
   disableWebrtc?: boolean | undefined;
 
   /**
-   * Navigator property patches
-   *
-   * Remove navigator.webdriver
-   *
-   * @generated from field: optional bool patch_navigator_webdriver = 3;
+   * @generated from field: optional bool patch_navigator_webdriver = 3 [deprecated = true];
+   * @deprecated
    */
   patchNavigatorWebdriver?: boolean | undefined;
 
   /**
-   * Spoof plugins array
-   *
-   * @generated from field: optional bool patch_navigator_plugins = 4;
+   * @generated from field: optional bool patch_navigator_plugins = 4 [deprecated = true];
+   * @deprecated
    */
   patchNavigatorPlugins?: boolean | undefined;
 
   /**
-   * Ensure consistent languages
-   *
-   * @generated from field: optional bool patch_navigator_languages = 5;
+   * @generated from field: optional bool patch_navigator_languages = 5 [deprecated = true];
+   * @deprecated
    */
   patchNavigatorLanguages?: boolean | undefined;
 
   /**
-   * Spoof WebGL renderer/vendor
-   *
-   * @generated from field: optional bool patch_webgl = 6;
+   * @generated from field: optional bool patch_webgl = 6 [deprecated = true];
+   * @deprecated
    */
   patchWebgl?: boolean | undefined;
 
   /**
-   * Add noise to canvas fingerprint
-   *
-   * @generated from field: optional bool patch_canvas = 7;
+   * @generated from field: optional bool patch_canvas = 7 [deprecated = true];
+   * @deprecated
    */
   patchCanvas?: boolean | undefined;
 
   /**
-   * Add noise to AudioContext to prevent audio fingerprinting
-   *
-   * @generated from field: optional bool patch_audio_context = 10;
+   * @generated from field: optional bool patch_audio_context = 10 [deprecated = true];
+   * @deprecated
    */
   patchAudioContext?: boolean | undefined;
 
   /**
-   * Bypass headless detection
-   *
-   * @generated from field: optional bool headless_detection_bypass = 8;
+   * @generated from field: optional bool headless_detection_bypass = 8 [deprecated = true];
+   * @deprecated
    */
   headlessDetectionBypass?: boolean | undefined;
 
   /**
-   * Additional fingerprinting protection
-   *
-   * Spoof font enumeration to return common fonts only
-   *
-   * @generated from field: optional bool patch_fonts = 11;
+   * @generated from field: optional bool patch_fonts = 11 [deprecated = true];
+   * @deprecated
    */
   patchFonts?: boolean | undefined;
 
   /**
-   * Spoof screen dimensions to match viewport
-   *
-   * @generated from field: optional bool patch_screen_properties = 12;
+   * @generated from field: optional bool patch_screen_properties = 12 [deprecated = true];
+   * @deprecated
    */
   patchScreenProperties?: boolean | undefined;
 
   /**
-   * Return consistent battery status
-   *
-   * @generated from field: optional bool patch_battery_api = 13;
+   * @generated from field: optional bool patch_battery_api = 13 [deprecated = true];
+   * @deprecated
    */
   patchBatteryApi?: boolean | undefined;
 
   /**
-   * Spoof network connection type
-   *
-   * @generated from field: optional bool patch_connection_api = 14;
+   * @generated from field: optional bool patch_connection_api = 14 [deprecated = true];
+   * @deprecated
    */
   patchConnectionApi?: boolean | undefined;
 
@@ -454,7 +491,7 @@ export type AntiDetectionSettings = Message<"browser_automation_studio.v1.AntiDe
  * Use `create(AntiDetectionSettingsSchema)` to create a new message.
  */
 export const AntiDetectionSettingsSchema: GenMessage<AntiDetectionSettings> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_base_browser_profile, 3);
+  messageDesc(file_browser_automation_studio_v1_base_browser_profile, 4);
 
 /**
  * ProxySettings controls routing browser traffic through a proxy server.
@@ -504,5 +541,50 @@ export type ProxySettings = Message<"browser_automation_studio.v1.ProxySettings"
  * Use `create(ProxySettingsSchema)` to create a new message.
  */
 export const ProxySettingsSchema: GenMessage<ProxySettings> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_base_browser_profile, 4);
+  messageDesc(file_browser_automation_studio_v1_base_browser_profile, 5);
+
+/**
+ * @generated from enum browser_automation_studio.v1.BrowserNetworkMode
+ */
+export enum BrowserNetworkMode {
+  /**
+   * @generated from enum value: BROWSER_NETWORK_MODE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: BROWSER_NETWORK_MODE_ONLINE = 1;
+   */
+  ONLINE = 1,
+
+  /**
+   * 400 ms latency, 400 kbit/s download and upload.
+   *
+   * @generated from enum value: BROWSER_NETWORK_MODE_SLOW_3G = 2;
+   */
+  SLOW_3G = 2,
+
+  /**
+   * 800 ms latency, unthrottled bandwidth.
+   *
+   * @generated from enum value: BROWSER_NETWORK_MODE_HIGH_LATENCY = 3;
+   */
+  HIGH_LATENCY = 3,
+
+  /**
+   * @generated from enum value: BROWSER_NETWORK_MODE_OFFLINE = 4;
+   */
+  OFFLINE = 4,
+
+  /**
+   * @generated from enum value: BROWSER_NETWORK_MODE_INTERRUPT = 5;
+   */
+  INTERRUPT = 5,
+}
+
+/**
+ * Describes the enum browser_automation_studio.v1.BrowserNetworkMode.
+ */
+export const BrowserNetworkModeSchema: GenEnum<BrowserNetworkMode> = /*@__PURE__*/
+  enumDesc(file_browser_automation_studio_v1_base_browser_profile, 0);
 

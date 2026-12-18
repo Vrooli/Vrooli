@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	platformgo "github.com/vrooli/platform-go"
 )
 
 const (
@@ -22,12 +24,87 @@ const (
 	StatusVersion = "v1"
 	// FileName is the status file inside the agent state directory.
 	FileName = "node-status.json"
+	// CredentialFileName is the node's Ed25519 private key filename.
+	CredentialFileName = "node_credential.key" // #nosec G101 -- filename, not credential material.
+	// ControlPlaneKeyFileName is the pinned control-plane public key filename.
+	ControlPlaneKeyFileName = "control_plane.pub"
+	// NodeIDFileName is the durable assigned node identity filename.
+	NodeIDFileName = "node_id"
+	// BootstrapDirName holds bootstrap-owned sentinels and snapshots beside the
+	// agent's identity files inside the shared state directory.
+	BootstrapDirName = ".bootstrap"
+	// EncryptionKeyFileName is the node's X25519 encryption private key.
+	EncryptionKeyFileName = "encryption.key"
+	// CredentialGrantsFileName holds sealed credential-grant records.
+	CredentialGrantsFileName = "credential-grants.json"
+	// StdoutLogFileName and StderrLogFileName are native-service log files.
+	StdoutLogFileName = "agent.stdout.log"
+	StderrLogFileName = "agent.stderr.log"
+	// ArtifactsDirName stages artifact deliveries under the state directory.
+	ArtifactsDirName = "artifacts"
+
+	// BridgeAppID is the Local Network identity of the signed macOS agent.
+	BridgeAppID = "com.vrooli.bridge.agent"
+	// AgentServiceName and ProvisionerServiceName are the native service
+	// identifiers shared by the agent installer, bootstrap/status checks, and
+	// local maintenance classification.
+	AgentServiceName       = "vrooli-bridge-agent"
+	ProvisionerServiceName = "vrooli-bridge-provisioner"
 
 	StateStarting     = "starting"
 	StatePairing      = "pairing"
 	StateConnected    = "connected"
 	StateDisconnected = "disconnected"
 )
+
+// Shared operator runtime-home layout under ~/.vrooli. These helpers are pure
+// path composition so callers in different modules (node bootstrap, node
+// agent, packaging) resolve identical locations without duplicating literals.
+const (
+	RuntimeDirName          = ".vrooli"
+	RuntimeBinDirName       = "bin"
+	RuntimeLogsDirName      = "logs"
+	RuntimeArtifactsDirName = "artifacts"
+	IdentityDirName         = "identity"
+	BreakGlassDirName       = "break-glass"
+)
+
+// RuntimeDir returns the operator runtime-home root under home.
+func RuntimeDir(home string) string {
+	return filepath.Join(home, RuntimeDirName)
+}
+
+// RuntimeBinDir returns the canonical per-user CLI/node-bundle install dir.
+func RuntimeBinDir(home string) string {
+	return filepath.Join(RuntimeDir(home), RuntimeBinDirName)
+}
+
+// LocalBinDir returns the conventional per-user executable directory. Node
+// bootstrap installs the stable typed-helper launcher there, and the agent's
+// service PATH must resolve it consistently.
+func LocalBinDir(home string) string {
+	return filepath.Join(home, ".local", "bin")
+}
+
+// LogsDir returns the runtime log directory under home.
+func LogsDir(home string) string {
+	return filepath.Join(RuntimeDir(home), RuntimeLogsDirName)
+}
+
+// RuntimeArtifactsDir returns the downloaded resource-artifact directory.
+func RuntimeArtifactsDir(home string) string {
+	return filepath.Join(RuntimeDir(home), RuntimeArtifactsDirName)
+}
+
+// IdentityDir returns the break-glass/operator identity tree under home.
+func IdentityDir(home string) string {
+	return filepath.Join(RuntimeDir(home), IdentityDirName)
+}
+
+// BreakGlassDir returns the target-bound break-glass identity directory.
+func BreakGlassDir(home string) string {
+	return filepath.Join(IdentityDir(home), BreakGlassDirName)
+}
 
 const maxDetailLength = 240
 
@@ -36,6 +113,8 @@ const maxDetailLength = 240
 type Status struct {
 	Version         string `json:"version"`
 	State           string `json:"state"`
+	PID             int    `json:"pid,omitempty"`
+	AgentSHA256     string `json:"agent_sha256,omitempty"`
 	NodeID          string `json:"node_id,omitempty"`
 	ControlPlaneURL string `json:"control_plane_url,omitempty"`
 	UpdatedAt       string `json:"updated_at"`
@@ -47,6 +126,75 @@ type Status struct {
 // FilePath returns the status file location for an agent state directory.
 func FilePath(stateDir string) string {
 	return filepath.Join(stateDir, FileName)
+}
+
+// CredentialPath returns the node private-key path inside stateDir.
+func CredentialPath(stateDir string) string {
+	return filepath.Join(stateDir, CredentialFileName)
+}
+
+// ControlPlaneKeyPath returns the pinned control-plane public-key path.
+func ControlPlaneKeyPath(stateDir string) string {
+	return filepath.Join(stateDir, ControlPlaneKeyFileName)
+}
+
+// NodeIDPath returns the durable node-id path inside stateDir.
+func NodeIDPath(stateDir string) string {
+	return filepath.Join(stateDir, NodeIDFileName)
+}
+
+// BootstrapDir returns the bootstrap-owned state directory beside the identity
+// files in stateDir.
+func BootstrapDir(stateDir string) string {
+	return filepath.Join(stateDir, BootstrapDirName)
+}
+
+// EncryptionKeyPath returns the node X25519 private-key path.
+func EncryptionKeyPath(stateDir string) string {
+	return filepath.Join(stateDir, EncryptionKeyFileName)
+}
+
+// CredentialGrantsPath returns the sealed credential-grants file path.
+func CredentialGrantsPath(stateDir string) string {
+	return filepath.Join(stateDir, CredentialGrantsFileName)
+}
+
+// StdoutLogPath returns the native-service stdout log path.
+func StdoutLogPath(stateDir string) string {
+	return filepath.Join(stateDir, StdoutLogFileName)
+}
+
+// StderrLogPath returns the native-service stderr log path.
+func StderrLogPath(stateDir string) string {
+	return filepath.Join(stateDir, StderrLogFileName)
+}
+
+// ArtifactsDir returns the artifact-delivery staging directory.
+func ArtifactsDir(stateDir string) string {
+	return filepath.Join(stateDir, ArtifactsDirName)
+}
+
+// DefaultStateDir returns the canonical per-user node-agent state directory
+// shared by the agent, node bootstrap, and status inspection. The agent stores
+// its key material here, so every surface must resolve exactly the same path.
+func DefaultStateDir(goos, home string, lookup func(string) string) string {
+	segments := []string{"vrooli-bridge-agent"}
+	if strings.EqualFold(strings.TrimSpace(goos), "windows") {
+		segments = []string{"Vrooli", "Bridge", "agent"}
+	}
+	return platformgo.ResolveUserStateDir(goos, home, lookup, segments...)
+}
+
+// OnboardingArtifactsDir returns the canonical directory where a node stages
+// prebuilt onboarding artifacts (one subdirectory per onboarding run).
+func OnboardingArtifactsDir(goos, home, localAppData string) string {
+	if strings.EqualFold(strings.TrimSpace(goos), "windows") {
+		if strings.TrimSpace(localAppData) == "" {
+			localAppData = filepath.Join(home, "AppData", "Local")
+		}
+		return filepath.Join(localAppData, "Vrooli", "Bridge", "bootstrap")
+	}
+	return filepath.Join(home, ".local", "lib", "vrooli-bridge", "bootstrap")
 }
 
 // Read loads the last status document. A missing file is returned as an error
@@ -96,7 +244,7 @@ func Write(stateDir string, status Status, now time.Time) error {
 	if err := file.Close(); err != nil {
 		return fmt.Errorf("close node status: %w", err)
 	}
-	if err := os.Rename(tempPath, FilePath(stateDir)); err != nil {
+	if err := platformgo.AtomicReplace(tempPath, FilePath(stateDir)); err != nil {
 		return fmt.Errorf("publish node status: %w", err)
 	}
 	return nil
@@ -116,6 +264,7 @@ type Writer struct {
 	stateDir        string
 	nodeID          string
 	controlPlaneURL string
+	agentSHA256     string
 	now             func() time.Time
 
 	mu              sync.Mutex
@@ -187,6 +336,8 @@ func (w *Writer) writeLocked(state, detail string, markConnected bool) error {
 	}
 	status := Status{
 		State:           state,
+		PID:             os.Getpid(),
+		AgentSHA256:     w.agentSHA256,
 		NodeID:          w.nodeID,
 		ControlPlaneURL: w.controlPlaneURL,
 		LastConnectedAt: w.lastConnectedAt,

@@ -78,7 +78,7 @@ func TestStartupHealthWaitsForReadinessAndPersistsExactAcceptedSample(t *testing
 func TestSelectedLifecycleIdentityFlowsThroughApiCoreHealthToRunning(t *testing.T) {
 	item := startupHealthItem("http://placeholder")
 	item.Manifest.Components = map[string]scenario.Component{
-		"api": {Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api", SourceIdentitySymbol: "device-control/internal/buildidentity.SourceIdentity"}},
+		"api": {Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api", SourceIdentitySymbol: "github.com/vrooli/vrooli/scenarios/device-control/api/internal/buildidentity.SourceIdentity"}},
 	}
 	item.Path = t.TempDir()
 	if err := os.MkdirAll(filepath.Join(item.Path, "api"), 0o755); err != nil {

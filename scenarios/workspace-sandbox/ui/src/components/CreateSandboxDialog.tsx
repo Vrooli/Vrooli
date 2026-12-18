@@ -773,7 +773,7 @@ export function CreateSandboxDialog({
 
           <OverlayActionBar className="flex-row-reverse" actions={[
             { id: "create", label: isCreating ? "Creating…" : "Create sandbox", onSelect: () => formRef.current?.requestSubmit(), disabled: !canSubmit, primary: true, testId: SELECTORS.submitCreate },
-            { id: "cancel", label: "Cancel", onSelect: handleClose, disabled: isCreating },
+            { id: "cancel", label: "Cancel", onSelect: handleClose, disabled: isCreating, testId: SELECTORS.cancelCreate },
           ]} />
         </form>
         </DialogBody>

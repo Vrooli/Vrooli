@@ -26,14 +26,30 @@ func nativeSchedulerAvailable(goos string) bool {
 
 func guiLaunchdAvailable() bool { return false }
 
-func nativePending(goos string, _ paths) []string {
+func nativePending(goos string, p paths) []string {
 	if goos != string(hostreqspec.PlatformWindows) {
 		return []string{"unsupported scheduler"}
 	}
-	if _, err := hostreqkit.CombinedOutputFn("schtasks.exe", "/Query", "/TN", windowsTaskName()); err != nil {
-		return []string{"Task Scheduler task missing or stale"}
+	artifact, err := renderedArtifact("windows", p)
+	if err != nil {
+		return []string{"render Windows watchdog task: " + err.Error()}
 	}
-	return nil
+	observation, err := platformgo.ObserveWindowsTask(windowsTaskName(), artifact.Primary().Content)
+	if err != nil {
+		return []string{"observe Windows Task Scheduler task: " + err.Error()}
+	}
+	var pending []string
+	if !observation.Registered {
+		pending = append(pending, "Task Scheduler task missing")
+		return pending
+	}
+	if !observation.Enabled {
+		pending = append(pending, "Task Scheduler task disabled")
+	}
+	if !observation.DefinitionMatches {
+		pending = append(pending, "Task Scheduler task definition stale")
+	}
+	return pending
 }
 
 func applyNative(goos string, p paths, status hostreqkit.ItemStatus, opts hostreqkit.EnsureOptions) (hostreqkit.ItemStatus, error) {
@@ -67,6 +83,15 @@ func applyNative(goos string, p paths, status hostreqkit.ItemStatus, opts hostre
 	if _, err := hostreqkit.CombinedOutputFn("schtasks.exe", "/Create", "/TN", windowsTaskName(), "/XML", xmlPath, "/F"); err != nil {
 		status.ExecutionState = hostreqkit.ExecutionFailed
 		return status, fmt.Errorf("schtasks create: %w", err)
+	}
+	observation, observeErr := platformgo.ObserveWindowsTask(windowsTaskName(), artifact.Primary().Content)
+	if observeErr != nil || !observation.Registered || !observation.Enabled || !observation.DefinitionMatches {
+		status.ExecutionState = hostreqkit.ExecutionFailed
+		detail := "created Windows watchdog task did not verify as registered, enabled, and matching its rendered definition"
+		if observeErr != nil {
+			detail += ": " + observeErr.Error()
+		}
+		return status, fmt.Errorf("%s", detail)
 	}
 	status.Applied = true
 	status.ExecutionState = hostreqkit.ExecutionApplied

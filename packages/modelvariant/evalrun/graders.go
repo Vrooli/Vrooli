@@ -11,15 +11,31 @@ import (
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
+	"github.com/vrooli/vrooli/packages/prosedetect"
 )
 
 type graderSet struct {
-	schemas map[string]*jsonschema.Schema
-	regexes map[string]*regexp.Regexp
+	schemas      map[string]*jsonschema.Schema
+	regexes      map[string]*regexp.Regexp
+	calibrations map[string]prosedetect.Calibration
+	defaultCal   prosedetect.Calibration
 }
 
 func newGraders(suite Suite) (*graderSet, error) {
-	set := &graderSet{schemas: map[string]*jsonschema.Schema{}, regexes: map[string]*regexp.Regexp{}}
+	set := &graderSet{schemas: map[string]*jsonschema.Schema{}, regexes: map[string]*regexp.Regexp{}, calibrations: map[string]prosedetect.Calibration{}}
+	if suite.DetectorCalibration != "" {
+		calibration, err := prosedetect.LoadCalibration(suite.DetectorCalibration)
+		if err != nil {
+			return nil, fmt.Errorf("suite detector_calibration: %w", err)
+		}
+		set.defaultCal = calibration
+	} else {
+		calibration, err := prosedetect.DefaultCalibration()
+		if err != nil {
+			return nil, err
+		}
+		set.defaultCal = calibration
+	}
 	for _, evalCase := range suite.Cases {
 		switch evalCase.Grader.Kind {
 		case "regex":
@@ -39,9 +55,32 @@ func newGraders(suite Suite) (*graderSet, error) {
 				return nil, fmt.Errorf("case %q json schema: %w", evalCase.ID, err)
 			}
 			set.schemas[evalCase.ID] = compiled
+		case "detector":
+			if evalCase.Grader.Value != "" {
+				if _, err := set.calibration(evalCase.Grader.Value); err != nil {
+					return nil, fmt.Errorf("case %q detector: %w", evalCase.ID, err)
+				}
+			}
 		}
 	}
 	return set, nil
+}
+
+// calibration resolves a case's calibration value: an explicit file, else the
+// suite default (or the shipped prior). Results are cached by path.
+func (g *graderSet) calibration(path string) (prosedetect.Calibration, error) {
+	if path == "" {
+		return g.defaultCal, nil
+	}
+	if cached, ok := g.calibrations[path]; ok {
+		return cached, nil
+	}
+	loaded, err := prosedetect.LoadCalibration(path)
+	if err != nil {
+		return prosedetect.Calibration{}, err
+	}
+	g.calibrations[path] = loaded
+	return loaded, nil
 }
 
 func (g *graderSet) grade(ctx context.Context, evalCase Case, output string) (bool, string, error) {
@@ -111,6 +150,19 @@ func (g *graderSet) grade(ctx context.Context, evalCase Case, output string) (bo
 			return false, "output contains slop phrase: " + phrase, nil
 		}
 		return true, "no slop phrase detected", nil
+	case "detector":
+		calibration, err := g.calibration(evalCase.Grader.Value)
+		if err != nil {
+			return false, "", fmt.Errorf("case %q detector: %w", evalCase.ID, err)
+		}
+		reading := prosedetect.Score(calibration, output)
+		if reading.InsufficientEvidence {
+			return false, fmt.Sprintf("insufficient text to certify as human (%d words < %d)", reading.Words, calibration.MinWords), nil
+		}
+		if reading.Flagged {
+			return false, fmt.Sprintf("output reads AI-generated (%.3f >= %.3f)", reading.AILikelihood, calibration.Thresholds.Flag), nil
+		}
+		return true, fmt.Sprintf("reads not-AI (%.3f)", reading.AILikelihood), nil
 	default:
 		return false, "", fmt.Errorf("case %q unknown grader %q", evalCase.ID, evalCase.Grader.Kind)
 	}

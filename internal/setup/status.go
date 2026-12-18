@@ -7,9 +7,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/vrooli/internal/cliout"
-	"github.com/vrooli/vrooli/internal/hostreq"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
-	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/privilegebroker"
 	"github.com/vrooli/vrooli/internal/projectstate"
 	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
@@ -39,21 +37,9 @@ func (s *setupService) runSetupStatus(root, home string, opts Options, stdout io
 	if phase == "" {
 		phase = "setup"
 	}
-	requirements, err := s.deps.resolveHostRequirements(root, home, hostreq.ResolveOptions{
-		Environment: opts.Environment,
-		When:        phase,
-		Resources:   opts.Resources,
-		Scenarios:   opts.Scenarios,
-		Platform:    hostreqspec.CurrentPlatform(),
-	})
+	requirements, err := s.resolveInspectionRequirements(root, home, opts, phase)
 	if err != nil {
 		return err
-	}
-	if phase == "setup" {
-		requirements = bootstrapAwareRequirements(requirements, opts.bootstrapTools())
-		if executable, executableErr := s.deps.osExecutable(); executableErr == nil {
-			requirements = addOnboardingApplyPrivilegeRequirement(requirements, executable)
-		}
 	}
 	report, err := s.deps.inspectRequirements(opts.Environment, requirements)
 	if err != nil {
@@ -166,19 +152,9 @@ func (s *setupService) runSetupExplain(root, home string, opts Options, stdout i
 	if _, err := s.deps.loadProject(root); err != nil {
 		return err
 	}
-	requirements, err := s.deps.resolveHostRequirements(root, home, hostreq.ResolveOptions{
-		Environment: opts.Environment,
-		When:        "setup",
-		Resources:   opts.Resources,
-		Scenarios:   opts.Scenarios,
-		Platform:    hostreqspec.CurrentPlatform(),
-	})
+	requirements, err := s.resolveInspectionRequirements(root, home, opts, "setup")
 	if err != nil {
 		return err
-	}
-	requirements = bootstrapAwareRequirements(requirements, opts.bootstrapTools())
-	if executable, executableErr := s.deps.osExecutable(); executableErr == nil {
-		requirements = addOnboardingApplyPrivilegeRequirement(requirements, executable)
 	}
 	report, err := s.deps.inspectRequirements(opts.Environment, requirements)
 	if err != nil {

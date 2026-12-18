@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+
 	"github.com/vrooli/vrooli/internal/hostreq"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 )
@@ -16,9 +18,9 @@ func TestEnforceShortCircuitsOnEmptyResolution(t *testing.T) {
 		resolve: func(_, _ string, _ hostreq.ResolveOptions) (hostreq.Resolution, error) {
 			return hostreq.Resolution{}, nil
 		},
-		ensure: func(_ EnsureOptions, _ hostreq.Resolution) (Report, error) {
+		ensure: func(_ hostreqkit.EnsureOptions, _ hostreq.Resolution) (hostreqkit.Report, error) {
 			ensureCalls++
-			return Report{}, nil
+			return hostreqkit.Report{}, nil
 		},
 	}
 	report, err := enforceWithDeps(deps, Options{Label: "test"})
@@ -39,9 +41,9 @@ func TestEnforcePropagatesResolveErrorWithLabel(t *testing.T) {
 		resolve: func(_, _ string, _ hostreq.ResolveOptions) (hostreq.Resolution, error) {
 			return hostreq.Resolution{}, boom
 		},
-		ensure: func(_ EnsureOptions, _ hostreq.Resolution) (Report, error) {
+		ensure: func(_ hostreqkit.EnsureOptions, _ hostreq.Resolution) (hostreqkit.Report, error) {
 			t.Fatal("ensure must not run when resolve fails")
-			return Report{}, nil
+			return hostreqkit.Report{}, nil
 		},
 	}
 	_, err := enforceWithDeps(deps, Options{Label: "scenario:test"})
@@ -61,15 +63,15 @@ func TestEnforcePassesThroughToEnsureWhenResolutionHasItems(t *testing.T) {
 		Tools: []hostreqspec.ResolvedRequirement{{Name: "git", Kind: hostreqspec.KindTool, Required: true}},
 	}
 	var capturedResolve hostreq.ResolveOptions
-	var capturedEnsure EnsureOptions
+	var capturedEnsure hostreqkit.EnsureOptions
 	deps := enforceDeps{
 		resolve: func(_, _ string, opts hostreq.ResolveOptions) (hostreq.Resolution, error) {
 			capturedResolve = opts
 			return resolution, nil
 		},
-		ensure: func(opts EnsureOptions, _ hostreq.Resolution) (Report, error) {
+		ensure: func(opts hostreqkit.EnsureOptions, _ hostreq.Resolution) (hostreqkit.Report, error) {
 			capturedEnsure = opts
-			return Report{Environment: opts.Environment}, nil
+			return hostreqkit.Report{Environment: opts.Environment}, nil
 		},
 	}
 	_, err := enforceWithDeps(deps, Options{
@@ -114,8 +116,8 @@ func TestEnforceWrapsEnsureErrorUnlessDryRun(t *testing.T) {
 		resolve: func(_, _ string, _ hostreq.ResolveOptions) (hostreq.Resolution, error) {
 			return resolution, nil
 		},
-		ensure: func(_ EnsureOptions, _ hostreq.Resolution) (Report, error) {
-			return Report{}, boom
+		ensure: func(_ hostreqkit.EnsureOptions, _ hostreq.Resolution) (hostreqkit.Report, error) {
+			return hostreqkit.Report{}, boom
 		},
 	}
 	if _, err := enforceWithDeps(deps, Options{Label: "resource:postgres"}); err == nil {
@@ -156,10 +158,10 @@ func TestEnforceContextCancelsHostRequirementApply(t *testing.T) {
 		resolve: func(_, _ string, _ hostreq.ResolveOptions) (hostreq.Resolution, error) {
 			return resolution, nil
 		},
-		ensure: func(opts EnsureOptions, _ hostreq.Resolution) (Report, error) {
+		ensure: func(opts hostreqkit.EnsureOptions, _ hostreq.Resolution) (hostreqkit.Report, error) {
 			close(entered)
 			<-opts.Context.Done()
-			return Report{}, opts.Context.Err()
+			return hostreqkit.Report{}, opts.Context.Err()
 		},
 	}
 	done := make(chan error, 1)

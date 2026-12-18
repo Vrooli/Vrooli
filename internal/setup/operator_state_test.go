@@ -6,7 +6,6 @@ import (
 
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 )
 
 func TestOperatorChoicesRenderDistinctly(t *testing.T) {
@@ -22,13 +21,13 @@ func TestOperatorChoicesRenderDistinctly(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			item := vrooliruntime.ItemStatus{
+			item := hostreqkit.ItemStatus{
 				Name:           "example_safeguard",
 				Kind:           hostreqspec.KindSafeguard,
 				Required:       false,
 				OperatorChoice: tc.choice,
 				BlockingReason: tc.blocker,
-				ExecutionState: vrooliruntime.ExecutionPending,
+				ExecutionState: hostreqkit.ExecutionPending,
 			}
 			var output strings.Builder
 			renderRequirementVerboseItem(&output, item, false)

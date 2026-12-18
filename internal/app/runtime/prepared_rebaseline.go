@@ -348,9 +348,6 @@ func selectPreparedRebaselineWatchdog(bundleDir, manifest string, progress *reba
 	if err != nil {
 		return "", "", fmt.Errorf("inspect prepared watchdog: %w", err)
 	}
-	if digest == "" {
-		return "", "", fmt.Errorf("this older prepared bundle does not bind its watchdog; prepare a new bundle with make rebaseline")
-	}
 	if progress != nil && !progress.Complete && progress.Watchdog != digest {
 		return "", "", fmt.Errorf("prepared watchdog differs from the unfinished rebaseline")
 	}

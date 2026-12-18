@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	platformgo "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 )
@@ -314,5 +315,52 @@ func TestApplyRebuildsThroughLifecycleAndRestartsOnChange(t *testing.T) {
 	notes := strings.Join(after.Notes, " ")
 	if !strings.Contains(notes, "rebuilt autoheal loop binary through the lifecycle engine") {
 		t.Fatalf("notes=%q, want a lifecycle rebuild note", notes)
+	}
+}
+
+func TestInspectWindowsUsesObservedTaskSchedulerState(t *testing.T) {
+	root, _ := writeLoopComponent(t)
+	loop := loopPath(root, "windows")
+	if err := os.WriteFile(loop, []byte("binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stampLoopManifest(t, root, loop)
+	home := t.TempDir()
+	previousRoot, previousHome, previousObserver := resolveRootFn, userHomeFn, windowsTaskObserverFn
+	t.Cleanup(func() {
+		resolveRootFn, userHomeFn, windowsTaskObserverFn = previousRoot, previousHome, previousObserver
+	})
+	resolveRootFn = func() (string, error) { return root, nil }
+	userHomeFn = func() (string, error) { return home, nil }
+
+	req := hostreqspec.ResolvedRequirement{Name: "autoheal_watchdog", Kind: hostreqspec.KindSafeguard, Required: true}
+	host := hostreqkit.Host{OS: "windows", SupportsSetup: true}
+	var observedName string
+	windowsTaskObserverFn = func(name, definition string) (platformgo.WindowsTaskObservation, error) {
+		observedName = name
+		if definition == "" {
+			t.Fatal("Windows scheduler observation must compare the rendered task definition")
+		}
+		return platformgo.WindowsTaskObservation{Registered: true, Enabled: true, Running: true, DefinitionMatches: true}, nil
+	}
+	status := NewHandler(hostreqkit.SafeguardManifest{Name: "autoheal_watchdog"}).Inspect(host, req)
+	if !status.Applied || observedName != "VrooliAutoheal" {
+		t.Fatalf("status=%+v observedName=%q, want applied against VrooliAutoheal", status, observedName)
+	}
+
+	windowsTaskObserverFn = func(name, definition string) (platformgo.WindowsTaskObservation, error) {
+		return platformgo.WindowsTaskObservation{Registered: true, Enabled: true, Running: true}, nil
+	}
+	stale := NewHandler(hostreqkit.SafeguardManifest{Name: "autoheal_watchdog"}).Inspect(host, req)
+	if stale.Applied || !strings.Contains(strings.Join(stale.Notes, " "), "Windows Task Scheduler task definition is missing or stale") {
+		t.Fatalf("stale status=%+v, want definition mismatch note", stale)
+	}
+
+	windowsTaskObserverFn = func(name, definition string) (platformgo.WindowsTaskObservation, error) {
+		return platformgo.WindowsTaskObservation{}, nil
+	}
+	missing := NewHandler(hostreqkit.SafeguardManifest{Name: "autoheal_watchdog"}).Inspect(host, req)
+	if missing.Applied || !strings.Contains(strings.Join(missing.Notes, " "), "autoheal scheduler pending") {
+		t.Fatalf("missing status=%+v, want pending note", missing)
 	}
 }

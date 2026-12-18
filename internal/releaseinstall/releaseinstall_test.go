@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -24,8 +25,10 @@ import (
 	"strings"
 	"testing"
 
+	nodestate "github.com/vrooli/platform-go/nodestate"
+	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/cliinstall"
-	"github.com/vrooli/vrooli/internal/nodebundle"
+	publicbundle "github.com/vrooli/vrooli/packages/node-bundle"
 )
 
 type fixtureRelease struct {
@@ -40,6 +43,7 @@ type fixtureRelease struct {
 	manifestPath   string
 	signaturePath  string
 	publicKeyPath  string
+	privateKey     *rsa.PrivateKey
 	sourceDigest   string
 	vaultAsset     string
 	sourceRootName string
@@ -89,10 +93,10 @@ func newFixtureRelease(t *testing.T) *fixtureRelease {
 		writeFixtureFile(t, filepath.Join(dir, spec.asset), []byte("#!/bin/sh\necho "+spec.dest+"\n"), 0o755)
 		writeFixtureFile(t, filepath.Join(dir, spec.asset+".fp"), []byte("release-fingerprint\n"), 0o644)
 	}
-	target := nodebundle.Target{OS: targetOS, Arch: targetArch}
-	writeFixtureFile(t, filepath.Join(dir, nodebundle.WatchdogAssetName(target)), []byte("#!/bin/sh\necho watchdog\n"), 0o755)
-	writeFixtureFile(t, filepath.Join(dir, nodebundle.AutohealLoopAssetName(target)), []byte("#!/bin/sh\necho autoheal-loop\n"), 0o755)
-	writeFixtureFile(t, filepath.Join(dir, nodebundle.AutohealLoopManifestAssetName(target)), []byte(`{"version":1}`+"\n"), 0o644)
+	target := publicbundle.Target{OS: targetOS, Arch: targetArch}
+	writeFixtureFile(t, filepath.Join(dir, publicbundle.WatchdogAssetName(target)), []byte("#!/bin/sh\necho watchdog\n"), 0o755)
+	writeFixtureFile(t, filepath.Join(dir, publicbundle.AutohealLoopAssetName(target)), []byte("#!/bin/sh\necho autoheal-loop\n"), 0o755)
+	writeFixtureFile(t, filepath.Join(dir, publicbundle.AutohealLoopManifestAssetName(target)), []byte(`{"version":1}`+"\n"), 0o644)
 	writeFixtureFile(t, filepath.Join(dir, f.vaultAsset), []byte("vault server fixture\n"), 0o644)
 	writeFixtureFile(t, filepath.Join(dir, ResourceIndexAsset), []byte(fmt.Sprintf("vault\t1.17.6\t%s\t%s\t%s\n", targetOS, targetArch, f.vaultAsset)), 0o644)
 
@@ -112,6 +116,7 @@ func newFixtureRelease(t *testing.T) *fixtureRelease {
 	if err != nil {
 		t.Fatal(err)
 	}
+	f.privateKey = privateKey
 	der, err := x509.MarshalPKIXPublicKey(&privateKey.PublicKey)
 	if err != nil {
 		t.Fatal(err)
@@ -122,6 +127,50 @@ func newFixtureRelease(t *testing.T) *fixtureRelease {
 	f.server = httptest.NewServer(http.FileServer(http.Dir(dir)))
 	t.Cleanup(f.server.Close)
 	return f
+}
+
+func (f *fixtureRelease) options(home string) Options {
+	return Options{
+		ReleaseBaseURL: f.server.URL,
+		ManifestPath:   f.manifestPath,
+		SignaturePath:  f.signaturePath,
+		PublicKeyPath:  f.publicKeyPath,
+		BinaryPath:     f.binaryPath,
+		SidecarPath:    f.sidecarPath,
+		InstallDir:     filepath.Join(home, "bin"),
+		Home:           home,
+		InstallSource:  true,
+		Stdout:         io.Discard,
+		Stderr:         io.Discard,
+	}
+}
+
+func (f *fixtureRelease) addReleaseInfo(t *testing.T, info ReleaseInfo) {
+	t.Helper()
+	if info.SchemaVersion == 0 {
+		info.SchemaVersion = 1
+	}
+	if len(info.Targets) == 0 {
+		info.Targets = []string{f.targetOS + "/" + f.targetArch}
+	}
+	if info.SourceSHA256 == "" {
+		info.SourceSHA256 = f.sourceDigest
+	}
+	if info.Channel == "" {
+		info.Channel = ChannelRelease
+	}
+	if info.Version == "" {
+		info.Version = "v1.2.3"
+	}
+	if info.Revision == "" {
+		info.Revision = strings.Repeat("a", 40)
+	}
+	encoded, err := json.MarshalIndent(info, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFixtureFile(t, filepath.Join(f.dir, InfoAsset), append(encoded, '\n'), 0o644)
+	f.writeManifestAndSignature(t, f.privateKey)
 }
 
 func (f *fixtureRelease) writeManifestAndSignature(t *testing.T, privateKey *rsa.PrivateKey) {
@@ -180,22 +229,10 @@ func TestInstallVerifiesBundleAndRunsSetupFromSource(t *testing.T) {
 	recordPath := filepath.Join(t.TempDir(), "setup.record")
 	t.Setenv("VROOLI_SETUP_RECORD", recordPath)
 	var stdout, stderr bytes.Buffer
-	result, err := Install(context.Background(), Options{
-		ReleaseBaseURL: fixture.server.URL,
-		ManifestPath:   fixture.manifestPath,
-		SignaturePath:  fixture.signaturePath,
-		PublicKeyPath:  fixture.publicKeyPath,
-		BinaryPath:     fixture.binaryPath,
-		SidecarPath:    fixture.sidecarPath,
-		InstallDir:     installDir,
-		Home:           home,
-		InstallSource:  true,
-		RunSetup:       true,
-		Profile:        "minimal",
-		Stdout:         &stdout,
-		Stderr:         &stderr,
-		Stdin:          strings.NewReader(""),
-	})
+	opts := fixture.options(home)
+	opts.InstallDir, opts.RunSetup, opts.Profile = installDir, true, "minimal"
+	opts.Stdout, opts.Stderr, opts.Stdin = &stdout, &stderr, strings.NewReader("")
+	result, err := Install(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Install: %v\nstdout=%s\nstderr=%s", err, stdout.String(), stderr.String())
 	}
@@ -229,20 +266,20 @@ func TestInstallVerifiesBundleAndRunsSetupFromSource(t *testing.T) {
 			t.Fatalf("node support artifact %s not installed: %v", path, err)
 		}
 	}
-	expectedSource := filepath.Join(home, ".vrooli", "src", fixture.sourceDigest, "Vrooli")
+	expectedSource := repocontract.SourceRootInCache(home, fixture.sourceDigest)
 	if result.SourceRoot != expectedSource {
 		t.Fatalf("source root = %q, want %q", result.SourceRoot, expectedSource)
 	}
 	if marker, err := os.ReadFile(filepath.Join(expectedSource, "source-marker")); err != nil || string(marker) != "source revision one\n" {
 		t.Fatalf("source marker = %q, %v", marker, err)
 	}
-	pointer, err := os.ReadFile(filepath.Join(home, ".vrooli", "source-root"))
+	pointer, err := os.ReadFile(repocontract.SourceRootPointerPath(home))
 	if err != nil || strings.TrimSpace(string(pointer)) != expectedSource {
 		t.Fatalf("source-root pointer = %q, %v", pointer, err)
 	}
-	artifact := filepath.Join(home, ".vrooli", "artifacts", "vault", "1.17.6", fixture.vaultAsset)
-	if content, err := os.ReadFile(artifact); err != nil || string(content) != "vault server fixture\n" {
-		t.Fatalf("resource artifact = %q, %v", content, err)
+	artifact := filepath.Join(nodestate.RuntimeArtifactsDir(home), "vault", "1.17.6", fixture.vaultAsset)
+	if _, err := os.Stat(artifact); !os.IsNotExist(err) {
+		t.Fatalf("minimal release installed managed-service resource artifact: %v", err)
 	}
 	record, err := os.ReadFile(recordPath)
 	if err != nil {
@@ -269,9 +306,8 @@ func TestInstallVerifiesBundleAndRunsSetupFromSource(t *testing.T) {
 		supportWatchdog,
 		supportLoop,
 		supportLoopManifest,
-		filepath.Join(home, ".vrooli", "src", fixture.sourceDigest),
-		filepath.Join(home, ".vrooli", "source-root"),
-		artifact,
+		repocontract.SourceCacheDir(home, fixture.sourceDigest),
+		repocontract.SourceRootPointerPath(home),
 	)
 	for _, want := range []string{
 		"Installed authenticated Vrooli CLI to " + installedBinary,
@@ -283,26 +319,73 @@ func TestInstallVerifiesBundleAndRunsSetupFromSource(t *testing.T) {
 	}
 }
 
+func TestInstallMinimalProfileSkipsManagedServiceArtifacts(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		set  func(*Options)
+	}{
+		{name: "minimal profile", set: func(opts *Options) { opts.Profile = "minimal" }},
+		{name: "explicit no-resources", set: func(opts *Options) { opts.NoResources = true }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := newFixtureRelease(t)
+			home := t.TempDir()
+			installDir := filepath.Join(home, "bin")
+			var downloads []string
+			opts := fixture.options(home)
+			opts.InstallDir = installDir
+			tc.set(&opts)
+			opts.Download = func(assetURL, destination string) error {
+				downloads = append(downloads, assetURL)
+				return defaultDownload(assetURL, destination)
+			}
+			if _, err := Install(context.Background(), opts); err != nil {
+				t.Fatalf("Install: %v", err)
+			}
+			for _, assetURL := range downloads {
+				if strings.HasSuffix(assetURL, "/"+ResourceIndexAsset) || strings.HasSuffix(assetURL, "/"+fixture.vaultAsset) {
+					t.Fatalf("lightweight install downloaded managed-service artifact %s", assetURL)
+				}
+			}
+			artifact := filepath.Join(nodestate.RuntimeArtifactsDir(home), "vault", "1.17.6", fixture.vaultAsset)
+			if _, err := os.Stat(artifact); !os.IsNotExist(err) {
+				t.Fatalf("lightweight install staged managed-service artifact: %v", err)
+			}
+			extension := ""
+			if runtime.GOOS == "windows" {
+				extension = ".exe"
+			}
+			for _, name := range []string{"vrooli" + extension, "vrooli-bridge" + extension, "vrooli-bridge-agent" + extension} {
+				if _, err := os.Stat(filepath.Join(installDir, name)); err != nil {
+					t.Fatalf("lightweight install missing %s: %v", name, err)
+				}
+			}
+		})
+	}
+}
+
+func TestInstallRejectsUnknownProfileBeforeMutation(t *testing.T) {
+	fixture := newFixtureRelease(t)
+	home := t.TempDir()
+	installDir := filepath.Join(home, "bin")
+	opts := fixture.options(home)
+	opts.InstallDir, opts.Profile = installDir, "staging"
+	if _, err := Install(context.Background(), opts); err == nil || !strings.Contains(err.Error(), "unknown setup profile") {
+		t.Fatalf("Install error = %v, want unknown profile", err)
+	}
+	if _, err := os.Stat(installDir); !os.IsNotExist(err) {
+		t.Fatalf("unknown profile created install dir: %v", err)
+	}
+}
+
 func TestInstallPreservesSetupExitCode(t *testing.T) {
 	fixture := newFixtureRelease(t)
 	home := t.TempDir()
 	t.Setenv("VROOLI_SETUP_RECORD", filepath.Join(t.TempDir(), "setup.record"))
 	t.Setenv("VROOLI_SETUP_EXIT", "7")
-	_, err := Install(context.Background(), Options{
-		ReleaseBaseURL: fixture.server.URL,
-		ManifestPath:   fixture.manifestPath,
-		SignaturePath:  fixture.signaturePath,
-		PublicKeyPath:  fixture.publicKeyPath,
-		BinaryPath:     fixture.binaryPath,
-		SidecarPath:    fixture.sidecarPath,
-		InstallDir:     filepath.Join(home, "bin"),
-		Home:           home,
-		InstallSource:  true,
-		RunSetup:       true,
-		Profile:        "minimal",
-		Stdout:         io.Discard,
-		Stderr:         io.Discard,
-	})
+	opts := fixture.options(home)
+	opts.RunSetup, opts.Profile = true, "minimal"
+	_, err := Install(context.Background(), opts)
 	var setupExit *SetupExitError
 	if !errors.As(err, &setupExit) || setupExit.Code != 7 {
 		t.Fatalf("Install error = %v, want SetupExitError code 7", err)
@@ -319,19 +402,9 @@ func TestInstallRejectsTamperedAssetBeforeWritingFiles(t *testing.T) {
 	}
 	_, _ = withTamper.WriteString("tampered\n")
 	withTamper.Close()
-	_, err = Install(context.Background(), Options{
-		ReleaseBaseURL: fixture.server.URL,
-		ManifestPath:   fixture.manifestPath,
-		SignaturePath:  fixture.signaturePath,
-		PublicKeyPath:  fixture.publicKeyPath,
-		BinaryPath:     fixture.binaryPath,
-		SidecarPath:    fixture.sidecarPath,
-		InstallDir:     installDir,
-		Home:           home,
-		InstallSource:  true,
-		Stdout:         io.Discard,
-		Stderr:         io.Discard,
-	})
+	opts := fixture.options(home)
+	opts.InstallDir = installDir
+	_, err = Install(context.Background(), opts)
 	if err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
 		t.Fatalf("Install error = %v, want checksum mismatch", err)
 	}
@@ -344,19 +417,7 @@ func TestInstallRejectsBadSignature(t *testing.T) {
 	fixture := newFixtureRelease(t)
 	home := t.TempDir()
 	writeFixtureFile(t, fixture.signaturePath, []byte(base64.StdEncoding.EncodeToString([]byte("not-a-signature"))), 0o644)
-	_, err := Install(context.Background(), Options{
-		ReleaseBaseURL: fixture.server.URL,
-		ManifestPath:   fixture.manifestPath,
-		SignaturePath:  fixture.signaturePath,
-		PublicKeyPath:  fixture.publicKeyPath,
-		BinaryPath:     fixture.binaryPath,
-		SidecarPath:    fixture.sidecarPath,
-		InstallDir:     filepath.Join(home, "bin"),
-		Home:           home,
-		InstallSource:  true,
-		Stdout:         io.Discard,
-		Stderr:         io.Discard,
-	})
+	_, err := Install(context.Background(), fixture.options(home))
 	if err == nil || !strings.Contains(err.Error(), "signature verification failed") {
 		t.Fatalf("Install error = %v, want signature failure", err)
 	}
@@ -365,36 +426,25 @@ func TestInstallRejectsBadSignature(t *testing.T) {
 func TestInstallSkipsSourceDownloadWhenDigestCacheIsValid(t *testing.T) {
 	fixture := newFixtureRelease(t)
 	home := t.TempDir()
-	cachedRoot := filepath.Join(home, ".vrooli", "src", fixture.sourceDigest, "Vrooli")
+	cachedRoot := repocontract.SourceRootInCache(home, fixture.sourceDigest)
 	writeFixtureFile(t, filepath.Join(cachedRoot, "go.mod"), []byte("module github.com/vrooli/vrooli\n"), 0o644)
 	var downloads []string
-	result, err := Install(context.Background(), Options{
-		ReleaseBaseURL: fixture.server.URL,
-		ManifestPath:   fixture.manifestPath,
-		SignaturePath:  fixture.signaturePath,
-		PublicKeyPath:  fixture.publicKeyPath,
-		BinaryPath:     fixture.binaryPath,
-		SidecarPath:    fixture.sidecarPath,
-		InstallDir:     filepath.Join(home, "bin"),
-		Home:           home,
-		InstallSource:  true,
-		Stdout:         io.Discard,
-		Stderr:         io.Discard,
-		Download: func(assetURL, destination string) error {
-			downloads = append(downloads, assetURL)
-			if strings.HasSuffix(assetURL, "/"+SourceAsset) {
-				t.Fatalf("source archive was downloaded despite a valid digest cache: %s", assetURL)
-			}
-			return defaultDownload(assetURL, destination)
-		},
-	})
+	opts := fixture.options(home)
+	opts.Download = func(assetURL, destination string) error {
+		downloads = append(downloads, assetURL)
+		if strings.HasSuffix(assetURL, "/"+SourceAsset) {
+			t.Fatalf("source archive was downloaded despite a valid digest cache: %s", assetURL)
+		}
+		return defaultDownload(assetURL, destination)
+	}
+	result, err := Install(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Install: %v", err)
 	}
 	if result.SourceRoot != cachedRoot {
 		t.Fatalf("source root = %q, want %q", result.SourceRoot, cachedRoot)
 	}
-	pointer, err := os.ReadFile(filepath.Join(home, ".vrooli", "source-root"))
+	pointer, err := os.ReadFile(repocontract.SourceRootPointerPath(home))
 	if err != nil || strings.TrimSpace(string(pointer)) != cachedRoot {
 		t.Fatalf("pointer = %q, %v", pointer, err)
 	}
@@ -407,20 +457,9 @@ func TestInstallCLIOnlySkipsEverythingExceptCLI(t *testing.T) {
 	fixture := newFixtureRelease(t)
 	home := t.TempDir()
 	installDir := filepath.Join(home, "bin")
-	result, err := Install(context.Background(), Options{
-		ReleaseBaseURL: fixture.server.URL,
-		ManifestPath:   fixture.manifestPath,
-		SignaturePath:  fixture.signaturePath,
-		PublicKeyPath:  fixture.publicKeyPath,
-		BinaryPath:     fixture.binaryPath,
-		SidecarPath:    fixture.sidecarPath,
-		InstallDir:     installDir,
-		Home:           home,
-		InstallSource:  true,
-		CLIOnly:        true,
-		Stdout:         io.Discard,
-		Stderr:         io.Discard,
-	})
+	opts := fixture.options(home)
+	opts.InstallDir, opts.CLIOnly = installDir, true
+	result, err := Install(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Install CLIOnly: %v", err)
 	}
@@ -444,7 +483,7 @@ func TestInstallCLIOnlySkipsEverythingExceptCLI(t *testing.T) {
 	if strings.Join(names, ",") != strings.Join(want, ",") {
 		t.Fatalf("CLIOnly installed %v, want %v", names, want)
 	}
-	if _, err := os.Stat(filepath.Join(home, ".vrooli", "src")); !os.IsNotExist(err) {
+	if _, err := os.Stat(repocontract.SourceCacheRoot(home)); !os.IsNotExist(err) {
 		t.Fatalf("CLIOnly installed source: %v", err)
 	}
 	cliBinary := filepath.Join(installDir, "vrooli"+extension)
@@ -464,20 +503,9 @@ func TestInstallRejectsRunSetupWithoutSource(t *testing.T) {
 	fixture := newFixtureRelease(t)
 	home := t.TempDir()
 	installDir := filepath.Join(home, "bin")
-	_, err := Install(context.Background(), Options{
-		ReleaseBaseURL: fixture.server.URL,
-		ManifestPath:   fixture.manifestPath,
-		SignaturePath:  fixture.signaturePath,
-		PublicKeyPath:  fixture.publicKeyPath,
-		BinaryPath:     fixture.binaryPath,
-		SidecarPath:    fixture.sidecarPath,
-		InstallDir:     installDir,
-		Home:           home,
-		InstallSource:  false,
-		RunSetup:       true,
-		Stdout:         io.Discard,
-		Stderr:         io.Discard,
-	})
+	opts := fixture.options(home)
+	opts.InstallDir, opts.InstallSource, opts.RunSetup = installDir, false, true
+	_, err := Install(context.Background(), opts)
 	if err == nil || !strings.Contains(err.Error(), "requires source installation") {
 		t.Fatalf("Install error = %v", err)
 	}
@@ -663,5 +691,132 @@ func TestSourceSymlinkFallbackCopiesFilesAndDirectories(t *testing.T) {
 	}
 	if content, err := os.ReadFile(filepath.Join(dirLink, "nested", "file.txt")); err != nil || string(content) != "copied\n" {
 		t.Fatalf("directory fallback content = %q, %v", content, err)
+	}
+}
+
+func TestInstallRejectsUnsupportedTargetBeforeManifestRead(t *testing.T) {
+	fixture := newFixtureRelease(t)
+	opts := fixture.options(t.TempDir())
+	opts.GOOS = "plan9"
+	opts.GOARCH = "amd64"
+	if _, err := Install(context.Background(), opts); err == nil || !strings.Contains(err.Error(), "unsupported release target") {
+		t.Fatalf("unsupported target error = %v", err)
+	}
+}
+
+func TestInstallRejectsIncompleteNodeBundleBeforeMutation(t *testing.T) {
+	fixture := newFixtureRelease(t)
+	home := t.TempDir()
+	installDir := filepath.Join(home, "bin")
+	target := publicbundle.Target{OS: fixture.targetOS, Arch: fixture.targetArch}
+	manifestLoop := filepath.Join(fixture.dir, publicbundle.AutohealLoopManifestAssetName(target))
+	if err := os.Remove(manifestLoop); err != nil {
+		t.Fatal(err)
+	}
+	fixture.writeManifestAndSignature(t, fixture.privateKey)
+	opts := fixture.options(home)
+	opts.InstallDir = installDir
+	_, err := Install(context.Background(), opts)
+	if err == nil || !strings.Contains(err.Error(), "missing required node bundle asset") {
+		t.Fatalf("Install error = %v, want incomplete-bundle error", err)
+	}
+	if _, statErr := os.Stat(installDir); !os.IsNotExist(statErr) {
+		t.Fatalf("incomplete release mutated install dir: %v", statErr)
+	}
+}
+
+func TestInstallRecordsAuthenticatedReleaseReceipt(t *testing.T) {
+	fixture := newFixtureRelease(t)
+	revision := strings.Repeat("b", 40)
+	fixture.addReleaseInfo(t, ReleaseInfo{
+		Version:  "v0.0.0-edge.0123456789ab",
+		Channel:  ChannelEdge,
+		Revision: revision,
+		BuiltAt:  "2026-12-17T00:00:00Z",
+	})
+	home := t.TempDir()
+	var stdout bytes.Buffer
+	opts := fixture.options(home)
+	opts.Stdout = &stdout
+	opts.Profile = "minimal"
+	result, err := Install(context.Background(), opts)
+	if err != nil {
+		t.Fatalf("Install: %v", err)
+	}
+	if result.Release == nil || result.Release.Revision != revision || result.Release.Channel != ChannelEdge {
+		t.Fatalf("result release = %+v", result.Release)
+	}
+	if result.ReceiptPath != ReceiptPath(home) {
+		t.Fatalf("receipt path = %q, want %q", result.ReceiptPath, ReceiptPath(home))
+	}
+	receipt, ok, err := ReadReceipt(home)
+	if err != nil || !ok {
+		t.Fatalf("ReadReceipt = %+v ok=%v err=%v", receipt, ok, err)
+	}
+	if receipt.Version != "v0.0.0-edge.0123456789ab" || receipt.Channel != ChannelEdge || receipt.Revision != revision {
+		t.Fatalf("receipt identity = %+v", receipt)
+	}
+	if receipt.SourceDigest != fixture.sourceDigest || receipt.SourceRoot != result.SourceRoot || receipt.SetupProfile != "minimal" {
+		t.Fatalf("receipt install facts = %+v", receipt)
+	}
+	if receipt.BinaryPath != result.BinaryPath || receipt.InstallDir != opts.InstallDir || receipt.InstalledAt == "" {
+		t.Fatalf("receipt paths/time = %+v", receipt)
+	}
+	assertInstalledRecordContains(t, home, ReceiptPath(home))
+	for _, want := range []string{"Authenticated release v0.0.0-edge.0123456789ab (edge, revision bbbbbbbbbbbb)", "Installed authenticated Vrooli source"} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Fatalf("stdout missing %q:\n%s", want, stdout.String())
+		}
+	}
+}
+
+func TestInstallRejectsMismatchedReleaseProvenanceBeforeMutation(t *testing.T) {
+	fixture := newFixtureRelease(t)
+	fixture.addReleaseInfo(t, ReleaseInfo{
+		Version:      "v1.2.3",
+		Channel:      ChannelRelease,
+		Revision:     strings.Repeat("c", 40),
+		SourceSHA256: strings.Repeat("0", 64),
+	})
+	home := t.TempDir()
+	installDir := filepath.Join(home, "bin")
+	opts := fixture.options(home)
+	opts.InstallDir = installDir
+	if _, err := Install(context.Background(), opts); err == nil || !strings.Contains(err.Error(), "does not match authenticated source archive") {
+		t.Fatalf("Install error = %v", err)
+	}
+	if _, err := os.Stat(installDir); !os.IsNotExist(err) {
+		t.Fatalf("install dir created after provenance mismatch: %v", err)
+	}
+}
+
+func TestInstallRejectsProvenanceMissingTarget(t *testing.T) {
+	fixture := newFixtureRelease(t)
+	fixture.addReleaseInfo(t, ReleaseInfo{
+		Version:  "v1.2.3",
+		Channel:  ChannelRelease,
+		Revision: strings.Repeat("d", 40),
+		Targets:  []string{"plan9/amd64"},
+	})
+	home := t.TempDir()
+	opts := fixture.options(home)
+	if _, err := Install(context.Background(), opts); err == nil || !strings.Contains(err.Error(), "does not include target") {
+		t.Fatalf("Install error = %v", err)
+	}
+}
+
+func TestReadReceiptRejectsCorruptAndUnsupportedRecords(t *testing.T) {
+	home := t.TempDir()
+	if _, ok, err := ReadReceipt(home); err != nil || ok {
+		t.Fatalf("missing receipt = ok=%v err=%v", ok, err)
+	}
+	path := ReceiptPath(home)
+	writeFixtureFile(t, path, []byte("{not-json"), 0o644)
+	if _, _, err := ReadReceipt(home); err == nil || !strings.Contains(err.Error(), "decode") {
+		t.Fatalf("corrupt receipt error = %v", err)
+	}
+	writeFixtureFile(t, path, []byte(`{"schema_version":99,"version":"v1"}`+"\n"), 0o644)
+	if _, _, err := ReadReceipt(home); err == nil || !strings.Contains(err.Error(), "unsupported receipt schema") {
+		t.Fatalf("unsupported receipt error = %v", err)
 	}
 }

@@ -393,15 +393,11 @@ type CaptureRequest struct {
 	OutDir string `protobuf:"bytes,5,opt,name=out_dir,json=outDir,proto3" json:"out_dir,omitempty"`
 	// Echoed into the artifact bundle metadata for cross-referencing.
 	Label string `protobuf:"bytes,6,opt,name=label,proto3" json:"label,omitempty"`
-	// Optional raw `bas/flows`-shape JSON (a WorkflowDefinitionV2 protojson
-	// body) describing a specific interaction to drive *after* the navigate,
-	// inside the same perf-trace window. Empty = the default navigate+settle
-	// capture. The server compiles this with its standard flow-JSON converter
-	// and splices the interaction's nodes/edges after the navigate node, so a
-	// CAPTURE_TYPE_PERFORMANCE trace spans the interaction (scroll, drag,
-	// click/type sequences). Selector tokens (`@selector/`) resolve server-side
-	// against the executor's manifest root, which is NOT the target scenario on
-	// this path — perf flows must use literal `[data-testid=…]` selectors.
+	// Optional read-only WorkflowDefinitionV2 JSON for a performance trace.
+	// Capture checks admission before composing the interaction after navigation.
+	// A scenario=<slug> URL binds @selector/ references and @scenario/self to
+	// that scenario's project. Literal URLs support waits and scrolling only.
+	// Use supervised workflows for scripts, input, mutations or isolation.
 	InteractionFlowJson string `protobuf:"bytes,8,opt,name=interaction_flow_json,json=interactionFlowJson,proto3" json:"interaction_flow_json,omitempty"`
 	// When true, the normalized accessibility-tree snapshot JSON
 	// (bas-accessibility-snapshot/v1) is returned inline in

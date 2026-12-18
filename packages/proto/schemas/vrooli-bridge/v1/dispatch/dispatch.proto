@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package vrooli.vrooli_bridge.v1.dispatch;
 
+import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/dispatch;dispatch_v1";
 
@@ -42,6 +43,51 @@ service DispatchService {
   // created. A target that is unknown/revoked/offline is rejected with the
   // matching Connect code. Honours X-Dry-Run.
   rpc DispatchJob(DispatchJobRequest) returns (DispatchJobResponse);
+
+  // HoldDeviceLease records the short-lived authorization that lets a
+  // device-scoped dispatch run for device_id while lease_token is the lease the
+  // calling control plane holds. The device-control scenario owns the lease's
+  // lifecycle and policy; Bridge stores only this reach record, so a released
+  // or expired token can never authorize a later dispatch. Owner-gated.
+  rpc HoldDeviceLease(HoldDeviceLeaseRequest) returns (DeviceLeaseResponse);
+
+  // ReleaseDeviceLease drops the reach record for device_id. Release is
+  // idempotent: a token that does not match the held lease (or no held lease)
+  // is a no-op so a control plane can always release on teardown. Owner-gated.
+  rpc ReleaseDeviceLease(ReleaseDeviceLeaseRequest) returns (DeviceLeaseResponse);
+}
+
+message HoldDeviceLeaseRequest {
+  // The attached device the lease reaches, named by its Bridge device id.
+  string device_id = 1;
+
+  // The short-lived token device-control holds for this device. It is carried
+  // verbatim on a device-scoped DispatchJob and compared against this record.
+  string lease_token = 2;
+
+  // The actor that holds the lease, for the reach record only.
+  string actor = 3;
+
+  // Wall-clock time-to-live. 0 uses the server default.
+  int64 ttl_seconds = 4;
+}
+
+message ReleaseDeviceLeaseRequest {
+  string device_id = 1;
+
+  // When set, only a matching held token is released. Empty releases whatever
+  // record exists for the device (teardown).
+  string lease_token = 2;
+}
+
+message DeviceLeaseResponse {
+  string device_id = 1;
+
+  // True while a lease is held for the device after this call.
+  bool held = 2;
+
+  // The reach record's expiry. Unset when no lease is held.
+  google.protobuf.Timestamp expires_at = 3;
 }
 
 message DispatchJobRequest {

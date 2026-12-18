@@ -14,6 +14,7 @@ func TestChromeOpen(t *testing.T) {
 	for _, tc := range []struct{ name, url, expected string }{
 		{"success", "https://example.org", ""},
 		{"offline", "https://example.org", "chrome_offline"},
+		{"pending", "https://example.org", "Retry only after the person approves and shares the intended tab"},
 		{"redirect", "https://example.org", "HTTP 307"},
 		{"bad session", "https://example.org", "did not confirm"},
 		{"failed action", "https://example.org", "not confirmed"},
@@ -23,10 +24,10 @@ func TestChromeOpen(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			bas := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if tc.name != "success" && tc.name != "failed action" {
-					t.Error("unexpected BAS request")
+					t.Error("unexpected Device Control request")
 				}
 				var task map[string]string
-				if r.URL.Path != "/browser/sessions/s1/task" || r.Method != "POST" || r.Header.Get("X-Agent-Identity-Token") != "identity" || r.Header.Get("X-Vrooli-Browser-Grant-Receipt") != "grant" || json.NewDecoder(r.Body).Decode(&task) != nil || len(task) != 2 || task["operation"] != "navigate" || task["url"] != tc.url {
+				if r.URL.Path != "/api/v1/browser/sessions/s1/task" || r.Method != "POST" || r.Header.Get("X-Agent-Identity-Token") != "identity" || r.Header.Get("X-Vrooli-Browser-Grant-Receipt") != "grant" || json.NewDecoder(r.Body).Decode(&task) != nil || len(task) != 2 || task["operation"] != "navigate" || task["url"] != tc.url {
 					t.Error("invalid task")
 				}
 				if tc.name == "failed action" {
@@ -42,6 +43,9 @@ func TestChromeOpen(t *testing.T) {
 					t.Error("unexpected console request")
 				}
 				switch tc.name {
+				case "pending":
+					w.WriteHeader(409)
+					io.WriteString(w, `{"error":"chrome_opt_in_required","approval_pending":true,"detail":"identity"}`)
 				case "offline":
 					w.WriteHeader(409)
 					io.WriteString(w, `{"error":"chrome_offline","detail":"identity"}`)
@@ -54,7 +58,7 @@ func TestChromeOpen(t *testing.T) {
 				}
 			}))
 			defer console.Close()
-			env := map[string]string{"VROOLI_AGENT_IDENTITY_TOKEN": "identity", "VROOLI_BROWSER_GRANT_RECEIPT": "grant", "BAS_BROWSER_API_URL": bas.URL}
+			env := map[string]string{"VROOLI_AGENT_IDENTITY_TOKEN": "identity", "VROOLI_BROWSER_GRANT_RECEIPT": "grant", "DEVICE_CONTROL_API_BASE_URL": bas.URL}
 			var out strings.Builder
 			h := Handler(Config{Stdout: &out, Client: console.Client(), LookupEnv: func(k string) (string, bool) { v, ok := env[k]; return v, ok }, ResolveConsole: func(context.Context) (string, error) {
 				if tc.expected == "absolute HTTP" {

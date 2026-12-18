@@ -14,7 +14,6 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/privilegebroker"
 	"github.com/vrooli/vrooli/internal/projectstate"
-	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	"github.com/vrooli/vrooli/internal/scenario"
 )
 
@@ -38,14 +37,14 @@ func TestSetupDeclineAndCancellationNeverComplete(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 
-			svc.deps.currentHost = func() vrooliruntime.Host {
-				return vrooliruntime.Host{SupportsSetup: true, SupportsDevelop: true}
+			svc.deps.currentHost = func() hostreqkit.Host {
+				return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true}
 			}
 			svc.deps.loadProject = func(string) (scenario.Scenario, error) { return projectScenario, nil }
 			svc.deps.resolveHostRequirements = func(string, string, hostreq.ResolveOptions) (hostreq.Resolution, error) {
 				return hostreq.Resolution{}, nil
 			}
-			svc.deps.ensureBootstrapTools = func(_ string, opts vrooliruntime.EnsureOptions, _ []string) error {
+			svc.deps.ensureBootstrapTools = func(_ string, opts hostreqkit.EnsureOptions, _ []string) error {
 				if opts.Context != ctx {
 					t.Fatal("bootstrap tools did not receive setup context")
 				}
@@ -66,12 +65,12 @@ func TestSetupDeclineAndCancellationNeverComplete(t *testing.T) {
 				}
 				return privilegebroker.SetupStatus{Supported: true, Available: true}, nil
 			}
-			svc.deps.ensureRequirements = func(opts vrooliruntime.EnsureOptions, _ hostreq.Resolution) (vrooliruntime.Report, error) {
+			svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, _ hostreq.Resolution) (hostreqkit.Report, error) {
 				ensureCalls++
 				if opts.Context != ctx {
 					t.Fatal("host requirements did not receive setup context")
 				}
-				return vrooliruntime.Report{}, tc.ensureErr
+				return hostreqkit.Report{}, tc.ensureErr
 			}
 			svc.deps.markComplete = func(string, string) error {
 				completionCalls++

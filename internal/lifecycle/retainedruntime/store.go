@@ -172,15 +172,24 @@ func runtimePathsForVariant(paths []string, variant string) ([]string, error) {
 	return resolved, nil
 }
 
-func fileHash(path string) (string, error) {
-	f, e := os.Open(path)
-	if e != nil {
-		return "", e
+// Each scan and copy hashes the bytes independently. Hide File.WriteTo so
+// small assets reuse a caller-owned buffer rather than allocating one each.
+func hashFile(path string, dst io.Writer, buffer []byte) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
 	}
 	defer f.Close()
 	h := sha256.New()
-	_, e = io.Copy(h, f)
-	return hex.EncodeToString(h.Sum(nil)), e
+	if dst == nil {
+		dst = h
+	} else {
+		dst = io.MultiWriter(dst, h)
+	}
+	if _, err := io.CopyBuffer(dst, struct{ io.Reader }{f}, buffer); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 // realPath refuses directory aliases in the store; source symlinks are checked
@@ -220,6 +229,7 @@ func privateDir(p string) error {
 
 func scan(ctx context.Context, root string, paths []string, extras []string) ([]entry, error) {
 	seen := map[string]entry{}
+	buffer := make([]byte, 32<<10)
 	add := func(p string) error {
 		if e := ctx.Err(); e != nil {
 			return e
@@ -238,7 +248,7 @@ func scan(ctx context.Context, root string, paths []string, extras []string) ([]
 		switch {
 		case st.Mode().IsRegular():
 			x.Kind = "file"
-			x.SHA256, e = fileHash(filepath.Join(root, p))
+			x.SHA256, e = hashFile(filepath.Join(root, p), nil, buffer)
 		case st.IsDir():
 			x.Kind = "dir"
 		case st.Mode()&os.ModeSymlink != 0:
@@ -334,7 +344,7 @@ func resolveInterpreters(commands []string) ([]Interpreter, error) {
 		if !st.Mode().IsRegular() || st.Mode().Perm()&0o111 == 0 {
 			return nil, fmt.Errorf("interpreter not executable")
 		}
-		hash, e := fileHash(p)
+		hash, e := hashFile(p, nil, nil)
 		if e != nil {
 			return nil, e
 		}
@@ -344,6 +354,10 @@ func resolveInterpreters(commands []string) ([]Interpreter, error) {
 }
 
 func (s *Store) Capture(ctx context.Context, spec CaptureSpec) (Release, error) {
+	return s.capture(ctx, spec, syncDir, config.SyncOwnedDirectoryChain)
+}
+
+func (s *Store) capture(ctx context.Context, spec CaptureSpec, syncDirectory, syncChain func(string) error) (out Release, retErr error) {
 	fail := func(e error) (Release, error) { return Release{}, e }
 	scope, e := s.scope(spec.Scenario, spec.Variant)
 	if e != nil {
@@ -427,50 +441,20 @@ func (s *Store) Capture(ctx context.Context, spec CaptureSpec) (Release, error) 
 	if e != nil {
 		return fail(e)
 	}
-	defer os.RemoveAll(stage)
+	defer func() {
+		if stage != "" {
+			if err := discardStage(stage, files); err != nil {
+				out = Release{}
+				retErr = errors.Join(retErr, fmt.Errorf("discard unpublished release: %w", err))
+			}
+		}
+	}()
 	runtime := filepath.Join(stage, "runtime")
 	if e = os.Mkdir(runtime, 0o700); e != nil {
 		return fail(e)
 	}
-	for _, x := range files {
-		if e = ctx.Err(); e != nil {
-			return fail(e)
-		}
-		dst := filepath.Join(runtime, x.Path)
-		switch x.Kind {
-		case "dir":
-			e = os.MkdirAll(dst, 0o700)
-		case "symlink":
-			e = os.Symlink(x.Target, dst)
-		case "file":
-			e = config.WriteOwnedFileDurableStream(dst, os.FileMode(x.Mode), func(w io.Writer) error {
-				f, e := os.Open(filepath.Join(artifactRoot, x.Path))
-				if e != nil {
-					return e
-				}
-				defer f.Close()
-				h := sha256.New()
-				_, e = io.Copy(io.MultiWriter(w, h), f)
-				if e != nil {
-					return e
-				}
-				if hex.EncodeToString(h.Sum(nil)) != x.SHA256 {
-					return fmt.Errorf("source changed during capture: %s", x.Path)
-				}
-				return nil
-			})
-		}
-		if e != nil {
-			return fail(e)
-		}
-	}
-	for i := len(files) - 1; i >= 0; i-- {
-		x := files[i]
-		if x.Kind == "dir" {
-			if e = os.Chmod(filepath.Join(runtime, x.Path), os.FileMode(x.Mode)); e != nil {
-				return fail(e)
-			}
-		}
+	if e = stageRuntime(ctx, artifactRoot, runtime, files, syncDirectory); e != nil {
+		return fail(e)
 	}
 	if s.afterCopy != nil {
 		s.afterCopy()
@@ -494,19 +478,27 @@ func (s *Store) Capture(ctx context.Context, spec CaptureSpec) (Release, error) 
 		return fail(e)
 	}
 	id := digest(raw)
-	if e = config.WriteOwnedFileDurable(filepath.Join(stage, "manifest.json"), raw, 0o600); e != nil {
+	if e = config.WriteOwnedFileAtomicLocked(filepath.Join(stage, "manifest.json"), raw, 0o600); e != nil {
 		return fail(e)
 	}
-	if e = syncTree(stage); e != nil {
+	// The runtime children and manifest inode are durable. Persist the runtime
+	// root, the private stage containing both entries and every ancestor before
+	// the single rename that makes this release addressable.
+	if e = syncChain(runtime); e != nil {
+		return fail(e)
+	}
+	if e = ctx.Err(); e != nil {
 		return fail(e)
 	}
 	if e = os.Rename(stage, filepath.Join(scope, id)); e != nil {
 		if _, v := s.Verify(ctx, spec.Scenario, spec.Variant, id); v != nil {
 			return fail(e)
 		}
+	} else {
+		stage = "" // The renamed tree belongs to the retained release.
 	}
-	if e = syncDir(scope); e != nil {
-		return fail(e)
+	if e = syncDirectory(scope); e != nil {
+		return fail(fmt.Errorf("release %s visible but directory durability unconfirmed: %w", id, e))
 	}
 	release, err := s.Verify(ctx, spec.Scenario, spec.Variant, id)
 	if err == nil && spec.ArtifactDir != "" {
@@ -552,6 +544,5 @@ func syncDir(p string) error {
 	if e != nil {
 		return e
 	}
-	defer f.Close()
-	return f.Sync()
+	return errors.Join(f.Sync(), f.Close())
 }

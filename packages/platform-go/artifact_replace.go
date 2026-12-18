@@ -2,6 +2,7 @@ package platform
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 )
@@ -34,5 +35,85 @@ func atomicRenameReplace(staged, target string) error {
 	if targetMoved {
 		_ = os.RemoveAll(displaced)
 	}
+	return nil
+}
+
+// WriteFileAtomic writes contents to destination by staging in the same
+// directory with mode and replacing the target through AtomicReplace. Parent
+// directories are created. It never follows a symlink for the final rename and
+// preserves the previous target when staging fails.
+func WriteFileAtomic(destination string, contents []byte, mode os.FileMode) error {
+	directory := filepath.Dir(destination)
+	if err := os.MkdirAll(directory, 0o755); err != nil {
+		return err
+	}
+	staged, err := os.CreateTemp(directory, "."+filepath.Base(destination)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	stagedPath := staged.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(stagedPath)
+		}
+	}()
+	if _, err := staged.Write(contents); err != nil {
+		_ = staged.Close()
+		return err
+	}
+	if err := staged.Chmod(mode); err != nil {
+		_ = staged.Close()
+		return err
+	}
+	if err := staged.Close(); err != nil {
+		return err
+	}
+	if err := AtomicReplace(stagedPath, destination); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
+}
+
+// InstallFileAtomic stages a copy of source beside destination with mode and
+// publishes it through AtomicReplace, preserving the previous destination if
+// staging fails.
+func InstallFileAtomic(source, destination string, mode os.FileMode) error {
+	input, err := os.Open(source)
+	if err != nil {
+		return err
+	}
+	defer input.Close()
+	directory := filepath.Dir(destination)
+	if err := os.MkdirAll(directory, 0o755); err != nil {
+		return err
+	}
+	staged, err := os.CreateTemp(directory, "."+filepath.Base(destination)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	stagedPath := staged.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(stagedPath)
+		}
+	}()
+	if _, err := io.Copy(staged, input); err != nil {
+		_ = staged.Close()
+		return err
+	}
+	if err := staged.Chmod(mode); err != nil {
+		_ = staged.Close()
+		return err
+	}
+	if err := staged.Close(); err != nil {
+		return err
+	}
+	if err := AtomicReplace(stagedPath, destination); err != nil {
+		return err
+	}
+	cleanup = false
 	return nil
 }

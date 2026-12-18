@@ -376,11 +376,6 @@ func TestDarwinAndWindowsRenderersMatchFixtures(t *testing.T) {
 			home = `C:\Users\alice`
 		}
 		for _, d := range coreDefinitions(t, target, home) {
-			if target == "windows" && d.Name == "vrooli-runtime-supervisor" {
-				// The supervisor is an SCM service on Windows; its command line
-				// is covered by TestWindowsServiceCommandLine.
-				continue
-			}
 			artifact, err := RenderDefinition(d, target)
 			if err != nil {
 				t.Fatalf("%s/%s: %v", target, d.Name, err)
@@ -413,20 +408,6 @@ func TestDarwinAndWindowsRenderersMatchFixtures(t *testing.T) {
 // test strips it before comparing.
 func fixtureHeader(target string) string {
 	return "<!-- Fixture derived 2026-09-02 on swarminator (Linux) from platform-go RenderDefinition for target " + target + "; not host-verified on macOS or Windows. Regenerate: PLATFORM_GO_UPDATE_FIXTURES=1 go test -run TestDarwinAndWindowsRenderersMatchFixtures -->\n"
-}
-
-func TestWindowsServiceCommandLine(t *testing.T) {
-	d, err := RuntimeSupervisorDefinition("windows", RuntimeSupervisorOptions{Home: `C:\Users\alice`, Executable: `C:\Users\alice\.vrooli\bin\vrooli.exe`, SourceRoot: `C:\Users\alice\Vrooli`})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := WindowsServiceCommandLine(d), `C:\Users\alice\.vrooli\bin\vrooli.exe runtime supervisor run`; got != want {
-		t.Fatalf("command line = %q, want %q", got, want)
-	}
-	d.Executable = `C:\Program Files\Vrooli\vrooli.exe`
-	if got := WindowsServiceCommandLine(d); !strings.HasPrefix(got, `"C:\Program Files\Vrooli\vrooli.exe" `) {
-		t.Fatalf("executable with spaces must be quoted: %q", got)
-	}
 }
 
 func TestValidateWindowsTaskRejectsEmptyPrincipal(t *testing.T) {

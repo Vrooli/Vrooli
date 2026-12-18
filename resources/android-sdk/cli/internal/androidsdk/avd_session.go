@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/vrooli/platform-go/substrate"
 )
 
 // A session always boots a fresh guest. Its parent owns the stdin pipe. Even
@@ -22,11 +24,22 @@ func runAVDSession(ctx context.Context, args []string, in io.Reader, out io.Writ
 	if !check && (len(args) != 1 || args[0] != "--json") {
 		return errors.New("use avd-session --json with an open control pipe")
 	}
-	if _, writable, reason := kvmStatus(); !writable {
+	// The host requirement is the shared substrate model's decision, not an
+	// operating-system switch: the host must define a guest substrate and the
+	// probe must find its hypervisor present. A runtime that is not implemented
+	// for that substrate yet fails closed here with its own reason, so
+	// availability never overstates the launch.
+	if reason := guestSubstrateUnavailable(); reason != "" {
 		if check {
-			return reportSessionAvailability(out, "android_kvm_unavailable")
+			return reportSessionAvailability(out, reason)
 		}
-		return fmt.Errorf("/dev/kvm unavailable: %s", reason)
+		return fmt.Errorf("the Android guest requires a hardware virtualisation substrate: %s", reason)
+	}
+	if reason := guestRuntimeUnavailable(); reason != "" {
+		if check {
+			return reportSessionAvailability(out, reason)
+		}
+		return fmt.Errorf("the Android guest runtime is not implemented on this host yet: %s", reason)
 	}
 	layout, err := currentLayout()
 	if err != nil {
@@ -44,6 +57,30 @@ func runAVDSession(ctx context.Context, args []string, in io.Reader, out io.Writ
 		return err
 	}
 	return layout.avdSession(ctx, plan.SystemImage, in, out, startGuestADB, drain)
+}
+
+// guestSubstrateUnavailable reports why this host cannot host an isolated
+// guest, or "" when the substrate prerequisite is met. The platform set and the
+// host mapping come from the shared substrate model, so this resource never
+// repeats an operating-system switch.
+func guestSubstrateUnavailable() string {
+	kind, present := substrate.GuestOnHost()
+	switch {
+	case kind == "":
+		return "android_host_substrate_unavailable"
+	case present:
+		return ""
+	}
+	switch kind {
+	case substrate.LinuxKVM:
+		return "android_kvm_unavailable"
+	case substrate.WindowsWHPX:
+		return "android_whpx_unavailable"
+	case substrate.MacOSHVF:
+		return "android_hvf_unavailable"
+	default:
+		return "android_host_substrate_unavailable"
+	}
 }
 
 // Inspect only the tools and image required by a fresh local session. Never

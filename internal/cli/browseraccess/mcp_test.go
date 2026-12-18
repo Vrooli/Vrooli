@@ -14,7 +14,7 @@ import (
 
 func TestMCPInitializeAndCallUsesAgentIdentityToken(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/browser/capabilities/profile" || r.URL.Query().Get("required") != "observe,control" {
+		if r.URL.Path != "/api/v1/browser/capabilities/profile" || r.URL.Query().Get("required") != "observe,control" {
 			t.Errorf("unexpected request path: %s", r.URL.String())
 		}
 		if got := r.Header.Get("X-Agent-Identity-Token"); got != "signed-run-token" {
@@ -81,7 +81,7 @@ func TestBrowserOpenUsesTrustedRunProfileWithoutCallerProfileField(t *testing.T)
 	}))
 	defer server.Close()
 	values := map[string]string{
-		"BAS_BROWSER_API_URL":          server.URL + "/api/v1",
+		"DEVICE_CONTROL_API_BASE_URL":  server.URL,
 		"VROOLI_AGENT_IDENTITY_TOKEN":  token,
 		"VROOLI_BROWSER_GRANT_RECEIPT": grant,
 	}
@@ -100,7 +100,7 @@ func TestBrowserOpenUsesTrustedRunProfileWithoutCallerProfileField(t *testing.T)
 		t.Fatalf("legacy caller profile flag was accepted: %v", err)
 	}
 	if calls != 1 {
-		t.Fatalf("legacy profile flag reached BAS, calls=%d", calls)
+		t.Fatalf("legacy profile flag reached Device Control, calls=%d", calls)
 	}
 }
 
@@ -112,14 +112,14 @@ func TestBrowserRejectsCallerSelectedAPIBaseBeforeForwardingRunCredentials(t *te
 	}))
 	defer attacker.Close()
 	values := map[string]string{
-		"BAS_BROWSER_API_URL":          "https://bas.internal/api/v1",
+		"DEVICE_CONTROL_API_BASE_URL":  "https://bas.internal",
 		"VROOLI_AGENT_IDENTITY_TOKEN":  "signed-run-token",
 		"VROOLI_BROWSER_GRANT_RECEIPT": "browser:run-1",
 	}
 	handler := Handler(Config{LookupEnv: func(key string) (string, bool) { value, ok := values[key]; return value, ok }})
 	err := handler(context.Background(), []string{"capabilities", "--api-base", attacker.URL})
 	if err == nil || !strings.Contains(err.Error(), "flag provided but not defined") {
-		t.Fatalf("caller-selected BAS destination was accepted: %v", err)
+		t.Fatalf("caller-selected Device Control destination was accepted: %v", err)
 	}
 	if calls != 0 {
 		t.Fatalf("caller-selected destination received Agent Manager authority headers: requests=%d", calls)
@@ -159,7 +159,7 @@ func TestBrowserPromoteForwardsProjectIntentAndKeepsScopeGateOpaque(t *testing.T
 		t.Fatal(err)
 	}
 	values := map[string]string{
-		"BAS_BROWSER_API_URL":          server.URL + "/api/v1",
+		"DEVICE_CONTROL_API_BASE_URL":  server.URL,
 		"VROOLI_AGENT_IDENTITY_TOKEN":  token,
 		"VROOLI_BROWSER_GRANT_RECEIPT": grant,
 	}
@@ -168,11 +168,11 @@ func TestBrowserPromoteForwardsProjectIntentAndKeepsScopeGateOpaque(t *testing.T
 		Stdout: &stdout, Stderr: &stderr, Client: server.Client(),
 		LookupEnv: func(key string) (string, bool) { value, ok := values[key]; return value, ok },
 	})
-	if err := handler(context.Background(), []string{"promote", "session-1", "--name", "Signed flow", "--assertion", assertionFile}); err == nil || !strings.Contains(err.Error(), "--project-id") {
-		t.Fatalf("promote without project intent err=%v", err)
+	if err := handler(context.Background(), []string{"promote", "session-1", "--project-id", " ", "--name", "Signed flow", "--assertion", assertionFile}); err == nil || !strings.Contains(err.Error(), "--project-id") {
+		t.Fatalf("promote with an empty explicit project err=%v", err)
 	}
 	if calls != 0 {
-		t.Fatalf("promote without project intent reached BAS %d times", calls)
+		t.Fatalf("promote with an empty explicit project reached Device Control %d times", calls)
 	}
 	err := handler(context.Background(), []string{"promote", "session-1", "--project-id", "project-intent", "--name", "Signed flow", "--assertion", assertionFile})
 	if err == nil || !strings.Contains(err.Error(), "HTTP 412") {
@@ -182,7 +182,7 @@ func TestBrowserPromoteForwardsProjectIntentAndKeepsScopeGateOpaque(t *testing.T
 		t.Fatalf("scope denial reflected an untrusted response body: %v", err)
 	}
 	if calls != 1 {
-		t.Fatalf("promote with project intent reached BAS %d times, want 1", calls)
+		t.Fatalf("promote with project intent reached Device Control %d times, want 1", calls)
 	}
 }
 
@@ -221,7 +221,7 @@ func TestBrowserDraftCompilesUnsavedTraceWithoutProjectAuthority(t *testing.T) {
 		t.Fatal(err)
 	}
 	values := map[string]string{
-		"BAS_BROWSER_API_URL": server.URL + "/api/v1", "VROOLI_AGENT_IDENTITY_TOKEN": token,
+		"DEVICE_CONTROL_API_BASE_URL": server.URL, "VROOLI_AGENT_IDENTITY_TOKEN": token,
 		"VROOLI_BROWSER_GRANT_RECEIPT": grant,
 	}
 	var stdout, stderr strings.Builder
@@ -234,7 +234,7 @@ func TestBrowserDraftCompilesUnsavedTraceWithoutProjectAuthority(t *testing.T) {
 		t.Fatalf("draft with project intent err=%v", err)
 	}
 	if calls != 0 {
-		t.Fatalf("project-scoped draft reached BAS %d times", calls)
+		t.Fatalf("project-scoped draft reached Device Control %d times", calls)
 	}
 	if err := handler(context.Background(), args); err != nil {
 		t.Fatal(err)
@@ -246,7 +246,7 @@ func TestBrowserDraftCompilesUnsavedTraceWithoutProjectAuthority(t *testing.T) {
 
 func TestMCPOpenUsesTrustedRunProfileWithoutCallerProfileField(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/browser/sessions" {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/browser/sessions" {
 			t.Errorf("request = %s %s", r.Method, r.URL.Path)
 		}
 		if r.Header.Get("X-Agent-Identity-Token") != "signed-run-token" || r.Header.Get("X-Vrooli-Browser-Grant-Receipt") != "browser:run-1" {
@@ -268,8 +268,8 @@ func TestMCPOpenUsesTrustedRunProfileWithoutCallerProfileField(t *testing.T) {
 	defer server.Close()
 
 	input := strings.Join([]string{
-		`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`,
-		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"browser_open","arguments":{"start_url":"https://example.test/"}}}`,
+		`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"fixture","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"fixture","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}},"name":"browser_open","arguments":{"start_url":"https://example.test/"}}}`,
 	}, "\n")
 	var output strings.Builder
 	if err := ServeMCP(context.Background(), strings.NewReader(input), &output, server.URL, "signed-run-token", "browser:run-1", server.Client()); err != nil {
@@ -308,13 +308,13 @@ func TestMCPOpenUsesTrustedRunProfileWithoutCallerProfileField(t *testing.T) {
 	}
 }
 
-func TestMCPOpenRejectsCallerSuppliedProfileBeforeBASRequest(t *testing.T) {
+func TestMCPOpenRejectsCallerSuppliedProfileBeforeOwnerRequest(t *testing.T) {
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		calls++
 	}))
 	defer server.Close()
-	browser := &mcpBrowser{baseURL: server.URL, token: "token", grant: "grant", client: server.Client()}
+	browser := &brokerClient{baseURL: server.URL + "/api/v1", token: "token", grant: "grant", client: server.Client()}
 	_, err := browser.call(context.Background(), "browser_open", map[string]any{
 		"permission_ref": "attacker-selected-profile", "start_url": "https://example.test/",
 	})
@@ -322,7 +322,7 @@ func TestMCPOpenRejectsCallerSuppliedProfileBeforeBASRequest(t *testing.T) {
 		t.Fatalf("caller profile error = %v", err)
 	}
 	if calls != 0 {
-		t.Fatalf("BAS request count = %d, want no request", calls)
+		t.Fatalf("Device Control request count = %d, want no request", calls)
 	}
 }
 
@@ -330,7 +330,7 @@ func TestMCPTracePromotionPassesProjectIntentButDoesNotClaimAuthority(t *testing
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		if r.Method != http.MethodPost || r.URL.Path != "/browser/sessions/session-1/trace/promote" {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/browser/sessions/session-1/trace/promote" {
 			t.Errorf("promotion request = %s %s", r.Method, r.URL.Path)
 		}
 		if r.Header.Get("X-Agent-Identity-Token") != "signed-run" || r.Header.Get("X-Vrooli-Browser-Grant-Receipt") != "browser:run" {
@@ -347,7 +347,7 @@ func TestMCPTracePromotionPassesProjectIntentButDoesNotClaimAuthority(t *testing
 		_, _ = io.WriteString(w, `{"error":"project-scope receipt verifier is not configured"}`)
 	}))
 	defer server.Close()
-	browser := &mcpBrowser{baseURL: server.URL, token: "signed-run", grant: "browser:run", client: server.Client()}
+	browser := &brokerClient{baseURL: server.URL + "/api/v1", token: "signed-run", grant: "browser:run", client: server.Client()}
 	_, err := browser.call(context.Background(), "browser_promote_trace", map[string]any{
 		"session_id": "session-1", "project_id": "project-intent", "name": "Recorded flow",
 		"assertions": []any{map[string]any{"action": map[string]any{"type": "ACTION_TYPE_ASSERT"}}},
@@ -356,7 +356,7 @@ func TestMCPTracePromotionPassesProjectIntentButDoesNotClaimAuthority(t *testing
 		t.Fatalf("promotion should fail closed on missing owner scope: %v", err)
 	}
 	if calls != 1 {
-		t.Fatalf("BAS promotion requests = %d, want one fail-closed owner request", calls)
+		t.Fatalf("Device Control promotion requests = %d, want one fail-closed owner request", calls)
 	}
 }
 
@@ -364,7 +364,7 @@ func TestMCPDraftTraceUsesExistingSessionAndDoesNotAcceptProjectAuthority(t *tes
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		if r.Method != http.MethodPost || r.URL.Path != "/browser/sessions/session-1/trace/draft" {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/browser/sessions/session-1/trace/draft" {
 			t.Errorf("draft request = %s %s", r.Method, r.URL.Path)
 		}
 		if r.Header.Get("X-Agent-Identity-Token") != "signed-run" || r.Header.Get("X-Vrooli-Browser-Grant-Receipt") != "browser:run" {
@@ -374,7 +374,7 @@ func TestMCPDraftTraceUsesExistingSessionAndDoesNotAcceptProjectAuthority(t *tes
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Fatal(err)
 		}
-		if body["name"] != "Preview" || body["description"] != "" || len(body["assertions"].([]any)) != 1 {
+		if body["name"] != "Preview" || body["description"] != nil || len(body["assertions"].([]any)) != 1 {
 			t.Errorf("draft body = %#v", body)
 		}
 		if _, supplied := body["project_id"]; supplied {
@@ -384,10 +384,10 @@ func TestMCPDraftTraceUsesExistingSessionAndDoesNotAcceptProjectAuthority(t *tes
 		_, _ = io.WriteString(w, `{"session_id":"session-1","draft_digest":"sha256:preview"}`)
 	}))
 	defer server.Close()
-	browser := &mcpBrowser{baseURL: server.URL, token: "signed-run", grant: "browser:run", client: server.Client()}
+	browser := &brokerClient{baseURL: server.URL + "/api/v1", token: "signed-run", grant: "browser:run", client: server.Client()}
 
 	var listed strings.Builder
-	if err := ServeMCP(context.Background(), strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`), &listed, server.URL, "signed-run", "browser:run", server.Client()); err != nil {
+	if err := ServeMCP(context.Background(), strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"fixture","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}}}`), &listed, server.URL, "signed-run", "browser:run", server.Client()); err != nil {
 		t.Fatal(err)
 	}
 	var response map[string]any
@@ -414,7 +414,7 @@ func TestMCPDraftTraceUsesExistingSessionAndDoesNotAcceptProjectAuthority(t *tes
 		"session_id": "session-1", "name": "Preview", "assertions": []any{map[string]any{"type": "ACTION_TYPE_ASSERT"}},
 	})
 	if err != nil || result == nil || calls != 1 {
-		t.Fatalf("draft result=%v err=%v BAS calls=%d", result, err, calls)
+		t.Fatalf("draft result=%v err=%v Device Control calls=%d", result, err, calls)
 	}
 	if _, err := browser.call(context.Background(), "browser_draft_trace", map[string]any{
 		"session_id": "session-1", "name": "Preview", "project_id": "project-1", "assertions": []any{map[string]any{"type": "ACTION_TYPE_ASSERT"}},
@@ -422,15 +422,15 @@ func TestMCPDraftTraceUsesExistingSessionAndDoesNotAcceptProjectAuthority(t *tes
 		t.Fatalf("project_id was accepted on unsaved draft: %v", err)
 	}
 	if calls != 1 {
-		t.Fatalf("forged project id reached BAS: requests=%d", calls)
+		t.Fatalf("forged project id reached Device Control: requests=%d", calls)
 	}
 }
 
 func TestMissingBrowserContextProvidesResearchHandoff(t *testing.T) {
 	for _, command := range []string{"capabilities", "mcp"} {
-		for _, missing := range []string{"BAS_BROWSER_API_URL", "VROOLI_AGENT_IDENTITY_TOKEN", "VROOLI_BROWSER_GRANT_RECEIPT"} {
+		for _, missing := range []string{"DEVICE_CONTROL_API_BASE_URL", "VROOLI_AGENT_IDENTITY_TOKEN", "VROOLI_BROWSER_GRANT_RECEIPT"} {
 			t.Run(command+"/"+missing, func(t *testing.T) {
-				env := map[string]string{"BAS_BROWSER_API_URL": "https://bas.invalid", "VROOLI_AGENT_IDENTITY_TOKEN": "private-identity", "VROOLI_BROWSER_GRANT_RECEIPT": "private-grant"}
+				env := map[string]string{"DEVICE_CONTROL_API_BASE_URL": "https://bas.invalid", "VROOLI_AGENT_IDENTITY_TOKEN": "private-identity", "VROOLI_BROWSER_GRANT_RECEIPT": "private-grant"}
 				env[missing] = " "
 				handler := Handler(Config{LookupEnv: func(k string) (string, bool) { v, ok := env[k]; return v, ok }})
 				err := handler(context.Background(), []string{command})
@@ -486,7 +486,7 @@ func TestBrowserDiscoversContextForSignedRun(t *testing.T) {
 					calls = append(calls, token)
 					return "opaque", nil
 				},
-				ResolveBase: func(context.Context) (string, error) { calls = append(calls, "bas"); return srv.URL + "/api/v1", nil }})
+				ResolveBase: func(context.Context) (string, error) { calls = append(calls, "bas"); return srv.URL, nil }})
 			if err := h(context.Background(), []string{command}); err != nil || strings.Join(calls, ",") != "signed,bas" {
 				t.Fatalf("discovery: %v", err)
 			}
@@ -496,7 +496,7 @@ func TestBrowserDiscoversContextForSignedRun(t *testing.T) {
 
 func TestCompactBrowserTask(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "POST" || r.URL.Path != "/browser/sessions/s1/task" || r.Header.Get("X-Vrooli-Browser-Grant-Receipt") != "grant" {
+		if r.Method != "POST" || r.URL.Path != "/api/v1/browser/sessions/s1/task" || r.Header.Get("X-Vrooli-Browser-Grant-Receipt") != "grant" {
 			t.Errorf("unexpected broker request %s", r.URL)
 		}
 		var task map[string]string
@@ -506,7 +506,7 @@ func TestCompactBrowserTask(t *testing.T) {
 		w.Write([]byte(`{"ok":true,"grant_receipt":"hidden"}`))
 	}))
 	defer server.Close()
-	env := map[string]string{"BAS_BROWSER_API_URL": server.URL, "VROOLI_AGENT_IDENTITY_TOKEN": "token", "VROOLI_BROWSER_GRANT_RECEIPT": "grant"}
+	env := map[string]string{"DEVICE_CONTROL_API_BASE_URL": server.URL, "VROOLI_AGENT_IDENTITY_TOKEN": "token", "VROOLI_BROWSER_GRANT_RECEIPT": "grant"}
 	var out strings.Builder
 	h := Handler(Config{Stdin: strings.NewReader(`{"operation":"click","selector":"#go"}`), Stdout: &out, LookupEnv: func(k string) (string, bool) { v, ok := env[k]; return v, ok }})
 	if err := h(context.Background(), []string{"task", "s1"}); err != nil || strings.Contains(out.String(), "hidden") || !strings.Contains(out.String(), "true") {
