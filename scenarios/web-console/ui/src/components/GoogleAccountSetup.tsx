@@ -84,6 +84,8 @@ function toProfile(profile: ApiGoogleClientProfile): GoogleAccountProfile {
 
 function OwnerConsoleLink() {
   const { t } = useTranslation();
+  const local = typeof window !== "undefined" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
   const { data } = useActionQuery({
     queryKey: ["scenario-link", "web-console"],
     queryFn: () => fetchScenarioLink("web-console"),
@@ -91,6 +93,13 @@ function OwnerConsoleLink() {
     retry: false,
     meta: { operation: "integrations.scenario_link.get", context: { scenario: "web-console" } },
   });
+  if (local) {
+    return (
+      <a className="underline" href="/settings/account">
+        {t(copy.signInAccount)}
+      </a>
+    );
+  }
   if (!data) return null;
   let target: URL;
   try {
@@ -101,19 +110,18 @@ function OwnerConsoleLink() {
   if (target.protocol !== "https:" || target.username || target.password || target.origin === window.location.origin) return null;
   return (
     <a className="underline" href={target.origin + "/settings/integrations?setup=gmail"} rel="noreferrer">
-      {t(copy.connectGoogle)} · {target.host}
+      {t(strings.googleAccountConnect.title)} · {target.host}
     </a>
   );
 }
 
 function setupError(error: unknown, translate: (key: string) => string): string {
-  if (error instanceof APIError) {
-    if (error.status === 401 || error.status === 403) return translate(copy.identityError);
-    if (error.status === 503) return translate(copy.requestError);
-    return error.message || translate(copy.requestError);
+  // Setup requests carry private fields. Never echo an upstream error
+  // into the visible form, including when the provider rejects a write.
+  if (error instanceof APIError && (error.status === 401 || error.status === 403)) {
+    return translate(copy.identityError);
   }
-  if (error instanceof Error && error.message.trim()) return error.message;
-  return translate(copy.requestError);
+  return translate(strings.googleAccountConnect.requestError);
 }
 
 export default function GoogleAccountSetup({ onClose, oauthReturn }: GoogleAccountSetupProps) {
@@ -237,14 +245,14 @@ export default function GoogleAccountSetup({ onClose, oauthReturn }: GoogleAccou
       try {
         await bindGoogleMail(connectionId);
         mailBound = true;
-      } catch (error) {
-        throw new Error(`Gmail is connected, but binding it to Vrooli Mail failed: ${setupError(error, translate)}`);
+      } catch {
+        throw new Error(translate(copy.mailBindingError));
       }
       try {
         const account = await registerGoogleMail(connectionId);
         mailAccountId = account.account_id;
-      } catch (error) {
-        throw new Error(`Gmail is connected and bound, but Vrooli Mail registration failed: ${setupError(error, translate)}`);
+      } catch {
+        throw new Error(translate(copy.mailRegisterError));
       }
     }
     await queryClient.invalidateQueries({ queryKey: ["integration-connections"] });
@@ -274,11 +282,6 @@ export default function GoogleAccountSetup({ onClose, oauthReturn }: GoogleAccou
       candidates={candidates}
       candidatesLoading={candidatesQuery.isLoading || candidatesQuery.isFetching}
       oauthReturn={refreshRequired ? undefined : oauthReturn}
-      strings={{
-        clientIntro: t(copy.clientGuide),
-        instructionsConsent: t(copy.audienceGuide),
-        accessIntro: t(copy.accessGuide),
-      }}
       notice={refreshRequired ? t(copy.refreshRequired) : changed ? t(copy.changedClient) : undefined}
       error={localError ?? (candidatesQuery.error ? setupError(candidatesQuery.error, translate) : undefined)}
       onSaveProfile={saveProfile}

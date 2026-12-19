@@ -1,6 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import "../../../src/styles.css";
+import { localeReady } from "../../../src/i18n";
 import { RemoteAIConsentSettings } from "../../../src/components/launcher/RemoteAIConsentSettings";
 import { generateAICommand } from "../../../src/api/ai";
 
@@ -16,4 +17,5 @@ function Fixture() {
   </main>;
 }
 
+await localeReady;
 createRoot(document.getElementById("root")!).render(<Fixture />);

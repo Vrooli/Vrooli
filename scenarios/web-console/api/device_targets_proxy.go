@@ -57,7 +57,7 @@ func (p *deviceTargetsProxy) mount(router *mux.Router) {
 	router.Handle(deviceTargetsPath+"/physical", p.handler("physical")).Methods(http.MethodGet)
 	router.Handle(deviceTargetsPath+"/emulators/{profile}/start", p.handler("start-emulator")).Methods(http.MethodPost)
 	router.Handle(deviceTargetsPath+"/emulators/{profile}/boot", p.handler("boot-emulator")).Methods(http.MethodGet, http.MethodPost)
-	for _, action := range []string{"state", "frame", "frame-stream", "history"} {
+	for _, action := range []string{"state", "frame", "frame-stream", "activity", "history"} {
 		router.Handle(deviceTargetsPath+"/{target}/"+action, p.handler(action)).Methods(http.MethodGet)
 	}
 	router.Handle(deviceTargetsPath+"/{target}/history/{checkpoint}", p.handler("history-frame")).Methods(http.MethodGet)
@@ -229,8 +229,8 @@ func (p *deviceTargetsProxy) handler(action string) http.Handler {
 		if len(body) > 0 {
 			request.Header.Set("Content-Type", "application/json")
 		}
-		if action == "frame-stream" {
-			serveWorkspaceFrameStream(w, request.WithContext(r.Context()), p.client, principal.ExpiresAt, operation)
+		if mediaType := workspaceStreamType(action); mediaType != "" {
+			serveWorkspaceStream(w, request.WithContext(r.Context()), p.client, principal.ExpiresAt, operation, mediaType)
 			return
 		}
 		response, err := p.client.Do(request)

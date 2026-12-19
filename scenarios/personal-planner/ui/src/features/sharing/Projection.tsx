@@ -2,6 +2,7 @@ import type { ViewerProjection } from "@vrooli/proto-types/personal-planner/v1/s
 
 import { useTranslation } from "../../i18n";
 import { copy, localTimestamp } from "./shareLabels";
+import "./sharing.css";
 
 export function Projection({ projection }: { projection: ViewerProjection }) {
   const { t } = useTranslation();

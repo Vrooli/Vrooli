@@ -542,8 +542,8 @@ qualify the resulting tree. Repository-shaped exports without Git metadata may
 need the supported `GOFLAGS=-buildvcs=false` build setting.
 
 The maintained fixture entrypoint is `bas/seeds/seed.sh`. Supply the exact isolated
-API URL as `BAS_TARGET_API_BASE` and that target's `BAS_WEB_CONSOLE_HOOK_TOKEN_PATH`.
-An explicit `BAS_LIVE_WEB_CONSOLE_API_PORT` adds a live-target rejection. The script
+API URL as `TEST_GENIE_TARGET_API_BASE` and that target's `BAS_WEB_CONSOLE_HOOK_TOKEN_PATH`.
+An explicit `TEST_GENIE_LIVE_WEB_CONSOLE_API_PORT` adds a live-target rejection. The script
 creates two distinct Northline conversations, rich Markdown and linked files
 through real session, workspace and hook interfaces. It runs no coding agent.
 It fails on required setup errors and attempts to remove sessions created before
@@ -565,17 +565,17 @@ web-console@<variant>` for an instance created for the capture. Do not clear an
 existing database or the operator's workspace to reset a take. Fresh owned
 variants provide a clean starting state; raw/rejected takes remain evidence.
 
-For native motion capture, use BAS `capture --interaction-flow-file take.json`
+For native motion capture, use `device-control browser capture --interaction-flow-file take.json`
 with a bounded wait/action/assert graph. Keep each returned execution identity and
 artifact references. Measured video geometry can differ from requested DPR;
-see BAS capture metadata rather than multiplying CSS dimensions by DPR.
+see Device Control capture metadata rather than multiplying CSS dimensions by DPR.
 
 Routed fixtures require the caller-owned `TEST_GENIE_ROUTING_LEASE_ID` (or
 `BAS_ROUTING_LEASE_ID`) and `PLAYBOOKS_SQLITE_DSN`. The seed verifies both the
 SQL pool and file roots before mutation and retains the test-mode header on all
 service calls. Test Genie passes the lease identity to seed producers. For native
-capture against that lease, add BAS `--routed-test-mode`; it marks browser target
-traffic, leaving BAS control-plane persistence unchanged. Keep the lease alive
+capture against that lease, add `--routed-test-mode`; it marks browser target
+traffic, keeping control-plane data separate. Keep the lease alive
 through inspection and cleanup. Delete each receipt session with
 `{id, confirmation:"DELETE:"+id}` through SessionsService/Delete on the same
 routed target before clearing the lease. Check exact fixture IDs in both primary

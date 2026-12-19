@@ -564,3 +564,12 @@ textarea[data-portal-voice="selected"] {
   outline: 2px solid currentColor;
   outline-offset: -2px;
 }
+
+/* Google registers these identifiers verbatim. Keep them in reading order
+   even when the surrounding setup instructions run right to left. */
+[data-rcl-google-connect] input[name="clientId"],
+[data-rcl-google-callback] code {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: start;
+}

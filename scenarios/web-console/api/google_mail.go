@@ -44,7 +44,7 @@ func (s *Server) googleMailBindingHandler(w http.ResponseWriter, r *http.Request
 	if !webConsoleSameOrigin(w, r) {
 		return
 	}
-	if !s.hubAvailable() || !hubIdentityPresent(r) || delegatedHubRequest(r) {
+	if !s.hubAvailable() || !s.hubOwnerPresent(r) || delegatedHubRequest(r) {
 		writeRequestCatalogError(w, r, "google.mail.binding", "permission_denied", "A verified owner is required to bind Vrooli Mail")
 		return
 	}
@@ -67,7 +67,10 @@ func (s *Server) googleMailBindingHandler(w http.ResponseWriter, r *http.Request
 		BindingContext:      "mailbox",
 		RequestId:           "google-mail-binding-" + request.ConnectionID,
 	})
-	hubHeaders(mutation.Header(), r)
+	if err := s.applyOwnerHeaders(r.Context(), r, "integration-hub", mutation.Header()); err != nil {
+		writeRequestCatalogError(w, r, "google.mail.binding", "permission_denied", "A verified owner is required to bind Vrooli Mail")
+		return
+	}
 	ctx, cancel := contextWithHubTimeout(r)
 	defer cancel()
 	if _, err = client.BindConnection(ctx, mutation); err != nil {
@@ -99,7 +102,7 @@ func (s *Server) googleMailRegisterHandler(w http.ResponseWriter, r *http.Reques
 	if !webConsoleSameOrigin(w, r) {
 		return
 	}
-	if !hubIdentityPresent(r) || delegatedHubRequest(r) || strings.TrimSpace(r.Header.Get("Cf-Access-Jwt-Assertion")) == "" {
+	if !s.hubOwnerPresent(r) || delegatedHubRequest(r) {
 		writeRequestCatalogError(w, r, "google.mail.register", "permission_denied", "A verified owner session is required to register Vrooli Mail")
 		return
 	}
@@ -123,7 +126,10 @@ func (s *Server) googleMailRegisterHandler(w http.ResponseWriter, r *http.Reques
 		ConnectionId:           request.ConnectionID,
 		ReadGrantExpiresAtUnix: time.Now().Add(365 * 24 * time.Hour).Unix(),
 	})
-	registration.Header().Set("Cf-Access-Jwt-Assertion", r.Header.Get("Cf-Access-Jwt-Assertion"))
+	if err := s.applyOwnerHeaders(r.Context(), r, "vrooli-mail", registration.Header()); err != nil {
+		writeRequestCatalogError(w, r, "google.mail.register", "permission_denied", "A verified owner session is required to register Vrooli Mail")
+		return
+	}
 	ctx, cancel := contextWithHubTimeout(r)
 	defer cancel()
 	response, err := client.RegisterAccount(ctx, registration)

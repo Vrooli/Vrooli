@@ -1,155 +1,90 @@
 # Experience Design
 
+## Purpose Of This Document
 
-This document records the UI decision for Personal Planner: the product
-people will compare it to, the one surface that matters most and its
-layout at phone and desktop widths, how the library shell is configured
-(not redrawn), what the design is held accountable for, and the
-information architecture of the whole app. It is the prose companion to
-the machine-readable `experience/` specs and sits under the binding
-design contract in [`../../DESIGN.md`](../../DESIGN.md). The direction
-here is the operator-approved **Observatory** (decision D08).
+The UI decision for Personal Planner: what it is compared to, the surface
+that matters most, the frame, what the design answers for, and the
+information architecture. The approved visual oracle is the v4 Observatory
+redesign (Web Studio work `personal-planner-redesign`); the binding look is
+[`../../DESIGN.md`](../../DESIGN.md), and the code map is
+[`UI-ARCHITECTURE.md`](UI-ARCHITECTURE.md).
 
 ## The Comparison
 
-**Compared to:** the calm, editorial tier of personal planners —
-Sunsama, Amie, Structured, and Fantastical — not the operational-console
-tier (Linear, Jira) and not a raw calendar grid (Google/Outlook).
+**Compared to:** the calm, editorial personal planners (Sunsama, Amie,
+Structured, Fantastical), not operational consoles or a raw calendar grid.
 
-**Why this bar:** the personal-planning market is crowded, and feature
-parity is table stakes. The durable differentiator is **beauty and calm
-paired with honest accounting** (see [`../business/MONETIZATION.md`](../business/MONETIZATION.md)).
-Competitors either look beautiful but plan naively (no remaining-effort
-model, no capacity math, no explainable forecasts) or plan seriously but
-feel like enterprise tools. Personal Planner must feel like a place you
-*want* to open each morning — the Observatory landscape and expressive
-serif typography are the wedge — while the numbers underneath never lie
-green. If we match the competition's beauty and beat it on truthfulness,
-we win the segment; if we match its planning and lose on beauty, we do
-not get the daily open that makes planning valuable.
+**Why this bar:** feature parity is table stakes. The differentiator is beauty
+and calm paired with honest accounting: a place you want to open each morning,
+with numbers underneath that never lie green.
 
-**Explicitly not:** a generic white-card/blue-button dashboard (the
-operator rejected exactly that), a marketing site, or a neon "AI product."
+**Explicitly not:** a white-card dashboard, a marketing site, or a neon "AI
+product".
 
 ## The Primary Surface
 
-**Today** is the surface that matters most. It answers two questions:
-"What can I usefully do now?" and "What needs my attention?"
+**Today** answers "what can I usefully do now?" and "what needs me?".
 
-**Desktop (~1440–1600px):**
+- An eyebrow with the greeting and the time, then the serif date heading.
+- The engine's fit sentence ("Your day fits, with 5 h still free", or how
+  far over it is) and the day's parts (meetings, planned, buffer, free), then the work in
+  groups: slipped, scheduled, any time today, done. Checking a row off sends
+  the revision it saw and offers Undo.
+- Slipped work offers the gaps the engine says it fits.
+- The Now card while a focus session runs; "Close the day" in the evening.
+- **Your day**: an agenda with a true time scale and a now line, beside the
+  list on desktop; a List/Agenda switch on phone.
 
-```
-┌──────┬───────────────────────────────────────────────────────────┐
-│ rail │  Today                                    [Auto][Day][Night]│
-│      │  Monday, September 21               (serif date heading)    │
-│ �―Today│ ┌───────────────────────────┐  TODAY'S CAPACITY           │
-│  Plan │ │ UP NEXT · STARTS NOW  45m  │   3h planned  4h avail  1h  │
-│  Goals│ │ Draft the launch story    │   ────────────────────────  │
-│  Focus│ │ • Cadence                 │  DEMO COMMITMENT            │
-│  Rev. │ │ [▶ Start focus][Open draft]│  Promised Thu → Forecast Fri│
-│      │ └───────────────────────────┘                             │
-│      │  Your day  09 ─ 10● ─ 11 ─ 12 ─ 13 … 19  (real time scale) │
-│      │  [Draft][Test release]  [Review]  [Unscheduled]  [Dinner]  │
-│      │  ░░░░░░░░ observatory landscape (decorative, below work) ░░ │
-└──────┴───────────────────────────────────────────────────────────┘
-```
-
-- Left rail (~120–152px), the five destinations, wordmark, settings.
-- A single prominent **next-action surface** (eyebrow, task title, source
-  chip, duration, session objective, one dominant **Start focus**, quieter
-  **Open source**) beside a quieter **capacity** block (aligned tabular
-  numerals, scoped totals) and a secondary **commitment notice**.
-- A wide **Today timeline** with a true time scale, a now indicator, and
-  fixed/flexible/unscheduled/protected distinctions.
-- The Observatory scene occupies the lower band, decorative and below the
-  work.
-
-**Phone:** a vertical agenda. Order: date heading → next-action surface →
-compact capacity line → commitment notice → the day as a scrollable
-agenda list. Bottom navigation for the five destinations; primary actions
-near the bottom edge with safe-area insets. Not a shrunken desktop
-timeline.
-
-**States this surface must show (distinct copy each):** loading, empty
-(no tasks — offer capture/routine/connect, never a fake plan), partial
-("3h known + 2 unestimated tasks"), over-capacity, nothing-fits (explain
-the limiting window/estimate), stale forecast, source-unavailable
-(last-known projection + freshness), saving-failed (preserve input), and
-a running focus session. Both Day and Night appearances.
+States with their own copy: loading, empty (offer capture, never a fake plan),
+nothing fits, over capacity, a source unavailable, a failed save (input kept),
+a running session.
 
 ## Shell Configuration
 
-Personal Planner uses the react-component-library **navigated console**
-archetype (a left rail of destinations + a scrolling main pane), styled
-by the Observatory theme. The shell is *configured*, never redrawn:
+The Observatory draws its own frame (a recorded ejection, see
+[`../reference/component-library-gaps.md`](../reference/component-library-gaps.md)):
 
-- `ui/manifest.json`: declare `shell.archetype` = navigated console,
-  `shell.asset`, `shell.entry`, `shell.export`.
-- `ui/src/layout/AppShell.tsx`: three shell constants — `density`
-  (comfortable/editorial, not compact), `mobileNav` (bottom navigation),
-  `mainMode` (scrolling).
-- `ui/src/layout/navItems.tsx`: the five destinations (Today, Plan, Goals,
-  Focus, Review); Settings and profile near the rail bottom.
-- `ui/src/layout/BrandMark.tsx`: the "Planner / Observatory" wordmark
-  until a permanent brand is chosen through brand-manager.
-- The **Auto/Day/Night** control and any quick theme access live in the
-  shell's `utility` slot; Settings owns the full appearance model.
-
-If the navigated-console archetype cannot carry the editorial/place-making
-composition (e.g. the decorative full-bleed scene band), record a scoped
-`shell-ejection` in [`../reference/component-library-gaps.md`](../reference/component-library-gaps.md)
-naming the exact `ui/src/` files that own the exception — pre-1.0
-availability alone does not justify a forced or ejected shell.
+- **Desktop:** a collapsible rail (Today, Inbox, Calendar, Goals, Review;
+  Settings at its foot; collapses by itself below 1100 px), a top bar with the
+  capture bar (⌘K) and the Auto/Day/Night sky control.
+- **Phone (below 760 px):** a top bar with search and You, and a tab bar
+  (Today, Calendar, capture, Inbox, Goals). The You sheet holds Review,
+  Settings and the sky control.
+- The scenery world sits behind every page and moves with the scroll camera.
 
 ## What The Design Is Accountable For
 
-The design is accountable for these, and machine/manual evidence must
-prove them (plan §6.8, §25.4):
-
-- **Truthful time geometry:** block width ∝ duration (a 30/60/90-minute
-  trio renders 1:2:3); labels and accessible names read the same times as
-  the API (fixture F14).
-- **Honest state legibility:** a reviewer can distinguish available time
-  from reserve, promise from forecast, planned from actual, source status
-  from planner state, and an empty view from a failed query.
-- **The scene never competes:** contrast passes in the brightest and
-  darkest landscape regions; the art blocks nothing; switching Day↔Night
-  changes palette/scene but not card order, block placement, capacity
-  values, or scroll position.
-- **Accessibility floor:** WCAG 2.2 AA, keyboard-only planning/focus/apply/
-  share, reduced motion, 200% zoom, ~44px targets.
-- **Calm under load:** a busy week, a long title, many overlapping fixed
-  events, a commitment at risk, and a running session all remain readable.
+- Server figures shown as the server computed them (capacity, free time,
+  forecasts, estimate ratios).
+- Time geometry that tells the truth: block position and height are real time.
+- Every change undoable where the server allows it, and refused writes
+  explained.
+- Owner-only titles from connected calendars (decision D1); shared views keep
+  their own privacy projection.
+- FYI never counts against the day (machine activity, FYI calendars).
+- WCAG 2.2 AA: an axe sweep of every page in both skies is a test gate;
+  contrast is judged on painted screenshots.
+- Exact match to v4 on desktop and phone, day and night.
 
 ## Information Architecture
 
-Primary navigation: **Today, Plan, Goals, Focus, Review**. Global search /
-quick capture is reachable everywhere. **Settings** holds availability,
-appearance, focus preferences, integrations, sharing management,
-notifications, data, and learning controls.
+| Place | Holds |
+|---|---|
+| Today | The day: fit, work groups, Now card, agenda, Close the day. |
+| Inbox | Everything waiting for a decision: new work, app requests (Nooch, Content Desk, Agent Manager), reservation reviews, Portfolio changes. All / Mine / Apps tabs; one-at-a-time card stack with keys; the Nooch handoff card. Decisions: Today, Schedule, Goal, Someday, Drop, or the answer an app's change allows (keep, release, accept, move). |
+| Calendar | Day, week and month over one feed: native events, connected calendars, routines, planned blocks, app date tags, machine activity. Lenses (All, Me, FYI), saved views, Calendars and Display panels, drawers for every item, Nutrition Planner proposals. |
+| Goals | Goal cards; a goal's milestones, linked work, promises, "When will it land?" with the pace what-if, and why it moved. |
+| Review | Close the day (three steps), the week (chart, story, goals, next week's top three), estimates (swarm, padding offer, trend). |
+| Settings | Appearance, Your hours, Calendars, Planning, Reminders, Sharing, Data, About. |
 
-- **Today** — the daily surface described above.
-- **Plan** — one record set projected through **Day, Week, Month, Agenda,
-  Timeline, Capacity, and Commitments** perspectives (not seven stores).
-- **Goals** — outcomes, milestone status, linked work, and time allocation.
-- **Focus** — openable without a task for spontaneous work; the focused
-  screen centers objective, timer/mode, next step, source link, next stop
-  time, and pause/end.
-- **Review** — daily and weekly review with coverage, carry-forward, and
-  inspectable insights.
-
-Commitments have a dedicated filter/view inside Plan and contextual access
-from Today; promote them to primary navigation only if usage demonstrates
-the need. Deep links from a source app open the full planner with item ID,
-date, and source filter while capacity stays aware of all authorized busy
-time.
+Modes over a page, not places: **capture** (palette with natural-language
+chips, "Fits?", search), **focus** (the scope, the mini-bar, `?focus=1`),
+**what-if**. Old addresses redirect; see
+[`UI-ARCHITECTURE.md`](UI-ARCHITECTURE.md).
 
 ## Cross-References
 
-- [`../../DESIGN.md`](../../DESIGN.md) — the binding design contract (Observatory)
-- [`../../experience/README.md`](../../experience/README.md) — machine-readable UX specs
-- [`DOMAINS.md`](DOMAINS.md) — capabilities behind each surface
-- [`FLOWS.md`](FLOWS.md) — the journeys these surfaces host
-- [`UI-ARCHITECTURE.md`](UI-ARCHITECTURE.md) — shell/slot taxonomy and components
-- [`../guides/choosing-ui.md`](../guides/choosing-ui.md) — decide/configure/adopt/build
-- [`../business/MONETIZATION.md`](../business/MONETIZATION.md) — why beauty is the wedge
+- [`../../DESIGN.md`](../../DESIGN.md): design contract
+- [`UI-ARCHITECTURE.md`](UI-ARCHITECTURE.md): code layers, data flow, sync routes
+- [`DOMAINS.md`](DOMAINS.md): the capabilities behind each place
+- `experience/`: machine-readable page specs

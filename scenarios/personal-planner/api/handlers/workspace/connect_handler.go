@@ -42,7 +42,7 @@ func (h *connectHandler) GetProfile(ctx context.Context, _ *connect.Request[v.Ge
 func (h *connectHandler) UpdateProfile(ctx context.Context, req *connect.Request[v.UpdateProfileRequest]) (*connect.Response[v.UpdateProfileResponse], error) {
 	p, err := h.deps.Service.Update(ctx, d.UpdateInput{
 		Timezone: req.Msg.Timezone, WeekStart: req.Msg.WeekStart,
-		DailyCapacityMinutes: int(req.Msg.DailyCapacityMinutes), ReserveMinutes: int(req.Msg.ReserveMinutes),
+		ReserveMinutes:      int(req.Msg.ReserveMinutes),
 		FocusSessionMinutes: int(req.Msg.FocusSessionMinutes), ExpectedRevision: req.Msg.ExpectedRevision,
 	})
 	if err != nil {
@@ -64,7 +64,7 @@ func (h *connectHandler) ListAvailability(ctx context.Context, _ *connect.Reques
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v.ListAvailabilityResponse{Windows: windows, Exceptions: exceptions, Revision: a.Revision}), nil
+	return connect.NewResponse(&v.ListAvailabilityResponse{Windows: windows, Exceptions: exceptions, Revision: a.Revision, DefaultHours: a.DefaultHours}), nil
 }
 
 func (h *connectHandler) ReplaceAvailability(ctx context.Context, req *connect.Request[v.ReplaceAvailabilityRequest]) (*connect.Response[v.ReplaceAvailabilityResponse], error) {
@@ -83,7 +83,7 @@ func (h *connectHandler) ReplaceAvailability(ctx context.Context, req *connect.R
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v.ReplaceAvailabilityResponse{Windows: windows, Exceptions: exceptions, Revision: a.Revision}), nil
+	return connect.NewResponse(&v.ReplaceAvailabilityResponse{Windows: windows, Exceptions: exceptions, Revision: a.Revision, DefaultHours: a.DefaultHours}), nil
 }
 
 func availabilityToProto(a d.Availability) ([]*v.AvailabilityWindow, []*v.AvailabilityException, error) {

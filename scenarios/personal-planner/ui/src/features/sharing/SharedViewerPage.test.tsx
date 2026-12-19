@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { viewShare } from "../../api/sharing";
 import { strings } from "../../consts/strings";
 import { i18n, setLocale } from "../../i18n";
-import { renderWithProviders } from "../../test-utils";
+import { renderWithShell } from "../../observatory/testing/rig";
 import { SharedViewerPage } from "./SharedViewerPage";
 
 vi.mock("../../api/sharing", () => ({ viewShare: vi.fn() }));
@@ -43,7 +43,7 @@ afterEach(() => {
 describe("SharedViewerPage", () => {
   it("renders only the recipient's projection without owner navigation or sign-in", async () => {
     vi.mocked(viewShare).mockResolvedValue(projection);
-    renderWithProviders(<SharedViewerPage />, { route });
+    renderWithShell(<SharedViewerPage />, {}, [route]);
 
     const record = within(await screen.findByRole("article"));
     expect(record.getByRole("heading", { name: "Deliver the prototype" })).toBeVisible();
@@ -69,7 +69,7 @@ describe("SharedViewerPage", () => {
         { result: "Second commitment", history: {} },
       ],
     }));
-    renderWithProviders(<SharedViewerPage />, { route });
+    renderWithShell(<SharedViewerPage />, {}, [route]);
 
     const [firstArticle] = await screen.findAllByRole("article");
     if (!firstArticle) throw new Error("Expected the first shared commitment");
@@ -91,7 +91,7 @@ describe("SharedViewerPage", () => {
   });
 
   it.each(["/shared", `/shared#${ownerCode}`, `${route}.extra`])("rejects an incomplete or malformed share locator at %s", (invalidRoute) => {
-    renderWithProviders(<SharedViewerPage />, { route: invalidRoute });
+    renderWithShell(<SharedViewerPage />, {}, [invalidRoute]);
 
     expect(screen.getByRole("alert")).toHaveTextContent("This share is unavailable");
     expect(viewShare).not.toHaveBeenCalled();
@@ -103,7 +103,7 @@ describe("SharedViewerPage", () => {
       .mockResolvedValueOnce(projection)
       .mockRejectedValueOnce(new ConnectError("offline", Code.Unavailable))
       .mockResolvedValueOnce(projection);
-    renderWithProviders(<SharedViewerPage />, { route });
+    renderWithShell(<SharedViewerPage />, {}, [route]);
 
     expect(await screen.findByRole("heading", { name: "Deliver the prototype" })).toBeVisible();
     fireEvent(window, new Event("focus"));
@@ -119,7 +119,7 @@ describe("SharedViewerPage", () => {
     vi.mocked(viewShare)
       .mockResolvedValueOnce(projection)
       .mockRejectedValueOnce(new ConnectError("unavailable", Code.NotFound));
-    renderWithProviders(<SharedViewerPage />, { route });
+    renderWithShell(<SharedViewerPage />, {}, [route]);
     expect(await screen.findByRole("article")).toBeVisible();
 
     visibility.mockReturnValue("hidden");
@@ -141,7 +141,7 @@ describe("SharedViewerPage", () => {
 
   it("treats an empty projection as unavailable", async () => {
     vi.mocked(viewShare).mockResolvedValue(create(ViewerProjectionSchema));
-    renderWithProviders(<SharedViewerPage />, { route });
+    renderWithShell(<SharedViewerPage />, {}, [route]);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This share is unavailable");
     expect(screen.queryByRole("article")).not.toBeInTheDocument();

@@ -1,4 +1,4 @@
-import { renderWithProviders } from "../../test-utils";
+import { renderWithShell } from "../../observatory/testing/rig";
 import { QueryClient, useQueryClient } from "@tanstack/react-query";
 import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -23,7 +23,7 @@ function openWorkspace(capture: (client: QueryClient) => void = () => undefined)
     const session = useWorkspaceSession();
     return <><h2>Workspace {session?.workspace}</h2><WorkspaceAccount /></>;
   }
-  renderWithProviders(<WorkspaceAccess><PrivateContent /></WorkspaceAccess>);
+  renderWithShell(<WorkspaceAccess><PrivateContent /></WorkspaceAccess>);
 }
 
 describe("private browser workspace", () => {
@@ -43,7 +43,7 @@ describe("private browser workspace", () => {
 
     expect(screen.queryByRole("heading", { name: "Workspace alpha" })).not.toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Workspace alpha" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: labels.account })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: labels.account })).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, request] = fetchSpy.mock.calls[0] ?? [];
@@ -59,7 +59,7 @@ describe("private browser workspace", () => {
     openWorkspace();
 
     expect(await screen.findByRole("heading", { name: workspaceHeading })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: labels.account })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: labels.account })).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     await plannerFetch("/api/v1/work");
     const [, request] = fetchSpy.mock.calls[1] ?? [];

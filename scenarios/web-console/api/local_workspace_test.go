@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,6 +14,13 @@ import (
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/provenance"
+	sessionsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/sessions/sessions_v1connect"
+	sessionsH "web-console/handlers/sessions"
+	"web-console/internal/events"
+	"web-console/internal/metrics"
+	"web-console/internal/ptyfake"
+	"web-console/internal/sessionstore"
+	"web-console/session"
 )
 
 func TestLocalWorkspaceAccess(t *testing.T) {
@@ -22,8 +30,13 @@ func TestLocalWorkspaceAccess(t *testing.T) {
 	}{
 		{browserTargetsPath, "", "", true},
 		{deviceTargetsPath, "", "", true},
+		{"/api/v1/desktop-bridge/", "", "", true},
+		{"/api/v1/desktop-bridge/", "X-Forwarded-For", "192.0.2.1", false},
+		{"/api/v1/desktop-bridge/", "Sec-Fetch-Site", "cross-site", false},
 		{"/api/v1/browser/pane/pair", "", "", true},
 		{chromeHostsPath + "/offer", "", "", true},
+		{chromeHostsPath + "/access", "", "", true},
+		{chromeHostsPath + "/access", "Sec-Fetch-Site", "cross-site", false},
 		{chromeHostsPath + "/offer", "Origin", "https://example.org", false},
 		{"/api/v1/browser/stream", "", "", true},
 		{"/api/v1/browser/stream", "Origin", "http://localhost:4001", false},
@@ -150,5 +163,119 @@ func TestBrowserHostPollReachesRegistrationCheckWithoutAccount(t *testing.T) {
 	handler.ServeHTTP(w, r)
 	if w.Code != http.StatusForbidden || w.Header().Get("Access-Control-Allow-Origin") != chromeExtensionOrigin {
 		t.Fatalf("expected rejection by registration check, got %d %v", w.Code, w.Header())
+	}
+}
+
+func TestLocalWorkspaceDesktopBrowserDecision(t *testing.T) {
+	t.Setenv("VROOLI_DESKTOP_MODE", "true")
+	t.Setenv("VROOLI_AUTH_MODE", "personal_local")
+	t.Setenv("UI_PORT", "4000")
+	const decision = chromeHostsPath + "/access"
+	for _, tc := range []struct {
+		name, path, header, value string
+		scopes                    []string
+		want                      bool
+	}{
+		{"same-origin desktop renderer", decision, "", "", nil, true},
+		{"separate credential endpoint", "/api/v1/credentials", "", "", nil, false},
+		{"direct desktop RPC", "/vrooli.device_control.v1.DesktopSessionService/Control", "", "", nil, false},
+		{"explicit read-only", decision, "", "", []string{"web-console:read"}, false},
+		{"missing renderer credential", decision, "X-Vrooli-Local-Session", "", nil, false},
+		{"wrong credential", decision, "X-Vrooli-Local-Session", "other", nil, false},
+		{"mixed authority", decision, "Authorization", "Bearer unknown", nil, false},
+		{"wrong port", decision, "X-Forwarded-Host", "localhost:4001", nil, false},
+		{"cross-site", decision, "Sec-Fetch-Site", "cross-site", nil, false},
+		{"untrusted proxy", decision, "X-Forwarded-For", "192.0.2.7", nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const token = "synthetic-renderer-session"
+			cfg := authn.Config{Providers: []authn.Provider{authn.NewPersonalLocalProviderWithSessionToken(token, tc.scopes...)}}
+			router := mux.NewRouter()
+			installLocalWorkspace(router)
+			router.HandleFunc(tc.path, func(w http.ResponseWriter, r *http.Request) {
+				if (chromeOwner(r) != "") != tc.want {
+					t.Fatal("unexpected browser decision authority")
+				}
+				if _, err := authn.RequireCapability(r.Context(), "device-control:write"); err == nil {
+					t.Fatal("renderer inherited a native Device Control grant")
+				}
+				w.WriteHeader(http.StatusNoContent)
+			})
+			r := httptest.NewRequest("POST", tc.path, nil)
+			r.RemoteAddr = "127.0.0.1:4567"
+			r.Header.Set("X-Vrooli-Local-Session", token)
+			r.Header.Set("X-Forwarded-Host", "localhost:4000")
+			r.Header.Set("Sec-Fetch-Site", "same-origin")
+			r.Header.Set("Origin", "http://localhost:4000")
+			if tc.header != "" {
+				r.Header.Set(tc.header, tc.value)
+			}
+			w := httptest.NewRecorder()
+			authn.Middleware(cfg)(router).ServeHTTP(w, r)
+			if w.Code != http.StatusNoContent {
+				t.Fatal(w.Code)
+			}
+		})
+	}
+}
+
+// The same local proxy proof must identify the person at conversation creation
+// and later at tab approval. A synthetic UI principal cannot claim that owner.
+func TestLocalWorkspaceConversationBrowserOwner(t *testing.T) {
+	store := sessionstore.NewInMemory()
+	manager := session.NewManagerWithFactory(ptyfake.NewFactory())
+	manager.SetStore(store)
+	adapter := &sessionsH.Adapter{Manager: manager, Store: store, Events: events.NewLogger(20), Metrics: metrics.New()}
+	path, handler := sessionsconnect.NewSessionsServiceHandler(sessionsH.NewConnectHandler(sessionsH.Deps{Service: adapter}))
+	router := mux.NewRouter()
+	router.Use(localWorkspaceAccess("4000", "proof", "local-workspace"))
+	router.PathPrefix(path).Handler(handler)
+	hosts := newChromeHosts(nil)
+	router.HandleFunc(chromeHostsPath+"/access", hosts.conversationAccess(nil))
+	serve := webConsoleUIAvailabilityFallback(router)
+
+	post := func(path, body, proof string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		r.RemoteAddr = "127.0.0.1:4567"
+		r.Header.Set(workspaceProof, proof)
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Connect-Protocol-Version", "1")
+		r.Header.Set("X-Forwarded-Host", "localhost:4000")
+		r.Header.Set("Sec-Fetch-Site", "same-origin")
+		r.Header.Set("Origin", "http://localhost:4000")
+		r.Header.Set("X-Human-Owner-Subject", "forged-owner")
+		w := httptest.NewRecorder()
+		serve.ServeHTTP(w, r)
+		return w
+	}
+	list := post(sessionsconnect.SessionsServiceListProcedure, "{}", "proof")
+	var advertised struct {
+		Owner string `json:"stableCreateOwner"`
+	}
+	if list.Code != http.StatusOK || json.Unmarshal(list.Body.Bytes(), &advertised) != nil || advertised.Owner != "local-workspace" {
+		t.Fatalf("missing trusted local creator, list status %d owner %q", list.Code, advertised.Owner)
+	}
+	create := post(sessionsconnect.SessionsServiceCreateProcedure, `{"shell":"/bin/sh","backend":"standard","origin":"SESSION_ORIGIN_UI","owner":"forged"}`, "proof")
+	var created struct {
+		Session struct {
+			ID    string `json:"id"`
+			Owner string `json:"owner"`
+		} `json:"session"`
+	}
+	if create.Code != http.StatusOK || json.Unmarshal(create.Body.Bytes(), &created) != nil || created.Session.ID == "" {
+		t.Fatalf("session create status %d", create.Code)
+	}
+	id := created.Session.ID
+	t.Cleanup(func() { _ = manager.Delete(context.Background(), id) })
+	meta, err := store.Get(t.Context(), id)
+	if err != nil || meta.Owner != advertised.Owner || created.Session.Owner != meta.Owner {
+		t.Fatalf("stored conversation owner %q does not match verified local owner", meta.Owner)
+	}
+	if !hosts.requestAccess(chromeRun{Session: id, ID: "run"}, chromeDigest(meta.Owner)) {
+		t.Fatal("missing request")
+	}
+	body := `{"action":"check","web_console_session_id":"` + id + `"}`
+	if post(chromeHostsPath+"/access", body, "").Code != http.StatusForbidden || post(chromeHostsPath+"/access", body, "proof").Code != http.StatusOK {
+		t.Fatal("only the verified owner should receive the tab request")
 	}
 }

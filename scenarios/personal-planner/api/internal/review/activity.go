@@ -1,5 +1,7 @@
 package review
 
+// Returns confirmed focus seconds and logged seconds separately, then the
+// session start count and unconfirmed seconds.
 // Attribute observed work to the civil day containing each part of the
 // elapsed segment. Legacy aggregate-only time keeps its original start-day
 // attribution because the work intervals are unknown. A replacement report
@@ -41,7 +43,7 @@ session_totals AS (
       CASE WHEN s.started_at >= d.begins THEN MAX(0, s.unconfirmed_seconds - COALESCE(t.unconfirmed, 0)) ELSE 0 END), 0) AS unconfirmed
   FROM sessions s LEFT JOIN segment_totals t ON t.id = s.id CROSS JOIN day d
 )
-SELECT active + COALESCE((SELECT SUM(reported_minutes * 60)
+SELECT active, COALESCE((SELECT SUM(reported_minutes * 60)
   FROM focus_effective_manual_actuals m CROSS JOIN day d WHERE m.local_date = d.local_date), 0), session_starts, unconfirmed, unconfirmed_starts
 FROM session_totals
 `

@@ -1,22 +1,10 @@
 import { API_BASE, plannerFetch } from "./client";
-import { invalidResponse, isCount, isDigest, isRecord, isTimestamp, readPrivateResponse } from "./privateResponse";
+import { invalidResponse, isCount, isRecord, isTimestamp, readPrivateResponse } from "./privateResponse";
 
-export const agentWorkSource = "agent-work";
-export const agentManagerSource = "agent-manager";
-export const nutritionPlannerSource = "nutrition-planner";
-export const contentDeskSource = "content-desk";
+const agentManagerSource = "agent-manager";
+const nutritionPlannerSource = "nutrition-planner";
 
 const root = `${API_BASE}/api/v1/source-intake`;
-
-export type SourceCapability = {
-  id: string;
-  displayName: string;
-  supportedKinds: string[];
-  version: number;
-  validation: string;
-  live: boolean;
-  allowedActions: string[];
-};
 
 export type SourceIntent = {
   schemaVersion: number;
@@ -69,31 +57,10 @@ export type SourceIntentEntry = {
   appliedSequence?: number;
 };
 
-export type SourcePlacement = { localDate: string; startMinutes: number };
-export type SourcePreview = SourcePlacement & { durationMinutes: number; digest: string };
-
-export type ContentDeskWorkIntent = {
-  id: string;
-  revision: number;
-  source_revision_id: string;
-  semantic_type: string;
-  status: string;
-  wanted_by_date?: string;
-  time_zone: string;
-  observed_at: string;
-  owner_route: string;
-  completion_meaning: string;
-};
-
+type SourcePlacement = { localDate: string; startMinutes: number };
 
 function isTextList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === "string");
-}
-
-function isCapability(value: unknown): value is SourceCapability {
-  return isRecord(value) && typeof value.id === "string" && typeof value.displayName === "string" &&
-    isCount(value.version) && typeof value.validation === "string" && typeof value.live === "boolean" &&
-    isTextList(value.supportedKinds) && isTextList(value.allowedActions);
 }
 
 function isWindow(value: unknown): boolean {
@@ -175,10 +142,6 @@ function isEntry(value: unknown): value is SourceIntentEntry {
     (value.reservation === undefined || isReservation(value.reservation));
 }
 
-function isPreview(value: unknown): value is SourcePreview {
-  return isRecord(value) && isDigest(value.digest) && isSlot(value);
-}
-
 async function request<T>(path: string, accepts: (value: unknown) => value is T, init?: RequestInit): Promise<T> {
   return readPrivateResponse(await plannerFetch(`${root}${path}`, init), accepts);
 }
@@ -191,41 +154,13 @@ function post<T>(path: string, body: unknown, accepts: (value: unknown) => value
   });
 }
 
-export function getSourceCapabilities(signal?: AbortSignal) {
-  return request("/capabilities", (value): value is SourceCapability[] => Array.isArray(value) && value.every(isCapability), { signal });
-}
-
 export function getSourceIntents(source: string, signal?: AbortSignal) {
   return request(`/intents?${new URLSearchParams({ source })}`, (value): value is SourceIntentEntry[] =>
     Array.isArray(value) && value.every((entry) => isEntry(entry) && entry.intent.source.appId === source), { signal });
 }
 
-export function getSourceIntent(source: string, id: string, signal?: AbortSignal) {
-  return request(`/intents/${encodeURIComponent(id)}?${new URLSearchParams({ source })}`,
-    (value): value is SourceIntentEntry => isEntry(value) && value.id === id && value.intent.source.appId === source, { signal });
-}
-
 export function submitSourceIntent(intent: unknown, idempotencyKey: string) {
   return post("/intents", { idempotencyKey, intent }, isEntry);
-}
-
-export function submitContentDeskIntent(intent: unknown, idempotencyKey: string) {
-  return post("/content-desk", { idempotencyKey, intent }, isEntry);
-}
-
-export function setSourcePlannerEstimate(id: string, minutes: number, idempotencyKey: string) {
-  return post(`/intents/${encodeURIComponent(id)}/planner-estimate`, { minutes, idempotencyKey }, isEntry);
-}
-
-export function previewSourcePlacement(id: string, slot: SourcePlacement) {
-  return post(`/intents/${encodeURIComponent(id)}/preview`, slot, (value): value is SourcePreview =>
-    isPreview(value) && value.localDate === slot.localDate && value.startMinutes === slot.startMinutes);
-}
-
-export async function applySourcePlacement(id: string, { localDate, startMinutes, digest }: SourcePreview, idempotencyKey: string) {
-  const result = await post(`/intents/${encodeURIComponent(id)}/apply`, { localDate, startMinutes, digest, idempotencyKey }, isEntry);
-  if (result.id !== id || !result.allocationId || !result.reservation) throw invalidResponse();
-  return result;
 }
 
 export async function releaseSourcePlacement(id: string, allocationRevision: number, idempotencyKey: string) {

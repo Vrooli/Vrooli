@@ -1,13 +1,19 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { setLocale } from "../../i18n";
 import { BrowserControlOverlay } from "./BrowserControlOverlay";
 
-it("moves the label from top center without releasing control and still accepts taps and keyboard clicks", () => {
+it.each([
+  ["en", "Release control"],
+  ["ja", "操作権を解放"],
+  ["ar", "تحرير التحكم"],
+] as const)("keeps the release action clear of zoom, draggable and keyboard accessible in %s", async (locale, label) => {
+  await setLocale(locale);
   const release = vi.fn();
   render(<BrowserControlOverlay onRelease={release} />);
-  const button = screen.getByRole("button", { name: "Release control" });
+  const button = screen.getByRole("button", { name: label });
   expect(button.childElementCount).toBe(0);
-  expect(button.parentElement).toHaveStyle({ left: "50%", top: "0%" });
+  expect(button.parentElement).toHaveStyle({ left: "100%", top: "100%" });
   const pointer = { button: 0, pointerId: 1, clientX: 20, clientY: 20 };
   fireEvent.pointerDown(button, pointer);
   fireEvent.pointerMove(button, { ...pointer, clientX: -20, clientY: 100 });

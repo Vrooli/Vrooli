@@ -21,7 +21,7 @@
 
 ### 🔴 P0 – Must ship for viability
 
-- [x] OT-P0-001 | Private persistent workspace | An individual opens an isolated workspace through the existing Vrooli connection without a separate Planner sign-in. Tasks, events, and settings survive service and browser restart. Another identity cannot read them (plan REQ-01/REQ-21, INV-01).
+- [x] OT-P0-001 | Private persistent workspace | An individual opens their workspace without a Planner sign-in. Tasks, events, and settings survive service and browser restart. Verified identities stay isolated from each other. A caller on Planner's own address who presents no credentials is treated as the installation owner. The access-protected tunnel guards remote exposure. `local_multi_user` is the opt-in strict mode, where every caller must identify itself (plan REQ-01/REQ-21, INV-01).
 - [x] OT-P0-002 | Correct time semantics | Civil dates, instants, named timezones, DST transitions, all-day boundaries, and recurrence identity are stored as distinct concepts and never collapsed into one field (plan REQ-05, INV-03; RFC 5545).
 - [x] OT-P0-003 | Hybrid planning without double-counting | Fixed events, flexible timed sessions, date-assigned effort, and an unscheduled backlog coexist; splitting or moving an allocation conserves demand rather than cloning it (plan REQ-03/D02, INV-07).
 - [x] OT-P0-004 | Truthful interval-aware capacity | Capacity is both a budget and a set of intervals: overlapping busy events subtract their union, reserves count once, unknown estimates are listed separately, and no unqualified 'everything fits' claim is made (plan REQ-09, fixtures F01-F03).

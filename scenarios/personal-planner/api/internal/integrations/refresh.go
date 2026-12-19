@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -21,16 +22,43 @@ type ProviderConfig struct {
 	Open     func(context.Context) (CalendarProvider, error)
 	Location func(context.Context) (*time.Location, error)
 	Now      func() time.Time
-	// CalendarID defaults to the account's primary calendar.
-	CalendarID string
+	// CalendarIDs restricts the synced calendars. Empty syncs every calendar
+	// the account shows in its own list, plus the primary calendar.
+	CalendarIDs []string
 }
 
+// refreshBatch is one refresh of a connection: every synced calendar in the
+// workspace's civil-day coordinates over one window.
 type refreshBatch struct {
-	calendarID, scope, cursor string
-	full                      bool
-	location                  *time.Location
-	window                    CalendarWindow
-	events                    []ImportedEvent
+	scope     string
+	location  *time.Location
+	window    CalendarWindow
+	calendars []calendarBatch
+}
+
+type calendarBatch struct {
+	calendar ProviderCalendar
+	cursor   string
+	full     bool
+	events   []ImportedEvent
+}
+
+// syncedCalendars chooses which provider calendars a connection imports.
+func (c ProviderConfig) syncedCalendars(calendars []ProviderCalendar) ([]ProviderCalendar, error) {
+	var out []ProviderCalendar
+	for _, candidate := range calendars {
+		switch {
+		case len(c.CalendarIDs) == 0 && (candidate.Primary || candidate.Selected):
+		case slices.ContainsFunc(c.CalendarIDs, func(id string) bool { return id == candidate.ID || id == "primary" && candidate.Primary }):
+		default:
+			continue
+		}
+		out = append(out, candidate)
+	}
+	if len(out) == 0 {
+		return nil, errCalendarUnavailable
+	}
+	return out, nil
 }
 
 func configuredGoogleConnection() Connection {
@@ -60,7 +88,7 @@ func (s *service) syncProvider(ctx context.Context, in SyncInput, row Connection
 		status, message = "reauth_required", "Google authorization needs attention. Reconnect through the credential owner, then sync again. Last-known busy time is still reserved."
 	}
 	if errors.Is(providerErr, errCalendarUnavailable) {
-		message = "The selected Google calendar is unavailable. Last-known busy time is still reserved."
+		message = "A selected Google calendar is unavailable. Last-known busy time is still reserved."
 	}
 	if row.Status == "disconnected" {
 		status = "disconnected"
@@ -78,44 +106,39 @@ func (s *service) fetchProviderBatch(ctx context.Context, connectionID string, r
 	if err != nil {
 		return refreshBatch{}, err
 	}
-	calendars, err := adapter.ListCalendars(ctx)
+	listed, err := adapter.ListCalendars(ctx)
 	if err != nil {
 		return refreshBatch{}, err
 	}
-	calendarID := s.provider.CalendarID
-	if calendarID == "" {
-		calendarID = "primary"
-	}
-	var selected ProviderCalendar
-	for _, candidate := range calendars {
-		if candidate.ID == calendarID || calendarID == "primary" && candidate.Primary {
-			selected = candidate
-			break
-		}
-	}
-	if selected.ID == "" {
-		return refreshBatch{}, errCalendarUnavailable
+	calendars, err := s.provider.syncedCalendars(listed)
+	if err != nil {
+		return refreshBatch{}, err
 	}
 	// The projection is expressed in the workspace's civil day coordinates.
 	// A zone change requires a complete replacement in the new coordinates.
 	now := s.provider.Now().In(location)
 	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, location)
-	window := CalendarWindow{Start: monthStart.AddDate(0, -1, 0), End: monthStart.AddDate(1, 1, 0)}
-	scope := "expanded-v2:" + location.String() + ":" + monthStart.Format(time.DateOnly)
-	cursor, err := s.repo.calendarCursor(ctx, connectionID, selected.ID, scope)
-	if err != nil {
-		return refreshBatch{}, fmt.Errorf("load calendar cursor: %w", err)
+	batch := refreshBatch{
+		scope:    "expanded-v3:" + location.String() + ":" + monthStart.Format(time.DateOnly),
+		location: location, window: CalendarWindow{Start: monthStart.AddDate(0, -1, 0), End: monthStart.AddDate(1, 1, 0)},
 	}
-	if reconnect {
-		cursor = ""
+	for _, calendar := range calendars {
+		cursor, err := s.repo.calendarCursor(ctx, connectionID, calendar.ID, batch.scope)
+		if err != nil {
+			return refreshBatch{}, fmt.Errorf("load calendar cursor: %w", err)
+		}
+		if reconnect {
+			cursor = ""
+		}
+		page, err := adapter.ListEvents(ctx, calendar.ID, cursor, batch.window)
+		if cursor != "" && errors.Is(err, ErrGoogleSyncResetRequired) {
+			cursor = ""
+			page, err = adapter.ListEvents(ctx, calendar.ID, "", batch.window)
+		}
+		if err != nil {
+			return refreshBatch{}, err
+		}
+		batch.calendars = append(batch.calendars, calendarBatch{calendar: calendar, cursor: page.NextSyncToken, full: cursor == "", events: page.Events})
 	}
-	page, err := adapter.ListEvents(ctx, selected.ID, cursor, window)
-	if cursor != "" && errors.Is(err, ErrGoogleSyncResetRequired) {
-		cursor = ""
-		page, err = adapter.ListEvents(ctx, selected.ID, "", window)
-	}
-	if err != nil {
-		return refreshBatch{}, err
-	}
-	return refreshBatch{selected.ID, scope, page.NextSyncToken, cursor == "", location, window, page.Events}, nil
+	return batch, nil
 }

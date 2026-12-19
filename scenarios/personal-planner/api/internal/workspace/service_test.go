@@ -21,10 +21,17 @@ func (f *fakeRepo) Update(_ context.Context, input UpdateInput) (Profile, error)
 	f.profile.Revision++
 	f.profile.Timezone = input.Timezone
 	f.profile.WeekStart = input.WeekStart
-	f.profile.DailyCapacityMinutes = input.DailyCapacityMinutes
 	f.profile.ReserveMinutes = input.ReserveMinutes
 	f.profile.FocusSessionMinutes = input.FocusSessionMinutes
 	return f.profile, nil
+}
+
+func (f *fakeRepo) GetPreferences(context.Context) (Preferences, error) {
+	return DefaultPreferences(), nil
+}
+
+func (f *fakeRepo) UpdatePreferences(context.Context, UpdatePreferencesInput) (Preferences, error) {
+	return DefaultPreferences(), nil
 }
 
 func (f *fakeRepo) ListAvailability(context.Context) (Availability, error) {
@@ -37,9 +44,9 @@ func (f *fakeRepo) ReplaceAvailability(_ context.Context, input AvailabilityInpu
 }
 
 func TestServiceUpdatePersistsExplicitPlanningProfile(t *testing.T) {
-	repo := &fakeRepo{profile: Profile{Revision: 1, UpdatedAt: time.Unix(1, 0)}}
+	repo := &fakeRepo{profile: Profile{Revision: 1, DailyCapacityMinutes: 420, UpdatedAt: time.Unix(1, 0)}}
 	p, err := NewService(repo).Update(context.Background(), UpdateInput{
-		Timezone: "America/New_York", WeekStart: "monday", DailyCapacityMinutes: 420,
+		Timezone: "America/New_York", WeekStart: "monday",
 		ReserveMinutes: 60, FocusSessionMinutes: 45, ExpectedRevision: 1,
 	})
 	if err != nil {
@@ -118,13 +125,14 @@ func TestServiceValidatesNativeAvailabilityPriorityBeforeWrite(t *testing.T) {
 
 func TestServiceRejectsUnsafeProfileValues(t *testing.T) {
 	cases := []UpdateInput{
-		{Timezone: "Not/AZone", WeekStart: "monday", DailyCapacityMinutes: 480, ReserveMinutes: 60, FocusSessionMinutes: 45},
-		{Timezone: "UTC", WeekStart: "tuesday", DailyCapacityMinutes: 480, ReserveMinutes: 60, FocusSessionMinutes: 45},
-		{Timezone: "UTC", WeekStart: "monday", DailyCapacityMinutes: 30, ReserveMinutes: 60, FocusSessionMinutes: 45},
-		{Timezone: "UTC", WeekStart: "monday", DailyCapacityMinutes: 480, ReserveMinutes: 60, FocusSessionMinutes: 4},
+		{Timezone: "Not/AZone", WeekStart: "monday", ReserveMinutes: 60, FocusSessionMinutes: 45},
+		{Timezone: "UTC", WeekStart: "tuesday", ReserveMinutes: 60, FocusSessionMinutes: 45},
+		// The reserve may not exceed the longest day the hours allow (D2).
+		{Timezone: "UTC", WeekStart: "monday", ReserveMinutes: 31, FocusSessionMinutes: 45},
+		{Timezone: "UTC", WeekStart: "monday", ReserveMinutes: 60, FocusSessionMinutes: 4},
 	}
 	for _, input := range cases {
-		if _, err := NewService(&fakeRepo{}).Update(context.Background(), input); err == nil {
+		if _, err := NewService(&fakeRepo{profile: Profile{DailyCapacityMinutes: 30}}).Update(context.Background(), input); err == nil {
 			t.Fatalf("expected validation error for %#v", input)
 		}
 	}

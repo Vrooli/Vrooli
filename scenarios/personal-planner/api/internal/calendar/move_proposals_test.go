@@ -122,4 +122,3 @@ func TestAllocationMoveApplyRejectsAChangedScheduleAndUndoReturnsReversePreview(
 		t.Fatalf("reverse preview mutated the current allocation: %+v %v", current, err)
 	}
 }
-

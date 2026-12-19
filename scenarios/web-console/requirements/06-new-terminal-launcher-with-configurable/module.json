@@ -68,7 +68,7 @@
           "ref": "bas/cases/01-foundation/01-terminal/launch-custom-command-executes.json",
           "phase": "integration",
           "status": "implemented",
-          "notes": "BAS case executes custom-command launcher path to create terminal session and run command"
+          "notes": "Browser case executes custom-command launcher path to create terminal session and run command"
         }
       ]
     },

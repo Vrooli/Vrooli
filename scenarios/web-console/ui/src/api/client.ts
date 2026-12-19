@@ -54,6 +54,25 @@ async function readCredential(
   }
 }
 
+async function bindLocalSession(headers: Headers, signal?: AbortSignal | null) {
+  const auth = typeof window !== "undefined" && window.desktop?.auth;
+  if (!auth || !auth.getLocalSessionToken) return;
+  const token = await readCredential(signal, auth.getLocalSessionToken.bind(auth));
+  if (token) headers.set("X-Vrooli-Local-Session", token);
+}
+
+/** Desktop controls use the renderer's local proof or same-origin session.
+ * Keep subscription refreshes off the input and frame request path. */
+export async function authenticatedLocalFetch(path: string, init: RequestInit): Promise<Response> {
+  const url = new URL(path, window.location.href);
+  if (url.origin !== window.location.origin || url.username || url.password) {
+    throw new Error("Same-origin Web Console endpoint required.");
+  }
+  const headers = new Headers(init.headers);
+  await bindLocalSession(headers, init.signal);
+  return globalThis.fetch(path, { ...init, headers, credentials: "same-origin", cache: "no-store", redirect: "error" });
+}
+
 // transport is the shared Connect-Web transport every domain client
 // imports. Routed at API_BASE (no /api/v1 suffix — Connect procedures
 // live at /vrooli.web_console.v1.<domain>.<Service>/<RPC>).
@@ -73,10 +92,8 @@ const authenticatedFetch: typeof fetch = async (input, init) => {
   const signal = init?.signal ?? request?.signal;
   const token = await readCredential(signal, getAccessToken);
   if (token && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
-  if (typeof window !== "undefined" && window.desktop?.auth?.getLocalSessionToken && requestURL.origin === window.location.origin) {
-    const readLocal = window.desktop.auth.getLocalSessionToken.bind(window.desktop.auth);
-    const localToken = await readCredential(signal, readLocal);
-    if (localToken) headers.set("X-Vrooli-Local-Session", localToken);
+  if (typeof window !== "undefined" && requestURL.origin === window.location.origin) {
+    await bindLocalSession(headers, signal);
   }
   signal?.throwIfAborted();
   return globalThis.fetch(input, { ...init, headers });

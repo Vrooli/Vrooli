@@ -86,7 +86,7 @@ func TestPP9SyntheticWeekComposesPortfolioForecastCalendarFocusAndReview(t *test
 		router = mux.NewRouter()
 		logger := log.New(&logOutput, "", 0)
 		Module(db, clock, reader).Mount(router)
-		calH.Module(db, clock, logger, nil).Mount(router)
+		calH.Module(db, clock, logger, nil, nil).Mount(router)
 		commitmentsH.Module(db, clock, logger).Mount(router)
 		focusH.Module(db, clock, logger).Mount(router)
 		forecastsH.Module(db, clock, logger).Mount(router)

@@ -1,5 +1,7 @@
 # Go-To-Market — Personal Planner
 
+## Purpose Of This Document
+
 This document records how Personal Planner would reach users and validate
 demand. Like [`MONETIZATION.md`](MONETIZATION.md), it is honest about
 stage: the R1 product is implemented for local validation, so this is a
@@ -9,7 +11,6 @@ The strategy follows directly from the monetization bet — in a saturated
 market, **beauty and honest planning are the story**, and the go-to-market
 must *show* that beauty rather than describe features. The Observatory
 experience is itself the marketing asset.
-
 
 Use this document to answer:
 

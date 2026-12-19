@@ -22,4 +22,13 @@ type Repository interface {
 	ListRoutineOccurrences(context.Context, string, string) ([]RoutineOccurrence, error)
 	SkipRoutineOccurrence(context.Context, string, string, int64) error
 	RescheduleRoutineOccurrence(context.Context, string, string, int, int64) error
+	UpdateRoutine(context.Context, UpdateRoutineInput) (Routine, error)
+	EndRoutine(context.Context, string, int64, string) (Routine, error)
+	DeleteRoutine(context.Context, string, int64) (string, error)
+	UndoDeleteRoutine(context.Context, string) (Routine, error)
+	ListSources(context.Context, []AppSource) ([]CalendarSource, error)
+	UpdateSource(context.Context, UpdateSourceInput, []AppSource) (CalendarSource, error)
+	ListFeed(context.Context, string, string) (Feed, error)
+	ListDayCapacity(context.Context, string, string) (DayCapacityRange, error)
+	SuggestSlots(context.Context, SuggestSlotsInput) (SlotSuggestionSet, error)
 }

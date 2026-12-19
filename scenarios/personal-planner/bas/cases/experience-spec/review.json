@@ -1,17 +1,15 @@
 {
   "metadata": {
     "name": "experience-review-spec-smoke",
-    "description": "Generated observer smoke for active experience page review.",
-    "requirement": "OT-P1-006",
+    "description": "Given the live Review page declared by experience/pages/review.json, when it opens at desktop width, then it answers at its declared route and shows its defining elements.",
+    "requirement": "PLAN-P1-006",
     "version": "1",
     "labels": {
       "reset": "none",
       "spec_entry_id": "review",
-      "surface": "experience-review",
-      "routed_isolation": "true",
-      "requires_confirmation": "true"
+      "surface": "experience-review"
     },
-    "execution_mode": "mutating"
+    "execution_mode": "observer"
   },
   "settings": {
     "viewport_width": 1280,
@@ -19,7 +17,7 @@
   },
   "nodes": [
     {
-      "id": "navigate-review",
+      "id": "navigate-01",
       "action": {
         "type": "ACTION_TYPE_NAVIGATE",
         "navigate": {
@@ -30,48 +28,137 @@
           "timeout_ms": 30000
         },
         "metadata": {
-          "label": "Open review"
+          "label": "Open Review"
         }
       }
     },
     {
-      "id": "wait-review-page",
+      "id": "wait-02",
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
-          "selector": "@selector/pages.review",
+          "selector": "body[data-scene=\"review\"]",
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 15000
         },
         "metadata": {
-          "label": "review page visible"
+          "label": "Review scene is active"
         }
       }
     },
     {
-      "id": "measure-review-navigation-paint",
+      "id": "assert-03",
       "action": {
-        "type": "ACTION_TYPE_EVALUATE",
-        "evaluate": {
-          "expression": "(() => {\n  const nav = performance.getEntriesByType('navigation')[0];\n  const paints = Object.fromEntries(\n    performance.getEntriesByType('paint').map(entry => [entry.name, entry.startTime])\n  );\n  return {\n    sample_point: 'after_page_selector_visible',\n    route: location.pathname,\n    navigation_ms: {\n      dom_content_loaded: nav ? nav.domContentLoadedEventEnd : null,\n      load_event: nav ? nav.loadEventEnd : null\n    },\n    paint_ms: paints\n  };\n})()",
-          "store_result": "planner_page_performance"
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "nav[aria-label=\"Main\"] button[aria-label=\"Review\"][aria-current=\"page\"]",
+          "mode": "ASSERTION_MODE_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "The rail marks Review as the current page"
         },
         "metadata": {
-          "label": "Record navigation and paint timing after page becomes visible"
+          "label": "The rail marks Review as the current page"
+        }
+      }
+    },
+    {
+      "id": "assert-04",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "main h1",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Review"
+          },
+          "case_sensitive": true,
+          "timeout_ms": 10000,
+          "failure_message": "The page heading is Review"
+        },
+        "metadata": {
+          "label": "The page heading is Review"
+        }
+      }
+    },
+    {
+      "id": "assert-05",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=radiogroup[name=\"Review view\"] >> role=radio[name=\"Close the day\"][checked]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Close the day is the view a bare /review opens"
+        },
+        "metadata": {
+          "label": "Close the day is the view a bare /review opens"
+        }
+      }
+    },
+    {
+      "id": "assert-06",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".serif:has-text(\"What got done?\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Close the day starts with what got done"
+        },
+        "metadata": {
+          "label": "Close the day starts with what got done"
+        }
+      }
+    },
+    {
+      "id": "capture-07",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": true
+        },
+        "metadata": {
+          "label": "Capture Review at desktop width"
         }
       }
     }
   ],
   "edges": [
     {
-      "id": "edge-review-navigate-to-visible",
-      "source": "navigate-review",
-      "target": "wait-review-page"
+      "id": "edge-01",
+      "source": "navigate-01",
+      "target": "wait-02",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "edge-review-visible-to-measure",
-      "source": "wait-review-page",
-      "target": "measure-review-navigation-paint"
+      "id": "edge-02",
+      "source": "wait-02",
+      "target": "assert-03",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-03",
+      "source": "assert-03",
+      "target": "assert-04",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-04",
+      "source": "assert-04",
+      "target": "assert-05",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-05",
+      "source": "assert-05",
+      "target": "assert-06",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-06",
+      "source": "assert-06",
+      "target": "capture-07",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     }
   ]
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"strconv"
@@ -19,6 +20,7 @@ import (
 	workconnect "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work/work_v1connect"
 	wsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/workspace"
 	wsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/workspace/workspace_v1connect"
+	"google.golang.org/protobuf/proto"
 
 	sourceintakeH "personal-planner/handlers/sourceintake"
 	"personal-planner/internal/sourceintake"
@@ -36,6 +38,7 @@ func TestAcceptedScheduleCommandsOnProductionWorkspace(t *testing.T) {
 	work := workconnect.NewWorkServiceClient(server.Client(), server.URL)
 	ctx := t.Context()
 	date := time.Now().UTC().AddDate(0, 0, 1).Format("2006-01-02")
+	workEveryDay(t, server, owner)
 	item, err := work.CreateWorkItem(ctx, workspaceRequest(&workv1.CreateWorkItemRequest{Title: "Practice report", RemainingMinutes: 90, IdempotencyKey: "work"}, owner))
 	require.NoError(t, err)
 	workID := item.Msg.WorkItem.Id
@@ -175,7 +178,7 @@ func TestSignedScheduleConstraintsAcrossProposalModes(t *testing.T) {
 		Change: &calv1.ChangeAllocationRequest_Cancel{Cancel: &calv1.CancelAllocation{}}}, owner))
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 	_, err = calendar.CarryForwardAllocation(ctx, workspaceRequest(&calv1.CarryForwardAllocationRequest{
-		AllocationId: a.Id, TargetLocalDate: tomorrow.AddDate(0, 0, 1).Format(time.DateOnly), StartMinutes: 840,
+		AllocationId: a.Id, TargetLocalDate: tomorrow.AddDate(0, 0, 1).Format(time.DateOnly), StartMinutes: proto.Int32(840),
 	}, owner))
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 	undo, err := calendar.UndoProposal(ctx, workspaceRequest(&calv1.UndoProposalRequest{ProposalId: initial.Msg.Proposal.Id, IdempotencyKey: "locked-undo"}, owner))
@@ -262,4 +265,20 @@ func TestSignedScheduleConstraintsAcrossProposalModes(t *testing.T) {
 	_, err = calendar.ChangeAllocation(ctx, workspaceRequest(move, owner))
 	require.NoError(t, err)
 	t.Logf("single=%d, interactive=%d, async=%d; fixed/protected/locked/source blocked 09:00–12:25; lock denied mutation and direct undo until owner unlocked", one.Msg.Proposal.StartMinutes, batch.Msg.Proposal.Placements[0].StartMinutes, job.Proposal.Placements[0].StartMinutes)
+}
+
+// workEveryDay saves 09:00-18:00 on all seven days. Runtime tests that place
+// work "tomorrow" use it so they do not depend on today's weekday: a new
+// workspace's default week has weekends off.
+func workEveryDay(t *testing.T, server *httptest.Server, token string) {
+	t.Helper()
+	workspace := wsconnect.NewWorkspaceServiceClient(server.Client(), server.URL)
+	current, err := workspace.ListAvailability(t.Context(), workspaceRequest(&wsv1.ListAvailabilityRequest{}, token))
+	require.NoError(t, err)
+	windows := make([]*wsv1.AvailabilityWindow, 0, 7)
+	for weekday := int32(1); weekday <= 7; weekday++ {
+		windows = append(windows, &wsv1.AvailabilityWindow{Weekday: weekday, StartMinute: 540, EndMinute: 1080, Timezone: "UTC"})
+	}
+	_, err = workspace.ReplaceAvailability(t.Context(), workspaceRequest(&wsv1.ReplaceAvailabilityRequest{ExpectedRevision: current.Msg.Revision, Windows: windows}, token))
+	require.NoError(t, err)
 }

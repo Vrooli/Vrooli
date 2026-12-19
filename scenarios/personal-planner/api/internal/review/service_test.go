@@ -3,30 +3,21 @@ package review
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/vrooli/api-core/schedule"
 	_ "modernc.org/sqlite"
-	"personal-planner/internal/focus"
 )
 
 func TestDailySeparatesRecordedActivityFromUnknownCoverage(t *testing.T) {
-	db, err := sql.Open("sqlite", "file:review-test?mode=memory&cache=shared")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if _, err := db.Exec(focus.Schema()); err != nil {
-		t.Fatal(err)
-	}
+	db := openPlannerDB(t)
 	for _, statement := range []string{
-		`CREATE TABLE goals (status TEXT)`,
-		`CREATE TABLE calendar_allocations (local_date TEXT, duration_minutes INTEGER, state TEXT)`,
 		`INSERT INTO focus_sessions(id,mode,state,active_seconds, started_at) VALUES ('session','open','ended',1500, 1789808400)`,
-		`INSERT INTO goals(status) VALUES ('active')`,
-		`INSERT INTO calendar_allocations(local_date, duration_minutes, state) VALUES ('2026-09-19', 45, 'accepted')`,
+		activeGoalSQL,
+		`INSERT INTO calendar_allocations(id, local_date, duration_minutes, state) VALUES ('c', '2026-09-19', 45, 'accepted')`,
 		`INSERT INTO manual_actuals(id,title,certainty,created_at,reported_minutes, local_date) VALUES ('actual','Actual','user_reported_approximate',1,10, '2026-09-19')`,
 	} {
 		if _, err := db.Exec(statement); err != nil {
@@ -48,22 +39,13 @@ func TestDailySeparatesRecordedActivityFromUnknownCoverage(t *testing.T) {
 
 // [REQ:PLAN-P1-006]
 func TestWeeklyAggregatesSevenDailySummariesWithoutCompletionClaim(t *testing.T) {
-	db, err := sql.Open("sqlite", "file:review-weekly-test?mode=memory&cache=shared")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if _, err := db.Exec(focus.Schema()); err != nil {
-		t.Fatal(err)
-	}
+	db := openPlannerDB(t)
 	for _, statement := range []string{
-		`CREATE TABLE goals (status TEXT)`,
-		`CREATE TABLE calendar_allocations (local_date TEXT, duration_minutes INTEGER, state TEXT)`,
 		`INSERT INTO focus_sessions(id,mode,state,active_seconds, started_at) VALUES ('session','open','ended',3600, 1789473600)`,
 		`INSERT INTO manual_actuals(id,title,certainty,created_at,reported_minutes, local_date) VALUES ('actual','Actual','user_reported_approximate',1,15, '2026-09-17')`,
-		`INSERT INTO calendar_allocations(local_date, duration_minutes, state) VALUES ('2026-09-15', 120, 'accepted')`,
-		`INSERT INTO calendar_allocations(local_date, duration_minutes, state) VALUES ('2026-09-17', 30, 'accepted')`,
-		`INSERT INTO goals(status) VALUES ('active')`,
+		`INSERT INTO calendar_allocations(id, local_date, duration_minutes, state) VALUES ('c1', '2026-09-15', 120, 'accepted')`,
+		`INSERT INTO calendar_allocations(id, local_date, duration_minutes, state) VALUES ('c2', '2026-09-17', 30, 'accepted')`,
+		activeGoalSQL,
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatal(err)
@@ -79,6 +61,12 @@ func TestWeeklyAggregatesSevenDailySummariesWithoutCompletionClaim(t *testing.T)
 	}
 	if got.Days[1].PlannedMinutes != 120 || got.Days[3].PlannedMinutes != 30 || got.CoverageNote == "" {
 		t.Fatalf("unexpected daily breakdown: %#v", got.Days)
+	}
+	// Monday to Saturday have elapsed: 60 of 120 planned minutes on the 15th
+	// and 15 of 30 on the 17th; Sunday is still ahead.
+	if got.FocusMinutes != 60 || got.LoggedMinutes != 15 || got.PlanDoneBasisPoints != 5000 || got.OverPlanDayCount != 0 ||
+		got.AverageRecordedMinutesPerDay != 12 || got.Days[6].DayState != "future" {
+		t.Fatalf("unexpected weekly aggregates: %#v", got)
 	}
 }
 
@@ -110,87 +98,133 @@ func TestReflectionIsOptionalAndDurable(t *testing.T) {
 	}
 }
 
-func TestWinIsOptionalAndDurable(t *testing.T) {
-	db, err := sql.Open("sqlite", "file:review-win-test?mode=memory&cache=shared")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if _, err := db.Exec(`CREATE TABLE review_wins (local_date TEXT PRIMARY KEY, text TEXT NOT NULL, updated_at TEXT NOT NULL)`); err != nil {
-		t.Fatal(err)
-	}
-	service := NewService(db, schedule.NewFake(time.Date(2026, 9, 19, 12, 0, 0, 0, time.UTC)))
-	empty, err := service.Win(context.Background(), "2026-09-19")
-	if err != nil || empty.Text != "" {
-		t.Fatalf("expected empty win, got %#v, %v", empty, err)
-	}
-	saved, err := service.SaveWin(context.Background(), "2026-09-19", "Protected the first hour.")
-	if err != nil || saved.Text == "" {
-		t.Fatalf("save win: %#v, %v", saved, err)
-	}
-	loaded, err := service.Win(context.Background(), "2026-09-19")
-	if err != nil || loaded.Text != saved.Text {
-		t.Fatalf("load win: %#v, %v", loaded, err)
-	}
-	if _, err := service.SaveWin(context.Background(), "2026-09-19", "   "); err == nil {
-		t.Fatal("expected blank win rejection")
-	}
-}
+const activeGoalSQL = `INSERT INTO goals(id,title,status,progress_method,created_at,updated_at,revision) VALUES ('g','Goal','active','manual',1,1,1)`
 
-func TestCalibrationPersistsLinkedPlanToActualReadModel(t *testing.T) {
-	db, err := sql.Open("sqlite", "file:review-calibration-test?mode=memory&cache=shared")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if _, err := db.Exec(focus.Schema()); err != nil {
-		t.Fatal(err)
-	}
+func TestLegacyWinsFoldIntoReflectionsWithoutLosingText(t *testing.T) {
+	db := openPlannerDB(t)
 	for _, statement := range []string{
-		`CREATE TABLE calendar_allocations (id TEXT PRIMARY KEY, duration_minutes INTEGER)`,
-		`CREATE TABLE estimation_bias (period TEXT PRIMARY KEY, avg_error_percent REAL, over_ratio REAL, under_ratio REAL, by_category_json TEXT, accuracy_trend_json TEXT, sample_size INTEGER, updated_at TEXT)`,
-		`INSERT INTO calendar_allocations(id, duration_minutes) VALUES ('allocation-1', 60), ('allocation-2', 60)`,
-		`INSERT INTO manual_actuals(id,title,certainty,created_at,reported_minutes,allocation_id,local_date) VALUES ('a','Actual','user_reported_approximate',1,30,'allocation-1','2026-09-18'), ('b','Actual','user_reported_approximate',1,30,'allocation-1','2026-09-20'), ('c','Actual','user_reported_approximate',1,90,'allocation-2','2026-09-19')`,
+		`INSERT INTO review_reflections(local_date,text,updated_at) VALUES ('2026-09-18','Slow start.','a'),('2026-09-19','Protected the first hour.','a')`,
+		`INSERT INTO review_wins(local_date,text,updated_at) VALUES ('2026-09-17','Shipped it.','w'),('2026-09-18','Closed the loop.','w'),('2026-09-19','Protected the first hour.','w'),('2026-09-20','   ','w')`,
+		Schema(),
+		Schema(),
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatal(err)
 		}
 	}
-	service := NewService(db, schedule.NewFake(time.Date(2026, 9, 19, 12, 0, 0, 0, time.UTC)))
-	got, err := service.Calibration(context.Background(), "all_time")
+	want := map[string]string{"2026-09-17": "Shipped it.", "2026-09-18": "Closed the loop.\n\nSlow start.", "2026-09-19": "Protected the first hour."}
+	rows, err := db.Query(`SELECT local_date,text FROM review_reflections ORDER BY local_date`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	got := map[string]string{}
+	for rows.Next() {
+		var day, text string
+		if err := rows.Scan(&day, &text); err != nil {
+			t.Fatal(err)
+		}
+		got[day] = text
+	}
+	if len(got) != len(want) {
+		t.Fatalf("reflections = %#v, want %#v", got, want)
+	}
+	for day, text := range want {
+		if got[day] != text {
+			t.Fatalf("reflection %s = %q, want %q", day, got[day], text)
+		}
+	}
+	var wins int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM review_wins`).Scan(&wins); err != nil || wins != 0 {
+		t.Fatalf("wins left behind: %d, %v", wins, err)
+	}
+	// A win restored from an older backup after the merge folds in at once.
+	if _, err := db.Exec(`INSERT INTO review_wins(local_date,text,updated_at) VALUES ('2026-09-17','Called Mum.','w')`); err != nil {
+		t.Fatal(err)
+	}
+	var restored string
+	if err := db.QueryRow(`SELECT text FROM review_reflections WHERE local_date='2026-09-17'`).Scan(&restored); err != nil || restored != "Called Mum.\n\nShipped it." {
+		t.Fatalf("restored win = %q, %v", restored, err)
+	}
+}
+
+func TestCloseDayRecordsClosureWithOptionalReflection(t *testing.T) {
+	db := openPlannerDB(t)
+	service := NewService(db, schedule.NewFake(time.Date(2026, 9, 19, 21, 0, 0, 0, time.UTC)))
+	summary, reflection, err := service.CloseDay(context.Background(), "2026-09-19", "  Good focus morning. ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.ClosedAt == "" || summary.DayState != "today" || reflection.Text != "Good focus morning." {
+		t.Fatalf("closed day = %#v, reflection = %#v", summary, reflection)
+	}
+	summary, reflection, err = service.CloseDay(context.Background(), "2026-09-18", "")
+	if err != nil || summary.ClosedAt == "" || summary.DayState != "past" || reflection.Text != "" {
+		t.Fatalf("closing without a line: %#v, %#v, %v", summary, reflection, err)
+	}
+	if _, _, err := service.CloseDay(context.Background(), "2026-09-18", strings.Repeat("x", maxReflectionRunes+1)); err == nil {
+		t.Fatal("expected an over-long reflection to be rejected")
+	}
+}
+
+func TestCalibrationComparesPlannedBlocksWithLinkedActualsAndNeverWrites(t *testing.T) {
+	db := openPlannerDB(t)
+	for _, statement := range []string{
+		`INSERT INTO work_items(id,title,kind,status,created_at,updated_at) VALUES ('w1','Draft','deep','open','x','x')`,
+		`INSERT INTO calendar_allocations(id,work_item_id,local_date,duration_minutes,state) VALUES ('allocation-1','w1','2026-09-18',60,'accepted'),('allocation-2','','2026-09-19',60,'accepted'),('allocation-3','','2026-06-01',60,'accepted')`,
+		// allocation-1: two actuals totalling 60 of 60 planned; allocation-2: 90 of 60; allocation-3: outside 30 days.
+		`INSERT INTO manual_actuals(id,title,certainty,created_at,reported_minutes,allocation_id,local_date) VALUES
+		  ('a','Actual','user_reported_approximate',1,30,'allocation-1','2026-09-18'),('b','Actual','user_reported_approximate',1,30,'allocation-1','2026-09-20'),
+		  ('c','Actual','user_reported_approximate',1,90,'allocation-2','2026-09-19'),('d','Actual','user_reported_approximate',1,30,'allocation-3','2026-06-01')`,
+	} {
+		if _, err := db.Exec(statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	service := NewService(db, schedule.NewFake(time.Date(2026, 9, 21, 12, 0, 0, 0, time.UTC)))
+	before := tableFingerprint(t, db)
+	got, err := service.Calibration(context.Background(), "last_30d")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.SampleSize != 2 || got.AvgErrorPercent != 25 || got.OverRatio != .5 || got.UnderRatio != 0 {
 		t.Fatalf("unexpected calibration: %#v", got)
 	}
-	wantTrend := []float64{50, 0}
-	if len(got.AccuracyTrend) != len(wantTrend) {
-		t.Fatalf("unexpected per-allocation trend values: %#v", got.AccuracyTrend)
+	if want := []float64{50, 0}; !slices.Equal(got.AccuracyTrend, want) {
+		t.Fatalf("trend = %v, want %v (ordered by last worked day)", got.AccuracyTrend, want)
 	}
-	for i := range wantTrend {
-		if got.AccuracyTrend[i] != wantTrend[i] {
-			t.Fatalf("trend is not chronological: got %v, want %v", got.AccuracyTrend, wantTrend)
+	if got.ByCategory["deep"] != 0 || got.ByCategory["other"] != 50 {
+		t.Fatalf("by kind = %v", got.ByCategory)
+	}
+	all, err := service.Calibration(context.Background(), "")
+	if err != nil || all.SampleSize != 3 || all.Period != "all_time" {
+		t.Fatalf("all time = %#v, %v", all, err)
+	}
+	if after := tableFingerprint(t, db); after != before {
+		t.Fatalf("calibration reads changed %d rows", after-before)
+	}
+	if _, err := service.Calibration(context.Background(), "last_week"); err == nil {
+		t.Fatal("expected an unknown period to be rejected")
+	}
+}
+
+func TestDailySplitsFocusFromLoggedTimeAndCountsOverPlan(t *testing.T) {
+	db := openPlannerDB(t)
+	for _, statement := range []string{
+		`INSERT INTO focus_sessions(id,mode,state,active_seconds,started_at) VALUES ('s','open','ended',3000,1789808400)`,
+		`INSERT INTO manual_actuals(id,title,certainty,created_at,reported_minutes,local_date) VALUES ('m','Actual','user_reported_approximate',1,20,'2026-09-19')`,
+		`INSERT INTO calendar_allocations(id,local_date,duration_minutes,state) VALUES ('c','2026-09-19',60,'accepted')`,
+	} {
+		if _, err := db.Exec(statement); err != nil {
+			t.Fatal(err)
 		}
 	}
-	var storedAvg, storedOver, storedUnder float64
-	var storedCategory, storedTrend string
-	var storedUpdatedAt string
-	var storedSamples int64
-	if err := db.QueryRow(`SELECT avg_error_percent, over_ratio, under_ratio, by_category_json, accuracy_trend_json, sample_size, updated_at FROM estimation_bias WHERE period='all_time'`).Scan(&storedAvg, &storedOver, &storedUnder, &storedCategory, &storedTrend, &storedSamples, &storedUpdatedAt); err != nil {
+	got, err := NewService(db, schedule.NewFake(time.Date(2026, 9, 20, 9, 0, 0, 0, time.UTC))).Daily(context.Background(), "2026-09-19")
+	if err != nil {
 		t.Fatal(err)
 	}
-	var decodedTrend []float64
-	if err := json.Unmarshal([]byte(storedTrend), &decodedTrend); err != nil {
-		t.Fatalf("decode persisted trend: %v", err)
-	}
-	if storedAvg != got.AvgErrorPercent || storedOver != got.OverRatio || storedUnder != got.UnderRatio || storedCategory != `{}` || len(got.ByCategory) != 0 || storedSamples != got.SampleSize || storedUpdatedAt != got.UpdatedAt || len(decodedTrend) != len(wantTrend) {
-		t.Fatalf("persisted calibration does not match response: avg=%v over=%v under=%v category=%s trend=%v samples=%v updated=%s response=%#v", storedAvg, storedOver, storedUnder, storedCategory, decodedTrend, storedSamples, storedUpdatedAt, got)
-	}
-	for i := range wantTrend {
-		if decodedTrend[i] != wantTrend[i] {
-			t.Fatalf("persisted trend is not chronological: got %v, want %v", decodedTrend, wantTrend)
-		}
+	if got.FocusMinutes != 50 || got.LoggedMinutes != 20 || got.RecordedActiveMinutes != 70 || got.OverPlanMinutes != 10 || got.DayState != "past" || got.ClosedAt != "" {
+		t.Fatalf("unexpected day: %#v", got)
 	}
 }
 

@@ -26,6 +26,7 @@ import {
 } from "../api/surfaces";
 import { HostChecks, HostStatus } from "./HostChecks";
 import { DeviceStatus } from "./status/DeviceStatus";
+import { WirelessPairing } from "./status/WirelessPairing";
 import { situationFromReport } from "./status/situation";
 import { PairTV } from "./PairTV";
 import { browserUnavailable, connectionName, discoveryTarget, displayLabel } from "./identity";
@@ -38,17 +39,96 @@ import { strings } from "../consts/strings";
 import { selectors } from "../consts/selectors";
 import { useOperatorScope } from "../app/operator";
 
-const choices = ["browser", "chrome", "desktop", "android", "ios", "tv", "emulator"] as const;
-export type ConnectionKind = (typeof choices)[number];
-type Step = ConnectionKind | "choose" | "local";
+const choices = ["browser", "desktop", "android", "ios", "tv", "emulator"] as const;
+export type ConnectionKind = (typeof choices)[number] | "chrome";
+type Step = ConnectionKind | "browser-managed" | "browser-cloud" | "choose" | "local";
 
 type Open = (id: string) => void;
 
-function BrowserSetup({ open, initialProvider }: { open: Open; initialProvider: BrowserProvider }) {
-  return <NewBrowser open={open} initialProvider={initialProvider} />;
+function BrowserChooser({
+  onChrome,
+  onManaged,
+  onCloud,
+}: {
+  onChrome: () => void;
+  onManaged: () => void;
+  onCloud: () => void;
+}) {
+  const { t } = useTranslation();
+  const { data } = useSurfaces();
+  const cloud = !!hostedLimit(data);
+  return (
+    <div className="stack browser-chooser">
+      <ConnectionArt kind="browser" />
+      <div className="browser-chooser-copy">
+        <strong>{t(strings.connect.browserChooseTitle)}</strong>
+        <p>{t(strings.connect.browserChooseLead)}</p>
+      </div>
+      <div className="connect-grid browser-options">
+        <button
+          type="button"
+          className="choice"
+          aria-label={t(strings.connect.chrome)}
+          onClick={onChrome}
+        >
+          <ConnectionArt kind="chrome" compact />
+          <span>
+            <strong>{t(strings.connect.chrome)}</strong>
+            <small>{t(strings.connect.chromeHint)}</small>
+          </span>
+        </button>
+        <button
+          type="button"
+          className="choice"
+          aria-label={t(strings.connect.virtual)}
+          onClick={onManaged}
+        >
+          <ConnectionArt kind="browser" compact />
+          <span>
+            <strong>{t(strings.connect.virtual)}</strong>
+            <small>{t(strings.connect.browserHint)}</small>
+          </span>
+        </button>
+        {cloud && (
+          <button
+            type="button"
+            className="choice"
+            aria-label={t(strings.connect.cloud)}
+            onClick={onCloud}
+          >
+            <ConnectionArt kind="browser" compact />
+            <span>
+              <strong>{t(strings.connect.cloud)}</strong>
+              <small>{t(strings.connect.cloudHint)}</small>
+            </span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
 }
 
-function NewBrowser({ open, initialProvider }: { open: Open; initialProvider: BrowserProvider }) {
+function BrowserSetup({
+  open,
+  initialProvider,
+  fixedProvider = false,
+}: {
+  open: Open;
+  initialProvider: BrowserProvider;
+  fixedProvider?: boolean;
+}) {
+  return <NewBrowser open={open} initialProvider={initialProvider} fixedProvider={fixedProvider} />;
+}
+
+function NewBrowser({
+  open,
+  initialProvider,
+  fixedProvider,
+}: {
+  open: Open;
+  initialProvider: BrowserProvider;
+  fixedProvider: boolean;
+}) {
   const { t } = useTranslation();
   const { data, refetch } = useSurfaces();
   const query = useQueryClient();
@@ -100,8 +180,8 @@ function NewBrowser({ open, initialProvider }: { open: Open; initialProvider: Br
           create.mutate(undefined, { onSuccess: (surface) => open(surface.id) });
       }}
     >
-      <ConnectionArt kind="browser" />
-      {(available || cloud) && (
+      {!fixedProvider && <ConnectionArt kind="browser" />}
+      {!fixedProvider && (available || cloud) && (
         <label className="field">
           {t(strings.connect.provider)}
           <select
@@ -543,6 +623,7 @@ function DeviceSetup({
           subject={t(strings.connect.android)}
           defaultOpen
           onAction={() => probe.mutate()}
+          onPaired={() => probe.mutate()}
         />
       ) : (
         <button
@@ -553,6 +634,11 @@ function DeviceSetup({
         >
           {t(probe.isPending ? strings.common.loading : strings.connect.check)}
         </button>
+      )}
+      {/* Wireless debugging needs a one-time pairing regardless of which phone
+          already satisfies the host-scoped ladder, so the step is always here. */}
+      {choice === "android" && situation?.id !== "pair" && (
+        <WirelessPairing onPaired={() => probe.mutate()} />
       )}
       <Failure error={probe.error} />
       {probe.data?.devices.map((device) => (
@@ -580,7 +666,9 @@ export function Connect({
   chrome?: boolean;
 }) {
   const { t } = useTranslation();
-  const [choice, setChoice] = useState<Step>(chrome ? "chrome" : initial);
+  const [choice, setChoice] = useState<Step>(
+    chrome ? "chrome" : initial === "browser" && initialProvider === "browserbase" ? "browser-cloud" : initial,
+  );
   const owner = useOperatorScope();
   const query = useQueryClient();
   const navigate = useNavigate();
@@ -588,11 +676,26 @@ export function Connect({
     void query.invalidateQueries({ queryKey: surfacesKey });
     navigate(detailPath(id));
   };
+  const browserBack = choice === "chrome" || choice === "browser-managed" || choice === "browser-cloud";
+  const title =
+    choice === "local"
+      ? strings.computers.here
+      : choice === "browser-managed"
+        ? strings.connect.virtual
+        : choice === "browser-cloud"
+          ? strings.connect.cloud
+          : strings.connect[choice];
   return (
     <Sheet
-      title={t(choice === "local" ? strings.computers.here : strings.connect[choice])}
+      title={t(title)}
       close={close}
-      back={choice === "choose" ? undefined : () => setChoice(choice === "local" ? "desktop" : "choose")}
+      back={
+        choice === "choose"
+          ? undefined
+          : browserBack
+            ? () => setChoice("browser")
+            : () => setChoice(choice === "local" ? "desktop" : "choose")
+      }
     >
       {choice === "choose" ? (
         <div className="stack">
@@ -624,7 +727,15 @@ export function Connect({
           <CapacityOffers close={close} />
         </div>
       ) : choice === "browser" ? (
-        <BrowserSetup open={open} initialProvider={initialProvider} />
+        <BrowserChooser
+          onChrome={() => setChoice("chrome")}
+          onManaged={() => setChoice("browser-managed")}
+          onCloud={() => setChoice("browser-cloud")}
+        />
+      ) : choice === "browser-managed" ? (
+        <BrowserSetup open={open} initialProvider={initialProvider} fixedProvider />
+      ) : choice === "browser-cloud" ? (
+        <BrowserSetup open={open} initialProvider="browserbase" fixedProvider />
       ) : choice === "chrome" ? (
         <ChromeSetup open={open} />
       ) : choice === "emulator" ? (

@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/vrooli/api-core/discovery"
 )
 
 // No agent-supplied host, session, owner, URL or pairing code. Only AM can
@@ -24,7 +26,11 @@ func (r *webConsoleBrowserPaneReceiptResolver) chromeRun(ctx context.Context, to
 	if err != nil {
 		return run, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+"/api/v1/browser/resolve-context?profile_mode=user_attached", nil)
+	origin, err := discovery.ParseHTTPOrigin(base)
+	if err != nil {
+		return run, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(origin.String(), "/")+"/api/v1/browser/resolve-context?profile_mode=user_attached", nil)
 	if err != nil {
 		return run, err
 	}
@@ -53,8 +59,29 @@ func (r *webConsoleBrowserPaneReceiptResolver) chromeSessions(ctx context.Contex
 	return list.Sessions, chromeDigest(owner), nil
 }
 
+type chromePairGrant struct {
+	panePairResponse
+	SessionID string `json:"session_id"`
+}
+
+func (r *webConsoleBrowserPaneReceiptResolver) chromePair(ctx context.Context, run chromeRun, subject, owner string) (chromePairGrant, error) {
+	resp, _, bound, err := r.requestBoundPane(ctx, run.Session, "/api/v1/browser/pane/pair", subject, run.ID)
+	if err != nil {
+		return chromePairGrant{}, err
+	}
+	defer resp.Body.Close()
+	var grant chromePairGrant
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 4097))
+	if resp.StatusCode != 200 || chromeDigest(bound) != owner || err != nil || len(data) > 4096 || json.Unmarshal(data, &grant) != nil || !validBrowserSessionSelector(grant.SessionID) || grant.PairingCode == "" || grant.BridgeOrigin == "" || !grant.ExpiresAt.After(time.Now()) {
+		return chromePairGrant{}, errors.New("Chrome pairing unavailable")
+	}
+	// Only Web Console can issue a route back to this local Chrome instance.
+	grant.Return = nil
+	return grant, nil
+}
+
 // A dedicated tab must appear in both inventories. The extension confirms
-// provenance and BAS confirms the live run and its current control grant.
+// provenance and Device Control confirms the live run and its current control grant.
 func (h *chromeHosts) chromeTarget(ctx context.Context, owner string, sessions []paneSessionInternal) (id, session, problem string) {
 	rows, err := h.db.QueryContext(ctx, "SELECT id FROM chrome_hosts WHERE owner_key=?", owner)
 	if err != nil {
@@ -114,9 +141,6 @@ func (h *chromeHosts) agent(resolver *webConsoleBrowserPaneReceiptResolver) http
 	return func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		fail := func(status int, code string) { writeNoStoreJSON(w, status, map[string]string{"error": code}) }
-		success := func(id string, reused bool) {
-			writeNoStoreJSON(w, 200, map[string]any{"mode": "user_attached", "session_id": id, "reused": reused})
-		}
 		token := req.Header.Get("X-Agent-Identity-Token")
 		if resolver == nil || token == "" || len(req.Header.Values("X-Agent-Identity-Token")) != 1 || req.Header.Get("Origin") != "" || req.Header.Get("Cookie") != "" || req.Header.Get("Authorization") != "" {
 			fail(403, "chrome_identity_required")
@@ -146,7 +170,59 @@ func (h *chromeHosts) agent(resolver *webConsoleBrowserPaneReceiptResolver) http
 			fail(403, "chrome_identity_required")
 			return
 		}
+		h.confirmTab(run, owner, sessions)
+		success := func(id string, reused bool) {
+			h.mu.Lock()
+			request, ok := h.access[run.Session]
+			clear := ok && request.run == run.ID && request.owner == owner
+			if clear {
+				delete(h.access, run.Session)
+			}
+			h.mu.Unlock()
+			if clear {
+				h.accessChanged(run.Session)
+			}
+			writeNoStoreJSON(w, 200, map[string]any{"mode": "user_attached", "session_id": id, "reused": reused})
+		}
+		// Recheck the current owner on every retry. The initial approval
+		// prompt disappears after delivery, but the same signed run still owns
+		// its exact shared tab until Device Control expires or revokes it.
+		for _, session := range sessions {
+			if session.Controller {
+				fail(http.StatusConflict, "chrome_busy")
+				return
+			}
+		}
+		if tab, waiting := h.approvedTab(run, owner, sessions); tab != "" {
+			success(tab, true)
+			return
+		} else if waiting {
+			writeNoStoreJSON(w, 409, map[string]any{"error": "chrome_opt_in_required", "approval_pending": true})
+			return
+		}
+		if len(sessions) == 1 && sessions[0].UserSelected && sessions[0].Mode == "user_attached" &&
+			sessions[0].CanControl && validBrowserSessionSelector(sessions[0].SessionID) {
+			success(sessions[0].SessionID, true)
+			return
+		}
+		h.mu.Lock()
+		reminder := h.returns[run.Session]
+		h.mu.Unlock()
+		selected := reminder.owner == owner && reminder.run == run.ID && reminder.until.After(time.Now())
+		if selected && (reminder.available || reminder.pairingUntil.After(time.Now())) {
+			writeNoStoreJSON(w, 409, map[string]any{"error": "chrome_opt_in_required", "approval_pending": true})
+			return
+		}
 		host, session, problem := h.chromeTarget(ctx, owner, sessions)
+		if selected && session == "" && host != "" && problem == "" {
+			// Chrome may have just disconnected and not yet announced the
+			// dormant locator. A retry cannot replace it with a new tab.
+			problem = "chrome_opt_in_required"
+		}
+		if problem == "chrome_offline" || problem == "chrome_opt_in_required" {
+			writeNoStoreJSON(w, 409, map[string]any{"error": problem, "approval_pending": h.requestAccess(run, owner)})
+			return
+		}
 		if problem != "" {
 			fail(409, problem)
 			return
@@ -156,17 +232,8 @@ func (h *chromeHosts) agent(resolver *webConsoleBrowserPaneReceiptResolver) http
 			return
 		}
 
-		resp, _, subject, err := resolver.requestBoundPane(ctx, run.Session, "/api/v1/browser/pane/pair", "", run.ID)
+		grant, err := resolver.chromePair(ctx, run, "", owner)
 		if err != nil {
-			fail(503, "chrome_unavailable")
-			return
-		}
-		defer resp.Body.Close()
-		var grant struct {
-			panePairResponse
-			SessionID string `json:"session_id"`
-		}
-		if resp.StatusCode != 200 || chromeDigest(subject) != owner || json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&grant) != nil || grant.SessionID == "" || grant.PairingCode == "" || grant.BridgeOrigin == "" || !grant.ExpiresAt.After(time.Now()) {
 			fail(503, "chrome_unavailable")
 			return
 		}
@@ -174,7 +241,7 @@ func (h *chromeHosts) agent(resolver *webConsoleBrowserPaneReceiptResolver) http
 		sent := false
 		if ch := h.agentListeners[host]; ch != nil && ctx.Err() == nil {
 			select {
-			case ch <- chromeRequest{grant.panePairResponse, run.Session, "agent-tab"}:
+			case ch <- chromeRequest{panePairResponse: grant.panePairResponse, RequestID: run.Session, Destination: "agent-tab"}:
 				sent = true
 			default:
 			}

@@ -13,35 +13,17 @@ import { DeviceSilhouette } from "../terminal/device/DeviceSilhouette";
 import FleetCard from "./FleetCard";
 import MachineSilhouette from "./MachineSilhouette";
 
-/**
- * A machine, as it appears on the shelf.
- *
- * What this card used to do was answer every question about a machine at once:
- * the reachability sentence twice, the full drift list one line at a time, one
- * full-width install button per missing capability, and then three equal-weight
- * actions. The card grew with how broken the machine was, and the third action
- * did not fit in 268px, so `Configure` was cut off before the shelf had
- * scrolled anywhere.
- *
- * It now answers two: can I use it, and does it need me. Everything else is one
- * tap away in the machine's own detail sheet, which is also where `Manage` and
- * `Configure` went — they were never two features, only two tabs.
- *
- * The action row is one primary whose verb follows reachability, one secondary
- * that opens the sheet, and an overflow. Nothing here is a pill: these controls
- * sit in a row inside a card whose corners are `--radius-control`, and a
- * stadium beside them reads as belonging to a different app.
- */
-
 export function MachineCard({
   machine,
   onOpen,
+  onDesktop,
   onStartSession,
   onOverflow,
 }: {
   machine: Machine;
   /** Opens the detail sheet, optionally on a named tab. */
   onOpen?: (machine: Machine, tab?: "overview" | "permissions" | "configuration" | "activity") => void;
+  onDesktop?: () => void;
   onStartSession?: (machine: Machine) => void;
   onOverflow?: (machine: Machine) => void;
 }) {
@@ -52,12 +34,17 @@ export function MachineCard({
   const title = isLocal ? t(strings.machines.thisComputer) : machine.target.label;
   const platform = [machine.target.os, machine.target.arch].filter(Boolean).join(" · ");
   const issues = machineIssues(machine);
+  const open = onDesktop ?? (onOpen ? () => { onOpen(machine); } : undefined);
 
   return (
     <div data-testid={`machines-row-${machineTestID(machine.target.id)}`} className="shrink-0">
       <FleetCard
         testId={`fleet-card-machine-${machine.target.id}`}
-        title={title}
+        title={open ? (
+          <button type="button" onClick={open} className="block w-full truncate text-start hover:underline focus-visible:underline">
+            {title}
+          </button>
+        ) : title}
         meta={[platform, reachabilityDetail(machine, translate)].filter(Boolean).join(" · ")}
         status={badge.label}
         statusTone={badge.tone as StatusTone}
@@ -95,7 +82,12 @@ export function MachineCard({
         }
         actions={
           <>
-            {machine.target.available && onStartSession ? (
+            {onDesktop ? (
+              <Button size="sm" className="flex-1" onClick={onDesktop}
+                data-testid={`machines-desktop-${machineTestID(machine.target.id)}`}>
+                Desktop
+              </Button>
+            ) : machine.target.available && onStartSession ? (
               <Button
                 size="sm"
                 className="flex-1"
@@ -104,7 +96,7 @@ export function MachineCard({
               >
                 {t(strings.fleet.startSession)}
               </Button>
-            ) : (
+            ) : !machine.target.available && onOpen ? (
               <Button
                 size="sm"
                 variant="secondary"
@@ -115,7 +107,7 @@ export function MachineCard({
               >
                 {t(strings.machines.reconnect)}
               </Button>
-            )}
+            ) : null}
             {onOpen && (
               <Button
                 size="sm"

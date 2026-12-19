@@ -19,7 +19,7 @@ func TestForgottenTimerRecoveryRetainsProvenanceAndEffectiveTotals(t *testing.T)
 	db, svc := openFocusFixture(t, path, clock)
 	ctx := t.Context()
 	_, err := db.Exec(`CREATE TABLE goals (status TEXT);
-		CREATE TABLE calendar_allocations(id TEXT,work_item_id TEXT,local_date TEXT,start_minutes INTEGER,duration_minutes INTEGER,state TEXT);`)
+		CREATE TABLE calendar_allocations(id TEXT,work_item_id TEXT,local_date TEXT,start_minutes INTEGER,duration_minutes INTEGER,state TEXT);` + review.Schema())
 	require.NoError(t, err)
 	session, err := svc.Start(ctx, focus.StartInput{Title: "Overnight", Mode: focus.ModeOpen, ReviewAfterSeconds: 7200})
 	require.NoError(t, err)

@@ -19,7 +19,7 @@ import (
 type GoogleCalendar struct {
 	ownerKey      string
 	clientID      string
-	calendarID    string
+	calendarIDs   []string
 	client        d.HTTPDoer
 	openAuthority func() (*credentialauthority.Authority, error)
 }
@@ -37,8 +37,8 @@ func LoadGoogleCalendar(getenv func(string) string) GoogleCalendar {
 	}
 	return GoogleCalendar{
 		ownerKey: ownerKey, clientID: clientID,
-		calendarID: strings.TrimSpace(getenv("PERSONAL_PLANNER_GOOGLE_CALENDAR_ID")),
-		client:     client, openAuthority: credentialauthority.Default,
+		calendarIDs: calendarIDList(getenv("PERSONAL_PLANNER_GOOGLE_CALENDAR_ID")),
+		client:      client, openAuthority: credentialauthority.Default,
 	}
 }
 
@@ -73,9 +73,9 @@ func (g GoogleCalendar) service(db *database.RoutedDB, clock schedule.Clock, ena
 		return d.NewService(repo)
 	}
 	return d.NewProviderService(repo, d.ProviderConfig{
-		CalendarID: g.calendarID,
-		Now:        clock.Now,
-		Enabled:    enabled,
+		CalendarIDs: g.calendarIDs,
+		Now:         clock.Now,
+		Enabled:     enabled,
 		Open: func(ctx context.Context) (d.CalendarProvider, error) {
 			authority, err := g.openAuthority()
 			if err != nil {
@@ -104,4 +104,16 @@ func (g GoogleCalendar) service(db *database.RoutedDB, clock schedule.Clock, ena
 		},
 		Location: timezone,
 	})
+}
+
+// calendarIDList reads the optional comma-separated calendar restriction.
+// Unset syncs every calendar the account shows in its own list.
+func calendarIDList(raw string) []string {
+	var ids []string
+	for _, id := range strings.Split(raw, ",") {
+		if id = strings.TrimSpace(id); id != "" {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }

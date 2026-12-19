@@ -1,9 +1,16 @@
 package sourceintake
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/schedule"
+
+	"personal-planner/internal/portfolioread"
 )
 
 // ContentDeskWorkIntent is the exact approved metadata projection. It has no
@@ -31,7 +38,7 @@ func MapContentDeskIntent(item ContentDeskWorkIntent, commandKey string, now tim
 	}
 	if item.Status == "withdrawn" || item.Tombstone {
 		return Delivery{CommandKey: commandKey, Intent: Intent{SchemaVersion: contractVersion, Removed: true,
-			Source: Reference{AppID: ContentDeskSource, ObjectType: "marketing.work-intent", ObjectID: item.ID,
+			Source: Reference{AppID: ContentDeskSource, ObjectType: ContentDeskObjectType, ObjectID: item.ID,
 				SourceRevision: item.SourceRevisionID, Sequence: item.Revision, SourceItemRevision: item.Revision}}}, nil
 	}
 	if item.Status != "open" {
@@ -58,15 +65,10 @@ func MapContentDeskIntent(item ContentDeskWorkIntent, commandKey string, now tim
 	}
 	observed := item.ObservedAt
 	validatedAt := item.ObservedAt.UTC()
-	title := map[string]string{
-		"prepare":        "Prepare Content Desk work",
-		"review":         "Review Content Desk work",
-		"approve":        "Approve Content Desk work",
-		"prepare-assets": "Prepare Content Desk assets",
-	}[item.SemanticType]
+	title := ContentDeskTitle(item.SemanticType)
 	intent := Intent{
 		SchemaVersion: contractVersion,
-		Source: Reference{AppID: ContentDeskSource, ObjectType: "marketing.work-intent", ObjectID: item.ID,
+		Source: Reference{AppID: ContentDeskSource, ObjectType: ContentDeskObjectType, ObjectID: item.ID,
 			SourceRevision: item.SourceRevisionID, Sequence: item.Revision, SourceItemRevision: item.Revision},
 		Title: title, Kind: "human_work", Attention: "exclusive",
 		Effort: &Effort{Basis: "source", Remaining: Remaining{}},
@@ -82,11 +84,97 @@ func MapContentDeskIntent(item ContentDeskWorkIntent, commandKey string, now tim
 	return delivery, nil
 }
 
+// ContentDeskObjectType is the object type of Content Desk work intents.
+const ContentDeskObjectType = "marketing.work-intent"
+
+// contentDeskTitles names each Content Desk work kind Planner can hold time for.
+var contentDeskTitles = map[string]string{
+	"prepare":        "Prepare Content Desk work",
+	"review":         "Review Content Desk work",
+	"approve":        "Approve Content Desk work",
+	"prepare-assets": "Prepare Content Desk assets",
+}
+
+// ContentDeskTitle is Planner's title for a Content Desk work kind, or "".
+func ContentDeskTitle(semanticType string) string { return contentDeskTitles[semanticType] }
+
 func validContentDeskSemanticType(value string) bool {
-	switch value {
-	case "prepare", "review", "approve", "prepare-assets":
-		return true
-	default:
-		return false
+	_, ok := contentDeskTitles[value]
+	return ok
+}
+
+// ContentDeskIntentFor is the intake shape of Content Desk owner work that
+// Portfolio publishes and Planner may take in.
+func ContentDeskIntentFor(work portfolioread.ContentDeskWork) ContentDeskWorkIntent {
+	return ContentDeskWorkIntent{
+		ID: work.SourceItemID, Revision: work.Revision, SourceRevisionID: work.SourceRevisionID, SemanticType: work.SemanticType,
+		Status: "open", WantedByDate: work.WantedByDate, TimeZone: work.TimeZone, ObservedAt: work.ObservedAt,
+		OwnerRoute: work.OwnerRoute, CompletionMeaning: work.CompletionMeaning,
 	}
+}
+
+// FollowContentDesk delivers what Portfolio's owner work says about Content
+// Desk work Planner already took in: newer revisions, so a booked request
+// that changed asks for review, and withdrawals (Content Desk's tombstone).
+// Work the owner has not taken in stays owner work until they decide.
+func (s *Store) FollowContentDesk(ctx context.Context, feed *portfolioread.ScheduleEnvelope) error {
+	work, withdrawn := portfolioread.ContentDeskOwnerWork(feed), portfolioread.ContentDeskWithdrawals(feed)
+	if len(work) == 0 && len(withdrawn) == 0 {
+		return nil
+	}
+	taken, err := s.List(ctx, ContentDeskSource)
+	if err != nil {
+		return err
+	}
+	current := map[string]Intent{}
+	for _, entry := range taken {
+		current[entry.Intent.Source.ObjectID] = entry.Intent
+	}
+	var updates []ContentDeskWorkIntent
+	for _, item := range work {
+		updates = append(updates, ContentDeskIntentFor(item))
+	}
+	for _, item := range withdrawn {
+		updates = append(updates, ContentDeskWorkIntent{ID: item.SourceItemID, Revision: item.Revision,
+			SourceRevisionID: item.SourceRevisionID, Status: "withdrawn", Tombstone: true})
+	}
+	var failures []error
+	for _, update := range updates {
+		intent, ok := current[update.ID]
+		if !ok || intent.Removed || update.Revision <= intent.Source.Sequence {
+			continue
+		}
+		key := fmt.Sprintf("portfolio-follow:%s:%d", hash([]byte(update.ID))[:32], update.Revision)
+		if _, err := s.DeliverContentDesk(ctx, update, key); err != nil {
+			failures = append(failures, fmt.Errorf("follow Content Desk work %s: %w", update.ID, err))
+		}
+	}
+	return errors.Join(failures...)
+}
+
+// FollowError is a Content Desk follow-up delivery that failed after the
+// schedule observation itself was saved; the next refresh retries it.
+type FollowError struct{ Err error }
+
+func (e FollowError) Error() string { return "follow Portfolio's Content Desk work: " + e.Err.Error() }
+func (e FollowError) Unwrap() error { return e.Err }
+
+// ObservePortfolioSchedule records one read of Portfolio's schedule (the
+// bytes, or readErr when the read failed) and follows the Content Desk work it
+// carries. The owner's refresh and the background reminder refresh both use
+// it, so changed bookings surface whichever one reads first. A FollowError
+// comes with the saved view.
+func ObservePortfolioSchedule(ctx context.Context, db database.SQLTxExecutor, clock schedule.Clock, raw []byte, readErr error) (portfolioread.ScheduleView, error) {
+	store := portfolioread.NewScheduleStore(db)
+	if readErr != nil {
+		return store.MarkUnavailable(ctx, clock.Now(), "Portfolio schedule could not be read")
+	}
+	view, err := store.Observe(ctx, raw, clock.Now())
+	if err != nil {
+		return view, err
+	}
+	if err := NewStore(db, clock).FollowContentDesk(ctx, view.Current); err != nil {
+		return view, FollowError{err}
+	}
+	return view, nil
 }

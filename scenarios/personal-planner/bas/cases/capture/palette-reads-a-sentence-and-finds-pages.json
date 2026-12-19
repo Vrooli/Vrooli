@@ -1,0 +1,446 @@
+{
+  "metadata": {
+    "name": "capture-palette-sentence-and-pages",
+    "description": "Given a private test workspace, when 'lunch with lia tue 1pm 1h' is typed into Capture, then Day, Time and Length chips and an 'Adds to' line appear and nothing is saved; typing 'calendar' offers Go to Calendar, which opens it, and Escape closes the palette.",
+    "requirement": "PLAN-P0-007",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "routed_isolation": "true",
+      "requires_confirmation": "true",
+      "safety": "fixture-only",
+      "surface": "capture"
+    },
+    "execution_mode": "mutating"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "navigate-01",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "personal-planner",
+          "scenario_path": "/",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open Today"
+        }
+      }
+    },
+    {
+      "id": "wait-02",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body[data-scene=\"today\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Today scene is active"
+        }
+      }
+    },
+    {
+      "id": "click-03",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "header.topbar button[aria-label=\"Capture\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Capture from the top bar"
+        }
+      }
+    },
+    {
+      "id": "wait-04",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "role=textbox[name=\"Capture or search\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "The capture field is ready"
+        }
+      }
+    },
+    {
+      "id": "assert-05",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".palette:has-text(\"Try\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The palette offers sentences to try"
+        },
+        "metadata": {
+          "label": "The palette offers sentences to try"
+        }
+      }
+    },
+    {
+      "id": "input-06",
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": {
+          "selector": "role=textbox[name=\"Capture or search\"]",
+          "value": "lunch with lia tue 1pm 1h",
+          "clear_first": true
+        },
+        "metadata": {
+          "label": "Type a sentence with a day, a time and a length"
+        }
+      }
+    },
+    {
+      "id": "assert-07",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".pchips >> role=button[name=\"Remove Day\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "A Day chip is read from 'tue'"
+        },
+        "metadata": {
+          "label": "A Day chip is read from 'tue'"
+        }
+      }
+    },
+    {
+      "id": "assert-08",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".pchips >> role=button[name=\"Remove Time\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "A Time chip is read from '1pm'"
+        },
+        "metadata": {
+          "label": "A Time chip is read from '1pm'"
+        }
+      }
+    },
+    {
+      "id": "assert-09",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".pchips >> role=button[name=\"Remove Length\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "A Length chip is read from '1h'"
+        },
+        "metadata": {
+          "label": "A Length chip is read from '1h'"
+        }
+      }
+    },
+    {
+      "id": "assert-10",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".pchips >> role=button[name=\"13:00\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The time reads as 13:00"
+        },
+        "metadata": {
+          "label": "The time reads as 13:00"
+        }
+      }
+    },
+    {
+      "id": "assert-11",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".pchips >> role=button[name=\"1 h\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The length reads as 1 h"
+        },
+        "metadata": {
+          "label": "The length reads as 1 h"
+        }
+      }
+    },
+    {
+      "id": "assert-12",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".palette:has-text(\"Adds to\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The palette says where it would add the task"
+        },
+        "metadata": {
+          "label": "The palette says where it would add the task"
+        }
+      }
+    },
+    {
+      "id": "key-13",
+      "action": {
+        "type": "ACTION_TYPE_KEYBOARD",
+        "keyboard": {
+          "key": "Escape",
+          "action": "KEY_ACTION_PRESS"
+        },
+        "metadata": {
+          "label": "Close Capture without saving"
+        }
+      }
+    },
+    {
+      "id": "assert-14",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".palette",
+          "mode": "ASSERTION_MODE_NOT_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "The palette closes"
+        },
+        "metadata": {
+          "label": "The palette closes"
+        }
+      }
+    },
+    {
+      "id": "click-15",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "header.topbar button[aria-label=\"Capture\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Capture again"
+        }
+      }
+    },
+    {
+      "id": "wait-16",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "role=textbox[name=\"Capture or search\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "The capture field is ready"
+        }
+      }
+    },
+    {
+      "id": "input-17",
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": {
+          "selector": "role=textbox[name=\"Capture or search\"]",
+          "value": "calendar",
+          "clear_first": true
+        },
+        "metadata": {
+          "label": "Type a page name"
+        }
+      }
+    },
+    {
+      "id": "assert-18",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".palette >> role=button[name=\"Go to Calendar\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Capture offers Go to Calendar"
+        },
+        "metadata": {
+          "label": "Capture offers Go to Calendar"
+        }
+      }
+    },
+    {
+      "id": "click-19",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": ".palette >> role=button[name=\"Go to Calendar\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Go to Calendar"
+        }
+      }
+    },
+    {
+      "id": "wait-20",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body[data-scene=\"cal\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Calendar opens"
+        }
+      }
+    },
+    {
+      "id": "assert-21",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".palette",
+          "mode": "ASSERTION_MODE_NOT_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "The palette closes after going to a page"
+        },
+        "metadata": {
+          "label": "The palette closes after going to a page"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-01",
+      "source": "navigate-01",
+      "target": "wait-02",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-02",
+      "source": "wait-02",
+      "target": "click-03",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-03",
+      "source": "click-03",
+      "target": "wait-04",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-04",
+      "source": "wait-04",
+      "target": "assert-05",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-05",
+      "source": "assert-05",
+      "target": "input-06",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-06",
+      "source": "input-06",
+      "target": "assert-07",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-07",
+      "source": "assert-07",
+      "target": "assert-08",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-08",
+      "source": "assert-08",
+      "target": "assert-09",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-09",
+      "source": "assert-09",
+      "target": "assert-10",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-10",
+      "source": "assert-10",
+      "target": "assert-11",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-11",
+      "source": "assert-11",
+      "target": "assert-12",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-12",
+      "source": "assert-12",
+      "target": "key-13",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-13",
+      "source": "key-13",
+      "target": "assert-14",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-14",
+      "source": "assert-14",
+      "target": "click-15",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-15",
+      "source": "click-15",
+      "target": "wait-16",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-16",
+      "source": "wait-16",
+      "target": "input-17",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-17",
+      "source": "input-17",
+      "target": "assert-18",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-18",
+      "source": "assert-18",
+      "target": "click-19",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-19",
+      "source": "click-19",
+      "target": "wait-20",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-20",
+      "source": "wait-20",
+      "target": "assert-21",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
+  ]
+}

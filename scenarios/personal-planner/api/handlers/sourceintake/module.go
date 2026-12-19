@@ -8,10 +8,12 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/endpoints"
 	"github.com/vrooli/api-core/schedule"
 
@@ -24,6 +26,9 @@ import (
 
 const Root = "/api/v1/source-intake"
 
+// maxActivityRange bounds one activity read to a month view with margins.
+const maxActivityRange = 62 * 24 * time.Hour
+
 var sourceDocument = &module.RESTException{
 	Reason: endpoints.RESTReasonThirdPartyShape,
 	Note:   "Versioned scheduling intents and explicit owner review for registered sources.",
@@ -34,43 +39,43 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "source_intake_list", Method: http.MethodGet, Path: Root + "/intents", Summary: "List private intents and reservations for the selected source", Category: "source-intake", RESTException: sourceDocument},
 	{ID: "source_intake_get", Method: http.MethodGet, Path: Root + "/intents/{id}", Summary: "Open a private source intent and its current reservation by identity", Category: "source-intake", RESTException: sourceDocument},
 	{ID: "source_intake_deliver", Method: http.MethodPost, Path: Root + "/intents", Summary: "Record an observed source intent or tombstone", Category: "source-intake", RESTException: sourceDocument},
-	{ID: "source_intake_content_desk", Method: http.MethodPost, Path: Root + "/content-desk", Summary: "Register approved Content Desk work metadata through shared source intake", Category: "source-intake", RESTException: sourceDocument},
 	{ID: "source_intake_preview", Method: http.MethodPost, Path: Root + "/intents/{id}/preview", Summary: "Preview a private review reservation against current availability", Category: "source-intake", RESTException: sourceDocument},
 	{ID: "source_intake_apply", Method: http.MethodPost, Path: Root + "/intents/{id}/apply", Summary: "Explicitly accept a previewed review reservation", Category: "source-intake", RESTException: sourceDocument},
 	{ID: "source_intake_release", Method: http.MethodPost, Path: Root + "/intents/{id}/release", Summary: "Release an accepted source reservation without completing source work", Category: "source-intake", RESTException: sourceDocument},
-	{ID: "source_intake_planner_estimate", Method: http.MethodPost, Path: Root + "/intents/{id}/planner-estimate", Summary: "Record a human-supplied Planner estimate separately from source effort", Category: "source-intake", RESTException: sourceDocument},
+	{ID: "source_intake_activity_list", Method: http.MethodGet, Path: Root + "/activity", Summary: "List machine activity (FYI, never counted) overlapping a time range", Category: "source-intake", RESTException: sourceDocument},
+	{ID: "source_intake_activity_get", Method: http.MethodGet, Path: Root + "/activity/{id}", Summary: "Open one machine activity job", Category: "source-intake", RESTException: sourceDocument},
+	{ID: "source_intake_activity_watch", Method: http.MethodPut, Path: Root + "/activity/{id}/watch", Summary: "Choose whether Planner tells you when a machine job ends", Category: "source-intake", RESTException: sourceDocument},
 }
 
 func Schema() string { return d.Schema() }
 
 func Module(db *database.RoutedDB, clock schedule.Clock) module.Module {
+	return newModule(db, clock, discovery.ResolveExternalURL)
+}
+
+// newModule takes the app resolver that turns owner routes into the absolute
+// addresses responses carry as openUrl.
+func newModule(db *database.RoutedDB, clock schedule.Clock, resolve d.URLResolver) module.Module {
 	s := d.NewStore(db, clock)
 	return module.Module{Name: "source-intake", Endpoints: Endpoints, Mount: func(r *mux.Router) {
 		r.HandleFunc(Root+"/capabilities", owner(func(w http.ResponseWriter, _ *http.Request, _ string) {
 			apihttp.WriteJSONResponse(w, http.StatusOK, d.Capabilities())
 		})).Methods(http.MethodGet)
 		r.HandleFunc(Root+"/intents", owner(func(w http.ResponseWriter, req *http.Request, _ string) {
-			result, err := s.List(req.Context(), req.URL.Query().Get("source"))
-			resultJSON(w, result, err)
+			source := req.URL.Query().Get("source")
+			result, err := s.List(req.Context(), source)
+			resultJSON(w, d.NewOwnerLinks(req.Context(), resolve).Entries(source, result), err)
 		})).Methods(http.MethodGet)
 		r.HandleFunc(Root+"/intents/{id}", owner(func(w http.ResponseWriter, req *http.Request, _ string) {
-			result, err := s.Get(req.Context(), req.URL.Query().Get("source"), mux.Vars(req)["id"])
+			source := req.URL.Query().Get("source")
+			result, err := s.Get(req.Context(), source, mux.Vars(req)["id"])
+			result.OpenURL = d.NewOwnerLinks(req.Context(), resolve).OpenURL(source, result.Intent.OwnerRoute)
 			resultJSON(w, result, err)
 		})).Methods(http.MethodGet)
 		r.HandleFunc(Root+"/intents", owner(func(w http.ResponseWriter, req *http.Request, _ string) {
 			var input d.Delivery
 			if decode(w, req, &input) {
 				result, err := s.Deliver(req.Context(), input)
-				resultJSON(w, result, err)
-			}
-		})).Methods(http.MethodPost)
-		r.HandleFunc(Root+"/content-desk", owner(func(w http.ResponseWriter, req *http.Request, _ string) {
-			var input struct {
-				IdempotencyKey string                  `json:"idempotencyKey"`
-				Intent         d.ContentDeskWorkIntent `json:"intent"`
-			}
-			if decode(w, req, &input) {
-				result, err := s.DeliverContentDesk(req.Context(), input.Intent, input.IdempotencyKey)
 				resultJSON(w, result, err)
 			}
 		})).Methods(http.MethodPost)
@@ -95,13 +100,29 @@ func Module(db *database.RoutedDB, clock schedule.Clock) module.Module {
 				resultJSON(w, result, err)
 			}
 		})).Methods(http.MethodPost)
-		r.HandleFunc(Root+"/intents/{id}/planner-estimate", owner(func(w http.ResponseWriter, req *http.Request, _ string) {
-			var input d.PlannerEstimate
+		r.HandleFunc(Root+"/activity", owner(func(w http.ResponseWriter, req *http.Request, _ string) {
+			from, fromErr := time.Parse(time.RFC3339, req.URL.Query().Get("from"))
+			to, toErr := time.Parse(time.RFC3339, req.URL.Query().Get("to"))
+			if fromErr != nil || toErr != nil || !to.After(from) || to.Sub(from) > maxActivityRange {
+				httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "choose an RFC 3339 from/to range of up to 62 days")
+				return
+			}
+			result, err := s.ListActivities(req.Context(), from, to)
+			resultJSON(w, d.NewOwnerLinks(req.Context(), resolve).Activities(result), err)
+		})).Methods(http.MethodGet)
+		r.HandleFunc(Root+"/activity/{id}", owner(func(w http.ResponseWriter, req *http.Request, _ string) {
+			result, err := s.GetActivity(req.Context(), mux.Vars(req)["id"])
+			result.OpenURL = d.NewOwnerLinks(req.Context(), resolve).OpenURL(result.Source, result.OwnerRoute)
+			resultJSON(w, result, err)
+		})).Methods(http.MethodGet)
+		r.HandleFunc(Root+"/activity/{id}/watch", owner(func(w http.ResponseWriter, req *http.Request, _ string) {
+			var input d.ActivityWatch
 			if decode(w, req, &input) {
-				result, err := s.SetPlannerEstimate(req.Context(), mux.Vars(req)["id"], input)
+				result, err := s.WatchActivity(req.Context(), mux.Vars(req)["id"], input)
+				result.OpenURL = d.NewOwnerLinks(req.Context(), resolve).OpenURL(result.Source, result.OwnerRoute)
 				resultJSON(w, result, err)
 			}
-		})).Methods(http.MethodPost)
+		})).Methods(http.MethodPut)
 	}}
 }
 

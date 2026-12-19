@@ -149,6 +149,41 @@ func (s *Store) SetAccepted(ctx context.Context, ref string, accepted bool) erro
 	return tx.Commit()
 }
 
+// RestoreAcceptance puts back an earlier local acceptance exactly: the
+// accepted Portfolio facts, or no acceptance when previous is nil. It backs
+// undo of an acceptance decision and never changes Portfolio data.
+func (s *Store) RestoreAcceptance(ctx context.Context, ref string, previous *Item) error {
+	if previous != nil && previous.Ref != ref {
+		return fmt.Errorf("accepted Portfolio item key does not match its ref")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if previous == nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM portfolio_read_acceptances WHERE ref=?`, ref); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE portfolio_read_items SET accepted=0 WHERE ref=?`, ref); err != nil {
+			return err
+		}
+		return tx.Commit()
+	}
+	raw, err := json.Marshal(previous)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO portfolio_read_acceptances(ref,accepted_item_json) VALUES(?,?)
+		ON CONFLICT(ref) DO UPDATE SET accepted_item_json=excluded.accepted_item_json`, ref, string(raw)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE portfolio_read_items SET accepted=1 WHERE ref=?`, ref); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 type queryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)

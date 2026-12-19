@@ -1,12 +1,13 @@
 import { fromJson, type JsonValue } from "@bufbuild/protobuf";
 import { DesktopReadinessSchema, DesktopSessionSchema } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
 import type { DesktopReadiness, DesktopSession } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
+import { authenticatedLocalFetch } from "../../api/client";
 import { APIError, requireSuccessfulResponse } from "../../lib/errors";
 
 // The plain Connect-JSON transport must serialize uint64 as decimal strings
 // and omit message-runtime metadata when a decoded session is echoed.
 export function desktopJSON(value: unknown): string {
-  return JSON.stringify(value, (key, item) => key === "$typeName" ? undefined : typeof item === "bigint" ? item.toString() : item);
+  return JSON.stringify(value, (key, item: unknown) => key === "$typeName" ? undefined : typeof item === "bigint" ? item.toString() : item);
 }
 
 export interface DesktopSessionTransport {
@@ -55,17 +56,31 @@ export interface BridgeInteractiveTransport {
   close(request: unknown): Promise<unknown>;
 }
 
+export async function cleanupDesktopOpenFailure(
+  bridge: Pick<BridgeInteractiveTransport, "close">,
+  transport: Pick<DesktopSessionTransport, "close">,
+  grant: Record<string, unknown> | undefined,
+  session: DesktopSession | undefined,
+): Promise<void> {
+  if (grant) {
+    try { await bridge.close({ grant, reason: "web_console_open_failed" }); } catch { /* cleanup is best effort */ }
+  }
+  if (session) {
+    try { await transport.close({ session: session.ref, reason: "web_console_open_failed" }); } catch { /* cleanup is best effort */ }
+  }
+}
+
 // Same-origin Connect-JSON adapter. The browser only talks to the control
 // plane; node URLs, credentials, SDP secrets, and clipboard contents are not
 // placed in durable client state or query strings.
 export function createDesktopSessionTransport(baseUrl = ""): DesktopSessionTransport {
   const call = async <T>(method: string, request: unknown, signal?: AbortSignal): Promise<T> => {
-    const response = await fetch(`${baseUrl}/vrooli.device_control.v1.desktop.DesktopSessionService/${method}`, {
+    const response = await authenticatedLocalFetch(`${baseUrl}/vrooli.device_control.v1.desktop.DesktopSessionService/${method}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      credentials: "same-origin",
       signal,
       body: desktopJSON(request),
+      keepalive: method === "CloseSession" || method === "CloseChannel",
     });
     try {
       await requireSuccessfulResponse(response, `Desktop ${method} failed`);
@@ -73,7 +88,9 @@ export function createDesktopSessionTransport(baseUrl = ""): DesktopSessionTrans
       if (!(error instanceof APIError)) throw error;
       if (method === "GetReadiness" && error.status === 503) {
         throw new APIError(error.status, {
-          error: "Web Console could not reach this machine’s desktop service through Bridge.",
+          error: baseUrl
+            ? "Web Console could not reach this machine’s desktop service through Bridge."
+            : "Web Console could not reach Device Control on this machine.",
           code: error.code, category: error.category,
           recovery: error.recovery, retry: error.retry, details: error.details,
         }, error.requestId);
@@ -84,6 +101,8 @@ export function createDesktopSessionTransport(baseUrl = ""): DesktopSessionTrans
           throw new DesktopCloseError(desktopErrorCode, error);
         }
       }
+      if (error.status === 403 && leaseBoundMethods.has(method) && (error.details.connect_code || error.code) === "permission_denied" &&
+          error.message === "desktop session is viewer-only") throw new DesktopLeaseRejectedError("revoked");
       if (error.status === 400 && leaseBoundMethods.has(method) && (error.details.connect_code || error.code) === "failed_precondition") {
         if (error.message === "desktop session is revoked") throw new DesktopLeaseRejectedError("revoked");
         if (error.message === "desktop lease epoch is stale") throw new DesktopLeaseRejectedError("stale");
@@ -106,7 +125,7 @@ export function createDesktopSessionTransport(baseUrl = ""): DesktopSessionTrans
     takeControl: (request) => session("TakeControl", request),
     releaseControl: (request) => session("ReleaseControl", request),
     setPreviewPrivacy: async (request) => {
-      const receipt = await call<{ paused?: unknown }>("SetPreviewPrivacy", request);
+      const receipt = await call<{ paused?: unknown } | null>("SetPreviewPrivacy", request);
       if (typeof receipt?.paused !== "boolean" || receipt.paused !== request.paused) {
         throw new Error("Device Control did not confirm the requested preview state.");
       }
@@ -122,7 +141,7 @@ export function createDesktopSessionTransport(baseUrl = ""): DesktopSessionTrans
       for (const delay of closeAttemptDelays) {
         if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
         try {
-          const receipt = await call<{ closed?: boolean }>("CloseSession", request);
+          const receipt = await call<{ closed?: boolean } | null>("CloseSession", request);
           if (receipt?.closed !== true) throw new Error("Device Control did not confirm desktop session closure.");
           return { closed: true };
         } catch (error) {
@@ -134,7 +153,8 @@ export function createDesktopSessionTransport(baseUrl = ""): DesktopSessionTrans
           lastPendingError = error.apiError;
         }
       }
-      const error = lastPendingError!;
+      if (!lastPendingError) throw new Error("Device Control did not confirm desktop session closure.");
+      const error = lastPendingError;
       throw new APIError(error.status, {
         error: "Device Control is still releasing desktop input. Try closing the session again.",
         code: "desktop_cleanup_pending",
@@ -149,11 +169,11 @@ export function createDesktopSessionTransport(baseUrl = ""): DesktopSessionTrans
 
 export function createBridgeInteractiveTransport(baseUrl = ""): BridgeInteractiveTransport {
   const call = async <T>(method: string, request: unknown): Promise<T> => {
-    const response = await fetch(`${baseUrl}/vrooli.vrooli_bridge.v1.interactive.InteractiveDesktopService/${method}`, {
+    const response = await authenticatedLocalFetch(`${baseUrl}/vrooli.vrooli_bridge.v1.interactive.InteractiveDesktopService/${method}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      credentials: "same-origin",
       body: desktopJSON(request),
+      keepalive: method === "CloseSession" || method === "CloseChannel",
     });
     return (await requireSuccessfulResponse(response, `Desktop channel ${method} failed`)).json() as Promise<T>;
   };
@@ -201,6 +221,7 @@ export function createDesktopPeer(onStream: (stream: MediaStream) => void, onIce
   const connection = new RTCPeerConnection(iceServers.length > 0 ? { iceServers } : undefined);
   let dataChannel: RTCDataChannel | undefined;
   let negotiationChannel: RTCDataChannel | undefined;
+  let closed = false;
   connection.ontrack = (event) => {
     const [stream] = event.streams;
     if (stream) onStream(stream);
@@ -212,21 +233,31 @@ export function createDesktopPeer(onStream: (stream: MediaStream) => void, onIce
     negotiationChannel?.close();
     negotiationChannel = undefined;
     event.channel.binaryType = "arraybuffer";
+    // The companion closes SCTP on a lost login or revoked display. ICE
+    // can keep reporting "connected" for seconds with a frozen video track.
+    event.channel.onclose = () => {
+      if (dataChannel === event.channel) onState?.("disconnected");
+    };
     event.channel.onmessage = (message) => {
       if (typeof message.data === "string") onData?.(message.data);
       else if (message.data instanceof ArrayBuffer) onData?.(new TextDecoder().decode(message.data));
     };
   };
-    connection.onicecandidate = (event) => {
-      if (event.candidate) onIce?.(event.candidate);
-    };
   return {
     connection,
     async connect(signal) {
-      const previousIceHandler = connection.onicecandidate;
+      // Bridge can deliver a small ICE request before the offer that owns
+      // it. The answer confirms the companion has the remote description.
+      const pending: RTCIceCandidateInit[] = [];
+      let answered = false;
       connection.onicecandidate = (event) => {
-        previousIceHandler?.call(connection, event);
-        if (event.candidate) void signal.sendIce(event.candidate.toJSON());
+        if (!event.candidate || closed) return;
+        onIce?.(event.candidate);
+        const candidate = event.candidate.toJSON();
+        if (!answered) pending.push(candidate);
+        else void signal.sendIce(candidate).catch(() => {
+          if (!closed && connection.connectionState !== "connected") onState?.("failed");
+        });
       };
       // The offer needs an application media section for the companion's input channel.
       negotiationChannel = connection.createDataChannel("desktop-negotiation");
@@ -234,22 +265,30 @@ export function createDesktopPeer(onStream: (stream: MediaStream) => void, onIce
       await connection.setLocalDescription(offer);
       const answer = await signal.sendOffer(offer);
       await connection.setRemoteDescription(answer);
+      answered = true;
+      if (!closed) await Promise.all(pending.splice(0).map((candidate) => signal.sendIce(candidate)));
     },
     async sendData(payload) {
       const deadline = Date.now() + 2000;
       while (!dataChannel || dataChannel.readyState !== "open") {
-        if (Date.now() >= deadline || dataChannel?.readyState === "closed") return false;
+        if (closed || Date.now() >= deadline || dataChannel?.readyState === "closed") return false;
         await new Promise((resolve) => setTimeout(resolve, 25));
       }
       dataChannel.send(payload);
       return true;
     },
     close() {
+      if (closed) return;
+      closed = true;
       connection.ontrack = null;
       connection.onicecandidate = null;
       connection.onconnectionstatechange = null;
       connection.ondatachannel = null;
-      dataChannel = undefined;
+      if (dataChannel) {
+        dataChannel.onclose = null;
+        dataChannel.onmessage = null;
+        dataChannel = undefined;
+      }
       negotiationChannel = undefined;
       connection.close();
     },

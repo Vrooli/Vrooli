@@ -8,6 +8,9 @@ import { listFleet, type Fleet } from "../../api/machines";
 import { ManagedBrowserWorkspace } from "./ManagedBrowserWorkspace";
 
 vi.mock("../../lib/auth", () => ({ getAccessToken: vi.fn().mockResolvedValue(null) }));
+vi.mock("@vrooli/surface-presentation", () => ({
+  createPresentation: () => ({ follow() {}, clear() {}, destroy() {} }),
+}));
 vi.mock("../../api/machines", async (load) => ({
   ...await load<typeof import("../../api/machines")>(),
   listFleet: vi.fn(),
@@ -79,7 +82,7 @@ it("accepts a website during startup and opens it once the default target is con
   }
 });
 
-it("opens a website from the blank BAS start page using a confirmed browser lease", async () => {
+it("opens a website from the blank Device Control start page using a confirmed browser lease", async () => {
   const blank = { ...defaultBrowser, is_default: true, availability: "ready", url: "about:blank" };
   const claimed = { ...blank, driver: "human", control_id: "browser-owner", lease_id: "browser-lease",
     lease_expires_at: new Date(Date.now() + 60_000).toISOString() };
@@ -103,7 +106,7 @@ it("opens a website from the blank BAS start page using a confirmed browser leas
   try {
     render(<ManagedBrowserWorkspace onClose={() => undefined} />);
     expect(await screen.findByRole("heading", { name: strings.workspaceBrowserNavigation.openTitle })).toBeVisible();
-    expect(screen.getByRole("heading", { name: strings.workspaceBrowserNavigation.openTitle }).parentElement).toHaveTextContent("Browser Automation Studio · Default profile");
+    expect(screen.getByRole("heading", { name: strings.workspaceBrowserNavigation.openTitle }).parentElement).toHaveTextContent("Device Control · Default profile");
     expect(screen.queryByRole("img", { name: "Live browser frame" })).not.toBeInTheDocument();
     const address = screen.getByRole("textbox", { name: strings.workspaceBrowserNavigation.url });
     fireEvent.change(address, { target: { value: "javascript:alert(1)" } });
@@ -123,6 +126,33 @@ it("opens a website from the blank BAS start page using a confirmed browser leas
   } finally {
     canvas.mockRestore();
   }
+});
+
+it("opens one fresh isolated browser without changing the saved default or claiming a target", async () => {
+  const preference = "web-console.browser-workspace.browser-source";
+  localStorage.setItem(preference, "profile:existing");
+  const writes: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, options: RequestInit) => {
+    if (url.endsWith("/client-failures")) return new Response(null, { status: 204 });
+    if (options.method === "POST") {
+      writes.push(url);
+      expect(url).toMatch(/\/browser\/targets$/);
+      expect(options.body).toBe(JSON.stringify({ name: "Browser" }));
+      expect(new Headers(options.headers).get("Idempotency-Key")).toBeTruthy();
+      return Response.json({ ...secondBrowser, name: "Isolated browser", availability: "ready", url: "about:blank" });
+    }
+    if (url.endsWith("/history")) return Response.json({ checkpoints: [] });
+    if (url.endsWith("/frame")) return new Response(null, { status: 503 });
+    return Response.json({ targets: [] });
+  }));
+  render(<ManagedBrowserWorkspace startInPicker onClose={vi.fn()} />);
+  const fresh = await screen.findByRole("button", { name: strings.workspaceTargetPicker.freshBrowser });
+  await waitFor(() => { expect(fresh).toBeEnabled(); });
+  expect(writes).toHaveLength(0);
+  fireEvent.click(fresh);
+  await screen.findByRole("button", { name: "Isolated browser" });
+  expect(writes).toHaveLength(1);
+  expect(localStorage.getItem(preference)).toBe("profile:existing");
 });
 
 it("creates a distinct browser from a saved workspace profile and shows its origin", async () => {
@@ -147,7 +177,7 @@ it("creates a distinct browser from a saved workspace profile and shows its orig
   const profiles = await screen.findByRole("region", { name: strings.workspaceTargetPicker.title.browserProfiles });
   fireEvent.click(await within(profiles).findByRole("button", { name: profile.name }));
   await screen.findByRole("button", { name: "Profile copy" });
-  expect(screen.getByRole("heading", { name: strings.workspaceBrowserNavigation.openTitle }).parentElement).toHaveTextContent("Browser Automation Studio · From QA browser");
+  expect(screen.getByRole("heading", { name: strings.workspaceBrowserNavigation.openTitle }).parentElement).toHaveTextContent("Device Control · From QA browser");
   expect(localStorage.getItem("web-console.browser-workspace.browser-source")).toBe("profile:" + profile.id);
 });
 
@@ -541,14 +571,21 @@ it("retries a failed association lookup without opening a target until the servi
   expect(await screen.findByRole("button", { name: strings.workspaceTargetHeader.browser + " · COND" })).toBeEnabled();
 });
 
-it.each(["google-cloud", "new-tab"])("keeps the Chrome picker open for %s with a running managed browser", async destination => {
+it.each(["google-cloud", "new-tab", "install"])("keeps the Chrome picker open for %s with a running managed browser", async destination => {
   vi.stubGlobal("location", new URL("http://localhost/?chromeStart=" + destination));
   vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/browser/pane/sessions")
     ? Response.json({ sessions: [{ pane_handle: "a".repeat(48), mode: "managed" }] })
     : Response.json({ targets: [] })));
   render(<ManagedBrowserWorkspace onClose={vi.fn()} conversation={{ id: "wc-session" }} />);
-  expect(await screen.findByRole("button", { name: strings.workspaceTargetHeader.agentBrowser })).toBeVisible();
-  expect(screen.getByText(destination === "google-cloud" ? "chromeConnection.connectGoogle" : "chromeConnection.connect")).toBeVisible();
+  if (destination === "install") {
+    expect(await screen.findByRole("button", { name: strings.chromeConnection.download })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: strings.workspaceTargetPicker.action.backToTargets }));
+    expect(await screen.findByRole("button", { name: strings.workspaceTargetPicker.chrome })).toBeVisible();
+    expect(await screen.findByRole("button", { name: strings.workspaceTargetHeader.agentBrowser })).toBeVisible();
+  } else {
+    expect(await screen.findByText(destination === "google-cloud" ? "chromeConnection.connectGoogle" : "chromeConnection.startControlledTab")).toBeVisible();
+    expect(screen.getByRole("region", { name: strings.workspaceTargetPicker.chrome })).toBeVisible();
+  }
 });
 
 it("shows the service setup failure until conversation discovery recovers", async () => {
@@ -663,10 +700,11 @@ it("opens an owner-confirmed live run browser inside the same viewer and switche
     throw new Error(`Unexpected request ${url}`);
   }));
   const onClose = vi.fn();
-  render(<ManagedBrowserWorkspace onClose={onClose} conversation={{ id: "wc-session", name: "Current conversation" }}
+  render(<ManagedBrowserWorkspace preferAgentBrowser onClose={onClose} conversation={{ id: "wc-session", name: "Current conversation" }}
     canOpenSourceConversation={(id) => id === "another-session"} />);
   const workspace = screen.getByRole("region", { name: "Browser & devices" });
   expect(await within(workspace).findByLabelText("Live browser surface")).toBeInTheDocument();
+  expect(fetch).not.toHaveBeenCalledWith(expect.stringMatching(/(browser|device)\/targets$/), expect.anything());
   const options = within(workspace).getByRole("button", { name: strings.workspaceTargetHeader.options });
   fireEvent.click(options);
   expect(await screen.findByRole("menuitem", { name: strings.workspaceTargetCommand.attachedTo })).toBeVisible();
@@ -1113,7 +1151,10 @@ it("opens the selected emulator, uses the owner lease and remembers it across vi
   let state = emulator;
   const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
   vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 1080, height: 2400, close() {} })));
+  const openStudio = vi.fn();
+  vi.stubGlobal("open", openStudio);
   const calls = vi.fn(async (url: string, options: RequestInit) => {
+    if (url.endsWith("/external-url?scenario=device-control")) return Response.json({ url: "https://studio.example.test" });
     if (url.endsWith("/browser/targets/default/open")) return Response.json(defaultBrowser);
     if (url.endsWith("/browser/targets")) return Response.json({ targets: [defaultBrowser] });
     if (url.endsWith("/device/targets")) return Response.json({ targets: [emulator] });
@@ -1145,6 +1186,9 @@ it("opens the selected emulator, uses the owner lease and remembers it across vi
     fireEvent.click(choice);
     const control = await idleSurface(true);
     expect(screen.getByRole("region", { name: strings.nativeDeviceWorkspace.liveDevice })).toBeVisible();
+    await selectTargetCommand(strings.workspaceTargetHeader.openStudio);
+    expect(openStudio).toHaveBeenCalledWith("https://studio.example.test/devices/" + emulator.id, "_blank", "noopener,noreferrer");
+    expect(calls.mock.calls.some(([url]) => url.endsWith("/claim"))).toBe(false);
     vi.spyOn(control, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 108, 240));
     for (const type of ["pointerdown", "pointerup"]) {
       const event = new MouseEvent(type, { bubbles: true, clientX: 36, clientY: 84, button: 0 });
@@ -1409,7 +1453,10 @@ it("removes private inventory after access is revoked without trying to open a p
   fireEvent.click(refresh);
   await waitFor(() => expect(browser).not.toBeInTheDocument());
   expect(await screen.findByRole("alert")).toHaveTextContent(strings.workspaceTargetError.inventoryRestricted);
-  expect(requests.mock.calls.map(([url]) => url).filter(url => url !== "/api/v1/client-failures" && !url.endsWith("/targets"))).toEqual([]);
+  const inventory = requests.mock.calls.map(([url]) => new URL(url, window.location.href));
+  expect(inventory.filter(({ pathname }) => pathname === "/api/v1/external-url").map(({ search }) => search))
+    .toEqual(["?scenario=device-control"]);
+  expect(inventory.filter(({ pathname }) => !["/api/v1/client-failures", "/api/v1/external-url"].includes(pathname) && !pathname.endsWith("/targets"))).toEqual([]);
 });
 
 it("takes an agent-driven browser on first tap and applies one click under the confirmed lease", async () => {
@@ -1430,6 +1477,9 @@ it("takes an agent-driven browser on first tap and applies one click under the c
   try {
     const surface = await screen.findByLabelText("Live browser surface");
     await waitFor(() => expect(surface).toHaveAttribute("aria-disabled", "false"));
+    const take = await screen.findByRole("button", { name: strings.workspaceTargetCommand.takeControl });
+    expect(take.closest(".wc-browser-toolbar-shortcuts")).toBeNull();
+    const overlay = await screen.findByTestId("agent-presentation");
     vi.spyOn(surface, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 640, 360));
     const tap = { pointerId: 1, isPrimary: true, button: 0, clientX: 30, clientY: 40 };
     fireEvent.pointerDown(surface, tap);
@@ -1437,9 +1487,79 @@ it("takes an agent-driven browser on first tap and applies one click under the c
     await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url.endsWith("/input"))).toHaveLength(1));
     expect(fetch.mock.calls.find(([url]) => url.endsWith("/take-control"))?.[1].body).toBe(JSON.stringify({ control_id: "agent-turn" }));
     expect(JSON.parse(String(fetch.mock.calls.find(([url]) => url.endsWith("/input"))?.[1].body))).toMatchObject({ action: "click", x: 60, y: 80 });
-    expect(screen.getByRole("button", { name: "Release control" })).toBeVisible();
+    expect(screen.getByRole("button", { name: strings.workspaceTargetCommand.releaseControl })).toBeVisible();
+    expect(take).not.toBeInTheDocument();
+    expect(overlay).not.toBeInTheDocument();
   } finally {
     result.unmount();
     canvas.mockRestore();
+  }
+});
+
+it("opens Studio from the signed-in picker without claiming or exporting a target", async () => {
+  const open = vi.fn();
+  const calls = vi.fn((url: string, options?: RequestInit) => {
+    if (url.endsWith("/browser/targets")) return Promise.resolve(Response.json({ targets: [
+      { ...defaultBrowser, id: "2151a60b-d1d5-4d4a-9206-456b5fcff9a1", availability: "ready" },
+    ] }));
+    if (url.endsWith("/device/targets")) return Promise.resolve(Response.json({ targets: [] }));
+    if (url.endsWith("/external-url?scenario=device-control")) return Promise.resolve(Response.json({ url: "https://studio.example.test" }));
+    throw new Error(`unexpected ${options?.method ?? "GET"} request: ${url}`);
+  });
+  vi.stubGlobal("open", open);
+  vi.stubGlobal("fetch", calls);
+  vi.mocked(getAccessToken).mockResolvedValue("signed-in");
+  render(<ManagedBrowserWorkspace startInPicker onClose={vi.fn()} />);
+  const launch = await screen.findByRole("button", { name: strings.workspaceTargetHeader.openStudio });
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(launch);
+  expect(open).toHaveBeenCalledWith("https://studio.example.test/live", "_blank", "noopener,noreferrer");
+  expect(calls.mock.calls.every(([, options]) => (options?.method ?? "GET") === "GET")).toBe(true);
+});
+
+it("opens Studio from the desktop picker only through an explicit private launch", async () => {
+  const open = vi.fn();
+  const link = "http://abc23.localhost:49152/_vrooli/open#ABC23";
+  const launches: RequestInit[] = [];
+  const calls = vi.fn((url: string, options?: RequestInit) => {
+    if (url.endsWith("/browser/targets") || url.endsWith("/device/targets")) return Promise.resolve(Response.json({ targets: [] }));
+    if (url.endsWith("/private-browser/device-control") && options?.method === "POST") {
+      launches.push(options);
+      return Promise.resolve(Response.json({ url: link }));
+    }
+    throw new Error(`unexpected ${options?.method ?? "GET"} request: ${url}`);
+  });
+  vi.stubGlobal("desktop", { auth: { getLocalSessionToken: vi.fn().mockResolvedValue("local-proof") } });
+  vi.stubGlobal("open", open);
+  vi.stubGlobal("fetch", calls);
+  render(<ManagedBrowserWorkspace startInPicker onClose={vi.fn()} />);
+  const launch = await screen.findByRole("button", { name: strings.workspaceTargetHeader.openStudio });
+  expect(launches).toHaveLength(0);
+  await waitFor(() => { expect(launch).toBeEnabled(); });
+  fireEvent.click(launch);
+  await waitFor(() => { expect(open).toHaveBeenCalledWith(link, "_blank", "noopener,noreferrer"); });
+  expect(launches).toHaveLength(1);
+  expect(new Headers(launches[0]?.headers).get("X-Vrooli-Local-Session")).toBe("local-proof");
+  expect(calls.mock.calls.some(([url]) => url.includes("external-url"))).toBe(false);
+});
+
+it("opens Studio directly from an empty local picker without signing in or creating a target", async () => {
+  const open = vi.fn();
+  const calls = vi.fn((url: string, options?: RequestInit) => {
+    if (url.endsWith("/external-url?scenario=device-control")) return Promise.resolve(Response.json({ url: "http://localhost:31617" }));
+    if (url.endsWith("/browser/targets") || url.endsWith("/device/targets")) return Promise.resolve(Response.json({ targets: [] }));
+    throw new Error(`unexpected ${options?.method ?? "GET"} request: ${url}`);
+  });
+  vi.stubGlobal("open", open);
+  vi.stubGlobal("fetch", calls);
+  vi.mocked(getAccessToken).mockResolvedValue(null);
+  render(<ManagedBrowserWorkspace startInPicker onClose={vi.fn()} />);
+  const launch = await screen.findByRole("button", { name: strings.workspaceTargetHeader.openStudio });
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(launch);
+  expect(open).toHaveBeenCalledWith("http://localhost:31617/live", "_blank", "noopener,noreferrer");
+  for (const [, options] of calls.mock.calls) {
+    expect(options?.method ?? "GET").toBe("GET");
+    expect(new Headers(options?.headers).has("Authorization")).toBe(false);
   }
 });

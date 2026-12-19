@@ -55,6 +55,7 @@ export type BrowserSurfaceInput =
   | { type: "history"; operation: import("./ManagedBrowserNavigation").BrowserHistoryOperation }
   | { type: "navigate"; url: string }
   | { type: "pointer"; phase: "move" | "down" | "up" | "click"; button: "left" | "middle" | "right"; x: number; y: number; modifiers?: string[] }
+  | { type: "pointer"; phase: "drag"; button: "left"; x: number; y: number; x2: number; y2: number }
   | { type: "wheel"; x: number; y: number; deltaX: number; deltaY: number }
   | { type: "key"; phase: "down" | "up"; key: string; modifiers: string[] }
   | { type: "text"; text: string };
@@ -127,7 +128,7 @@ export class OrderedLeaseInput {
 }
 
 export const REMOTE_SURFACE_CLIPBOARD_LIMIT = 64 * 1024;
-/** BAS owner text-input stream cap. Clipboard remains separately bounded at 64 KiB. */
+/** Device Control owner text-input stream cap. Clipboard remains separately bounded at 64 KiB. */
 export const REMOTE_SURFACE_TEXT_INPUT_LIMIT = 4 * 1024;
 
 export function boundedClipboardText(text: string): string {

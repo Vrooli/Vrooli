@@ -3,9 +3,9 @@ import { AppRouter } from "./app/routes";
 import { WorkspaceAccess } from "./features/access/WorkspaceAccess";
 
 /**
- * Top-level app composition. The shell, routing, theme provider, and pages
- * live in `app/`, `layout/`, `pages/`, and `theme/`. This file is intentionally
- * tiny so scenarios that rip out the default routes can do so in one place.
+ * Top-level composition: preferences and appearance first (so the workspace
+ * gate already wears the right sky), then the gate, then the routes. The
+ * product UI itself lives in `observatory/`.
  */
 export default function App() {
   return (

@@ -30,7 +30,7 @@ import (
 // the operator has to clean up by hand.
 const (
 	// testSessionTTL is the forced expiry for test-lease sessions. Long enough
-	// for the slowest BAS terminal case (the reconnect/replay case sleeps and
+	// for the slowest browser terminal case (the reconnect/replay case sleeps and
 	// reloads the workspace), short enough that a leak is transient.
 	testSessionTTL = "10m"
 

@@ -104,7 +104,7 @@ export function ManagedBrowserNavigation({
           </span>
           <div className="min-w-0">
             <h2 className="text-lg font-semibold leading-tight text-wc-text-primary">{t(strings.workspaceBrowserNavigation.openTitle)}</h2>
-            <p className="mt-1 text-xs text-wc-text-secondary sm:text-sm">Browser Automation Studio{profileName ? ` · ${profileName}` : ""}</p>
+            <p className="mt-1 text-xs text-wc-text-secondary sm:text-sm">Device Control{profileName ? ` · ${profileName}` : ""}</p>
           </div>
         </div>}
         {field}

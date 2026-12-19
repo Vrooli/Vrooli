@@ -124,7 +124,7 @@ func TestCalendarRESTConnectAndWorkspaceShareRoutedTestPoolIdentityAndRevisions(
 
 	logger := log.New(io.Discard, "", 0)
 	router := mux.NewRouter()
-	calendarModule := Module(routed, schedule.System(), logger, nil)
+	calendarModule := Module(routed, schedule.System(), logger, nil, nil)
 	workspaceModule := workspaceHandler.Module(routed, schedule.System(), logger)
 	healthModule := healthHandler.Module(routed, "personal-planner-api", "test")
 	calendarModule.Mount(router)
@@ -324,7 +324,7 @@ func TestCalendarRESTConnectAndWorkspaceShareRoutedTestPoolIdentityAndRevisions(
 	if !strings.Contains(cliProfile, "timezone=UTC") || !strings.Contains(cliProfile, "revision=1") {
 		t.Fatalf("CLI profile did not read the same initial workspace profile: %s", cliProfile)
 	}
-	cliProfileUpdate := runPlannerCLI(t, cliBinary, cliEnv, append(append([]string{}, cliBaseArgs...), "workspace", "update-profile", "--timezone", "America/New_York", "--week-start", "monday", "--daily-capacity-minutes", "420", "--reserve-minutes", "45", "--focus-session-minutes", "40", "--revision", "1")...)
+	cliProfileUpdate := runPlannerCLI(t, cliBinary, cliEnv, append(append([]string{}, cliBaseArgs...), "workspace", "update-profile", "--timezone", "America/New_York", "--week-start", "monday", "--reserve-minutes", "45", "--focus-session-minutes", "40", "--revision", "1")...)
 	if !strings.Contains(cliProfileUpdate, "revision 2") {
 		t.Fatalf("CLI profile update did not advance shared profile to revision 2: %s", cliProfileUpdate)
 	}
@@ -384,7 +384,9 @@ func TestCalendarRESTConnectAndWorkspaceShareRoutedTestPoolIdentityAndRevisions(
 		t.Fatalf("count primary actor profiles: %v", err)
 	}
 	stats := routed.LeaseStats()
-	if testPoolEvents != 1 || primaryEvents != 0 || testPoolEventRevision != 4 || testPoolEventTitle != "UI TypeScript client event" || testPoolProfileRevision != 3 || testPoolProfileTimezone != "America/New_York" || testPoolProfileWeekStart != "sunday" || testPoolProfileCapacity != 400 || testPoolProfileReserve != 40 || testPoolProfileFocus != 35 || legacyTestPoolProfiles != 0 || primaryProfiles != 0 || primaryActorProfiles != 0 || stats.TestPoolRequests == 0 || stats.PrimaryDuringTestModeRequests != 0 {
+	// The stored capacity follows the hours (none set: the whole day); the
+	// capacity clients still send is ignored (D2).
+	if testPoolEvents != 1 || primaryEvents != 0 || testPoolEventRevision != 4 || testPoolEventTitle != "UI TypeScript client event" || testPoolProfileRevision != 3 || testPoolProfileTimezone != "America/New_York" || testPoolProfileWeekStart != "sunday" || testPoolProfileCapacity != 540 || testPoolProfileReserve != 40 || testPoolProfileFocus != 35 || legacyTestPoolProfiles != 0 || primaryProfiles != 0 || primaryActorProfiles != 0 || stats.TestPoolRequests == 0 || stats.PrimaryDuringTestModeRequests != 0 {
 		t.Fatalf("routing proof: test_events=%d/%d/%q primary_events=%d actor_profile=%d/%s/%s/%d/%d/%d legacy_test_profiles=%d primary_profiles=%d primary_actor_profiles=%d lease_stats=%+v", testPoolEvents, testPoolEventRevision, testPoolEventTitle, primaryEvents, testPoolProfileRevision, testPoolProfileTimezone, testPoolProfileWeekStart, testPoolProfileCapacity, testPoolProfileReserve, testPoolProfileFocus, legacyTestPoolProfiles, primaryProfiles, primaryActorProfiles, stats)
 	}
 	if got := actors.snapshot(); len(got) < 19 {

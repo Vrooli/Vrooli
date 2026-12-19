@@ -186,21 +186,7 @@ func (h *connectHandler) List(ctx context.Context, req *connect.Request[sessions
 	stable := false
 	creatorOwner := ""
 	if principal, ok := identity.PrincipalFromContext(ctx); ok {
-		creatorOwner = principal.OwnerSubject()
-		// A trusted, VERIFIED service caller acting for a verified human (a
-		// tunnel-UI spawn) carries that human on the header; the stable-create
-		// owner is then the human — the operator the spawned session is attributed
-		// to — not the service caller. This only RELABELS a request the caller's
-		// own verified identity already authorized (creatorOwner was non-empty): it
-		// is a creator-identity LABEL, never authority. It is deliberately inside
-		// the verified-principal branch so an anonymous caller that sets the header
-		// gets nothing — the header can never conjure identity. Empty header leaves
-		// the caller-derived owner unchanged (the prior non-human-spawn behaviour).
-		if creatorOwner != "" {
-			if human := strings.TrimSpace(req.Header().Get(humanOwnerSubjectHeader)); human != "" {
-				creatorOwner = human
-			}
-		}
+		creatorOwner = sessionCreator(principal, req.Header().Get(humanOwnerSubjectHeader))
 	}
 	if owner, ok := h.deps.Service.(interface{ SupportsStableCreateIdentity() bool }); ok {
 		stable = owner.SupportsStableCreateIdentity()
@@ -722,7 +708,7 @@ func (h *connectHandler) SetNativeGoal(ctx context.Context, req *connect.Request
 		p, _ := identity.PrincipalFromContext(ctx)
 		// Only the admitted-run owner may attest delegated user intent. A public
 		// request field cannot turn arbitrary agent/service work into user intent.
-		if !p.IsHuman() && !(p.IsVerified() && p.Kind == identity.ActorService && p.Source == identity.SourceScenarioAuthenticator && p.Subject == "agent-manager") {
+		if !p.IsHuman() && !verifiedAgentManager(p) {
 			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("user-directed goal provenance requires a verified human or Agent Manager admission"))
 		}
 	case sessionsv1.NativeGoalMutationOrigin_NATIVE_GOAL_MUTATION_ORIGIN_AUTOMATIC:

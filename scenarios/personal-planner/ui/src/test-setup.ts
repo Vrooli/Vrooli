@@ -16,11 +16,8 @@
  *
  * The setup-file `beforeEach` runs first, so per-file overrides win.
  *
- * This file owns *setup-side-effects only*. Helpers tests reach for
- * (e.g. `interp`) live in `@/test-utils` so the setup-file remains a
- * pure registration surface — moving them out keeps test-setup.ts
- * single-purpose and makes the import graph for individual tests
- * easier to follow.
+ * This file owns *setup side effects only*. Render helpers and RPC stubs
+ * live in the one test rig, `observatory/testing/rig.tsx`.
  */
 import "@testing-library/jest-dom/vitest";
 
@@ -42,12 +39,7 @@ afterEach(() => {
   finishConsoleGuard();
 });
 
-// Process-wide spy by intent — axe-core probes canvas during every a11y
-// run, and jsdom doesn't implement HTMLCanvasElement.getContext. We do
-// NOT call vi.restoreAllMocks() between tests because the canvas mock
-// is part of the test environment, not per-test arrangement. If a
-// future test legitimately needs a real canvas surface, it should
-// explicitly `vi.spyOn(HTMLCanvasElement.prototype, "getContext")` in
-// its own beforeEach and restore it on teardown — opt-in override
-// rather than process-wide unwiring.
+// jsdom has no canvas. The spy is process-wide on purpose (part of the
+// environment, not per-test arrangement): a test that needs a real surface
+// spies on getContext itself and restores it.
 vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);

@@ -44,32 +44,12 @@ describe("small API domain wrappers", () => {
     const forget = vi.spyOn(machines.machineClient, "forget").mockResolvedValue({} as never);
     await expect(machines.listFleet()).resolves.toMatchObject({ status: "empty", machines: [{ heartbeatAgeSeconds: 2, grant: { effects: [] } }] });
     expect(machines.decodeMachine(machine as never)).toMatchObject({ manageable: true, drift: [{ name: "v" }] });
-    await expect(machines.issueJoinCode()).resolves.toEqual({ code: "abc", expiresInSeconds: 30 });
+    await expect(machines.issueJoinCode()).resolves.toEqual({ code: "abc", expiresAt: expect.any(Number) });
     await expect(machines.decideJoinRequest({ requestId: "r", approve: true, confirmationWords: ["one"], preset: "safe" })).resolves.toBe("ok");
     await machines.forgetMachine("m");
     expect(issue).toHaveBeenCalledWith({ label: "" });
     expect(decide).toHaveBeenCalled();
     expect(forget).toHaveBeenCalledWith({ machineId: "m" });
-  });
-
-  it("applies onboarding defaults and delegates to the onboarding client", async () => {
-    const client = machines.machineClient as unknown as Record<string, ReturnType<typeof vi.fn>>;
-    const preflight = (client.preflightOnboarding = vi.fn().mockResolvedValue({ reachable: true } as never));
-    const start = (client.startOnboarding = vi.fn().mockResolvedValue({ onboardingOpId: "op-1" } as never));
-    const get = (client.getOnboarding = vi.fn().mockResolvedValue({ status: "running" } as never));
-    const wait = (client.waitOnboarding = vi.fn().mockResolvedValue({ status: "done" } as never));
-
-    await expect(machines.preflightOnboarding({ host: "h", user: "u" })).resolves.toEqual({ reachable: true });
-    expect(preflight).toHaveBeenCalledWith({ host: "h", port: 22, user: "u", machineId: "" });
-
-    await expect(machines.startOnboarding({ machineId: "m", host: "h", user: "u", sshPassword: "pw" })).resolves.toEqual({ onboardingOpId: "op-1" });
-    expect(start).toHaveBeenCalledWith(expect.objectContaining({ port: 22, nodeName: "", setupPreset: "minimal" }));
-
-    await expect(machines.getOnboarding("op-1")).resolves.toEqual({ status: "running" });
-    expect(get).toHaveBeenCalledWith({ onboardingOpId: "op-1" });
-
-    await expect(machines.waitOnboarding("op-1")).resolves.toEqual({ status: "done" });
-    expect(wait).toHaveBeenCalledWith({ onboardingOpId: "op-1", timeoutSeconds: 30 });
   });
 
   it("projects configuration questions, maps every operator input kind, and trims the expected revision", async () => {

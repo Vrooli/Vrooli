@@ -178,22 +178,35 @@ func TestDeviceTargetsProxyAuthorizesAndBoundsOwnerRequests(t *testing.T) {
 	}
 }
 
-func TestDeviceFrameStreamBindsReadAuthorityUntilItExpires(t *testing.T) {
-	const path = deviceTargetsPath + "/android-a01b02c03d04e05f/frame-stream"
+func TestWorkspaceStreamsBindReadAuthorityUntilItExpires(t *testing.T) {
+	const browserPath = browserTargetsPath + "/c183c1e9-610a-4aa2-bc37-819c57db85ac/"
+	const devicePath = deviceTargetsPath + "/android-a01b02c03d04e05f/"
+	for _, tc := range []struct{ path, owner, lease, content, sample string }{
+		{devicePath + "frame-stream", deviceTargetOwnerHeader, deviceTargetLeaseHeader, "application/octet-stream", string(make([]byte, 12))},
+		{devicePath + "activity", deviceTargetOwnerHeader, deviceTargetLeaseHeader, "application/x-ndjson", "\n{\"kind\":\"typing\"}\n"},
+		{browserPath + "activity", "X-Browser-Target-Owner", browserTargetLeaseHeader, "application/x-ndjson", "\n{\"kind\":\"typing\"}\n"},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			checkWorkspaceStream(t, tc.path, tc.owner, tc.lease, tc.content, tc.sample)
+		})
+	}
+}
+
+func checkWorkspaceStream(t *testing.T, path, ownerHeader, leaseHeader, contentType, sample string) {
 	var calls atomic.Int32
 	upstreamDone := make(chan struct{})
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		owner := fmt.Sprintf("%x", sha256.Sum256([]byte("verified-owner")))
 		if r.Method != http.MethodGet || r.URL.Path != path || r.URL.RawQuery != "" ||
-			r.Header.Get(deviceTargetOwnerHeader) != owner || r.Header.Get(deviceTargetLeaseHeader) != "" ||
+			r.Header.Get(ownerHeader) != owner || r.Header.Get(leaseHeader) != "" ||
 			r.Header.Get(deviceTargetPrepareHeader) != "" || r.Header.Get("Cookie") != "" ||
 			r.Header.Get("Authorization") != "" {
-			t.Error("frame stream did not keep caller credentials apart from provider authority")
+			t.Error("stream did not keep caller credentials apart from provider authority")
 		}
-		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Content-Type", contentType)
 		w.Header().Set("Set-Cookie", "provider=private")
-		_, _ = w.Write(make([]byte, 12))
+		_, _ = io.WriteString(w, sample)
 		w.(http.Flusher).Flush()
 		<-r.Context().Done()
 		close(upstreamDone)
@@ -205,6 +218,7 @@ func TestDeviceFrameStreamBindsReadAuthorityUntilItExpires(t *testing.T) {
 	}
 	router := mux.NewRouter()
 	proxy.mount(router)
+	(&browserTargetsProxy{resolve: proxy.resolve, client: proxy.client}).mount(router)
 	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") == "fixture" {
 			r = r.WithContext(identity.WithPrincipal(r.Context(), identity.Principal{
@@ -232,8 +246,8 @@ func TestDeviceFrameStreamBindsReadAuthorityUntilItExpires(t *testing.T) {
 		req.Header.Set("Authorization", check.authorization)
 		req.Header.Set("Sec-Fetch-Site", check.fetchSite)
 		req.Header.Set("Cookie", "browser=private")
-		req.Header.Set(deviceTargetOwnerHeader, "caller-forged")
-		req.Header.Set(deviceTargetLeaseHeader, uuid.NewString())
+		req.Header.Set(ownerHeader, "caller-forged")
+		req.Header.Set(leaseHeader, uuid.NewString())
 		req.Header.Set(deviceTargetPrepareHeader, "1")
 		res, err := gateway.Client().Do(req)
 		if err != nil {
@@ -249,11 +263,11 @@ func TestDeviceFrameStreamBindsReadAuthorityUntilItExpires(t *testing.T) {
 			}
 			continue
 		}
-		if res.Header.Get("Content-Type") != "application/octet-stream" || res.Header.Get("X-Accel-Buffering") != "no" {
+		if res.Header.Get("Content-Type") != contentType || res.Header.Get("X-Accel-Buffering") != "no" {
 			t.Fatalf("unexpected relay headers: %v", res.Header)
 		}
-		var heartbeat [12]byte
-		if _, err := io.ReadFull(res.Body, heartbeat[:]); err != nil || heartbeat != [12]byte{} {
+		heartbeat := make([]byte, len(sample))
+		if _, err := io.ReadFull(res.Body, heartbeat[:]); err != nil || string(heartbeat) != sample {
 			t.Fatalf("stream did not flush a complete heartbeat: %v", err)
 		}
 	}

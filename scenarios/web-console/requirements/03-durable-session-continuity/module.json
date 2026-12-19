@@ -48,14 +48,14 @@
           "ref": "bas/cases/01-foundation/01-terminal/session-metadata-persists-across-route-navigation.json",
           "phase": "integration",
           "status": "implemented",
-          "notes": "BAS case verifies sessions remain listed by API after workspace/sessions route transitions"
+          "notes": "Browser case verifies sessions remain listed by API after workspace/sessions route transitions"
         },
         {
           "type": "automation",
           "ref": "bas/cases/01-foundation/01-terminal/session-persists-across-full-reload.json",
           "phase": "integration",
           "status": "implemented",
-          "notes": "BAS case reloads workspace and verifies same session ID and marker output are restored"
+          "notes": "Browser case reloads workspace and verifies same session ID and marker output are restored"
         },
         {
           "type": "test",
@@ -141,7 +141,7 @@
           "ref": "bas/cases/01-foundation/01-terminal/reconnect-offline-buffer-replay.json",
           "phase": "integration",
           "status": "implemented",
-          "notes": "BAS case disconnects terminal websocket and verifies delayed output replay on reconnect"
+          "notes": "Browser case disconnects terminal websocket and verifies delayed output replay on reconnect"
         }
       ]
     },

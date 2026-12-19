@@ -19,7 +19,7 @@ func (s *Server) googleOAuthCallbackProxy(w http.ResponseWriter, r *http.Request
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if !s.hubAvailable() || !hubIdentityPresent(r) || delegatedHubRequest(r) {
+	if !s.hubAvailable() || !s.hubOwnerPresent(r) || delegatedHubRequest(r) {
 		redirectGoogleOAuth(w, r, "error", "sign_in_required", "")
 		return
 	}
@@ -37,7 +37,10 @@ func (s *Server) googleOAuthCallbackProxy(w http.ResponseWriter, r *http.Request
 		redirectGoogleOAuth(w, r, "error", "callback_failed", "")
 		return
 	}
-	hubHeaders(upstreamRequest.Header, r)
+	if err := s.applyOwnerHeaders(r.Context(), r, "integration-hub", upstreamRequest.Header); err != nil {
+		redirectGoogleOAuth(w, r, "error", "sign_in_required", "")
+		return
+	}
 	// Allow the Hub's 20-second token exchange plus identity verification and credential storage.
 	client := hubHTTPClient(http.DefaultClient)
 	client.Timeout = 35 * time.Second

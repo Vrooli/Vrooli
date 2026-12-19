@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/vrooli/api-core/identity"
@@ -54,14 +55,14 @@ func TestSQLiteWorkspaceProfilesAndAvailabilityAreIsolatedByVerifiedOwner(t *tes
 	if a.ID != profileID || b.ID != profileID || a.Timezone != "UTC" || b.Timezone != "UTC" || a.Revision != 1 || b.Revision != 1 {
 		t.Fatalf("profiles should start from isolated defaults: A=%#v B=%#v", a, b)
 	}
-	updated, err := repo.Update(ownerA, UpdateInput{Timezone: "America/New_York", WeekStart: "monday", DailyCapacityMinutes: 420, ReserveMinutes: 60, FocusSessionMinutes: 45, ExpectedRevision: a.Revision})
+	updated, err := repo.Update(ownerA, UpdateInput{Timezone: "America/New_York", WeekStart: "monday", ReserveMinutes: 60, FocusSessionMinutes: 45, ExpectedRevision: a.Revision})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if updated.ID != a.ID || updated.Revision != 2 || updated.Timezone != "America/New_York" {
 		t.Fatalf("updated profile=%#v", updated)
 	}
-	if _, err := repo.Update(ownerA, UpdateInput{Timezone: "UTC", WeekStart: "monday", DailyCapacityMinutes: 480, ReserveMinutes: 60, FocusSessionMinutes: 45, ExpectedRevision: a.Revision}); !errors.As(err, new(ErrRevisionConflict)) {
+	if _, err := repo.Update(ownerA, UpdateInput{Timezone: "UTC", WeekStart: "monday", ReserveMinutes: 60, FocusSessionMinutes: 45, ExpectedRevision: a.Revision}); !errors.As(err, new(ErrRevisionConflict)) {
 		t.Fatalf("stale profile update error=%v", err)
 	}
 	if got, err := repo.Get(ownerB); err != nil || got.Revision != 1 || got.Timezone != "UTC" {
@@ -71,8 +72,8 @@ func TestSQLiteWorkspaceProfilesAndAvailabilityAreIsolatedByVerifiedOwner(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(initialAAvailability.Windows) != 0 || len(initialAAvailability.Exceptions) != 0 {
-		t.Fatalf("owner A received legacy availability: %#v", initialAAvailability)
+	if !initialAAvailability.DefaultHours || !reflect.DeepEqual(initialAAvailability.Windows, DefaultWeeklyHours("America/New_York")) || len(initialAAvailability.Exceptions) != 0 {
+		t.Fatalf("owner A should start from the default week, not legacy availability: %#v", initialAAvailability)
 	}
 
 	availability, err := repo.ReplaceAvailability(ownerA, AvailabilityInput{ExpectedRevision: updated.Revision,
@@ -89,7 +90,7 @@ func TestSQLiteWorkspaceProfilesAndAvailabilityAreIsolatedByVerifiedOwner(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bAvailability.Revision != 1 || len(bAvailability.Windows) != 0 || len(bAvailability.Exceptions) != 0 {
+	if bAvailability.Revision != 1 || !bAvailability.DefaultHours || !reflect.DeepEqual(bAvailability.Windows, DefaultWeeklyHours("UTC")) || len(bAvailability.Exceptions) != 0 {
 		t.Fatalf("owner B saw owner A or legacy availability: %#v", bAvailability)
 	}
 	bAvailability, err = repo.ReplaceAvailability(ownerB, AvailabilityInput{ExpectedRevision: b.Revision,

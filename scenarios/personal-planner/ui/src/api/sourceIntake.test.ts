@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-import { applySourcePlacement, getSourceCapabilities, getSourceIntent, getSourceIntents, previewSourcePlacement, type SourceIntentEntry } from "./sourceIntake";
+import { getSourceIntents, releaseSourcePlacement, submitSourceIntent, type SourceIntentEntry } from "./sourceIntake";
 
 const entry: SourceIntentEntry = {
   id: "source-1", state: "marker", workItemId: "work-1",
@@ -11,31 +11,25 @@ const entry: SourceIntentEntry = {
     constraints: { version: "v1", validatedAt: "2030-05-01T09:00:00Z", validUntil: "2030-05-05T09:00:00Z", allowedActions: null },
   },
 };
-const slot = { localDate: "2030-05-02", startMinutes: 540, durationMinutes: 30, digest: "a".repeat(64) };
+const slot = { localDate: "2030-05-02", startMinutes: 540, durationMinutes: 30 };
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("keeps literal source projections and rejects a different source or record on exact lookup", async () => {
+it("keeps literal source projections and rejects another source's records", async () => {
   vi.stubGlobal("fetch", vi.fn()
     .mockResolvedValueOnce(Response.json([entry]))
-    .mockResolvedValueOnce(Response.json(entry))
-    .mockResolvedValueOnce(Response.json({ ...entry, id: "other" }))
     .mockResolvedValueOnce(Response.json([entry])));
   await expect(getSourceIntents("agent-work")).resolves.toEqual([entry]);
-  await expect(getSourceIntent("agent-work", entry.id)).resolves.toEqual(entry);
-  await expect(getSourceIntent("agent-work", entry.id)).rejects.toMatchObject({ code: "invalid_response" });
   await expect(getSourceIntents("agent-manager")).rejects.toMatchObject({ code: "invalid_response" });
 });
 
-it("rejects malformed capability lists and date fields before they reach rendering", async () => {
+it("rejects malformed date fields before they reach rendering", async () => {
   vi.stubGlobal("fetch", vi.fn()
-    .mockResolvedValueOnce(Response.json([{ id: "agent-work", allowedActions: null }]))
     .mockResolvedValueOnce(Response.json([{ ...entry, intent: { ...entry.intent, timing: { zone: "broken/timezone" } } }]))
     .mockResolvedValueOnce(Response.json([{ ...entry, intent: {
       ...entry.intent, timing: { ...entry.intent.timing, eligibleWindows: [{ start: "bad", end: "bad" }] },
     } }])));
-  await expect(getSourceCapabilities()).rejects.toMatchObject({ code: "invalid_response", status: 502 });
-  await expect(getSourceIntents("agent-work")).rejects.toMatchObject({ code: "invalid_response" });
+  await expect(getSourceIntents("agent-work")).rejects.toMatchObject({ code: "invalid_response", status: 502 });
   await expect(getSourceIntents("agent-work")).rejects.toMatchObject({ code: "invalid_response" });
 });
 
@@ -59,19 +53,19 @@ it("accepts a civil Nooch meal date without inferring a timezone for other sourc
   await expect(getSourceIntents("nutrition-planner")).rejects.toMatchObject({ code: "invalid_response" });
 });
 
-it("requires reviewed placement data and a matching reservation receipt", async () => {
-  const applied: SourceIntentEntry = {
+it("submits an intent and requires a release receipt without a reservation", async () => {
+  const held: SourceIntentEntry = {
     ...entry, state: "scheduled", allocationId: "allocation", allocationRevision: 1,
     reservation: { ...slot, sourceRevision: "v1", constraintVersion: "v1", timezone: "UTC" },
   };
-  vi.stubGlobal("fetch", vi.fn()
-    .mockResolvedValueOnce(Response.json({ ...slot, startMinutes: 615 }))
-    .mockResolvedValueOnce(Response.json(slot))
+  const request = vi.fn()
     .mockResolvedValueOnce(Response.json(entry))
-    .mockResolvedValueOnce(Response.json(applied)));
-  const request = { localDate: slot.localDate, startMinutes: slot.startMinutes };
-  await expect(previewSourcePlacement(entry.id, request)).rejects.toMatchObject({ code: "invalid_response" });
-  await expect(previewSourcePlacement(entry.id, request)).resolves.toEqual(slot);
-  await expect(applySourcePlacement(entry.id, slot, "command")).rejects.toMatchObject({ code: "invalid_response" });
-  await expect(applySourcePlacement(entry.id, slot, "command")).resolves.toEqual(applied);
+    .mockResolvedValueOnce(Response.json(held))
+    .mockResolvedValueOnce(Response.json(entry));
+  vi.stubGlobal("fetch", request);
+  await expect(submitSourceIntent(entry.intent, "submit-key")).resolves.toEqual(entry);
+  await expect(releaseSourcePlacement(entry.id, 1, "release-key")).rejects.toMatchObject({ code: "invalid_response" });
+  await expect(releaseSourcePlacement(entry.id, 1, "release-key")).resolves.toEqual(entry);
+  const [, init] = request.mock.calls[0] as [string, RequestInit];
+  expect(JSON.parse(init.body as string)).toEqual({ idempotencyKey: "submit-key", intent: entry.intent });
 });

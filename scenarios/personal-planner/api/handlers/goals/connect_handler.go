@@ -11,8 +11,9 @@ import (
 
 type (
 	Deps struct {
-		Service g.Service
-		Logger  *log.Logger
+		Service  g.Service
+		Outlooks g.Outlooks
+		Logger   *log.Logger
 	}
 	connectHandler struct{ deps Deps }
 )
@@ -41,7 +42,8 @@ func (h *connectHandler) CreateGoal(c context.Context, r *connect.Request[v.Crea
 	if r.Msg.Measure != nil {
 		measure = &g.Measure{Unit: r.Msg.Measure.Unit, TargetAmountMinor: r.Msg.Measure.TargetAmountMinor, CurrencyCode: r.Msg.Measure.CurrencyCode, Basis: r.Msg.Measure.Basis, Recurrence: r.Msg.Measure.Recurrence, Period: r.Msg.Measure.Period}
 	}
-	x, e := h.deps.Service.Create(c, g.CreateInput{Title: r.Msg.Title, Purpose: r.Msg.Purpose, ProgressMethod: r.Msg.ProgressMethod, TargetBasisPoints: r.Msg.TargetBasisPoints, TargetDate: r.Msg.TargetDate, Measure: measure})
+	x, e := h.deps.Service.Create(c, g.CreateInput{Title: r.Msg.Title, Purpose: r.Msg.Purpose, ProgressMethod: r.Msg.ProgressMethod, TargetBasisPoints: r.Msg.TargetBasisPoints, TargetDate: r.Msg.TargetDate, Measure: measure,
+		PaceMinutesPerWeek: r.Msg.PaceMinutesPerWeek, ColorToken: r.Msg.ColorToken})
 	if e != nil {
 		return nil, g.ToConnectError(e)
 	}
@@ -82,6 +84,65 @@ func (h *connectHandler) UpdateMilestoneStatus(c context.Context, r *connect.Req
 		return nil, g.ToConnectError(e)
 	}
 	return connect.NewResponse(&v.UpdateMilestoneStatusResponse{Milestone: toMilestoneProto(x)}), nil
+}
+
+func (h *connectHandler) UpdateGoal(c context.Context, r *connect.Request[v.UpdateGoalRequest]) (*connect.Response[v.UpdateGoalResponse], error) {
+	x, e := h.deps.Service.Update(c, g.UpdateInput{ID: r.Msg.Id, ExpectedRevision: r.Msg.ExpectedRevision, Title: r.Msg.Title, Purpose: r.Msg.Purpose, PaceMinutesPerWeek: r.Msg.PaceMinutesPerWeek, ColorToken: r.Msg.ColorToken})
+	if e != nil {
+		return nil, g.ToConnectError(e)
+	}
+	return connect.NewResponse(&v.UpdateGoalResponse{Goal: toProto(x)}), nil
+}
+
+func (h *connectHandler) CompleteGoal(c context.Context, r *connect.Request[v.CompleteGoalRequest]) (*connect.Response[v.CompleteGoalResponse], error) {
+	x, e := h.deps.Service.Complete(c, r.Msg.Id, r.Msg.Lesson, r.Msg.ExpectedRevision)
+	if e != nil {
+		return nil, g.ToConnectError(e)
+	}
+	return connect.NewResponse(&v.CompleteGoalResponse{Goal: toProto(x)}), nil
+}
+
+func (h *connectHandler) SetGoalTargetDate(c context.Context, r *connect.Request[v.SetGoalTargetDateRequest]) (*connect.Response[v.SetGoalTargetDateResponse], error) {
+	if e := h.deps.Service.SetTargetDate(c, r.Msg.Id, r.Msg.TargetDate, r.Msg.Reason, r.Msg.ExpectedRevision); e != nil {
+		return nil, g.ToConnectError(e)
+	}
+	x, e := h.deps.Service.Get(c, r.Msg.Id)
+	if e != nil {
+		return nil, g.ToConnectError(e)
+	}
+	return connect.NewResponse(&v.SetGoalTargetDateResponse{Goal: toProto(x)}), nil
+}
+
+func (h *connectHandler) ListGoalTargetDateHistory(c context.Context, r *connect.Request[v.ListGoalTargetDateHistoryRequest]) (*connect.Response[v.ListGoalTargetDateHistoryResponse], error) {
+	xs, e := h.deps.Service.ListTargetDateHistory(c, r.Msg.GoalId)
+	if e != nil {
+		return nil, g.ToConnectError(e)
+	}
+	out := &v.ListGoalTargetDateHistoryResponse{Changes: make([]*v.GoalTargetDateChange, 0, len(xs))}
+	for _, x := range xs {
+		out.Changes = append(out.Changes, targetChangeToProto(x))
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *connectHandler) ListGoalOutlooks(c context.Context, _ *connect.Request[v.ListGoalOutlooksRequest]) (*connect.Response[v.ListGoalOutlooksResponse], error) {
+	xs, e := h.deps.Outlooks.List(c)
+	if e != nil {
+		return nil, g.ToConnectError(e)
+	}
+	out := &v.ListGoalOutlooksResponse{Outlooks: make([]*v.GoalOutlook, 0, len(xs))}
+	for _, x := range xs {
+		out.Outlooks = append(out.Outlooks, outlookToProto(x))
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *connectHandler) GetGoalOutlook(c context.Context, r *connect.Request[v.GetGoalOutlookRequest]) (*connect.Response[v.GetGoalOutlookResponse], error) {
+	x, e := h.deps.Outlooks.Get(c, r.Msg.GoalId, r.Msg.PaceMinutesPerWeek)
+	if e != nil {
+		return nil, g.ToConnectError(e)
+	}
+	return connect.NewResponse(&v.GetGoalOutlookResponse{Outlook: outlookToProto(x)}), nil
 }
 
 func toMilestoneProto(m g.Milestone) *v.Milestone {

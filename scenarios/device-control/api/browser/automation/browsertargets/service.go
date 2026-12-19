@@ -30,6 +30,7 @@ const (
 	// is retained independently of the driver's one-minute input lease.
 	defaultWorkspaceIdle   = 12 * time.Hour
 	incompleteTargetIdle   = 5 * time.Minute
+	abandonedProfileGrace  = 5 * time.Minute
 	idleCheckpointInterval = 90 * time.Second
 	maintenanceTimeout     = 5 * time.Second
 )
@@ -248,15 +249,71 @@ func (t *runtimeTarget) describe(view Target, now time.Time) Target {
 }
 
 func (s *Service) List(owner string) ([]Target, error) {
-	list, err := s.repository(owner).List()
+	repo := s.repository(owner)
+	list, err := repo.List()
 	if err != nil {
 		return nil, fmt.Errorf("list browser target profiles: %w", err)
 	}
 	result := make([]Target, 0, len(list))
 	for i := range list {
-		result = append(result, s.describe(&list[i], owner))
+		profile := &list[i]
+		id, parseErr := uuid.Parse(string(profile.ID))
+		if parseErr != nil {
+			continue
+		}
+		view := s.describe(profile, owner)
+		if s.disposableTarget(owner, id, view, profile) {
+			if err := repo.Delete(profile.ID); err == nil {
+				if s.history.root != "" {
+					_ = os.RemoveAll(s.history.directory(owner, id))
+				}
+				if s.log != nil {
+					s.log.WithField("target_id", id).Info("Removed abandoned untitled browser target")
+				}
+				continue
+			}
+		}
+		result = append(result, view)
 	}
 	return result, nil
+}
+
+// Untitled browser targets are created by quick "new/fresh browser" actions.
+// Once their browser has closed there is nothing worth showing in inventory or
+// keeping on disk. Named profiles and the durable default profile are kept.
+func untitledBrowserName(name string) bool {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "", "browser", "new browser", "untitled browser":
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *Service) disposableTarget(owner string, id uuid.UUID, view Target, profile *profiles.SessionProfile) bool {
+	if id == defaultID(owner) || providerOf(profile) != managedProvider || view.Availability == "ready" {
+		return false
+	}
+	if !untitledBrowserName(profile.Name) {
+		return false
+	}
+	last := profile.CreatedAt
+	if profile.UpdatedAt.After(last) {
+		last = profile.UpdatedAt
+	}
+	if profile.LastUsedAt.After(last) {
+		last = profile.LastUsedAt
+	}
+	if !last.IsZero() && s.now().Sub(last) < abandonedProfileGrace {
+		return false
+	}
+	state := s.lookup(owner, id)
+	if state == nil {
+		return true
+	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	return state.browser == nil && state.allocation == nil
 }
 
 func (s *Service) newProfile(repo profiles.Repository, id uuid.UUID, name, provider string, source *profiles.SessionProfile) (*profiles.SessionProfile, error) {

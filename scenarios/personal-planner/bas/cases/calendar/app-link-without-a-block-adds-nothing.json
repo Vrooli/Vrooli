@@ -1,0 +1,103 @@
+{
+  "metadata": {
+    "name": "calendar-unreadable-nooch-link",
+    "description": "Given an old Nooch meal-block address with no prep or cook block in it, when it opens, then Calendar shows a card that says the link can't be read and that nothing was added.",
+    "requirement": "PLAN-P1-007",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "surface": "calendar-handoff"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "navigate-01",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "personal-planner",
+          "scenario_path": "/plan/meal-block",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open an old Nooch meal-block address with no block"
+        }
+      }
+    },
+    {
+      "id": "wait-02",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body[data-scene=\"cal\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "The address lands on Calendar"
+        }
+      }
+    },
+    {
+      "id": "assert-03",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=dialog[name=\"This link can’t be read\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "A card says the link can't be read"
+        },
+        "metadata": {
+          "label": "A card says the link can't be read"
+        }
+      }
+    },
+    {
+      "id": "assert-04",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=dialog[name=\"This link can’t be read\"]",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Nothing was added."
+          },
+          "case_sensitive": true,
+          "timeout_ms": 10000,
+          "failure_message": "The card says nothing was added"
+        },
+        "metadata": {
+          "label": "The card says nothing was added"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-01",
+      "source": "navigate-01",
+      "target": "wait-02",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-02",
+      "source": "wait-02",
+      "target": "assert-03",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-03",
+      "source": "assert-03",
+      "target": "assert-04",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
+  ]
+}

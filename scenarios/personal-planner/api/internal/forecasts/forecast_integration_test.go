@@ -3,6 +3,7 @@ package forecasts
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/vrooli/api-core/schedule"
 	"personal-planner/internal/calendar"
 	"personal-planner/internal/commitments"
+	"personal-planner/internal/focus"
 	"personal-planner/internal/goals"
 	"personal-planner/internal/integrations"
 	"personal-planner/internal/work"
@@ -28,7 +30,7 @@ func setupForecast(t *testing.T) (context.Context, *sql.DB, Service, calendar.Se
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	db.SetMaxOpenConns(1)
-	for _, schema := range []string{calendar.Schema(), commitments.Schema(), goals.Schema(), integrations.Schema(), work.Schema(), workspace.Schema(), Schema()} {
+	for _, schema := range []string{calendar.Schema(), commitments.Schema(), focus.Schema(), goals.Schema(), integrations.Schema(), work.Schema(), workspace.Schema(), Schema()} {
 		_, err := db.Exec(schema)
 		require.NoError(t, err)
 	}
@@ -55,6 +57,10 @@ func TestForecastCountsAcceptedDatedAndTimedEffortOnce(t *testing.T) {
 	ctx, db, forecaster, calendarService := setupForecast(t)
 	const day = "2026-12-04"
 	seedForecastWork(t, db, "draft", 420)
+	// Capacity follows the day's hours (D2): eight hours, less the 90 planned
+	// minutes and the default one-hour reserve, leave 330 free.
+	_, err := db.Exec(`INSERT INTO actor_availability_rules VALUES('test-owner','friday',5,540,1020,'UTC','','',0,1)`)
+	require.NoError(t, err)
 	assigned, err := calendarService.Create(ctx, calendar.CreateInput{WorkItemID: "draft", LocalDate: day, Dated: true, DurationMinutes: 90, IdempotencyKey: "dated"})
 	require.NoError(t, err)
 	before, err := forecaster.Get(ctx, day, "UTC", 1)
@@ -91,7 +97,7 @@ func TestForecastFridayEffortRevisionMovesSharedFinishToMondayAndPreservesPromis
 	const monday = "2026-12-07"
 	seedForecastWork(t, db, "brief", 60)
 	seedForecastCommitment(t, db, "promise", friday)
-	_, err := db.Exec(`INSERT INTO actor_planning_profiles VALUES('test-owner','default','UTC','monday',60,0,45,1,1);
+	_, err := db.Exec(`INSERT INTO actor_planning_profiles(owner_subject,id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at) VALUES('test-owner','default','UTC','monday',60,0,45,1,1);
 		INSERT INTO actor_availability_rules VALUES('test-owner','friday',5,540,600,'UTC','','',0,1),
 		('test-owner','monday',1,540,600,'UTC','','',0,1)`)
 	require.NoError(t, err)
@@ -116,7 +122,9 @@ func TestForecastWhatIfRunsFiveDraftsWithoutAuthoritativeWrites(t *testing.T) {
 	seedForecastWork(t, db, "first", 240)
 	seedForecastWork(t, db, "second", 240)
 	seedForecastCommitment(t, db, "promise", day)
-	_, err := db.Exec(`INSERT INTO actor_planning_profiles VALUES('test-owner','default','UTC','monday',240,0,45,1,1)`)
+	// Capacity follows the day's hours (D2): four hours with no reserve.
+	_, err := db.Exec(`INSERT INTO actor_planning_profiles(owner_subject,id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at) VALUES('test-owner','default','UTC','monday',240,0,45,1,1);
+		INSERT INTO actor_availability_rules VALUES('test-owner','friday',5,540,780,'UTC','','',0,1)`)
 	require.NoError(t, err)
 	base, err := svc.Get(ctx, day, "UTC", 1)
 	require.NoError(t, err)
@@ -224,6 +232,15 @@ func TestForecastAndCalendarHonorWorkPrerequisiteRelease(t *testing.T) {
 	const friday = "2026-12-04"
 	const saturday = "2026-12-05"
 	const sunday = "2026-12-06"
+	// The owner works every day around the clock, so the weekend can carry the
+	// released work. Saved hours replace the default Monday-Friday week.
+	for weekday := 1; weekday <= 7; weekday++ {
+		_, err := db.Exec(`INSERT INTO actor_availability_rules(owner_subject,id,weekday,start_minute,end_minute,timezone,effective_start_date,effective_end_date,priority,revision)
+			VALUES('test-owner',?,?,0,1440,'UTC','','',0,1)`, fmt.Sprintf("day-%d", weekday), weekday)
+		require.NoError(t, err)
+	}
+	_, err := db.Exec(`INSERT INTO actor_weekly_hours_state(owner_subject,id,set_at) VALUES('test-owner','default',1)`)
+	require.NoError(t, err)
 	seedForecastWork(t, db, "first", 60)
 	seedForecastWork(t, db, "second", 30)
 	preview, err := calendarService.Preview(ctx, calendar.PreviewInput{WorkItemID: "first", LocalDate: friday, StartMinutes: 540, DurationMinutes: 60})

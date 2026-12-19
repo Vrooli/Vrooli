@@ -22,7 +22,9 @@ import (
 
 	"personal-planner/internal/calendar"
 	"personal-planner/internal/focus"
+	"personal-planner/internal/goals"
 	"personal-planner/internal/integrations"
+	"personal-planner/internal/work"
 	"personal-planner/internal/workspace"
 	"personal-planner/internal/workspaceaccess"
 )
@@ -74,6 +76,15 @@ func openDeliveryDB(t *testing.T, path string) *database.RoutedDB {
 	return db
 }
 
+// saveDelivery opts the fixture owner into kinds, first save only.
+func saveDelivery(t *testing.T, db SQLExecutor, kinds []string, reviewMinute int) {
+	t.Helper()
+	settings := DefaultDeliverySettings()
+	settings.Kinds, settings.ReviewMinute = kinds, reviewMinute
+	_, err := SaveDeliverySettings(t.Context(), db, fixtureOwner, settings, 0)
+	require.NoError(t, err)
+}
+
 func loopbackSender(t *testing.T, f *syntheticHub) *HubSender {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -91,7 +102,7 @@ func TestScopedRemindersRespectQuietHoursAndReplayAfterLostAcknowledgment(t *tes
 	key := workspaceaccess.PartitionKey("bound", "", fixtureOwner)
 	path := filepath.Join(t.TempDir(), "planner.db")
 	db := openDeliveryDB(t, path)
-	_, err := db.ExecContext(ctx, `INSERT INTO actor_planning_profiles VALUES (?,'default','America/New_York','monday',480,60,45,1,0)`, fixtureOwner)
+	_, err := db.ExecContext(ctx, `INSERT INTO actor_planning_profiles(owner_subject,id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at) VALUES(?,'default','America/New_York','monday',480,60,45,1,0)`, fixtureOwner)
 	require.NoError(t, err)
 	_, err = db.ExecContext(ctx, `INSERT INTO calendar_events(id,title,notes,availability,timezone,all_day,start_at,end_at,range_start,range_end,revision,created_at,updated_at)
 		VALUES ('fixed','private-fixture-secret','private-fixture-secret','busy','America/New_York',0,
@@ -99,7 +110,7 @@ func TestScopedRemindersRespectQuietHoursAndReplayAfterLostAcknowledgment(t *tes
 	require.NoError(t, err)
 	_, err = db.ExecContext(ctx, `INSERT INTO calendar_event_owners VALUES ('fixed',?)`, fixtureOwner)
 	require.NoError(t, err)
-	require.NoError(t, SaveDeliverySettings(ctx, db, fixtureOwner, DeliverySettings{Kinds: []string{"fixed"}, ReviewMinute: 1080}))
+	saveDelivery(t, db, []string{"fixed"}, 1080)
 
 	clock := schedule.NewFake(time.Date(2026, 12, 2, 11, 55, 0, 0, time.UTC))
 	h := &syntheticHub{received: make(map[string]*shared.Notification)}
@@ -148,7 +159,7 @@ func TestScopedReminderWaitsForSenderSetupWithoutCreatingAnAttempt(t *testing.T)
 	ctx := t.Context()
 	db := openDeliveryDB(t, filepath.Join(t.TempDir(), "planner.db"))
 	key := workspaceaccess.PartitionKey("bound", "", fixtureOwner)
-	require.NoError(t, SaveDeliverySettings(ctx, db, fixtureOwner, DeliverySettings{Kinds: []string{"review"}, ReviewMinute: 1080}))
+	saveDelivery(t, db, []string{"review"}, 1080)
 	clock := schedule.NewFake(time.Date(2026, 12, 2, 19, 0, 0, 0, time.UTC))
 	h := &syntheticHub{received: make(map[string]*shared.Notification)}
 	setup := DeliverySetupRequired
@@ -176,7 +187,7 @@ func TestScopedReminderRechecksResolutionAndExpiresUnknownAcceptance(t *testing.
 	ctx := t.Context()
 	key := workspaceaccess.PartitionKey("bound", "", fixtureOwner)
 	db := openDeliveryDB(t, filepath.Join(t.TempDir(), "planner.db"))
-	require.NoError(t, SaveDeliverySettings(ctx, db, fixtureOwner, DeliverySettings{Kinds: []string{"review"}, ReviewMinute: 1080}))
+	saveDelivery(t, db, []string{"review"}, 1080)
 	clock := schedule.NewFake(time.Date(2026, 12, 2, 19, 0, 0, 0, time.UTC))
 	h := &syntheticHub{received: make(map[string]*shared.Notification)}
 	dispatch := Dispatcher{Clock: clock, Hub: loopbackSender(t, h)}
@@ -277,4 +288,145 @@ func TestScopedFixedRemindersSkipStaleAndCancelledImportedCalendar(t *testing.T)
 	notices, err = (Dispatcher{}).dueNotices(ctx, db, key, fixtureOwner, now, prefs, settings)
 	require.NoError(t, err)
 	require.Empty(t, notices)
+}
+
+func TestWeeklyReviewNoticeFollowsTheChosenDayAndTimeUntilTheTopThreeAreSet(t *testing.T) {
+	ctx := t.Context()
+	db := openDeliveryDB(t, filepath.Join(t.TempDir(), "planner.db"))
+	_, err := db.ExecContext(ctx, `INSERT INTO actor_planning_profiles(owner_subject,id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at) VALUES(?,'default','UTC','monday',480,60,45,1,0)`, fixtureOwner)
+	require.NoError(t, err)
+	settings := DefaultDeliverySettings() // Monday 09:00
+	settings.Kinds = []string{"weekly_review"}
+	due := func(now time.Time) []Notice {
+		t.Helper()
+		notices, err := Dispatcher{}.dueNotices(ctx, db, "key", fixtureOwner, now, ReminderPreferences{}, settings)
+		require.NoError(t, err)
+		return notices
+	}
+	monday := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	require.Empty(t, due(monday.Add(-time.Minute)), "nothing before the chosen time")
+	require.Empty(t, due(monday.Add(24*time.Hour)), "nothing on another day")
+	notices := due(monday)
+	require.Len(t, notices, 1)
+	require.Equal(t, "weekly_review", notices[0].Kind)
+	require.Equal(t, monday.Add(15*time.Hour), notices[0].ExpiresAt, "the nudge lasts the day")
+
+	// A Monday review plans the current week; choosing it ends the nudge.
+	_, err = db.ExecContext(ctx, `INSERT INTO weekly_priorities(week_start,items_json,revision,updated_at) VALUES ('2026-12-07','[{"kind":"work","id":"w"}]',1,'x')`)
+	require.NoError(t, err)
+	require.Empty(t, due(monday))
+
+	// A review on the week's last day plans the next week.
+	settings.WeeklyReviewWeekday, settings.WeeklyReviewMinute = 7, 18*60
+	sunday := time.Date(2026, 12, 13, 18, 0, 0, 0, time.UTC)
+	require.Len(t, due(sunday), 1)
+	_, err = db.ExecContext(ctx, `INSERT INTO weekly_priorities(week_start,items_json,revision,updated_at) VALUES ('2026-12-14','[{"kind":"goal","id":"g"}]',1,'x')`)
+	require.NoError(t, err)
+	require.Empty(t, due(sunday))
+}
+
+func TestDeliverySettingsSaveAtTheirRevisionAndValidateTheWeeklyReview(t *testing.T) {
+	db := openDeliveryDB(t, filepath.Join(t.TempDir(), "planner.db"))
+	ctx := t.Context()
+	settings := DefaultDeliverySettings()
+	settings.Kinds = []string{"weekly_review", "activity_finished"}
+	settings.WeeklyReviewWeekday, settings.WeeklyReviewMinute = 5, 16*60+30
+	revision, err := SaveDeliverySettings(ctx, db, fixtureOwner, settings, 0)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, revision)
+	_, err = SaveDeliverySettings(ctx, db, fixtureOwner, settings, 0)
+	require.ErrorAs(t, err, new(ErrDeliveryConflict))
+	status, err := ReadDeliveryStatus(ctx, db, false)
+	require.NoError(t, err)
+	require.Equal(t, 5, status.WeeklyReviewWeekday)
+	require.Equal(t, 990, status.WeeklyReviewMinute)
+	require.EqualValues(t, 1, status.Revision)
+	for _, bad := range []func(*DeliverySettings){
+		func(s *DeliverySettings) { s.WeeklyReviewWeekday = 0 },
+		func(s *DeliverySettings) { s.WeeklyReviewWeekday = 8 },
+		func(s *DeliverySettings) { s.WeeklyReviewMinute = 1440 },
+	} {
+		invalid := settings
+		bad(&invalid)
+		_, err = SaveDeliverySettings(ctx, db, fixtureOwner, invalid, 1)
+		require.Error(t, err)
+		require.NotErrorAs(t, err, new(ErrDeliveryConflict))
+	}
+	revision, err = SaveDeliverySettings(ctx, db, fixtureOwner, DefaultDeliverySettings(), 1)
+	require.NoError(t, err)
+	require.EqualValues(t, 2, revision)
+}
+
+func TestActivityFinishedNoticeFollowsSourceIntakeWatchedJobs(t *testing.T) {
+	ctx := t.Context()
+	db := openDeliveryDB(t, filepath.Join(t.TempDir(), "planner.db"))
+	now := time.Date(2026, 12, 2, 15, 0, 0, 0, time.UTC)
+	ended := []FinishedActivity{{ID: "job-1", State: "done", EndedAt: now.Add(-30 * time.Minute)}}
+	var asked []time.Time
+	d := Dispatcher{FinishedActivities: func(_ context.Context, _ database.SQLExecutor, at time.Time) ([]FinishedActivity, error) {
+		asked = append(asked, at)
+		return ended, nil
+	}}
+	settings := DeliverySettings{Kinds: []string{"activity_finished"}, ReviewMinute: 18 * 60}
+	first, err := d.dueNotices(ctx, db, "key", fixtureOwner, now, ReminderPreferences{}, settings)
+	require.NoError(t, err)
+	require.Len(t, first, 1)
+	require.Equal(t, "activity_finished", first[0].Kind)
+	require.Equal(t, now.Add(90*time.Minute), first[0].ExpiresAt)
+	again, err := d.dueNotices(ctx, db, "key", fixtureOwner, now.Add(time.Minute), ReminderPreferences{}, settings)
+	require.NoError(t, err)
+	require.Equal(t, first[0].ID, again[0].ID, "the same ending is one notice across ticks")
+	ended[0].State, ended[0].EndedAt = "failed", now.Add(-time.Minute)
+	retried, err := d.dueNotices(ctx, db, "key", fixtureOwner, now, ReminderPreferences{}, settings)
+	require.NoError(t, err)
+	require.NotEqual(t, first[0].ID, retried[0].ID, "a later ending notifies again")
+	require.Equal(t, []time.Time{now, now.Add(time.Minute), now}, asked, "the hook is asked as of each tick")
+}
+
+func TestNoticeTapTargetsOpenTheV4Destinations(t *testing.T) {
+	for kind := range noticeCopy {
+		_, mapped := noticePages[kind]
+		require.True(t, mapped, "notice kind %q needs a tap target", kind)
+	}
+	for _, tc := range []struct {
+		notice Notice
+		page   string
+	}{
+		{Notice{Kind: "fixed"}, "/"}, {Notice{Kind: "upcoming"}, "/"}, {Notice{Kind: "risk"}, "/"},
+		{Notice{Kind: "goal"}, "/goals"}, {Notice{Kind: "goal", Subject: "goal 7"}, "/goals/goal%207"},
+		{Notice{Kind: "review"}, "/review"}, {Notice{Kind: "weekly_review"}, "/review"},
+		{Notice{Kind: "connection"}, "/settings/calendars"},
+		{Notice{Kind: "activity_finished"}, "/calendar"},
+		{Notice{Kind: "focus"}, "/?focus=1"}, {Notice{Kind: "stop"}, "/?focus=1"},
+		{Notice{Kind: "unknown"}, "/"},
+	} {
+		require.Equal(t, tc.page, noticePage(tc.notice), "%+v", tc.notice)
+	}
+}
+
+func TestGoalNoticeNamesItsGoalOnlyWhenThereIsOne(t *testing.T) {
+	ctx := t.Context()
+	db := openDeliveryDB(t, filepath.Join(t.TempDir(), "planner.db"))
+	_, err := db.ExecContext(ctx, goals.Schema()+work.Schema())
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `INSERT INTO goals (id,title,status,progress_method,target_date,created_at,updated_at,revision) VALUES ('g1','Launch','active','manual','2026-12-02',1,1,1)`)
+	require.NoError(t, err)
+	settings := DefaultDeliverySettings()
+	settings.Kinds = []string{"goal"}
+	now := time.Date(2026, 12, 2, 15, 0, 0, 0, time.UTC)
+	due := func() []Notice {
+		t.Helper()
+		notices, err := Dispatcher{}.dueNotices(ctx, db, "key", fixtureOwner, now, ReminderPreferences{}, settings)
+		require.NoError(t, err)
+		return notices
+	}
+	one := due()
+	require.Len(t, one, 1)
+	require.Equal(t, "g1", one[0].Subject)
+	_, err = db.ExecContext(ctx, `INSERT INTO goals (id,title,status,progress_method,target_date,created_at,updated_at,revision) VALUES ('g2','Ship','active','manual','2026-12-02',1,1,1)`)
+	require.NoError(t, err)
+	two := due()
+	require.Len(t, two, 1)
+	require.Empty(t, two[0].Subject, "several goals open the goals list")
+	require.Equal(t, one[0].ID, two[0].ID, "the tap target never changes the notice identity")
 }

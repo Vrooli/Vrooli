@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -60,6 +61,9 @@ type Entry struct {
 	AppliedSequence    int64        `json:"appliedSequence,omitempty"`
 	Reservation        *Reservation `json:"reservation,omitempty"`
 	State              string       `json:"state"`
+	// OpenURL is the absolute address of the intent's owner route for the
+	// browser asking, or "" (see OwnerLinks).
+	OpenURL string `json:"openUrl"`
 }
 
 const entrySelect = `SELECT i.id,i.intent_json,i.work_item_id,i.allocation_id,COALESCE(p.source_sequence,0),
@@ -90,6 +94,40 @@ func (s *Store) List(ctx context.Context, source string) ([]Entry, error) {
 		out = append(out, entry)
 	}
 	return out, rows.Err()
+}
+
+// ListAll returns the intents of every registered source, newest first. It
+// backs cross-source read models such as the Inbox.
+func (s *Store) ListAll(ctx context.Context) ([]Entry, error) {
+	sources := Capabilities()
+	ids := make([]any, 0, len(sources))
+	for _, capability := range sources {
+		ids = append(ids, capability.ID)
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	rows, err := s.db.QueryContext(ctx, entrySelect+`WHERE i.source_id IN (`+placeholders+`) ORDER BY i.updated_at DESC,i.id LIMIT 1000`, ids...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Entry{}
+	now := s.clock.Now()
+	for rows.Next() {
+		entry, err := readEntry(rows, now)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, entry)
+	}
+	return out, rows.Err()
+}
+
+// DisplayName is the registered display name of a source, or its id.
+func DisplayName(source string) string {
+	if capability, ok := capabilityFor(source); ok {
+		return capability.DisplayName
+	}
+	return source
 }
 
 func (s *Store) Get(ctx context.Context, source, id string) (Entry, error) {
@@ -147,6 +185,9 @@ func (s *Store) Deliver(ctx context.Context, delivery Delivery) (Entry, error) {
 		return Entry{}, err
 	}
 	src := delivery.Intent.Source
+	if isActivity(src) {
+		return s.deliverActivity(ctx, delivery, now)
+	}
 	raw, err := deliveryPayload(delivery.Intent)
 	if err != nil {
 		return Entry{}, err
@@ -275,20 +316,42 @@ func (s *Store) SetPlannerEstimate(ctx context.Context, id string, request Plann
 	if request.Minutes < 1 || request.Minutes > 480 {
 		return Entry{}, Invalid{"Planner estimate must be between 1 and 480 minutes"}
 	}
-	return s.command(ctx, id, "planner_estimate", request.CommandKey, request, func(tx *sql.Tx, e Entry) error {
-		if e.Intent.Source.AppID != ContentDeskSource || e.Intent.Source.ObjectType != "marketing.work-intent" {
-			return ErrUnsupported
+	return s.writePlannerEstimate(ctx, id, "planner_estimate", request.CommandKey, request, &request.Minutes)
+}
+
+// RestorePlannerEstimate puts back the Planner estimate an undone command
+// replaced; previous is nil when there was none.
+func (s *Store) RestorePlannerEstimate(ctx context.Context, id string, previous *int, commandKey string) (Entry, error) {
+	if previous != nil && (*previous < 1 || *previous > 480) {
+		return Entry{}, Invalid{"Planner estimate must be between 1 and 480 minutes"}
+	}
+	return s.writePlannerEstimate(ctx, id, "planner_estimate_restore", commandKey, previous, previous)
+}
+
+// AcceptsPlannerEstimate reports whether the owner may say how long this
+// request takes: open Content Desk work of unknown effort that holds no time.
+func (e Entry) AcceptsPlannerEstimate() bool { return e.plannerEstimateRefusal() == nil }
+
+func (e Entry) plannerEstimateRefusal() error {
+	switch {
+	case e.Intent.Source.AppID != ContentDeskSource || e.Intent.Source.ObjectType != ContentDeskObjectType:
+		return ErrUnsupported
+	case e.Intent.Removed || e.Intent.OwnerStatus != "open":
+		return ErrWithdrawn
+	case e.AllocationID != "":
+		return ErrAccepted
+	case e.Intent.Effort == nil || e.Intent.Effort.Remaining.Central != nil:
+		return Invalid{"Content Desk effort must remain unknown; enter a separate Planner estimate only when needed"}
+	}
+	return nil
+}
+
+func (s *Store) writePlannerEstimate(ctx context.Context, id, operation, commandKey string, input any, minutes *int) (Entry, error) {
+	return s.command(ctx, id, operation, commandKey, input, func(tx *sql.Tx, e Entry) error {
+		if err := e.plannerEstimateRefusal(); err != nil {
+			return err
 		}
-		if e.Intent.Removed || e.Intent.OwnerStatus != "open" {
-			return ErrWithdrawn
-		}
-		if e.AllocationID != "" {
-			return ErrAccepted
-		}
-		if e.Intent.Effort == nil || e.Intent.Effort.Remaining.Central != nil {
-			return Invalid{"Content Desk effort must remain unknown; enter a separate Planner estimate only when needed"}
-		}
-		e.Intent.PlannerEstimateMinutes = &request.Minutes
+		e.Intent.PlannerEstimateMinutes = minutes
 		payload, err := json.Marshal(e.Intent)
 		if err != nil {
 			return err

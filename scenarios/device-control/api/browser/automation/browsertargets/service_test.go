@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -173,6 +174,45 @@ func TestDefaultAndNewBrowserHaveIndependentDurableProfiles(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "about:blank", other.URL)
 	require.ErrorIs(t, restarted.Release(ctx, ownerA, after.ID, claimed.LeaseID), ErrLease)
+}
+
+func TestListPrunesAbandonedUntitledProfilesAndKeepsNamedAndDefault(t *testing.T) {
+	root := t.TempDir()
+	svc, _ := newTestService(t, root)
+	ctx := t.Context()
+	now := time.Now()
+	svc.now = func() time.Time { return now }
+	defaultTarget, err := svc.OpenDefault(ctx, ownerA)
+	require.NoError(t, err)
+	untitled, err := svc.Create(ctx, ownerA, "New browser", "untitled-1")
+	require.NoError(t, err)
+	named, err := svc.Create(ctx, ownerA, "Research", "named-1")
+	require.NoError(t, err)
+
+	// While live, and while newly created, an untitled quick browser is listed.
+	live, err := svc.List(ownerA)
+	require.NoError(t, err)
+	require.Len(t, live, 3)
+
+	svc.Flush(ctx)
+	roster, err := svc.List(ownerA)
+	require.NoError(t, err)
+	require.Len(t, roster, 3) // within the grace period
+	now = now.Add(abandonedProfileGrace + time.Second)
+	roster, err = svc.List(ownerA)
+	require.NoError(t, err)
+	require.Len(t, roster, 2)
+	ids := []uuid.UUID{roster[0].ID, roster[1].ID}
+	require.Contains(t, ids, defaultTarget.ID)
+	require.Contains(t, ids, named.ID)
+	require.NotContains(t, ids, untitled.ID)
+
+	// The abandoned profile and its history are removed from disk.
+	removed, err := svc.repository(ownerA).Get(profiles.ProfileID(untitled.ID.String()))
+	require.NoError(t, err)
+	require.Nil(t, removed)
+	_, err = os.Stat(filepath.Join(root, ownerA, "history", untitled.ID.String()))
+	require.True(t, errors.Is(err, os.ErrNotExist))
 }
 
 func TestTargetLeasesFenceOtherViewersAndInterruptedRelease(t *testing.T) {

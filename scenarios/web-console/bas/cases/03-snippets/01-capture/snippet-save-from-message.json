@@ -221,6 +221,12 @@
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       },
       {
+        "id": "edge-ensure-session-hydrate",
+        "source": "ensure-session",
+        "target": "hydrate",
+        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
+      },
+      {
         "id": "e2",
         "source": "hydrate",
         "target": "activate",
@@ -230,6 +236,18 @@
         "id": "e4",
         "source": "activate",
         "target": "reveal",
+        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
+      },
+      {
+        "id": "e13",
+        "source": "reveal",
+        "target": "assert-revealed",
+        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
+      },
+      {
+        "id": "e14",
+        "source": "assert-revealed",
+        "target": "open-save",
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       },
       {
@@ -278,18 +296,6 @@
         "id": "e12",
         "source": "find-captured",
         "target": "assert-captured",
-        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
-      },
-      {
-        "id": "e13",
-        "source": "reveal",
-        "target": "assert-revealed",
-        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
-      },
-      {
-        "id": "e14",
-        "source": "assert-revealed",
-        "target": "open-save",
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       }
     ]

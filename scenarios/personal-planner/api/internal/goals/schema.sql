@@ -68,3 +68,19 @@ CREATE TABLE IF NOT EXISTS milestone_prerequisites (
   PRIMARY KEY (milestone_id, prerequisite_milestone_id)
 );
 CREATE INDEX IF NOT EXISTS idx_milestone_prerequisites_prerequisite ON milestone_prerequisites(prerequisite_milestone_id);
+-- Planning details kept beside the goal row so portable v1 goal records stay stable.
+CREATE TABLE IF NOT EXISTS goal_plans (
+  goal_id TEXT PRIMARY KEY REFERENCES goals(id),
+  pace_minutes_per_week INTEGER NOT NULL DEFAULT 0 CHECK (pace_minutes_per_week BETWEEN 0 AND 10080),
+  color_token TEXT NOT NULL DEFAULT '',
+  lesson TEXT NOT NULL DEFAULT ''
+);
+-- Each pace change, so the outlook can explain why a landing moved.
+CREATE TABLE IF NOT EXISTS goal_pace_history (
+  history_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  goal_id TEXT NOT NULL REFERENCES goals(id),
+  previous_minutes INTEGER NOT NULL,
+  minutes INTEGER NOT NULL,
+  changed_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_goal_pace_history_goal ON goal_pace_history(goal_id, history_id);

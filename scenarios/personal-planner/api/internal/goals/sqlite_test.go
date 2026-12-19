@@ -24,7 +24,7 @@ func TestSQLiteMilestonePrerequisitesBlockCompletionAndRollUpProgress(t *testing
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schemaSQL); err != nil {
+	if _, err := db.Exec(plannerSchema(t)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`INSERT INTO goals (id,title,purpose,status,progress_method,progress_basis_points,target_basis_points,created_at,updated_at,revision) VALUES ('goal-1','Ship','', 'active','milestones',0,10000,1,1,1)`); err != nil {
@@ -81,7 +81,7 @@ func TestSQLiteSetTargetDateRequiresCurrentGoalRevision(t *testing.T) {
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schemaSQL); err != nil {
+	if _, err := db.Exec(plannerSchema(t)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`INSERT INTO goals (id,title,purpose,status,progress_method,progress_basis_points,target_basis_points,target_date,created_at,updated_at,revision) VALUES ('goal-target','Ship','', 'active','manual',0,10000,'2026-11-01',1,1,3)`); err != nil {
@@ -148,7 +148,7 @@ func TestSQLiteMeasuredGoalCreateReadRoundTripKeepsProgressUnknown(t *testing.T)
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schemaSQL); err != nil {
+	if _, err := db.Exec(plannerSchema(t)); err != nil {
 		t.Fatal(err)
 	}
 	repo := NewSQLiteRepository(db, schedule.System())
@@ -201,7 +201,7 @@ func TestSQLiteGoalsAndMilestonesArePrivateToVerifiedOwnerAndLegacyRowsStayUnown
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schemaSQL); err != nil {
+	if _, err := db.Exec(plannerSchema(t)); err != nil {
 		t.Fatal(err)
 	}
 	// These represent preexisting rows. Adding the owner table must not infer
@@ -340,7 +340,7 @@ func TestSQLiteGoalsRequireVerifiedPrincipalForEveryGoalOperation(t *testing.T) 
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if _, err := db.Exec(schemaSQL); err != nil {
+	if _, err := db.Exec(plannerSchema(t)); err != nil {
 		t.Fatal(err)
 	}
 	repo := NewSQLiteRepository(db, schedule.System())

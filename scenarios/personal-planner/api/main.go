@@ -21,6 +21,7 @@ import (
 	"personal-planner/internal/module"
 	"personal-planner/internal/modules"
 	"personal-planner/internal/portability"
+	"personal-planner/internal/portfoliosync"
 	"personal-planner/internal/review"
 	"personal-planner/internal/server"
 	"personal-planner/internal/workspaceaccess"
@@ -48,6 +49,7 @@ import (
 	forecastsH "personal-planner/handlers/forecasts"
 	goalsH "personal-planner/handlers/goals"
 	healthH "personal-planner/handlers/health"
+	inboxH "personal-planner/handlers/inbox"
 	integrationsH "personal-planner/handlers/integrations"
 	portabilityH "personal-planner/handlers/portability"
 	portfolioReadH "personal-planner/handlers/portfolioread"
@@ -89,10 +91,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("authentication configuration failed: %v", err)
 	}
-	portfolioReader, err := plannerPortfolioReader(mode, os.Getenv("PERSONAL_PLANNER_PORTFOLIO_READER"))
+	portfolioReader, err := plannerPortfolioReader(os.Getenv("PERSONAL_PLANNER_PORTFOLIO_READER"))
 	if err != nil {
 		log.Fatalf("Portfolio reader configuration failed: %v", err)
 	}
+	// Portfolio describes this installation's owner; only their workspace
+	// reads it, in every access mode.
+	portfolio := plannerPortfolio{Reader: portfolioReader, OwnerKey: workspaceaccess.InstallationOwnerKey(authConfig.OwnerBindings)}
 	// Resolve the historical database path without opening it. Only an explicit
 	// offline adoption can place legacy records in a private workspace.
 	legacyPath, err := workspaceaccess.LegacyDatabasePath()
@@ -103,7 +108,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("file storage configuration failed: %v", err)
 	}
-	handler, cleanup, err := plannerRuntimeWithPortfolioReader(context.Background(), workspaceaccess.WorkspaceDirectory(legacyPath), primaryFileRoots, log.Default(), portfolioReader,
+	handler, cleanup, err := plannerRuntimeWithPortfolio(context.Background(), workspaceaccess.WorkspaceDirectory(legacyPath), primaryFileRoots, log.Default(), portfolio,
 		accessH.ModuleForMode(workspaceaccess.OwnerKey, mode))
 	if err != nil {
 		log.Fatalf("workspace runtime failed: %v", err)
@@ -118,22 +123,52 @@ func main() {
 	}
 }
 
-const personalLocalMode = "personal_local"
+const (
+	personalLocalMode  = "personal_local"
+	localMultiUserMode = "local_multi_user"
+	remoteVrooliMode   = "remote_vrooli"
+)
 
+// plannerServerConfiguration selects the workspace for each request. In the
+// default mode the interface needs no sign-in: an unidentified caller opens
+// the installation owner's workspace (workspaceaccess.OwnerUIAvailability),
+// while verified sign-ins keep their own. Multi-user mode is the explicit
+// opt-in to restrictive access, where every caller must identify itself.
 func plannerServerConfiguration(mode string, authConfig authn.Config, handler http.Handler) apiserver.Config {
 	out := apiserver.Config{Authentication: &authConfig}
-	if mode == personalLocalMode {
+	switch mode {
+	case personalLocalMode:
 		out.BindAddress = "127.0.0.1"
 		out.Handler = workspaceaccess.PersonalWorkspace(authConfig.OwnerBindings, handler)
-	} else {
+	case localMultiUserMode:
 		out.Handler = workspaceaccess.LocalWorkspace(authConfig.OwnerBindings, handler)
+	default:
+		// The shared viewer resolves its recipient from the caller as it
+		// arrived; the machine-activity webhook carries its own secret.
+		exempt := []string{sharingH.ViewPath, sourceintakeH.ActivityEventsPath}
+		out.Handler = workspaceaccess.LocalWorkspace(authConfig.OwnerBindings,
+			workspaceaccess.OwnerUIAvailability(authConfig.OwnerBindings, exempt, handler))
 	}
 	return out
 }
 
-func plannerPortfolioReader(mode, configured string) (portfolioReadH.Reader, error) {
-	if strings.TrimSpace(configured) != "" || mode != personalLocalMode {
-		return portfolioReadH.ReaderFromEnvironment(configured)
+// plannerPortfolio is this installation's Portfolio: its read-only CLI (nil
+// when this host has none) and the workspace it belongs to.
+type plannerPortfolio struct {
+	Reader   portfoliosync.Reader
+	OwnerKey string
+}
+
+// plannerPortfolioReader is Portfolio's CLI in every access mode: the
+// configured argv when set, else the current account's local install.
+func plannerPortfolioReader(configured string) (portfoliosync.Reader, error) {
+	if strings.TrimSpace(configured) != "" {
+		reader, err := portfolioReadH.ReaderFromEnvironment(configured)
+		if err != nil {
+			return nil, err
+		}
+		exec, _ := reader.(portfolioReadH.ExecReader)
+		return exec, nil
 	}
 	account, err := user.Current()
 	if err != nil {
@@ -145,7 +180,7 @@ func plannerPortfolioReader(mode, configured string) (portfolioReadH.Reader, err
 // plannerPortfolioReaderAtHome discovers only the current account's local
 // Portfolio install. Explicit argv remains the deployment seam for other
 // hosts or service identities.
-func plannerPortfolioReaderAtHome(home, accountHome string) (portfolioReadH.Reader, error) {
+func plannerPortfolioReaderAtHome(home, accountHome string) (portfoliosync.Reader, error) {
 	if !filepath.IsAbs(home) || !filepath.IsAbs(accountHome) {
 		return nil, nil
 	}
@@ -183,17 +218,11 @@ func plannerAccessConfiguration(getenv func(string) string) (string, authn.Confi
 	case personalLocalMode:
 		// Retain the installation's owner binding without constructing
 		// identity providers in local mode.
-		config, err := authn.FromEnvironment(func(key string) string {
-			switch key {
-			case "HOME", "VROOLI_AUTH_OWNER_BINDINGS", "VROOLI_AUTH_OWNER_BINDINGS_FILE", "VROOLI_SCENARIO", "SCENARIO_NAME":
-				return getenv(key)
-			}
-			return ""
-		})
+		config, err := authn.FromEnvironment(ownerBindingEnvironment(getenv))
 		return mode, config, err
-	case "", "remote_vrooli", "local_multi_user":
+	case "", remoteVrooliMode, localMultiUserMode:
 		if mode == "" {
-			mode = "remote_vrooli"
+			mode = remoteVrooliMode
 		}
 		config, err := plannerAuthentication(getenv)
 		return mode, config, err
@@ -203,10 +232,10 @@ func plannerAccessConfiguration(getenv func(string) string) (string, authn.Confi
 }
 
 func plannerRuntime(ctx context.Context, root string, primaryFileRoots storage.Paths, logger *log.Logger, sessionModules ...module.Module) (http.Handler, func() error, error) {
-	return plannerRuntimeWithPortfolioReader(ctx, root, primaryFileRoots, logger, nil, sessionModules...)
+	return plannerRuntimeWithPortfolio(ctx, root, primaryFileRoots, logger, plannerPortfolio{}, sessionModules...)
 }
 
-func plannerRuntimeWithPortfolioReader(ctx context.Context, root string, primaryFileRoots storage.Paths, logger *log.Logger, portfolioReader portfolioReadH.Reader, sessionModules ...module.Module) (http.Handler, func() error, error) {
+func plannerRuntimeWithPortfolio(ctx context.Context, root string, primaryFileRoots storage.Paths, logger *log.Logger, portfolio plannerPortfolio, sessionModules ...module.Module) (http.Handler, func() error, error) {
 	if err := workspaceaccess.PrepareRoot(root); err != nil {
 		return nil, nil, err
 	}
@@ -230,15 +259,20 @@ func plannerRuntimeWithPortfolioReader(ctx context.Context, root string, primary
 		noticeSetup = plannerNoticeSetup(credentialauthority.Default)
 	}
 	googleCalendar := integrationsH.LoadGoogleCalendar(os.Getenv)
+	portfolioSync := portfoliosync.New(portfolio.Reader, clock, portfoliosync.OwnedBy(portfolio.OwnerKey))
+	var portfolioReader portfolioReadH.Reader
+	if reader := portfolioSync.Reader(); reader != nil {
+		portfolioReader = reader
+	}
 	deps := server.Deps{Clock: clock, Logger: logger}
 	var transfers *portability.TransferJobs
 	var previews *calendar.SchedulePreviewJobs
 	mountDomains := func(workspaceDB *database.RoutedDB) http.Handler {
 		return server.New(deps,
-			focusH.Module(workspaceDB, clock, logger), calendarH.Module(workspaceDB, clock, logger, previews),
+			focusH.Module(workspaceDB, clock, logger), calendarH.Module(workspaceDB, clock, logger, previews, portfolioSync),
 			commitmentsH.Module(workspaceDB, clock, logger), forecastsH.Module(workspaceDB, clock, logger),
 			goalsH.Module(workspaceDB, clock, logger), integrationsH.Module(workspaceDB, clock, logger, googleCalendar),
-			reviewH.Module(workspaceDB, clock, logger, noticeSetup), workH.Module(workspaceDB, clock, logger),
+			reviewH.Module(workspaceDB, clock, logger, noticeSetup), workH.Module(workspaceDB, clock, logger), inboxH.Module(workspaceDB, clock, logger, portfolioSync),
 			workspaceH.Module(workspaceDB, clock, logger), portabilityH.Module(workspaceDB, clock, transfers), portfolioReadH.Module(workspaceDB, clock, portfolioReader), sourceintakeH.Module(workspaceDB, clock), sharingH.OwnerModule(workspaceDB, clock, logger),
 			searchH.Module(workspaceDB, clock, logger),
 		).Handler()
@@ -260,9 +294,10 @@ func plannerRuntimeWithPortfolioReader(ctx context.Context, root string, primary
 	if err != nil {
 		logger.Print("Planner background schedule previews unavailable")
 	}
-	scheduleReader, _ := portfolioReader.(portfolioReadH.ScheduleReader)
-	stopReminders := startPlannerReminders(ctx, private, clock, noticeSender, noticeSetup, logger, scheduleReader)
+	stopReminders := startPlannerReminders(ctx, private, clock, noticeSender, noticeSetup, logger)
+	stopPortfolioSync := startPortfolioSync(ctx, private, portfolioSync, portfolio.OwnerKey, logger)
 	stopCalendarRefresh := startCalendarRefresh(ctx, private, clock, logger, googleCalendar)
+	activityEvents, stopMachineActivity := startMachineActivity(ctx, private, clock, logger, os.Getenv, resolveEventsWebhookSecret(os.Getenv))
 
 	// The routing control plane is host-local. It accepts SQL storage leases
 	// from Test Genie directly, never through a browser or the UI proxy.
@@ -276,13 +311,19 @@ func plannerRuntimeWithPortfolioReader(ctx context.Context, root string, primary
 		case "/health", "/api/v1/health", accessH.StatusPath, sharingH.ViewPath:
 			public.ServeHTTP(w, r)
 		default:
+			if r.URL.Path == sourceintakeH.ActivityEventsPath && activityEvents != nil {
+				activityEvents.ServeHTTP(w, r)
+				return
+			}
 			private.ServeHTTP(w, r)
 		}
 	})
 	rootMux.ServeMux.Handle("/", workspaceaccess.BrowserBoundary(routing.PinnedTestModeMiddleware(workspaceaccess.TestWorkspace(db, app))))
 	return middleware.NewSecurityHeadersMiddleware()(rootMux), func() error {
+		stopMachineActivity()
 		stopCalendarRefresh()
 		stopReminders()
+		stopPortfolioSync()
 		if previews != nil {
 			previews.Close()
 		}

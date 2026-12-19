@@ -11,9 +11,12 @@ const profileID = "default"
 var ErrUnverifiedWorkspacePrincipal = errors.New("verified workspace principal required")
 
 type Profile struct {
-	ID                   string
-	Timezone             string
-	WeekStart            string
+	ID        string
+	Timezone  string
+	WeekStart string
+	// DailyCapacityMinutes is derived, never set: the longest day in the
+	// effective weekly hours, 0 when every day is off (D2). It is stored only so
+	// v1 backups and readers keep a consistent value.
 	DailyCapacityMinutes int
 	ReserveMinutes       int
 	FocusSessionMinutes  int
@@ -22,12 +25,11 @@ type Profile struct {
 }
 
 type UpdateInput struct {
-	Timezone             string
-	WeekStart            string
-	DailyCapacityMinutes int
-	ReserveMinutes       int
-	FocusSessionMinutes  int
-	ExpectedRevision     int64
+	Timezone            string
+	WeekStart           string
+	ReserveMinutes      int
+	FocusSessionMinutes int
+	ExpectedRevision    int64
 }
 
 type ErrInvalidProfile struct{ Field, Reason string }
@@ -54,6 +56,9 @@ type Availability struct {
 	Windows    []AvailabilityWindow
 	Exceptions []AvailabilityException
 	Revision   int64
+	// DefaultHours is true while the owner has never saved hours and
+	// Windows are DefaultWeeklyHours.
+	DefaultHours bool
 }
 
 type AvailabilityInput struct {

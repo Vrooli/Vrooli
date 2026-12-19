@@ -21,7 +21,7 @@ func TestConnectMeasuredGoalCreateListRoundTrip(t *testing.T) {
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(g.Schema()); err != nil {
+	if _, err := db.Exec(testSchema()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -94,7 +94,7 @@ func TestConnectGoalsRejectMissingPrincipalAsUnauthenticated(t *testing.T) {
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(g.Schema()); err != nil {
+	if _, err := db.Exec(testSchema()); err != nil {
 		t.Fatal(err)
 	}
 	h := NewConnectHandler(Deps{Service: g.NewService(g.NewSQLiteRepository(db, schedule.System()))})

@@ -23,7 +23,7 @@ func (s *Server) mcpChecksHandler(w http.ResponseWriter, r *http.Request) {
 	unavailable := func() {
 		writeRequestCatalogError(w, r, operation, "credential_operation_failed", "MCP checks unavailable")
 	}
-	if !hubIdentityPresent(r) {
+	if !s.hubOwnerPresent(r) {
 		deny()
 		return
 	}
@@ -60,7 +60,10 @@ func (s *Server) mcpChecksHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
-	hubHeaders(req.Header, r)
+	if err := s.applyOwnerHeaders(r.Context(), r, "integration-hub", req.Header); err != nil {
+		deny()
+		return
+	}
 	resp, err := hubHTTPClient(http.DefaultClient).Do(req)
 	if err != nil {
 		unavailable()

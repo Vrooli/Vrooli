@@ -32,6 +32,7 @@ var webConsoleBrowserPaneRole = principalrole.NewRole("scenario-authenticator:ag
 	"agent-manager", "-browser-pane-delegator", "browser pane delegator")
 
 type paneReceiptIssueRequest struct {
+	Resume              bool   `json:"resume,omitempty"`
 	RunID               string `json:"run_id"`
 	WebConsoleSessionID string `json:"web_console_session_id"`
 	ThreadID            string `json:"thread_id"`
@@ -53,15 +54,18 @@ type paneSessionSummary struct {
 	Handle     string `json:"pane_handle"`
 	Mode       string `json:"mode"`
 	CanControl bool   `json:"can_control"`
+	Controller bool   `json:"controller,omitempty"`
 }
 type paneSessionListResponse struct {
 	Sessions    []paneSessionSummary `json:"sessions"`
 	RunFinished bool                 `json:"run_finished,omitempty"`
 }
 type paneSessionInternal struct {
-	SessionID  string `json:"session_id"`
-	Mode       string `json:"mode"`
-	CanControl bool   `json:"can_control"`
+	UserSelected bool   `json:"user_selected,omitempty"`
+	SessionID    string `json:"session_id"`
+	Mode         string `json:"mode"`
+	CanControl   bool   `json:"can_control"`
+	Controller   bool   `json:"controller,omitempty"`
 }
 type paneSessionInternalResponse struct {
 	RunID    string                `json:"run_id"`
@@ -69,6 +73,7 @@ type paneSessionInternalResponse struct {
 	Sessions []paneSessionInternal `json:"sessions"`
 }
 type paneHandleRecord struct {
+	Resume                                                bool
 	WebSessionID, Owner, RunID, ThreadID, SessionID, Mode string
 	CanControl                                            bool
 	YieldReceipt                                          string
@@ -80,7 +85,7 @@ type paneReceiptGrant struct{ SessionID, Receipt string }
 type browserPaneReceiptResolver interface {
 	Issue(context.Context, string, string, string, string) (string, error)
 	List(context.Context, string) (paneSessionListResponse, error)
-	IssueHandle(context.Context, string, string) (paneReceiptGrant, error)
+	IssueHandle(context.Context, string, string, bool) (paneReceiptGrant, error)
 	ReturnHandle(context.Context, string) error
 }
 
@@ -181,13 +186,13 @@ func validPaneHuman(p identity.Principal) bool {
 // Issue proves ownership through Web Console's live session store, derives the
 // thread from that owner record, then calls AM with Web Console's dedicated
 // service identity. No inbound bearer, thread assertion or owner header is
-// forwarded. BAS receipt material is returned only to the Web Console server.
-func (r *webConsoleBrowserPaneReceiptResolver) Issue(ctx context.Context, webSessionID, runIDRaw, basSessionID, role string) (string, error) {
-	result, err := r.issue(ctx, webSessionID, runIDRaw, basSessionID, role)
+// forwarded. Device Control receipt material is returned only to the Web Console server.
+func (r *webConsoleBrowserPaneReceiptResolver) Issue(ctx context.Context, webSessionID, runIDRaw, browserSessionID, role string) (string, error) {
+	result, err := r.issue(ctx, webSessionID, runIDRaw, browserSessionID, role, paneHandleRecord{})
 	return result.Receipt, err
 }
 
-func (r *webConsoleBrowserPaneReceiptResolver) issue(ctx context.Context, webSessionID, runIDRaw, basSessionID, role string) (paneReceiptIssueResponse, error) {
+func (r *webConsoleBrowserPaneReceiptResolver) issue(ctx context.Context, webSessionID, runIDRaw, browserSessionID, role string, record paneHandleRecord) (paneReceiptIssueResponse, error) {
 	if r == nil || r.store == nil || r.resolve == nil || r.client == nil || r.tokens == nil {
 		return paneReceiptIssueResponse{}, errors.New("browser pane owner unavailable")
 	}
@@ -206,11 +211,11 @@ func (r *webConsoleBrowserPaneReceiptResolver) issue(ctx context.Context, webSes
 	if threadID == "" {
 		return paneReceiptIssueResponse{}, errors.New("browser pane session has no owner-recorded thread")
 	}
-	if _, err := uuid.Parse(strings.TrimSpace(runIDRaw)); err != nil || basSessionID == "" || (role != "observe" && role != "control") {
+	if _, err := uuid.Parse(strings.TrimSpace(runIDRaw)); err != nil || browserSessionID == "" || (role != "observe" && role != "control") {
 		return paneReceiptIssueResponse{}, errors.New("browser pane selector is invalid")
 	}
 	payload, err := json.Marshal(paneReceiptIssueRequest{RunID: runIDRaw, WebConsoleSessionID: webSessionID, ThreadID: threadID,
-		SessionID: basSessionID, Role: role, OwnerSubject: principal.OwnerSubject()})
+		SessionID: browserSessionID, Role: role, OwnerSubject: principal.OwnerSubject(), Resume: role == "control" && record.Resume, YieldReceipt: record.YieldReceipt})
 	if err != nil {
 		return paneReceiptIssueResponse{}, errors.New("Agent Manager pane request invalid")
 	}
@@ -242,7 +247,7 @@ func (r *webConsoleBrowserPaneReceiptResolver) issue(ctx context.Context, webSes
 	if err := decoder.Decode(&trailing); err != io.EOF {
 		return paneReceiptIssueResponse{}, errors.New("Agent Manager pane response has trailing data")
 	}
-	if result.SessionID != basSessionID || result.Role != role || strings.TrimSpace(result.Receipt) == "" || (role == "control" && (strings.TrimSpace(result.YieldReceipt) == "" || result.ExpiresAt.IsZero())) {
+	if result.SessionID != browserSessionID || result.Role != role || strings.TrimSpace(result.Receipt) == "" || (role == "control" && (strings.TrimSpace(result.YieldReceipt) == "" || result.ExpiresAt.IsZero())) {
 		return paneReceiptIssueResponse{}, errors.New("Agent Manager pane response binding mismatch")
 	}
 	return result, nil
@@ -279,6 +284,9 @@ func (r *webConsoleBrowserPaneReceiptResolver) requestBoundPane(ctx context.Cont
 	binding := map[string]string{"web_console_session_id": webSessionID, "thread_id": thread, "owner_subject": meta.Owner}
 	if expectedRun != "" {
 		binding["expected_run_id"] = expectedRun
+	}
+	if path == "/api/v1/browser/pane/pair" && expectedOwner == "" {
+		binding["purpose"] = "agent-tab"
 	}
 	payload, err := json.Marshal(binding)
 	if err != nil {
@@ -340,7 +348,7 @@ func (r *webConsoleBrowserPaneReceiptResolver) List(ctx context.Context, webSess
 	}
 	public := paneSessionListResponse{Sessions: make([]paneSessionSummary, 0, len(result.Sessions))}
 	for _, session := range result.Sessions {
-		if strings.TrimSpace(session.SessionID) == "" || strings.TrimSpace(session.Mode) == "" {
+		if !validBrowserSessionSelector(session.SessionID) || strings.TrimSpace(session.Mode) == "" {
 			return paneSessionListResponse{}, fmt.Errorf("%w: Agent Manager pane session invalid", errPaneDiscovery)
 		}
 		raw := make([]byte, 24)
@@ -358,16 +366,17 @@ func (r *webConsoleBrowserPaneReceiptResolver) List(ctx context.Context, webSess
 			r.handlesMu.Unlock()
 			return paneSessionListResponse{}, fmt.Errorf("%w: browser pane handle capacity reached", errPaneDiscovery)
 		}
-		r.handles[handle] = paneHandleRecord{WebSessionID: webSessionID, Owner: owner, RunID: result.RunID, ThreadID: thread, SessionID: session.SessionID, Mode: session.Mode, CanControl: session.CanControl, Expires: time.Now().Add(2 * time.Minute)}
+		r.handles[handle] = paneHandleRecord{WebSessionID: webSessionID, Owner: owner, RunID: result.RunID, ThreadID: thread, SessionID: session.SessionID, Mode: session.Mode, CanControl: session.CanControl, Resume: session.Controller, Expires: time.Now().Add(2 * time.Minute)}
 		r.handlesMu.Unlock()
-		public.Sessions = append(public.Sessions, paneSessionSummary{Handle: handle, Mode: session.Mode, CanControl: session.CanControl})
+		public.Sessions = append(public.Sessions, paneSessionSummary{Handle: handle, Mode: session.Mode, CanControl: session.CanControl, Controller: session.Controller})
 	}
+	r.hosts.confirmTab(chromeRun{ID: result.RunID, Session: webSessionID}, chromeDigest(owner), result.Sessions)
 	return public, nil
 }
 
 // IssueHandle resolves a short-lived Web Console alias server-side. Neither
-// browser/run IDs nor the one-use BAS receipt cross the browser boundary.
-func (r *webConsoleBrowserPaneReceiptResolver) IssueHandle(ctx context.Context, handle, role string) (paneReceiptGrant, error) {
+// browser/run IDs nor the one-use Device Control receipt cross the browser boundary.
+func (r *webConsoleBrowserPaneReceiptResolver) IssueHandle(ctx context.Context, handle, role string, releaseControl bool) (paneReceiptGrant, error) {
 	if role != "observe" && role != "control" {
 		return paneReceiptGrant{}, errors.New("browser pane role is invalid")
 	}
@@ -377,13 +386,18 @@ func (r *webConsoleBrowserPaneReceiptResolver) IssueHandle(ctx context.Context, 
 	}
 	r.handlesMu.Lock()
 	record, ok := r.handles[handle]
-	if ok && (record.Expires.Before(time.Now()) || record.Owner != principal.OwnerSubject()) {
+	if ok && !record.Expires.After(time.Now()) {
 		delete(r.handles, handle)
 		ok = false
 	}
 	r.handlesMu.Unlock()
-	if !ok {
+	if !ok || record.Owner != principal.OwnerSubject() {
 		return paneReceiptGrant{}, errors.New("browser pane handle is missing or expired")
+	}
+	// Neither an automatic observer nor a lost WebSocket can request a
+	// release. Only the exact controller alias can carry the server-held yield.
+	if releaseControl != (record.YieldReceipt != "") || (releaseControl && role != "observe") {
+		return paneReceiptGrant{}, errors.New("browser control handback does not match this pane")
 	}
 	if role == "control" && !record.CanControl {
 		return paneReceiptGrant{}, errors.New("browser pane controller permission is unavailable")
@@ -418,7 +432,7 @@ func (r *webConsoleBrowserPaneReceiptResolver) IssueHandle(ctx context.Context, 
 	if thread != record.ThreadID {
 		return paneReceiptGrant{}, errors.New("browser pane thread association changed")
 	}
-	issued, err := r.issue(ctx, webSessionID, record.RunID, record.SessionID, role)
+	issued, err := r.issue(ctx, webSessionID, record.RunID, record.SessionID, role, record)
 	if err != nil {
 		return paneReceiptGrant{}, err
 	}
@@ -433,6 +447,7 @@ func (r *webConsoleBrowserPaneReceiptResolver) IssueHandle(ctx context.Context, 
 			return paneReceiptGrant{}, errors.New("browser pane handle changed during control yield")
 		}
 		current.YieldReceipt = issued.YieldReceipt
+		current.Resume = false
 		current.ControlIssuePending = false
 		// A late takeover needs the full, newly verified controller lifetime.
 		current.Expires = issued.ExpiresAt
@@ -452,7 +467,7 @@ func (r *webConsoleBrowserPaneReceiptResolver) finishControlIssue(handle string,
 }
 
 // ReturnHandle resumes the exact parked run only after the stream proxy has
-// attached the observer role, which rotates BAS's one-use controller cookie.
+// attached the observer role, which rotates Device Control's one-use controller cookie.
 func (r *webConsoleBrowserPaneReceiptResolver) ReturnHandle(ctx context.Context, handle string) error {
 	if r == nil || r.store == nil || r.resolve == nil || r.client == nil || r.tokens == nil {
 		return errors.New("browser pane owner unavailable")
@@ -543,9 +558,10 @@ func paneSessionID(w http.ResponseWriter, r *http.Request, operation string) (st
 }
 
 type panePairResponse struct {
-	PairingCode  string    `json:"pairing_code"`
-	BridgeOrigin string    `json:"bridge_origin"`
-	ExpiresAt    time.Time `json:"expires_at"`
+	Return       *chromeRoute `json:"return_route,omitempty"`
+	PairingCode  string       `json:"pairing_code"`
+	BridgeOrigin string       `json:"bridge_origin"`
+	ExpiresAt    time.Time    `json:"expires_at"`
 }
 
 func browserPanePairHandler(resolver *webConsoleBrowserPaneReceiptResolver) http.HandlerFunc {
@@ -560,7 +576,7 @@ func browserPanePairHandler(resolver *webConsoleBrowserPaneReceiptResolver) http
 		if !ok {
 			return
 		}
-		result, ok := resolver.pairForHost(w, r, id)
+		result, ok := resolver.pairForHost(w, r, id, "")
 		if !ok {
 			return
 		}
@@ -576,33 +592,65 @@ func browserPanePairHandler(resolver *webConsoleBrowserPaneReceiptResolver) http
 	}
 }
 
-func (resolver *webConsoleBrowserPaneReceiptResolver) pairForHost(w http.ResponseWriter, r *http.Request, id string) (panePairResponse, bool) {
-	const op = "browser_pane.pair"
-	resp, _, _, err := resolver.requestPane(r.Context(), id, "/api/v1/browser/pane/pair")
+type pairForHostFailure struct {
+	code    string
+	message string
+}
+
+func (failure *pairForHostFailure) Error() string { return failure.message }
+
+func (resolver *webConsoleBrowserPaneReceiptResolver) pairForHost(w http.ResponseWriter, r *http.Request, id, host string) (panePairResponse, bool) {
+	result, err := resolver.pairForHostRequest(r, id, host)
 	if err != nil {
-		if errors.Is(err, errPaneDelegation) || errors.Is(err, errPaneDiscovery) {
-			writeRequestCatalogError(w, r, op, "dependency_unavailable", "Browser pairing is unavailable")
+		var failure *pairForHostFailure
+		if errors.As(err, &failure) {
+			writeRequestCatalogError(w, r, "browser_pane.pair", failure.code, failure.message)
 		} else {
-			writeRequestCatalogError(w, r, op, "permission_denied", "This browser session is unavailable")
+			writeRequestCatalogError(w, r, "browser_pane.pair", "dependency_unavailable", "Browser pairing is unavailable")
 		}
 		return panePairResponse{}, false
+	}
+	return result, true
+}
+
+func (resolver *webConsoleBrowserPaneReceiptResolver) pairForHostRequest(r *http.Request, id, host string) (panePairResponse, error) {
+	resp, _, owner, err := resolver.requestPane(r.Context(), id, "/api/v1/browser/pane/pair")
+	if err != nil {
+		if errors.Is(err, errPaneDelegation) || errors.Is(err, errPaneDiscovery) {
+			return panePairResponse{}, &pairForHostFailure{code: "dependency_unavailable", message: "Browser pairing is unavailable"}
+		}
+		return panePairResponse{}, &pairForHostFailure{code: "permission_denied", message: "This browser session is unavailable"}
 	}
 	defer resp.Body.Close()
 	switch resp.StatusCode {
 	case http.StatusConflict, http.StatusGone:
-		writeRequestCatalogError(w, r, op, "session_state_conflict", "No pending browser connection")
-		return panePairResponse{}, false
+		var upstream struct {
+			Error string `json:"error"`
+		}
+		_ = json.NewDecoder(io.LimitReader(resp.Body, 2<<10)).Decode(&upstream)
+		switch {
+		case resp.StatusCode == http.StatusGone || upstream.Error == "browser_run_not_active":
+			return panePairResponse{}, &pairForHostFailure{code: "browser_run_not_active", message: "Start a message in this conversation before connecting Chrome"}
+		case upstream.Error == "no_pending_browser_pairing":
+			return panePairResponse{}, &pairForHostFailure{code: "browser_pairing_unavailable", message: "Ask the agent to start a browser in this conversation, then try again"}
+		default:
+			return panePairResponse{}, &pairForHostFailure{code: "session_state_conflict", message: "No pending browser connection"}
+		}
 	case http.StatusForbidden:
-		writeRequestCatalogError(w, r, op, "permission_denied", "This browser session is unavailable")
-		return panePairResponse{}, false
+		return panePairResponse{}, &pairForHostFailure{code: "permission_denied", message: "This browser session is unavailable"}
 	case http.StatusOK:
 		// Never forward or log the raw response, including decoding errors.
-		var result panePairResponse
+		var result chromePairGrant
 		body, err := io.ReadAll(io.LimitReader(resp.Body, 4097))
 		if err == nil && len(body) <= 4096 && json.Unmarshal(body, &result) == nil && result.PairingCode != "" && result.BridgeOrigin != "" && result.ExpiresAt.After(time.Now()) {
-			return result, true
+			result.Return = nil
+			if resolver.hosts != nil && (host != "" || localOperatorTransport(r)) {
+				resolver.hosts.mu.Lock()
+				result.Return = resolver.hosts.keepTabLocked(id, chromeDigest(owner), host, result.SessionID)
+				resolver.hosts.mu.Unlock()
+			}
+			return result.panePairResponse, nil
 		}
 	}
-	writeRequestCatalogError(w, r, op, "dependency_unavailable", "Browser pairing is unavailable")
-	return panePairResponse{}, false
+	return panePairResponse{}, &pairForHostFailure{code: "dependency_unavailable", message: "Browser pairing is unavailable"}
 }

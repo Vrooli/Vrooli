@@ -19,10 +19,7 @@ import (
 // a different workspace. The API TCP listener is bound to loopback in this mode.
 func PersonalWorkspace(bindings []authn.OwnerBinding, next http.Handler) http.Handler {
 	owner := localOwner(bindings)
-	key := PartitionKey(string(owner.Source), owner.Issuer, owner.Subject)
-	if owner.CanonicalSubject != "" {
-		key = PartitionKey("bound", "", owner.CanonicalSubject)
-	}
+	key := InstallationOwnerKey(bindings)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "private, no-store")
 		ctx := r.Context()
@@ -35,6 +32,17 @@ func PersonalWorkspace(bindings []authn.OwnerBinding, next http.Handler) http.Ha
 		ctx = context.WithValue(identity.WithPrincipal(ctx, owner), personalWorkspaceKey{}, key)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// InstallationOwnerKey is the workspace of this installation's owner: the
+// partition the OS owner (and, when bound, the same person's verified sign-in)
+// opens. Server-owned feeds about this machine are delivered only there.
+func InstallationOwnerKey(bindings []authn.OwnerBinding) string {
+	owner := localOwner(bindings)
+	if owner.CanonicalSubject != "" {
+		return PartitionKey("bound", "", owner.CanonicalSubject)
+	}
+	return PartitionKey(string(owner.Source), owner.Issuer, owner.Subject)
 }
 
 func privateApplicationRequest(r *http.Request) bool {

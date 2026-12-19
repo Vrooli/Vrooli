@@ -54,11 +54,11 @@ func TestCalendarLegacyNumericBoundsOnRead(t *testing.T) {
 		}
 		require.Equal(t, connect.CodeDataLoss, connect.CodeOf(err))
 	})
-	t.Run("legacy profile capacity", func(t *testing.T) {
+	t.Run("legacy profile capacity no longer participates", func(t *testing.T) {
+		// Capacity follows working hours (D2); the stored number is ignored
+		// and this Thursday uses the default 09:00-18:00 day.
 		result, err := handler.ListTodayAllocations(ctx, connect.NewRequest(&v.ListTodayAllocationsRequest{LocalDate: "2026-12-03"}))
-		if result != nil {
-			t.Fatalf("invalid stored profile capacity projected as %d", result.Msg.WholeDay.DailyCapMinutes)
-		}
-		require.Equal(t, connect.CodeDataLoss, connect.CodeOf(err))
+		require.NoError(t, err)
+		require.EqualValues(t, 540, result.Msg.WholeDay.AvailabilityMinutes)
 	})
 }

@@ -6,6 +6,9 @@ const AUTH_STATE_KEY = "vrooli.web.auth-state";
 const AUTH_VERIFIER_KEY = "vrooli.web.auth-verifier";
 const AUTH_RETURN_KEY = "vrooli.web.auth-return";
 const AUTH_REDIRECT_KEY = "vrooli.web.auth-redirect";
+// A signed-out workspace makes many sequential requests while it opens.
+// Recheck periodically for a sign-in in another tab. Callbacks bypass this.
+const SIGNED_OUT_RECHECK_MS = 15_000;
 
 interface StoredAccessToken {
   accessToken: string;
@@ -19,6 +22,7 @@ const authFetch: typeof fetch = async (input, init) => {
 
 const authClient = new AuthClient({ baseURL: window.location.origin, fetchImpl: authFetch });
 let webAccessToken: StoredAccessToken | null = null;
+let signedOutUntil = 0;
 let accessTokenRequest: Promise<string | null> | null = null;
 let authGeneration = 0;
 let authCallbackRequest: Promise<boolean> | null = null;
@@ -47,6 +51,7 @@ function cacheWebAccessToken(accessToken: string, expiresAt: string): string | n
     return null;
   }
   authGeneration++;
+  signedOutUntil = 0;
   webAccessToken = { accessToken, expiresAt };
   return accessToken;
 }
@@ -57,6 +62,7 @@ export function getWebAccessToken(): string | null {
 
 function clearWebAccessToken(): void {
   authGeneration++;
+  signedOutUntil = 0;
   webAccessToken = null;
   accessTokenRequest = null;
   clearLegacyAccessToken();
@@ -65,12 +71,13 @@ function clearWebAccessToken(): void {
 async function reacquireWebAccessToken(): Promise<string | null> {
   const current = currentWebAccessToken();
   if (current) return current.accessToken;
+  if (Date.now() < signedOutUntil) return null;
   if (accessTokenRequest) return accessTokenRequest;
   const generation = authGeneration;
   // Shared by unrelated requests. A caller cancelling must not cancel this
   // refresh, but a stalled refresh must not poison every subsequent retry.
   const controller = new AbortController();
-  const deadline = setTimeout(() => controller.abort(), 20_000);
+  const deadline = setTimeout(() => { controller.abort(); }, 20_000);
   const request = authClient.request<{ access_token?: string; expires_at?: string }>("/api/v1/auth/subscription/access-token", { method: "GET", signal: controller.signal })
     .then((result) => generation === authGeneration
       ? cacheWebAccessToken(result.access_token ?? "", result.expires_at ?? "")
@@ -79,7 +86,10 @@ async function reacquireWebAccessToken(): Promise<string | null> {
       // Anonymous browser sessions are expected. Keep that state as `null`,
       // while allowing dependency and transport failures to reach the caller's
       // existing action reporter instead of silently treating them as signed out.
-      if (cause instanceof APIError && cause.code === "subscription_sign_in_required") return null;
+      if (cause instanceof APIError && cause.code === "subscription_sign_in_required") {
+        if (generation === authGeneration) signedOutUntil = Date.now() + SIGNED_OUT_RECHECK_MS;
+        return null;
+      }
       throw cause;
     })
     .finally(() => {

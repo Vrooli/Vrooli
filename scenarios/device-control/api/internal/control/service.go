@@ -90,6 +90,8 @@ type Service struct {
 	}
 	inventoryTimeout   time.Duration
 	reconnects         *reconnectGate
+	adbServer          *adbServerGate
+	wirelessHeal       *reconnectGate
 	pendingPairings    map[string]pendingPairing
 	bridgeInventoryErr string
 	maxVolumePercent   int
@@ -194,6 +196,8 @@ func newService(registry *strategyregistry.Registry, anchors *internalflows.Anch
 		observedStates:     map[string]any{},
 		inventoryTimeout:   defaultInventoryTimeout,
 		reconnects:         &reconnectGate{},
+		adbServer:          &adbServerGate{},
+		wirelessHeal:       &reconnectGate{},
 		pendingPairings:    map[string]pendingPairing{},
 		maxVolumePercent:   DefaultMaxVolumePercent,
 	}

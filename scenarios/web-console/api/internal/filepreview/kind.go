@@ -7,7 +7,7 @@
 // the session store. Package main adapts the live session cwd into Resolve and
 // wires the Connect handler + blob route around Store. This keeps path
 // resolution, classification, and the id store independently unit-testable and
-// reusable by future web-console surfaces (records, BAS runs, plan drill-downs)
+// reusable by future web-console surfaces (records, browser runs, plan drill-downs)
 // without dragging conversation semantics along.
 package filepreview
 

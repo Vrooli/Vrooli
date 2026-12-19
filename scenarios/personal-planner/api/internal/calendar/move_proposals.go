@@ -92,7 +92,7 @@ func (r *sqliteRepository) PreviewMove(ctx context.Context, in PreviewMoveInput)
 	state, reason := "feasible", "This move fits the current availability and allocation constraints."
 	if err := r.checkExistingSession(ctx, tx, &after, source.DurationMinutes, false); err != nil {
 		state, reason = "blocked", err.Error()
-	} else if err := r.validatePlacement(ctx, tx, after, source.ID, 0); err != nil {
+	} else if err := r.validatePlacement(ctx, tx, after, source.ID); err != nil {
 		state, reason = "blocked", err.Error()
 	}
 	base, err := scheduleRevision(ctx, tx)
@@ -145,7 +145,7 @@ func (r *sqliteRepository) ApplyMove(ctx context.Context, in ApplyMoveInput) (Al
 		if err := r.checkExistingSession(ctx, tx, &source, source.DurationMinutes, false); err != nil {
 			return Allocation{}, err
 		}
-		if err := r.validatePlacement(ctx, tx, source, source.ID, 0); err != nil {
+		if err := r.validatePlacement(ctx, tx, source, source.ID); err != nil {
 			return Allocation{}, err
 		}
 		if err := updateAllocation(ctx, tx, &source); err != nil {
@@ -190,7 +190,7 @@ func (r *sqliteRepository) UndoMove(ctx context.Context, in UndoMoveInput) (Undo
 		if err := r.checkExistingSession(ctx, tx, &current, current.DurationMinutes, false); err != nil {
 			return UndoMoveResult{ReversePreview: &current, Reason: "The earlier time no longer satisfies the work session policy."}, nil
 		}
-		if err := r.validatePlacement(ctx, tx, current, current.ID, 0); err != nil {
+		if err := r.validatePlacement(ctx, tx, current, current.ID); err != nil {
 			return UndoMoveResult{ReversePreview: &current, Reason: "The earlier time is no longer available. Review the reverse move before changing the schedule."}, nil
 		}
 		if err := updateAllocation(ctx, tx, &current); err != nil {

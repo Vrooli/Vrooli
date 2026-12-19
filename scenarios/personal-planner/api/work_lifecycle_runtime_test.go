@@ -77,7 +77,7 @@ func TestPrivateWorkspaceTaskLifecycle(t *testing.T) {
 	allocations, err := calendar.ListAllocations(ctx, workspaceRequest(&calv1.ListAllocationsRequest{StartLocalDate: date, EndLocalDate: date}, alice))
 	require.NoError(t, err)
 	require.Empty(t, allocations.Msg.GetAllocations())
-	require.Equal(t, int64(1), lifecycleCalibrationCount(t, server, alice), "the archive preserves linked learning evidence")
+	require.Equal(t, 1, lifecycleActualCount(t, focus, alice, date, id), "the archive preserves linked learning evidence")
 
 	occupant, err := tasks.CreateWorkItem(ctx, workspaceRequest(&workv1.CreateWorkItemRequest{Title: "Independent conflict task", RemainingMinutes: 30}, alice))
 	require.NoError(t, err)
@@ -122,7 +122,7 @@ func TestPrivateWorkspaceTaskLifecycle(t *testing.T) {
 	theirs, err := tasks.GetWorkItem(ctx, workspaceRequest(&workv1.GetWorkItemRequest{Id: other.Msg.GetWorkItem().GetId()}, bob))
 	require.NoError(t, err)
 	require.Equal(t, draft.Title, theirs.Msg.GetWorkItem().GetTitle())
-	require.Equal(t, int64(0), lifecycleCalibrationCount(t, server, alice))
+	require.Zero(t, lifecycleActualCount(t, focus, alice, date, id), "permanent deletion erases the linked actuals")
 	status, body = lifecycleRequest(t, server, http.MethodGet, portabilityH.ExportPath, alice, "", "")
 	require.Equal(t, http.StatusOK, status, string(body))
 	require.NotContains(t, string(body), id)
@@ -130,15 +130,20 @@ func TestPrivateWorkspaceTaskLifecycle(t *testing.T) {
 	require.Contains(t, string(body), "Independent conflict task")
 }
 
-func lifecycleCalibrationCount(t *testing.T, server *httptest.Server, token string) int64 {
+// lifecycleActualCount counts the recorded actuals linked to one work item
+// on a day. The work in this test is never finished, so it has no estimate
+// ratio; its learning evidence is the actual itself.
+func lifecycleActualCount(t *testing.T, focus focusconnect.FocusServiceClient, token, date, workID string) int {
 	t.Helper()
-	status, body := lifecycleRequest(t, server, http.MethodGet, "/api/v1/review/calibration?period=all_time", token, "", "")
-	require.Equal(t, http.StatusOK, status, string(body))
-	var value struct {
-		SampleSize int64 `json:"sample_size"`
+	listed, err := focus.ListActuals(t.Context(), workspaceRequest(&focusv1.ListActualsRequest{LocalDate: date}, token))
+	require.NoError(t, err)
+	count := 0
+	for _, actual := range listed.Msg.GetActuals() {
+		if actual.GetWorkItemId() == workID {
+			count++
+		}
 	}
-	require.NoError(t, json.Unmarshal(body, &value))
-	return value.SampleSize
+	return count
 }
 
 func lifecycleRequest(t *testing.T, server *httptest.Server, method, path, token, header, value string) (int, []byte) {

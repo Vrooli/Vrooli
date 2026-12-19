@@ -60,7 +60,7 @@ func TestBrowserPaneReceiptResolverChecksWebConsoleOwnerAndUsesDedicatedAMIdenti
 	}
 }
 
-func TestBrowserPaneHandleKeepsRunAndBASIDsServerSide(t *testing.T) {
+func TestBrowserPaneHandleKeepsRunAndBrowserIDsServerSide(t *testing.T) {
 	for _, private := range []bool{false, true} {
 		t.Run(fmt.Sprintf("private=%t", private), func(t *testing.T) {
 			var listBody, issueBody []byte
@@ -147,7 +147,7 @@ func TestBrowserPaneHandleKeepsRunAndBASIDsServerSide(t *testing.T) {
 			record.CanControl = false
 			resolver.handles[listed.Sessions[0].Handle] = record
 			resolver.handlesMu.Unlock()
-			if _, err := resolver.IssueHandle(ctx, listed.Sessions[0].Handle, "control"); err == nil {
+			if _, err := resolver.IssueHandle(ctx, listed.Sessions[0].Handle, "control", false); err == nil {
 				t.Fatal("control role issued when the owner listed observe-only")
 			}
 			record.CanControl = true
@@ -156,28 +156,41 @@ func TestBrowserPaneHandleKeepsRunAndBASIDsServerSide(t *testing.T) {
 			resolver.handles[listed.Sessions[0].Handle] = record
 			resolver.handlesMu.Unlock()
 			ownerCallsBeforePending := len(ownerCalls)
-			if _, err := resolver.IssueHandle(ctx, listed.Sessions[0].Handle, "control"); err == nil || len(ownerCalls) != ownerCallsBeforePending {
+			if _, err := resolver.IssueHandle(ctx, listed.Sessions[0].Handle, "control", false); err == nil || len(ownerCalls) != ownerCallsBeforePending {
 				t.Fatalf("in-flight control yield reached AM: calls=%v err=%v", ownerCalls, err)
 			}
 			record.ControlIssuePending = false
 			resolver.handlesMu.Lock()
 			resolver.handles[listed.Sessions[0].Handle] = record
 			resolver.handlesMu.Unlock()
-			control, err := resolver.IssueHandle(ctx, listed.Sessions[0].Handle, "control")
+			foreign := identity.WithPrincipal(ctx, identity.Principal{Kind: identity.ActorHuman, Verified: true, Subject: "foreign-owner", Source: identity.SourcePersonalLocal, Scopes: []string{"web-console:write"}, ExpiresAt: time.Now().Add(time.Hour)})
+			if _, err := resolver.IssueHandle(foreign, listed.Sessions[0].Handle, "observe", false); err == nil {
+				t.Fatal("another owner used this pane")
+			}
+			if _, err := resolver.IssueHandle(ctx, listed.Sessions[0].Handle, "observe", true); err == nil {
+				t.Fatal("viewer without a control yield requested handback")
+			}
+			control, err := resolver.IssueHandle(ctx, listed.Sessions[0].Handle, "control", false)
 			if err != nil || control.SessionID != "bas-private" || control.Receipt != "receipt-private" || !strings.Contains(string(issueBody), `"role":"control"`) {
 				t.Fatalf("owner-attested takeover failed: grant=%+v err=%v request=%s", control, err, issueBody)
 			}
 			controlCalls := len(ownerCalls)
-			if _, err := resolver.IssueHandle(ctx, listed.Sessions[0].Handle, "control"); err == nil || len(ownerCalls) != controlCalls {
+			if _, err := resolver.IssueHandle(ctx, listed.Sessions[0].Handle, "control", false); err == nil || len(ownerCalls) != controlCalls {
 				t.Fatalf("overlapping control yield reached AM: calls=%v err=%v", ownerCalls, err)
 			}
 			issueBody = nil
-			grant, err := resolver.IssueHandle(ctx, listed.Sessions[0].Handle, "observe")
+			if _, err := resolver.IssueHandle(ctx, listed.Sessions[0].Handle, "observe", false); err == nil || len(ownerCalls) != controlCalls {
+				t.Fatal("automatic observer returned active control")
+			}
+			grant, err := resolver.IssueHandle(ctx, listed.Sessions[0].Handle, "observe", true)
 			if err != nil || grant.SessionID != "bas-private" || grant.Receipt != "receipt-private" {
 				t.Fatalf("grant=%+v err=%v", grant, err)
 			}
 			if !strings.Contains(string(issueBody), "d28e41fa-c82a-4e6f-8c3b-0e6c50d9dc6c") || !strings.Contains(string(issueBody), "bas-private") || !strings.Contains(string(issueBody), "thread-private") {
 				t.Fatalf("server did not resolve handle to exact owner binding: %s", issueBody)
+			}
+			if !strings.Contains(string(issueBody), `"yield_receipt":"server-only-yield"`) {
+				t.Fatal("explicit return did not bind the original yield")
 			}
 			if strings.Contains(string(issueBody), "receipt-private") || strings.Contains(string(issueBody), "lease") {
 				t.Fatalf("browser handle resolution leaked authority: %s", issueBody)
@@ -220,7 +233,7 @@ func TestBrowserPaneHandleExpiresAndCapacityFailsClosed(t *testing.T) {
 	ctx := identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorHuman, Subject: "human-1", Verified: true, Source: identity.SourcePersonalLocal, Scopes: []string{"web-console:write"}, ExpiresAt: time.Now().Add(time.Hour)})
 	resolver := newWebConsoleBrowserPaneReceiptResolver(nil)
 	resolver.handles["expired"] = paneHandleRecord{Owner: "human-1", WebSessionID: "wc-1", Expires: time.Now().Add(-time.Second)}
-	if _, err := resolver.IssueHandle(ctx, "expired", "observe"); err == nil {
+	if _, err := resolver.IssueHandle(ctx, "expired", "observe", false); err == nil {
 		t.Fatal("expired handle unexpectedly issued a receipt")
 	}
 	owner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -293,7 +306,7 @@ func TestBrowserPanePair(t *testing.T) {
 			w.Write([]byte("synthetic-code"))
 			return
 		}
-		json.NewEncoder(w).Encode(panePairResponse{"synthetic-code", "http://127.0.0.1:1234", time.Now().Add(time.Minute)})
+		json.NewEncoder(w).Encode(panePairResponse{PairingCode: "synthetic-code", BridgeOrigin: "http://127.0.0.1:1234", ExpiresAt: time.Now().Add(time.Minute)})
 	}))
 	defer owner.Close()
 	store := browserPaneTestSessionStore{meta: sessionstore.Metadata{ID: "wc-1", Owner: "human-1", Status: sessionstore.StatusLive, NativeThreadID: "thread-1"}}

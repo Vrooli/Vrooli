@@ -147,6 +147,43 @@ func TestGoogleSecretProxyForwardsWriteOnlySecretRequest(t *testing.T) {
 	}
 }
 
+func TestGoogleSecretProxyNeverReflectsUpstreamValues(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		reply  string
+		want   int
+	}{
+		{"safe acknowledgement only", 200, `{"id":"default","secret_configured":true,"client_secret":"private-field"}`, 200},
+		{"mismatched profile", 200, `{"id":"private-field","secret_configured":true}`, 502},
+		{"not configured", 200, `{"id":"default","secret_configured":false}`, 502},
+		{"invalid success", 200, "private-field", 502},
+		{"rejected by provider", 422, `{"error":"private-field"}`, 422},
+		{"owner required", 403, "private-field", 403},
+		{"unavailable", 503, "private-field", 503},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := &http.Client{Transport: proxyRoundTripper(func(r *http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(tc.reply)), Request: r}, nil
+			})}
+			req := httptest.NewRequest(http.MethodPost, googleSecretPath, strings.NewReader(`{"id":"default","client_secret":"private-field"}`))
+			req.RemoteAddr = "127.0.0.1:1234"
+			req.Header.Set("Origin", "http://console.test")
+			req.Header.Set("X-Forwarded-Host", "console.test")
+			req.Header.Set("Cf-Access-Jwt-Assertion", "signed-assertion")
+			rec := httptest.NewRecorder()
+			server := &Server{integrationHubURL: "https://hub.test"}
+			server.googleIntegrationProxyWithClient(rec, req, client, googleSecretPath, http.MethodPost)
+			if rec.Code != tc.want || rec.Header().Get("Cache-Control") != "no-store" || strings.Contains(rec.Body.String(), "private-field") {
+				t.Fatalf("status=%d cache=%q private data reflected=%v", rec.Code, rec.Header().Get("Cache-Control"), strings.Contains(rec.Body.String(), "private-field"))
+			}
+			if rec.Code == http.StatusOK && strings.TrimSpace(rec.Body.String()) != `{"id":"default","secret_configured":true}` {
+				t.Fatal("unexpected acknowledgement shape")
+			}
+		})
+	}
+}
+
 func TestGoogleOAuthCallbackProxyRedirectsBackToConsole(t *testing.T) {
 	type observation struct{ uri, header string }
 	seen := make(chan observation, 4)

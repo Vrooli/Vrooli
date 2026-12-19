@@ -41,6 +41,7 @@ type Event struct {
 	Title              string           `json:"title"`
 	Subject            string           `json:"subject"`
 	Notes              string           `json:"notes"`
+	Location           string           `json:"location,omitempty"`
 	EventKind          string           `json:"event_kind,omitempty"`
 	MealOrigin         *MealOrigin      `json:"meal_origin,omitempty"`
 	NutritionOrigin    *NutritionOrigin `json:"nutrition_origin,omitempty"`
@@ -137,6 +138,7 @@ func (s *eventService) Create(ctx context.Context, in CreateEventInput) (Event, 
 }
 
 func normalizeEventKind(e *Event) {
+	e.Location = strings.TrimSpace(e.Location)
 	if e.EventKind != "" {
 		return
 	}
@@ -163,6 +165,7 @@ func (s *eventService) Update(ctx context.Context, in UpdateEventInput) (Event, 
 	if in.NutritionOrigin != nil {
 		return Event{}, ErrInvalidAllocation{"nutrition_origin", "is immutable after event creation"}
 	}
+	in.Location = strings.TrimSpace(in.Location)
 	return s.repo.UpdateEvent(ctx, in)
 }
 
@@ -173,12 +176,17 @@ func (s *eventService) SetCanceled(ctx context.Context, id string, expectedRevis
 	return s.repo.SetEventCanceled(ctx, id, expectedRevision, canceled)
 }
 
+const maxEventLocationBytes = 500
+
 func validateEvent(e Event) error {
 	if e.EventKind != "" && e.EventKind != "personal" && e.EventKind != "meal" && e.EventKind != "prep" && e.EventKind != "cook" && e.EventKind != "shopping" && e.EventKind != "fast" {
 		return ErrInvalidAllocation{"event_kind", "must be personal, meal, prep, cook, shopping, or fast"}
 	}
 	if strings.TrimSpace(e.Title) == "" {
 		return ErrInvalidAllocation{"title", "required"}
+	}
+	if len(e.Location) > maxEventLocationBytes {
+		return ErrInvalidAllocation{"location", fmt.Sprintf("must be at most %d bytes", maxEventLocationBytes)}
 	}
 	if e.Availability != "busy" && e.Availability != "free" {
 		return ErrInvalidAllocation{"availability", "must be busy or free"}

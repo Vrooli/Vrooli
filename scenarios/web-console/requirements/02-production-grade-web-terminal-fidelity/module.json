@@ -83,14 +83,14 @@
           "ref": "bas/cases/01-foundation/01-terminal/launch-custom-command-executes.json",
           "phase": "integration",
           "status": "implemented",
-          "notes": "BAS case launches terminal command and verifies websocket traffic plus rendered command marker"
+          "notes": "Browser case launches terminal command and verifies websocket traffic plus rendered command marker"
         },
         {
           "type": "automation",
           "ref": "bas/cases/01-foundation/01-terminal/interactive-stdin-roundtrip.json",
           "phase": "integration",
           "status": "implemented",
-          "notes": "BAS case sends keyboard stdin to an empty shell and verifies stdout round-trip marker"
+          "notes": "Browser case sends keyboard stdin to an empty shell and verifies stdout round-trip marker"
         }
       ]
     },

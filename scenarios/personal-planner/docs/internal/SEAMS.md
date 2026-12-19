@@ -22,10 +22,9 @@ canonical types every test, handler, and UI component reads from.
 
 The `health` proto in `packages/proto/schemas/personal-planner/v1/shared/`
 is the worked example. Go handler tests decode the actual response into
-the generated type. The UI factory (`ui/src/test-utils/factories.ts`)
-builds that type via `create(ResponseSchema, ...)`. Both use the proto
-contract; a Go response factory is only needed when a test consumes
-fabricated response inputs.
+the generated type; UI tests reply with plain objects in the generated shape
+through the rig's `rpc` stubs. A Go response factory is only needed when a test
+consumes fabricated response inputs.
 
 For proto-typed API calls, the service block in the proto is also the
 transport contract. Generated Connect-Go handlers and Connect-Web/Go
@@ -268,15 +267,14 @@ undeclared seam and a bug against the plan's determinism invariants
 | **Test fake** | An in-memory store returning canned tokens, an expired/revoked token (drives `PROVIDER_REAUTH_REQUIRED`), and a refresh path. |
 | **Why it exists** | Secrets live in the credential owner and never appear in records, logs, analytics, bundles, or exports (DATA.md §"Privacy Notes"). Routing every token access through this seam keeps that rule enforceable and lets reauth flows be tested without a live provider. |
 
-#### Command service (actor / workspace / idempotency / revision / outbox)
+#### Command envelope (actor / workspace / idempotency / revision)
 
 | | |
 |---|---|
-| **Seam** | The shared command envelope every mutating domain command passes through |
-| **Interface** | Planned `internal/command::Service` (a shared envelope, listed as a non-domain in DOMAINS.md) — resolves actor + workspace from authenticated identity, enforces the idempotency key, checks the expected entity/plan revision, and stages the outbox record inside the same transaction. |
-| **Production wiring** | Each domain module composes its repository behind the command service so mutations are uniformly scoped (INV-01), idempotent (INV-10), revision-checked, and outbox-staged atomically (INV-11). |
-| **Test fake** | A fake envelope injecting a fixed actor/workspace, a controllable idempotency ledger, and a captured outbox, so a domain service test can assert conflict (`REVISION_CONFLICT`) and replay (returns prior outcome) without full transport. |
-| **Why it exists** | Actor/workspace/idempotency/revision/outbox are cross-cutting reliability concerns; centralizing them keeps each domain's rules honest and identical, and makes the transaction/atomicity invariants testable in one place. See ERROR-HANDLING.md and the reliability discussion in the plan §23. |
+| **Seam** | None shared: each domain service enforces the envelope itself. |
+| **Interface** | Domain service methods take the authenticated actor and workspace from context, check the expected revision, and accept an idempotency key where retries happen (for example `internal/work/create.go`). |
+| **Test fake** | Domain service tests assert conflict and replay directly; runtime tests cover them end to end. |
+| **Why it exists** | Recorded here because the plan once named a shared `internal/command` package; it was never built, and the per-domain form is the current contract. |
 
 #### Per-domain repository interfaces (engine-hidden)
 
@@ -383,48 +381,41 @@ never domain-specific interfaces.
 
 ## UI-side seams
 
-The UI uses different mechanisms (Vitest's `vi.mock` hoisting), but
-the goal is the same: production wires once, tests substitute.
+Production wires once; tests substitute through Vitest module mocks.
 
-### `api/client::transport` (Connect-Web transport)
-
-| | |
-|---|---|
-| **Seam** | Single Connect-Web transport factory for proto-typed UI API calls |
-| **Module** | `ui/src/api/client.ts` exports `transport` from `@vrooli/api-base::createScenarioConnectTransport`, plus REST-only helpers (`ApiError`, `decodeApiError`, `makeApiError`, `uploadFile`) for multipart exceptions. |
-| **Production wiring** | Every proto-typed domain client imports `transport` and constructs a generated client with `createClient(<Service>, transport)`. REST multipart helpers use `uploadFile()` and parse the metadata response with the generated proto descriptor. |
-| **Test fake** | Component tests mock `api/<domain>` modules or typed client methods. REST helper tests stub `global.fetch` directly. Connect behavior is covered at the API boundary by the generated client and focused module tests. |
-| **Why it exists** | Per-domain clients should not know URL suffix rules, fetch setup, or proto JSON parse details. Connect-Web centralizes those choices, while the REST helpers make the binary-upload exception explicit instead of becoming a second general transport pattern. |
-
-### `api/<domain>` (per-domain client modules)
+### Connect clients (`@connectrpc/connect` `createClient`)
 
 | | |
 |---|---|
-| **Seam** | UI ↔ API per-domain endpoints |
-| **Module** | `ui/src/api/<domain>.ts` exports `<domain>Client = createClient(<Service>, transport)` plus any multipart-upload helper for the REST exception. |
-| **Production wiring** | Feature components wire generated client methods through `useQuery` / `useMutation`, for example `<domain>Client.list<Entity>s({})` and `<domain>Client.create<Entity>({ ... })`. Multipart flows call the upload helper, which uses `FormData` plus `uploadFile()` and returns generated metadata. |
-| **Test fake** | Component tests use inline `vi.mock("./api/<domain>", async (importOriginal) => ...)` and replace client methods or the upload helper. Factories build generated proto types, including `Timestamp` values. |
-| **Why it exists** | The per-domain client pattern. Mirror this shape for each domain client: export the generated Connect client, keep binary-upload helpers beside it when needed, and let components consume typed results rather than hand-written response interfaces. |
+| **Seam** | Every proto-typed call goes through `createClient(<Service>, transport)`; `ui/src/api/client.ts` exports the one `transport` (from `@vrooli/api-base`) and the REST helpers (`plannerFetch`, `ApiError`). |
+| **Production wiring** | `ui/src/observatory/data/*` build clients and wrap them in React Query hooks. REST edges (calendar events, reminders, source intake, search, access) are thin modules in `ui/src/api/`. |
+| **Test fake** | A test file mocks `@connectrpc/connect` so `createClient` returns the rig's `rpc` object (`observatory/testing/rig.tsx`: `makeRpc`, `emptyReplies`); REST tests stub `fetch`. |
+| **Why it exists** | One substitution point covers every service, so a page test states only the replies it cares about. |
 
-### ErrorBoundary (render-error catch)
+### Preferences store
 
 | | |
 |---|---|
-| **Boundary** | App-level render-error catch |
-| **Module** | `ui/src/components/ErrorBoundary.tsx` (class component with `getDerivedStateFromError` + `componentDidCatch`) |
-| **Production wiring** | `ui/src/main.tsx` wraps `<App />` inside `<QueryClientProvider>`; the boundary catches any render-time exception thrown by `App` or its descendants and shows the localised default fallback. |
-| **Test fake** | None — the boundary is the system-under-test. `ui/src/components/ErrorBoundary.test.tsx` drives it with a controlled-throw fixture (`Throw({ when })`). |
-| **Why it exists** | Render-time exceptions silently nuke the page in raw React (white screen, no recovery). Every mature Vrooli scenario hand-rolls a class boundary; the template ships one as the canonical pattern. The `onError` prop is exposed for telemetry sinks (Sentry, etc.); the template wires nothing in production by intent — scenarios add their own sink as needed. |
+| **Seam** | `PreferencesStore` (`load`, `save`) behind `PreferencesProvider`. |
+| **Production wiring** | `state/preferenceCache.ts` (this device's copy); the workspace document overwrites it on load through `data/preferences.ts`. |
+| **Test fake** | `renderWithShell(ui, prefs)` passes an in-memory store with the given preferences. |
+| **Why it exists** | Pages read saved choices (sky, calendar view, inbox tab) without knowing where they persist. |
+
+### Error boundary (render-error catch)
+
+| | |
+|---|---|
+| **Boundary** | `ui/src/components/AppErrorBoundary.tsx` around the app in `main.tsx`, using the library `ErrorBoundary/1`; the fallback is a `StandaloneScreen` with a retry. |
+| **Test fake** | None: `AppErrorBoundary.test.tsx` drives it with a throwing child. |
+| **Why it exists** | A render error shows a recoverable screen instead of a blank page. |
 
 ### i18n singleton (locale state)
 
 | | |
 |---|---|
-| **Seam** | Active locale + translation lookup |
-| **Module** | `ui/src/i18n/index.ts` (`i18n`, `setLocale`, `getCurrentLocale`, `useTranslation`) |
-| **Production wiring** | `main.tsx` imports the module, which initialises i18next as a process-wide singleton. Components consume via `useTranslation()`. |
-| **Test fake** | `test-setup.ts` switches the singleton into `cimode` before every test (so `t('app.title')` returns the literal key `"app.title"`). Tests that need real-locale behaviour opt back in via `await setLocale("en")` in their own `beforeEach`. |
-| **Why it exists** | Module-level singleton is intentional — i18next's React integration assumes one instance per renderer. The seam is the *configuration* (what locale is active), not the *interface*. cimode + the typed `strings.*` registry let tests assert on key paths instead of brittle copy. |
+| **Seam** | Active locale and lookup: `ui/src/i18n/index.ts` (`i18n`, `setLocale`, `useTranslation`). |
+| **Test fake** | `test-setup.ts` switches to `cimode` (keys, not copy); tests that need real copy call `setLocale("en")`. |
+| **Why it exists** | i18next assumes one instance per renderer; the seam is the active locale, and the typed `strings` registry lets tests assert keys. |
 
 ## What is NOT a seam
 

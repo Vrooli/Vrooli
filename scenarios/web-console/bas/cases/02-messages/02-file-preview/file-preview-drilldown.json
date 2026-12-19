@@ -132,19 +132,45 @@
     ],
     "edges": [
       {
-        "target": "ensure-session",
-        "source": null
-      },
-      {
         "id": "e-open-workspace-ensure-session",
         "source": "ensure-session",
         "target": "open-workspace",
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       },
       {
-        "id": "e-ensure-messages-session-next",
+        "id": "edge-open-workspace-ensure-messages-session",
+        "source": "open-workspace",
+        "target": "ensure-messages-session",
+        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
+      },
+      {
+        "id": "edge-ensure-messages-session-hydrate-wait",
         "source": "ensure-messages-session",
-        "target": null,
+        "target": "hydrate-wait",
+        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
+      },
+      {
+        "id": "edge-hydrate-wait-find-and-open-markdown",
+        "source": "hydrate-wait",
+        "target": "find-and-open-markdown",
+        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
+      },
+      {
+        "id": "edge-find-and-open-markdown-assert-markdown-preview",
+        "source": "find-and-open-markdown",
+        "target": "assert-markdown-preview",
+        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
+      },
+      {
+        "id": "edge-assert-markdown-preview-open-svg-fixture",
+        "source": "assert-markdown-preview",
+        "target": "open-svg-fixture",
+        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
+      },
+      {
+        "id": "edge-open-svg-fixture-assert-svg-preview",
+        "source": "open-svg-fixture",
+        "target": "assert-svg-preview",
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       }
     ]

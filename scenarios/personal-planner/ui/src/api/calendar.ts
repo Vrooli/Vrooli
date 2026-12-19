@@ -1,17 +1,16 @@
 import { createClient } from "@connectrpc/connect";
-import type { MessageInitShape } from "@bufbuild/protobuf";
-import { CalendarService, ChangeAllocationRequestSchema, type ListAllocationsResponse, type ListTodayAllocationsResponse, type Allocation, type Routine, type RoutineOccurrence, type PlacementProposal, type ScheduleProposal, type SchedulePreviewJob } from "@vrooli/proto-types/personal-planner/v1/calendar/calendar_pb";
+import { CalendarService, type ListTodayAllocationsResponse } from "@vrooli/proto-types/personal-planner/v1/calendar/calendar_pb";
 
-import type { MealOrigin } from "../lib/mealBlock";
+import { NUTRITION_KINDS, type MealOrigin, type NutritionKind, type NutritionOrigin } from "../observatory/model/nutritionOrigin";
 import { API_BASE, plannerFetch, transport } from "./client";
-import { invalidResponse, isArrayOf, isCount, isRecord, readResponseJson } from "./privateResponse";
+import { isCount, isRecord, readResponseJson } from "./privateResponse";
 
 export type CalendarEvent = {
   id: string;
   title: string;
   subject: string;
   notes: string;
-  event_kind?: "personal" | "meal" | "prep" | "cook" | "shopping" | "fast";
+  event_kind?: "personal" | NutritionKind;
   meal_origin?: MealOrigin;
   nutrition_origin?: NutritionOrigin;
   availability: "busy" | "free";
@@ -31,16 +30,6 @@ export type CalendarEvent = {
   updated_at: string;
 };
 
-export type NutritionOrigin = {
-  contract_version: 1;
-  workspace_id: string;
-  source_event_id: string;
-  event_kind: "meal" | "prep" | "cook" | "shopping" | "fast";
-  plan_revision: string;
-  recipe_id?: string;
-  recipe_revision?: string;
-};
-
 export type CalendarEventInput = Omit<CalendarEvent, "id" | "meal_origin" | "revision" | "canceled" | "created_at" | "updated_at" | "provider" | "provider_calendar_id" | "provider_event_id" | "occurrence_id">;
 
 export class CalendarEventRequestError extends Error {
@@ -49,6 +38,8 @@ export class CalendarEventRequestError extends Error {
     this.name = "CalendarEventRequestError";
   }
 }
+
+const isNutritionKind = (value: unknown): value is NutritionKind => (NUTRITION_KINDS as readonly unknown[]).includes(value);
 
 function isMealOrigin(value: unknown): value is MealOrigin {
   return isRecord(value) && typeof value.workspace_id === "string" && typeof value.planned_date === "string"
@@ -61,7 +52,7 @@ function isMealOrigin(value: unknown): value is MealOrigin {
 function isCalendarEvent(value: unknown): value is CalendarEvent {
   return isRecord(value) && typeof value.id === "string" && typeof value.title === "string"
     && typeof value.subject === "string" && typeof value.notes === "string"
-    && (value.event_kind === undefined || ["personal", "meal", "prep", "cook", "shopping", "fast"].includes(value.event_kind as string))
+    && (value.event_kind === undefined || (value.event_kind === "personal" || isNutritionKind(value.event_kind)))
     && (value.availability === "busy" || value.availability === "free")
     && typeof value.timezone === "string" && typeof value.all_day === "boolean"
     && typeof value.start_date === "string" && typeof value.end_date_exclusive === "string"
@@ -77,13 +68,9 @@ function isCalendarEvent(value: unknown): value is CalendarEvent {
 function isNutritionOrigin(value: unknown): value is NutritionOrigin {
   return isRecord(value) && value.contract_version === 1 && typeof value.workspace_id === "string"
     && typeof value.source_event_id === "string" && typeof value.plan_revision === "string"
-    && ["meal", "prep", "cook", "shopping", "fast"].includes(String(value.event_kind))
+    && isNutritionKind(value.event_kind)
     && (value.recipe_id === undefined || typeof value.recipe_id === "string")
     && (value.recipe_revision === undefined || typeof value.recipe_revision === "string");
-}
-
-function isCalendarEventList(value: unknown): value is { events: CalendarEvent[] } {
-  return isRecord(value) && isArrayOf(value.events, isCalendarEvent);
 }
 
 async function eventRequest<T>(path: string, accepts: (value: unknown) => value is T, init?: RequestInit): Promise<T> {
@@ -108,16 +95,6 @@ async function eventRequest<T>(path: string, accepts: (value: unknown) => value 
   return readResponseJson(response, accepts);
 }
 
-export async function fetchCalendarEvents(startLocalDate: string, endLocalDate: string): Promise<CalendarEvent[]> {
-  const query = new URLSearchParams({ start_local_date: startLocalDate, end_local_date: endLocalDate });
-  const response = await eventRequest(`/api/v1/calendar/events?${query.toString()}`, isCalendarEventList);
-  return response.events;
-}
-
-export async function fetchCalendarEvent(id: string): Promise<CalendarEvent> {
-  return eventRequest(`/api/v1/calendar/events/${encodeURIComponent(id)}`, isCalendarEvent);
-}
-
 export async function lookupCalendarEventByIdempotencyKey(key: string): Promise<CalendarEvent | null> {
   try {
     return await eventRequest(`/api/v1/calendar/event-commands/${encodeURIComponent(key)}`, isCalendarEvent, { cache: "no-store" });
@@ -135,140 +112,8 @@ export async function updateCalendarEvent(id: string, event: CalendarEventInput,
   return eventRequest(`/api/v1/calendar/events/${encodeURIComponent(id)}`, isCalendarEvent, { method: "PUT", body: JSON.stringify({ ...event, expected_revision: expectedRevision }) });
 }
 
-export const calendarClient = createClient(CalendarService, transport);
+const calendarClient = createClient(CalendarService, transport);
 export async function setCalendarEventCanceled(event: CalendarEvent, canceled: boolean): Promise<void> {
   await eventRequest(`/api/v1/calendar/events/${encodeURIComponent(event.id)}/cancel`, isCalendarEvent, { method: "POST", body: JSON.stringify({ expected_revision: event.revision, canceled }) });
 }
 export async function fetchTodayAllocations(localDate = ""): Promise<ListTodayAllocationsResponse> { return calendarClient.listTodayAllocations({ localDate }); }
-export async function fetchAllocations(startLocalDate: string, endLocalDate: string): Promise<ListAllocationsResponse> {
-  return calendarClient.listAllocations({ startLocalDate, endLocalDate });
-}
-export type AllocationMoveProposal = { id: string; allocationId: string; baseRevision: number; state: "feasible" | "blocked"; reason?: string; before: Allocation; after: Allocation };
-export type AllocationMoveUndo = { restored: boolean; allocation?: Allocation; reversePreview?: Allocation; reason?: string };
-async function moveRequest<T>(path: string, body: unknown, accept: (value: unknown) => value is T): Promise<T> {
-  const response = await plannerFetch(`${API_BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (!response.ok) throw new Error((await response.text()).trim() || `Schedule change failed (${response.status})`);
-  return readResponseJson(response, accept);
-}
-function isAllocationMoveProposal(value: unknown): value is AllocationMoveProposal {
-  return isRecord(value) && typeof value.id === "string" && typeof value.allocationId === "string" && isCount(value.baseRevision)
-    && (value.state === "feasible" || value.state === "blocked") && isRecord(value.before) && isRecord(value.after);
-}
-function isAllocationMoveUndo(value: unknown): value is AllocationMoveUndo {
-  return isRecord(value) && typeof value.restored === "boolean"
-    && (value.allocation === undefined || isRecord(value.allocation))
-    && (value.reversePreview === undefined || isRecord(value.reversePreview))
-    && (value.reason === undefined || typeof value.reason === "string");
-}
-function isAllocationEnvelope(value: unknown): value is { allocation: Allocation } {
-  return isRecord(value) && isRecord(value.allocation);
-}
-export function previewAllocationMove(input: { allocationId: string; expectedRevision: number; targetLocalDate: string; startMinutes: number }) {
-  return moveRequest("/api/v1/calendar/move-proposals", { allocation_id: input.allocationId, expected_revision: input.expectedRevision, target_local_date: input.targetLocalDate, start_minutes: input.startMinutes }, isAllocationMoveProposal);
-}
-export async function applyAllocationMove(input: { proposalId: string; expectedScheduleRevision: number; idempotencyKey: string }): Promise<Allocation> {
-  const value = await moveRequest(`/api/v1/calendar/move-proposals/${encodeURIComponent(input.proposalId)}/apply`, { expected_schedule_revision: input.expectedScheduleRevision, idempotency_key: input.idempotencyKey }, isAllocationEnvelope);
-  return value.allocation;
-}
-export function undoAllocationMove(input: { proposalId: string; idempotencyKey: string }) {
-  return moveRequest(`/api/v1/calendar/move-proposals/${encodeURIComponent(input.proposalId)}/undo`, { idempotency_key: input.idempotencyKey }, isAllocationMoveUndo);
-}
-export async function createAllocation(input: {
-  workItemId: string;
-  localDate: string;
-  startMinutes: number;
-  durationMinutes: number;
-  dated?: boolean;
-  idempotencyKey?: string;
-}): Promise<Allocation> {
-  const response = await calendarClient.createAllocation(input);
-  if (!response.allocation) throw new Error("allocation was not returned");
-  return response.allocation;
-}
-export async function previewAllocation(input: { workItemId: string; localDate: string; startMinutes: number; durationMinutes: number }): Promise<PlacementProposal> {
-  const response = await calendarClient.previewAllocation(input);
-  if (!response.proposal) throw new Error("placement proposal was not returned");
-  return response.proposal;
-}
-export async function applyAllocationProposal(input: { proposalId: string; expectedRevision: bigint; idempotencyKey: string }): Promise<Allocation> {
-  const response = await calendarClient.applyAllocationProposal(input);
-  if (!response.allocation) throw new Error("applied allocation was not returned");
-  return response.allocation;
-}
-export type ScheduleWorkPolicy = { workItemId: string; minimumChunkMinutes: number; setupMinutes: number };
-export type SchedulePreviewInput = { localDate: string; startMinutes: number; workItemIds: string[]; horizonDays?: number; workPolicies?: ScheduleWorkPolicy[] };
-export async function previewSchedule(input: SchedulePreviewInput): Promise<ScheduleProposal> {
-  const response = await calendarClient.previewSchedule(input);
-  if (!response.proposal) throw new Error("schedule proposal was not returned");
-  return response.proposal;
-}
-export async function startSchedulePreview(input: SchedulePreviewInput & { requestKey: string }): Promise<SchedulePreviewJob> {
-  const { job } = await calendarClient.startSchedulePreview(input);
-  if (!job) throw new Error("schedule preview job was not returned");
-  return job;
-}
-export async function fetchSchedulePreviewJob(signal?: AbortSignal): Promise<SchedulePreviewJob | null> {
-  const { job } = await calendarClient.getSchedulePreviewJob({}, { signal });
-  return job ?? null;
-}
-export async function cancelSchedulePreviewJob(jobId: string): Promise<SchedulePreviewJob> {
-  const { job } = await calendarClient.cancelSchedulePreviewJob({ jobId });
-  if (!job) throw new Error("schedule preview job was not returned");
-  return job;
-}
-export async function applyScheduleProposal(input: {
-  proposalId: string;
-  expectedRevision: bigint;
-  idempotencyKey: string;
-  selectedWorkItemIds?: string[];
-}): Promise<Allocation[]> {
-  const response = await calendarClient.applyScheduleProposal(input);
-  return response.allocations;
-}
-export function undoProposal(input: { proposalId: string; idempotencyKey: string }) {
-  return calendarClient.undoProposal(input);
-}
-export function changeAllocation(input: MessageInitShape<typeof ChangeAllocationRequestSchema>) {
-  return calendarClient.changeAllocation(input);
-}
-type CarriedAllocation = Pick<Allocation, "id" | "workItemId" | "title" | "sourceLabel" | "localDate" | "state" | "carriedFromId" | "startMinutes" | "durationMinutes">;
-
-export async function carryForwardAllocation(input: { allocationId: string; targetLocalDate: string; startMinutes: number; reasonCode?: "interrupted" | "underestimated" | "blocked" | "deprioritized" | "external" }): Promise<CarriedAllocation> {
-  if (input.reasonCode) {
-    const response = await plannerFetch(`${API_BASE}/api/v1/calendar/carry-forward`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ allocation_id: input.allocationId, target_local_date: input.targetLocalDate, start_minutes: input.startMinutes, reason_code: input.reasonCode }) });
-    if (!response.ok) throw new Error("The allocation could not be carried forward");
-    const value = await readResponseJson(response, isRecord);
-    if (typeof value.id !== "string" || typeof value.work_item_id !== "string" || typeof value.title !== "string"
-      || typeof value.source_label !== "string" || typeof value.local_date !== "string" || typeof value.state !== "string"
-      || typeof value.carried_from_id !== "string" || !isCount(value.start_minutes) || !isCount(value.duration_minutes)) {
-      throw invalidResponse();
-    }
-    return {
-      id: value.id, workItemId: value.work_item_id, title: value.title, sourceLabel: value.source_label,
-      localDate: value.local_date, state: value.state, carriedFromId: value.carried_from_id,
-      startMinutes: value.start_minutes, durationMinutes: value.duration_minutes,
-    };
-  }
-  const response = await calendarClient.carryForwardAllocation(input);
-  if (!response.allocation) throw new Error("carried allocation was not returned");
-  return response.allocation;
-}
-export async function fetchRoutines(): Promise<Routine[]> { const response = await calendarClient.listRoutines({}); return response.routines; }
-export async function createRoutine(input: { title: string; kind: string; timezone: string; startDate: string; endDate: string; weekdays: number[]; startMinute: number; durationMinutes: number; frequencyPerWeek: number }): Promise<Routine> {
-  const response = await calendarClient.createRoutine(input);
-  if (!response.routine) throw new Error("routine was not returned");
-  return response.routine;
-}
-export async function fetchRoutineOccurrences(startLocalDate: string, endLocalDate: string): Promise<RoutineOccurrence[]> {
-  const response = await calendarClient.listRoutineOccurrences({ startLocalDate, endLocalDate });
-  return response.occurrences;
-}
-export async function skipRoutineOccurrence(input: { routineId: string; localDate: string; expectedRevision: bigint }): Promise<void> {
-  const response = await calendarClient.skipRoutineOccurrence(input);
-  if (!response.skipped) throw new Error("routine occurrence was not skipped");
-}
-export async function rescheduleRoutineOccurrence(input: { routineId: string; localDate: string; startMinute: number; expectedRevision: bigint }): Promise<void> {
-  const response = await calendarClient.rescheduleRoutineOccurrence(input);
-  if (!response.rescheduled) throw new Error("routine occurrence was not rescheduled");
-}
-export type { Allocation, Routine, RoutineOccurrence, PlacementProposal, ScheduleProposal, SchedulePreviewJob };

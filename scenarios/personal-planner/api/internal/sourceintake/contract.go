@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/vrooli/api-core/machineactivity"
 )
 
 const (
@@ -15,8 +17,18 @@ const (
 	AgentManagerSource     = "agent-manager"
 	NutritionPlannerSource = "nutrition-planner"
 	ContentDeskSource      = "content-desk"
+	StorageManagerSource   = "storage-manager"
+	ImageToolsSource       = "image-tools"
 	contractVersion        = 1
 	dateLayout             = "2006-01-02"
+)
+
+// Intent kinds. Human work can be reserved; a marker and machine activity
+// never take the owner's time.
+const (
+	KindHumanWork = "human_work"
+	KindMarker    = "marker"
+	KindActivity  = "activity"
 )
 
 type Capability struct {
@@ -28,35 +40,100 @@ type Capability struct {
 	Validation           string   `json:"validation"`
 	Live                 bool     `json:"live"`
 	AllowedActions       []string `json:"allowedActions"`
+	// ObjectTypeLabels names each supported object type for people
+	// ("meal_prep" is "Meal prep"); every supported type has one.
+	ObjectTypeLabels map[string]string `json:"objectTypeLabels"`
+	// Scenario is the Vrooli app whose interface owns this source's owner
+	// routes; empty for a source with no app (a fixture).
+	Scenario string `json:"scenario,omitempty"`
+	// Activity is set for a source that reports machine activity. Its object
+	// types are FYI-only: Planner shows them and never schedules or counts them.
+	Activity *ActivityFeed `json:"activity,omitempty"`
 }
 
+// ActivityFeed describes a source's machine activity.
+type ActivityFeed struct {
+	ObjectTypes []string `json:"objectTypes"`
+	// EventType is the vrooli-events type the source publishes; Planner
+	// receives it live through its activity subscription.
+	EventType string `json:"eventType"`
+}
+
+func activityFeed(source string, objectTypes ...string) *ActivityFeed {
+	return &ActivityFeed{ObjectTypes: objectTypes, EventType: machineactivity.EventType(source)}
+}
+
+// registry is the single list of sources Planner accepts. A source that
+// reports machine activity carries the activity kind and its FYI object types.
+var registry = []Capability{{
+	ID: AgentWorkSource, DisplayName: "Agent work (fixture)", SupportedKinds: []string{KindHumanWork, KindMarker},
+	SupportedObjectTypes: []string{"run_review", "run_marker"}, Version: contractVersion, ObjectTypeLabels: map[string]string{"run_review": "Run review", "run_marker": "Run marker"},
+	Validation: "owner-presented observed revision", AllowedActions: []string{"preview", "accept", "release"},
+}, {
+	ID: AgentManagerSource, Scenario: AgentManagerSource, DisplayName: "Agent Manager", SupportedKinds: []string{KindHumanWork, KindActivity},
+	SupportedObjectTypes: []string{"run_review", "agent_run"}, Version: contractVersion, ObjectTypeLabels: map[string]string{"run_review": "Run review", "agent_run": "Agent batch"},
+	Validation: "owner-presented Agent Manager task revision; live scheduled agent batch activity", AllowedActions: []string{"preview", "accept", "release"},
+	Live: true, Activity: activityFeed(AgentManagerSource, "agent_run"),
+}, {
+	ID: NutritionPlannerSource, Scenario: NutritionPlannerSource, DisplayName: "Nooch meal prep", SupportedKinds: []string{KindHumanWork},
+	SupportedObjectTypes: []string{"meal_prep"}, Version: contractVersion, ObjectTypeLabels: map[string]string{"meal_prep": "Meal prep"},
+	Validation: "owner-presented saved meal plan revision", AllowedActions: []string{"preview", "accept", "release"},
+}, {
+	ID: ContentDeskSource, Scenario: ContentDeskSource, DisplayName: "Content Desk", SupportedKinds: []string{KindHumanWork},
+	SupportedObjectTypes: []string{ContentDeskObjectType}, Version: contractVersion, ObjectTypeLabels: map[string]string{ContentDeskObjectType: "Content work"},
+	Validation: "approved owner metadata; Planner-owned estimate required when source effort is unknown", AllowedActions: []string{"preview", "accept", "release"},
+}, {
+	ID: StorageManagerSource, Scenario: StorageManagerSource, DisplayName: "Storage Manager", SupportedKinds: []string{KindActivity},
+	SupportedObjectTypes: []string{"storage_job"}, Version: contractVersion, ObjectTypeLabels: map[string]string{"storage_job": "Storage job"},
+	Validation: "live storage job activity", AllowedActions: []string{}, Live: true,
+	Activity: activityFeed(StorageManagerSource, "storage_job"),
+}, {
+	ID: ImageToolsSource, Scenario: ImageToolsSource, DisplayName: "Image Tools", SupportedKinds: []string{KindActivity},
+	SupportedObjectTypes: []string{"image_job"}, Version: contractVersion, ObjectTypeLabels: map[string]string{"image_job": "Image job"},
+	Validation: "live image job activity", AllowedActions: []string{}, Live: true,
+	Activity: activityFeed(ImageToolsSource, "image_job"),
+}}
+
+// Capabilities returns the registered sources in display order.
 func Capabilities() []Capability {
-	return []Capability{{
-		ID: AgentWorkSource, DisplayName: "Agent work (fixture)", SupportedKinds: []string{"human_work", "marker"},
-		SupportedObjectTypes: []string{"run_review", "run_marker"}, Version: contractVersion,
-		Validation: "owner-presented observed revision", AllowedActions: []string{"preview", "accept", "release"},
-	}, {
-		ID: AgentManagerSource, DisplayName: "Agent Manager review", SupportedKinds: []string{"human_work"},
-		SupportedObjectTypes: []string{"run_review"}, Version: contractVersion,
-		Validation: "owner-presented Agent Manager task revision", AllowedActions: []string{"preview", "accept", "release"},
-	}, {
-		ID: NutritionPlannerSource, DisplayName: "Nooch meal prep", SupportedKinds: []string{"human_work"},
-		SupportedObjectTypes: []string{"meal_prep"}, Version: contractVersion,
-		Validation: "owner-presented saved meal plan revision", AllowedActions: []string{"preview", "accept", "release"},
-	}, {
-		ID: ContentDeskSource, DisplayName: "Content Desk work intent", SupportedKinds: []string{"human_work"},
-		SupportedObjectTypes: []string{"marketing.work-intent"}, Version: contractVersion,
-		Validation: "approved owner metadata; Planner-owned estimate required when source effort is unknown", AllowedActions: []string{"preview", "accept", "release"},
-	}}
+	return slices.Clone(registry)
 }
 
 func capabilityFor(source string) (Capability, bool) {
-	for _, capability := range Capabilities() {
+	for _, capability := range registry {
 		if capability.ID == source {
 			return capability, true
 		}
 	}
 	return Capability{}, false
+}
+
+// ObjectTypeLabel is the registered display label of a source object type,
+// or the type itself when the source does not register it.
+func ObjectTypeLabel(source, objectType string) string {
+	if capability, ok := capabilityFor(source); ok {
+		if label := capability.ObjectTypeLabels[objectType]; label != "" {
+			return label
+		}
+	}
+	return objectType
+}
+
+// ActivitySources returns the sources that report machine activity.
+func ActivitySources() []Capability {
+	out := []Capability{}
+	for _, capability := range registry {
+		if capability.Activity != nil {
+			out = append(out, capability)
+		}
+	}
+	return out
+}
+
+// isActivity reports whether a source object is FYI machine activity.
+func isActivity(ref Reference) bool {
+	capability, ok := capabilityFor(ref.AppID)
+	return ok && capability.Activity != nil && slices.Contains(capability.Activity.ObjectTypes, ref.ObjectType)
 }
 
 type Delivery struct {
@@ -79,6 +156,8 @@ type Intent struct {
 	ObservedAt        *time.Time   `json:"observedAt,omitempty"`
 	CompletionMeaning string       `json:"completionMeaning,omitempty"`
 	OwnerStatus       string       `json:"ownerStatus,omitempty"`
+	// Activity carries machine activity facts for an FYI activity object.
+	Activity *machineactivity.Facts `json:"activity,omitempty"`
 	// PlannerEstimateMinutes is set only by Planner's private estimate operation.
 	PlannerEstimateMinutes *int `json:"plannerEstimateMinutes,omitempty"`
 }
@@ -157,7 +236,7 @@ func ValidateDelivery(delivery Delivery, now time.Time) error {
 		if in.Outcome != "" && (src.AppID != AgentManagerSource || src.ObjectType != "run_review" || in.Outcome != "completed") {
 			return Invalid{"source outcome is unsupported for this tombstone"}
 		}
-		if in.Title != "" || in.Kind != "" || in.Attention != "" || in.Effort != nil || in.Timing != nil || in.Constraints != nil || in.OwnerRoute != "" || in.ObservedAt != nil || in.CompletionMeaning != "" || in.OwnerStatus != "" {
+		if in.Title != "" || in.Kind != "" || in.Attention != "" || in.Effort != nil || in.Timing != nil || in.Constraints != nil || in.OwnerRoute != "" || in.ObservedAt != nil || in.CompletionMeaning != "" || in.OwnerStatus != "" || in.Activity != nil {
 			return Invalid{"a source tombstone cannot include scheduling content"}
 		}
 		if src.AppID == ContentDeskSource && (src.SourceItemRevision != src.Sequence || src.SourceItemRevision < 1) {
@@ -170,6 +249,12 @@ func ValidateDelivery(delivery Delivery, now time.Time) error {
 	}
 	if strings.TrimSpace(in.Title) == "" || strings.TrimSpace(in.Title) != in.Title || utf8.RuneCountInString(in.Title) > 140 || strings.ContainsAny(in.Title, "\x00\r\n") {
 		return Invalid{"source title must contain 1 to 140 printable characters"}
+	}
+	if isActivity(src) {
+		return validateActivity(in, now)
+	}
+	if in.Kind == KindActivity || in.Activity != nil {
+		return Invalid{"machine activity requires a registered activity object type"}
 	}
 	if in.Timing == nil || in.Constraints == nil || !identifier.MatchString(in.Constraints.Version) {
 		return Invalid{"source timing and versioned constraints are required"}
@@ -217,7 +302,7 @@ func ValidateDelivery(delivery Delivery, now time.Time) error {
 			return Invalid{"a passive milestone has no reservation or effort actions"}
 		}
 	case in.Kind == "human_work" && in.Attention == "exclusive" &&
-		(src.ObjectType == "run_review" || src.ObjectType == "meal_prep" || src.AppID == ContentDeskSource && src.ObjectType == "marketing.work-intent"):
+		(src.ObjectType == "run_review" || src.ObjectType == "meal_prep" || src.AppID == ContentDeskSource && src.ObjectType == ContentDeskObjectType):
 		action := "reserve_review"
 		if src.ObjectType == "meal_prep" {
 			action = "reserve_prep"
@@ -244,6 +329,32 @@ func ValidateDelivery(delivery Delivery, now time.Time) error {
 		}
 	default:
 		return Invalid{"source kind, object type, and required attention disagree"}
+	}
+	return nil
+}
+
+// validateActivity admits FYI machine activity: it has no effort, timing
+// window, constraints or reservation actions, so nothing can schedule it or
+// count it against the owner's day.
+func validateActivity(in Intent, now time.Time) error {
+	if in.Kind != KindActivity || in.Attention != "none" {
+		return Invalid{"machine activity uses the activity kind with no attention"}
+	}
+	if in.Effort != nil || in.Timing != nil || in.Constraints != nil || in.CompletionMeaning != "" || in.OwnerStatus != "" ||
+		in.Source.SourceItemRevision != 0 || in.Source.OccurrenceKey != "" {
+		return Invalid{"machine activity has no effort, timing window, constraints, or owner work status"}
+	}
+	if in.ObservedAt == nil || in.ObservedAt.IsZero() || in.ObservedAt.After(now.Add(2*time.Minute)) {
+		return Invalid{"machine activity needs a past observation time"}
+	}
+	if !machineactivity.ValidOwnerRoute(in.OwnerRoute) {
+		return Invalid{"machine activity owner route must be an app-relative path"}
+	}
+	if in.Activity == nil {
+		return Invalid{"machine activity facts are required"}
+	}
+	if err := in.Activity.Validate(); err != nil {
+		return Invalid{strings.TrimPrefix(err.Error(), machineactivity.ErrInvalid.Error()+": ")}
 	}
 	return nil
 }
@@ -303,7 +414,7 @@ func (in Intent) validatePlacement(at Placement, now time.Time, loc *time.Locati
 }
 
 func (in Intent) remainingMinutes() *int {
-	if in.Source.AppID == ContentDeskSource && in.Source.ObjectType == "marketing.work-intent" {
+	if in.Source.AppID == ContentDeskSource && in.Source.ObjectType == ContentDeskObjectType {
 		return in.PlannerEstimateMinutes
 	}
 	if in.Effort == nil {

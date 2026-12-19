@@ -30,12 +30,25 @@ func ToConnectError(err error) error {
 		return connect.NewError(connect.CodeNotFound, err)
 	}
 	var routineMissing ErrRoutineNotFound
-	if errors.As(err, &routineMissing) {
+	var sourceMissing ErrSourceNotFound
+	if errors.As(err, &routineMissing) || errors.As(err, &sourceMissing) {
 		return connect.NewError(connect.CodeNotFound, err)
+	}
+	var sourceConflict ErrSourceRevisionConflict
+	if errors.As(err, &sourceConflict) {
+		return connect.NewError(connect.CodeAborted, err)
 	}
 	var routineConflict ErrRoutineRevisionConflict
 	if errors.As(err, &routineConflict) {
 		return connect.NewError(connect.CodeAborted, err)
+	}
+	var undoUnavailable ErrRoutineUndoUnavailable
+	if errors.As(err, &undoUnavailable) {
+		return connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	var undoMissing ErrRoutineUndoNotFound
+	if errors.As(err, &undoMissing) {
+		return connect.NewError(connect.CodeNotFound, err)
 	}
 	var conflict ErrAllocationConflict
 	if errors.As(err, &conflict) {

@@ -82,7 +82,9 @@ type ApplyScheduleProposalInput struct {
 
 type CarryForwardInput struct {
 	AllocationID, TargetLocalDate, ReasonCode string
-	StartMinutes                              int
+	// StartMinutes is the chosen start. Nil places a timed reservation in the
+	// target day's first open slot, by SuggestSlots' ranking.
+	StartMinutes *int
 }
 
 const (
@@ -117,7 +119,6 @@ type CapacityTotals struct {
 	PotentialCapacityMinutes, ReserveMinutes, AllocatableBudgetMinutes int
 	PlannedOccupancyMinutes, SafeSpareMinutes, UnallocatedRoomMinutes  int
 	TimedOccupancyMinutes, DatedDemandMinutes, ElapsedOccupancyMinutes int
-	DailyCapMinutes                                                    int
 }
 
 type DateRange struct{ Allocations []Allocation }
@@ -148,10 +149,29 @@ func (e ErrRoutineRevisionConflict) Error() string {
 	return fmt.Sprintf("routine %q changed; reload before changing an occurrence", e.ID)
 }
 
+// ErrRoutineUndoUnavailable refuses a routine delete undo whose token was
+// already used, or whose routine changed after it was deleted.
+type ErrRoutineUndoUnavailable struct{ Reason string }
+
+func (e ErrRoutineUndoUnavailable) Error() string {
+	return "routine delete cannot be undone: " + e.Reason
+}
+
+// ErrRoutineUndoNotFound is an undo token this workspace never issued.
+type ErrRoutineUndoNotFound struct{}
+
+func (ErrRoutineUndoNotFound) Error() string { return "routine delete undo token not found" }
+
 type CreateRoutineInput struct {
 	Title, Kind, Timezone, StartDate, EndDate      string
 	Weekdays                                       []int
 	StartMinute, DurationMinutes, FrequencyPerWeek int
+}
+
+type UpdateRoutineInput struct {
+	CreateRoutineInput
+	RoutineID        string
+	ExpectedRevision int64
 }
 
 type ErrInvalidAllocation struct{ Field, Reason string }
@@ -168,9 +188,14 @@ type ErrWorkItemNotFound struct{ ID string }
 
 func (e ErrWorkItemNotFound) Error() string { return fmt.Sprintf("work item %q not found", e.ID) }
 
-type ErrAllocationConflict struct{}
+// ErrAllocationConflict refuses a placement the day cannot take. Reason says
+// why in the owner's words; it is empty only for a plain overlap.
+type ErrAllocationConflict struct{ Reason string }
 
 func (e ErrAllocationConflict) Error() string {
+	if e.Reason != "" {
+		return e.Reason
+	}
 	return "allocation overlaps an existing accepted allocation"
 }
 

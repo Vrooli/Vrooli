@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 	v "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/review"
+	"personal-planner/internal/estimates"
 	"personal-planner/internal/httpx"
 	r "personal-planner/internal/review"
 	"personal-planner/internal/workspace"
@@ -14,7 +15,7 @@ import (
 func (h *connectHandler) GetLearningReview(ctx context.Context, req *connect.Request[v.GetLearningReviewRequest]) (*connect.Response[v.LearningReview], error) {
 	result, err := h.deps.Learning.Get(ctx, req.Msg.WindowDays)
 	if err != nil {
-		return nil, h.learningError(err)
+		return nil, h.reviewError(err)
 	}
 	out := &v.LearningReview{StartDate: result.StartDate, EndDate: result.EndDate, RuleVersion: result.RuleVersion, WindowDays: result.WindowDays,
 		Completed: result.Completed, MissingCoverage: result.MissingCoverage, ChangedScope: result.ChangedScope, NoEstimate: result.NoEstimate, Unfinished: result.Unfinished}
@@ -57,7 +58,7 @@ func (h *connectHandler) RecordLearningEvidence(ctx context.Context, req *connec
 	result, err := h.deps.Learning.RecordEvidence(ctx, r.LearningEvidenceInput{WorkItemID: x.WorkItemId, ActualID: x.ActualId, Cohort: x.Cohort,
 		ExpectedActualRevision: x.ExpectedActualRevision, ExpectedEvidenceRevision: x.ExpectedEvidenceRevision, ChangedScope: x.ChangedScope})
 	if err != nil {
-		return nil, h.learningError(err)
+		return nil, h.reviewError(err)
 	}
 	return connect.NewResponse(evidenceProto(result)), nil
 }
@@ -67,7 +68,7 @@ func (h *connectHandler) DecideLearningAdjustment(ctx context.Context, req *conn
 	result, err := h.deps.Learning.Decide(ctx, r.LearningDecisionInput{OfferID: x.OfferId, Choice: x.Choice, WindowDays: x.WindowDays,
 		ExpectedProfileRevision: x.ExpectedProfileRevision, IdempotencyKey: x.IdempotencyKey})
 	if err != nil {
-		return nil, h.learningError(err)
+		return nil, h.reviewError(err)
 	}
 	return connect.NewResponse(decisionProto(result)), nil
 }
@@ -82,19 +83,23 @@ func decisionProto(result r.LearningDecision) *v.LearningDecision {
 		OfferedReserve: result.OfferedReserve, ProfileRevision: result.ProfileRevision, DecidedAt: result.DecidedAt}
 }
 
-func (h *connectHandler) learningError(err error) error {
+func (h *connectHandler) reviewError(err error) error {
 	if errors.Is(err, workspace.ErrUnverifiedWorkspacePrincipal) {
 		return connect.NewError(connect.CodeUnauthenticated, err)
 	}
 	var invalid r.ErrLearningInput
-	if errors.As(err, &invalid) {
+	var invalidPadding estimates.ErrInvalidPadding
+	var invalidPriorities r.ErrInvalidPriorities
+	if errors.As(err, &invalid) || errors.As(err, &invalidPadding) || errors.As(err, &invalidPriorities) {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	var stale r.ErrLearningConflict
 	var revision workspace.ErrRevisionConflict
-	if errors.As(err, &stale) || errors.As(err, &revision) {
+	var paddingConflict estimates.ErrPaddingConflict
+	var prioritiesConflict r.ErrPrioritiesConflict
+	if errors.As(err, &stale) || errors.As(err, &revision) || errors.As(err, &paddingConflict) || errors.As(err, &prioritiesConflict) {
 		return connect.NewError(connect.CodeAborted, err)
 	}
-	h.deps.Logger.Printf("review learning: %v", err)
+	h.deps.Logger.Printf("review: %v", err)
 	return connect.NewError(connect.CodeInternal, errors.New("learning review is temporarily unavailable"))
 }

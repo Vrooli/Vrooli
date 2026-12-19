@@ -70,7 +70,7 @@ func TestCalendarNumericFlagsAtCommandBoundary(t *testing.T) {
 	}
 	require.ErrorContains(t, call(t, "carry-forward", "--allocation-id=allocation", "--target-date=2026-12-04", "--start-minute=-1"), "invalid_argument")
 	require.Len(t, wire, 1)
-	require.EqualValues(t, -1, (<-wire).(*v.CarryForwardAllocationRequest).StartMinutes)
+	require.EqualValues(t, -1, (<-wire).(*v.CarryForwardAllocationRequest).GetStartMinutes())
 
 	require.ErrorContains(t, call(t, "create-routine", "--title=Check", "--kind=fixed", "--timezone=UTC", "--start-date=2026-12-04",
 		"--weekdays-json=[5]", "--start-minute=0", "--duration-minutes=30"), "invalid_argument")

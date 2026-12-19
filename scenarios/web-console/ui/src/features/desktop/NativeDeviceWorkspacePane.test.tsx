@@ -36,6 +36,32 @@ function setup(overrides: Partial<PaneProps> = {}) {
 }
 
 describe("NativeDeviceWorkspacePane", () => {
+  it("retires agent feedback on takeover, loss of frames or a private screen", () => {
+    const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    try {
+      const target: PaneProps["target"] = {
+        id: "guest", name: "Android", kind: "emulator", availability: "ready", driver: "agent",
+        can_observe: true, lock_state: "unlocked", screen_state: "on",
+      };
+      const { update } = setup({ target, agentView: { turn: "active", target: { provider: "device", id: target.id } } });
+      const unavailable: Partial<PaneProps>[] = [
+        { controller: true }, { busy: true }, { frameError: true },
+        { target: { ...target, driver: "idle" } },
+        { target: { ...target, can_observe: false } },
+        { target: { ...target, lock_state: "locked" } },
+        { target: { ...target, screen_state: "off" } },
+      ];
+      for (const state of unavailable) {
+        update({});
+        const feedback = screen.getByTestId("agent-presentation");
+        update(state);
+        expect(feedback).not.toBeInTheDocument();
+      }
+    } finally {
+      context.mockRestore();
+    }
+  });
+
   it("keeps pinching and two-finger panning local, then maps the next tap through the transformed canvas", () => {
     const { canvas, bounds, pointer, props } = setup();
     vi.spyOn(canvas.parentElement!, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 20, 160, 320));

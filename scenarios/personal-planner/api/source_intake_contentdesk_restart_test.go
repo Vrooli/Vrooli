@@ -28,7 +28,8 @@ func TestContentDeskIntentAndAcceptedAllocationSurviveRuntimeRestart(t *testing.
 	key, config := workspaceJWTConfiguration(t)
 	owner := workspaceJWT(t, key, "content-desk-restart-fixture-owner", testAudience, now.Add(time.Hour))
 	workspaceRoot := t.TempDir()
-	server, stop := openWorkspaceRuntime(t, workspaceRoot, config)
+	portfolio := &contentDeskPortfolio{}
+	server, stop := openWorkspaceRuntimeWithPortfolio(t, workspaceRoot, config, ownedPortfolio(portfolio, "content-desk-restart-fixture-owner"))
 	date := now.AddDate(0, 0, 2).Format(time.DateOnly)
 	item := sourceintake.ContentDeskWorkIntent{
 		ID: "content-work-restart", Revision: 1, SourceRevisionID: "draft-rev-1",
@@ -37,14 +38,10 @@ func TestContentDeskIntentAndAcceptedAllocationSurviveRuntimeRestart(t *testing.
 		CompletionMeaning: "reviewed",
 	}
 	root := sourceintakeH.Root
-	var pending sourceintake.Entry
-	sourceCall(t, server, http.MethodPost, root+"/content-desk", owner,
-		map[string]any{"idempotencyKey": "observation-1", "intent": item}, http.StatusOK, &pending)
+	portfolio.publish(t, server, owner, item)
+	pending := takeInContentDesk(t, server, owner, item.ID, 30)
 	intentPath := root + "/intents/" + pending.ID
 
-	var ready sourceintake.Entry
-	sourceCall(t, server, http.MethodPost, intentPath+"/planner-estimate", owner,
-		sourceintake.PlannerEstimate{Minutes: 30, CommandKey: "estimate-1"}, http.StatusOK, &ready)
 	placement := sourceintake.Placement{Date: date, Start: 600}
 	var preview sourceintake.Preview
 	sourceCall(t, server, http.MethodPost, intentPath+"/preview", owner, placement, http.StatusOK, &preview)
@@ -56,7 +53,7 @@ func TestContentDeskIntentAndAcceptedAllocationSurviveRuntimeRestart(t *testing.
 	require.Equal(t, 30, *accepted.Intent.PlannerEstimateMinutes)
 
 	stop()
-	reopened, closeReopened := openWorkspaceRuntime(t, workspaceRoot, config)
+	reopened, closeReopened := openWorkspaceRuntimeWithPortfolio(t, workspaceRoot, config, ownedPortfolio(portfolio, "content-desk-restart-fixture-owner"))
 	t.Cleanup(closeReopened)
 	var recovered sourceintake.Entry
 	sourceCall(t, reopened, http.MethodGet, intentPath+"?source=content-desk", owner, nil, http.StatusOK, &recovered)
@@ -75,9 +72,8 @@ func TestContentDeskIntentAndAcceptedAllocationSurviveRuntimeRestart(t *testing.
 	withdrawn := item
 	withdrawn.Revision, withdrawn.SourceRevisionID = 2, "draft-rev-2"
 	withdrawn.Status, withdrawn.Tombstone = "withdrawn", true
-	var review sourceintake.Entry
-	sourceCall(t, reopened, http.MethodPost, root+"/content-desk", owner,
-		map[string]any{"idempotencyKey": "withdrawal-2", "intent": withdrawn}, http.StatusOK, &review)
+	portfolio.publish(t, reopened, owner, withdrawn)
+	review := contentDeskEntry(t, reopened, owner, item.ID)
 	require.Equal(t, "needs_review", review.State)
 	require.True(t, review.Intent.Removed)
 	require.Equal(t, accepted.AllocationID, review.AllocationID,
@@ -258,7 +254,8 @@ func TestContentDeskIntentProcessRestartHelper(t *testing.T) {
 	require.NotEmpty(t, root)
 	key, config := workspaceJWTConfiguration(t)
 	owner := workspaceJWT(t, key, "content-desk-process-fixture-owner", testAudience, time.Now().Add(time.Hour))
-	server, stop := openWorkspaceRuntime(t, root, config)
+	portfolio := &contentDeskPortfolio{}
+	server, stop := openWorkspaceRuntimeWithPortfolio(t, root, config, ownedPortfolio(portfolio, "content-desk-process-fixture-owner"))
 	t.Cleanup(stop)
 	apiRoot := sourceintakeH.Root
 	intentPath := ""
@@ -272,14 +269,10 @@ func TestContentDeskIntentProcessRestartHelper(t *testing.T) {
 			ObservedAt: time.Now().UTC(), OwnerRoute: "/content?workIntentId=content-work-process",
 			CompletionMeaning: "reviewed",
 		}
-		var pending sourceintake.Entry
-		sourceCall(t, server, http.MethodPost, apiRoot+"/content-desk", owner,
-			map[string]any{"idempotencyKey": "process-observation-1", "intent": item}, http.StatusOK, &pending)
+		portfolio.publish(t, server, owner, item)
+		pending := takeInContentDesk(t, server, owner, item.ID, 30)
 		intentPath = apiRoot + "/intents/" + pending.ID
 		require.NoError(t, os.WriteFile(filepath.Join(root, "contentdesk-intent-id"), []byte(pending.ID), 0600))
-		var ready sourceintake.Entry
-		sourceCall(t, server, http.MethodPost, intentPath+"/planner-estimate", owner,
-			sourceintake.PlannerEstimate{Minutes: 30, CommandKey: "process-estimate-1"}, http.StatusOK, &ready)
 		placement := sourceintake.Placement{Date: item.WantedByDate, Start: 600}
 		var preview sourceintake.Preview
 		sourceCall(t, server, http.MethodPost, intentPath+"/preview", owner, placement, http.StatusOK, &preview)
@@ -315,9 +308,8 @@ func TestContentDeskIntentProcessRestartHelper(t *testing.T) {
 			WantedByDate: recovered.Intent.Timing.WantedByDate, TimeZone: "UTC", ObservedAt: time.Now().UTC(),
 			OwnerRoute: "/content?workIntentId=content-work-process", CompletionMeaning: "reviewed",
 		}
-		var review sourceintake.Entry
-		sourceCall(t, server, http.MethodPost, apiRoot+"/content-desk", owner,
-			map[string]any{"idempotencyKey": "process-withdrawal-2", "intent": withdrawn}, http.StatusOK, &review)
+		portfolio.publish(t, server, owner, withdrawn)
+		review := contentDeskEntry(t, server, owner, withdrawn.ID)
 		require.Equal(t, "needs_review", review.State)
 		require.True(t, review.Intent.Removed)
 		require.Equal(t, recovered.AllocationID, review.AllocationID,

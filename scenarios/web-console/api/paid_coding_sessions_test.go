@@ -271,8 +271,8 @@ func TestCodingBackupConsentLifecycleMatrix(t *testing.T) {
 	}
 }
 
-// All session phases cross all restart events. The create seam records the
-// requested replacement; TestCodingBackupProductionJourney proves the native
+// All session phases cross all continuation events. The create seam records
+// the requested replacement; TestCodingBackupProductionJourney proves the native
 // process, credential registration and actual door effects behind this seam.
 func TestCodingBackupSessionLifecycleMatrix(t *testing.T) {
 	for _, phase := range []string{"chosen", "subscription_active", "credits_active"} {
@@ -325,20 +325,25 @@ func TestCodingBackupSessionLifecycleMatrix(t *testing.T) {
 					}
 					return sessionsH.Session{ID: "replacement"}, nil
 				}
-				source := "credits"
+				routeID := "credits:codex"
 				if event == "switch_back" {
-					source = "subscription"
+					routeID = routeSubscription
 				}
-				req := httptest.NewRequest(http.MethodPost, "/api/v1/coding-backup/restart", strings.NewReader(fmt.Sprintf(`{"session_id":"sm8-existing","source":%q}`, source))).WithContext(ctx)
+				req := httptest.NewRequest(http.MethodPost, "/api/v1/coding-backup/continue", strings.NewReader(fmt.Sprintf(`{"session_id":"sm8-existing","route_id":%q}`, routeID))).WithContext(ctx)
 				req.RemoteAddr = "127.0.0.1:4000"
 				w := httptest.NewRecorder()
-				s.codingBackupRestart(w, req)
+				s.codingContinuationContinueHandler(w, req)
+				// A credit session offers only the switch back; a subscription
+				// session offers credits only under current, unexpired consent.
 				want, wantCreates := 409, 0
-				if phase == "chosen" || event == "wrong_owner" {
+				switch {
+				case phase == "chosen" || event == "wrong_owner":
 					want = 404
-				} else if event == "switch_fresh" || event == "switch_back" {
+				case phase == "credits_active" && event == "switch_back":
 					want, wantCreates = 200, 1
-				} else if event == "switch_create_failure" {
+				case phase == "subscription_active" && event == "switch_fresh":
+					want, wantCreates = 200, 1
+				case phase == "subscription_active" && event == "switch_create_failure":
 					wantCreates = 1
 				}
 				if w.Code != want || creates != wantCreates {

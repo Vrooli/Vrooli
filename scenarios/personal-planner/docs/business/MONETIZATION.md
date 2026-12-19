@@ -1,5 +1,7 @@
 # Monetization — Personal Planner
 
+## Purpose Of This Document
+
 This document records how Personal Planner could create revenue. It is
 kept honest: the R1 product implementation is now running locally, while
 commercial numbers remain labelled hypotheses to validate, not claims. The single strategic bet is
@@ -13,7 +15,6 @@ effort, dependencies, and explainable forecasts that never lie green).
 Beauty earns the daily open; honesty earns the trust that survives the
 first overloaded week. Monetization is built on retention produced by that
 pairing — not on locking away basic planning.
-
 
 Use this document to answer:
 

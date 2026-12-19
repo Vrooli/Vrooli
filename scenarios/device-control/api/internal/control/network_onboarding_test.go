@@ -27,6 +27,7 @@ import (
 // without failing the onboarding path.
 type scriptedADBRunner struct {
 	responses map[string][]byte
+	calls     []string
 }
 
 type networkTVCastFixture struct{ *fakes.Strategy }
@@ -231,6 +232,7 @@ func TestTVRestoreIgnoresLegacyCastWirelessProfile(t *testing.T) {
 
 func (r *scriptedADBRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
 	key := strings.Join(append([]string{name}, args...), " ")
+	r.calls = append(r.calls, key)
 	if out, ok := r.responses[key]; ok {
 		return out, nil
 	}

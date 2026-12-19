@@ -46,7 +46,7 @@ func TestReviewUsesElapsedWorkAndWorkspaceCivilDays(t *testing.T) {
 			require.Equal(t, time.Duration(tc.dayHours)*time.Hour, day.AddDate(0, 0, 1).Sub(day))
 
 			db := databasetest.NewSQLite(t)
-			_, err = db.Exec(focus.Schema() + goals.Schema() + calendar.Schema())
+			_, err = db.Exec(focus.Schema() + goals.Schema() + calendar.Schema() + Schema())
 			require.NoError(t, err)
 			clock := schedule.NewFake(start)
 			sessions := focus.NewService(focus.NewSQLiteRepository(db, clock), clock)
@@ -59,7 +59,7 @@ func TestReviewUsesElapsedWorkAndWorkspaceCivilDays(t *testing.T) {
 
 			reviews := NewWorkspaceService(db, clock, func(context.Context) (*time.Location, time.Weekday, error) {
 				return loc, time.Monday, nil
-			})
+			}, nil, nil)
 			var total int64
 			for i, localDate := range tc.days {
 				summary, err := reviews.Daily(t.Context(), localDate)

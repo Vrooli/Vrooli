@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -221,6 +221,18 @@
       }
     },
     {
+      "id": "calendar_event_cancel",
+      "path": "/api/v1/calendar/events/{eventID}/cancel",
+      "method": "POST",
+      "summary": "Cancel native event",
+      "description": "Cancels or restores a durable event at its expected revision while retaining its source provenance.",
+      "category": "calendar",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+      }
+    },
+    {
       "id": "calendar_event_status",
       "path": "/api/v1/calendar/event-commands/{idempotencyKey}",
       "method": "GET",
@@ -417,6 +429,78 @@
       "category": "calendar"
     },
     {
+      "id": "calendar_update_routine",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/UpdateRoutine",
+      "method": "POST",
+      "summary": "Edit routine",
+      "description": "Replaces a routine definition at its expected revision; past occurrences keep their history.",
+      "category": "calendar"
+    },
+    {
+      "id": "calendar_end_routine",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/EndRoutine",
+      "method": "POST",
+      "summary": "End routine",
+      "description": "Stops a routine after a chosen last date at its expected revision.",
+      "category": "calendar"
+    },
+    {
+      "id": "calendar_delete_routine",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/DeleteRoutine",
+      "method": "POST",
+      "summary": "Delete routine",
+      "description": "Removes a routine and its future occurrences at its expected revision, returning a single-use undo token.",
+      "category": "calendar"
+    },
+    {
+      "id": "calendar_undo_delete_routine",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/UndoDeleteRoutine",
+      "method": "POST",
+      "summary": "Undo routine delete",
+      "description": "Restores a deleted routine, with its id, revision lineage and occurrence changes, from a single-use undo token.",
+      "category": "calendar"
+    },
+    {
+      "id": "calendar_list_sources",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/ListCalendarSources",
+      "method": "POST",
+      "summary": "List calendar sources",
+      "description": "Lists Planner, connected calendar, app and machine sources with their kind (needs me or just so I know), colour and sync state.",
+      "category": "calendar"
+    },
+    {
+      "id": "calendar_update_source",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/UpdateCalendarSource",
+      "method": "POST",
+      "summary": "Change a calendar source",
+      "description": "Sets a source's kind, colour or mute at its expected revision; just-so-I-know sources never count against the day.",
+      "category": "calendar"
+    },
+    {
+      "id": "calendar_feed",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/ListCalendarFeed",
+      "method": "POST",
+      "summary": "List the calendar feed",
+      "description": "Lists events, imported calendar entries, routines, planned work, app date tags and machine activity across an inclusive local-date range.",
+      "category": "calendar"
+    },
+    {
+      "id": "calendar_day_capacity",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/ListDayCapacity",
+      "method": "POST",
+      "summary": "List day capacity",
+      "description": "Reports each day's working hours, counted and uncounted busy time, free intervals and over-by minutes.",
+      "category": "calendar"
+    },
+    {
+      "id": "calendar_suggest_slots",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/SuggestSlots",
+      "method": "POST",
+      "summary": "Suggest open slots",
+      "description": "Ranks open placements for one or more items with reason codes, without changing the schedule.",
+      "category": "calendar"
+    },
+    {
       "id": "calendar_reschedule_routine_occurrence",
       "path": "/vrooli.personal_planner.v1.calendar.CalendarService/RescheduleRoutineOccurrence",
       "method": "POST",
@@ -462,6 +546,46 @@
       "method": "POST",
       "summary": "Revise commitment",
       "description": "Stores a new promise revision while retaining the original boundary.",
+      "category": "commitments"
+    },
+    {
+      "id": "commitments_get_work_links",
+      "path": "/vrooli.personal_planner.v1.commitments.CommitmentsService/GetCommitmentWorkLinks",
+      "method": "POST",
+      "summary": "Get commitment work links",
+      "description": "Lists linked existing Work identities and their relationship revision.",
+      "category": "commitments"
+    },
+    {
+      "id": "commitments_replace_work_links",
+      "path": "/vrooli.personal_planner.v1.commitments.CommitmentsService/ReplaceCommitmentWorkLinks",
+      "method": "POST",
+      "summary": "Replace commitment work links",
+      "description": "Replaces linked existing Work identities with optimistic revision safety.",
+      "category": "commitments"
+    },
+    {
+      "id": "commitments_link",
+      "path": "/vrooli.personal_planner.v1.commitments.CommitmentsService/LinkCommitment",
+      "method": "POST",
+      "summary": "Link commitment",
+      "description": "Sets the goal a promise serves and the Portfolio ref it follows.",
+      "category": "commitments"
+    },
+    {
+      "id": "commitments_resolve_upstream",
+      "path": "/vrooli.personal_planner.v1.commitments.CommitmentsService/ResolveUpstreamChange",
+      "method": "POST",
+      "summary": "Resolve upstream change",
+      "description": "Accepts Portfolio's new date into the promise or keeps the promised date, and accepts the Portfolio facts locally.",
+      "category": "commitments"
+    },
+    {
+      "id": "commitments_list_for_work",
+      "path": "/vrooli.personal_planner.v1.commitments.CommitmentsService/ListCommitmentsForWork",
+      "method": "POST",
+      "summary": "List commitments for work",
+      "description": "Lists the promises a work item contributes to.",
       "category": "commitments"
     },
     {
@@ -526,6 +650,54 @@
       "method": "POST",
       "summary": "Create goal milestone",
       "description": "Creates a measurable goal milestone.",
+      "category": "goals"
+    },
+    {
+      "id": "goals_update",
+      "path": "/vrooli.personal_planner.v1.goals.GoalsService/UpdateGoal",
+      "method": "POST",
+      "summary": "Update goal",
+      "description": "Changes a goal's title, purpose, weekly pace or colour at its revision.",
+      "category": "goals"
+    },
+    {
+      "id": "goals_complete",
+      "path": "/vrooli.personal_planner.v1.goals.GoalsService/CompleteGoal",
+      "method": "POST",
+      "summary": "Finish goal",
+      "description": "Marks a goal finished and keeps the owner's lesson.",
+      "category": "goals"
+    },
+    {
+      "id": "goals_set_target_date",
+      "path": "/vrooli.personal_planner.v1.goals.GoalsService/SetGoalTargetDate",
+      "method": "POST",
+      "summary": "Move goal target date",
+      "description": "Changes a goal's target date with a recorded reason.",
+      "category": "goals"
+    },
+    {
+      "id": "goals_target_date_history",
+      "path": "/vrooli.personal_planner.v1.goals.GoalsService/ListGoalTargetDateHistory",
+      "method": "POST",
+      "summary": "List goal target date history",
+      "description": "Lists every target date change for a goal, oldest first.",
+      "category": "goals"
+    },
+    {
+      "id": "goals_list_outlooks",
+      "path": "/vrooli.personal_planner.v1.goals.GoalsService/ListGoalOutlooks",
+      "method": "POST",
+      "summary": "List goal outlooks",
+      "description": "Forecasts when each goal lands at its pace and whether it meets its target.",
+      "category": "goals"
+    },
+    {
+      "id": "goals_get_outlook",
+      "path": "/vrooli.personal_planner.v1.goals.GoalsService/GetGoalOutlook",
+      "method": "POST",
+      "summary": "Get goal outlook",
+      "description": "Forecasts one goal's landing, explains why it moved, and previews a different pace.",
       "category": "goals"
     },
     {
@@ -905,6 +1077,42 @@
       }
     },
     {
+      "id": "source_intake_activity_list",
+      "path": "/api/v1/source-intake/activity",
+      "method": "GET",
+      "summary": "List machine activity (FYI, never counted) overlapping a time range",
+      "description": "",
+      "category": "source-intake",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Versioned scheduling intents and explicit owner review for registered sources."
+      }
+    },
+    {
+      "id": "source_intake_activity_get",
+      "path": "/api/v1/source-intake/activity/{id}",
+      "method": "GET",
+      "summary": "Open one machine activity job",
+      "description": "",
+      "category": "source-intake",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Versioned scheduling intents and explicit owner review for registered sources."
+      }
+    },
+    {
+      "id": "source_intake_activity_watch",
+      "path": "/api/v1/source-intake/activity/{id}/watch",
+      "method": "PUT",
+      "summary": "Choose whether Planner tells you when a machine job ends",
+      "description": "",
+      "category": "source-intake",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Versioned scheduling intents and explicit owner review for registered sources."
+      }
+    },
+    {
       "id": "review_learning",
       "path": "/vrooli.personal_planner.v1.review.ReviewService/GetLearningReview",
       "method": "POST",
@@ -958,6 +1166,70 @@
       "method": "POST",
       "summary": "Save review reflection",
       "description": "Saves an optional reflection for a local day.",
+      "category": "review"
+    },
+    {
+      "id": "review_close_day",
+      "path": "/vrooli.personal_planner.v1.review.ReviewService/CloseDay",
+      "method": "POST",
+      "summary": "Close the day",
+      "description": "Records that the owner reviewed a day and saves its optional one-line reflection.",
+      "category": "review"
+    },
+    {
+      "id": "review_estimate_ratios",
+      "path": "/vrooli.personal_planner.v1.review.ReviewService/ListEstimateRatios",
+      "method": "POST",
+      "summary": "List estimate ratios",
+      "description": "Lists each finished task's actual time against its estimate, per-kind distributions and the weekly share within ±20%.",
+      "category": "review"
+    },
+    {
+      "id": "review_get_estimate_padding",
+      "path": "/vrooli.personal_planner.v1.review.ReviewService/GetEstimatePadding",
+      "method": "POST",
+      "summary": "Read estimate padding",
+      "description": "Reads which task kinds pad new estimates and the multiplier history supports for each.",
+      "category": "review"
+    },
+    {
+      "id": "review_set_estimate_padding",
+      "path": "/vrooli.personal_planner.v1.review.ReviewService/SetEstimatePadding",
+      "method": "POST",
+      "summary": "Choose estimate padding",
+      "description": "Turns history-based padding of new estimates on or off per task kind.",
+      "category": "review"
+    },
+    {
+      "id": "review_get_weekly_priorities",
+      "path": "/vrooli.personal_planner.v1.review.ReviewService/GetWeeklyPriorities",
+      "method": "POST",
+      "summary": "Read weekly priorities",
+      "description": "Reads the up to three work items or goals chosen for a week.",
+      "category": "review"
+    },
+    {
+      "id": "review_set_weekly_priorities",
+      "path": "/vrooli.personal_planner.v1.review.ReviewService/SetWeeklyPriorities",
+      "method": "POST",
+      "summary": "Choose weekly priorities",
+      "description": "Replaces a week's top three work items or goals at its revision.",
+      "category": "review"
+    },
+    {
+      "id": "review_get_reminder_delivery",
+      "path": "/vrooli.personal_planner.v1.review.ReviewService/GetReminderDelivery",
+      "method": "POST",
+      "summary": "Read reminder delivery",
+      "description": "Reads which reminders Notification Hub sends, the daily and weekly review times, and the sender's state.",
+      "category": "review"
+    },
+    {
+      "id": "review_set_reminder_delivery",
+      "path": "/vrooli.personal_planner.v1.review.ReviewService/SetReminderDelivery",
+      "method": "POST",
+      "summary": "Choose reminder delivery",
+      "description": "Replaces the reminder kinds and review times at their revision for the linked owner.",
       "category": "review"
     },
     {
@@ -1065,6 +1337,46 @@
       "category": "sharing"
     },
     {
+      "id": "inbox_list",
+      "path": "/vrooli.personal_planner.v1.inbox.InboxService/ListInbox",
+      "method": "POST",
+      "summary": "List the Inbox",
+      "description": "Returns everything that needs the owner's decision, each with its allowed actions: captured work without a day, source requests, Content Desk owner work, actionable Portfolio rows, changed source bookings and Portfolio changes; or the Someday view.",
+      "category": "inbox"
+    },
+    {
+      "id": "inbox_count",
+      "path": "/vrooli.personal_planner.v1.inbox.InboxService/CountInbox",
+      "method": "POST",
+      "summary": "Count the Inbox",
+      "description": "Returns the number of items waiting for a decision.",
+      "category": "inbox"
+    },
+    {
+      "id": "inbox_triage",
+      "path": "/vrooli.personal_planner.v1.inbox.InboxService/TriageInboxItem",
+      "method": "POST",
+      "summary": "Decide an Inbox item",
+      "description": "Applies one of the item's allowed actions (today, schedule, goal, someday, drop, estimate, keep, release, accept, move); returns an undo token when the decision can be undone.",
+      "category": "inbox"
+    },
+    {
+      "id": "inbox_undo_triage",
+      "path": "/vrooli.personal_planner.v1.inbox.InboxService/UndoTriage",
+      "method": "POST",
+      "summary": "Undo an Inbox decision",
+      "description": "Puts a triaged item back while nothing has changed it since.",
+      "category": "inbox"
+    },
+    {
+      "id": "inbox_preview_move",
+      "path": "/vrooli.personal_planner.v1.inbox.InboxService/PreviewInboxMove",
+      "method": "POST",
+      "summary": "Preview moving a block a Portfolio change affects",
+      "description": "Checks a destination for one affected block and returns a proposal to apply with the MOVE action.",
+      "category": "inbox"
+    },
+    {
       "id": "work_prerequisites",
       "path": "/vrooli.personal_planner.v1.work.WorkService/GetWorkPrerequisites",
       "method": "POST",
@@ -1121,11 +1433,91 @@
       "category": "work"
     },
     {
-      "id": "work_today_plan",
-      "path": "/vrooli.personal_planner.v1.work.WorkService/GetTodayPlan",
+      "id": "work_capture",
+      "path": "/vrooli.personal_planner.v1.work.WorkService/CaptureWork",
       "method": "POST",
-      "summary": "Get today's plan",
-      "description": "Projects captured work into a deterministic day plan and capacity summary.",
+      "summary": "Capture work",
+      "description": "Creates work and, when a day is given, its timed or date-only reservation in one transaction; returns an undo token.",
+      "category": "work"
+    },
+    {
+      "id": "work_update",
+      "path": "/vrooli.personal_planner.v1.work.WorkService/UpdateWorkItem",
+      "method": "POST",
+      "summary": "Edit a work item",
+      "description": "Changes title, notes, kind, due date or goal at the revision the owner saw. Source-managed work is read-only.",
+      "category": "work"
+    },
+    {
+      "id": "work_set_estimate",
+      "path": "/vrooli.personal_planner.v1.work.WorkService/SetWorkEstimate",
+      "method": "POST",
+      "summary": "Re-estimate work",
+      "description": "Replaces remaining effort and records the reason in history.",
+      "category": "work"
+    },
+    {
+      "id": "work_complete",
+      "path": "/vrooli.personal_planner.v1.work.WorkService/CompleteWork",
+      "method": "POST",
+      "summary": "Complete work",
+      "description": "Marks work done, advances linked milestones and returns an undo token.",
+      "category": "work"
+    },
+    {
+      "id": "work_reopen",
+      "path": "/vrooli.personal_planner.v1.work.WorkService/ReopenWork",
+      "method": "POST",
+      "summary": "Reopen work",
+      "description": "Reverses the latest completion including the milestones it closed.",
+      "category": "work"
+    },
+    {
+      "id": "work_snooze",
+      "path": "/vrooli.personal_planner.v1.work.WorkService/SnoozeWork",
+      "method": "POST",
+      "summary": "Put work off",
+      "description": "Moves work to a later day (date-only) or to Someday, releasing unstarted reservations; returns an undo token.",
+      "category": "work"
+    },
+    {
+      "id": "work_drop",
+      "path": "/vrooli.personal_planner.v1.work.WorkService/DropWork",
+      "method": "POST",
+      "summary": "Let work go",
+      "description": "Cancels work, keeps it in history and releases unstarted reservations; returns an undo token.",
+      "category": "work"
+    },
+    {
+      "id": "work_undo",
+      "path": "/vrooli.personal_planner.v1.work.WorkService/UndoWorkCommand",
+      "method": "POST",
+      "summary": "Undo a work command",
+      "description": "Reverses a capture, completion, snooze, drop or triage while the work is unchanged since.",
+      "category": "work"
+    },
+    {
+      "id": "work_replace_steps",
+      "path": "/vrooli.personal_planner.v1.work.WorkService/ReplaceWorkSteps",
+      "method": "POST",
+      "summary": "Replace a task's steps",
+      "description": "Stores the full ordered checklist at the revision the owner saw.",
+      "category": "work"
+    },
+    {
+      "id": "work_set_step_done",
+      "path": "/vrooli.personal_planner.v1.work.WorkService/SetWorkStepDone",
+      "method": "POST",
+      "summary": "Check or uncheck a step",
+      "description": "Toggles one checklist step.",
+      "category": "work"
+    },
+    {
+      "id": "work_history",
+      "path": "/vrooli.personal_planner.v1.work.WorkService/ListWorkHistory",
+      "method": "POST",
+      "summary": "List a task's history",
+      "description": "Returns estimate changes, snoozes, reschedules, actuals, completions and owner decisions, newest first.",
       "category": "work"
     },
     {
@@ -1193,7 +1585,7 @@
       "path": "/vrooli.personal_planner.v1.workspace.WorkspaceService/GetProfile",
       "method": "POST",
       "summary": "Get planning profile",
-      "description": "Reads the local timezone, capacity, reserve, and focus preferences.",
+      "description": "Reads the local timezone, reserve and focus preferences; daily capacity is derived from the weekly hours.",
       "category": "workspace"
     },
     {
@@ -1218,6 +1610,22 @@
       "method": "POST",
       "summary": "Replace availability",
       "description": "Replaces availability with revision protection; protected time remains explicit.",
+      "category": "workspace"
+    },
+    {
+      "id": "workspace_get_preferences",
+      "path": "/vrooli.personal_planner.v1.workspace.WorkspaceService/GetPreferences",
+      "method": "POST",
+      "summary": "Get workspace preferences",
+      "description": "Reads the versioned appearance, navigation, calendar view and planning-habit preferences.",
+      "category": "workspace"
+    },
+    {
+      "id": "workspace_update_preferences",
+      "path": "/vrooli.personal_planner.v1.workspace.WorkspaceService/UpdatePreferences",
+      "method": "POST",
+      "summary": "Update workspace preferences",
+      "description": "Replaces chosen preference sections at the expected revision.",
       "category": "workspace"
     }
   ]

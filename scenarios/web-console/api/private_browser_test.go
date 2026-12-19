@@ -79,6 +79,23 @@ func TestPrivateBrowserLaunchRequiresVerifiedDesktopOrigin(t *testing.T) {
 			}
 		})
 	}
+	for header, value := range map[string]string{
+		"Origin":            fixtureNativeOrigin,
+		"Sec-Fetch-Site":    "same-origin",
+		"X-Forwarded-Host":  "localhost:36233",
+		"X-Forwarded-Proto": "https",
+		"X-Forwarded-For":   "192.0.2.64",
+	} {
+		t.Run("reject unexpected "+header, func(t *testing.T) {
+			req := privateBrowserRequest(path, fixtureNativeToken, fixtureNativeOrigin, "same-origin")
+			req.Header.Add(header, value)
+			recorder := httptest.NewRecorder()
+			handler.ServeHTTP(recorder, req)
+			if recorder.Code != http.StatusForbidden {
+				t.Fatalf("unexpected forwarding or origin accepted: %d", recorder.Code)
+			}
+		})
+	}
 	router := mux.NewRouter()
 	manager.mount(router)
 	verifiedRemote := identity.Principal{Kind: identity.ActorHuman, Subject: "remote", Source: identity.SourceScenarioAuthenticator, Verified: true}
@@ -109,7 +126,7 @@ func TestPrivateBrowserLaunchUsesRealBridgeAndRevokesOnLifecycleFence(t *testing
 	t.Setenv("VROOLI_DESKTOP_MODE", "true")
 	t.Setenv("UI_PORT", "36233")
 	t.Setenv("VROOLI_VARIANT", "native-browser-fixture-"+strings.ToLower(rand.Text()))
-	t.Setenv("VROOLI_VARIANT_DEPENDENCIES", "source-ledger,vrooli-memory")
+	t.Setenv("VROOLI_VARIANT_DEPENDENCIES", "source-ledger,vrooli-memory,device-control")
 	ui := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Cookie") != "" || r.Header.Get("X-Vrooli-Local-Session") != "" {
 			t.Error("browser credentials reached scenario UI server")
@@ -122,7 +139,7 @@ func TestPrivateBrowserLaunchUsesRealBridgeAndRevokesOnLifecycleFence(t *testing
 		t.Fatal(err)
 	}
 	privateBrowserDesktopFixture(t, uiPort)
-	for _, scenario := range []string{"source-ledger", "vrooli-memory"} {
+	for _, scenario := range []string{"source-ledger", "vrooli-memory", "device-control"} {
 		listener, err := localhttp.Listen(localhttp.ScenarioNamespace(scenario))
 		if err != nil {
 			t.Fatal(err)
@@ -217,6 +234,23 @@ func TestPrivateBrowserLaunchUsesRealBridgeAndRevokesOnLifecycleFence(t *testing
 	if body, err := io.ReadAll(read.Body); read.StatusCode != http.StatusOK || err != nil || string(body) != "source-ledger fixture personal read" {
 		t.Fatalf("browser-scoped API result = %d %q %v", read.StatusCode, body, err)
 	}
+	deviceLink := launch("device-control")
+	deviceBootstrap := post(deviceLink, deviceLink.Path, deviceLink.Fragment, nil)
+	if deviceBootstrap.StatusCode != http.StatusNoContent || len(deviceBootstrap.Cookies()) != 1 {
+		t.Fatalf("Device Control bootstrap = %d", deviceBootstrap.StatusCode)
+	}
+	if replay := post(deviceLink, deviceLink.Path, deviceLink.Fragment, nil); replay.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("Device Control replay = %d", replay.StatusCode)
+	}
+	for _, path := range []string{
+		"/vrooli.device_control.v1.desktop.DesktopSessionService/GetReadiness",
+		"/browser_automation_studio.v1.WorkflowsService/ListWorkflows",
+	} {
+		res := post(deviceLink, path, "{}", deviceBootstrap.Cookies()[0])
+		if body, err := io.ReadAll(res.Body); res.StatusCode != http.StatusOK || err != nil || string(body) != "device-control fixture personal read" {
+			t.Fatalf("private Device Control call %s = %d %q %v", path, res.StatusCode, body, err)
+		}
+	}
 	memoryLink := launch("vrooli-memory")
 	memoryBootstrap := post(memoryLink, memoryLink.Path, memoryLink.Fragment, nil)
 	if memoryBootstrap.StatusCode != http.StatusNoContent || len(memoryBootstrap.Cookies()) != 1 {
@@ -239,13 +273,14 @@ func TestPrivateBrowserLaunchUsesRealBridgeAndRevokesOnLifecycleFence(t *testing
 	manager.setQuiesced(true)
 	assertRevoked(newLink)
 	assertRevoked(memoryLink)
+	assertRevoked(deviceLink)
 }
 
 func privateBrowserDesktopFixture(t *testing.T, uiPort string) {
 	t.Helper()
 	registry := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		target := r.URL.Query().Get("scenario")
-		if r.URL.Path != "/scenario-port" || (!strings.HasPrefix(target, "source-ledger@") && !strings.HasPrefix(target, "vrooli-memory@")) ||
+		if r.URL.Path != "/scenario-port" || (target != "source-ledger" && target != "vrooli-memory" && target != "device-control") ||
 			r.URL.Query().Get("port_name") != "UI_PORT" || r.Header.Get("Authorization") != "Bearer "+fixtureNativeToken {
 			t.Error("desktop owner discovery request was not scoped to the selected UI")
 			http.Error(w, "unexpected desktop lookup", http.StatusBadRequest)

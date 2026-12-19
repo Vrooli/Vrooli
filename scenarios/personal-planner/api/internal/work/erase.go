@@ -65,6 +65,13 @@ func deleteWorkPayloads(ctx context.Context, tx *sql.Tx, id string) error {
 		`DELETE FROM work_item_estimation_changes WHERE work_item_id=?`,
 		`DELETE FROM work_item_completion_history WHERE work_item_id=?`,
 		`DELETE FROM work_item_snoozes WHERE work_item_id=?`,
+		`DELETE FROM work_item_steps WHERE work_item_id=?`,
+		`DELETE FROM work_item_events WHERE work_item_id=?`,
+		`DELETE FROM work_undo_records WHERE work_item_id=?`,
+		// Inbox receipts name the work; a decision that converted an outside
+		// item stays (it is not taken again) without the erased work's id.
+		`DELETE FROM inbox_triage_records WHERE work_item_id=?`,
+		`UPDATE inbox_decisions SET work_item_id='' WHERE work_item_id=?`,
 		`DELETE FROM milestone_work_links WHERE work_item_id=?`,
 		`DELETE FROM work_item_archives WHERE work_item_id=?`,
 		`DELETE FROM work_dependency_commands WHERE work_item_id=? OR work_item_id IN (SELECT work_item_id FROM work_dependencies WHERE predecessor_id=?)`,
@@ -72,7 +79,6 @@ func deleteWorkPayloads(ctx context.Context, tx *sql.Tx, id string) error {
 		`DELETE FROM work_dependency_sets WHERE work_item_id=?`,
 		`DELETE FROM work_session_policies WHERE work_item_id=?`,
 		`DELETE FROM work_items WHERE id=?`,
-		`DELETE FROM estimation_bias`,
 		`DELETE FROM forecast_change_records`,
 		`DELETE FROM forecast_snapshot_accounting`,
 		`DELETE FROM forecast_snapshots`,
@@ -105,6 +111,20 @@ func redactCreateReceipts(ctx context.Context, tx *sql.Tx, id string) error {
 		hashes = append(hashes, lifecycleDigest(key))
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+	captures, err := tx.QueryContext(ctx, `DELETE FROM work_capture_receipts WHERE work_item_id=? RETURNING idempotency_key`, id)
+	if err != nil {
+		return err
+	}
+	for captures.Next() {
+		var key string
+		if err := captures.Scan(&key); err != nil {
+			return errors.Join(err, captures.Close())
+		}
+		hashes = append(hashes, lifecycleDigest(key))
+	}
+	if err := errors.Join(captures.Err(), captures.Close()); err != nil {
 		return err
 	}
 	for _, digest := range hashes {

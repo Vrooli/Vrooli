@@ -111,20 +111,26 @@ CREATE TABLE reschedule_history (
 -- focus/  — bind an actual to the block it fulfilled
 ALTER TABLE manual_actuals ADD COLUMN allocation_id TEXT;   -- FK to calendar_allocations
 
--- review/ (or a new learning/ domain)  — durable, queryable calibration
-CREATE TABLE estimation_bias (
-  period TEXT PRIMARY KEY,          -- 'all_time' | 'last_30d' | 'last_90d'
-  avg_error_percent REAL,           -- +over / -under
-  over_ratio REAL, under_ratio REAL,
-  by_category_json TEXT,            -- {"deep_work":+0.30,"routine":+0.02,...}
-  accuracy_trend_json TEXT,         -- weekly error series, for the sparkline
-  sample_size INTEGER, updated_at TEXT NOT NULL);
+-- estimates/ — the owner's choice of which task kinds pad new estimates.
+-- Ratios, per-kind medians and calibration are derived on read (below).
+CREATE TABLE estimate_padding_settings (
+  id TEXT PRIMARY KEY CHECK (id = 'workspace'),
+  kinds_json TEXT NOT NULL DEFAULT '[]',
+  dismissed_offers_json TEXT NOT NULL DEFAULT '{}',  -- kind -> newest finished-task date seen at "Not now"
+  revision INTEGER NOT NULL, updated_at TEXT NOT NULL);
 ```
 
 Storage doctrine: keep each table **in the domain that owns it** (schema next to the code that
 interprets it — the `SchemaProvider`/`EnsureSchemas` substrate), per the scenario's storage steer.
-`estimation_bias` is a cross-domain *projection*; put it with review/learning and let it read the
-others, don't scatter it.
+Calibration is a cross-domain *projection* computed on every read by the leaf package
+`api/internal/estimates` (finished, comparable work against its original estimate, from effective
+Focus and logged actuals). Nothing is cached, so a GET never writes. An earlier
+`estimation_bias` table was a write-on-read cache; it has been dropped. Review serves
+`ListEstimateRatios` (per-task ratios, the weekly share within ±20% and per-kind medians), and
+Get/SetEstimatePadding. Work's capture calls `estimates.Pad` once the owner turns padding on for a
+kind. "Not now" on the padding offer is a choice with `dismiss_offer`: the server records the newest
+finished-task date for that kind, and the offer returns only when a task of the kind finishes on a later
+day. Switching padding on clears the dismissal.
 
 ---
 
@@ -154,7 +160,7 @@ others, don't scatter it.
 
 ## 6. Ecosystem angle (why this is more than a feature)
 
-Because `estimation_bias` (and the underlying history) is **structured, queryable data**, any agent
+Because calibration (and the underlying history) is **structured, queryable data**, any agent
 in the ecosystem that helps the user plan — draft a project, size a goal, lay out a week — can read
 it first: *"this user underestimates deep work by ~30%; pad accordingly."* The planner stops being a
 private app and becomes a **calibration source for the whole system**. That is squarely the Vrooli
@@ -171,6 +177,6 @@ recurring judgment. Expose it via the API as a read model; do not make agents re
 3. **Goal target/completed dates + variance badges** — first visible learning, low effort.
 4. **Calibration aggregate + Review card** — the payoff surface.
 5. **Reschedule reason codes** — enriches lessons; can trail the rest.
-6. **Agent read model** — expose `estimation_bias` over the API once it's populated.
+6. **Agent read model** — expose calibration over the API (`/api/v1/agent/read-model`, derived on read).
 
 Keep each step shippable and validated on its own; don't batch the schema changes into one migration.

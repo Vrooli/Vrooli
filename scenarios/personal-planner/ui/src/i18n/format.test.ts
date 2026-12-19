@@ -2,9 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { i18n } from "./index";
 import { strings } from "../consts/strings";
 import {
-  formatCurrency,
   formatDate,
-  formatList,
   formatNumber,
   formatRelativeTime,
 } from "./format";
@@ -12,23 +10,20 @@ import {
 describe("locale-aware Intl formatters", () => {
   it("uses English fallback for an unavailable locale", async () => {
     await i18n.changeLanguage("zz");
-    expect(i18n.t(strings.health.refresh)).toBe("Refresh");
+    expect(i18n.t(strings.errorBoundary.retry)).toBe("Try again");
   });
 
-  it("interpolates and selects distinct real English plural forms", async () => {
+  it("interpolates values into real English copy", async () => {
     await i18n.changeLanguage("en");
-    // Literal expectations intentionally pin this small editorial contract.
-    // Component tests which read the catalog prove wiring, not these words.
-    expect(i18n.t(strings.notifications.summary, { count: 0 })).toBe("No notifications");
-    expect(i18n.t(strings.notifications.summary, { count: 1 })).toBe("1 notification");
-    expect(i18n.t(strings.notifications.summary, { count: 3 })).toBe("3 notifications");
+    // A literal expectation intentionally pins this small editorial contract.
+    expect(i18n.t(strings.pages.sharing.expiryValue, { time: "Friday" })).toBe("Expires Friday");
   });
 
   it("returns a missing key rather than silently rendering an empty label", async () => {
     const withoutCatalog = i18n.createInstance();
     await withoutCatalog.init({ ...i18n.options, lng: "zz", fallbackLng: false, resources: { zz: { translation: {} } } });
-    expect(withoutCatalog.exists(strings.health.refresh)).toBe(false);
-    expect(withoutCatalog.t(strings.health.refresh)).toBe(strings.health.refresh);
+    expect(withoutCatalog.exists(strings.errorBoundary.retry)).toBe(false);
+    expect(withoutCatalog.t(strings.errorBoundary.retry)).toBe(strings.errorBoundary.retry);
   });
 
   afterEach(async () => {
@@ -70,19 +65,6 @@ describe("locale-aware Intl formatters", () => {
     });
   });
 
-  describe("formatCurrency", () => {
-    it("formats USD in en-US with the leading dollar sign", () => {
-      expect(formatCurrency(1234.5, "USD", undefined, "en-US")).toBe("$1,234.50");
-    });
-
-    it("formats JPY without fractional digits in ja-JP", () => {
-      // JPY has 0 default fraction digits; output should not include a decimal.
-      const result = formatCurrency(1234, "JPY", undefined, "ja-JP");
-      expect(result).not.toMatch(/\./);
-      expect(result).toMatch(/1.?234/);
-    });
-  });
-
   describe("formatDate", () => {
     it("produces locale-shaped output for en vs de", () => {
       const date = new Date(Date.UTC(2026, 4, 1, 12, 0, 0));
@@ -106,23 +88,4 @@ describe("locale-aware Intl formatters", () => {
     });
   });
 
-  describe("formatList", () => {
-    it("uses 'and' in English", () => {
-      expect(formatList(["a", "b", "c"], undefined, "en-US")).toBe("a, b, and c");
-    });
-
-    it("uses Japanese conjunctions in ja-JP", () => {
-      const result = formatList(["a", "b", "c"], undefined, "ja-JP");
-      expect(result).toContain("a");
-      expect(result).toContain("b");
-      expect(result).toContain("c");
-      // Japanese typically uses '、' as separator.
-      expect(result).toMatch(/[、,]/);
-    });
-
-    it("handles single-item and empty lists", () => {
-      expect(formatList(["only"], undefined, "en-US")).toBe("only");
-      expect(formatList([], undefined, "en-US")).toBe("");
-    });
-  });
 });

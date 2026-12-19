@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
-	"time"
 
 	"github.com/vrooli/api-core/database"
 	"personal-planner/internal/workdeps"
@@ -176,30 +175,4 @@ func lookupWorkStatus(ctx context.Context, db database.SQLExecutor, id string) (
 		return "", ErrWorkItemNotFound{id}
 	}
 	return status, err
-}
-
-// FilterToday applies prerequisites to the older work-only suggestion
-// projection. Authoritative placement stays on the Calendar command.
-func (s DependencyCommands) FilterToday(ctx context.Context, plan TodayPlan, at time.Time) (TodayPlan, error) {
-	if s.db == nil {
-		return plan, nil
-	}
-	deps, err := workdeps.ReadAll(ctx, s.db)
-	if err != nil {
-		return TodayPlan{}, err
-	}
-	entries := plan.Entries[:0]
-	plan.PlannedMinutes = 0
-	for _, entry := range plan.Entries {
-		after, reason := workdeps.AuthoritativeReadiness(deps[entry.WorkItemID])
-		start := time.Date(at.Year(), at.Month(), at.Day(), entry.StartMinutes/60, entry.StartMinutes%60, 0, 0, at.Location())
-		if reason != "" || start.Before(after) {
-			continue
-		}
-		entries = append(entries, entry)
-		plan.PlannedMinutes += entry.DurationMinutes
-	}
-	plan.Entries = entries
-	plan.BreathingRoom = max(0, plan.AvailableMinutes-plan.PlannedMinutes)
-	return plan, nil
 }

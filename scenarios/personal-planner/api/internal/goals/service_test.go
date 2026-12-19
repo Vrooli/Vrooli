@@ -9,6 +9,7 @@ type fakeRepo struct {
 	created   Goal
 	progress  Goal
 	milestone Milestone
+	updated   UpdateInput
 }
 
 func (f *fakeRepo) ListMilestones(context.Context, string) ([]Milestone, error) {
@@ -47,6 +48,15 @@ func (f *fakeRepo) UpdateProgress(_ context.Context, id string, progress, revisi
 func (f *fakeRepo) SetTargetDate(context.Context, string, string, string, int64) error { return nil }
 func (f *fakeRepo) ListTargetDateHistory(context.Context, string) ([]TargetDateHistory, error) {
 	return nil, nil
+}
+
+func (f *fakeRepo) Get(context.Context, string) (Goal, error) { return f.created, nil }
+func (f *fakeRepo) Update(_ context.Context, in UpdateInput) (Goal, error) {
+	f.updated = in
+	return f.created, nil
+}
+func (f *fakeRepo) Complete(context.Context, string, string, int64) (Goal, error) {
+	return f.created, nil
 }
 
 func TestServiceValidatesTargetDate(t *testing.T) {

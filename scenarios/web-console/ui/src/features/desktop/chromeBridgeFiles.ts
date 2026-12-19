@@ -1,26 +1,24 @@
-// Vite includes the extension owner's files in a separate, on-demand chunk.
-// Never overwrite an existing directory or merge scripts into another extension.
-const sources = import.meta.glob<string>(
-  "../../../../../scenario-to-extension/templates/selected-tab-bridge/*.{html,js,json}",
-  { eager: true, query: "?raw", import: "default" },
-);
+import JSZip from "jszip";
+import { extensionFiles } from "../../../../../device-control/extension-client/files";
 
-export async function saveChromeBridge(parent: FileSystemDirectoryHandle) {
-  const files = Object.entries(sources).map(([path, content]) => ({ name: path.split("/").pop()!, content }));
-  if (!files.some(file => file.name === "manifest.json")) throw new Error("Extension unavailable");
-  const folder = "Vrooli Chrome";
+export async function chromeBridgeArchive() {
+  const zip = new JSZip();
+  // Fixed timestamps make repeated downloads of one build byte-identical.
+  const date = new Date("2000-01-01T00:00:00Z");
+  for (const { name, content } of extensionFiles()) zip.file(name, content, { date });
+  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+}
+
+export async function downloadChromeBridge(version: string) {
+  const bytes = await chromeBridgeArchive();
+  const url = URL.createObjectURL(new Blob([Uint8Array.from(bytes)], { type: "application/zip" }));
   try {
-    await parent.getDirectoryHandle(folder);
-    return "exists";
-  } catch (error) {
-    if (!(error instanceof DOMException) || error.name !== "NotFoundError") throw error;
+    const anchor = document.createElement("a");
+    anchor.download = `vrooli-device-control-${version}.zip`;
+    anchor.href = url;
+    anchor.click();
+  } finally {
+    // Allow the download to start before revoking its in-memory URL.
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  const dir = await parent.getDirectoryHandle(folder, { create: true });
-  for (const file of files.sort((a, b) => Number(a.name === "manifest.json") - Number(b.name === "manifest.json"))) {
-    const handle = await dir.getFileHandle(file.name, { create: true });
-    const writer = await handle.createWritable();
-    await writer.write(file.content);
-    await writer.close();
-  }
-  return "saved";
 }

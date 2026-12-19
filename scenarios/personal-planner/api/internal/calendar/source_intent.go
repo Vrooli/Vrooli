@@ -30,7 +30,7 @@ func PreviewSourceSlot(ctx context.Context, tx *sql.Tx, clock schedule.Clock, a 
 	if err != nil {
 		return SourceSlot{}, err
 	}
-	return SourceSlot{Digest: proposalDayDigest(day), Timezone: day.location.String()}, day.validatePlacement(a, 0)
+	return SourceSlot{Digest: proposalDayDigest(day), Timezone: day.location.String()}, day.validatePlacement(a, ownerPlacement)
 }
 
 func AcceptSourceSlot(ctx context.Context, tx *sql.Tx, clock schedule.Clock, a Allocation) (Allocation, error) {

@@ -52,7 +52,7 @@ func (s *Server) setupRoutes() *sessionsH.Adapter {
 	s.router.MethodNotAllowedHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeRequestCatalogError(w, r, "api.route.method_not_allowed", "method_not_allowed", "The request method is not supported for this endpoint")
 	})
-	// Keep the same shared paid-surface bearer context as BAS. Web Console is
+	// Keep the same shared paid-surface bearer context as Device Control. Web Console is
 	// meter-only, so AI Gateway remains the authorization and spend boundary;
 	// this middleware only carries the signed session token to trusted handlers.
 	installMonetizationRequestContext(s.router)
@@ -120,7 +120,9 @@ func (s *Server) setupRoutes() *sessionsH.Adapter {
 		s.router.HandleFunc("/api/v1/business-account-usage", s.businessAccountUsageHandler).Methods(http.MethodGet)
 	}
 	s.router.HandleFunc("/api/v1/coding-backup", s.codingBackupHandler).Methods(http.MethodGet, http.MethodPost, http.MethodDelete)
-	s.router.HandleFunc("/api/v1/coding-backup/restart", s.codingBackupRestart).Methods(http.MethodPost)
+	s.router.HandleFunc("/api/v1/coding-backup/offer", s.codingContinuationOfferHandler).Methods(http.MethodGet)
+	s.router.HandleFunc("/api/v1/coding-backup/continue", s.codingContinuationContinueHandler).Methods(http.MethodPost)
+	s.router.HandleFunc("/api/v1/coding-backup/funding", s.codingContinuationFundingHandler).Methods(http.MethodPost)
 	s.router.HandleFunc("/api/v1/credentials/provision", s.credentialProvisionHandler).Methods(http.MethodPost)
 	s.router.HandleFunc("/api/v1/credentials/provision", s.credentialDeleteHandler).Methods(http.MethodDelete)
 	s.router.HandleFunc("/api/v1/credentials/test", s.credentialTestHandler).Methods(http.MethodPost)
@@ -220,13 +222,14 @@ func (s *Server) setupRoutes() *sessionsH.Adapter {
 	s.mountTargetCatalog()
 	s.mountMachines()
 	s.mountDevices()
-	// The browser WebSocket itself is same-origin. BAS issues its short-lived
+	// The browser WebSocket itself is same-origin. Device Control issues its short-lived
 	// path-scoped Hub cookie only after validating the opaque role receipt; this
-	// proxy keeps that cookie and the discovered BAS origin on the server.
+	// proxy keeps that cookie and the discovered Device Control origin on the server.
 	paneResolver := newWebConsoleBrowserPaneReceiptResolver(s.sessionStore)
 	var targetActors *workspaceTargetActors
 	if s.db != nil {
 		paneResolver.hosts = newChromeHosts(s.db)
+		paneResolver.hosts.hub = s.hub
 		paneResolver.hosts.mount(s.router, paneResolver)
 		targetActors = &workspaceTargetActors{
 			bindings: workspaceactor.New(dbx.ReadWrite{Writes: s.db, Reads: s.db.Reader()}),
@@ -240,14 +243,12 @@ func (s *Server) setupRoutes() *sessionsH.Adapter {
 	s.router.HandleFunc("/api/v1/internal/workspace/sessions/{id}/invocation",
 		workspaceNativeInvocationHandler(s.sessionStore, s.managedCodex.readWorkspaceInvocation)).Methods(http.MethodGet)
 	s.router.Handle("/api/v1/browser/stream", newBrowserStreamProxy(func(ctx context.Context) (string, error) {
-		return discovery.ResolveScenarioURLDefault(ctx, "browser-automation-studio")
+		return discovery.ResolveScenarioURLDefault(ctx, "device-control")
 	}, paneResolver)).Methods(http.MethodGet)
 	s.router.HandleFunc("/api/v1/browser/pane/sessions", browserPaneSessionsHandler(paneResolver)).Methods(http.MethodPost)
 	s.router.HandleFunc("/api/v1/browser/pane/pair", browserPanePairHandler(paneResolver)).Methods(http.MethodPost)
 	s.router.HandleFunc("/api/v1/browser/pane/return", browserPaneReturnHandler(paneResolver)).Methods(http.MethodPost)
-	s.router.PathPrefix("/vrooli.device_control.v1.desktop.DesktopSessionService/").Handler(newDesktopProxy(func(ctx context.Context) (string, error) {
-		return discovery.ResolveScenarioURLDefault(ctx, "device-control")
-	}))
+	s.router.PathPrefix(desktopServicePath).Handler(newDesktopProxy())
 	// Same-origin facade for the operator's notification preferences. The
 	// browser calls Web Console's own API; this proxy forwards to
 	// notification-hub (resolved per request) carrying the operator's Bearer
@@ -293,20 +294,17 @@ func (s *Server) setupRoutes() *sessionsH.Adapter {
 	// to the origin this browser used (tunnel subdomain when present, localhost
 	// otherwise). The Notifications tab uses it to link to Notification Hub.
 	s.router.HandleFunc("/api/v1/external-url", handleExternalURL).Methods(http.MethodGet)
-	s.router.PathPrefix("/api/v1/desktop/{nodeID}/").Handler(newDesktopTargetProxy(func(ctx context.Context) (*nodereach.Client, error) {
+	desktopBridge := func(ctx context.Context) (*nodereach.Client, error) {
 		client, base := bridgeNodeClient(ctx)
 		if client == nil || !base.Available {
 			return nil, fmt.Errorf("Bridge credentials or endpoint unavailable")
 		}
 		return client, nil
-	}))
-	s.router.PathPrefix("/api/v1/desktop-bridge/").Handler(newBridgeControlProxy(func(ctx context.Context) (*nodereach.Client, error) {
-		client, base := bridgeNodeClient(ctx)
-		if client == nil || !base.Available {
-			return nil, fmt.Errorf("Bridge credentials or endpoint unavailable")
-		}
-		return client, nil
-	}))
+	}
+	s.router.PathPrefix("/api/v1/desktop/{nodeID}/").Handler(newDesktopTargetProxy(desktopBridge))
+	desktopControl := newBridgeControlProxy(desktopBridge)
+	desktopControl.sockets = s.webSockets
+	s.router.PathPrefix("/api/v1/desktop-bridge/").Handler(desktopControl)
 
 	terminalH.Module(&terminalH.Adapter{Manager: s.sessions, Replier: opencodeReplier{server: s}}, terminalH.LegacyDeps{
 		Upload:     s.handleUpload,

@@ -1,5 +1,9 @@
 package review
 
-import r "personal-planner/internal/review"
+import (
+	"personal-planner/internal/estimates"
+	r "personal-planner/internal/review"
+)
 
-func Schema() string { return r.Schema() }
+// Schema registers Review's tables and the estimate padding settings it serves.
+func Schema() string { return r.Schema() + "\n" + estimates.Schema() }

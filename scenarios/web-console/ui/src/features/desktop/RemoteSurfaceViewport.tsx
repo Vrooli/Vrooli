@@ -13,7 +13,7 @@ import {
   type DesktopInputMode, type DesktopTouchAction,
 } from "./desktopTouchGesture";
 import type { SurfaceSize } from "./remoteSurface";
-import { isWorkspaceNavigationKey } from "./WorkspaceSurface";
+import { isWorkspaceNavigationKey } from "./workspaceSurfaceContract";
 
 export type { DesktopInputMode } from "./desktopTouchGesture";
 

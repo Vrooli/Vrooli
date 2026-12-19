@@ -27,7 +27,7 @@ func ApplyLearnedReserve(ctx context.Context, tx *sql.Tx, clock schedule.Clock, 
 	if err != nil {
 		return Profile{}, err
 	}
-	updated, err := service.Update(ctx, UpdateInput{Timezone: profile.Timezone, WeekStart: profile.WeekStart, DailyCapacityMinutes: profile.DailyCapacityMinutes,
+	updated, err := service.Update(ctx, UpdateInput{Timezone: profile.Timezone, WeekStart: profile.WeekStart,
 		ReserveMinutes: reserve, FocusSessionMinutes: profile.FocusSessionMinutes, ExpectedRevision: expected})
 	if err != nil {
 		return Profile{}, err

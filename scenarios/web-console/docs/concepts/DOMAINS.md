@@ -109,7 +109,7 @@ semantic conversation state.
 | `/api/v1/sessions/{id}/file-previews/{previewId}/blob` | GET/HEAD | REST exception (`ops_probe`) — byte-range stream for native `<img>/<video>/<audio>/<iframe>` |
 
 A reusable subsystem (not conversation state): message links/chips are
-today's only caller, but agent records, BAS runs, and plan drill-downs can
+today's only caller, but agent records, browser runs, and plan drill-downs can
 call the same resolve → preview-id → blob/text path. Binary/media bytes
 never travel through Connect. See `docs/concepts/ARCHITECTURE.md#file-preview`.
 

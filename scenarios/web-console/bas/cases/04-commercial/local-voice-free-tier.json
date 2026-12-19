@@ -85,6 +85,12 @@
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       },
       {
+        "id": "edge-open-workspace-assert-voice-control",
+        "source": "open-workspace",
+        "target": "assert-voice-control",
+        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
+      },
+      {
         "id": "e2",
         "source": "assert-voice-control",
         "target": "assert-no-refusal",

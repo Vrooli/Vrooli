@@ -33,6 +33,8 @@ import (
 	routingconnect "github.com/vrooli/vrooli/packages/proto/gen/go/dev-routing/v1/routing/routing_v1connect"
 	calv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/calendar"
 	calconnect "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/calendar/calendar_v1connect"
+	inboxv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/inbox"
+	inboxconnect "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/inbox/inbox_v1connect"
 	workv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work"
 	workconnect "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work/work_v1connect"
 
@@ -228,8 +230,8 @@ func TestPrivateWorkspaceProductionRoutesAcrossRestart(t *testing.T) {
 	_, err = calendar.UpdateEvent(ctx, workspaceRequest(&calv1.UpdateEventRequest{ExpectedRevision: 1, Event: edit}, alice))
 	require.Equal(t, connect.CodeAborted, connect.CodeOf(err), "%v", err)
 
-	assertWorkAndToday(t, first, work, alice, "Alice private report")
-	assertWorkAndToday(t, first, work, bob, "Bob private errand")
+	assertWorkAndInbox(t, first, work, alice, "Alice private report")
+	assertWorkAndInbox(t, first, work, bob, "Bob private errand")
 	stop()
 	second, stopAfterReopen := openWorkspaceRuntime(t, root, config)
 	t.Cleanup(stopAfterReopen)
@@ -237,8 +239,8 @@ func TestPrivateWorkspaceProductionRoutesAcrossRestart(t *testing.T) {
 	replay, err := work.CreateWorkItem(ctx, workspaceRequest(createAlice, alice))
 	require.NoError(t, err)
 	require.Equal(t, id, replay.Msg.GetWorkItem().GetId())
-	assertWorkAndToday(t, second, work, alice, "Alice private report")
-	assertWorkAndToday(t, second, work, bob, "Bob private errand")
+	assertWorkAndInbox(t, second, work, alice, "Alice private report")
+	assertWorkAndInbox(t, second, work, bob, "Bob private errand")
 	calendar = calconnect.NewCalendarServiceClient(second.Client(), second.URL)
 	status := &calv1.GetEventCommandStatusRequest{IdempotencyKey: calendarRequest.IdempotencyKey}
 	_, err = calendar.GetEventCommandStatus(ctx, workspaceRequest(status, ""))
@@ -324,16 +326,16 @@ func TestPrivateWorkspacePinnedLeaseNeverFallsThrough(t *testing.T) {
 	require.Equal(t, connect.CodeUnavailable, connect.CodeOf(err), "%v", err)
 }
 
-func assertWorkAndToday(t *testing.T, server *httptest.Server, work workconnect.WorkServiceClient, token, title string) {
+func assertWorkAndInbox(t *testing.T, server *httptest.Server, work workconnect.WorkServiceClient, token, title string) {
 	t.Helper()
 	listed, err := work.ListWorkItems(t.Context(), workspaceRequest(&workv1.ListWorkItemsRequest{}, token))
 	require.NoError(t, err)
 	require.Len(t, listed.Msg.GetWorkItems(), 1)
 	require.Equal(t, title, listed.Msg.GetWorkItems()[0].GetTitle())
-	today, err := work.GetTodayPlan(t.Context(), workspaceRequest(&workv1.GetTodayPlanRequest{}, token))
+	inbox, err := inboxconnect.NewInboxServiceClient(server.Client(), server.URL).ListInbox(t.Context(), workspaceRequest(&inboxv1.ListInboxRequest{}, token))
 	require.NoError(t, err)
-	require.Len(t, today.Msg.GetEntries(), 1)
-	require.Equal(t, title, today.Msg.GetEntries()[0].GetTitle())
+	require.Len(t, inbox.Msg.GetItems(), 1, "captured work without a day waits in the owner's Inbox")
+	require.Equal(t, title, inbox.Msg.GetItems()[0].GetTitle())
 
 	browser, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+workconnect.WorkServiceListWorkItemsProcedure, strings.NewReader(`{}`))
 	require.NoError(t, err)
@@ -387,18 +389,7 @@ func assertWorkspaceCLI(t *testing.T, apiURL, cli, alice, bob, aliceID, calendar
 
 func openWorkspaceRuntime(t *testing.T, root string, config authn.Config) (*httptest.Server, func()) {
 	t.Helper()
-	resolver, err := storage.NewResolver(storage.ResolverConfig{AppID: "vrooli", Profile: storage.ProfileDesktop})
-	require.NoError(t, err)
-	paths, err := resolver.Resolve(storage.Options{ScenarioID: workspaceaccess.Resource, RootOverride: root})
-	require.NoError(t, err)
-	handler, cleanup, err := plannerRuntime(t.Context(), filepath.Join(root, "workspaces"), paths, log.New(io.Discard, "", 0),
-		accessH.Module(workspaceaccess.OwnerKey))
-	require.NoError(t, err)
-	server := httptest.NewServer(authn.Middleware(config)(handler))
-	return server, func() {
-		server.Close()
-		require.NoError(t, cleanup())
-	}
+	return openWorkspaceRuntimeWithPortfolio(t, root, config, plannerPortfolio{})
 }
 
 func workspaceRequest[T any](message *T, token string) *connect.Request[T] {

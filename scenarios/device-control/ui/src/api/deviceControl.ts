@@ -118,6 +118,9 @@ export type OnboardingRung = {
   optional?: "true" | "false";
   status: string;
   next_action: string;
+  // Set on the wireless-adb rung when a phone is advertising wireless
+  // debugging over mDNS, even before this host has paired with it.
+  advertised?: "true" | "false";
 };
 export type OnboardingReport = { kind?: string; rungs: OnboardingRung[] | null; first_next_action: string };
 
@@ -129,6 +132,11 @@ export const killSession = (id: string) =>
   request(`/api/v1/sessions/${encodeURIComponent(id)}/kill`, { method: "POST" });
 export const connectDevice = (kind: string) =>
   request<OnboardingReport>("/api/v1/devices/connect", { method: "POST", body: JSON.stringify({ kind }) });
+export const pairWireless = (code: string, endpoint?: string) =>
+  request<{ device: Device; transport: string }>("/api/v1/devices/pair-wireless", {
+    method: "POST",
+    body: JSON.stringify({ code, endpoint: endpoint ?? "" }),
+  });
 export const readDeviceState = (id: string) =>
   request<DeviceState>(`/api/v1/devices/${encodeURIComponent(id)}/state`);
 export const startPairing = (id: string) =>

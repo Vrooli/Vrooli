@@ -22,6 +22,7 @@ class SeedTests(unittest.TestCase):
         self.messages = {}
         self.routing_files = False
         self.route_flags = []
+        self.leases = []
         owner = self
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *args): pass
@@ -31,6 +32,7 @@ class SeedTests(unittest.TestCase):
                 body=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
                 owner.events.append((self.path,body))
                 owner.route_flags.append((self.path,self.headers.get('X-Vrooli-Test-Mode')))
+                owner.leases.append((self.path,self.headers.get('X-Vrooli-Test-Lease-ID')))
                 status=401 if owner.fail_hooks and '/hooks/' in self.path else 200
                 if self.path.endswith('SessionsService/Delete') and body.get('confirmation')!='DELETE:'+body.get('id',''):
                     status=400
@@ -95,6 +97,8 @@ class SeedTests(unittest.TestCase):
         connection.executescript((SCRIPT.parents[2]/'api/internal/sessions/schema.sql').read_text());connection.close()
         self.env.update(BAS_ROUTED_TEST_MODE='1',BAS_ROUTING_LEASE_ID='test-lease',PLAYBOOKS_SQLITE_DSN='file:'+str(database),VROOLI_STORAGE_ROOT=str(self.root))
         result=self.run_seed();self.assertEqual(0,result.returncode,result.stderr)
+        for path,lease in self.leases:
+            if not path.endswith('/InstallTestPool'):self.assertEqual('test-lease',lease,path)
         for path,header in self.route_flags:
             if not path.endswith('/InstallTestPool'):self.assertEqual('1',header,path)
         self.assertTrue(list((self.root/'fixtures').glob('*/seed-receipt.json')))

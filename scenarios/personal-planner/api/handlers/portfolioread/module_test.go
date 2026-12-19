@@ -196,7 +196,7 @@ func TestPortfolioSlipCanDriveAReversibleCalendarMove(t *testing.T) {
 	reader := &queuedReader{results: []readResult{{data: []byte(first)}, {data: []byte(slipped)}}}
 	router := mux.NewRouter()
 	Module(db, clock, reader).Mount(router)
-	calendarhandler.Module(db, clock, log.New(io.Discard, "", 0), nil).Mount(router)
+	calendarhandler.Module(db, clock, log.New(io.Discard, "", 0), nil, nil).Mount(router)
 	service := cal.NewService(cal.NewSQLiteRepository(db, clock))
 	allocation, err := service.Create(t.Context(), cal.CreateInput{WorkItemID: "work-release", LocalDate: "2026-12-12", StartMinutes: 600, DurationMinutes: 45})
 	if err != nil {
@@ -357,7 +357,7 @@ func TestPortfolioSlipCanDriveAReversibleCalendarMove(t *testing.T) {
 	}
 	router = mux.NewRouter()
 	Module(db, clock, reader).Mount(router)
-	calendarhandler.Module(db, clock, log.New(io.Discard, "", 0), nil).Mount(router)
+	calendarhandler.Module(db, clock, log.New(io.Discard, "", 0), nil, nil).Mount(router)
 	service = cal.NewService(cal.NewSQLiteRepository(db, clock))
 	currentResponse := request(http.MethodGet, Root, "")
 	var current response
@@ -594,7 +594,7 @@ func TestLivePortfolioProjectionThroughRefreshRoute(t *testing.T) {
 	clock := scheduletest.New(time.Now().UTC())
 	router := mux.NewRouter()
 	Module(database.NewFromPrimary(db), clock, reader).Mount(router)
-	calendarhandler.Module(database.NewFromPrimary(db), clock, log.New(io.Discard, "", 0), nil).Mount(router)
+	calendarhandler.Module(database.NewFromPrimary(db), clock, log.New(io.Discard, "", 0), nil, nil).Mount(router)
 	request := func(method, path, body string) (*httptest.ResponseRecorder, response) {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
 		if body != "" {
@@ -856,7 +856,7 @@ func TestLiveSchedulePreservesOwnerWorkAcrossOutageAndRecovery(t *testing.T) {
 	clock := scheduletest.New(time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC))
 	router := mux.NewRouter()
 	Module(db, clock, reader).Mount(router)
-	calendarhandler.Module(db, clock, log.New(io.Discard, "", 0), nil).Mount(router)
+	calendarhandler.Module(db, clock, log.New(io.Discard, "", 0), nil, nil).Mount(router)
 	calendar := cal.NewService(cal.NewSQLiteRepository(db, clock))
 	allocation, err := calendar.Create(t.Context(), cal.CreateInput{
 		WorkItemID: "work-existing-allocation", LocalDate: "2026-12-15", StartMinutes: 600, DurationMinutes: 45,

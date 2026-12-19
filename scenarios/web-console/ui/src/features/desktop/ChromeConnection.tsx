@@ -1,27 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppWindow, Loader2 } from "lucide-react";
+import { AppWindow, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { useTranslation } from "react-i18next";
 import { APIError } from "../../lib/errors";
+import { browserAccess, browserAccessChanged } from "../../api/browserAccess";
+import { authenticatedLocalFetch } from "../../api/client";
 import { copyText } from "../../lib/clipboard";
 import { resolveLocalUiUrl } from "../../lib/localUiUrl";
 import { sessionPath, withSidePane } from "../../lib/workspaceRoutes";
-import { checkChromeRequest, chromeHosts, type ChromeHost, detectBridge, offerChromeRegistration, prepareBridge } from "./chromeBridge";
+import { ChromeArt } from "../../../../../device-control/extension-client/ChromeArt";
+import { ChromeAgentPrompt, ChromeAgentTabs, ChromeChooser, ChromeInstall, ChromeShare, ChromeTimer } from "../../../../../device-control/extension-client/ChromeGuide";
+import { bundledVersion, needsUpdate, checkChromeRequest, detectBridge } from "../../../../../device-control/extension-client/bridge";
+import { chromeHosts, chromePending, type ChromeHost, offerChromeRegistration, prepareBridge } from "./chromeBridge";
+import { useHandoffRequestStore } from "../../stores/useHandoffRequestStore";
 import { discoverRunBrowser } from "./RunBrowserTarget";
 import type { BrowserPaneSession } from "./BrowserPane";
 
-import { version as bundledVersion } from "../../../../../scenario-to-extension/templates/selected-tab-bridge/manifest.json";
-
-// Older protocol-v1 copies did not report their extension version.
-function needsUpdate(version?: string) {
-  if (!version) return true;
-  const installed = version.split(".").map(Number);
-  for (const [index, expected] of bundledVersion.split(".").map(Number).entries()) {
-    const actual = installed[index] ?? 0;
-    if (actual !== expected) return actual < expected;
-  }
-  return false;
-}
 
 // Only named, fixed destinations may be requested by a conversation link.
 export const googleCloud = "https://console.cloud.google.com/auth/overview";
@@ -33,35 +27,56 @@ function rememberHost(id: string) {
     else localStorage.removeItem(preferenceKey);
   } catch { /* Storage may be disabled. */ }
 }
+function uniqueHosts(hosts: ChromeHost[]) {
+  const byLabel = new Map<string, ChromeHost>();
+  for (const host of hosts) {
+    const key = host.label.trim().toLowerCase();
+    const previous = byLabel.get(key);
+    if (!previous || (!previous.online && host.online)) byLabel.set(key, host);
+  }
+  return [...byLabel.values()];
+}
 
-type Stage = "idle" | "checking" | "install" | "waiting" | "expired" | "failed" | "inactive" | "register" | "busy" | "denied" | "remote";
-type PickerWindow = Window & { showDirectoryPicker?: (opts: { mode: "readwrite" }) => Promise<FileSystemDirectoryHandle> };
+type Stage = "idle" | "checking" | "review" | "install" | "waiting" | "expired" | "failed" | "inactive" | "register" | "busy" | "denied" | "remote" | "enable-agent-tabs" | "existing-waiting" | "existing-problem" | "pending";
+type ChromeIntent = "agent-tab" | "existing" | "google-cloud";
+type PendingAction = "agent-tab" | "existing" | "google-cloud" | "new-tab";
 
-export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, inventoryRestricted }: {
+
+export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, inventoryRestricted, mode = "compact" }: {
   autoStart?: boolean;
   sessionId: string;
   onConnected: (session: BrowserPaneSession) => void;
   disabled: boolean;
   inventoryRestricted?: boolean;
+  mode?: "compact" | "connect";
 }) {
   const { t: translate } = useTranslation();
   const t = (key: string) => (translate as (k: string) => string)("chromeConnection." + key);
-  const forGoogle = new URLSearchParams(location.search).get("chromeStart") === "google-cloud";
+  const destination = new URLSearchParams(location.search).get("chromeStart");
+  const forGoogle = destination === "google-cloud";
+  const forSetup = autoStart && destination === "install";
   const agentTab = forGoogle ? googleCloud : "/chrome-tab.html";
   const [remoteStatus, setRemoteStatus] = useState("remote");
   const [hosts, setHosts] = useState<ChromeHost[]>([]);
   const [selected, setSelected] = useState(() => {
     try { return localStorage.getItem(preferenceKey) ?? ""; } catch { return ""; }
   });
-  const host = hosts.find(item => item.id === selected) ?? hosts.find(item => item.online) ?? hosts[0];
+  const hostChoices = uniqueHosts(hosts);
+  const host = hostChoices.find(item => item.id === selected) ?? hostChoices.find(item => item.online) ?? hostChoices[0];
   const [confirmForget, setConfirmForget] = useState(false);
   const [pending, setPending] = useState(false);
   const [stage, setStage] = useState<Stage>("idle");
+  const [existingIssue, setExistingIssue] = useState<"inactive" | "failed" | "unavailable">("failed");
+  const [remoteAction, setRemoteAction] = useState<"existing" | "new-tab" | "google-cloud" | "agent-tab">();
+  const [pendingAction, setPendingAction] = useState<PendingAction>();
+  const [pendingReady, setPendingReady] = useState(false);
+  const intent = useRef<ChromeIntent>();
+  const autoIntent = useRef<ChromeIntent>();
   const [update, setUpdate] = useState(false);
   const [folder, setFolder] = useState<string>();
   const [copied, setCopied] = useState<string>();
   const [localUrl, setLocalUrl] = useState<string>();
-  const [files, setFiles] = useState<"saved" | "exists" | "saving" | "saveError">();
+  const [until, setUntil] = useState(0);
   const recovered = useRef(false);
   const controller = useRef<AbortController>();
   const connected = useRef(onConnected);
@@ -71,63 +86,114 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
     let timer: number | undefined;
     signal.addEventListener("abort", () => { window.clearTimeout(timer); }, { once: true });
     const check = async () => {
-      if (Date.now() >= result) { expire(); return; }
       const next = await discoverRunBrowser(sessionId, signal).catch(() => undefined);
       if (signal.aborted) return;
       if (next?.mode === "user-attached") { connected.current(next); return; }
+      if (Date.now() >= result) { expire(); return; }
       timer = window.setTimeout(() => { void check(); }, document.hidden ? 4000 : 1500);
     };
     void check();
   }, [sessionId]);
 
-  const hostAction = async (action: "forget" | "existing" | "new-tab" | "google-cloud") => {
-    if (!host || pending) return;
+  const hostAction = async (action: "forget" | "existing" | "new-tab" | "google-cloud" | "agent-tab", targetHost = host) => {
+    if (!targetHost || pending) return;
     controller.current?.abort();
     const attempt = new AbortController();
     controller.current = attempt;
     const { signal } = attempt;
     setConfirmForget(false);
     setPending(true);
+    if (action !== "forget") setRemoteAction(action);
     const finish = (status: string) => {
       setRemoteStatus(status);
       setPending(false);
     };
     try {
-      const response = await chromeHosts(signal, action === "forget" ? { host_id: host.id } :
-        { host_id: host.id, web_console_session_id: sessionId, destination: action });
+      const response = await chromeHosts(signal, action === "forget" ? { host_id: targetHost.id } :
+        { host_id: targetHost.id, web_console_session_id: sessionId, destination: action });
       signal.throwIfAborted();
       if ([401, 403].includes(response.status)) { finish("owner"); return; }
-      if (response.status === 409) { finish("busy"); return; }
+      if (response.status === 409 || response.status === 410) {
+        const failure = await response.clone().json().catch(() => null) as { error?: string; code?: string } | null;
+        if (failure?.error === "chrome_opt_in_required") {
+          setPending(false);
+          setStage("enable-agent-tabs");
+          return;
+        }
+        if (response.status === 410 || failure?.code === "browser_run_not_active") { finish("inactive"); return; }
+        if (failure?.code === "browser_pairing_unavailable") { finish("browserUnavailable"); return; }
+        finish("busy"); return;
+      }
       if (!response.ok) { finish("failed"); return; }
       if (action === "forget") {
-        setHosts(items => items.filter(item => item.id !== host.id));
-        if (selected === host.id) {
+        setHosts(items => items.filter(item => item.id !== targetHost.id));
+        if (selected === targetHost.id) {
           setSelected("");
           rememberHost("");
         }
         finish("forgotten"); return;
       }
-      const { expires_at } = await response.json() as Record<string, unknown>;
+      const { expires_at, pending: isPending } = await response.json() as { expires_at?: unknown; pending?: unknown };
       const expires = typeof expires_at === "string" ? Date.parse(expires_at) : NaN;
       signal.throwIfAborted();
       if (!Number.isFinite(expires)) { finish("failed"); return; }
-      rememberHost(host.id);
-      setSelected(host.id);
+      rememberHost(targetHost.id);
+      setSelected(targetHost.id);
+      setUntil(expires);
+      if (isPending === true) {
+        setPendingAction(action);
+        setPendingReady(false);
+        setStage("pending");
+        finish("pending");
+        return;
+      }
+      setPendingAction(undefined);
+      setPendingReady(false);
       setRemoteStatus("approve");
       poll(signal, expires, () => { finish("expired"); });
     } catch { if (!signal.aborted) finish("failed"); }
   };
-  const start = useCallback(async (reuseTab = false) => {
+  useEffect(() => {
+    if (stage !== "pending" || disabled || !pendingAction) return;
+    const attempt = controller.current;
+    if (!attempt) return;
+    const { signal } = attempt;
+    let stopped = false;
+    let timer: number | undefined;
+    const check = async () => {
+      if (stopped) return;
+      const pending = await chromePending(sessionId, signal).catch(() => undefined);
+      if (stopped) return;
+      if (pending?.pending) setPendingReady(true);
+      const next = await discoverRunBrowser(sessionId, signal).catch(() => undefined);
+      if (stopped) return;
+      if (next?.mode === "user-attached") { connected.current(next); return; }
+      if (until > 0 && Date.now() >= until) {
+        setPendingAction(undefined);
+        setPendingReady(false);
+        setStage("idle");
+        return;
+      }
+      timer = window.setTimeout(() => { void check(); }, document.hidden ? 12000 : 4000);
+    };
+    void check();
+    return () => { stopped = true; window.clearTimeout(timer); };
+  }, [stage, sessionId, pendingAction, disabled, until]);
+  const start = useCallback(async (reuseTab = false, installed?: Awaited<ReturnType<typeof detectBridge>>) => {
     controller.current?.abort();
     const attempt = new AbortController();
     controller.current = attempt;
     const { signal } = attempt;
+    const chosenIntent = intent.current;
+    const googleIntent = forGoogle || chosenIntent === "google-cloud";
     if (!reuseTab) recovered.current = false;
     setStage("checking");
     setUpdate(false);
     setFolder(undefined);
     setCopied(undefined);
     setPending(false);
+    setPendingAction(undefined);
+    setPendingReady(false);
     setConfirmForget(false);
     setHosts([]);
     setLocalUrl(undefined);
@@ -141,9 +207,29 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
       signal.throwIfAborted();
       if (current?.mode === "user-attached") { connected.current(current); return; }
       const local = ["localhost", "127.0.0.1"].includes(location.hostname) && window.top === window;
-      const bridge = local ? await detectBridge() : undefined;
+      const bridge = local ? installed || await detectBridge() : undefined;
       signal.throwIfAborted();
+      if (bridge && (installed || forSetup)) {
+        // Returning from setup must not compete with an approval waiting
+        // in Messages. Only the owner's decision may prepare that pairing.
+        const access = await browserAccess(sessionId, signal, { action: "check" });
+        signal.throwIfAborted();
+        if (access.status === 200) {
+          setStage("review");
+          browserAccessChanged(sessionId);
+          return;
+        }
+        if (access.status === 204 && forSetup) {
+          setStage("expired");
+          return;
+        }
+        if (access.status !== 204) {
+          setStage(access.status === 403 || access.status === 401 ? "denied" : "failed");
+          return;
+        }
+      }
       if (!local || (bridge && bridge.agentTabs)) {
+        let loadedHosts: ChromeHost[] = [];
         if (!inventoryRestricted && status !== "owner") {
           try {
             const response = await chromeHosts(signal);
@@ -152,22 +238,37 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
               const data = await response.json() as Record<string, unknown>;
               signal.throwIfAborted();
               if (!Array.isArray(data.hosts)) throw new Error();
-              setHosts(data.hosts.filter((item: ChromeHost | null) => item && typeof item.id === "string" &&
-                item.id && typeof item.label === "string" && item.label.trim() && typeof item.online === "boolean"));
+              loadedHosts = data.hosts.filter((item: ChromeHost | null) => item && typeof item.id === "string" &&
+                item.id && typeof item.label === "string" && item.label.trim() && typeof item.online === "boolean");
+              setHosts(loadedHosts);
             } else if (response.status !== 404) status = "hostsFailed";
           } catch { if (status === "remote") status = "hostsFailed"; }
         }
         signal.throwIfAborted();
+        // A local opt-in still needs a registered browser route. Offer one
+        // while the enable steps are visible so returning from the extension
+        // can continue automatically.
+        if (chosenIntent === "agent-tab" && local && bridge && bridge.standalone &&
+            loadedHosts.length === 0) {
+          await offerChromeRegistration(signal).catch(() => "inactive");
+          signal.throwIfAborted();
+        }
         setRemoteStatus(status);
         const route = sessionPath(sessionId, "messages") + withSidePane("", { kind: "devices", sessionId });
-        const url = await resolveLocalUiUrl(route + (forGoogle ? "&chromeStart=google-cloud" : "&chromeStart=new-tab")).catch(() => undefined);
+        const chromeIntent = googleIntent ? "google-cloud" : forSetup ? "install" : "new-tab";
+        const url = await resolveLocalUiUrl(route + "&chromeStart=" + chromeIntent).catch(() => undefined);
         if (!signal.aborted) { setLocalUrl(url); setStage("remote"); }
+        // A named chooser action may continue on the selected browser after
+        // hosts finish loading. Wait for the state update before acting.
+        if (!signal.aborted && (chosenIntent === "agent-tab" || chosenIntent === "existing")) {
+          autoIntent.current = chosenIntent;
+        }
         return;
       }
 
       if (!bridge || needsUpdate(bridge.extensionVersion)) {
         // Path discovery must never delay pairing with a compatible extension.
-        const lookup = fetch("/api/v1/browser/chrome-extension", {
+        const lookup = authenticatedLocalFetch("/api/v1/browser/chrome-extension", {
           signal, cache: "no-store", redirect: "error", mode: "same-origin",
         }).then(async response => response.ok ? (await response.json() as Record<string, unknown>).path : undefined)
           .then(path => { if (!signal.aborted && typeof path === "string") setFolder(path); })
@@ -178,6 +279,37 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
           return;
         }
         setUpdate(true);
+      }
+      if (chosenIntent === "agent-tab") {
+        if (bridge.standalone) await offerChromeRegistration(signal).catch(() => "inactive");
+        signal.throwIfAborted();
+        setStage("enable-agent-tabs");
+        return;
+      }
+      if (chosenIntent === "existing") {
+        // A one-tab share needs only the pairing grant; do not add a browser
+        // registration offer to the extension prompt.
+        const prepared = await prepareBridge(sessionId, signal, false);
+        signal.throwIfAborted();
+        if (prepared === "inactive") {
+          setExistingIssue("inactive");
+          setStage("existing-problem");
+          return;
+        }
+        if (prepared === "unavailable") {
+          setExistingIssue("unavailable");
+          setStage("existing-problem");
+          return;
+        }
+        if (typeof prepared !== "number") {
+          setExistingIssue("failed");
+          setStage("existing-problem");
+          return;
+        }
+        setUntil(prepared);
+        setStage("existing-waiting");
+        poll(signal, prepared, () => { setStage("expired"); });
+        return;
       }
       let result = await prepareBridge(sessionId, signal, bridge.registration);
       if (result === "inactive") {
@@ -204,30 +336,89 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
         }
       }
       signal.throwIfAborted();
-      if (typeof result !== "number") { setStage(result); return; }
+      if (typeof result !== "number") { setStage(result === "unavailable" ? "failed" : result); return; }
+      setUntil(result);
       setStage("waiting");
       // The extension needs a real HTTP page for activeTab. Never put a
       // conversation ID or pairing material in the new tab.
-      if (!reuseTab) window.open(agentTab, "_blank", "noopener,noreferrer");
+      if (!reuseTab) window.open(googleIntent ? googleCloud : agentTab, "_blank", "noopener,noreferrer");
       poll(signal, result, () => { setStage("expired"); });
     } catch { if (!signal.aborted) setStage("failed"); }
-  }, [sessionId, agentTab, forGoogle, inventoryRestricted, poll]);
+  }, [sessionId, agentTab, forGoogle, inventoryRestricted, poll, forSetup]);
   useEffect(() => {
     if (!autoStart || disabled || stage !== "idle") return;
     const timer = window.setTimeout(() => void start(), 0);
-    return () => window.clearTimeout(timer);
+    return () => { window.clearTimeout(timer); };
   }, [autoStart, disabled, stage, start]);
-  // Resume only a connection the person initiated. Chrome still requires tab consent.
+  // Continue a chooser action once the selected registered browser is known.
+  // The person already chose the action; never invent one from page state.
+  useEffect(() => {
+    if (disabled || pending || stage !== "remote" || remoteStatus !== "remote" || !autoIntent.current || !host) return;
+    if (!host.online) return;
+    const next = autoIntent.current;
+    if (next === "agent-tab" && !host.agent_tabs) {
+      autoIntent.current = undefined;
+      setStage("enable-agent-tabs");
+      return;
+    }
+    autoIntent.current = undefined;
+    void hostAction(next, host);
+  }, [disabled, pending, stage, remoteStatus, host, hostAction]);
+  // Once the extension opts in, continue without forcing another click.
+  useEffect(() => {
+    if (stage !== "enable-agent-tabs" || disabled) return;
+    let stopped = false;
+    const check = async () => {
+      if (stopped) return;
+      const bridge = await detectBridge().catch(() => undefined);
+      if (stopped || !bridge || !bridge.agentTabs) return;
+      stopped = true;
+      intent.current = "agent-tab";
+      autoIntent.current = undefined;
+      void start();
+    };
+    const timer = window.setInterval(() => { void check(); }, 2000);
+    const resume = () => { if (!document.hidden) void check(); };
+    window.addEventListener("focus", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [disabled, stage, start]);
+  // Switching tabs to copy a path or returning from a native folder picker
+  // must preserve the current instruction. Resume only after Chrome answers.
+  const checkingInstall = useRef(false);
+  const checkExtension = useCallback(async () => {
+    const signal = controller.current?.signal;
+    if (disabled || checkingInstall.current || !signal) return false;
+    checkingInstall.current = true;
+    try {
+      const installed = await detectBridge();
+      if (!installed || signal.aborted) return false;
+      await start(false, installed);
+      return true;
+    } finally {
+      checkingInstall.current = false;
+    }
+  }, [disabled, start]);
   useEffect(() => {
     if (stage !== "install" || disabled) return;
-    const resume = () => { void start(); };
+    const resume = () => { if (!document.hidden) void checkExtension(); };
     window.addEventListener("focus", resume);
-    return () => { window.removeEventListener("focus", resume); };
-  }, [stage, disabled, start]);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      window.removeEventListener("focus", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [stage, disabled, checkExtension]);
   // A reload can erase a pending request while the destination tab stays open.
   // Resume once, within the original wait. Never retry a rejected approval.
   useEffect(() => {
-    if (stage !== "waiting" || disabled || !controller.current) return;
+    const existing = stage === "existing-waiting";
+    if ((stage !== "waiting" && !existing) || disabled || !controller.current) return;
     const attempt = controller.current;
     let checking = false;
     let stopped = false;
@@ -240,7 +431,12 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
       if (cancelled()) return;
       if (result?.failed) {
         attempt.abort();
-        setStage("failed");
+        if (existing) {
+          setExistingIssue("failed");
+          setStage("existing-problem");
+        } else {
+          setStage("failed");
+        }
       } else if (result?.reset && !recovered.current) {
         recovered.current = true;
         void start(true);
@@ -255,6 +451,12 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
       window.removeEventListener("focus", resume);
     };
   }, [sessionId, stage, disabled, start]);
+  const chooseAction = (next: ChromeIntent) => {
+    if (disabled) return;
+    intent.current = next;
+    autoIntent.current = undefined;
+    void start();
+  };
   const copyLine = (label: string, value: string) => (
     <div className="mt-1 flex flex-wrap items-center gap-2">
       <code className="min-w-0 select-all break-all text-xs text-wc-text-primary">{value}</code>
@@ -263,58 +465,376 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
       }}>{t(copied === label ? "copied" : label)}</Button>
     </div>
   );
-  const picker = (window as PickerWindow).showDirectoryPicker;
-  const save = async () => {
-    if (!picker) return;
-    try {
-      setFiles("saving");
-      const parent = await picker.call(window, { mode: "readwrite" });
-      const { saveChromeBridge } = await import("./chromeBridgeFiles");
-      setFiles(await saveChromeBridge(parent));
-    } catch (error) {
-      setFiles(error instanceof DOMException && error.name === "AbortError" ? undefined : "saveError");
+  const renderPending = () => {
+    if (!pendingAction) return null;
+    const existing = pendingAction === "existing";
+    const prompt = translate(`chromeConnection.${existing ? "agentPromptExisting" : "agentPromptNew"}`) as string;
+    const promptCard = <ChromeAgentPrompt
+      title={t("pendingTitle")}
+      lead={t(existing ? "pendingExistingLead" : "pendingNewLead")}
+      prompt={prompt}
+      copy={copyText}
+      copyLabel={t("copyPrompt")}
+      copiedLabel={t("copiedPrompt")}
+      handoffLabel={t("handoff")}
+      onHandoff={() => { useHandoffRequestStore.getState().open(sessionId, prompt); }}
+      until={until}
+      timerLabel={t("expires")}
+    />;
+    if (existing) {
+      return <div className="grid gap-3 text-sm text-wc-text-secondary">
+        <ChromeShare t={t} until={until} variant="existing" />
+        {pendingReady ? promptCard : <p role="status" className="m-0 leading-6">{t("pendingShare")}</p>}
+      </div>;
     }
+    if (!pendingReady) {
+      return <div className="flex items-center gap-3 text-sm text-wc-text-secondary" role="status">
+        <Loader2 className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+        {t("pendingOpening")}
+      </div>;
+    }
+    return promptCard;
   };
+  const installer = (
+    <ChromeInstall
+      t={t}
+      folder={folder}
+      disabled={disabled}
+      copy={copyText}
+      check={stage === "install" ? checkExtension : undefined}
+      update={stage !== "install"}
+      zip={{
+        label: t("download"),
+        hint: t("downloadHint"),
+        packing: t("packing"),
+        extract: t("extract"),
+        downloadError: t("downloadError"),
+        download: async () => {
+          const { downloadChromeBridge } = await import("./chromeBridgeFiles");
+          await downloadChromeBridge(bundledVersion);
+        },
+      }}
+    />
+  );
+  const updateGuide = update && <details className="mt-2">
+    <summary className="cursor-pointer text-wc-accent">{translate("chromeConnection.update", { version: bundledVersion })}</summary>
+    {installer}
+  </details>;
+  const renderConnect = () => {
+    const restricted = inventoryRestricted || remoteStatus === "owner";
+    const offline = Boolean(host && !host.online);
+    const problem = ["hostsFailed", "busy", "failed", "expired", "lookupFailed", "inactive", "browserUnavailable"].includes(remoteStatus);
+    const status = remoteStatus !== "remote" && host ? remoteStatus : undefined;
+    const cardsDisabled = disabled || pending || offline || restricted;
+
+    const flow = (() => {
+      if (stage === "pending") return renderPending();
+      if (stage === "install") return installer;
+      if (stage === "review" || (forSetup && stage === "expired")) {
+        return <div className="vc-guide" role="status">
+          <p>{t(stage === "expired" ? "setupExpired" : stage)}</p>
+          <a href={sessionPath(sessionId, "messages")}>{t("messages")}</a>
+        </div>;
+      }
+      if (stage === "waiting") {
+        return <div className="grid gap-3 text-sm text-wc-text-secondary">
+          <ChromeShare t={t} until={until} variant="new" />
+          <p>{t("waiting")}</p>
+          <a href={agentTab} target="_blank" rel="noopener noreferrer"
+            className="font-medium text-wc-accent underline underline-offset-2">{t("openTab")}</a>
+          {updateGuide}
+        </div>;
+      }
+      if (stage === "existing-waiting") {
+        return <div className="grid gap-3 text-sm text-wc-text-secondary">
+          <ChromeShare t={t} until={until} variant="existing" />
+          {updateGuide}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" size="md" disabled={disabled} onClick={() => { chooseAction("existing"); }}>
+              {t("tryAgain")}
+            </Button>
+            <Button type="button" variant="ghost" size="md" disabled={disabled} onClick={() => {
+              controller.current?.abort();
+              setStage("idle");
+            }}>
+              {t("cancel")}
+            </Button>
+          </div>
+        </div>;
+      }
+      if (stage === "existing-problem") {
+        return <div className="grid gap-3 text-sm text-wc-text-secondary">
+          <h3 className="m-0 text-base font-semibold text-wc-text-primary">{t("connectExistingTab")}</h3>
+          <p role="alert" className="m-0 max-w-xl leading-6">
+            {t(existingIssue === "inactive" ? "existingInactive" : existingIssue === "unavailable" ? "browserUnavailable" : "existingFailed")}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="primary" size="md" disabled={disabled} onClick={() => { chooseAction("existing"); }}>
+              {t("tryAgain")}
+            </Button>
+            <Button type="button" variant="ghost" size="md" disabled={disabled} onClick={() => { setStage("idle"); }}>
+              {t("back")}
+            </Button>
+          </div>
+        </div>;
+      }
+      if (stage === "enable-agent-tabs") {
+        return <ChromeAgentTabs
+          title={t("enableAgentTabsTitle")}
+          lead={t("enableAgentTabsLead")}
+          steps={[t("enableAgentTabsStep1"), t("enableAgentTabsStep2"), t("enableAgentTabsStep3")]}
+          privacy={t("enableAgentTabsPrivacy")}
+          actions={<>
+            <Button type="button" variant="primary" size="md" disabled={disabled} onClick={() => { chooseAction("agent-tab"); }}>
+              {t("checkAgentTabs")}
+            </Button>
+            <Button type="button" variant="ghost" size="md" disabled={disabled} onClick={() => { setStage("idle"); intent.current = undefined; }}>
+              {t("back")}
+            </Button>
+            <span role="status" className="text-xs text-wc-text-secondary">{t("enableAgentTabsAuto")}</span>
+          </>}
+        />;
+      }
+      if (stage === "remote" && restricted) {
+        return <div className="grid gap-3">
+          <p role="alert" className="m-0 max-w-xl text-sm leading-6 text-wc-text-secondary">{t("owner")}</p>
+          <a href="/settings/account" className="text-sm font-medium text-wc-accent underline underline-offset-2">{t("account")}</a>
+        </div>;
+      }
+      if (stage === "remote" && remoteStatus === "approve") {
+        const automatic = remoteAction !== "existing" && host?.agent_tabs === true;
+        if (automatic) {
+          return <div className="flex flex-wrap items-center gap-3 text-sm text-wc-text-secondary">
+            <span role="status">{translate("chromeConnection.openingControlled", { machine: host?.label })}</span>
+            <ChromeTimer until={until} label={t("expires")} />
+          </div>;
+        }
+        return <div className="grid gap-3 text-sm text-wc-text-secondary">
+          <ChromeShare t={t} until={until} variant={remoteAction === "new-tab" || remoteAction === "google-cloud" ? "new" : "existing"} />
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" size="md" disabled={disabled || pending}
+              onClick={() => { void hostAction(remoteAction === "new-tab" || remoteAction === "google-cloud" ? remoteAction : "existing"); }}>
+              {t("tryAgain")}
+            </Button>
+            <Button type="button" variant="ghost" size="md" disabled={disabled} onClick={() => {
+              controller.current?.abort();
+              setPending(false);
+              setStage("idle");
+            }}>
+              {t("cancel")}
+            </Button>
+          </div>
+        </div>;
+      }
+      if (stage === "remote") {
+        return <div className="grid gap-3 text-sm text-wc-text-secondary">
+          {status && <p role={problem ? "alert" : "status"} className="m-0 max-w-xl leading-6">{t(status)}</p>}
+          {!host && remoteStatus === "remote" && <p role="status" className="m-0 max-w-xl leading-6">
+            {t(localUrl ? "firstSetup" : "desktop")}
+          </p>}
+          {!host && localUrl && <>
+            <a href={localUrl} target="_blank" rel="noopener noreferrer"
+              className="font-medium text-wc-accent underline underline-offset-2">{t("openLocal")}</a>
+            {copyLine("copySetup", localUrl)}
+          </>}
+          {host && localUrl && <details className="text-sm">
+            <summary className="cursor-pointer text-wc-accent">{t("setup")}</summary>
+            {copyLine("copySetup", localUrl)}
+          </details>}
+          {copied === "manual" && <p className="m-0">{t("manual")}</p>}
+          {updateGuide}
+        </div>;
+      }
+      if (stage === "checking") {
+        return <div className="flex items-center gap-3 text-sm text-wc-text-secondary" role="status">
+          <Loader2 className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          {t("checking")}
+        </div>;
+      }
+      if (stage === "failed") {
+        return <p role="alert" className="m-0 text-sm leading-6 text-wc-text-secondary">{t("failed")}</p>;
+      }
+      return null;
+    })();
+
+    return <ChromeChooser
+      scene={stage === "enable-agent-tabs" ? "agent-tabs" : offline ? "desktop" : "ready"}
+      title={t(offline ? "remoteOfflineTitle" : "remoteOnlineTitle")}
+      lead={t(offline ? "remoteOfflineLead" : "remoteOnlineLead")}
+      startLabel={t(forGoogle ? "connectGoogle" : "startControlledTab")}
+      startHint={t(host && !host.online ? "agentTabsCardHint" : forGoogle || !host || host.agent_tabs ? "startControlledHint" : "agentTabsCardHint")}
+      existingLabel={t("connectExistingTab")}
+      existingHint={t("connectExistingHint")}
+      disabled={cardsDisabled}
+      offline={offline}
+      offlineHint={t("offlineHint")}
+      onStart={() => { chooseAction(forGoogle ? "google-cloud" : "agent-tab"); }}
+      onExisting={() => { chooseAction("existing"); }}
+    >
+      {host && hostChoices.length > 0 && !restricted && <div className="grid gap-2">
+        {hostChoices.length > 1 ? (
+          <label className="grid min-w-0 gap-1.5 text-xs font-medium text-wc-text-secondary">
+            {t("machine")}
+            <select className="w-full min-w-0 rounded-lg border border-wc-default bg-wc-surface-base px-3 py-2 text-sm text-wc-text-primary"
+              disabled={disabled || pending} value={host.id} onChange={event => {
+                setSelected(event.target.value);
+                rememberHost(event.target.value);
+                setConfirmForget(false);
+                setRemoteStatus("remote");
+              }}>
+              {hostChoices.map(item => <option key={item.id} value={item.id}>
+                {item.label} · {t(item.online ? "online" : "offline")}
+              </option>)}
+            </select>
+          </label>
+        ) : (
+          <div className="flex items-center gap-2 text-xs text-wc-text-secondary">
+            <span className={`size-2 shrink-0 rounded-full ${host.online ? "bg-wc-success" : "bg-wc-text-muted"}`} aria-hidden="true" />
+            <span>{t(host.online ? "online" : "offline")} · {host.label}</span>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="secondary" size="sm" disabled={disabled || pending}
+            onClick={() => void start(true)}>
+            {t("refresh")}
+          </Button>
+          {confirmForget ? <>
+            <Button type="button" size="sm" variant="secondary" disabled={disabled}
+              onClick={() => { void hostAction("forget"); }}>{t("confirmForget")}</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => { setConfirmForget(false); }}>{t("cancel")}</Button>
+          </> : <Button type="button" size="sm" variant="ghost" disabled={disabled || pending}
+            onClick={() => { setConfirmForget(true); }}>{t("forget")}</Button>}
+        </div>
+        {confirmForget && <p className="m-0 text-sm leading-6 text-wc-text-secondary">{t("forgetHint")}</p>}
+      </div>}
+      {flow}
+    </ChromeChooser>;
+  };
+  if (mode === "connect") return renderConnect();
+  if (stage === "pending") return renderPending() ?? <div />;
+  if (stage === "install") return installer;
+  if (stage === "review" || (forSetup && stage === "expired")) {
+    return <div className="vc-guide" role="status">
+      <ChromeArt scene="ready" />
+      <p>{t(stage === "expired" ? "setupExpired" : stage)}</p>
+      <a href={sessionPath(sessionId, "messages")}>{t("messages")}</a>
+    </div>;
+  }
+  if (stage === "waiting") {
+    return <div className="grid gap-3 text-sm text-wc-text-secondary">
+      <ChromeShare t={t} until={until} variant="new" />
+      <p>{t("waiting")}</p>
+      <a href={agentTab} target="_blank" rel="noopener noreferrer"
+        className="font-medium text-wc-accent underline underline-offset-2">{t("openTab")}</a>
+      {updateGuide}
+    </div>;
+  }
+  if (stage === "existing-waiting") {
+    return <div className="grid gap-3 text-sm text-wc-text-secondary">
+      <ChromeShare t={t} until={until} variant="existing" />
+      {updateGuide}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="secondary" size="md" disabled={disabled} onClick={() => { chooseAction("existing"); }}>
+          {t("tryAgain")}
+        </Button>
+        <Button type="button" variant="ghost" size="md" disabled={disabled} onClick={() => {
+          controller.current?.abort();
+          setStage("idle");
+        }}>
+          {t("cancel")}
+        </Button>
+      </div>
+    </div>;
+  }
+  if (stage === "existing-problem") {
+    return <div className="grid gap-3 text-sm text-wc-text-secondary">
+      <h3 className="m-0 text-base font-semibold text-wc-text-primary">{t("connectExistingTab")}</h3>
+      <p role="alert" className="m-0 max-w-xl leading-6">
+        {t(existingIssue === "inactive" ? "existingInactive" : "existingFailed")}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="primary" size="md" disabled={disabled} onClick={() => { chooseAction("existing"); }}>
+          {t("tryAgain")}
+        </Button>
+        <Button type="button" variant="ghost" size="md" disabled={disabled} onClick={() => { setStage("idle"); }}>
+          {t("back")}
+        </Button>
+      </div>
+    </div>;
+  }
   const restricted = inventoryRestricted || remoteStatus === "owner";
+  if (stage === "enable-agent-tabs") {
+    const steps = [t("enableAgentTabsStep1"), t("enableAgentTabsStep2"), t("enableAgentTabsStep3")];
+    return <div className="grid gap-4">
+      <ChromeArt scene="agent-tabs" />
+      <div className="grid gap-1.5">
+        <h3 className="m-0 text-lg font-semibold tracking-tight text-wc-text-primary">{t("enableAgentTabsTitle")}</h3>
+        <p className="m-0 max-w-xl text-sm leading-6 text-wc-text-secondary">{t("enableAgentTabsLead")}</p>
+      </div>
+      <ol className="grid gap-2.5">
+        {steps.map((step, index) => (
+          <li key={step} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl border border-wc-default bg-wc-surface-raised px-3.5 py-3 text-sm leading-5">
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-wc-accent/15 text-xs font-semibold text-wc-accent" aria-hidden="true">
+              {index + 1}
+            </span>
+            <span className="min-w-0 text-wc-text-primary [overflow-wrap:anywhere]">{step}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="m-0 flex items-start gap-2 text-xs leading-5 text-wc-text-secondary">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-wc-accent" aria-hidden="true" />
+        <span>{t("enableAgentTabsPrivacy")}</span>
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="primary" size="md" disabled={disabled} onClick={() => { chooseAction("agent-tab"); }}>
+          {t("checkAgentTabs")}
+        </Button>
+        <Button type="button" variant="ghost" size="md" disabled={disabled} onClick={() => { setStage("idle"); }}>
+          {t("back")}
+        </Button>
+        <span role="status" className="text-xs text-wc-text-secondary">{t("enableAgentTabsAuto")}</span>
+      </div>
+    </div>;
+  }
+  if (stage === "remote" && !restricted && remoteStatus === "approve") {
+    const automatic = remoteAction !== "existing" && host?.agent_tabs === true;
+    if (automatic) {
+      return <div className="flex flex-wrap items-center gap-3 text-sm text-wc-text-secondary">
+        <span role="status">{translate("chromeConnection.openingControlled", { machine: host?.label })}</span>
+        <ChromeTimer until={until} label={t("expires")} />
+      </div>;
+    }
+    return <div className="grid gap-3 text-sm text-wc-text-secondary">
+      <ChromeShare t={t} until={until} variant={remoteAction === "new-tab" || remoteAction === "google-cloud" ? "new" : "existing"} />
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="secondary" size="md" disabled={disabled || pending}
+          onClick={() => { void hostAction(remoteAction === "new-tab" || remoteAction === "google-cloud" ? remoteAction : "existing"); }}>
+          {t("tryAgain")}
+        </Button>
+        <Button type="button" variant="ghost" size="md" disabled={disabled} onClick={() => {
+          controller.current?.abort();
+          setPending(false);
+          setStage("idle");
+        }}>
+          {t("cancel")}
+        </Button>
+      </div>
+    </div>;
+  }
   return <div className="min-w-0">
-    <div className="flex flex-wrap items-center gap-2">
-      <Button variant="secondary" size="md" type="button" disabled={disabled || stage === "checking" || pending} onClick={() => void start(stage === "waiting" || stage === "failed")}>
-        <span className="inline-flex items-center gap-2">{stage === "checking" || stage === "waiting" ?
-          <Loader2 className="size-4 animate-spin" /> : <AppWindow className="size-4" />}{t(stage === "remote" ? "refresh" : stage === "install" ? "check" : forGoogle ? "connectGoogle" : "connect")}</span>
-      </Button>
-      {stage === "install" && !folder && picker && files !== "saved" &&
-        <Button type="button" variant="ghost" size="md" disabled={files === "saving"} onClick={() => void save()}>{t("save")}</Button>}
-    </div>
+    <Button variant="secondary" size="md" type="button" disabled={disabled || stage === "checking" || pending}
+      onClick={() => void start(stage === "failed")}>
+      <span className="inline-flex items-center gap-2">
+        {stage === "checking" ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> :
+          <AppWindow className="size-4" aria-hidden />}
+        {t(stage === "remote" ? "refresh" : forGoogle ? "connectGoogle" : "connect")}
+      </span>
+    </Button>
     {stage === "idle" && <p className="mt-1 text-xs text-wc-text-secondary">{t("personalHint")}</p>}
     {stage !== "idle" && stage !== "checking" && <div className="mt-2 max-w-lg text-sm leading-5 text-wc-text-secondary" role="status">
-      {stage === "install" ? <>
-        {!folder && <p>{t(files ?? (picker ? "install" : "desktop"))}</p>}
-        {(folder || picker) && <>
-          <ol className="mt-2 list-decimal space-y-3 pl-5">
-            <li>{t("openExtensions")}{copyLine("copyAddress", "chrome://extensions")}</li>
-            <li>{t("load")}</li>
-            <li>{folder ? <>{t("pasteFolder")}{copyLine("copyFolder", folder)}</> : t("chooseFolder")}</li>
-            <li>{t("return")}</li>
-          </ol>
-          {copied === "manual" && <p>{t("manual")}</p>}
-          <a className="mt-2 inline-block text-wc-accent underline" target="_blank" rel="noopener noreferrer"
-            href="https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked">{t("guide")}</a>
-        </>}
-      </> : stage !== "remote" ? t(stage) : restricted ? t("owner") :
-        remoteStatus === "approve" ? translate("chromeConnection.approve", { machine: host?.label }) : t(remoteStatus === "remote" && !host ? "firstSetup" : remoteStatus)}
-      {update && stage !== "install" && <details className="mt-2">
-        <summary className="cursor-pointer text-wc-accent">{translate("chromeConnection.update", { version: bundledVersion })}</summary>
-        <p>{t("reload")}</p>
-        {copyLine("copyAddress", "chrome://extensions")}
-        {folder ? <>{t("switchFolder")}{copyLine("copyFolder", folder)}</> : picker && <>
-          <p>{t("freshCopy")}</p>
-          {files && <p>{t(files)}</p>}
-          <Button type="button" size="sm" variant="secondary" disabled={files === "saving"} onClick={() => void save()}>{t("save")}</Button>
-        </>}
-        {copied === "manual" && <p>{t("manual")}</p>}
-      </details>}
-      {stage === "waiting" && <a href={agentTab} target="_blank" rel="noopener noreferrer"
-        className="mt-1 block font-medium text-wc-accent underline underline-offset-2">{t("openTab")}</a>}
+      {stage !== "remote" ? t(stage) : restricted ? t("owner") : t(remoteStatus === "remote" && !host ? "firstSetup" : remoteStatus)}
+      {updateGuide}
+      {copied === "manual" && <p>{t("manual")}</p>}
       {stage === "remote" && <div className="mt-2 grid gap-2">
         {host && !restricted && <div className="grid min-w-0 gap-2 rounded-lg border border-current/20 p-2">
           <label className="grid min-w-0 gap-1 text-xs">{t("machine")}

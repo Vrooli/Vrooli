@@ -1,6 +1,6 @@
 # Web Console served inventory harness
 
-This first BAS proving ground is a source-defined served crawl. Web Console has
+Device Control crawls a served Web Console using the profile defined in source. Web Console has
 no client router: `App` mounts the workspace at `/`; query parameters can seed
 the approvals and file-preview deferred intents, then are stripped. The
 current harness therefore has one served route, `/`, with optional synthetic
@@ -12,7 +12,7 @@ Run only when the operator has started Web Console and approved browser work on
 that local instance. The runner leaves service lifecycle to the owner:
 
 ```sh
-cd scenarios/browser-automation-studio/playwright-driver
+cd scenarios/device-control/playwright-driver
 node scripts/feature-inventory.mjs crawl http://localhost:PORT/ /tmp/wc-inventory \
   --scenario web-console --build BUILD_ID --revision GIT_REVISION \
   --synthetic-profile web-console \
@@ -61,7 +61,7 @@ locator's bounding box after its element screenshot failed or returned a
 uniform image, and
 `viewport-fallback` is a clipped viewport image when no usable box exists.
 Fallback screenshots are always clipped because the remote browser backend can
-return a blank texture for an unclipped screenshot. BAS also checks each PNG
+return a blank texture for an unclipped screenshot. Device Control also checks each PNG
 for visible pixel variation; an all-uniform element crop retries at its live
 bounding box, then the viewport. A uniform viewport result fails the crawl
 instead of being retained as a successful crop. This catches blank textures,
@@ -73,9 +73,9 @@ hidden/collapsed visibility, zero effective opacity, or an `aria-hidden=true`
 or `inert` ancestor. A control behind an accessibility-hidden modal is not
 reported as a current user action in that state.
 
-Before a route is scanned, BAS waits until visible text, landmark structure,
+Before a route is scanned, Device Control waits until visible text, landmark structure,
 accessible labels, and their viewport geometry remain unchanged for 350 ms.
-After an explicitly safe menu/tab/action/key interaction, BAS also waits for a
+After an explicitly safe menu/tab/action/key interaction, Device Control also waits for a
 stable visible change before recording the state as observed. This allows lazy
 UI chunks and short entrance transitions to finish; a control request by itself
 does not count as a served state.
@@ -97,12 +97,12 @@ real-user states.
 
 | Surface | Observed / eligible | Not established by this harness |
 |---|---|---|
-| Served routes | `/` and any same-origin anchors exposed while a declared state is open; route limit is BAS's configured maximum | Hidden routes, server-only routes, routes requiring real data, and unlinked deep links |
+| Served routes | `/` and any same-origin anchors exposed while a declared state is open; route limit is Device Control's configured maximum | Hidden routes, server-only routes, routes requiring real data, and unlinked deep links |
 | Query/deep-link states | Base launch plus separately supplied synthetic `approval` and `file-preview` entrypoints | Approval/file content, which remains synthetic; populated user records and backend behavior |
 | Visible actions | Visible buttons, links, menu items and submit controls are inventoried and cropped | Ordinary actions are not clicked; effect and backend behavior are unknown |
 | Components | Semantic regions and visible React component identities/crops when runtime metadata exists | Hidden/unmounted components, component identity when production React metadata is unavailable |
 | Loaded script paths | Per-route/state path lists for loaded same-origin `.js`/`.mjs` resources, with URL query strings omitted, support source-map reconciliation | Bundle contents, source-map equivalence, and component-to-file identity unless the asset bytes match an identified build |
-| Menus/disclosures/tabs | BAS opens controls with supported ARIA menu/listbox, native disclosure, or tab semantics; captures exposed state and newly visible menu items | Nested interaction depth, unsupported custom state, and behavior beyond the first opened state |
+| Menus/disclosures/tabs | Device Control opens controls with supported ARIA menu/listbox, native disclosure, or tab semantics; captures exposed state and newly visible menu items | Nested interaction depth, unsupported custom state, and behavior beyond the first opened state |
 | Gestures | React event prop names are recorded where exposed; explicitly supplied safe Ctrl/Cmd+Shift letter chords can capture their resulting state | Native listeners, handler values, drag, hover, all other keyboard sequences, nested scroll, and gesture outcomes |
 | Network | All data requests receive synthetic responses or are blocked; static assets only from served origin | Live API fidelity, account/filesystem content, and actual service integration |
 
@@ -110,7 +110,7 @@ Web Console's source lists substantial workspace surfaces (conversation,
 terminal, approvals, integrations, settings, file previews, launcher and
 workspace panes), but visibility is state- and data-dependent. The inventory
 must report only what the served crawl actually exposes. An absent component
-means “not observed,” not “deleted.” The existing BAS diff emits embedded
+means “not observed,” not “deleted.” The existing Device Control diff emits embedded
 `research-feature-decision/v1` keep/drop cards for each disappeared observed
 feature, recommending keep; it does not infer whether the source is dead code.
 Dead-code reconciliation and screenshot before/after review remain separate
@@ -118,7 +118,7 @@ EX8 work.
 
 ## Opt-in synthetic session states
 
-Use BAS profile `web-console-session` when a served inventory needs a populated
+Use Device Control profile `web-console-session` when a served inventory needs a populated
 workspace without a live Web Console session. It returns one invented
 `synthetic-session-0001` record and matching workspace layout, an empty archived
 session list, and `null` for the optional coding-backup state. Every other API
@@ -131,7 +131,7 @@ responses.
 For the phone sidebar and its archive view, the source-reviewed local path is:
 
 ```sh
-cd scenarios/browser-automation-studio/playwright-driver
+cd scenarios/device-control/playwright-driver
 node scripts/feature-inventory.mjs crawl http://localhost:21233/ /tmp/web-console-ex8-session-20261113-final \
   --scenario web-console --build ex8-session-crawl-label \
   --revision source-revision-hint --synthetic-profile web-console-session \
@@ -147,5 +147,5 @@ the empty archived-session panel is
 The inventory contains 296 observed features, 92 synthetic network requests,
 and no runtime errors. This example only opens local navigation and the empty
 archived-session panel. It does not start a session, send a terminal command,
-or invoke a mutating UI action. API requests are fulfilled in BAS and are
+or invoke a mutating UI action. API requests are fulfilled in Device Control and are
 recorded with their method and synthetic outcome.

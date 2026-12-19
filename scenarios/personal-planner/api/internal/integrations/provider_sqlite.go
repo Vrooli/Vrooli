@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -59,8 +60,10 @@ func (r *SQLiteRepository) recordProviderFailure(ctx context.Context, in SyncInp
 }
 
 func (r *SQLiteRepository) commitProviderSync(ctx context.Context, in SyncInput, lease refreshLease, batch refreshBatch) (Connection, error) {
-	if batch.cursor == "" {
-		return Connection{}, errors.New("provider returned no final sync token")
+	for _, calendar := range batch.calendars {
+		if calendar.cursor == "" {
+			return Connection{}, errors.New("provider returned no final sync token")
+		}
 	}
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -73,35 +76,65 @@ func (r *SQLiteRepository) commitProviderSync(ctx context.Context, in SyncInput,
 	if err := prepareProviderUpdate(ctx, tx, in, "synced", "Google Calendar was refreshed."); err != nil {
 		return Connection{}, err
 	}
-	if batch.full {
-		// Each configured connection selects one calendar. A reset or selection
-		// change replaces only this connection, including obsolete query scopes.
-		for _, statement := range []string{
-			"DELETE FROM imported_events WHERE connection_id=?",
-			"DELETE FROM provider_calendar_events WHERE connection_id=?",
-			"DELETE FROM provider_calendar_sync WHERE connection_id=?",
-		} {
-			if _, err := tx.ExecContext(ctx, statement, in.ID); err != nil {
-				return Connection{}, err
-			}
-		}
+	synced := make([]any, 0, len(batch.calendars))
+	for _, calendar := range batch.calendars {
+		synced = append(synced, calendar.calendar.ID)
 	}
-	now := r.clock.Now().UTC().Format(time.RFC3339Nano)
-	for _, event := range batch.events {
-		if err := replaceProviderEvent(ctx, tx, in.ID, batch, event, now); err != nil {
+	// Calendars no longer synced (or rows from before per-calendar
+	// projection) leave the connection entirely.
+	notSynced := "connection_id=? AND calendar_id NOT IN (" + strings.TrimSuffix(strings.Repeat("?,", len(synced)), ",") + ")"
+	for _, table := range []string{"imported_events", "provider_calendar_events", "provider_calendar_sync", "provider_calendars"} {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE "+notSynced, append([]any{in.ID}, synced...)...); err != nil {
 			return Connection{}, err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO provider_calendar_sync (connection_id,calendar_id,query_scope,sync_token,window_start,window_end) VALUES (?,?,?,?,?,?)
-		ON CONFLICT(connection_id,calendar_id,query_scope) DO UPDATE SET sync_token=excluded.sync_token`, in.ID, batch.calendarID, batch.scope, batch.cursor, batch.window.Start.Format(time.DateOnly), batch.window.End.Format(time.DateOnly)); err != nil {
-		return Connection{}, err
+	now := r.clock.Now().UTC().Format(time.RFC3339Nano)
+	changed := false
+	for _, calendar := range batch.calendars {
+		if err := commitCalendarBatch(ctx, tx, in.ID, batch, calendar, now); err != nil {
+			return Connection{}, err
+		}
+		changed = changed || calendar.full || len(calendar.events) > 0
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE provider_connections SET calendar_count=1, last_sync_at=?,
+	if _, err := tx.ExecContext(ctx, `UPDATE provider_connections SET calendar_count=?, last_sync_at=?,
 		imported_event_count=(SELECT COUNT(*) FROM provider_calendar_events WHERE connection_id=? AND json_extract(payload,'$.Status')<>'cancelled'),
-		busy_minutes=(SELECT COALESCE(SUM(duration_minutes),0) FROM imported_events WHERE connection_id=? AND busy=1) WHERE id=?`, now, in.ID, in.ID, in.ID); err != nil {
+		busy_minutes=(SELECT COALESCE(SUM(duration_minutes),0) FROM imported_events WHERE connection_id=? AND busy=1) WHERE id=?`, len(batch.calendars), now, in.ID, in.ID, in.ID); err != nil {
 		return Connection{}, err
 	}
-	return commitProviderConnection(ctx, tx, in.ID, batch.full || len(batch.events) > 0 || !lease.previousFresh)
+	return commitProviderConnection(ctx, tx, in.ID, changed || !lease.previousFresh)
+}
+
+func commitCalendarBatch(ctx context.Context, tx *sql.Tx, connectionID string, batch refreshBatch, calendar calendarBatch, now string) error {
+	id := calendar.calendar.ID
+	if calendar.full {
+		// A reset or zone change replaces only this calendar, including
+		// obsolete query scopes.
+		for _, table := range []string{"imported_events", "provider_calendar_events", "provider_calendar_sync"} {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE connection_id=? AND calendar_id=?", connectionID, id); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO provider_calendars(connection_id,calendar_id,summary,access_role,primary_calendar) VALUES(?,?,?,?,?)
+		ON CONFLICT(connection_id,calendar_id) DO UPDATE SET summary=excluded.summary,access_role=excluded.access_role,primary_calendar=excluded.primary_calendar`,
+		connectionID, id, calendarSummary(calendar.calendar), calendar.calendar.AccessRole, calendar.calendar.Primary); err != nil {
+		return err
+	}
+	for _, event := range calendar.events {
+		if err := replaceProviderEvent(ctx, tx, connectionID, id, batch, event, now); err != nil {
+			return err
+		}
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO provider_calendar_sync (connection_id,calendar_id,query_scope,sync_token,window_start,window_end) VALUES (?,?,?,?,?,?)
+		ON CONFLICT(connection_id,calendar_id,query_scope) DO UPDATE SET sync_token=excluded.sync_token`, connectionID, id, batch.scope, calendar.cursor, batch.window.Start.Format(time.DateOnly), batch.window.End.Format(time.DateOnly))
+	return err
+}
+
+func calendarSummary(calendar ProviderCalendar) string {
+	if summary := strings.TrimSpace(calendar.Summary); summary != "" {
+		return summary
+	}
+	return calendar.ID
 }
 
 func commitProviderConnection(ctx context.Context, tx *sql.Tx, id string, capacityChanged bool) (Connection, error) {
@@ -115,13 +148,13 @@ func commitProviderConnection(ctx context.Context, tx *sql.Tx, id string, capaci
 	return item, tx.Commit()
 }
 
-func replaceProviderEvent(ctx context.Context, tx *sql.Tx, connectionID string, batch refreshBatch, event ImportedEvent, now string) error {
+func replaceProviderEvent(ctx context.Context, tx *sql.Tx, connectionID, calendarID string, batch refreshBatch, event ImportedEvent, now string) error {
 	key := uuid.NewSHA1(uuid.NameSpaceURL, []byte(event.RemoteID)).String()
 	if event.SeriesID != "" && event.OriginalStart != "" {
 		key = uuid.NewSHA1(uuid.NameSpaceURL, []byte(event.SeriesID+"\x00"+event.OriginalStart)).String()
 	}
 	var previousKey string
-	err := tx.QueryRowContext(ctx, `SELECT occurrence_key FROM provider_calendar_events WHERE connection_id=? AND calendar_id=? AND remote_id=?`, connectionID, batch.calendarID, event.RemoteID).Scan(&previousKey)
+	err := tx.QueryRowContext(ctx, `SELECT occurrence_key FROM provider_calendar_events WHERE connection_id=? AND calendar_id=? AND remote_id=?`, connectionID, calendarID, event.RemoteID).Scan(&previousKey)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
@@ -129,11 +162,11 @@ func replaceProviderEvent(ctx context.Context, tx *sql.Tx, connectionID string, 
 		// A sparse tombstone may contain only the provider's event ID.
 		if event.Status == "cancelled" && event.OriginalStart == "" {
 			key = previousKey
-		} else if err := deleteProviderEvent(ctx, tx, connectionID, batch.calendarID, previousKey); err != nil {
+		} else if err := deleteProviderEvent(ctx, tx, connectionID, calendarID, previousKey); err != nil {
 			return err
 		}
 	}
-	prefix := providerProjectionPrefix(connectionID, batch.calendarID, key)
+	prefix := providerProjectionPrefix(connectionID, calendarID, key)
 	if _, err := tx.ExecContext(ctx, `DELETE FROM imported_events WHERE connection_id=? AND id GLOB ?`, connectionID, prefix+"*"); err != nil {
 		return err
 	}
@@ -142,7 +175,7 @@ func replaceProviderEvent(ctx context.Context, tx *sql.Tx, connectionID string, 
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO provider_calendar_events (connection_id,calendar_id,occurrence_key,remote_id,payload) VALUES (?,?,?,?,?)
-		ON CONFLICT(connection_id,calendar_id,occurrence_key) DO UPDATE SET remote_id=excluded.remote_id, payload=excluded.payload`, connectionID, batch.calendarID, key, event.RemoteID, string(payload)); err != nil {
+		ON CONFLICT(connection_id,calendar_id,occurrence_key) DO UPDATE SET remote_id=excluded.remote_id, payload=excluded.payload`, connectionID, calendarID, key, event.RemoteID, string(payload)); err != nil {
 		return err
 	}
 	if event.Status == "cancelled" {
@@ -150,8 +183,9 @@ func replaceProviderEvent(ctx context.Context, tx *sql.Tx, connectionID string, 
 	}
 	for i, slice := range eventDays(event, batch.location, batch.window) {
 		id := fmt.Sprintf("%s%s/%d", prefix, slice.date, i)
-		if _, err := tx.ExecContext(ctx, `INSERT INTO imported_events (id,connection_id,remote_event_id,local_date,start_minutes,duration_minutes,title,busy,status,updated_at)
-			VALUES (?,?,?,?,?,?,?,?,'active',?)`, id, connectionID, id, slice.date, slice.start, slice.duration, event.Title, event.Busy, now); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO imported_events (id,connection_id,remote_event_id,local_date,start_minutes,duration_minutes,title,busy,status,updated_at,calendar_id,occurrence_key,all_day,location,link)
+			VALUES (?,?,?,?,?,?,?,?,'active',?,?,?,?,?,?)`, id, connectionID, id, slice.date, slice.start, slice.duration, event.Title, event.Busy, now,
+			calendarID, prefix, event.StartAt.IsZero(), event.Location, event.Link); err != nil {
 			return err
 		}
 	}

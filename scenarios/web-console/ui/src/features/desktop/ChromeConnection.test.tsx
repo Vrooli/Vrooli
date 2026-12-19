@@ -1,15 +1,19 @@
-import { version as bundledVersion } from "../../../../../scenario-to-extension/templates/selected-tab-bridge/manifest.json";
+import { version as bundledVersion } from "../../../../../device-control/extension/manifest.json";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders as render } from "../../test-utils";
 import { ChromeConnection } from "./ChromeConnection";
-import { bridgeId } from "./chromeBridge";
+import { bridgeId } from "../../../../../device-control/extension-client/bridge";
 import { authenticatedRestFetch } from "../../api/client";
 import { discoverRunBrowser } from "./RunBrowserTarget";
+import { useHandoffRequestStore } from "../../stores/useHandoffRequestStore";
 
 vi.mock("../../api/client", async (original) => ({ ...await original<object>(), authenticatedRestFetch: vi.fn() }));
 vi.mock("./RunBrowserTarget", () => ({ discoverRunBrowser: vi.fn() }));
 
-beforeEach(() => { vi.mocked(discoverRunBrowser).mockReset().mockResolvedValue(undefined); });
+beforeEach(() => {
+  vi.mocked(discoverRunBrowser).mockReset().mockResolvedValue(undefined);
+  useHandoffRequestStore.setState({ request: null, nextId: 1 });
+});
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 function setup(registration = false, extensionVersion?: string, agentTabs = false) {
   vi.stubGlobal("open", vi.fn());
@@ -79,14 +83,49 @@ it("resumes a requested connection when returning from Chrome extension setup", 
   await screen.findByText("chromeConnection.check");
   const sendMessage = vi.fn().mockResolvedValue({ installed: true, version: 1 });
   vi.stubGlobal("chrome", { runtime: { sendMessage } });
-  vi.mocked(authenticatedRestFetch).mockResolvedValueOnce(new Response(null, { status: 409 }));
+  vi.mocked(authenticatedRestFetch).mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(new Response(null, { status: 409 }));
   fireEvent.focus(window);
   await screen.findByText("chromeConnection.inactive");
+  expect(vi.mocked(authenticatedRestFetch).mock.calls.map(([path]) => path)).toEqual([
+    "/api/v1/browser/hosts/access", "/api/v1/browser/pane/pair",
+  ]);
+});
+
+it("returns to the pending conversation after installation without opening or preparing another tab", async () => {
+  vi.stubGlobal("chrome", undefined);
+  const open = vi.fn();
+  vi.stubGlobal("open", open);
+  render(<ChromeConnection sessionId="session" onConnected={vi.fn()} disabled={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "chromeConnection.connect" }));
+  await screen.findByText("chromeConnection.check");
+  const sendMessage = vi.fn().mockResolvedValue({ installed: true, version: 1 });
+  vi.stubGlobal("chrome", { runtime: { sendMessage } });
+  vi.mocked(authenticatedRestFetch).mockResolvedValueOnce(Response.json({ request_id: "pending" }));
+  fireEvent.focus(window);
+  expect(await screen.findByRole("link", { name: "chromeConnection.messages" })).toHaveAttribute("href", "/sessions/session/messages");
+  expect(vi.mocked(authenticatedRestFetch).mock.calls.map(([path]) => path)).toEqual(["/api/v1/browser/hosts/access"]);
+  expect(sendMessage).toHaveBeenCalledTimes(1);
+  expect(open).not.toHaveBeenCalled();
+});
+
+it.each([200, 204])("opens a Messages setup link without preparing a replacement share (access %s)", async status => {
+  vi.stubGlobal("location", new URL("http://localhost/?chromeStart=install"));
+  vi.stubGlobal("open", vi.fn());
+  const sendMessage = vi.fn().mockResolvedValue({ installed: true, version: 1 });
+  vi.stubGlobal("chrome", { runtime: { sendMessage } });
+  vi.mocked(authenticatedRestFetch).mockResolvedValueOnce(new Response(null, { status }));
+  render(<ChromeConnection autoStart sessionId="session" onConnected={vi.fn()} disabled={false} />);
+  expect(await screen.findByRole("link", { name: "chromeConnection.messages" })).toHaveAttribute("href", "/sessions/session/messages");
+  expect(screen.getByText(status === 200 ? "chromeConnection.review" : "chromeConnection.setupExpired")).toBeVisible();
   expect(authenticatedRestFetch).toHaveBeenCalledOnce();
+  expect(authenticatedRestFetch).toHaveBeenCalledWith("/api/v1/browser/hosts/access", expect.anything());
+  expect(sendMessage).toHaveBeenCalledOnce();
+  expect(window.open).not.toHaveBeenCalled();
 });
 
 it("copies the local workspace folder without asking for another saved copy", async () => {
-  const path = "/workspace with spaces/scenarios/scenario-to-extension/templates/selected-tab-bridge";
+  const path = "/workspace with spaces/scenarios/device-control/extension";
   vi.stubGlobal("chrome", undefined);
   vi.stubGlobal("showDirectoryPicker", vi.fn());
   const fetchPath = vi.fn().mockResolvedValue(Response.json({ path }));
@@ -95,14 +134,21 @@ it("copies the local workspace folder without asking for another saved copy", as
   render(<ChromeConnection sessionId="session" onConnected={vi.fn()} disabled={false} />);
   expect(fetchPath).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "chromeConnection.connect" }));
-  await screen.findByText(path);
+  await screen.findByText("chromeConnection.copyAddress");
+  expect(screen.queryByText(path)).toBeNull();
   expect(fetchPath).toHaveBeenCalledWith("/api/v1/browser/chrome-extension", expect.objectContaining({ mode: "same-origin" }));
   expect(screen.queryByText("chromeConnection.save")).toBeNull();
   fireEvent.click(screen.getByText("chromeConnection.copyAddress"));
   expect(clipboard).toHaveBeenCalledWith("chrome://extensions");
-  fireEvent.click(screen.getByText("chromeConnection.copyFolder"));
+  expect(await screen.findByText("chromeConnection.paste")).toBeVisible();
+  fireEvent.focus(window);
+  expect(screen.getByText("chromeConnection.paste")).toBeVisible();
+  fireEvent(document, new Event("visibilitychange"));
+  fireEvent.click(await screen.findByText("chromeConnection.copyFolder"));
   expect(clipboard).toHaveBeenLastCalledWith(path);
   await screen.findByText("chromeConnection.copied");
+  expect(fetchPath).toHaveBeenCalledOnce();
+  expect(authenticatedRestFetch).not.toHaveBeenCalled();
   clipboard.mockRestore();
 });
 
@@ -233,7 +279,7 @@ it("offers registration with no running agent and prepares the tab automatically
   expect(window.open).toHaveBeenCalledOnce();
 }, 10000);
 
-it.each([undefined, "0.2.10"])("offers the workspace update without blocking version %s", async version => {
+it.each([undefined, "0.2.10", "0.10.0", "malformed"])("offers the workspace update without blocking version %s", async version => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ path: "/workspace/bridge" })));
   vi.mocked(authenticatedRestFetch).mockResolvedValueOnce(new Response(null, { status: 409 }));
   setup(false, version);
@@ -242,7 +288,7 @@ it.each([undefined, "0.2.10"])("offers the workspace update without blocking ver
   expect(await screen.findByText("/workspace/bridge")).toBeVisible();
 });
 
-it.each([bundledVersion, "0.10.0", "9.0"])("skips update instructions for version %s", async version => {
+it.each([bundledVersion, "1.10.0", "9.0"])("skips update instructions for version %s", async version => {
   vi.mocked(authenticatedRestFetch).mockResolvedValueOnce(new Response(null, { status: 409 }));
   setup(false, version);
   await screen.findByText("chromeConnection.inactive");
@@ -274,9 +320,212 @@ it("uses the authenticated host request locally when agent tabs are enabled", as
     .mockResolvedValueOnce(Response.json({ expires_at: new Date(Date.now() + 60000).toISOString() }));
   const { sendMessage } = setup(true, bundledVersion, true);
   fireEvent.click(await screen.findByText("chromeConnection.requestNew"));
-  await waitFor(() => expect(authenticatedRestFetch).toHaveBeenLastCalledWith("/api/v1/browser/hosts/request", expect.objectContaining({
-    body: JSON.stringify({ host_id: "work", web_console_session_id: "session", destination: "new-tab" }),
-  })));
+  await waitFor(() => {
+    expect(authenticatedRestFetch).toHaveBeenLastCalledWith("/api/v1/browser/hosts/request", expect.objectContaining({
+      body: JSON.stringify({ host_id: "work", web_console_session_id: "session", destination: "new-tab" }),
+    }));
+  });
   expect(sendMessage).toHaveBeenCalledOnce();
   expect(window.open).not.toHaveBeenCalled();
+});
+
+it("shows the Google Chrome chooser without minting a request until a person chooses", () => {
+  vi.stubGlobal("open", vi.fn());
+  vi.stubGlobal("chrome", { runtime: { sendMessage: vi.fn() } });
+  render(<ChromeConnection mode="connect" sessionId="session" onConnected={vi.fn()} disabled={false} />);
+  expect(screen.getByRole("button", { name: /chromeConnection\.startControlledTab/ })).toBeVisible();
+  expect(screen.getByRole("button", { name: /chromeConnection\.connectExistingTab/ })).toBeVisible();
+  expect(authenticatedRestFetch).not.toHaveBeenCalled();
+  expect(discoverRunBrowser).not.toHaveBeenCalled();
+  expect(window.open).not.toHaveBeenCalled();
+});
+
+it("shows one browser row instead of a duplicate selector for the same Chrome label", async () => {
+  vi.stubGlobal("location", new URL("https://console.example.org/devices"));
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({})));
+  vi.mocked(authenticatedRestFetch).mockResolvedValueOnce(Response.json({ hosts: [
+    { id: "stale-offline", label: "Chrome · swarminator", online: false, agent_tabs: false },
+    { id: "current-online", label: "Chrome · swarminator", online: true, agent_tabs: false },
+  ] }));
+  const sendMessage = vi.fn().mockResolvedValueOnce({ installed: true, version: 1, registration: true, standalone: true, extensionVersion: bundledVersion });
+  vi.stubGlobal("chrome", { runtime: { sendMessage } });
+  render(<ChromeConnection mode="connect" sessionId="session" onConnected={vi.fn()} disabled={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "chromeConnection.startControlledTab" }));
+  expect(await screen.findByText(/chromeConnection\.online · Chrome · swarminator/)).toBeVisible();
+  expect(screen.queryByRole("combobox")).toBeNull();
+});
+
+it("keeps the chooser cards visible while showing the existing-tab steps below", async () => {
+  const grant = { pairing_code: "private-example", bridge_origin: "http://localhost:17116", expires_at: new Date(Date.now() + 60000).toISOString() };
+  vi.mocked(authenticatedRestFetch).mockResolvedValueOnce(Response.json(grant));
+  const sendMessage = vi.fn().mockResolvedValueOnce({ installed: true, version: 1, registration: true, standalone: true, extensionVersion: bundledVersion })
+    .mockResolvedValue({ ok: true });
+  vi.stubGlobal("chrome", { runtime: { sendMessage } });
+  render(<ChromeConnection mode="connect" sessionId="session" onConnected={vi.fn()} disabled={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "chromeConnection.connectExistingTab" }));
+  await screen.findByText("chromeConnection.shareTitleExisting");
+  expect(screen.getByRole("button", { name: "chromeConnection.startControlledTab" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "chromeConnection.connectExistingTab" })).toBeVisible();
+});
+
+it("guides enabling agent tabs instead of falling back to a manual share", async () => {
+  const offer = { registration_origin: "http://127.0.0.1:18080", registration_code: "a".repeat(64),
+    expires_at: new Date(Date.now() + 60000).toISOString() };
+  vi.mocked(authenticatedRestFetch).mockResolvedValueOnce(Response.json(offer));
+  const sendMessage = vi.fn().mockResolvedValueOnce({ installed: true, version: 1, registration: true, standalone: true, extensionVersion: bundledVersion })
+    .mockResolvedValue({ ok: true });
+  vi.stubGlobal("open", vi.fn());
+  vi.stubGlobal("chrome", { runtime: { sendMessage } });
+  render(<ChromeConnection mode="connect" sessionId="session" onConnected={vi.fn()} disabled={false} />);
+  fireEvent.click(screen.getByRole("button", { name: /chromeConnection\.startControlledTab/ }));
+  await screen.findByText("chromeConnection.enableAgentTabsTitle");
+  expect(screen.getByText("chromeConnection.enableAgentTabsLead")).toBeVisible();
+  expect(screen.getByText("chromeConnection.enableAgentTabsStep1")).toBeVisible();
+  expect(screen.getByText("chromeConnection.enableAgentTabsStep2")).toBeVisible();
+  expect(screen.getByText("chromeConnection.enableAgentTabsStep3")).toBeVisible();
+  expect(screen.getByText("chromeConnection.enableAgentTabsPrivacy")).toBeVisible();
+  expect(screen.getByText("chromeConnection.enableAgentTabsAuto")).toBeVisible();
+  expect(sendMessage).toHaveBeenLastCalledWith(bridgeId, { type: "VROOLI_BRIDGE_REGISTER", ...offer });
+  expect(authenticatedRestFetch).toHaveBeenCalledWith("/api/v1/browser/hosts/offer", expect.anything());
+  expect(window.open).not.toHaveBeenCalled();
+});
+
+it("starts a Vrooli tab group tab from the chosen Chrome host", async () => {
+  const tab = { mode: "user-attached" } as const;
+  vi.mocked(authenticatedRestFetch)
+    .mockResolvedValueOnce(Response.json({ hosts: [{ id: "work", label: "Work", online: true, agent_tabs: true }] }))
+    .mockResolvedValueOnce(Response.json({ expires_at: new Date(Date.now() + 60000).toISOString() }));
+  const sendMessage = vi.fn().mockResolvedValueOnce({ installed: true, version: 1, registration: true, standalone: true, extensionVersion: bundledVersion, agentTabs: true });
+  vi.stubGlobal("chrome", { runtime: { sendMessage } });
+  vi.stubGlobal("open", vi.fn());
+  const onConnected = vi.fn();
+  vi.mocked(discoverRunBrowser).mockResolvedValueOnce(undefined).mockResolvedValueOnce(tab as Awaited<ReturnType<typeof discoverRunBrowser>>);
+  render(<ChromeConnection mode="connect" sessionId="session" onConnected={onConnected} disabled={false} />);
+  fireEvent.click(screen.getByRole("button", { name: /chromeConnection\.startControlledTab/ }));
+  await waitFor(() => {
+    expect(authenticatedRestFetch).toHaveBeenLastCalledWith("/api/v1/browser/hosts/request", expect.objectContaining({
+      body: JSON.stringify({ host_id: "work", web_console_session_id: "session", destination: "agent-tab" }),
+    }));
+  });
+  await waitFor(() => { expect(onConnected).toHaveBeenCalledWith(tab); });
+  expect(window.open).not.toHaveBeenCalled();
+});
+
+it("shows the redesigned registered Chrome panel when the browser is offline", async () => {
+  vi.stubGlobal("location", new URL("https://console.example.org/devices"));
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({})));
+  vi.mocked(authenticatedRestFetch).mockResolvedValueOnce(Response.json({ hosts: [
+    { id: "host-one", label: "Chrome · swarminator", online: false, agent_tabs: false },
+  ] }));
+  const sendMessage = vi.fn().mockResolvedValueOnce({ installed: true, version: 1, registration: true, standalone: true, extensionVersion: bundledVersion });
+  vi.stubGlobal("chrome", { runtime: { sendMessage } });
+  render(<ChromeConnection mode="connect" sessionId="session" onConnected={vi.fn()} disabled={false} />);
+  fireEvent.click(screen.getByRole("button", { name: /chromeConnection\.startControlledTab/ }));
+  expect(await screen.findByText("chromeConnection.remoteOfflineTitle")).toBeVisible();
+  expect(screen.getByText("chromeConnection.remoteOfflineLead")).toBeVisible();
+  expect(screen.getByText("chromeConnection.offlineHint")).toBeVisible();
+  expect(screen.getByRole("button", { name: /chromeConnection\.startControlledTab/ })).toBeDisabled();
+  expect(screen.getByRole("button", { name: /chromeConnection\.connectExistingTab/ })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "chromeConnection.refresh" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "chromeConnection.forget" })).toBeVisible();
+});
+
+it("guides agent-tab opt-in when a registered browser has it off", async () => {
+  vi.mocked(authenticatedRestFetch).mockResolvedValueOnce(Response.json({
+    hosts: [{ id: "work", label: "Work", online: true, agent_tabs: false }],
+  }));
+  const sendMessage = vi.fn().mockResolvedValueOnce({ installed: true, version: 1, registration: true, standalone: true, extensionVersion: bundledVersion, agentTabs: true });
+  vi.stubGlobal("chrome", { runtime: { sendMessage } });
+  render(<ChromeConnection mode="connect" sessionId="session" onConnected={vi.fn()} disabled={false} />);
+  fireEvent.click(screen.getByRole("button", { name: /chromeConnection\.startControlledTab/ }));
+  expect(await screen.findByText("chromeConnection.enableAgentTabsTitle")).toBeVisible();
+  expect(screen.getByText("chromeConnection.enableAgentTabsStep2")).toBeVisible();
+  expect(screen.getByRole("button", { name: "chromeConnection.checkAgentTabs" })).toBeVisible();
+  expect(authenticatedRestFetch).toHaveBeenCalledTimes(1);
+});
+
+it("prepares the extension pairing for an existing shared tab and connects when Chrome confirms it", async () => {
+  const grant = { pairing_code: "private-example", pairing_origin: "http://localhost:17116",
+    bridge_origin: "http://localhost:17116", expires_at: new Date(Date.now() + 60000).toISOString() };
+  vi.mocked(authenticatedRestFetch).mockResolvedValueOnce(Response.json(grant));
+  const tab = { mode: "user-attached" } as const;
+  vi.mocked(discoverRunBrowser)
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce(tab as Awaited<ReturnType<typeof discoverRunBrowser>>);
+  const sendMessage = vi.fn().mockResolvedValueOnce({ installed: true, version: 1, registration: true, standalone: true, extensionVersion: bundledVersion })
+    .mockResolvedValue({ ok: true });
+  vi.stubGlobal("chrome", { runtime: { sendMessage } });
+  vi.stubGlobal("open", vi.fn());
+  const onConnected = vi.fn();
+  render(<ChromeConnection mode="connect" sessionId="session" onConnected={onConnected} disabled={false} />);
+  fireEvent.click(screen.getByRole("button", { name: /chromeConnection\.connectExistingTab/ }));
+  await waitFor(() => { expect(onConnected).toHaveBeenCalledWith(tab); });
+  expect(authenticatedRestFetch).toHaveBeenCalledWith("/api/v1/browser/pane/pair",
+    expect.objectContaining({ method: "POST", body: JSON.stringify({ web_console_session_id: "session" }) }));
+  expect(sendMessage).toHaveBeenLastCalledWith(bridgeId, expect.objectContaining({
+    type: "VROOLI_BRIDGE_PREPARE", request_id: "session", pairing_code: "private-example",
+  }));
+  expect(screen.getByText("chromeConnection.shareTitleExisting")).toBeVisible();
+  expect(screen.getByText("chromeConnection.sharePrivacy")).toBeVisible();
+  expect(document.body.textContent).not.toContain("private-example");
+  expect(window.open).not.toHaveBeenCalled();
+});
+
+it("explains when no agent run is available to accept an existing shared tab", async () => {
+  vi.mocked(authenticatedRestFetch).mockResolvedValueOnce(new Response(null, { status: 409 }));
+  const sendMessage = vi.fn().mockResolvedValueOnce({ installed: true, version: 1, registration: true, standalone: true, extensionVersion: bundledVersion });
+  vi.stubGlobal("chrome", { runtime: { sendMessage } });
+  vi.stubGlobal("open", vi.fn());
+  const onConnected = vi.fn();
+  render(<ChromeConnection mode="connect" sessionId="session" onConnected={onConnected} disabled={false} />);
+  fireEvent.click(screen.getByRole("button", { name: /chromeConnection\.connectExistingTab/ }));
+  expect(await screen.findByText("chromeConnection.existingInactive")).toBeVisible();
+  expect(screen.getByRole("button", { name: "chromeConnection.tryAgain" })).toBeVisible();
+  expect(onConnected).not.toHaveBeenCalled();
+  expect(window.open).not.toHaveBeenCalled();
+});
+
+it("starts a controlled tab without a running agent and offers a copyable handoff prompt", async () => {
+  vi.stubGlobal("location", new URL("http://localhost:21233/devices"));
+  vi.stubGlobal("open", vi.fn());
+  const sendMessage = vi.fn()
+    .mockResolvedValueOnce({ installed: true, version: 1, registration: true, standalone: true, extensionVersion: bundledVersion, agentTabs: true })
+    .mockResolvedValue({ ok: true });
+  vi.stubGlobal("chrome", { runtime: { sendMessage } });
+  vi.mocked(authenticatedRestFetch).mockImplementation(async (path: string) => {
+    if (path === "/api/v1/browser/hosts") return Response.json({ hosts: [{ id: "work", label: "Work", online: true, agent_tabs: true }] });
+    if (path === "/api/v1/browser/hosts/request") return Response.json({ pending: true, expires_at: new Date(Date.now() + 60000).toISOString() });
+    if (path.startsWith("/api/v1/browser/hosts/pending")) return Response.json({ pending: true });
+    throw new Error(`unexpected request ${path}`);
+  });
+  const clipboard = vi.spyOn(await import("../../lib/clipboard"), "copyText").mockResolvedValue(true);
+  render(<ChromeConnection mode="connect" sessionId="session" onConnected={vi.fn()} disabled={false} />);
+  fireEvent.click(screen.getByRole("button", { name: /chromeConnection\.startControlledTab/ }));
+  expect(await screen.findByText("chromeConnection.pendingTitle")).toBeVisible();
+  expect(screen.getByText("chromeConnection.pendingNewLead")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "chromeConnection.copyPrompt" }));
+  expect(await screen.findByRole("button", { name: "chromeConnection.copiedPrompt" })).toBeVisible();
+  expect(clipboard).toHaveBeenCalledWith("chromeConnection.agentPromptNew");
+  fireEvent.click(screen.getByRole("button", { name: /chromeConnection\.handoff/ }));
+  expect(useHandoffRequestStore.getState().request?.payload).toBe("chromeConnection.agentPromptNew");
+  expect(sendMessage).toHaveBeenCalledWith(bridgeId, expect.objectContaining({ type: "VROOLI_BRIDGE_STATUS" }));
+  clipboard.mockRestore();
+});
+
+it("offers a private download and complete setup guidance when a folder picker is unavailable", async () => {
+  vi.stubGlobal("chrome", undefined);
+  vi.stubGlobal("showDirectoryPicker", undefined);
+  const download = vi.spyOn(await import("./chromeBridgeFiles"), "downloadChromeBridge").mockResolvedValue(undefined);
+  render(<ChromeConnection sessionId="session" onConnected={vi.fn()} disabled={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "chromeConnection.connect" }));
+  const getFiles = await screen.findByRole("button", { name: "chromeConnection.download" });
+  expect(screen.getByText("chromeConnection.permissionHint")).toBeVisible();
+  expect(screen.queryByText("chromeConnection.chooseFolder")).toBeNull();
+  fireEvent.click(getFiles);
+  expect(await screen.findByText("chromeConnection.extract")).toBeVisible();
+  expect(download).toHaveBeenCalledWith(bundledVersion);
+  expect(await screen.findByText("chromeConnection.copyAddress")).toBeVisible();
+  expect(screen.queryByText("chromeConnection.save")).toBeNull();
+  expect(authenticatedRestFetch).not.toHaveBeenCalled();
+  download.mockRestore();
 });

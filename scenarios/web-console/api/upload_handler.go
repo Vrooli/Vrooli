@@ -154,7 +154,7 @@ func resolveUploadDir() string {
 }
 
 // resolveUploadDirFor resolves the uploads root for one request. Under a test
-// lease the request context routes to the leased Cache root, so a BAS upload
+// lease the request context routes to the leased Cache root, so a browser upload
 // never lands in the operator's real uploads tree; without a lease it resolves
 // to exactly the same path as resolveUploadDir.
 func (s *Server) resolveUploadDirFor(ctx context.Context) string {

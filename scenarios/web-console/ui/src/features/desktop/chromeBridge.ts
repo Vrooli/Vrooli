@@ -1,30 +1,11 @@
 import { authenticatedRestFetch } from "../../api/client";
 
-export const bridgeId = "offokopcpedbcbhcpgfclbhgnibkjeem";
+import {localChromeRuntime,bridgeId,isLocalOrigin,sendChromePairing} from "../../../../../device-control/extension-client/bridge";
 
-interface ChromeRuntime {
-  lastError?: unknown;
-  connect?: (id: string, options: { name: string }) => {
-    postMessage(message: Record<string, unknown>): void;
-    disconnect(): void;
-    onDisconnect: { addListener(listener: () => void): void };
-    onMessage: { addListener(listener: (message: { type?: string; id?: string }) => void): void };
-  };
-  sendMessage: (id: string, message: Record<string, unknown>) => Promise<{ installed?: boolean; agentTabs?: boolean; registration?: boolean; standalone?: boolean; remembered?: boolean; version?: number; extensionVersion?: string; reset?: boolean; failed?: boolean; ok?: boolean } | undefined>;
-}
-
-export function localChromeRuntime() {
-  if (!["localhost", "127.0.0.1"].includes(location.hostname) || window.top !== window) return;
-  return (window as Window & { chrome?: { runtime?: ChromeRuntime } }).chrome?.runtime;
-}
-
-export async function detectBridge() {
-  const runtime = localChromeRuntime();
-  if (!runtime?.sendMessage) return false;
-  try {
-    const response = await runtime.sendMessage(bridgeId, { type: "VROOLI_BRIDGE_STATUS" });
-    return response?.installed === true && response.version === 1 && { agentTabs: response.agentTabs === true, extensionVersion: response.extensionVersion, registration: response.registration === true, standalone: response.standalone === true };
-  } catch { return false; }
+export async function readChromeResponse(response: Response) {
+  const payload: unknown = await response.json();
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("Invalid Chrome response");
+  return payload as Record<string, unknown>;
 }
 
 // This is a routing offer only. Never synthesize a pairing code for an idle conversation.
@@ -35,7 +16,7 @@ export async function offerChromeRegistration(signal: AbortSignal) {
     method: "POST", signal, mode: "same-origin", cache: "no-store", redirect: "error",
   });
   if (!response.ok) return "inactive" as const;
-  const { registration_code, registration_origin, expires_at } = await response.json() as Record<string, unknown>;
+  const { registration_code, registration_origin, expires_at } = await readChromeResponse(response);
   if (!isLocalOrigin(registration_origin) || typeof registration_code !== "string" ||
       !/^[a-f0-9]{64}$/.test(registration_code) || typeof expires_at !== "string" ||
       !(Date.parse(expires_at) > Date.now())) return "inactive" as const;
@@ -56,35 +37,37 @@ export async function prepareBridge(id: string, signal: AbortSignal, registratio
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ web_console_session_id: id }), signal, cache: "no-store", redirect: "error",
   });
-  if (response.status === 409) return "inactive" as const;
+  if (response.status === 409 || response.status === 410) {
+    const failure = await response.clone().json().catch(() => null) as { code?: string } | null;
+    if (failure?.code === "browser_pairing_unavailable") return "unavailable" as const;
+    return "inactive" as const;
+  }
   if (response.status === 403) return "denied" as const;
   if (!response.ok) return "failed" as const;
-  const { registration_origin, registration_code, pairing_code, bridge_origin, expires_at } = await response.json() as Record<string, unknown>;
-
-  const expires = typeof expires_at === "string" ? Date.parse(expires_at) : NaN;
-  if (!isLocalOrigin(bridge_origin) ||
-      !Number.isFinite(expires) || expires <= Date.now() ||
-      typeof pairing_code !== "string" || !pairing_code) return "failed" as const;
-  signal.throwIfAborted();
-  const result = await runtime.sendMessage(bridgeId, {
-    type: "VROOLI_BRIDGE_PREPARE", request_id: id, pairing_code, bridge_origin, expires_at,
-    ...(registration && typeof registration_code === "string" && registration_code &&
-      (registration_origin === undefined || isLocalOrigin(registration_origin)) ? { registration_code, registration_origin } : {}),
-  });
-  return result?.ok ? expires : "busy" as const;
+  return sendChromePairing(id, signal, await readChromeResponse(response), registration);
 }
 
 export interface ChromeHost {
   id: string;
   label: string;
   online: boolean;
+  agent_tabs?: boolean;
 }
 
 type HostAction = { host_id: string } | {
   host_id: string;
   web_console_session_id: string;
-  destination: "google-cloud" | "new-tab" | "existing";
+  destination: "google-cloud" | "new-tab" | "existing" | "agent-tab";
 };
+
+export async function chromePending(id: string, signal: AbortSignal) {
+  const response = await authenticatedRestFetch(`/api/v1/browser/hosts/pending?session_id=${encodeURIComponent(id)}`, {
+    signal, mode: "same-origin", redirect: "error", cache: "no-store",
+  });
+  if (!response.ok) return undefined;
+  const payload = await readChromeResponse(response);
+  return typeof payload.pending === "boolean" ? payload as { pending: boolean; expires_at?: string } : undefined;
+}
 
 export function chromeHosts(signal: AbortSignal, action?: HostAction) {
   const path = !action ? "" : "destination" in action ? "/request" : "/forget";
@@ -94,21 +77,4 @@ export function chromeHosts(signal: AbortSignal, action?: HostAction) {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action),
     }),
   });
-}
-
-function isLocalOrigin(origin: unknown) {
-  if (typeof origin !== "string") return false;
-  try {
-    const url = new URL(origin);
-    return url.origin === origin && ["http:", "https:"].includes(url.protocol) &&
-      ["127.0.0.1", "localhost"].includes(url.hostname);
-  } catch { return false; }
-}
-
-// The extension forgets session storage when Chrome reloads it. A sleeping
-// service worker keeps that storage, as does a completed or cancelled share.
-export async function checkChromeRequest(id: string) {
-  try {
-    return await localChromeRuntime()?.sendMessage(bridgeId, { type: "VROOLI_BRIDGE_CHECK", request_id: id });
-  } catch { return undefined; }
 }

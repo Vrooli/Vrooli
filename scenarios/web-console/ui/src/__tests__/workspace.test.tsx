@@ -1045,15 +1045,56 @@ describe("Workspace", () => {
     expect(screen.getByTestId("workspace-file-preview")).toBeInTheDocument();
   });
 
+  const agentViewer = {
+    sessionId: "a".repeat(48), mode: "managed", state: "viewer", controller: false,
+    capabilities: { observe: true, control: false, frames: true },
+    association: { source: "agent-run", verified: true },
+  } as const;
+
+  it("opens the device picker on a direct visit without resuming an unrelated active tab", async () => {
+    const runBrowser = await import("../features/desktop/RunBrowserTarget");
+    const discover = vi.spyOn(runBrowser, "discoverRunBrowser").mockResolvedValue({ ...agentViewer, mode: "user-attached" });
+    try {
+      hookState.panes = [{ session: mockSession }];
+      mockStoreState.activePane = mockSession.id;
+      mockStoreState.panes = [{ sessionId: mockSession.id, name: "Other work", headerColor: "transparent", supportsMessagesView: true }];
+      render(<Workspace />, { route: "/devices" });
+      expect(await screen.findByRole("button", { name: strings.workspaceTargetPicker.freshBrowser })).toBeInTheDocument();
+      expect(screen.queryByLabelText("Live browser surface")).not.toBeInTheDocument();
+    } finally {
+      discover.mockRestore();
+    }
+  });
+
+  it("verifies a matching Chrome wakeup before showing View browser, without waiting for the next poll", async () => {
+    const { browserAccessChanged } = await import("../api/browserAccess");
+    const runBrowser = await import("../features/desktop/RunBrowserTarget");
+    const discover = vi.spyOn(runBrowser, "discoverRunBrowser").mockResolvedValue(undefined);
+    try {
+      hookState.panes = [{ session: mockSession }];
+      mockStoreState.activePane = mockSession.id;
+      mockStoreState.panes = [{ sessionId: mockSession.id, name: "Research", headerColor: "transparent", supportsMessagesView: true }];
+      useMessagesViewStore.setState({ viewModes: { [mockSession.id]: "messages" } });
+      render(<Workspace />);
+      await waitFor(() => { expect(discover).toHaveBeenCalledTimes(1); });
+      act(() => { browserAccessChanged("other"); });
+      expect(discover).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId("agent-browser-notice")).toBeNull();
+      discover.mockResolvedValue({ ...agentViewer, mode: "user-attached" });
+      act(() => { browserAccessChanged(mockSession.id); });
+      expect(await screen.findByTestId("agent-browser-notice", {}, { timeout: 1000 })).toBeInTheDocument();
+      expect(discover).toHaveBeenCalledTimes(2);
+      expect(screen.queryByLabelText("Live browser surface")).not.toBeInTheDocument();
+    } finally {
+      discover.mockRestore();
+    }
+  });
+
   it.each([390, 1280])("announces the agent browser and opens its viewer at %i px", async width => {
     const originalWidth = window.innerWidth;
     Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
     const runBrowser = await import("../features/desktop/RunBrowserTarget");
-    const discover = vi.spyOn(runBrowser, "discoverRunBrowser").mockResolvedValue({
-      sessionId: "a".repeat(48), mode: "managed", state: "viewer", controller: false,
-      capabilities: { observe: true, control: false, frames: true },
-      association: { source: "agent-run", verified: true },
-    });
+    const discover = vi.spyOn(runBrowser, "discoverRunBrowser").mockResolvedValue(agentViewer);
     try {
       hookState.panes = [{ session: mockSession }];
       mockStoreState.activePane = mockSession.id;
@@ -1064,11 +1105,60 @@ describe("Workspace", () => {
       expect(await screen.findByTestId("conversation-target-dot")).toBeInTheDocument();
       expect(discover).toHaveBeenCalledWith(mockSession.id, expect.any(AbortSignal));
       expect(screen.getByTestId("workspace-switch-pane")).toBeInTheDocument();
-      fireEvent.click(within(notice).getByRole("button", {name: strings.workspaceTargetPicker.viewBrowser}));
+      const direct = screen.getByTestId("workspace-browser-view");
+      expect(direct).toHaveAccessibleName(strings.workspaceTargetPicker.viewBrowser);
+      if (width === 390) {
+        fireEvent.click(within(notice).getByRole("button", {name: strings.workspaceTargetPicker.dismissBrowserNotice}));
+        expect(screen.queryByTestId("agent-browser-notice")).not.toBeInTheDocument();
+        fireEvent.click(direct);
+      } else {
+        fireEvent.click(within(notice).getByRole("button", {name: strings.workspaceTargetPicker.viewBrowser}));
+      }
       expect(await screen.findByLabelText("Live browser surface")).toBeInTheDocument();
       expect(screen.queryByTestId("agent-browser-notice")).not.toBeInTheDocument();
     } finally {
       Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
+      discover.mockRestore();
+    }
+  });
+
+  it("reopens the chosen conversation after a phone reload and never switches to a different run", async () => {
+    const runBrowser = await import("../features/desktop/RunBrowserTarget");
+    const discover = vi.spyOn(runBrowser, "discoverRunBrowser").mockImplementation(id => Promise.resolve(
+      id === mockSession.id ? agentViewer : undefined));
+    const pane = { sessionId: mockSession.id, name: "Setup", headerColor: "transparent", supportsMessagesView: true };
+    const other = { ...mockSession, id: "another-run" };
+    const otherPane = { ...pane, sessionId: other.id, name: "Other work" };
+    try {
+      hookState.panes = [{ session: mockSession }];
+      mockStoreState.activePane = mockSession.id;
+      mockStoreState.panes = [pane];
+      const { rerender } = render(<Workspace />);
+      await screen.findByTestId("agent-browser-notice");
+      fireEvent.click(screen.getByTestId("workspace-browser-view"));
+      expect(await screen.findByLabelText("Live browser surface")).toBeInTheDocument();
+
+      hookState.isHydrated = false;
+      hookState.panes = [];
+      mockStoreState.activePane = null;
+      mockStoreState.panes = [];
+      rerender(<Workspace key="reload" />);
+      expect(screen.getByTestId("app-launch")).toBeInTheDocument();
+      discover.mockClear();
+      hookState.isHydrated = true;
+      hookState.panes = [{ session: mockSession }, { session: other }];
+      mockStoreState.activePane = other.id;
+      mockStoreState.panes = [otherPane, pane];
+      rerender(<Workspace key="reload" />);
+      expect(await screen.findByLabelText("Live browser surface")).toBeInTheDocument();
+      expect(discover).toHaveBeenCalledWith(mockSession.id, expect.any(AbortSignal));
+
+      hookState.panes = [{ session: other }];
+      mockStoreState.panes = [otherPane];
+      rerender(<Workspace key="removed" />);
+      expect(await screen.findByRole("button", { name: strings.workspaceTargetPicker.freshBrowser })).toBeInTheDocument();
+      expect(screen.queryByLabelText("Live browser surface")).not.toBeInTheDocument();
+    } finally {
       discover.mockRestore();
     }
   });

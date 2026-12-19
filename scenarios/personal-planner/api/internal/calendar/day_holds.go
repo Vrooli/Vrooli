@@ -14,8 +14,10 @@ func dayHoldIntervals(holds []DayHold) []capacityInterval {
 }
 
 func (day daySchedule) holds() []DayHold {
-	// Keep day reads and timeline lanes bounded for densely overlapping
-	// calendars. Even then, preserve their exact occupied intervals.
+	// Holds carry their titles for the owner's own view (native, routine and
+	// imported alike). Keep day reads and timeline lanes bounded for densely
+	// overlapping calendars; past the bound, preserve the exact occupied
+	// intervals without names.
 	const maxNamedHolds = 96
 	var holds []DayHold
 	addMerged := func(kind string, raw []capacityInterval) {
@@ -26,13 +28,12 @@ func (day daySchedule) holds() []DayHold {
 			})
 		}
 	}
-	if len(day.native) > maxNamedHolds {
-		addMerged("calendar", dayHoldIntervals(day.native))
+	named := append(append(append([]DayHold(nil), day.native...), day.routines...), day.external.holds...)
+	if len(named) > maxNamedHolds {
+		addMerged("calendar", dayHoldIntervals(named))
 	} else {
-		holds = append(holds, day.native...)
+		holds = append(holds, named...)
 	}
-	addMerged("routine", day.routines)
-	addMerged("imported", day.external.intervals)
 	addMerged("protected", subtractIntervals(day.availability, day.unprotected))
 	sort.SliceStable(holds, func(i, j int) bool {
 		if holds[i].Start != holds[j].Start {

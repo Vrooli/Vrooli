@@ -76,11 +76,15 @@ func (h *handlers) createRoutineReport(_ cliapp.OperationContext, response *v.Cr
 }
 
 func (h *handlers) carryForwardCall(c cliapp.OperationContext) (*v.CarryForwardAllocationResponse, error) {
-	start, err := parseInt32Flag(c, "start-minute")
-	if err != nil {
-		return nil, err
+	request := &v.CarryForwardAllocationRequest{AllocationId: c.Flag("allocation-id"), TargetLocalDate: c.Flag("target-date")}
+	if strings.TrimSpace(c.Flag("start-minute")) != "" {
+		start, err := parseInt32Flag(c, "start-minute")
+		if err != nil {
+			return nil, err
+		}
+		request.StartMinutes = &start
 	}
-	response, err := h.client.CarryForwardAllocation(context.Background(), connect.NewRequest(&v.CarryForwardAllocationRequest{AllocationId: c.Flag("allocation-id"), TargetLocalDate: c.Flag("target-date"), StartMinutes: start}))
+	response, err := h.client.CarryForwardAllocation(context.Background(), connect.NewRequest(request))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("carry forward allocation", err, nil)
 	}
@@ -281,7 +285,7 @@ func (h *handlers) rescheduleOccurrenceReport(_ cliapp.OperationContext, _ *v.Re
 func routineLines(items []*v.Routine) []string {
 	results := make([]string, len(items))
 	for i, item := range items {
-		results[i] = fmt.Sprintf("%s [%s] %s %dm", item.Title, item.Kind, item.Timezone, item.DurationMinutes)
+		results[i] = fmt.Sprintf("%s [%s] %s %dm id=%s revision=%d", item.Title, item.Kind, item.Timezone, item.DurationMinutes, item.Id, item.Revision)
 	}
 	return results
 }

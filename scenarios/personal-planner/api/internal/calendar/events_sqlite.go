@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const eventColumns = `id,title,subject,notes,availability,timezone,all_day,start_date,end_date_exclusive,start_at,end_at,provider,provider_calendar_id,provider_event_id,occurrence_id,revision,created_at,updated_at`
+const eventColumns = `id,title,subject,notes,availability,timezone,all_day,start_date,end_date_exclusive,start_at,end_at,provider,provider_calendar_id,provider_event_id,occurrence_id,revision,created_at,updated_at,location`
 
 const eventCancellation = `EXISTS(SELECT 1 FROM calendar_event_cancellations x WHERE x.event_id=e.id)`
 const eventSelectColumns = eventColumns + "," + eventCancellation + `,COALESCE(
@@ -167,9 +167,9 @@ func (r *sqliteRepository) CreateEvent(ctx context.Context, in CreateEventInput)
 	if err != nil {
 		return fail(err)
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO calendar_events (`+eventColumns+`,range_start,range_end) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+	if _, err = tx.ExecContext(ctx, `INSERT INTO calendar_events (`+eventColumns+`,range_start,range_end) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		e.ID, e.Title, e.Subject, e.Notes, e.Availability, e.Timezone, e.AllDay, e.StartDate, e.EndDateExclusive, e.StartAt, e.EndAt,
-		e.Provider, e.ProviderCalendarID, e.ProviderEventID, e.OccurrenceID, e.Revision, now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano), rangeStart, rangeEnd); err != nil {
+		e.Provider, e.ProviderCalendarID, e.ProviderEventID, e.OccurrenceID, e.Revision, now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano), e.Location, rangeStart, rangeEnd); err != nil {
 		return fail(fmt.Errorf("insert calendar event: %w", err))
 	}
 	if e.MealOrigin != nil {
@@ -243,8 +243,8 @@ func (r *sqliteRepository) UpdateEvent(ctx context.Context, in UpdateEventInput)
 	if err != nil {
 		return fail(err)
 	}
-	result, err := tx.ExecContext(ctx, `UPDATE calendar_events SET title=?,subject=?,notes=?,availability=?,timezone=?,all_day=?,start_date=?,end_date_exclusive=?,start_at=?,end_at=?,range_start=?,range_end=?,revision=?,updated_at=? WHERE id=? AND revision=?`,
-		e.Title, e.Subject, e.Notes, e.Availability, e.Timezone, e.AllDay, e.StartDate, e.EndDateExclusive, e.StartAt, e.EndAt, rangeStart, rangeEnd, e.Revision, e.UpdatedAt.Format(time.RFC3339Nano), e.ID, in.ExpectedRevision)
+	result, err := tx.ExecContext(ctx, `UPDATE calendar_events SET title=?,subject=?,notes=?,location=?,availability=?,timezone=?,all_day=?,start_date=?,end_date_exclusive=?,start_at=?,end_at=?,range_start=?,range_end=?,revision=?,updated_at=? WHERE id=? AND revision=?`,
+		e.Title, e.Subject, e.Notes, e.Location, e.Availability, e.Timezone, e.AllDay, e.StartDate, e.EndDateExclusive, e.StartAt, e.EndAt, rangeStart, rangeEnd, e.Revision, e.UpdatedAt.Format(time.RFC3339Nano), e.ID, in.ExpectedRevision)
 	if err != nil {
 		return fail(fmt.Errorf("update calendar event: %w", err))
 	}
@@ -352,7 +352,7 @@ func scanEvent(row eventScanner) (Event, error) {
 	var created, updated, mealOrigin, nutritionOrigin string
 	err := row.Scan(&e.ID, &e.Title, &e.Subject, &e.Notes, &e.Availability, &e.Timezone, &allDay,
 		&e.StartDate, &e.EndDateExclusive, &e.StartAt, &e.EndAt, &e.Provider, &e.ProviderCalendarID,
-		&e.ProviderEventID, &e.OccurrenceID, &e.Revision, &created, &updated, &canceled, &mealOrigin, &e.EventKind, &nutritionOrigin)
+		&e.ProviderEventID, &e.OccurrenceID, &e.Revision, &created, &updated, &e.Location, &canceled, &mealOrigin, &e.EventKind, &nutritionOrigin)
 	if err != nil {
 		return Event{}, err
 	}

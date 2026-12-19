@@ -6,7 +6,7 @@ import { distributionPolicy } from "../../lib/distribution";
  * unknown window is stated, a limit that cannot reach the command says so, and a
  * usage mode's lowering shows in the model row.
  */
-import { BackupApproval } from "../CodingBackup";
+import { BackupApproval } from "./BackupApproval";
 import type { ReactNode } from "react";
 import { Card } from "@vrooli/react-component-library/Card/1";
 import { Progress } from "@vrooli/react-component-library/Progress/1";
@@ -356,6 +356,8 @@ function BillingRow({ billing, harness, model, creditLimit, onBackup }: { billin
     return new Intl.NumberFormat(i18n.resolvedLanguage).format(value);
   };
   const usable = !billing.accountsLoading && !billing.accountsFailed && billing.accounts.length > 0;
+  // Caps are carried in LPBS wallet credits; the limit says how people see them.
+  const capLabel = (value: number | bigint) => `${credits(Math.round(Number(value) * (creditLimit?.displayMultiplier || 1)))} ${creditLimit?.unit || "credits"}`;
   return (
     <Row>
       <Field label={label}>
@@ -373,12 +375,12 @@ function BillingRow({ billing, harness, model, creditLimit, onBackup }: { billin
           <Select aria-label="Session spending cap" value={String(billing.maxCredits)}
             options={[
               ...(billing.invalidCap ? [{ value: String(billing.maxCredits), label: t("launcher.chooseCap", "Choose a new cap"), disabled: true }] : []),
-              ...creditLimit.options.map((value) => ({ value: String(value), label: `${credits(value)} credits` })),
+              ...creditLimit.options.map((value) => ({ value: String(value), label: capLabel(value) })),
             ]}
             onValueChange={(value) => { billing.setMaxCredits(Number(value)); }} />
         ) : <Value testId="launcher-credit-limit-unknown">{t(strings.terminalLauncher.routeLimitNotReported)}</Value>}
       </Field>
-      {!billing.blocked && <BackupApproval harness={harness} account={billing.accountId} model={model} cap={billing.maxCredits} onApproved={onBackup} />}
+      {!billing.blocked && <BackupApproval harness={harness} account={billing.accountId} model={model} cap={billing.maxCredits} capLabel={capLabel(billing.maxCredits)} onApproved={onBackup} />}
       {billing.accountsFailed && <span role="alert" data-testid="launcher-business-account-error" className="text-xs text-wc-error-text">{t(strings.terminalLauncher.billingUnavailable)}</span>}
       {!billing.accountsLoading && !billing.accountsFailed && billing.accounts.length === 0 && (
         <span role="status" data-testid="launcher-business-account-empty" className={HINT}>

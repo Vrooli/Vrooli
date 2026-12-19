@@ -6,6 +6,7 @@ import (
 	"personal-planner/cli/domains/focus"
 	"personal-planner/cli/domains/forecasts"
 	"personal-planner/cli/domains/goals"
+	"personal-planner/cli/domains/inbox"
 	"personal-planner/cli/domains/integrations"
 	"personal-planner/cli/domains/portability"
 	"personal-planner/cli/domains/review"
@@ -98,6 +99,11 @@ func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.Subco
 		return nil, err
 	}
 	groups = append(groups, workGroup)
+	inboxGroup, err := inbox.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	groups = append(groups, inboxGroup)
 	sharingGroup, err := sharing.Register(core, manifest)
 	if err != nil {
 		return nil, err

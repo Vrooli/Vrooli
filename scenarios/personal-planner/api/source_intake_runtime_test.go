@@ -34,6 +34,7 @@ func TestPrivateWorkspaceSourceIntake(t *testing.T) {
 	root := sourceintakeH.Root
 	tomorrow := now.AddDate(0, 0, 1)
 	date := tomorrow.Format("2006-01-02")
+	workEveryDay(t, server, alice)
 	at := func(hour, minute int) time.Time {
 		return time.Date(tomorrow.Year(), tomorrow.Month(), tomorrow.Day(), hour, minute, 0, 0, time.UTC)
 	}
@@ -57,16 +58,17 @@ func TestPrivateWorkspaceSourceIntake(t *testing.T) {
 	var capabilities []sourceintake.Capability
 	sourceCall(t, server, http.MethodGet, root+"/capabilities", "", nil, http.StatusUnauthorized, nil)
 	sourceCall(t, server, http.MethodGet, root+"/capabilities", alice, nil, http.StatusOK, &capabilities)
-	require.Len(t, capabilities, 4)
-	require.False(t, capabilities[0].Live)
+	require.Equal(t, sourceintake.Capabilities(), capabilities)
+	byID := map[string]sourceintake.Capability{}
+	for _, capability := range capabilities {
+		byID[capability.ID] = capability
+	}
 	require.Equal(t, sourceintake.AgentWorkSource, capabilities[0].ID)
-	require.Equal(t, sourceintake.AgentManagerSource, capabilities[1].ID)
-	require.Equal(t, "Agent Manager review", capabilities[1].DisplayName)
-	require.False(t, capabilities[1].Live)
-	require.Equal(t, sourceintake.NutritionPlannerSource, capabilities[2].ID)
-	require.Equal(t, []string{"meal_prep"}, capabilities[2].SupportedObjectTypes)
-	require.Equal(t, sourceintake.ContentDeskSource, capabilities[3].ID)
-	require.Equal(t, []string{"marketing.work-intent"}, capabilities[3].SupportedObjectTypes)
+	require.False(t, byID[sourceintake.AgentWorkSource].Live)
+	require.Equal(t, "Agent Manager", byID[sourceintake.AgentManagerSource].DisplayName)
+	require.Contains(t, byID[sourceintake.AgentManagerSource].SupportedObjectTypes, "run_review")
+	require.Equal(t, []string{"meal_prep"}, byID[sourceintake.NutritionPlannerSource].SupportedObjectTypes)
+	require.Equal(t, []string{"marketing.work-intent"}, byID[sourceintake.ContentDeskSource].SupportedObjectTypes)
 
 	var first sourceintake.Entry
 	sourceCall(t, server, http.MethodPost, root+"/intents", alice, delivery, http.StatusOK, &first)
@@ -254,7 +256,8 @@ func TestContentDeskWorkIntentUsesPlannerEstimateAndExistingAllocationLifecycle(
 	now := time.Now().UTC()
 	key, config := workspaceJWTConfiguration(t)
 	owner := workspaceJWT(t, key, "content-desk-fixture-owner", testAudience, now.Add(time.Hour))
-	server, stop := openWorkspaceRuntime(t, t.TempDir(), config)
+	portfolio := &contentDeskPortfolio{}
+	server, stop := openWorkspaceRuntimeWithPortfolio(t, t.TempDir(), config, ownedPortfolio(portfolio, "content-desk-fixture-owner"))
 	t.Cleanup(stop)
 	ctx := t.Context()
 	calendar := calconnect.NewCalendarServiceClient(server.Client(), server.URL)
@@ -265,11 +268,14 @@ func TestContentDeskWorkIntentUsesPlannerEstimateAndExistingAllocationLifecycle(
 		CompletionMeaning: "reviewed",
 	}
 	root := sourceintakeH.Root
-	var pending sourceintake.Entry
-	registered := sourceCall(t, server, http.MethodPost, root+"/content-desk", owner,
-		map[string]any{"idempotencyKey": "content-observation-1", "intent": item}, http.StatusOK, &pending)
-	require.Contains(t, string(registered), `"wantedByDate":"`+date+`"`)
-	require.Equal(t, "pending", pending.State)
+	// Content Desk work reaches Planner as Portfolio owner work; it becomes a
+	// source request only when the owner takes it in with an estimate.
+	portfolio.publish(t, server, owner, item)
+	var requests []sourceintake.Entry
+	sourceCall(t, server, http.MethodGet, root+"/intents?source="+sourceintake.ContentDeskSource, owner, nil, http.StatusOK, &requests)
+	require.Empty(t, requests, "owner work waits for the owner's decision")
+	pending := takeInContentDesk(t, server, owner, item.ID, 30)
+	require.Equal(t, "ready", pending.State)
 	require.Equal(t, sourceintake.ContentDeskSource, pending.Intent.Source.AppID)
 	require.Equal(t, "marketing.work-intent", pending.Intent.Source.ObjectType)
 	require.Equal(t, item.ID, pending.Intent.Source.ObjectID)
@@ -277,33 +283,24 @@ func TestContentDeskWorkIntentUsesPlannerEstimateAndExistingAllocationLifecycle(
 	require.Equal(t, item.Revision, pending.Intent.Source.Sequence)
 	require.Equal(t, item.SourceRevisionID, pending.Intent.Source.SourceRevision)
 	require.Equal(t, item.OwnerRoute, pending.Intent.OwnerRoute)
-	require.Equal(t, item.ObservedAt, *pending.Intent.ObservedAt)
+	require.True(t, item.ObservedAt.Equal(*pending.Intent.ObservedAt))
 	require.Equal(t, item.CompletionMeaning, pending.Intent.CompletionMeaning)
 	require.Equal(t, date, pending.Intent.Timing.WantedByDate)
 	require.Empty(t, pending.Intent.Timing.PreferredDate, "a wanted-by date is not a preferred work date")
-	require.Nil(t, pending.Intent.Effort.Remaining.Central)
-	require.Nil(t, pending.Intent.PlannerEstimateMinutes)
+	require.Nil(t, pending.Intent.Effort.Remaining.Central, "source effort stays unknown beside Planner's estimate")
+	require.Equal(t, 30, *pending.Intent.PlannerEstimateMinutes)
 	require.NotEmpty(t, pending.WorkItemID)
+	ready := pending
 	intentPath := root + "/intents/" + pending.ID
 
-	// Source intake keeps unknown effort visible and cannot place it until a
-	// Planner-owned estimate is explicitly entered by the owner.
-	sourceCall(t, server, http.MethodPost, intentPath+"/preview", owner,
-		sourceintake.Placement{Date: date, Start: 600}, http.StatusBadRequest, nil)
+	// A source delivery cannot carry a Planner estimate of its own.
 	forgedEstimate := pending.Intent
-	forgedEstimate.PlannerEstimateMinutes = new(int)
 	*forgedEstimate.PlannerEstimateMinutes = 15
 	sourceCall(t, server, http.MethodPost, root+"/intents", owner,
 		sourceintake.Delivery{CommandKey: "forged-planner-estimate", Intent: forgedEstimate}, http.StatusBadRequest, nil)
-	plannerEstimate := sourceintake.PlannerEstimate{Minutes: 30, CommandKey: "planner-estimate-content-42"}
-	var ready sourceintake.Entry
-	sourceCall(t, server, http.MethodPost, intentPath+"/planner-estimate", owner, plannerEstimate, http.StatusOK, &ready)
-	require.Equal(t, "ready", ready.State)
-	require.Nil(t, ready.Intent.Effort.Remaining.Central)
-	require.Equal(t, 30, *ready.Intent.PlannerEstimateMinutes)
 	var replay sourceintake.Entry
-	sourceCall(t, server, http.MethodPost, root+"/content-desk", owner,
-		map[string]any{"idempotencyKey": "content-observation-retry", "intent": item}, http.StatusOK, &replay)
+	portfolio.publish(t, server, owner, item)
+	replay = contentDeskEntry(t, server, owner, item.ID)
 	require.Equal(t, ready.ID, replay.ID, "source replay ignores the independent Planner estimate")
 	require.Equal(t, 30, *replay.Intent.PlannerEstimateMinutes)
 
@@ -350,8 +347,7 @@ func TestContentDeskWorkIntentUsesPlannerEstimateAndExistingAllocationLifecycle(
 
 	completed := item
 	completed.Revision, completed.SourceRevisionID, completed.Status = 2, "draft-rev-completed", "completed"
-	sourceCall(t, server, http.MethodPost, root+"/content-desk", owner,
-		map[string]any{"idempotencyKey": "content-source-completion", "intent": completed}, http.StatusBadRequest, nil)
+	portfolio.publish(t, server, owner, completed)
 	sourceCall(t, server, http.MethodGet, intentPath+"?source=content-desk", owner, nil, http.StatusOK, &replay)
 	require.Equal(t, "open", replay.Intent.OwnerStatus, "Planner does not mirror or own Content Desk completion")
 	require.EqualValues(t, item.Revision, replay.Intent.Source.SourceItemRevision)
@@ -362,24 +358,23 @@ func TestContentDeskWorkIntentUsesPlannerEstimateAndExistingAllocationLifecycle(
 	newer := item
 	newer.Revision, newer.SourceRevisionID = 2, "draft-rev-b"
 	newer.ObservedAt = now.Add(time.Minute)
-	sourceCall(t, server, http.MethodPost, root+"/content-desk", owner,
-		map[string]any{"idempotencyKey": "content-observation-2", "intent": newer}, http.StatusOK, &replay)
+	portfolio.publish(t, server, owner, newer)
+	replay = contentDeskEntry(t, server, owner, item.ID)
 	require.Equal(t, "needs_review", replay.State)
 	require.Equal(t, accepted.AllocationID, replay.AllocationID)
 	require.Equal(t, accepted.WorkItemID, replay.WorkItemID)
 	require.EqualValues(t, 1, replay.AppliedSequence)
 	require.EqualValues(t, 2, replay.Intent.Source.SourceItemRevision)
 	require.Equal(t, "draft-rev-b", replay.Intent.Source.SourceRevision)
-	older := item
-	sourceCall(t, server, http.MethodPost, root+"/content-desk", owner,
-		map[string]any{"idempotencyKey": "content-observation-late", "intent": older}, http.StatusOK, &replay)
+	portfolio.publish(t, server, owner, item)
+	replay = contentDeskEntry(t, server, owner, item.ID)
 	require.EqualValues(t, 2, replay.Intent.Source.SourceItemRevision)
 	require.Equal(t, accepted.AllocationID, replay.AllocationID)
 
 	withdrawn := newer
 	withdrawn.Revision, withdrawn.SourceRevisionID, withdrawn.Status, withdrawn.Tombstone = 3, "draft-rev-c", "withdrawn", true
-	sourceCall(t, server, http.MethodPost, root+"/content-desk", owner,
-		map[string]any{"idempotencyKey": "content-withdraw-3", "intent": withdrawn}, http.StatusOK, &replay)
+	portfolio.publish(t, server, owner, withdrawn)
+	replay = contentDeskEntry(t, server, owner, item.ID)
 	require.Equal(t, "needs_review", replay.State)
 	require.True(t, replay.Intent.Removed)
 	require.Empty(t, replay.Intent.Outcome, "Planner does not claim source completion")

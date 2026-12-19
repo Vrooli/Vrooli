@@ -100,8 +100,13 @@ func TestF13LearningExcludesMissingChangedAndUnconfirmedEffort(t *testing.T) {
 
 func TestLearningReserveNeedsExplicitCurrentDecisionAndReplaysAtomically(t *testing.T) {
 	ctx, db, svc := learningFixture(t)
-	_, err := db.Exec(`INSERT INTO actor_planning_profiles VALUES('learning-owner','default','UTC','monday',180,60,45,1,1)`)
+	_, err := db.Exec(`INSERT INTO actor_planning_profiles(owner_subject,id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at) VALUES('learning-owner','default','UTC','monday',180,60,45,1,1)`)
 	require.NoError(t, err)
+	// Capacity follows the day's hours (D2): three working hours every day.
+	for weekday := 1; weekday <= 7; weekday++ {
+		_, err = db.Exec(`INSERT INTO actor_availability_rules VALUES('learning-owner',?,?,540,720,'UTC','','',0,1)`, fmt.Sprintf("day-%d", weekday), weekday)
+		require.NoError(t, err)
+	}
 	for i := 0; i < 8; i++ {
 		id := fmt.Sprintf("task-%d", i)
 		date := fmt.Sprintf("2026-11-%02d", 26+i/2)
@@ -198,7 +203,7 @@ func TestLearningRejectsImpossibleStoredDecision(t *testing.T) {
 
 func TestLearningWindowKeepsStoredOffsetsAtWorkspaceDayEdges(t *testing.T) {
 	ctx, db, svc := learningFixture(t)
-	_, err := db.Exec(`INSERT INTO actor_planning_profiles VALUES('learning-owner','default','Pacific/Kiritimati','monday',180,60,45,1,1)`)
+	_, err := db.Exec(`INSERT INTO actor_planning_profiles(owner_subject,id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at) VALUES('learning-owner','default','Pacific/Kiritimati','monday',180,60,45,1,1)`)
 	require.NoError(t, err)
 	for _, task := range []struct{ id, completedAt, actualDay string }{
 		{"before-window", "2026-11-02T10:00:59-23:59", "2026-11-04"},

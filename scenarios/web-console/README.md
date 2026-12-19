@@ -12,10 +12,65 @@ adapter; the Windows build is cross-compiled in validation, while tmux
 persistence remains Unix-only. Platform claims and evidence live in
 `.vrooli/service.json`.
 
-## Open personal memory from the desktop app
+## Browser access in a conversation
+
+Ordinary agents can open an isolated browser, visit websites and test local
+apps. This browser starts without your Chrome cookies or tabs. If the task
+needs your signed-in Chrome session, the conversation offers **Approve one
+tab** or **Decline**. A request expires after five minutes.
+
+After approval, open the page in Chrome and choose **Share this tab** in
+the [Device Control extension](../device-control/extension/README.md).
+Only that tab is shared. Complete passwords, OAuth consent and account
+decisions yourself. Use **Stop sharing** when you're done. You can also
+approve on another registered machine if its extension is online.
+
+## Watch the agent and take control
+
+Choose **View browser** in the conversation, or select a shared screen in
+**Browser & devices**. As the agent works, the viewer marks its confirmed
+actions. The cursor is drawn over the live picture. The typing indicator
+shows no characters or counts. You can zoom in without taking over.
+
+Choose **Take control** to pause the agent. For a private step on a shared
+Chrome tab, finish it directly in Chrome. The preview stays blank until
+it is safe to resume. Choose **Release control** when the agent can continue.
+To hide the cues for a shared tab, turn off **Show agent actions in Web
+Console** in the extension's sharing settings.
+
+### Return after your phone sleeps
+
+Reopen the conversation and choose **View browser** while the share is
+active. Once it expires, the agent loses access. Finish private steps in
+Chrome, then choose **Share tab again** to approve the same tab and site
+for up to five more minutes. Leave the conversation open in Chrome on
+your computer so the extension can receive your decision.
+
+This option lasts up to a day while the same run and Chrome session are
+open. **Forget tab** removes the reminder and leaves the tab open. If
+you changed sites, stopped sharing or restarted Chrome, choose the tab
+again through the extension.
+
+## Open Device Control Studio
+
+Choose **Browser & devices → Open Studio** even if the picker is empty.
+For a specific managed browser or device, choose **Target options → Open
+Studio** in its viewer. You can watch in both places. Release control in
+Web Console before claiming it in Studio.
+
+On the same machine, the default local workspace opens Studio without a
+sign-in. Remote browsers use the protected tunnel. Studio checks your
+access to the selected screen. The link carries no session, lease or shared
+tab. If Studio is unavailable, keep using the compact viewer in Web Console.
+
+In personal-local Aquila Desktop, **Open Studio** starts a one-time private
+session at the local Devices list. Select the target there. You can still
+use the original viewer for a run-bound browser or a shared Chrome tab.
+
+## Open a private workspace from the desktop app
 
 In personal-local Aquila Desktop, open **Settings → Integrations → Private
-browser sessions** and choose **Source Ledger** or **Vrooli Memory**. The
+browser sessions** and choose **Device Control**, **Source Ledger** or **Vrooli Memory**. The
 selected scenario must already be running with its UI on the same device and
 under the same OS user. Open the one-time browser link within two minutes.
 Creating a new link for the same scenario ends its previous session. Sessions

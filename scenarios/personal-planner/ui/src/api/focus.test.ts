@@ -2,14 +2,11 @@ import { create } from "@bufbuild/protobuf";
 import type { Client } from "@connectrpc/connect";
 import {
   ActualResponseSchema,
-  ActualCorrectionSchema,
   ActualSchema,
   FocusService,
   FocusSessionResponseSchema,
   FocusSessionSchema,
   GetCurrentSessionResponseSchema,
-  ListActualCorrectionsResponseSchema,
-  ListActualsResponseSchema,
 } from "@vrooli/proto-types/personal-planner/v1/focus/focus_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -20,14 +17,11 @@ const client = vi.hoisted(() => ({
   startBreak: vi.fn<Client<typeof FocusService>["startBreak"]>(),
   resumeFocus: vi.fn<Client<typeof FocusService>["resumeFocus"]>(),
   endFocus: vi.fn<Client<typeof FocusService>["endFocus"]>(),
-  listActuals: vi.fn<Client<typeof FocusService>["listActuals"]>(),
-  listActualCorrections: vi.fn<Client<typeof FocusService>["listActualCorrections"]>(),
   recordManualActual: vi.fn<Client<typeof FocusService>["recordManualActual"]>(),
-  correctActual: vi.fn<Client<typeof FocusService>["correctActual"]>(),
 }));
 vi.mock("@connectrpc/connect", () => ({ createClient: () => client }));
 
-import { correctActual, endFocus, fetchActualCorrections, fetchFocusLedger, fetchCurrentFocus, fetchPauseReasons, fetchSessionNotes, pauseFocus, recordManualActual, recordPauseReason, resumeFocus, saveSessionNote, startBreak, startFocus } from "./focus";
+import { endFocus, fetchCurrentFocus, fetchPauseReasons, pauseFocus, recordManualActual, recordPauseReason, resumeFocus, startBreak, startFocus } from "./focus";
 
 afterEach(() => vi.clearAllMocks());
 
@@ -58,29 +52,11 @@ describe("focus API transport", () => {
     expect(await fetchCurrentFocus()).toBeNull();
   });
 
-  it("records, lists, and corrects manual actuals through Connect", async () => {
+  it("records a manual actual through Connect", async () => {
     const actual = create(ActualSchema, { id: "a-1", localDate: "2026-09-19", reportedMinutes: 45n, certainty: "user_reported_approximate", revision: 1n });
-    client.listActuals.mockResolvedValue(create(ListActualsResponseSchema, { actuals: [actual], unconfirmedSessions: [] }));
-    const correction = create(ActualCorrectionSchema, { id: "c-1", actualId: "a-1" });
-    client.listActualCorrections.mockResolvedValue(create(ListActualCorrectionsResponseSchema, { corrections: [correction] }));
     client.recordManualActual.mockResolvedValue(create(ActualResponseSchema, { actual }));
-    client.correctActual.mockResolvedValue(create(ActualResponseSchema, { actual }));
-    expect(await fetchFocusLedger("2026-09-19")).toEqual({ actuals: [actual], unconfirmedSessions: [] });
-    expect(await fetchActualCorrections({ localDate: "2026-09-19" })).toEqual([correction]);
     expect(await recordManualActual({ title: "Review", localDate: "2026-09-19", reportedMinutes: 45 })).toBe(actual);
-    expect(await correctActual(actual, { reportedMinutes: 30, note: "Interrupted" })).toBe(actual);
-    expect(client.recordManualActual).toHaveBeenCalledWith(expect.objectContaining({ reportedMinutes: 45n }));
-    expect(client.correctActual).toHaveBeenCalledWith(expect.objectContaining({ id: "a-1", expectedRevision: 1n, reportedMinutes: 30n }));
-  });
-
-  it("persists and reads end-of-session notes through the REST seam", async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ session_id: "s-1", local_date: "2026-09-19", note: "Shipped the outline", updated_at: "2026-09-19T10:00:00Z" }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify([{ session_id: "s-1", local_date: "2026-09-19", note: "Shipped the outline", updated_at: "2026-09-19T10:00:00Z" }]), { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    await expect(saveSessionNote({ sessionId: "s/1", note: "Shipped the outline" })).resolves.toMatchObject({ sessionId: "s-1", note: "Shipped the outline" });
-    await expect(fetchSessionNotes("2026-09-19")).resolves.toEqual([{ sessionId: "s-1", localDate: "2026-09-19", note: "Shipped the outline", updatedAt: "2026-09-19T10:00:00Z" }]);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(client.recordManualActual).toHaveBeenCalledWith(expect.objectContaining({ reportedMinutes: 45n, certainty: "user_reported_approximate" }));
   });
 
   it("persists and reads pause reasons through the REST seam", async () => {

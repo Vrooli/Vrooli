@@ -83,3 +83,23 @@ CREATE TABLE IF NOT EXISTS actor_planning_reserve_adjustments (
   PRIMARY KEY(owner_subject,profile_revision)
 );
 CREATE INDEX IF NOT EXISTS actor_reserve_effective ON actor_planning_reserve_adjustments(owner_subject,effective_from,profile_revision);
+
+-- One versioned preferences document per workspace (appearance, navigation,
+-- calendar view, planning habits). Absent until first changed.
+CREATE TABLE IF NOT EXISTS workspace_preferences (
+  owner_subject TEXT NOT NULL,
+  id TEXT NOT NULL CHECK(id = 'default'),
+  document TEXT NOT NULL CHECK(json_valid(document)),
+  revision INTEGER NOT NULL CHECK(revision >= 2),
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (owner_subject, id)
+);
+
+-- Present once the owner has saved weekly hours, even every day off. Until
+-- then the workspace uses the default week (Mon-Fri 09:00-18:00).
+CREATE TABLE IF NOT EXISTS actor_weekly_hours_state (
+  owner_subject TEXT NOT NULL,
+  id TEXT NOT NULL CHECK(id = 'default'),
+  set_at INTEGER NOT NULL,
+  PRIMARY KEY (owner_subject, id)
+);

@@ -1,0 +1,414 @@
+{
+  "metadata": {
+    "name": "review-close-the-day-steps",
+    "description": "Given a private test workspace, when Close the day is walked from what got done to what's left to one line about today and back, then each step names itself and counts; closing the day confirms and starts again at step 1.",
+    "requirement": "PLAN-P1-006",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "routed_isolation": "true",
+      "requires_confirmation": "true",
+      "safety": "fixture-only",
+      "surface": "review"
+    },
+    "execution_mode": "mutating"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "navigate-01",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "personal-planner",
+          "scenario_path": "/review",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open Review"
+        }
+      }
+    },
+    {
+      "id": "wait-02",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body[data-scene=\"review\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Review scene is active"
+        }
+      }
+    },
+    {
+      "id": "assert-03",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".stepbody + .row",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Step 1 of 3"
+          },
+          "case_sensitive": true,
+          "timeout_ms": 10000,
+          "failure_message": "Step 1 of 3 is shown"
+        },
+        "metadata": {
+          "label": "Step 1 of 3 is shown"
+        }
+      }
+    },
+    {
+      "id": "click-04",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "role=button[name=\"Next\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Go to what is left"
+        }
+      }
+    },
+    {
+      "id": "assert-05",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".serif:has-text(\"What’s left: where does it go?\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Step 2 asks where what is left goes"
+        },
+        "metadata": {
+          "label": "Step 2 asks where what is left goes"
+        }
+      }
+    },
+    {
+      "id": "assert-06",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".stepbody + .row",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Step 2 of 3"
+          },
+          "case_sensitive": true,
+          "timeout_ms": 10000,
+          "failure_message": "Step 2 of 3 is shown"
+        },
+        "metadata": {
+          "label": "Step 2 of 3 is shown"
+        }
+      }
+    },
+    {
+      "id": "click-07",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "role=button[name=\"Next\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Go to one line about today"
+        }
+      }
+    },
+    {
+      "id": "assert-08",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".serif:has-text(\"One line about today\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Step 3 asks for one line"
+        },
+        "metadata": {
+          "label": "Step 3 asks for one line"
+        }
+      }
+    },
+    {
+      "id": "assert-09",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".stepbody + .row",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Step 3 of 3"
+          },
+          "case_sensitive": true,
+          "timeout_ms": 10000,
+          "failure_message": "Step 3 of 3 is shown"
+        },
+        "metadata": {
+          "label": "Step 3 of 3 is shown"
+        }
+      }
+    },
+    {
+      "id": "input-10",
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": {
+          "selector": "role=textbox[name=\"One line about today\"]",
+          "value": "Protect the morning",
+          "clear_first": true
+        },
+        "metadata": {
+          "label": "Write one line about today"
+        }
+      }
+    },
+    {
+      "id": "click-11",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "role=button[name=\"Back\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Go back to what is left"
+        }
+      }
+    },
+    {
+      "id": "assert-12",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".serif:has-text(\"What’s left: where does it go?\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Back returns to step 2"
+        },
+        "metadata": {
+          "label": "Back returns to step 2"
+        }
+      }
+    },
+    {
+      "id": "click-13",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "role=button[name=\"Next\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Return to one line about today"
+        }
+      }
+    },
+    {
+      "id": "click-14",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "role=radiogroup[name=\"Review view\"] >> role=radio[name=\"This week\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open This week"
+        }
+      }
+    },
+    {
+      "id": "assert-15",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "main:has-text(\"Planned against done\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "This week compares planned against done"
+        },
+        "metadata": {
+          "label": "This week compares planned against done"
+        }
+      }
+    },
+    {
+      "id": "click-16",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "role=radiogroup[name=\"Review view\"] >> role=radio[name=\"Estimates\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Estimates"
+        }
+      }
+    },
+    {
+      "id": "assert-17",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "main:has-text(\"How long things really take\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Estimates shows how long things really take"
+        },
+        "metadata": {
+          "label": "Estimates shows how long things really take"
+        }
+      }
+    },
+    {
+      "id": "click-18",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "role=radiogroup[name=\"Review view\"] >> role=radio[name=\"Close the day\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Return to Close the day"
+        }
+      }
+    },
+    {
+      "id": "assert-19",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".serif:has-text(\"What got done?\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Close the day starts again at step 1"
+        },
+        "metadata": {
+          "label": "Close the day starts again at step 1"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-01",
+      "source": "navigate-01",
+      "target": "wait-02",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-02",
+      "source": "wait-02",
+      "target": "assert-03",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-03",
+      "source": "assert-03",
+      "target": "click-04",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-04",
+      "source": "click-04",
+      "target": "assert-05",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-05",
+      "source": "assert-05",
+      "target": "assert-06",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-06",
+      "source": "assert-06",
+      "target": "click-07",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-07",
+      "source": "click-07",
+      "target": "assert-08",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-08",
+      "source": "assert-08",
+      "target": "assert-09",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-09",
+      "source": "assert-09",
+      "target": "input-10",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-10",
+      "source": "input-10",
+      "target": "click-11",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-11",
+      "source": "click-11",
+      "target": "assert-12",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-12",
+      "source": "assert-12",
+      "target": "click-13",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-13",
+      "source": "click-13",
+      "target": "click-14",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-14",
+      "source": "click-14",
+      "target": "assert-15",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-15",
+      "source": "assert-15",
+      "target": "click-16",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-16",
+      "source": "click-16",
+      "target": "assert-17",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-17",
+      "source": "assert-17",
+      "target": "click-18",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-18",
+      "source": "click-18",
+      "target": "assert-19",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
+  ]
+}

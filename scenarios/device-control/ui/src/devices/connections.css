@@ -43,6 +43,19 @@ dialog.sheet:has(.connect-grid) {
   margin-top: 3px;
   color: var(--muted);
 }
+.browser-chooser-copy strong {
+  display: block;
+  font-size: 16px;
+}
+.browser-chooser-copy p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.browser-options {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
 .connect-scene {
   display: grid;
   place-items: center;

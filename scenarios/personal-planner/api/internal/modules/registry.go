@@ -29,6 +29,7 @@ import (
 	forecastsH "personal-planner/handlers/forecasts"
 	goalsH "personal-planner/handlers/goals"
 	healthH "personal-planner/handlers/health"
+	inboxH "personal-planner/handlers/inbox"
 	integrationsH "personal-planner/handlers/integrations"
 	portabilityH "personal-planner/handlers/portability"
 	portfolioReadH "personal-planner/handlers/portfolioread"
@@ -46,6 +47,7 @@ import (
 	focusv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/focus"
 	forecastsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/forecasts"
 	goalsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/goals"
+	inboxv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/inbox"
 	integrationsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/integrations"
 	reviewv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/review"
 	sharingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/sharing"
@@ -73,6 +75,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, reviewH.Endpoints...)
 	out = append(out, searchH.Endpoints...)
 	out = append(out, sharingH.Endpoints...)
+	out = append(out, inboxH.Endpoints...)
 	out = append(out, workH.Endpoints...)
 	out = append(out, workspaceH.Endpoints...)
 	return out
@@ -109,6 +112,7 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "integrations", File: integrationsv1.File_personal_planner_v1_integrations_integrations_proto},
 		{Module: "review", File: reviewv1.File_personal_planner_v1_review_review_proto},
 		{Module: "sharing", File: sharingv1.File_personal_planner_v1_sharing_sharing_proto},
+		{Module: "inbox", File: inboxv1.File_personal_planner_v1_inbox_inbox_proto},
 		{Module: "work", File: workv1.File_personal_planner_v1_work_work_proto},
 		{Module: "workspace", File: workspacev1.File_personal_planner_v1_workspace_workspace_proto},
 	}
@@ -132,6 +136,7 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(goalsH.Schema),
 		apidb.SchemaProviderFunc(integrationsH.Schema),
 		apidb.SchemaProviderFunc(workH.Schema),
+		apidb.SchemaProviderFunc(inboxH.Schema),
 		apidb.SchemaProviderFunc(workspaceH.Schema),
 		apidb.SchemaProviderFunc(portabilityH.Schema),
 		apidb.SchemaProviderFunc(portfolioReadH.Schema),

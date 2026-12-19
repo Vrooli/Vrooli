@@ -73,6 +73,48 @@ func TestEnumerateKeysWirelessPhysicalDeviceByHardwareSerial(t *testing.T) {
 	require.Equal(t, "android-024665203bca17fa", devices[0].ID)
 }
 
+func TestEnumerateTreatsMDNSServiceNameAsTheSameWirelessDevice(t *testing.T) {
+	// adb lists a Wireless Debugging phone twice: the resolved IP:port and the
+	// mDNS service name. The service name has no colon, so it must still read as
+	// wireless and key on the hardware serial or it becomes a duplicate device.
+	const service = "adb-R9TT608Q6MH-TaX4Xr._adb-tls-connect._tcp"
+	runner := &scriptedRunner{responses: map[string][]byte{
+		"adb devices -l": []byte("List of devices attached\n" +
+			"192.168.1.179:34483\tdevice product:a03susq model:SM_A037U device:a03su\n" +
+			service + "\tdevice product:a03susq model:SM_A037U device:a03su\n"),
+		"adb -s 192.168.1.179:34483 shell getprop ro.serialno":              []byte("R9TT608Q6MH\n"),
+		"adb -s 192.168.1.179:34483 shell getprop ro.build.version.release": []byte("13\n"),
+		"adb -s " + service + " shell getprop ro.serialno":                  []byte("R9TT608Q6MH\n"),
+		"adb -s " + service + " shell getprop ro.build.version.release":     []byte("13\n"),
+	}}
+	devices, err := NewWithRunner(runner, "").Enumerate(context.Background())
+	require.NoError(t, err)
+	require.Len(t, devices, 2)
+	for _, device := range devices {
+		require.Equal(t, "wireless", device.Transport)
+		require.Equal(t, "R9TT608Q6MH", device.Serial)
+		require.Equal(t, "android-024665203bca17fa", device.ID)
+	}
+}
+
+func TestADBServerSeesUSBDeviceDistinguishesWireless(t *testing.T) {
+	usbOnly := &scriptedRunner{responses: map[string][]byte{
+		"adb devices -l": []byte("List of devices attached\nR9TT608Q6MH\tdevice usb:1-1\n"),
+	}}
+	require.True(t, NewWithRunner(usbOnly, "").ADBServerSeesUSBDevice(context.Background()))
+
+	wirelessOnly := &scriptedRunner{responses: map[string][]byte{
+		"adb devices -l": []byte("List of devices attached\n192.168.1.182:42371\tdevice\n"),
+	}}
+	require.False(t, NewWithRunner(wirelessOnly, "").ADBServerSeesUSBDevice(context.Background()))
+}
+
+func TestRestartADBServerStopsAndStarts(t *testing.T) {
+	runner := &scriptedRunner{}
+	require.NoError(t, NewWithRunner(runner, "").RestartADBServer(context.Background()))
+	require.Equal(t, []string{"adb kill-server", "adb start-server"}, runner.calls)
+}
+
 func TestEnumerateDoesNotReuseSavedWirelessIdentityForAnotherDevice(t *testing.T) {
 	const endpoint = "192.0.2.30:5555"
 	runner := &scriptedRunner{responses: map[string][]byte{

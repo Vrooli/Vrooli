@@ -173,7 +173,7 @@ func emptyWorkspace(ctx context.Context, tx *sql.Tx) (bool, error) {
 	err := tx.QueryRowContext(ctx, `SELECT
 		EXISTS(SELECT 1 FROM calendar_schedule_state WHERE id!='default' OR revision!=1)
 		OR EXISTS(SELECT 1 FROM actor_planning_profiles WHERE id!='default' OR revision!=1
-			OR timezone!='UTC' OR week_start!='monday' OR daily_capacity_minutes!=480 OR reserve_minutes!=60 OR focus_session_minutes!=45)
+			OR timezone!='UTC' OR week_start!='monday' OR reserve_minutes!=60 OR focus_session_minutes!=45)
 		OR EXISTS(SELECT 1 FROM reminder_preferences WHERE id!='workspace' OR enabled!=1 OR quiet_start_minutes!=1320 OR quiet_end_minutes!=420 OR lead_minutes!=60)`).Scan(&changed)
 	return !changed, err
 }
@@ -183,13 +183,23 @@ func invalidRecord(table string, index int, problem string) InvalidSnapshot {
 }
 
 func normalizeFields(table collection, row record) bool {
-	if len(row) != len(table.fields) {
+	present := 0
+	for _, col := range table.fields {
+		if _, ok := row[col.name]; ok {
+			present++
+		}
+	}
+	if present != len(row) {
 		return false
 	}
 	for _, col := range table.fields {
 		value, ok := row[col.name]
 		if !ok {
-			return false
+			if !col.optional {
+				return false
+			}
+			row[col.name] = zeroValue(col)
+			continue
 		}
 		switch col.kind {
 		case "i", "n":
@@ -216,6 +226,18 @@ func normalizeFields(table collection, row record) bool {
 		}
 	}
 	return true
+}
+
+// zeroValue is what a field added after a backup was written restores as.
+func zeroValue(col field) any {
+	switch col.kind {
+	case "i":
+		return int64(0)
+	case "n", "s":
+		return nil
+	default:
+		return ""
+	}
 }
 
 func insertRows(ctx context.Context, tx *sql.Tx, owner string, table collection, rows *json.Decoder, oneInserted func() error) error {
@@ -279,7 +301,7 @@ func isConstraint(err error) bool {
 func eventFromRecord(row record) calendar.Event {
 	return calendar.Event{
 		ID: row.text("id"), Title: row.text("title"), Subject: row.text("subject"),
-		Notes: row.text("notes"), Availability: row.text("availability"),
+		Notes: row.text("notes"), Location: row.text("location"), Availability: row.text("availability"),
 		Timezone: row.text("timezone"), AllDay: row.integer("all_day") == 1,
 		StartDate: row.text("start_date"), EndDateExclusive: row.text("end_date_exclusive"),
 		StartAt: row.text("start_at"), EndAt: row.text("end_at"),

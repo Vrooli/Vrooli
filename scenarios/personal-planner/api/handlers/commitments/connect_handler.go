@@ -29,11 +29,7 @@ func (h *connectHandler) ListCommitments(ctx context.Context, _ *connect.Request
 	if err != nil {
 		return nil, c.ToConnectError(err)
 	}
-	out := &v.ListCommitmentsResponse{Commitments: make([]*v.Commitment, 0, len(xs))}
-	for _, x := range xs {
-		out.Commitments = append(out.Commitments, toProto(x))
-	}
-	return connect.NewResponse(out), nil
+	return connect.NewResponse(&v.ListCommitmentsResponse{Commitments: listToProto(xs)}), nil
 }
 func (h *connectHandler) ListCommitmentRevisions(ctx context.Context, r *connect.Request[v.ListCommitmentRevisionsRequest]) (*connect.Response[v.ListCommitmentRevisionsResponse], error) {
 	revisions, err := h.deps.Service.ListRevisions(ctx, r.Msg.GetCommitmentId())
@@ -48,7 +44,7 @@ func (h *connectHandler) ListCommitmentRevisions(ctx context.Context, r *connect
 }
 
 func (h *connectHandler) CreateCommitment(ctx context.Context, r *connect.Request[v.CreateCommitmentRequest]) (*connect.Response[v.CreateCommitmentResponse], error) {
-	x, err := h.deps.Service.Create(ctx, c.CreateInput{Result: r.Msg.Result, DefinitionOfDone: r.Msg.DefinitionOfDone, PromisedBoundary: r.Msg.PromisedBoundary, Timezone: r.Msg.Timezone, Beneficiary: r.Msg.Beneficiary, Assumptions: r.Msg.Assumptions, ScopeExclusions: r.Msg.ScopeExclusions, State: r.Msg.State})
+	x, err := h.deps.Service.Create(ctx, c.CreateInput{Result: r.Msg.Result, DefinitionOfDone: r.Msg.DefinitionOfDone, PromisedBoundary: r.Msg.PromisedBoundary, Timezone: r.Msg.Timezone, Beneficiary: r.Msg.Beneficiary, Assumptions: r.Msg.Assumptions, ScopeExclusions: r.Msg.ScopeExclusions, State: r.Msg.State, GoalID: r.Msg.GoalId, PortfolioRef: r.Msg.PortfolioRef})
 	if err != nil {
 		return nil, c.ToConnectError(err)
 	}
@@ -85,4 +81,32 @@ func (h *connectHandler) ReplaceCommitmentWorkLinks(ctx context.Context, r *conn
 }
 func workLinksToProto(x c.WorkLinks) *v.CommitmentWorkLinks {
 	return &v.CommitmentWorkLinks{CommitmentId: x.CommitmentID, WorkItemIds: x.WorkItemIDs, Revision: x.Revision}
+}
+
+func (h *connectHandler) LinkCommitment(ctx context.Context, r *connect.Request[v.LinkCommitmentRequest]) (*connect.Response[v.LinkCommitmentResponse], error) {
+	x, err := h.deps.Service.Link(ctx, c.LinkInput{ID: r.Msg.GetId(), GoalID: r.Msg.GetGoalId(), PortfolioRef: r.Msg.GetPortfolioRef(), ExpectedRevision: r.Msg.GetExpectedRevision()})
+	if err != nil {
+		return nil, c.ToConnectError(err)
+	}
+	return connect.NewResponse(&v.LinkCommitmentResponse{Commitment: toProto(x)}), nil
+}
+
+func (h *connectHandler) ResolveUpstreamChange(ctx context.Context, r *connect.Request[v.ResolveUpstreamChangeRequest]) (*connect.Response[v.ResolveUpstreamChangeResponse], error) {
+	x, revision, err := h.deps.Service.ResolveUpstream(ctx, r.Msg.GetId(), r.Msg.GetChoice(), r.Msg.GetExpectedRevision())
+	if err != nil {
+		return nil, c.ToConnectError(err)
+	}
+	out := &v.ResolveUpstreamChangeResponse{Commitment: toProto(x)}
+	if revision != nil {
+		out.Revision = revisionToProto(*revision)
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *connectHandler) ListCommitmentsForWork(ctx context.Context, r *connect.Request[v.ListCommitmentsForWorkRequest]) (*connect.Response[v.ListCommitmentsForWorkResponse], error) {
+	xs, err := h.deps.Service.ListForWork(ctx, r.Msg.GetWorkItemId())
+	if err != nil {
+		return nil, c.ToConnectError(err)
+	}
+	return connect.NewResponse(&v.ListCommitmentsForWorkResponse{Commitments: listToProto(xs)}), nil
 }

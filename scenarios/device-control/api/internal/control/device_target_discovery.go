@@ -91,6 +91,11 @@ func (s *Service) DiscoverDevices(ctx context.Context, scope, id string) ([]Devi
 		}
 	}
 	rows, err := s.refreshInventory(ctx, inventoryScan{scope: scope, id: id})
+	if err == nil && (scope == "all" || scope == "android") {
+		// A plugged-in phone that lost Wireless Debugging on reboot heals
+		// itself, so unplugging still leaves it reachable.
+		s.healWirelessOnUSB(ctx)
+	}
 	if err == nil && id != "" && (len(rows) != 1 || strings.HasPrefix(rows[0].ID, "unreachable:")) {
 		return nil, ErrDeviceTargetUnavailable
 	}

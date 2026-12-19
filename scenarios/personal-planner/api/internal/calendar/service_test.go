@@ -35,7 +35,7 @@ func (f *fakeRepository) ApplyScheduleProposal(context.Context, ApplySchedulePro
 }
 
 func (f *fakeRepository) CarryForward(_ context.Context, in CarryForwardInput) (Allocation, error) {
-	return Allocation{ID: "carried-1", CarriedFromID: in.AllocationID, LocalDate: in.TargetLocalDate, StartMinutes: in.StartMinutes}, nil
+	return Allocation{ID: "carried-1", CarriedFromID: in.AllocationID, LocalDate: in.TargetLocalDate, StartMinutes: *in.StartMinutes}, nil
 }
 func (f *fakeRepository) ListRoutines(context.Context) ([]Routine, error) { return nil, nil }
 func (f *fakeRepository) CreateRoutine(_ context.Context, in CreateRoutineInput) (Routine, error) {
@@ -93,16 +93,16 @@ func TestServiceListRangeRejectsReversedDates(t *testing.T) {
 
 func TestServiceCarryForwardValidatesDateAndStart(t *testing.T) {
 	service := NewService(&fakeRepository{})
-	if _, err := service.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "not-a-date", StartMinutes: 600}); err == nil {
+	if _, err := service.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "not-a-date", StartMinutes: new(600)}); err == nil {
 		t.Fatal("expected date validation")
 	}
-	if _, err := service.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-22", StartMinutes: 1440}); err == nil {
+	if _, err := service.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-22", StartMinutes: new(1440)}); err == nil {
 		t.Fatal("expected start validation")
 	}
-	if _, err := service.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-22", StartMinutes: 600, ReasonCode: "unknown"}); err == nil {
+	if _, err := service.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-22", StartMinutes: new(600), ReasonCode: "unknown"}); err == nil {
 		t.Fatal("expected reason validation")
 	}
-	got, err := service.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-22", StartMinutes: 600})
+	got, err := service.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-22", StartMinutes: new(600)})
 	if err != nil || got.CarriedFromID != "allocation-1" {
 		t.Fatalf("got=%#v err=%v", got, err)
 	}

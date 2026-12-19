@@ -208,7 +208,7 @@ func (r *sqliteRepository) ChangeAllocation(ctx context.Context, in ChangeAlloca
 			if err := r.checkExistingSession(ctx, tx, &source, source.DurationMinutes, false); err != nil {
 				return nil, err
 			}
-			if err := r.validatePlacement(ctx, tx, source, source.ID, 0); err != nil {
+			if err := r.validatePlacement(ctx, tx, source, source.ID); err != nil {
 				return nil, err
 			}
 			err = updateAllocation(ctx, tx, &source)
@@ -222,11 +222,7 @@ func (r *sqliteRepository) ChangeAllocation(ctx context.Context, in ChangeAlloca
 			if err := r.checkExistingSession(ctx, tx, &part, source.DurationMinutes, true); err != nil {
 				return nil, err
 			}
-			credit := 0
-			if source.LocalDate == part.LocalDate {
-				credit = part.DurationMinutes
-			}
-			if err := r.validatePlacement(ctx, tx, part, "", credit); err != nil {
+			if err := r.validatePlacement(ctx, tx, part, ""); err != nil {
 				return nil, err
 			}
 			source.DurationMinutes -= part.DurationMinutes

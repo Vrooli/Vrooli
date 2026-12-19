@@ -2,6 +2,7 @@ package goals
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -16,6 +17,9 @@ type (
 		ListMilestones(context.Context, string) ([]Milestone, error)
 		CreateMilestone(context.Context, CreateMilestoneInput) (Milestone, error)
 		UpdateMilestoneStatus(context.Context, string, string, int64) (Milestone, error)
+		Get(context.Context, string) (Goal, error)
+		Update(context.Context, UpdateInput) (Goal, error)
+		Complete(context.Context, string, string, int64) (Goal, error)
 	}
 	service struct{ repo Repository }
 )
@@ -59,8 +63,8 @@ func (s *service) Create(c context.Context, in CreateInput) (Goal, error) {
 	if method == "" {
 		method = ProgressManual
 	}
-	if method != ProgressManual && method != ProgressMilestones {
-		return Goal{}, ErrInvalidGoal{"progress_method", "must be manual or milestones"}
+	if method != ProgressManual && method != ProgressMilestones && method != ProgressHours {
+		return Goal{}, ErrInvalidGoal{"progress_method", "must be manual, milestones, or hours"}
 	}
 	if in.TargetBasisPoints <= 0 || in.TargetBasisPoints > 10000 {
 		return Goal{}, ErrInvalidGoal{"target_basis_points", "must be between 1 and 10000"}
@@ -75,7 +79,96 @@ func (s *service) Create(c context.Context, in CreateInput) (Goal, error) {
 	if err != nil {
 		return Goal{}, err
 	}
-	return s.repo.Create(c, Goal{Title: title, Purpose: strings.TrimSpace(in.Purpose), Status: StatusActive, ProgressMethod: method, TargetBasisPoints: in.TargetBasisPoints, TargetDate: targetDate, Measure: measure, Revision: 1})
+	if measure != nil && method == ProgressHours {
+		return Goal{}, ErrInvalidGoal{"measure", "hours goals are measured by linked work"}
+	}
+	if err := validatePace(in.PaceMinutesPerWeek); err != nil {
+		return Goal{}, err
+	}
+	color, err := validateColorToken(in.ColorToken)
+	if err != nil {
+		return Goal{}, err
+	}
+	return s.repo.Create(c, Goal{Title: title, Purpose: strings.TrimSpace(in.Purpose), Status: StatusActive, ProgressMethod: method, TargetBasisPoints: in.TargetBasisPoints, TargetDate: targetDate, Measure: measure, Revision: 1, PaceMinutesPerWeek: in.PaceMinutesPerWeek, ColorToken: color})
+}
+
+func (s *service) Get(c context.Context, id string) (Goal, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return Goal{}, ErrInvalidGoal{"id", "required"}
+	}
+	return s.repo.Get(c, id)
+}
+
+func (s *service) Update(c context.Context, in UpdateInput) (Goal, error) {
+	in.ID = strings.TrimSpace(in.ID)
+	if in.ID == "" {
+		return Goal{}, ErrInvalidGoal{"id", "required"}
+	}
+	if in.ExpectedRevision < 1 {
+		return Goal{}, ErrInvalidGoal{"expected_revision", "must be positive"}
+	}
+	if in.Title != nil {
+		title := strings.TrimSpace(*in.Title)
+		if title == "" {
+			return Goal{}, ErrInvalidGoal{"title", "required"}
+		}
+		in.Title = &title
+	}
+	if in.Purpose != nil {
+		purpose := strings.TrimSpace(*in.Purpose)
+		in.Purpose = &purpose
+	}
+	if in.PaceMinutesPerWeek != nil {
+		if err := validatePace(*in.PaceMinutesPerWeek); err != nil {
+			return Goal{}, err
+		}
+	}
+	if in.ColorToken != nil {
+		color, err := validateColorToken(*in.ColorToken)
+		if err != nil {
+			return Goal{}, err
+		}
+		in.ColorToken = &color
+	}
+	if in.Title == nil && in.Purpose == nil && in.PaceMinutesPerWeek == nil && in.ColorToken == nil {
+		return Goal{}, ErrInvalidGoal{"update", "set at least one field"}
+	}
+	return s.repo.Update(c, in)
+}
+
+// Complete finishes a goal and keeps what the owner learned.
+func (s *service) Complete(c context.Context, id, lesson string, expectedRevision int64) (Goal, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return Goal{}, ErrInvalidGoal{"id", "required"}
+	}
+	if expectedRevision < 1 {
+		return Goal{}, ErrInvalidGoal{"expected_revision", "must be positive"}
+	}
+	lesson = strings.TrimSpace(lesson)
+	if len([]rune(lesson)) > 500 {
+		return Goal{}, ErrInvalidGoal{"lesson", "must be 500 characters or fewer"}
+	}
+	return s.repo.Complete(c, id, lesson, expectedRevision)
+}
+
+func validatePace(minutes int64) error {
+	if minutes < 0 || minutes > MaxPaceMinutesPerWeek {
+		return ErrInvalidGoal{"pace_minutes_per_week", "must be between 0 and 10080"}
+	}
+	return nil
+}
+
+var colorTokenPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+
+// validateColorToken accepts a theme token name such as "src-tasks".
+func validateColorToken(token string) (string, error) {
+	token = strings.TrimPrefix(strings.TrimSpace(token), "--")
+	if token != "" && !colorTokenPattern.MatchString(token) {
+		return "", ErrInvalidGoal{"color_token", "must be a theme token such as src-tasks"}
+	}
+	return token, nil
 }
 
 func validateMeasure(input *Measure, targetDate string) (*Measure, error) {

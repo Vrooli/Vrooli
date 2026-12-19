@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -15,6 +17,7 @@ import (
 	"github.com/vrooli/api-core/schedule"
 
 	"personal-planner/internal/calendar"
+	"personal-planner/internal/estimates"
 	"personal-planner/internal/workspace"
 	"personal-planner/internal/workspaceaccess"
 )
@@ -45,12 +48,37 @@ var noticeCopy = map[string]string{
 	"review":     "It’s time for the Planner review you scheduled.",
 	"portfolio":  "Open Today to review your Portfolio actions.",
 	"connection": "A calendar connection needs your attention.",
+	// weekly_review: the owner's weekly review time, while the coming week's top three are unchosen.
+	"weekly_review": "Time for your weekly review. Look back and choose the week’s top three.",
+	// activity_finished: a machine activity you asked about has finished.
+	"activity_finished": "An activity you asked about has finished.",
 }
+
+// activityNoticeWindow is how long after an activity ends its notice is useful.
+const activityNoticeWindow = 2 * time.Hour
 
 type DeliverySettings struct {
 	Kinds             []string `json:"kinds"`
 	ReviewMinute      int      `json:"review_minute"`
 	TransitionMinutes int      `json:"transition_minutes"`
+	// WeeklyReviewWeekday is ISO (1 = Monday .. 7 = Sunday).
+	WeeklyReviewWeekday int `json:"weekly_review_weekday"`
+	WeeklyReviewMinute  int `json:"weekly_review_minute"`
+	// Revision is 0 until the settings are first saved.
+	Revision int64 `json:"revision"`
+}
+
+// DefaultDeliverySettings is what an owner who never chose has: nothing
+// sent, the daily review at 18:00 and the weekly review Monday 09:00.
+func DefaultDeliverySettings() DeliverySettings {
+	return DeliverySettings{Kinds: []string{}, ReviewMinute: 18 * 60, TransitionMinutes: 15, WeeklyReviewWeekday: 1, WeeklyReviewMinute: 9 * 60}
+}
+
+// ErrDeliveryConflict reports that the settings changed since they were read.
+type ErrDeliveryConflict struct{}
+
+func (ErrDeliveryConflict) Error() string {
+	return "notification settings changed; reload before saving"
 }
 
 type DeliveryStatus struct {
@@ -61,10 +89,11 @@ type DeliveryStatus struct {
 }
 
 func deliverySettings(ctx context.Context, db SQLExecutor) (DeliverySettings, string, error) {
-	in := DeliverySettings{Kinds: []string{}, ReviewMinute: 18 * 60, TransitionMinutes: 15}
+	in := DefaultDeliverySettings()
 	var recipient, raw string
-	err := db.QueryRowContext(ctx, `SELECT recipient,kinds_json,review_minute,transition_minutes FROM reminder_delivery_settings WHERE id='workspace'`).
-		Scan(&recipient, &raw, &in.ReviewMinute, &in.TransitionMinutes)
+	err := db.QueryRowContext(ctx, `SELECT recipient,kinds_json,review_minute,transition_minutes,weekly_review_weekday,weekly_review_minute,revision
+		FROM reminder_delivery_settings WHERE id='workspace'`).
+		Scan(&recipient, &raw, &in.ReviewMinute, &in.TransitionMinutes, &in.WeeklyReviewWeekday, &in.WeeklyReviewMinute, &in.Revision)
 	if errors.Is(err, sql.ErrNoRows) {
 		return in, "", nil
 	}
@@ -77,12 +106,49 @@ func deliverySettings(ctx context.Context, db SQLExecutor) (DeliverySettings, st
 	return in, recipient, nil
 }
 
-func SaveDeliverySettings(ctx context.Context, db SQLExecutor, canonicalRecipient string, settings DeliverySettings) error {
+// SaveDeliverySettings replaces the settings at expectedRevision (0 before
+// the first save) and returns the new revision.
+func SaveDeliverySettings(ctx context.Context, db SQLExecutor, canonicalRecipient string, settings DeliverySettings, expectedRevision int64) (int64, error) {
 	if canonicalRecipient == "" || database.IsTestMode(ctx) {
-		return errors.New("delivery requires a linked workspace owner")
+		return 0, errors.New("delivery requires a linked workspace owner")
 	}
-	if settings.ReviewMinute < 0 || settings.ReviewMinute >= 1440 {
+	if err := validateDeliverySettings(settings); err != nil {
+		return 0, err
+	}
+	if settings.Kinds == nil {
+		settings.Kinds = []string{}
+	}
+	raw, err := json.Marshal(settings.Kinds)
+	if err != nil {
+		return 0, err
+	}
+	// The revision check and write are one statement, so no transaction is needed.
+	result, err := db.ExecContext(ctx, `INSERT INTO reminder_delivery_settings(id,recipient,kinds_json,review_minute,transition_minutes,weekly_review_weekday,weekly_review_minute,revision)
+		SELECT 'workspace',?,?,?,?,?,?,1 WHERE ?=0 OR EXISTS(SELECT 1 FROM reminder_delivery_settings WHERE id='workspace')
+		ON CONFLICT(id) DO UPDATE SET recipient=excluded.recipient,kinds_json=excluded.kinds_json,
+			review_minute=excluded.review_minute,transition_minutes=excluded.transition_minutes,
+			weekly_review_weekday=excluded.weekly_review_weekday,weekly_review_minute=excluded.weekly_review_minute,
+			revision=reminder_delivery_settings.revision+1
+		WHERE reminder_delivery_settings.revision=?`,
+		canonicalRecipient, string(raw), settings.ReviewMinute, settings.TransitionMinutes, settings.WeeklyReviewWeekday, settings.WeeklyReviewMinute,
+		expectedRevision, expectedRevision)
+	if err != nil {
+		return 0, err
+	}
+	if n, err := result.RowsAffected(); err != nil {
+		return 0, err
+	} else if n != 1 {
+		return 0, ErrDeliveryConflict{}
+	}
+	return expectedRevision + 1, nil
+}
+
+func validateDeliverySettings(settings DeliverySettings) error {
+	if settings.ReviewMinute < 0 || settings.ReviewMinute >= 1440 || settings.WeeklyReviewMinute < 0 || settings.WeeklyReviewMinute >= 1440 {
 		return errors.New("review time must be within the day")
+	}
+	if settings.WeeklyReviewWeekday < 1 || settings.WeeklyReviewWeekday > 7 {
+		return errors.New("weekly review day must be an ISO weekday from 1 (Monday) to 7 (Sunday)")
 	}
 	seen := map[string]bool{}
 	for _, kind := range settings.Kinds {
@@ -94,19 +160,7 @@ func SaveDeliverySettings(ctx context.Context, db SQLExecutor, canonicalRecipien
 	if settings.TransitionMinutes < 0 || settings.TransitionMinutes > 120 || seen["stop"] && settings.TransitionMinutes == 0 {
 		return errors.New("transition time must be between 1 and 120 minutes for stop reminders")
 	}
-	if settings.Kinds == nil {
-		settings.Kinds = []string{}
-	}
-	raw, err := json.Marshal(settings.Kinds)
-	if err != nil {
-		return err
-	}
-	_, err = db.ExecContext(ctx, `INSERT INTO reminder_delivery_settings(id,recipient,kinds_json,review_minute,transition_minutes)
-		VALUES ('workspace',?,?,?,?)
-		ON CONFLICT(id) DO UPDATE SET recipient=excluded.recipient,kinds_json=excluded.kinds_json,
-			review_minute=excluded.review_minute,transition_minutes=excluded.transition_minutes`,
-		canonicalRecipient, string(raw), settings.ReviewMinute, settings.TransitionMinutes)
-	return err
+	return nil
 }
 
 func ReadDeliveryStatus(ctx context.Context, db SQLExecutor, available bool) (DeliveryStatus, error) {
@@ -133,7 +187,10 @@ func ReadDeliveryStatus(ctx context.Context, db SQLExecutor, available bool) (De
 
 type Notice struct {
 	ID, Kind, Title, Body string
-	ExpiresAt             time.Time
+	// Subject is the one record the notice is about, when there is exactly
+	// one (a goal id for a goal notice); it shapes only the tap target.
+	Subject   string
+	ExpiresAt time.Time
 }
 
 type NoticeSender interface {
@@ -143,11 +200,20 @@ type NoticeSender interface {
 }
 
 type Dispatcher struct {
-	Portfolio PortfolioReader
 	Clock     schedule.Clock
 	Hub       NoticeSender
 	Setup     func() DeliverySetup
 	ReadFocus func(context.Context, database.SQLExecutor) (FocusPhase, error)
+	// FinishedActivities lists watched machine activities that ended
+	// recently as of now. Source intake supplies it.
+	FinishedActivities func(context.Context, database.SQLExecutor, time.Time) ([]FinishedActivity, error)
+}
+
+// FinishedActivity is a watched machine activity that ended. State is part
+// of the notice fact so a retried job that ends again notifies again.
+type FinishedActivity struct {
+	ID, State string
+	EndedAt   time.Time
 }
 
 // FocusPhase contains the running timer fields needed to dispatch a reminder.
@@ -303,7 +369,7 @@ func (d Dispatcher) dispatchNotice(ctx context.Context, db *database.RoutedDB, w
 	return true, err
 }
 
-func (d Dispatcher) dueNotices(ctx context.Context, db database.SQLExecutor, workspaceKey, ownerSubject string, now time.Time, prefs ReminderPreferences, settings DeliverySettings) ([]Notice, error) {
+func (d Dispatcher) dueNotices(ctx context.Context, db database.SQLTxExecutor, workspaceKey, ownerSubject string, now time.Time, prefs ReminderPreferences, settings DeliverySettings) ([]Notice, error) {
 	enabled := map[string]bool{}
 	for _, kind := range settings.Kinds {
 		enabled[kind] = true
@@ -327,12 +393,19 @@ func (d Dispatcher) dueNotices(ctx context.Context, db database.SQLExecutor, wor
 		if err != nil {
 			return nil, err
 		}
-		for _, kind := range []string{"overdue", "goal"} {
-			for _, fact := range facts {
-				if kind == fact.Kind {
-					add(kind, date, nextDay)
-					break
-				}
+		var goalIDs []string
+		for _, fact := range facts {
+			if fact.Kind == "goal" {
+				goalIDs = append(goalIDs, strings.TrimPrefix(fact.ID, "goal-"))
+			}
+		}
+		if slices.ContainsFunc(facts, func(f Reminder) bool { return f.Kind == "overdue" }) {
+			add("overdue", date, nextDay)
+		}
+		if len(goalIDs) > 0 {
+			add("goal", date, nextDay)
+			if len(goalIDs) == 1 && len(notices) > 0 && notices[len(notices)-1].Kind == "goal" {
+				notices[len(notices)-1].Subject = goalIDs[0]
 			}
 		}
 		for _, fact := range facts {
@@ -344,7 +417,7 @@ func (d Dispatcher) dueNotices(ctx context.Context, db database.SQLExecutor, wor
 			}
 		}
 	}
-	if enabled["portfolio"] && d.portfolioActionsToday(ctx, db, now) {
+	if enabled["portfolio"] && portfolioActionsToday(ctx, db, now) {
 		add("portfolio", date, nextDay)
 	}
 	var session FocusPhase
@@ -406,11 +479,33 @@ func (d Dispatcher) dueNotices(ctx context.Context, db database.SQLExecutor, wor
 	}
 	if enabled["review"] && localMinute(now) >= int64(settings.ReviewMinute) {
 		var reviewed bool
-		if err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM review_reflections WHERE local_date=? AND trim(text)<>'')`, date).Scan(&reviewed); err != nil {
+		if err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM review_day_closures WHERE local_date=?) OR EXISTS(SELECT 1 FROM review_reflections WHERE local_date=? AND trim(text)<>'')`, date, date).Scan(&reviewed); err != nil {
 			return nil, err
 		}
 		if !reviewed {
 			add("review", date, nextDay)
+		}
+	}
+	if enabled["weekly_review"] && isoWeekday(day) == settings.WeeklyReviewWeekday && localMinute(now) >= int64(settings.WeeklyReviewMinute) {
+		week, err := reviewedWeek(ctx, db, ownerSubject, day)
+		if err != nil {
+			return nil, err
+		}
+		chosen, err := readPriorities(ctx, db, week)
+		if err != nil {
+			return nil, err
+		}
+		if len(chosen.Items) == 0 {
+			add("weekly_review", week, nextDay)
+		}
+	}
+	if enabled["activity_finished"] && d.FinishedActivities != nil {
+		finished, err := d.FinishedActivities(ctx, db, now)
+		if err != nil {
+			return nil, err
+		}
+		for _, activity := range finished {
+			add("activity_finished", activity.ID+":"+activity.State+":"+activity.EndedAt.UTC().Format(time.RFC3339), activity.EndedAt.Add(activityNoticeWindow))
 		}
 	}
 	if enabled["connection"] {
@@ -446,4 +541,28 @@ func nextQuietStart(now time.Time, prefs ReminderPreferences) time.Time {
 		}
 	}
 	return time.Time{}
+}
+
+// reviewedWeek is the week whose top three the weekly review chooses: the
+// week the day after the review belongs to. A review on the last day of the
+// week plans the next week; one on any other day plans the current week.
+func reviewedWeek(ctx context.Context, db database.SQLExecutor, ownerSubject string, day time.Time) (string, error) {
+	var weekStart string
+	err := db.QueryRowContext(ctx, `SELECT COALESCE((SELECT week_start FROM actor_planning_profiles WHERE owner_subject=? LIMIT 1),'monday')`, ownerSubject).Scan(&weekStart)
+	if err != nil {
+		return "", fmt.Errorf("read week start: %w", err)
+	}
+	first := time.Monday
+	if weekStart == "sunday" {
+		first = time.Sunday
+	}
+	return estimates.WeekStartOf(day.AddDate(0, 0, 1), first).Format(time.DateOnly), nil
+}
+
+// isoWeekday is 1 (Monday) .. 7 (Sunday).
+func isoWeekday(day time.Time) int {
+	if day.Weekday() == time.Sunday {
+		return 7
+	}
+	return int(day.Weekday())
 }

@@ -141,7 +141,8 @@ The planned scenario verbs (plan §21.1 naming suggestions) group as:
 |---|---|---|
 | `schedule` | `schedule query` | `CalendarService.QueryRange` and allocate/split/move/lock operations |
 | `capacity` | `capacity explain` | `CapacityService.Explain` (known/unknown/fragmentation, not one percentage) |
-| `work` | `work list`, `work create`, `work get`, `work plan` | `WorkService.ListWorkItems`, `CreateWork`, `GetWork`, `GetTodayPlan` |
+| `work` | `work list`, `work create`, `work capture`, `work get`, `work update`, `work estimate`, `work complete`, `work reopen`, `work snooze`, `work drop`, `work undo`, `work set-steps`, `work step-done`, `work history` | `WorkService.ListWorkItems` / `CreateWorkItem` / `CaptureWork` / `GetWorkItem` / `UpdateWorkItem` / `SetWorkEstimate` / `CompleteWork` / `ReopenWork` / `SnoozeWork` / `DropWork` / `UndoWorkCommand` / `ReplaceWorkSteps` / `SetWorkStepDone` / `ListWorkHistory` |
+| `inbox` | `inbox list`, `inbox count`, `inbox triage`, `inbox undo`, `inbox preview-move` | `InboxService.ListInbox` / `CountInbox` / `TriageInboxItem` / `UndoTriage` / `PreviewInboxMove` |
 | `proposal` | `proposal create`, `proposal inspect`, `proposal apply` | `PlanningService.GenerateProposal` / `GetProposal` / `ApplyProposal` |
 | `forecast` | `forecast inspect` | `ForecastsService.GetLatest` / `GetExplanation` |
 | `focus` | `focus current`, `focus start`, `focus pause`, `focus resume`, `focus end`, `focus record-actual`, `focus actuals`, `focus corrections`, `focus correct-actual` | `FocusService.GetCurrentSession` / `StartFocus` / `PauseFocus` / `ResumeFocus` / `EndFocus` / `RecordManualActual` / `ListActuals` / `ListActualCorrections` / `CorrectActual` |

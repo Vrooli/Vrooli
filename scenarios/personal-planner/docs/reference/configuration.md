@@ -237,7 +237,7 @@ The React/Vite template requires three roles:
 |---|---|---|
 | `api` | `go_service` | Go `go test`, 75% total coverage, `api/internal/testutil`, production-import guardrail. |
 | `cli` | `go_cli` | Go `go test`, 75% total coverage, `cli/internal/testutil`, app smoke test, production-import guardrail. |
-| `ui` | `react_vite_ui` | Vitest through pnpm, jsdom setup, V8 coverage, 85% coverage thresholds, `ui/src/test-utils/renderWithProviders.tsx`. |
+| `ui` | `react_vite_ui` | Vitest through pnpm, jsdom setup, V8 coverage, 85% coverage thresholds, `ui/src/observatory/testing/rig.tsx` as the render helper. |
 
 Scenario customizations are monotonic: they may add surfaces, add stricter
 checks, or raise thresholds. They may not weaken the template baseline unless

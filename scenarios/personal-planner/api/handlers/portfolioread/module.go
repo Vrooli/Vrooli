@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"mime"
 	"net/http"
 	"os/exec"
@@ -24,6 +25,7 @@ import (
 	"personal-planner/internal/httpx"
 	"personal-planner/internal/module"
 	d "personal-planner/internal/portfolioread"
+	"personal-planner/internal/sourceintake"
 	"personal-planner/internal/workspaceaccess"
 )
 
@@ -101,7 +103,7 @@ func cachedSchedule(store *d.ScheduleStore, clock schedule.Clock) http.HandlerFu
 	}
 }
 
-func refreshSchedule(reader ScheduleReader, store *d.ScheduleStore, clock schedule.Clock) http.HandlerFunc {
+func refreshSchedule(db database.SQLTxExecutor, reader ScheduleReader, store *d.ScheduleStore, clock schedule.Clock) http.HandlerFunc {
 	return func(w http.ResponseWriter, req *http.Request) {
 		if reader == nil {
 			view, err := store.MarkUnavailable(req.Context(), clock.Now(), "Portfolio schedule is not configured")
@@ -115,14 +117,14 @@ func refreshSchedule(reader ScheduleReader, store *d.ScheduleStore, clock schedu
 		ctx, cancel := context.WithTimeout(req.Context(), 15*time.Second)
 		defer cancel()
 		data, readErr := reader.ReadSchedule(ctx)
-		var view d.ScheduleView
-		var err error
-		if readErr != nil {
-			view, err = store.MarkUnavailable(req.Context(), clock.Now(), "Portfolio schedule could not be read")
-		} else {
-			view, err = store.Observe(req.Context(), data, clock.Now())
-		}
-		if err != nil {
+		view, err := sourceintake.ObservePortfolioSchedule(req.Context(), db, clock, data, readErr)
+		var follow sourceintake.FollowError
+		switch {
+		case errors.As(err, &follow):
+			// The observation is saved; the next refresh retries the
+			// follow-up (deliveries are idempotent per revision).
+			log.Printf("portfolio-read: %v", err)
+		case err != nil:
 			httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, "Planner could not persist the Portfolio schedule observation")
 			return
 		}
@@ -156,7 +158,7 @@ func Module(db *database.RoutedDB, clock schedule.Clock, readers ...Reader) modu
 		scheduleReader, _ := reader.(ScheduleReader)
 		scheduleStore := d.NewScheduleStore(db)
 		r.HandleFunc(ScheduleRoot, owner(cachedSchedule(scheduleStore, clock))).Methods(http.MethodGet)
-		r.HandleFunc(ScheduleRefreshRoot, owner(refreshSchedule(scheduleReader, scheduleStore, clock))).Methods(http.MethodPost)
+		r.HandleFunc(ScheduleRefreshRoot, owner(refreshSchedule(db, scheduleReader, scheduleStore, clock))).Methods(http.MethodPost)
 		r.HandleFunc(RefreshRoot+"{line}", owner(func(w http.ResponseWriter, req *http.Request) {
 			if reader == nil {
 				httpx.WriteError(w, http.StatusServiceUnavailable, "portfolio_unavailable", "Portfolio refresh is not configured on this Planner instance")

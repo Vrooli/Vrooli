@@ -23,13 +23,13 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"personal-planner/handlers/work"
-	localdb "personal-planner/internal/database"
+	"personal-planner/internal/modules"
 	internalwork "personal-planner/internal/work"
 )
 
 func TestModuleShape(t *testing.T) {
 	db := databasetest.NewSQLite(t)
-	require.NoError(t, database.EnsureSchemas(context.Background(), db, database.SchemaProviderFunc(localdb.SystemSchema), database.SchemaProviderFunc(internalwork.Schema)))
+	require.NoError(t, database.EnsureSchemas(context.Background(), db, modules.AllSchemas()...))
 	m := work.Module(database.NewFromPrimary(db), schedule.System(), log.New(io.Discard, "", 0))
 	require.Equal(t, "work", m.Name)
 	paths := map[string]bool{}
@@ -45,7 +45,7 @@ func TestModuleShape(t *testing.T) {
 
 func TestSessionPolicyWritesRequireActiveNativeWork(t *testing.T) {
 	db := databasetest.NewSQLite(t)
-	require.NoError(t, database.EnsureSchemas(t.Context(), db, database.SchemaProviderFunc(localdb.SystemSchema), database.SchemaProviderFunc(internalwork.Schema)))
+	require.NoError(t, database.EnsureSchemas(t.Context(), db, modules.AllSchemas()...))
 	router := mux.NewRouter()
 	work.Module(database.NewFromPrimary(db), schedule.System(), log.New(io.Discard, "", 0)).Mount(router)
 	server := httptest.NewServer(router)
@@ -69,7 +69,7 @@ func TestSessionPolicyWritesRequireActiveNativeWork(t *testing.T) {
 
 func TestListWorkItemsKeepsTheDefaultAndCapsExplicitCandidates(t *testing.T) {
 	db := databasetest.NewSQLite(t)
-	require.NoError(t, database.EnsureSchemas(t.Context(), db, database.SchemaProviderFunc(localdb.SystemSchema), database.SchemaProviderFunc(internalwork.Schema)))
+	require.NoError(t, database.EnsureSchemas(t.Context(), db, modules.AllSchemas()...))
 	_, err := db.ExecContext(t.Context(), `
 		WITH RECURSIVE numbered(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM numbered WHERE i < 1005)
 		INSERT INTO work_items(id,title,remaining_minutes,created_at,updated_at)
@@ -101,7 +101,7 @@ func TestCreateWorkItemReplaysOriginalReceiptAcrossConcurrentRequestsAndReopen(t
 	open := func() *sql.DB {
 		db, err := sql.Open("sqlite", dsn)
 		require.NoError(t, err)
-		require.NoError(t, database.EnsureSchemas(ctx, db, database.SchemaProviderFunc(localdb.SystemSchema), database.SchemaProviderFunc(work.Schema)))
+		require.NoError(t, database.EnsureSchemas(ctx, db, modules.AllSchemas()...))
 		t.Cleanup(func() { _ = db.Close() })
 		return db
 	}
@@ -152,8 +152,9 @@ func TestCreateWorkItemReplaysOriginalReceiptAcrossConcurrentRequestsAndReopen(t
 	require.NoError(t, err)
 	require.Len(t, list.Msg.WorkItems, 1)
 
-	service := internalwork.NewService(internalwork.NewSQLiteRepository(db, schedule.System()))
-	require.NoError(t, service.UpdateEstimate(ctx, original.Id, 60, "corrected"))
+	store := internalwork.NewStore(db, schedule.System(), internalwork.StoreOptions{})
+	_, err = store.SetEstimate(ctx, original.Id, 60, "corrected", 0)
+	require.NoError(t, err)
 	closeServer()
 	require.NoError(t, db.Close())
 	restarted, _ := serve(open())
@@ -175,7 +176,7 @@ func TestCreateWorkItemReplaysOriginalReceiptAcrossConcurrentRequestsAndReopen(t
 func TestWorkItemRefusesUnrepresentableStoredEffort(t *testing.T) {
 	ctx := t.Context()
 	db := databasetest.NewSQLite(t)
-	require.NoError(t, database.EnsureSchemas(ctx, db, database.SchemaProviderFunc(internalwork.Schema)))
+	require.NoError(t, database.EnsureSchemas(ctx, db, modules.AllSchemas()...))
 	router := mux.NewRouter()
 	work.Module(database.NewFromPrimary(db), schedule.System(), log.New(io.Discard, "", 0)).Mount(router)
 	server := httptest.NewServer(router)

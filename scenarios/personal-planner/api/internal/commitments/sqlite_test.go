@@ -14,7 +14,7 @@ func TestCommitmentAndHistoryRollbackTogether(t *testing.T) {
 	db.SetMaxOpenConns(1)
 	_, err := db.ExecContext(t.Context(), Schema())
 	require.NoError(t, err)
-	store := NewService(NewSQLiteRepository(db, schedule.System()), nil)
+	store := NewService(NewSQLiteRepository(db, schedule.System()), nil, nil)
 	ctx := t.Context()
 	create := CreateInput{Result: "Synthetic promise", PromisedBoundary: "2031-03-14"}
 	_, err = db.ExecContext(ctx, `CREATE TRIGGER fail_promise_history BEFORE INSERT ON commitment_revisions
@@ -52,7 +52,7 @@ func TestDateOnlyCommitmentKeepsCivilBoundaryAndTimezoneAcrossRevision(t *testin
 	_, err := db.Exec(Schema())
 	require.NoError(t, err)
 	ctx := t.Context()
-	service := NewService(NewSQLiteRepository(db, schedule.System()), nil)
+	service := NewService(NewSQLiteRepository(db, schedule.System()), nil, nil)
 	first, err := service.Create(ctx, CreateInput{
 		Result: "Send the itinerary", PromisedBoundary: "2026-11-01", Timezone: "Pacific/Kiritimati",
 	})
@@ -81,7 +81,7 @@ func TestCommitmentWorkLinksRevisionIsIndependentAndOptimistic(t *testing.T) {
 	_, err := db.Exec(Schema())
 	require.NoError(t, err)
 	ctx := t.Context()
-	svc := NewService(NewSQLiteRepository(db, schedule.System()), workItemIDs{"w1": true, "w2": true})
+	svc := NewService(NewSQLiteRepository(db, schedule.System()), workItemIDs{"w1": true, "w2": true}, nil)
 	promise, err := svc.Create(ctx, CreateInput{Result: "ship", PromisedBoundary: "2032-01-01"})
 	require.NoError(t, err)
 	before, err := svc.ListRevisions(ctx, promise.ID)

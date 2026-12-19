@@ -31,6 +31,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { createInstance, type Resource } from "i18next";
+import { GOOGLE_ACCOUNT_CONNECT_STRINGS } from "@vrooli/react-component-library/GoogleAccountConnect/1";
 import { LOCALE_CODES } from "../locales";
 
 type CatalogValue = string | { [key: string]: CatalogValue };
@@ -102,6 +103,15 @@ const tokensPerBase = (catalog: Catalog): Map<string, Set<string>> => {
 };
 
 describe("locale catalogs", () => {
+  it.each(Object.entries(catalogs))("%s translates the Google setup form and keeps its substitutions", (_locale, catalog) => {
+    const copy = flatten(catalog);
+    for (const [key, fallback] of Object.entries(GOOGLE_ACCOUNT_CONNECT_STRINGS)) {
+      const field = `googleAccountConnect.${key}`;
+      expect(copy[field], field).toBeTruthy();
+      expect(copy[field]?.match(TOKEN_RE) ?? [], field).toEqual(fallback.match(TOKEN_RE) ?? []);
+    }
+  });
+
   it.each(["ar", "ja"])("localizes the visible launcher and Manage labels in %s", (locale) => {
     const copy = flatten(catalogs[locale] ?? {});
     const english = flatten(catalogs.en ?? {});

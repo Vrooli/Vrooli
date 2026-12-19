@@ -83,7 +83,7 @@
           "type": "ACTION_TYPE_NETWORK_MOCK",
           "networkMock": {
             "operation": "NETWORK_MOCK_OPERATION_MOCK",
-            "urlPattern": "*/api/v1/ai/generate",
+            "urlPattern": "**/api/v1/ai/generate",
             "method": "POST",
             "statusCode": 200,
             "body": "{\"command\":\"pwd\",\"provider\":\"openrouter\"}",
@@ -137,6 +137,12 @@
         "id": "e1",
         "source": "ensure-session",
         "target": "open-workspace",
+        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
+      },
+      {
+        "id": "edge-open-workspace-open-ai",
+        "source": "open-workspace",
+        "target": "open-ai",
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       },
       {

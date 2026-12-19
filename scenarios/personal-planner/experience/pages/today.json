@@ -5,24 +5,81 @@
   "page": {
     "id": "today",
     "title": "Today",
-    "routes": ["/", "/today"],
-    "purpose": "Answer 'what can I usefully do now?' and 'what needs my attention?' with a single next-action surface, scoped capacity, and commitment notices — fully usable manually before any automation, provider, or model is configured.",
-    "prd_refs": ["OT-P0-005", "OT-P0-004", "OT-P0-006"]
+    "routes": [
+      "/",
+      "/focus",
+      "/search"
+    ],
+    "purpose": "Answer 'what can I usefully do now?' and 'what needs me?': the engine's fit sentence and day parts, the work in groups (slipped, scheduled, any time today, done), the agenda, the Now card while a focus session runs, and Close the day in the evening. Fully usable before any automation, provider, or model is configured.",
+    "prd_refs": [
+      "OT-P0-005",
+      "OT-P0-004",
+      "OT-P0-006",
+      "OT-P1-005"
+    ]
   },
   "priorities": [
-    { "statement": "The single next useful action is unmistakable: one dominant Start focus, a quieter Open source, and a session objective distinct from the task's full completion criteria.", "notes": "Avoid more than one primary action (plan §6.2, §7.1)." },
-    { "statement": "Capacity is honest and scoped: 'Xh planned / Yh available / Zh breathing room' only when all three use the same accounting model; unknown estimates show as '3h known + N unestimated'.", "notes": "Never claim all white space is usable capacity (plan §7.1, §10)." },
-    { "statement": "The Observatory scene creates a sense of place without ever competing with the task text, capacity numerals, or timeline; contrast holds in its brightest and darkest regions.", "notes": "Decorative, below the working area (DESIGN.md)." },
-    { "statement": "Time geometry on the day timeline is truthful — block width is proportional to duration and the now-indicator is accurate.", "notes": "Fixture F14." }
+    {
+      "statement": "The fit sentence and day parts (meetings, planned, buffer, free) are the server's figures, never recomputed.",
+      "notes": "Plan §7.1, §10; decision R2."
+    },
+    {
+      "statement": "Slipped work offers the gaps the engine says it fits; checking a row off sends the revision it saw and offers Undo.",
+      "notes": "Plan §8.3."
+    },
+    {
+      "statement": "The agenda's time geometry is truthful: block position and height are real time and the now line is accurate.",
+      "notes": "Fixture F14."
+    },
+    {
+      "statement": "The focus scope and Now card centre the objective and a timer rendered from the server timestamp; ending a work interval never completes the task.",
+      "notes": "Plan §13.2, §13.4, INV-03. Focus is a mode over Today (?focus=1), not a page."
+    },
+    {
+      "statement": "The scenery creates a sense of place without competing with the work; it is decorative and never blocks content.",
+      "notes": "DESIGN.md."
+    },
+    {
+      "statement": "The old /focus and /search addresses land on Today: focus and search are modes over a page (?focus=1 and the capture palette), not pages of their own.",
+      "notes": "Routes table; old bookmarks and notifications keep working."
+    }
   ],
   "states": [
-    { "id": "loading", "description": "Shell and cached context resolve promptly, then the day; 'updating' is shown separately from 'no data'." },
-    { "id": "success", "description": "A next action, scoped capacity, commitment notice, and a truthful day timeline are visible." },
-    { "id": "empty", "description": "No tasks: offer capture, routine setup, or optional source connection — never a fabricated personal plan." },
-    { "id": "partial", "description": "Some tasks are unestimated: capacity shows known time plus an explicit count of unestimated demand." },
-    { "id": "over-capacity", "description": "Demand exceeds room: show the known excess and unknown demand with a review action." },
-    { "id": "nothing-fits", "description": "Nothing fits the next window: explain the limiting window/block/missing estimate and offer a smaller session or another task." },
-    { "id": "stale", "description": "A forecast is stale: mark why and recompute when possible; never present an old result as current." },
-    { "id": "request-error", "description": "A load failed: keep the accepted schedule visible; a provider or forecast outage never blanks the whole app." }
+    {
+      "id": "loading",
+      "description": "The frame and cached preferences paint first; the day follows."
+    },
+    {
+      "id": "success",
+      "description": "Fit sentence, day parts, work groups and the agenda are visible."
+    },
+    {
+      "id": "empty",
+      "description": "No work: offer capture, never a fabricated plan."
+    },
+    {
+      "id": "over-capacity",
+      "description": "Demand exceeds the day: the sentence says how far over."
+    },
+    {
+      "id": "nothing-fits",
+      "description": "Slipped work has no gap today: say so and offer another day."
+    },
+    {
+      "id": "running",
+      "description": "A focus session runs: the Now card and mini-bar show it from the server timestamp."
+    },
+    {
+      "id": "partial",
+      "description": "Some work has no estimate: it is listed without inventing a duration, and the fit counts only known time."
+    },
+    {
+      "id": "stale",
+      "description": "A connected calendar is out of date: its last-known busy time still counts."
+    },
+    {
+      "id": "request-error",
+      "description": "A load failed: keep what is known visible with a retry; one source failing never blanks the day."
+    }
   ]
 }

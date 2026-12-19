@@ -14,7 +14,8 @@
   border-radius: 12px;
   container-type: inline-size;
 }
-.desktop-control-pane[data-fullscreen] {
+.desktop-control-pane[data-fullscreen],
+.desktop-control-pane[data-mac-login] {
   --color-background: #090f18;
   --color-foreground: #e9f1fc;
   --color-muted-foreground: #acbed7;
@@ -29,6 +30,9 @@
   --color-primary-foreground: #071821;
   --color-focus: #67e8f9;
   --color-danger: #fca5a5;
+  color-scheme: dark;
+}
+.desktop-control-pane[data-fullscreen] {
   position: fixed;
   inset: 0;
   display: grid;
@@ -44,7 +48,6 @@
   border: 0;
   border-radius: 0;
   z-index: 100;
-  color-scheme: dark;
   background: var(--color-background);
   color: var(--color-foreground);
 }
@@ -263,3 +266,60 @@
   .desktop-control-pane[data-fullscreen] .desktop-control-below { gap: .25rem; padding-block: .25rem; }
   .desktop-control-pane[data-fullscreen] .desktop-control-target > svg { display: none; }
 }
+
+.desktop-control-entry:has(.desktop-scene) {
+  justify-items: center;
+  text-align: center;
+  gap: 1.3rem;
+}
+.desktop-control-entry:has(.desktop-scene) .desktop-control-actions { justify-content: center; }
+.desktop-control-entry:has(.desktop-scene) p {
+  max-width: 34ch;
+  font-size: clamp(1rem, 3.7cqi, 1.28rem);
+  line-height: 1.45;
+  font-weight: 550;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.desktop-scene { width: clamp(9rem, 60cqi, 16rem); max-height: 24dvh; }
+.desktop-scene[data-status="offline"] { filter: saturate(.32); }
+@media (prefers-reduced-motion: no-preference) {
+  .desktop-cloud { animation: desktop-drift 8s ease-in-out infinite alternate; }
+  @keyframes desktop-drift { from { transform: translateX(-8px); } to { transform: translateX(12px); } }
+}
+
+.desktop-control-auto {
+  font-size: .82rem;
+  color: var(--color-muted-foreground);
+  margin-block-start: -.65rem;
+}
+
+/* Anchor the action to the drawn screen even when the panel is narrow. */
+.desktop-login {
+  position: relative;
+  width: min(100%, 21rem);
+  aspect-ratio: 280 / 168;
+  container-type: inline-size;
+}
+.desktop-login .desktop-scene { width: 100%; max-height: none; }
+.desktop-login-check {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: .45em;
+  white-space: nowrap;
+  font-size: clamp(.78rem, 5cqi, .96rem);
+  font-weight: 650;
+  padding-inline: clamp(.45rem, 5cqi, 1.2rem);
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid #ffffff8a;
+  background: #143e36;
+  color: white;
+  box-shadow: 0 3px 9px #04362c30;
+}
+.desktop-login-check:hover { background: #155e49; cursor: pointer; }
+.desktop-login-check:focus-visible { outline: 3px solid white; outline-offset: 3px; }

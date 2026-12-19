@@ -1,3 +1,4 @@
+import { AgentPresentation, type AgentView } from "./AgentPresentation";
 import { useSurfaceZoom } from "./useSurfaceZoom";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
@@ -46,6 +47,7 @@ function movedPastTap(start: DeviceGesture, clientX: number, clientY: number) {
 }
 
 interface NativeDeviceWorkspacePaneProps {
+  agentView?: AgentView;
   canvasRef: RefObject<HTMLCanvasElement>;
   target: DeviceTarget;
   size?: SurfaceSize;
@@ -63,7 +65,7 @@ interface NativeDeviceWorkspacePaneProps {
 }
 
 export function NativeDeviceWorkspacePane({
-  canvasRef, target, size, viewport = size, controller, busy, frameError, error, onRelease, onActivateSurface, onActivateTVKey, onRetry, onPrepare, onInput,
+  agentView, canvasRef, target, size, viewport = size, controller, busy, frameError, error, onRelease, onActivateSurface, onActivateTVKey, onRetry, onPrepare, onInput,
 }: NativeDeviceWorkspacePaneProps) {
   const { t: translateRaw } = useTranslation();
   const t = translateRaw as (key: string) => string;
@@ -215,6 +217,9 @@ export function NativeDeviceWorkspacePane({
             if (canActivate) onActivateSurface?.(swipe, viewport);
             else queueDeviceInput(swipe);
           }} />
+        {agentView && !status && !controller && !busy && !frameError && target.can_observe !== false &&
+          target.driver === "agent" && size && viewport && <AgentPresentation source={agentView}
+            frame={size} viewport={viewport} transform={zoom.transform} />}
         {status && <div className="wc-device-screen-status flex flex-col items-center justify-center gap-3 px-4 py-3 text-center">
           <span className="wc-device-status-icon grid size-9 place-items-center rounded-lg bg-wc-accent/10 text-wc-accent">
             {busy || (!size && connected && !blocked && !screenUnavailable) ?

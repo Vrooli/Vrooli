@@ -327,6 +327,60 @@ func TestPairWirelessRejectsUnconfirmedPair(t *testing.T) {
 	require.ErrorContains(t, err, "pair wireless debugging")
 }
 
+// nativeWirelessRunner answers the adb calls a native wireless promotion makes.
+type nativeWirelessRunner struct {
+	sdk, setting, endpoint, serial string
+	calls                          []string
+}
+
+func (r *nativeWirelessRunner) Run(_ context.Context, _ string, args ...string) ([]byte, error) {
+	call := strings.Join(args, " ")
+	r.calls = append(r.calls, call)
+	switch {
+	case strings.HasSuffix(call, "getprop ro.build.version.sdk"):
+		return []byte(r.sdk), nil
+	case strings.HasSuffix(call, "settings get global adb_wifi_enabled"):
+		return []byte(r.setting), nil
+	case strings.Contains(call, "settings put global adb_wifi_enabled "):
+		r.setting = args[len(args)-1]
+		return nil, nil
+	case strings.HasSuffix(call, "getprop service.adb.tcp.port"):
+		return []byte("-1"), nil
+	case strings.Contains(call, "mdns services"):
+		return []byte("List of discovered mdns services\nadb-" + r.serial + " _adb-tls-connect._tcp " + r.endpoint + "\n"), nil
+	case strings.HasPrefix(call, "connect "):
+		return []byte("connected to " + strings.TrimPrefix(call, "connect ")), nil
+	case strings.HasSuffix(call, "wait-for-device"):
+		return nil, nil
+	case strings.HasSuffix(call, "shell getprop ro.serialno"):
+		return []byte(r.serial + "\n"), nil
+	case call == "devices -l":
+		return []byte("List of devices attached\n" + r.endpoint + "\tdevice\n"), nil
+	default:
+		return nil, nil
+	}
+}
+
+func TestPromoteWirelessUsesNativeWirelessWhenSupported(t *testing.T) {
+	runner := &nativeWirelessRunner{sdk: "33", setting: "0", endpoint: "192.168.1.182:43713", serial: "R9TT608Q6MH"}
+	adapter := NewWithRunner(runner, "R9TT608Q6MH")
+	require.NoError(t, adapter.PromoteWireless(context.Background()))
+	require.Equal(t, "192.168.1.182:43713", adapter.WirelessEndpoint())
+	require.Equal(t, "wireless", adapter.transport)
+	require.Equal(t, "1", runner.setting, "native wireless debugging must be enabled")
+	for _, call := range runner.calls {
+		require.NotContains(t, call, "tcpip", "native promotion must not fall back to legacy adb tcpip")
+	}
+}
+
+func TestWirelessPairingAdvertisedDetectsTLSConnect(t *testing.T) {
+	runner := &scriptedRunner{responses: map[string][]byte{
+		"adb mdns services": []byte("List of discovered mdns services\nadb-R9TT608Q6MH _adb-tls-connect._tcp 192.168.1.182:42371\n"),
+	}}
+	require.True(t, NewWithRunner(runner, "").WirelessPairingAdvertised(context.Background()))
+	require.False(t, NewWithRunner(&scriptedRunner{}, "").WirelessPairingAdvertised(context.Background()))
+}
+
 func TestPairingEndpointsOnlyReturnsTLSPairingServices(t *testing.T) {
 	got := pairingEndpoints("" +
 		"adb-R9TT608Q6MH _adb-tls-pairing._tcp 192.168.1.182:37123\n" +

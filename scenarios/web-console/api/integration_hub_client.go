@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/browserbase"
 	"github.com/vrooli/api-core/hostedsearch"
 	"github.com/vrooli/cli-core/keycatalog"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
@@ -38,21 +39,15 @@ func (s *Server) hubClient() (commonv1connect.ConnectionServiceClient, error) {
 	return commonv1connect.NewConnectionServiceClient(hubHTTPClient(http.DefaultClient), s.integrationHubURL), nil
 }
 
-func hubHeaders(dst http.Header, source *http.Request) {
-	for _, name := range []string{"Authorization", "Cf-Access-Jwt-Assertion"} {
-		if value := strings.TrimSpace(source.Header.Get(name)); value != "" {
-			dst.Set(name, value)
-		}
-	}
-}
-
 func (s *Server) listHubConnections(ctx context.Context, source *http.Request) ([]*commonv1.Connection, error) {
 	client, err := s.hubClient()
 	if err != nil {
 		return nil, err
 	}
 	request := connect.NewRequest(&commonv1.ListConnectionsRequest{})
-	hubHeaders(request.Header(), source)
+	if err := s.applyOwnerHeaders(ctx, source, "integration-hub", request.Header()); err != nil {
+		return nil, err
+	}
 	response, err := client.ListConnections(ctx, request)
 	if err != nil {
 		return nil, err
@@ -62,10 +57,12 @@ func (s *Server) listHubConnections(ctx context.Context, source *http.Request) (
 
 // The Account form owns exactly one connection. Each submission is a new
 // operation. Reusing a constant receipt would silently ignore later edits.
-func consoleKeyRequest(source *http.Request, value string) *connect.Request[commonv1.ConnectionMutationRequest] {
+func (s *Server) consoleKeyRequest(ctx context.Context, source *http.Request, value string) (*connect.Request[commonv1.ConnectionMutationRequest], error) {
 	req := connect.NewRequest(&commonv1.ConnectionMutationRequest{ConnectionId: consoleKeyID, ConnectorId: webConsoleOpenRouterConnector, CredentialValue: value})
-	hubHeaders(req.Header(), source)
-	return req
+	if err := s.applyOwnerHeaders(ctx, source, "integration-hub", req.Header()); err != nil {
+		return nil, err
+	}
+	return req, nil
 }
 
 func (s *Server) createHubConnection(ctx context.Context, source *http.Request, value string) error {
@@ -73,12 +70,19 @@ func (s *Server) createHubConnection(ctx context.Context, source *http.Request, 
 	if err != nil {
 		return err
 	}
-	request := consoleKeyRequest(source, value)
+	request, err := s.consoleKeyRequest(ctx, source, value)
+	if err != nil {
+		return err
+	}
 	request.Msg.DisplayName = "OpenRouter API credential"
 	if _, err = client.CreateConnection(ctx, request); connect.CodeOf(err) != connect.CodeAlreadyExists {
 		return err
 	}
-	_, err = client.RotateConnection(ctx, consoleKeyRequest(source, value))
+	rotated, err := s.consoleKeyRequest(ctx, source, value)
+	if err != nil {
+		return err
+	}
+	_, err = client.RotateConnection(ctx, rotated)
 	return err
 }
 
@@ -87,7 +91,11 @@ func (s *Server) deleteHubConnection(ctx context.Context, source *http.Request) 
 	if err != nil {
 		return err
 	}
-	_, err = client.DeleteConnection(ctx, consoleKeyRequest(source, ""))
+	request, err := s.consoleKeyRequest(ctx, source, "")
+	if err != nil {
+		return err
+	}
+	_, err = client.DeleteConnection(ctx, request)
 	return err
 }
 
@@ -117,7 +125,9 @@ func (s *Server) checkHubProvider(source *http.Request, target providerTarget) (
 		return out, errors.New("invalid Hub configuration")
 	}
 	req.Header.Set("Content-Type", "application/json")
-	hubHeaders(req.Header, source)
+	if err := s.applyOwnerHeaders(source.Context(), source, "integration-hub", req.Header); err != nil {
+		return out, err
+	}
 	resp, err := hubHTTPClient(http.DefaultClient).Do(req)
 	if err != nil {
 		return out, errors.New("Hub unavailable")
@@ -146,7 +156,7 @@ func (s *Server) providerCheckHandler(w http.ResponseWriter, r *http.Request) {
 	if !webConsoleSameOrigin(w, r) {
 		return
 	}
-	if !s.hubAvailable() || !hubIdentityPresent(r) {
+	if !s.hubAvailable() || !s.hubOwnerPresent(r) {
 		writeRequestCatalogError(w, r, "credentials.test", "permission_denied", "Sign in to check a provider")
 		return
 	}
@@ -177,7 +187,7 @@ func (s *Server) keyActionHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	const operation = "credentials.provision"
-	if !s.hubAvailable() || !hubIdentityPresent(r) {
+	if !s.hubAvailable() || !s.hubOwnerPresent(r) {
 		writeRequestCatalogError(w, r, operation, "permission_denied", "Sign in to manage connections")
 		return
 	}
@@ -194,7 +204,7 @@ func (s *Server) keyActionHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	spec, ok := keycatalog.Lookup(in.Connector)
-	if !ok || strings.TrimSpace(in.ID) == "" || in.ID != strings.TrimSpace(in.ID) || len(in.ID) > 256 || (in.ID == consoleKeyID && spec.ID != webConsoleOpenRouterConnector) {
+	if !ok || (spec.ID == "browserbase" && in.Action == "create" && !(browserbase.Request{ConnectionID: in.ID}).Valid()) || strings.TrimSpace(in.ID) == "" || in.ID != strings.TrimSpace(in.ID) || len(in.ID) > 256 || (in.ID == consoleKeyID && spec.ID != webConsoleOpenRouterConnector) {
 		invalid()
 		return
 	}
@@ -204,7 +214,10 @@ func (s *Server) keyActionHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req := connect.NewRequest(&commonv1.ConnectionMutationRequest{ConnectionId: in.ID, ConnectorId: spec.ID})
-	hubHeaders(req.Header(), r)
+	if err := s.applyOwnerHeaders(r.Context(), r, "integration-hub", req.Header()); err != nil {
+		writeRequestCatalogError(w, r, operation, "permission_denied", "Verified owner access required")
+		return
+	}
 	switch in.Action {
 	case "create", "rotate":
 		if strings.TrimSpace(in.Value) == "" {
@@ -218,15 +231,21 @@ func (s *Server) keyActionHandler(w http.ResponseWriter, r *http.Request) {
 		} else {
 			_, err = client.RotateConnection(r.Context(), req)
 		}
-	case "enable-search", "disable-search":
-		if _, ok := hostedsearch.KeyEnv(spec.ID); !ok || in.Value != "" {
+	case "enable-search", "disable-search", "enable-browserbase", "disable-browserbase":
+		_, searchable := hostedsearch.KeyEnv(spec.ID)
+		switch {
+		case searchable && (in.Action == "enable-search" || in.Action == "disable-search") && in.Value == "":
+			req.Msg.BindingScenarioSlug = "web-search"
+			req.Msg.BindingContext = "live-search"
+		case spec.ID == "browserbase" && (in.Action == "enable-browserbase" || in.Action == "disable-browserbase") && in.Value == "":
+			req.Msg.BindingScenarioSlug = browserbase.Scenario
+			req.Msg.BindingContext = browserbase.Binding
+		default:
 			invalid()
 			return
 		}
-		req.Msg.BindingScenarioSlug = "web-search"
-		req.Msg.BindingContext = "live-search"
 		req.Msg.RequiredScopes = []string{spec.Scope}
-		if in.Action == "enable-search" {
+		if in.Action == "enable-search" || in.Action == "enable-browserbase" {
 			_, err = client.BindConnection(r.Context(), req)
 		} else {
 			_, err = client.UnbindConnection(r.Context(), req)

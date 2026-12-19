@@ -15,12 +15,8 @@ if [[ -n "${LIVE_API_PORT}" && "${TARGET_API_BASE##*:}" == "${LIVE_API_PORT}" ]]
   exit 3
 fi
 TOKEN_FILE="${BAS_WEB_CONSOLE_HOOK_TOKEN_PATH:-${WC_HOOK_TOKEN_PATH:-}}"
-# Test Genie's routed pool uses the serving primary API's existing webhook
-# authentication. Resolve that path before the test storage overlay; a separate
-# presentation instance always supplies its own path explicitly.
-if [[ -z "${TOKEN_FILE}" && "${TEST_GENIE_SEEDS:-}" == 1 && -n "${PLAYBOOKS_SQLITE_DSN:-}" ]]; then
-  TOKEN_FILE="$(env -u VROOLI_STORAGE_ROOT -u VROOLI_STORAGE_NAMESPACE -u VROOLI_VARIANT -u VROOLI_SCENARIO web-console hooks token-path)"
-fi
+# A routing lease never grants access to the serving application's hook
+# credentials. Only an isolated owner may supply its explicit test token file.
 if [[ -z "${TOKEN_FILE}" || ! -f "${TOKEN_FILE}" ]]; then
   echo '[seed] seed_hook_token_missing: supply the target-owned BAS_WEB_CONSOLE_HOOK_TOKEN_PATH; live token discovery is disabled' >&2
   exit 4
@@ -54,7 +50,7 @@ fi
 seed_parent="${TMPDIR:-/tmp}"
 route_headers=()
 if [[ "${routed}" == true ]]; then
-  route_headers=(-H 'X-Vrooli-Test-Mode: 1')
+  route_headers=(-H 'X-Vrooli-Test-Mode: 1' -H "X-Vrooli-Test-Lease-ID: ${lease_id}")
   if [[ -n "${VROOLI_STORAGE_ROOT:-}" ]]; then
     seed_parent="${VROOLI_STORAGE_ROOT}/fixtures"
     mkdir -p "${seed_parent}"

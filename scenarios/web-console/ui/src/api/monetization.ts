@@ -52,8 +52,17 @@ export function isUnauthenticatedResponse(error: unknown): boolean {
 export async function getSubscriptionSession(): Promise<SubscriptionSessionStatus> {
   const response = await authenticatedRestRequest("/api/v1/auth/subscription/session",
     { redirect: "error", cache: "no-store" }, "Account request failed");
-  const status: SubscriptionSessionStatus = await response.json();
-  return { ...status, canImportMachineToken: response.headers.get("X-Web-Console-Machine-Import") === "allowed" };
+  const status: unknown = await response.json();
+  if (!status || typeof status !== "object" || !("configured" in status) || typeof status.configured !== "boolean") {
+    throw new Error("Invalid subscription session metadata");
+  }
+  return {
+    configured: status.configured,
+    canImportMachineToken: response.headers.get("X-Web-Console-Machine-Import") === "allowed",
+    ...("provider_state" in status && typeof status.provider_state === "string" && { provider_state: status.provider_state }),
+    ...("provider_checked_at" in status && typeof status.provider_checked_at === "string" && { provider_checked_at: status.provider_checked_at }),
+    ...("provider_detail" in status && typeof status.provider_detail === "string" && { provider_detail: status.provider_detail }),
+  };
 }
 export const getSubscriptionSummary = async (): Promise<SubscriptionSummary> => {
   try {
@@ -106,6 +115,7 @@ export interface ManagedConnection {
 }
 
 export interface KeyConnector {
+  key_page?: string;
   id: string;
   name: string;
   scope?: string;
@@ -113,7 +123,7 @@ export interface KeyConnector {
   provider_check?: string;
   provider_check_note?: string;
 }
-export type KeyAction = "create" | "rotate" | "probe" | "delete" | "enable-search" | "disable-search";
+export type KeyAction = "create" | "rotate" | "probe" | "delete" | "enable-search" | "disable-search" | "enable-browserbase" | "disable-browserbase";
 
 export const manageKey = (action: KeyAction, connector: string, id: string, value?: string) =>
   request<unknown>("/api/v1/integrations/keys", {
@@ -150,7 +160,7 @@ export async function getConnections(): Promise<ConnectionsResponse> {
     [row.bindings, row.scopes, row.supported_actions].every((value) => value === undefined || stringsOnly(value))) ||
     data.key_connectors !== undefined && !validRows(data.key_connectors, (item) =>
       typeof item.name === "string" &&
-      [item.scope, item.purpose, item.provider_check, item.provider_check_note].every((value) => value === undefined || typeof value === "string"))) {
+      [item.scope, item.purpose, item.key_page, item.provider_check, item.provider_check_note].every((value) => value === undefined || typeof value === "string"))) {
     throw new Error("Invalid connection metadata");
   }
   return data;
@@ -317,7 +327,6 @@ export interface CodingBackupStatus {
 export const getCodingBackup = (harness: string, sessionId = "") => request<CodingBackupStatus>(`/api/v1/coding-backup?${new URLSearchParams({ harness, session_id: sessionId })}`);
 export const approveCodingBackup = (consent: CodingBackupConsent) => request<CodingBackupConsent>("/api/v1/coding-backup", { method: "POST", body: JSON.stringify(consent) });
 export const removeCodingBackup = (harness: string) => request(`/api/v1/coding-backup?${new URLSearchParams({ harness })}`, { method: "DELETE" });
-export const restartCodingSource = (sessionId: string, source: "credits" | "subscription", harness?: string) => request<{ id: string; name: string }>("/api/v1/coding-backup/restart", { method: "POST", body: JSON.stringify({ session_id: sessionId, source, harness }) });
 
 const probeStates = ["not_probed", "protocol_ok", "probe_failed", "changed", "stale", "stale_config", "invalid_receipt", "receipt_unavailable"] as const;
 

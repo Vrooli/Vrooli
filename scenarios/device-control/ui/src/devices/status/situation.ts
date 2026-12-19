@@ -10,6 +10,7 @@ export type Tone = "ready" | "attention" | "blocked";
 
 export type SituationId =
   | "ready"
+  | "pair"
   | "wirelessOff"
   | "phoneSetup"
   | "cable"
@@ -29,6 +30,7 @@ export interface Situation {
 
 const TONES: Record<SituationId, Tone> = {
   ready: "ready",
+  pair: "attention",
   wirelessOff: "attention",
   phoneSetup: "attention",
   cable: "blocked",
@@ -63,6 +65,9 @@ export function situationFromReport(report: OnboardingReport | undefined): Situa
   // explicit unmet sdk rung outranks the phone-side guidance.
   if (rung("android-sdk") && !available("android-sdk")) return make("tools", rungs);
   if (available("wireless-adb")) return make("ready", rungs);
+  // A phone advertising wireless debugging over mDNS is reachable in principle
+  // but not yet paired with this host, so guide to pairing before the cable.
+  if (rung("wireless-adb")?.advertised === "true") return make("pair", rungs);
   if (available("usb-debugging")) return make("wirelessOff", rungs);
   if (available("usb-bus")) return make("phoneSetup", rungs);
   return make("cable", rungs);
@@ -87,7 +92,11 @@ export function situationFromDevice(surface: { availability: string; device?: De
   const transports = device.transports ?? [];
   const legacyWireless = transports.some(isLegacyWireless);
   if (surface.availability !== "ready") {
-    return make(legacyWireless ? "replug" : "offline");
+    if (legacyWireless) return make("replug");
+    // A phone we cannot reach gets actionable steps; other device kinds keep
+    // the short offline note.
+    if (device.strategy_id === "android-adb") return make("reconnect");
+    return make("offline");
   }
   const wirelessDropped =
     legacyWireless && transports.some((transport) => transport.name === "wireless" && transport.health !== "available");

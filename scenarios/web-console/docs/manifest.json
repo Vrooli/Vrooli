@@ -1066,7 +1066,7 @@
           "path": "internal/MB4-RUN-SESSION-ASSOCIATION-AUDIT.md",
           "docType": "security-audit",
           "title": "Managed Browser Run and Session Association Audit",
-          "description": "Read-only ownership and trust-boundary audit for associating managed runs with BAS sessions",
+          "description": "Read-only ownership and trust-boundary audit for associating managed runs with Device Control sessions",
           "audience": [
             "developers",
             "agents"

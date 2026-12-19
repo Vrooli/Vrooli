@@ -1,7 +1,6 @@
 package review
 
 import (
-	"context"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -13,6 +12,7 @@ import (
 	"github.com/vrooli/api-core/schedule"
 	gc "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/review/review_v1connect"
 
+	"personal-planner/internal/goals"
 	"personal-planner/internal/module"
 	r "personal-planner/internal/review"
 	"personal-planner/internal/workspace"
@@ -27,22 +27,14 @@ type workspaceClock struct {
 func (clock workspaceClock) Now() time.Time { return clock.Clock.Now().In(clock.location) }
 
 func Module(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger, deliverySetup func() r.DeliverySetup) module.Module {
-	service := r.NewWorkspaceService(db, clock, func(ctx context.Context) (*time.Location, time.Weekday, error) {
-		profile, err := workspace.InspectPlanningProfile(ctx, db)
-		if err != nil {
-			return nil, time.Monday, err
-		}
-		weekStart := time.Monday
-		if profile.WeekStart == "sunday" {
-			weekStart = time.Sunday
-		}
-		zone, err := time.LoadLocation(profile.Timezone)
-		return zone, weekStart, err
-	})
-	path, handler := gc.NewReviewServiceHandler(NewConnectHandler(Deps{Service: service, Learning: r.NewLearning(db, clock), Logger: logger}))
+	calendar := goals.PlanningCalendar(db)
+	service := r.NewWorkspaceService(db, clock, calendar, goals.NewService(goals.NewSQLiteRepository(db, clock)), goals.NewOutlooks(db, clock, calendar))
+	delivery := NewDelivery(db, deliverySetup)
+	path, handler := gc.NewReviewServiceHandler(NewConnectHandler(Deps{Service: service, Learning: r.NewLearning(db, clock),
+		Estimates: r.NewEstimates(db, clock, calendar), Priorities: r.NewPriorities(db, clock, calendar), Delivery: delivery, Logger: logger}))
 	return module.Module{Name: "review", Mount: func(router *mux.Router) {
 		connectx.RegisterServices(router, connectx.ServiceMount{Path: path, Handler: handler})
-		mountDeliveryPreferences(router, db, deliverySetup)
+		mountDeliveryPreferences(router, delivery)
 		router.HandleFunc("/api/v1/review/calibration", func(w http.ResponseWriter, req *http.Request) {
 			calibration, err := service.Calibration(req.Context(), req.URL.Query().Get("period"))
 			if err != nil {
@@ -107,14 +99,16 @@ func Module(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger, del
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(reminders)
 		}).Methods(http.MethodGet)
+		// The daily "win" note is the day's reflection; these routes stay as
+		// aliases until the browser moves to GetReflection/SaveReflection.
 		router.HandleFunc("/api/v1/review/win", func(w http.ResponseWriter, req *http.Request) {
-			win, err := service.Win(req.Context(), req.URL.Query().Get("date"))
+			reflection, err := service.Reflection(req.Context(), req.URL.Query().Get("date"))
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(win)
+			_ = json.NewEncoder(w).Encode(reflection)
 		}).Methods(http.MethodGet)
 		router.HandleFunc("/api/v1/review/win", func(w http.ResponseWriter, req *http.Request) {
 			var input struct {
@@ -125,13 +119,13 @@ func Module(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger, del
 				http.Error(w, "invalid win", http.StatusBadRequest)
 				return
 			}
-			win, err := service.SaveWin(req.Context(), input.LocalDate, input.Text)
+			reflection, err := service.SaveReflection(req.Context(), input.LocalDate, input.Text)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(win)
+			_ = json.NewEncoder(w).Encode(reflection)
 		}).Methods(http.MethodPut)
 		router.HandleFunc("/api/v1/review/reminder-preferences", func(w http.ResponseWriter, req *http.Request) {
 			preferences, err := service.ReminderPreferences(req.Context())

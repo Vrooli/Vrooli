@@ -1,0 +1,100 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { placeFromTimeZone, resolveTheme, skyAt, type SkyMode, type SkyNow, type SkyPlace, type Theme } from "../sky/sun";
+import { usePreferences } from "./preferences";
+
+/** Below this width Planner uses the phone composition (bottom bar, sheets, day strip). */
+export const PHONE_MAX_WIDTH = 760;
+const SKY_RECHECK_MS = 60_000;
+
+export type Device = "desktop" | "phone";
+
+type Appearance = {
+  skyMode: SkyMode;
+  theme: Theme;
+  sky: SkyNow;
+  place: SkyPlace;
+  device: Device;
+  calm: boolean;
+  /** True when motion should stop: Calm, or the device asks for reduced motion. */
+  still: boolean;
+  setSkyMode: (mode: SkyMode) => void;
+  setCalm: (calm: boolean) => void;
+};
+
+const AppearanceContext = createContext<Appearance | null>(null);
+
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const onChange = () => setMatches(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [query]);
+  return matches;
+}
+
+function useMinuteClock(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), SKY_RECHECK_MS);
+    return () => window.clearInterval(id);
+  }, []);
+  return now;
+}
+
+function currentTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return "";
+  }
+}
+
+/** Runs a theme change inside a view transition when motion is allowed. */
+function withViewTransition(still: boolean, apply: () => void) {
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  if (still || typeof doc.startViewTransition !== "function") {
+    apply();
+    return;
+  }
+  doc.startViewTransition(() => flushSync(apply));
+}
+
+export function AppearanceProvider({ children }: { children: ReactNode }) {
+  const { prefs, update } = usePreferences();
+  const phone = useMediaQuery(`(max-width: ${PHONE_MAX_WIDTH}px)`);
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const now = useMinuteClock();
+  const place = useMemo<SkyPlace>(() => prefs.skyPlace ?? placeFromTimeZone(currentTimeZone(), now), [prefs.skyPlace, now]);
+  const sky = useMemo(() => skyAt(now, place), [now, place]);
+  const target = resolveTheme(prefs.sky, sky);
+  const [theme, setTheme] = useState<Theme>(target);
+  const device: Device = phone ? "phone" : "desktop";
+  const still = prefs.calm || reducedMotion;
+
+  useEffect(() => {
+    if (target !== theme) withViewTransition(still, () => setTheme(target));
+  }, [target, theme, still]);
+
+  useEffect(() => {
+    document.body.className = `${theme} ${device}${prefs.calm ? " calm" : ""}`;
+  }, [theme, device, prefs.calm]);
+
+  const setSkyMode = useCallback((mode: SkyMode) => update({ sky: mode }), [update]);
+  const setCalm = useCallback((calm: boolean) => update({ calm }), [update]);
+
+  const value = useMemo<Appearance>(
+    () => ({ skyMode: prefs.sky, theme, sky, place, device, calm: prefs.calm, still, setSkyMode, setCalm }),
+    [prefs.sky, prefs.calm, theme, sky, place, device, still, setSkyMode, setCalm],
+  );
+  return <AppearanceContext.Provider value={value}>{children}</AppearanceContext.Provider>;
+}
+
+export function useAppearance(): Appearance {
+  const value = useContext(AppearanceContext);
+  if (!value) throw new Error("useAppearance must be used inside AppearanceProvider");
+  return value;
+}

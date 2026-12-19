@@ -1,121 +1,45 @@
 # Personal Planner
 
-An adaptive personal planning and focus application that helps people make
-realistic commitments, follow through, and plan better from what actually
-happens — inside a calm, editorial **Observatory** interface (coordinated
-day/night landscape) that is worth opening every morning. The two
-differentiators are **beauty** and **honest accounting**: the numbers
-underneath never lie green.
+A personal planner that makes realistic commitments, follows through, and plans
+better from what actually happens, inside the calm **Observatory** interface:
+a scenery world that follows the sun behind every page. The differentiators are
+**beauty** and **honest accounting**: the server's numbers, shown as computed,
+never lie green.
 
-This scenario was generated from the `react-vite` template and packages
-the standard full-stack Vrooli scenario shape:
-
-- Go API (`api/`)
-- React + TypeScript + Vite UI (`ui/`)
-- CLI wrapper (`cli/`)
-- Lifecycle + health wiring (`.vrooli/service.json`)
-- Requirements registry, generated L0 experience contract, and progress log
-  (`requirements/`, `experience/`, `docs/internal/PROGRESS.md`)
-
-> **Start here:** open the [Personal Planning home](https://docs.google.com/document/d/1k9Ifow_SxI8dkh5SYYBFiEhHqrvZFlZe_2Eyq7Yl20M/edit?tab=t.dc6m4yea535i)
-> for goals, deadlines, manual work, workarounds, lessons and project sources.
-> This checkout owns the Planner application within that broader context.
-> For native delivery, read [`docs/START-HERE.md`](docs/START-HERE.md), then
-> [`GOAL.md`](docs/internal/goal/GOAL.md) and the existing
-> [`QUEUE.md`](docs/internal/goal/QUEUE.md). Team `personal-planner-delivery`
-> continues effort `personal-planner-I18`; the Drive reorganization does not
-> create another commission or expand its accepted product scope.
+Shape: Go API (`api/`), Go CLI (`cli/`), React + TypeScript + Vite UI (`ui/`),
+generated Connect contracts (`packages/proto`), lifecycle wiring
+(`.vrooli/service.json`), requirements (`requirements/`) and page specs
+(`experience/`).
 
 ## What You Get
 
-- Go API (`api/`), Go CLI (`cli/`), and React/Vite UI (`ui/`)
-  coordinated through generated proto contracts.
-- A five-destination product surface — **Today, Plan, Goals, Focus,
-  Review** (plus **Settings**) — carried by the `react-component-library`
-  **navigated-console** shell and styled by the **Observatory** theme
-  (see `DESIGN.md`). Today is the primary surface.
-- Planner opens its private workspace through the existing Vrooli Desktop
-  or managed network connection. **Scenario Authenticator** verifies
-  native Vrooli identities when configured. **Notification Hub** provides
-  optional delivery. SQLite runs in process.
-- Lifecycle metadata, Makefile entrypoints, health checks, endpoint
-  metadata, testing config, and CLI install wiring.
-- Domain-first API shape with per-domain service, repository, schema,
-  handler module, mocks, and tests.
-- SQLite by default. Add external resources to `.vrooli/service.json`
-  only when this scenario actually needs them.
-- UI/CLI guardrails for i18n, accessibility, API base resolution,
-  declarative command args, generated Connect clients, and report-shaped
-  output.
-- Baseline PWA/native-readiness metadata: web app manifest,
-  standalone-mode mobile tags, proxy-safe relative install asset URLs,
-  a minimal app-shell service worker, safe-area CSS tokens, and generic
-  placeholder icons ready for scenario-specific replacement.
-- The application shell, page headers, settings rows, empty states, cards,
-  buttons, badges and async regions come from `react-component-library` as
-  linked package imports. `ui/src/layout/` holds only this scenario's
-  navigation data, mark, and three shell settings; nothing in the tree
-  redraws chrome.
-- Root-level `DESIGN.md` plus generated UI token assets from the
-  selected design kit.
-- Generated `experience/` L0 specs for the starter routes. These are UX
-  intent placeholders, not finished claims; grow them as routes become real.
-- A documentation contract in `docs/manifest.json`, with stubs for
-  domains, flows, data, integrations, monetization, deployment,
-  runbooks, observability, security, performance, and durable
-  decisions.
+- **Today, Inbox, Calendar, Goals, Review** and **Settings**, a rule-for-rule
+  port of the approved v4 Observatory redesign (`ui/src/observatory`). Capture,
+  focus, search and what-if are modes over a page.
+- A server that owns every figure: day capacity and free intervals, slot
+  suggestions, goal forecasts, estimate ratios, the composed Inbox, undo tokens.
+- Sync with other apps: Nutrition Planner meal blocks and prep requests, app
+  requests through source intake, Portfolio changes, machine activity from
+  Vrooli Events, connected Google calendars, and server-resolved "open in app"
+  links.
+- A private workspace opened through Vrooli Desktop or the managed network
+  connection; Scenario Authenticator verifies identities when configured;
+  Notification Hub delivers reminders optionally; SQLite in process.
+- en, ar and ja; an axe sweep of every page in both skies as a test gate;
+  PWA metadata and a minimal service worker.
+- A documentation contract in `docs/manifest.json`.
 
 ## Customize Safely
 
-Continue from the accepted I18 contract and the current native queue, not
-from a fresh-scaffold inventory. Preserve the Observatory design contract
-and durable seams. Confirm any remaining placeholder in current sources
-before replacing it; scaffold-era examples in START-HERE are historical
-reference, not evidence that a feature is absent or permission to reset it.
-
-### The Observatory design contract
-
-`DESIGN.md` at this scenario's root is binding. When you build UI, honor
-it: the token plumbing, the Auto/Day/Night appearance model with
-coordinated scenes, **truthful time geometry** (block width ∝ duration —
-never stretch a 45-minute block to 90 to fit a label), honest state copy
-(available time vs reserve, promise vs forecast, planned vs actual,
-source status vs planner state, empty view vs failed query), and WCAG 2.2
-AA as a release gate — including contrast over the brightest and darkest
-landscape regions. The landscape scene is decorative and sits below the
-work; do not bake task text, the date, buttons, or the timeline into the
-image, and do not substitute a stock operational dashboard and call it
-equivalent. See [`docs/concepts/EXPERIENCE.md`](docs/concepts/EXPERIENCE.md)
-for the surface set and [`docs/guides/choosing-ui.md`](docs/guides/choosing-ui.md)
-for the decide → configure → adopt → build path.
-
-### Historical placeholder guidance
-
-The examples below describe the generated template. Consult current sources
-and the active goal before treating any of them as remaining work:
-
-- The `notes` domain (proto, API, CLI, UI feature) — a worked vertical
-  slice meant to be copied once and then deleted.
-- Starter page content such as the dashboard metric placeholders.
-- The bare-minimum settings surface once your scenario needs more than
-  theme and locale (the product needs a full Settings surface —
-  availability, appearance, focus, integrations, sharing, notifications,
-  data, and learning controls).
-
-### Durable seams to preserve
-
-Treat these as **durable seams** to preserve, even as you rewrite the
-visual layout:
-
-- i18n wiring (`SUPPORTED_LOCALES`, `useTranslation`, `setLocale`).
-- Accessibility primitives (`role`, `aria-*`, `data-testid` selectors).
-- Design tokens (`bg-app-background`, `rounded-panel`, etc.).
-- Library components linked through `react-component-library adoptions link`;
-  ask `adoptions suggest` before hand-rolling anything generic.
-- The shell as a library import, configured in `ui/src/layout/AppShell.tsx`
-  and never redrawn locally; Settings owns every preference.
-- The feature-folder pattern under `ui/src/features/<name>/`.
-- The proto → API → CLI → UI vertical-slice shape.
+- `DESIGN.md` is the design contract and v4 is its oracle: match v4, keep time
+  geometry truthful, keep the world decorative, keep honest state copy.
+- Components render view models; data hooks in `ui/src/observatory/data` are
+  the only place protos appear; the UI never recomputes a server figure.
+- Every visible string goes through the registry in en, ar and ja.
+- Keep the proto, API, CLI and UI slice shape and the per-domain packages.
+- Library components come through `react-component-library adoptions`; the
+  shell is a recorded ejection
+  ([`docs/reference/component-library-gaps.md`](docs/reference/component-library-gaps.md)).
 
 ## Private workspace access
 
@@ -165,55 +89,30 @@ a comprehensive suite for a documentation-only change.
 
 | Need | Start Here |
 |---|---|
-| Orient across Personal Planning sources | [Drive home](https://docs.google.com/document/d/1k9Ifow_SxI8dkh5SYYBFiEhHqrvZFlZe_2Eyq7Yl20M/edit?tab=t.dc6m4yea535i), [`docs/START-HERE.md`](docs/START-HERE.md) |
-| Resume accepted I18 delivery | [`GOAL.md`](docs/internal/goal/GOAL.md), [`CONTRACT.md`](docs/internal/goal/CONTRACT.md), [`QUEUE.md`](docs/internal/goal/QUEUE.md) |
-| Check acceptance and source pins | [`ACCEPTANCE.md`](docs/internal/goal/ACCEPTANCE.md), [`source-manifest.json`](docs/internal/goal/receipts/source-manifest.json) |
-| Read product and implementation references | [`source implementation plan`](docs/reference/source-implementation-plan.md), [`scene integration`](docs/reference/scene-integration-contract.md) |
-| Consult historical template initialization | [`docs/START-HERE.md`](docs/START-HERE.md#initialization-protocol) |
-| Establish UI design language (Observatory contract) | `DESIGN.md` at this scenario's root |
-| Understand the product surfaces + the UI decision | [`docs/concepts/EXPERIENCE.md`](docs/concepts/EXPERIENCE.md) |
-| Decide, configure and adopt the UI | [`docs/guides/choosing-ui.md`](docs/guides/choosing-ui.md) |
-| Map the shell/slot taxonomy and components | [`docs/concepts/UI-ARCHITECTURE.md`](docs/concepts/UI-ARCHITECTURE.md) |
-| Author UX intent | [`experience/README.md`](experience/README.md) |
+| Orient | [`docs/START-HERE.md`](docs/START-HERE.md) |
+| Product and implementation references | [`source implementation plan`](docs/reference/source-implementation-plan.md) |
+| Design language | [`DESIGN.md`](DESIGN.md) |
+| Surfaces and information architecture | [`docs/concepts/EXPERIENCE.md`](docs/concepts/EXPERIENCE.md) |
+| UI code, data flow and sync routes | [`docs/concepts/UI-ARCHITECTURE.md`](docs/concepts/UI-ARCHITECTURE.md) |
+| How the UI was chosen | [`docs/guides/choosing-ui.md`](docs/guides/choosing-ui.md) |
+| Page specs | [`experience/README.md`](experience/README.md) |
 | Run the scenario | [`docs/QUICKSTART.md`](docs/QUICKSTART.md) |
-| Understand the architecture | [`docs/concepts/ARCHITECTURE.md`](docs/concepts/ARCHITECTURE.md) |
-| Map product domains | [`docs/concepts/DOMAINS.md`](docs/concepts/DOMAINS.md) |
-| Track workflows, data, and integrations | [`docs/concepts/FLOWS.md`](docs/concepts/FLOWS.md), [`docs/concepts/DATA.md`](docs/concepts/DATA.md), [`docs/concepts/INTEGRATIONS.md`](docs/concepts/INTEGRATIONS.md) |
-| Capture monetization and launch strategy | [`docs/business/MONETIZATION.md`](docs/business/MONETIZATION.md), [`docs/business/GO-TO-MARKET.md`](docs/business/GO-TO-MARKET.md) |
-| Prepare deployment and operations | [`docs/operations/DEPLOYMENT.md`](docs/operations/DEPLOYMENT.md), [`docs/operations/RUNBOOK.md`](docs/operations/RUNBOOK.md), [`docs/operations/OBSERVABILITY.md`](docs/operations/OBSERVABILITY.md) |
-| Write tests | [`docs/internal/TESTING.md`](docs/internal/TESTING.md) |
-| Add or update seams/fakes | [`docs/internal/SEAMS.md`](docs/internal/SEAMS.md) |
-| Configure env vars, ports, CLI config | [`docs/reference/configuration.md`](docs/reference/configuration.md) |
-| Add API endpoints | [`docs/reference/api-endpoints.md`](docs/reference/api-endpoints.md) |
-| Add CLI commands | [`docs/reference/cli-commands.md`](docs/reference/cli-commands.md) |
+| Architecture and domains | [`docs/concepts/ARCHITECTURE.md`](docs/concepts/ARCHITECTURE.md), [`docs/concepts/DOMAINS.md`](docs/concepts/DOMAINS.md) |
+| Workflows, data, integrations | [`docs/concepts/FLOWS.md`](docs/concepts/FLOWS.md), [`docs/concepts/DATA.md`](docs/concepts/DATA.md), [`docs/concepts/INTEGRATIONS.md`](docs/concepts/INTEGRATIONS.md) |
+| App requests, machine activity, open URLs | [`docs/operations/SOURCE-INTAKE.md`](docs/operations/SOURCE-INTAKE.md) |
+| Nutrition Planner events | [`docs/nutrition-event-contract.md`](docs/nutrition-event-contract.md) |
+| Portfolio | [`docs/operations/PORTFOLIO.md`](docs/operations/PORTFOLIO.md) |
+| Monetization and launch | [`docs/business/MONETIZATION.md`](docs/business/MONETIZATION.md), [`docs/business/GO-TO-MARKET.md`](docs/business/GO-TO-MARKET.md) |
+| Deployment and operations | [`docs/operations/DEPLOYMENT.md`](docs/operations/DEPLOYMENT.md), [`docs/operations/RUNBOOK.md`](docs/operations/RUNBOOK.md), [`docs/operations/OBSERVABILITY.md`](docs/operations/OBSERVABILITY.md) |
+| Tests and seams | [`docs/internal/TESTING.md`](docs/internal/TESTING.md), [`docs/internal/SEAMS.md`](docs/internal/SEAMS.md) |
+| Configuration, endpoints, CLI | [`docs/reference/configuration.md`](docs/reference/configuration.md), [`docs/reference/api-endpoints.md`](docs/reference/api-endpoints.md), [`docs/reference/cli-commands.md`](docs/reference/cli-commands.md) |
 
 ## Working Rules
 
-1. **Read [`docs/START-HERE.md`](docs/START-HERE.md) first**, then resume the existing I18 goal and queue.
-2. **Use the goal ledger for current progress.** `make orient` describes historical scaffold gates, not current epoch acceptance.
-3. **Follow the accepted contract and current directives.** Keep requirements aligned with admitted work; Drive authoring or an old implementation sequence does not reset the commission.
-4. **Read root `DESIGN.md` before UI work.** Tokens, motion, and status semantics are binding; specific component lists in the design are illustrative — implement everything your scenario actually needs.
-5. **Keep `experience/` aligned with routes.** Start at L0, then add priorities, claims, bindings, states, and journeys before flipping pages active.
-6. **Update `docs/concepts/DOMAINS.md`** before adding product code.
-7. **Keep `docs/manifest.json` accurate.** Durable docs should be registered there with a truthful maturity value.
-8. **Append progress entries** to `docs/internal/PROGRESS.md` whenever you land work.
-9. **Add resources** to `.vrooli/service.json` only when needed; this scenario ships with no resource dependencies (SQLite is in-process).
-10. **Keep boundaries**: only edit within this scenario's directory.
-
-## pnpm Everywhere
-
-This scenario assumes pnpm. If you run another package manager, convert
-lockfiles yourself before committing. Scripts use `pnpm` directly (no
-`npm` fallbacks) to reduce drift.
-
-## Need Inspiration?
-
-For the product itself, look at the calm/editorial tier of personal
-planners — Sunsama, Amie, Structured, Fantastical — for the bar on beauty
-and daily-open appeal, and beat them on honest accounting (see
-[`docs/concepts/EXPERIENCE.md`](docs/concepts/EXPERIENCE.md) and
-[`docs/business/MONETIZATION.md`](docs/business/MONETIZATION.md)). Read
-`DESIGN.md` and `docs/guides/choosing-ui.md` before opening `ui/`. For the
-template mechanics, open `scenarios/browser-automation-studio/` to see the
-same template shape taken to completion on the API and CLI side; its UI
-predates the library shell.
+1. Read [`docs/START-HERE.md`](docs/START-HERE.md) and `DESIGN.md` before UI work.
+2. Update [`docs/concepts/DOMAINS.md`](docs/concepts/DOMAINS.md) before adding product code.
+3. Keep `experience/` aligned with routes and `docs/manifest.json` with the docs.
+4. Record landed work in [`docs/internal/PROGRESS.md`](docs/internal/PROGRESS.md).
+5. Add resources to `.vrooli/service.json` only when needed (SQLite is in process).
+6. Change dependencies through Scenario Dependency Analyzer; scripts use pnpm.
+7. Edit only within this scenario's directory unless a contract owner agrees.

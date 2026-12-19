@@ -49,6 +49,13 @@
           "phase": "unit",
           "status": "implemented",
           "notes": "Signed searches expose literal titles and destinations only in the current private workspace, including its visible source intents."
+        },
+        {
+          "notes": "Each settings section opens with its own controls and Settings reopens on the last one used. Runs on routed test storage.",
+          "ref": "bas/cases/settings/panes-open-and-the-last-one-is-remembered.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
         }
       ]
     },
@@ -89,6 +96,27 @@
           "phase": "unit",
           "status": "implemented",
           "notes": "F02 / T04. The production workspace routes conserve accepted effort across a dated split and reopen both records after restart."
+        },
+        {
+          "notes": "Calendar answers at /calendar with its title, range and Day, Week and Month switch.",
+          "ref": "bas/cases/experience-spec/calendar.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "The desktop calendar offers Previous, Today, Next, the view switch, filters, display options, Routines and Try a change beside the month and the To schedule tray.",
+          "ref": "bas/cases/calendar/toolbar-offers-every-control.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "On a phone, Day, Week and Month follow ?day= and ?pv= and name the range they show, without changing a setting.",
+          "ref": "bas/cases/calendar/phone-views-follow-the-address.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
         }
       ]
     },
@@ -155,6 +183,20 @@
           "phase": "unit",
           "status": "implemented",
           "notes": "F07 / T06 / T13. A signed workspace exercises native and passive prerequisite release and a stale source review. Stale source work preserves booked capacity and loses forecast effort credit and finish dates."
+        },
+        {
+          "notes": "Today states how the day fits (fits, over by, or a day off), names Meetings, Planned, Buffer and Free, and counts Scheduled and Any time today without asserting any one workspace's figures.",
+          "ref": "bas/cases/today/fit-sentence-day-parts-and-groups.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "Each day part opens an explanation of how it is counted; Open calendar and Start early lead on. Runs on routed test storage.",
+          "ref": "bas/cases/today/day-parts-explain-themselves.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
         }
       ]
     },
@@ -168,15 +210,36 @@
       "validation": [
         {
           "type": "test",
-          "ref": "ui/src/pages/DashboardPage.test.tsx",
+          "ref": "ui/src/observatory/pages/today/TodayPage.test.tsx",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Today renders actionable work and its remaining capacity, and gives an empty workspace a persisted manual capture route."
+          "notes": "Today projects the engine's fit, sorts work into slipped, scheduled, any time and done, checks a row off with Undo on the server, and offers slipped work the gaps the engine says it fits."
         },
         {
           "type": "manual",
           "status": "planned",
           "notes": "The comparative first-use journey is tracked separately from these Today component checks."
+        },
+        {
+          "notes": "Today answers at / with its long date heading, greeting kicker and fit sentence.",
+          "ref": "bas/cases/experience-spec/today.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "On a phone Today opens on the List view and draws the agenda only when asked.",
+          "ref": "bas/cases/today/phone-opens-on-the-list.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "On a phone the List and Agenda views swap, and the You sheet reaches Review. Runs on routed test storage.",
+          "ref": "bas/cases/today/phone-switches-between-list-and-agenda.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
         }
       ]
     },
@@ -190,22 +253,64 @@
       "validation": [
         {
           "type": "test",
-          "ref": "ui/src/theme/ThemeProvider.test.tsx",
+          "ref": "ui/src/observatory/model/model.test.ts",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Checks explicit Day and Night, the local night boundary in Auto, and saved appearance across provider remount."
+          "notes": "Auto resolves day and night from NOAA sun times for the workspace's place and names the next change."
         },
         {
           "type": "test",
-          "ref": "ui/src/components/ObservatoryScene.test.tsx",
+          "ref": "ui/src/App.test.tsx",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Checks responsive scene composition and alignment with the resolved Night appearance."
+          "notes": "Choosing Night in the top bar's sky control switches the document to the night theme."
         },
         {
           "type": "manual",
           "status": "planned",
           "notes": "The visual release gate uses painted geometry, accessibility and device measurements from the Observatory experience matrix."
+        },
+        {
+          "notes": "Settings answers at /settings with its eight sections and one open.",
+          "ref": "bas/cases/experience-spec/settings.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "An unknown settings section opens Settings and changes nothing.",
+          "ref": "bas/cases/settings/unknown-section-falls-back.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "The old /plan*, /focus and /search addresses land on Calendar, Inbox and Today.",
+          "ref": "bas/cases/shell/old-addresses-land-on-their-new-home.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "The desktop rail lists every destination and the Sky control offers Auto, Day and Night with one chosen.",
+          "ref": "bas/cases/shell/rail-offers-every-destination.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "On a phone the tab bar replaces the rail and marks the current tab.",
+          "ref": "bas/cases/shell/phone-navigation.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "The rail takes the owner to every destination and the Sky control switches the page between Night and Day. Runs on routed test storage.",
+          "ref": "bas/cases/shell/rail-and-sky-controls-work.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
         }
       ]
     },
@@ -230,6 +335,13 @@
           "phase": "unit",
           "status": "implemented",
           "notes": "T08. Background discard revokes a ready proposal atomically and persists the canceled receipt even if queue publication is interrupted."
+        },
+        {
+          "notes": "Capture reads a day, time and length from one sentence, shows where it would add the task without saving, and finds pages. Runs on routed test storage.",
+          "ref": "bas/cases/capture/palette-reads-a-sentence-and-finds-pages.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
         }
       ]
     }

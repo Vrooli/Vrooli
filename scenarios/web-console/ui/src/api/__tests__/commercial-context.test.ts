@@ -176,6 +176,13 @@ describe("subscription and credential REST wrappers", () => {
     expect((await getSubscriptionSession()).canImportMachineToken).toBe(true);
   });
 
+  it("keeps account checks metadata-only and takes import authority solely from the server header", async () => {
+    stubFetch(() => Response.json({ configured: true, canImportMachineToken: true, value: "sensitive", provider_state: {} }));
+    await expect(getSubscriptionSession()).resolves.toEqual({ configured: true, canImportMachineToken: false });
+    stubFetch(() => Response.json({ configured: "yes" }));
+    await expect(getSubscriptionSession()).rejects.toThrow("Invalid subscription session metadata");
+  });
+
   it("fetches subscription session status with an auth header when signed in", async () => {
     auth.getAccessToken.mockResolvedValue("tok");
     const mock = stubFetch(() => new Response(JSON.stringify({ configured: true, provider_state: "ok" }), { status: 200 }));

@@ -19,7 +19,7 @@ func chromeExtensionHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Local workspace required", http.StatusForbidden)
 		return
 	}
-	dir := filepath.Join(cliutil.ResolveRepoRoot(), "scenarios", "scenario-to-extension", "templates", "selected-tab-bridge")
+	dir := filepath.Join(cliutil.ResolveRepoRoot(), "scenarios", "device-control", "extension")
 	manifest, err := os.Stat(filepath.Join(dir, "manifest.json"))
 	if !filepath.IsAbs(dir) || err != nil || !manifest.Mode().IsRegular() {
 		http.Error(w, "Chrome extension unavailable", http.StatusNotFound)

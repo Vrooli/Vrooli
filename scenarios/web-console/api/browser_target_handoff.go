@@ -9,13 +9,14 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/authn"
 	"web-console/internal/sessionstore"
+
+	"github.com/vrooli/api-core/discovery"
 )
 
 type browserTargetHandoffSelection struct {
@@ -105,9 +106,8 @@ func (r *webConsoleBrowserPaneReceiptResolver) requestWorkspaceHandoff(ctx conte
 	if err != nil {
 		return "", err
 	}
-	endpoint, err := url.Parse(base)
-	if err != nil || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || endpoint.Host == "" ||
-		endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
+	endpoint, err := discovery.ParseHTTPOrigin(base)
+	if err != nil {
 		return "", errors.New("Agent Manager URL unavailable")
 	}
 	body, err := json.Marshal(struct {

@@ -1,5 +1,9 @@
 # MB4 run/thread to BAS session association audit
 
+> This audit records the original broker. Since December 17, 2026, [Web Console](../../api/browser_pane_receipt.go)
+> resolves a managed pane through Agent Manager. [Device Control](../../../device-control/browser/automation/agentaccess/)
+> owns the browser lease and evidence.
+
 Scope: read-only source audit for the Web Console managed-browser workspace. No
 browser sessions were opened and no runtime identity headers were forwarded.
 

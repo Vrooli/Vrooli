@@ -62,7 +62,7 @@ func newBackupJourney(t *testing.T) *backupJourney {
 		t.Fatal(err)
 	}
 	cache := strings.Fields(string(caches))
-	cmd := exec.Command("go", "test", "./journeytest", "-run", "^TestJourneyDoorServer$", "-count=1", "-v", "-timeout", "12m")
+	cmd := exec.Command("go", "test", "-tags=lpbs_qualification", "./journeytest", "-run", "^TestJourneyDoorServer$", "-count=1", "-v", "-timeout", "12m")
 	cmd.Dir = "../../landing-page-business-suite/api"
 	cmd.Env = append(os.Environ(), "GOWORK=off", "VROOLI_JOURNEY_DOOR_SERVER=1", "VROOLI_JOURNEY_CONSUMER=1", "VROOLI_JOURNEY_ROUTER_URL="+upstream.URL)
 	output, err := cmd.StdoutPipe()
@@ -306,9 +306,19 @@ func TestCodingBackupProductionJourney(t *testing.T) {
 			t.Fatal("original conversation lost")
 		}
 	case "TestJ6_NoCreditsSpentWithoutConsent":
-		status, _ := j.request(t, "POST", "/api/v1/coding-backup/restart", map[string]string{"session_id": old, "source": "credits"})
+		// Reading the offer is free and records nothing; only the owner's tap on
+		// a route the offer still contains can grant or spend credits.
+		status, data := j.request(t, "GET", "/api/v1/coding-backup/offer?session_id="+old, nil)
+		if status != 200 {
+			t.Fatalf("offer: %d %s", status, data)
+		}
+		status, data = j.request(t, "GET", "/api/v1/coding-backup?session_id="+old, nil)
+		if status != 200 || strings.Contains(string(data), `"consent":{`) {
+			t.Fatalf("offer recorded consent: %d %s", status, data)
+		}
+		status, _ = j.request(t, "POST", "/api/v1/coding-backup/continue", map[string]string{"session_id": old, "route_id": "credits:not-offered"})
 		if status != 409 {
-			t.Fatalf("unconsented restart returned %d", status)
+			t.Fatalf("unoffered route returned %d", status)
 		}
 		if j.calls.Load() != 0 {
 			t.Fatal("unconsented credits spent")
@@ -357,9 +367,9 @@ func TestCodingBackupProductionJourney(t *testing.T) {
 		}
 	case "TestJ6_SwitchBackWorks":
 		j.consent(t, 5000, true)
-		status, data := j.request(t, "POST", "/api/v1/coding-backup/restart", map[string]string{"session_id": old, "source": "credits"})
+		status, data := j.request(t, "POST", "/api/v1/coding-backup/continue", map[string]string{"session_id": old, "route_id": "credits:codex"})
 		if status != 200 {
-			t.Fatalf("initial paid restart: %d %s", status, data)
+			t.Fatalf("initial paid continuation: %d %s", status, data)
 		}
 		var paid struct {
 			ID string `json:"id"`
@@ -372,7 +382,7 @@ func TestCodingBackupProductionJourney(t *testing.T) {
 			t.Fatal("paid session never became active")
 		}
 		t.Log("SM8 trace: subscription -> structured synthetic limit -> consent -> paid replacement -> real inference")
-		status, data = j.request(t, "POST", "/api/v1/coding-backup/restart", map[string]string{"session_id": paid.ID, "source": "subscription"})
+		status, data = j.request(t, "POST", "/api/v1/coding-backup/continue", map[string]string{"session_id": paid.ID, "route_id": routeSubscription})
 		if status != 200 {
 			t.Fatalf("switch back: %d %s", status, data)
 		}

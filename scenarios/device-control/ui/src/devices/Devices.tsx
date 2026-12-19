@@ -216,7 +216,11 @@ export function Devices({ live = false }: { live?: boolean }) {
   const kind = params.get("kind") as Kind;
   const filter = Object.prototype.hasOwnProperty.call(kinds, kind) ? kind : "all";
   const chrome = params.get("connect") === "chrome";
-  const surfaces = data?.surfaces ?? [];
+  // The durable workspace browser profile is shown only while a browser is
+  // actually running. Opening a fresh one lives under Connect → Browser.
+  const surfaces = (data?.surfaces ?? []).filter(
+    (surface) => !(surface.kind === "browser" && surface.is_default && surface.availability !== "ready"),
+  );
   // Pick alternatives before filtering so a search never changes the cover
   // on a result. Per-ID hues remain stable across refreshes and sorting.
   const variants = useMemo(() => {

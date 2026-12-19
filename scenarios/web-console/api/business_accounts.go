@@ -28,6 +28,12 @@ type businessAccountUsageView struct {
 	Reserved          map[string]int64   `json:"reserved"`
 	Remaining         map[string]int64   `json:"remaining"`
 	DisplayCredits    map[string]float64 `json:"display_credits"`
+	// Wallet is LPBS's admission view: available is what a request is checked
+	// against; on_hold explains settled money that is not spendable yet.
+	Wallet *struct {
+		Available int64 `json:"available"`
+		OnHold    int64 `json:"on_hold"`
+	} `json:"wallet,omitempty"`
 }
 
 func (s *Server) businessAccountsHandler(w http.ResponseWriter, r *http.Request) {

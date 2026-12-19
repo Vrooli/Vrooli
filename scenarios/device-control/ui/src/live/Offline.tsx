@@ -16,6 +16,9 @@ import { Connect } from "../devices/Connect";
 import { ConnectionDetails } from "../devices/DeviceDetails";
 import { GuestLifetime } from "../devices/Guest";
 import { PairTV } from "../devices/PairTV";
+import { DeviceStatus } from "../devices/status/DeviceStatus";
+import { situationFromDevice } from "../devices/status/situation";
+import { WirelessPairing } from "../devices/status/WirelessPairing";
 import { requiresPairing } from "../devices/identity";
 import { useTranslation } from "../i18n";
 
@@ -36,6 +39,9 @@ export function Offline({ surface, history }: { surface: Surface; history: () =>
   const authorize = surface.connection_issue === "authorization_required";
   const pairing = requiresPairing(surface);
   const canReconnect = !cloud && (surface.capabilities.includes("open") || !!device);
+  const situation = situationFromDevice(surface);
+  const android =
+    surface.kind === "device" && !!device && device.onboarding_kind !== "ios" && !iosSimulator(surface);
   const query = useQueryClient();
   const [guide, setGuide] = useState(false);
   const [paired, setPaired] = useState(false);
@@ -54,6 +60,47 @@ export function Offline({ surface, history }: { surface: Surface; history: () =>
     },
   });
 
+  const check = (
+    <button onClick={() => reconnect.mutate()} disabled={reconnect.isPending}>
+      <RotateCw size={17} aria-hidden />
+      {t(reconnect.isPending ? strings.access.checking : connect.check)}
+    </button>
+  );
+
+  // A device we can name gets the same guided, illustrated card as the connect
+  // flow — steps, an action, and (for phones) the wireless pairing step —
+  // instead of a bare headline or a raw driver error.
+  if (situation && !pairing && !guest) {
+    return (
+      <section className="panel stack offline">
+        <DeviceStatus
+          situation={situation}
+          defaultOpen
+          subject={surface.name}
+          action="reconnect"
+          onAction={canReconnect ? () => reconnect.mutate() : undefined}
+          onPaired={() => reconnect.mutate()}
+        />
+        {android && <WirelessPairing onPaired={() => reconnect.mutate()} />}
+        {reconnect.isError && (
+          <p role="status" className="offline-note">
+            {t(connect.stillOffline)}
+          </p>
+        )}
+        <div className="row offline-actions">
+          <button className="ghost" onClick={history}>
+            <Clock3 size={17} aria-hidden />
+            {t(strings.detail.history)}
+          </button>
+        </div>
+        <details>
+          <summary>{t(strings.inventory.details)}</summary>
+          <ConnectionDetails surface={surface} />
+        </details>
+      </section>
+    );
+  }
+
   const title = pairing
     ? connect.pairTitle
     : authorize
@@ -70,12 +117,6 @@ export function Offline({ surface, history }: { surface: Surface; history: () =>
         : device?.strategy_id === "google-cast"
           ? connect.castHint
           : undefined;
-  const check = (
-    <button onClick={() => reconnect.mutate()} disabled={reconnect.isPending}>
-      <RotateCw size={17} aria-hidden />
-      {t(reconnect.isPending ? strings.access.checking : connect.check)}
-    </button>
-  );
   return (
     <section className="panel stack offline">
       <h2>{t(title)}</h2>

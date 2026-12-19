@@ -292,6 +292,12 @@
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       },
       {
+        "id": "edge-open-workspace-hydrate-wait",
+        "source": "open-workspace",
+        "target": "hydrate-wait",
+        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
+      },
+      {
         "id": "e2",
         "source": "hydrate-wait",
         "target": "activate-messages-session",

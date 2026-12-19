@@ -32,7 +32,7 @@ func (r *fixedBrowserPaneReceiptResolver) Issue(_ context.Context, webSessionID,
 func (r *fixedBrowserPaneReceiptResolver) List(context.Context, string) (paneSessionListResponse, error) {
 	return r.list, nil
 }
-func (r *fixedBrowserPaneReceiptResolver) IssueHandle(_ context.Context, handle, role string) (paneReceiptGrant, error) {
+func (r *fixedBrowserPaneReceiptResolver) IssueHandle(_ context.Context, handle, role string, _ bool) (paneReceiptGrant, error) {
 	r.called.Add(1)
 	if len(handle) != 48 || role != "observe" {
 		return paneReceiptGrant{}, context.Canceled
@@ -160,6 +160,18 @@ func TestBrowserStreamProxyExchangesReceiptForOwnerCookieAndRelaysFrames(t *test
 }
 
 func TestBrowserHubProxyMessageAllowlistIsSessionBound(t *testing.T) {
+	for _, tc := range []struct {
+		payload string
+		want    bool
+	}{
+		{`{"type":"tab_preview_private","session_id":"s-1"}`, true},
+		{`{"type":"tab_preview_private","session_id":"s-2"}`, false},
+		{`{"type":"tab_preview_private","session_id":"s-1","value":"secret"}`, false},
+	} {
+		if got := allowedBrowserHubOutput(websocket.TextMessage, []byte(tc.payload), "s-1"); got != tc.want {
+			t.Errorf("private preview event allow=%v, want %v", got, tc.want)
+		}
+	}
 	for _, test := range []struct {
 		name    string
 		payload string
@@ -210,10 +222,10 @@ func TestBrowserHubProxyMessageAllowlistIsSessionBound(t *testing.T) {
 		t.Fatal("page title reached the browser frame envelope")
 	}
 	if safeHeader["viewport_width"] != float64(1280) || safeHeader["viewport_height"] != float64(720) {
-		t.Fatalf("BAS CSS viewport was not preserved: %#v", safeHeader)
+		t.Fatalf("Device Control CSS viewport was not preserved: %#v", safeHeader)
 	}
 	if safeHeader["input_source"] != source || safeHeader["page_id"] != nil {
-		t.Fatalf("BAS input source and private page identity were not projected correctly: %#v", safeHeader)
+		t.Fatalf("Device Control input source and private page identity were not projected correctly: %#v", safeHeader)
 	}
 	for _, raw := range []string{`""`, `"ABCDEF1234567890abcdef1234567890"`, `"a-page-id"`, `42`} {
 		packet := browserFramePacket(t, `{"version":1,"session_id":"s-1","input_source":`+raw+`}`, []byte{0xff, 0xd8})
@@ -305,7 +317,7 @@ func TestBrowserStreamProxyRejectsInvalidAttachBeforeOwnerCall(t *testing.T) {
 	}
 }
 
-func TestBrowserStreamProxyKeepsBASReceiptDenialFailClosed(t *testing.T) {
+func TestBrowserStreamProxyKeepsBrowserReceiptDenialFailClosed(t *testing.T) {
 	var streamDials atomic.Int32
 	owner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/ws/sessions/session-42" {
@@ -320,6 +332,20 @@ func TestBrowserStreamProxyKeepsBASReceiptDenialFailClosed(t *testing.T) {
 	router.Handle("/api/v1/browser/stream", proxy).Methods(http.MethodGet)
 	web := httptest.NewServer(router)
 	defer web.Close()
+	t.Run("unissued control has no handback", func(t *testing.T) {
+		conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(web.URL, "http")+"/api/v1/browser/stream", http.Header{"Origin": []string{web.URL}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		if err := conn.WriteJSON(browserStreamAttach{Type: "attach", Role: "control", PaneHandle: strings.Repeat("a", 48)}); err != nil {
+			t.Fatal(err)
+		}
+		var frame struct{ Reason string }
+		if err := conn.ReadJSON(&frame); err != nil || frame.Reason != "control_not_issued" {
+			t.Fatalf("unexpected denial %v %v", frame, err)
+		}
+	})
 	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(web.URL, "http")+"/api/v1/browser/stream", http.Header{"Origin": []string{web.URL}})
 	if err != nil {
 		t.Fatal(err)
@@ -339,7 +365,7 @@ func TestBrowserStreamProxyKeepsBASReceiptDenialFailClosed(t *testing.T) {
 		t.Fatalf("expected explicit policy close after denial, got %v", err)
 	}
 	if streamDials.Load() != 0 {
-		t.Fatalf("Hub stream opened %d times after BAS denied the receipt", streamDials.Load())
+		t.Fatalf("Hub stream opened %d times after Device Control denied the receipt", streamDials.Load())
 	}
 }
 

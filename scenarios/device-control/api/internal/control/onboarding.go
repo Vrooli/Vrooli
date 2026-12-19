@@ -106,10 +106,26 @@ func (s *Service) OnboardingLive(ctx context.Context, kind string) []map[string]
 		services, err := s.DiscoverLAN(ctx)
 		return applyGoogleTVOnboardingProbe(rungs, services, err)
 	case "android":
+		s.recoverStaleADBServer(ctx)
 		if adapter, ok := s.registry.Get("android-adb"); ok {
 			if _, allowed := adapter.(strategy.Enumerator); allowed {
 				devices, _ := s.DiscoverDevices(ctx, "android", "")
 				applyAndroidOnboardingProbe(rungs, devices, sampleUSBLink())
+			}
+			// A phone with wireless debugging on advertises over mDNS before it
+			// is paired. Report that so the connect ladder guides to pairing
+			// rather than claiming no phone is present.
+			if advertiser, ok := adapter.(interface {
+				WirelessPairingAdvertised(context.Context) bool
+			}); ok && advertiser.WirelessPairingAdvertised(ctx) {
+				for _, rung := range rungs {
+					if rung["id"] == "wireless-adb" {
+						rung["advertised"] = "true"
+						if rung["status"] != strategy.StatusAvailable {
+							rung["next_action"] = "Pair this phone with its six-digit code to connect wirelessly."
+						}
+					}
+				}
 			}
 		}
 		if s.canUnlockPhone(ctx) {
@@ -134,6 +150,38 @@ func (s *Service) canUnlockPhone(ctx context.Context) bool {
 		}
 	}
 	return false
+}
+
+// recoverStaleADBServer restarts the local adb server when the USB bus shows an
+// Android device that adb is not listing. A reboot can leave the server unable
+// to see a freshly attached phone; the restart is the standard fix and lets the
+// phone appear over USB so it can be unlocked. Rate-limited so a plugged-in
+// phone with debugging off is restarted at most once per cooldown.
+func (s *Service) recoverStaleADBServer(ctx context.Context) {
+	if s == nil || s.registry == nil {
+		return
+	}
+	base, ok := s.registry.Get("android-adb")
+	if !ok {
+		return
+	}
+	restarter, ok := base.(interface {
+		ADBServerSeesUSBDevice(context.Context) bool
+		RestartADBServer(context.Context) error
+	})
+	if !ok {
+		return
+	}
+	if selectedUSBInspector().Inspect().Status != usbBusPresent {
+		return
+	}
+	if restarter.ADBServerSeesUSBDevice(ctx) {
+		return
+	}
+	if !s.adbServer.allow(time.Now(), 90*time.Second) {
+		return
+	}
+	_ = restarter.RestartADBServer(ctx)
 }
 
 // androidRouteAvailable reports whether one route of a composed Android device

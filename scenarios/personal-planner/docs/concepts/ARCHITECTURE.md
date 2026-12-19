@@ -1,5 +1,7 @@
 # Architecture — Personal Planner
 
+## Purpose Of This Document
+
 This document is the scenario's system map. It explains the shape of
 Personal Planner — an adaptive personal planning and focus application
 with the operator-approved *Observatory* day/night visual direction —
@@ -18,7 +20,6 @@ UX** (the Observatory scene is the wedge that earns the daily open). The
 architecture keeps those two promises honest by isolating a pure
 scheduling kernel from every side effect and routing every mutation
 through a single authoritative command surface.
-
 
 This document owns:
 
@@ -67,8 +68,8 @@ that is deliberately fenced off from every side effect.
         │   ui/    │◀──────────▶ │  api/   │◀──────────▶ │  cli/   │
         │ React    │    -RPC     │   Go     │    -RPC     │   Go     │
         │ + Vite   │             │ HTTP     │             │ cli-core │
-        │ (RCL     │             │  edge    │             │          │
-        │  shell)  │             └────┬─────┘             └──────────┘
+        │ (Observ- │             │  edge    │             │          │
+        │  atory)  │             └────┬─────┘             └──────────┘
         └──────────┘                  │
                                       ▼
                         ┌──────────────────────────┐
@@ -96,7 +97,7 @@ that is deliberately fenced off from every side effect.
 | Surface | Role | Owns | Does Not Own |
 |---|---|---|---|
 | API (`api/`) | Scenario core | Business rules, the pure kernel, persistence, integrations, command service, transport edge | Browser state, CLI formatting |
-| UI (`ui/`) | Browser presentation over the react-component-library shell | Observatory theme, components, i18n, accessibility, appearance model, browser interaction | Business rules, persistence policy, scheduling math |
+| UI (`ui/`) | Browser presentation: the Observatory (`ui/src/observatory`) | Observatory theme, components, i18n, accessibility, appearance model, browser interaction | Business rules, persistence policy, scheduling math |
 | CLI (`cli/`) | Operator/agent wrapper | Argument parsing, output formatting, API invocation at parity with the UI | Business rules, duplicated validation, a second command path |
 | Contracts (`packages/proto/schemas/personal-planner/`) | Wire shape | Proto messages/services and generated clients | Hand-written route/type mirrors |
 
@@ -114,10 +115,10 @@ approximations.
 The scenario owns:
 
 - source code under `api/`, `ui/`, and `cli/`,
-- the pure kernel under `api/internal/planning/`,
-  `api/internal/capacity/`, and `api/internal/forecasts/`,
-- the shared command envelope under `api/internal/command/` and the
-  temporal helpers under `api/internal/temporal/`,
+- the scheduling and capacity engines in `api/internal/calendar/`
+  (`day_capacity.go`, `suggest.go`, `work_slots.go`) and the forecast kernel
+  in `api/internal/forecasts/`,
+- the temporal helpers under `api/internal/temporal/`,
 - generated-scenario docs under `docs/`,
 - scenario lifecycle metadata under `.vrooli/`,
 - scenario-specific requirements under `requirements/`,
@@ -194,9 +195,8 @@ report.
 ### The command envelope
 
 Every mutation — from HTTP, CLI, internal tools, or a source adapter —
-flows through **one application-command layer** (`api/internal/command/`,
-plan §20.1, OT-P0-007). That layer, not the transport, enforces the
-consistent behavior the product depends on:
+is a domain service command (plan §20.1, OT-P0-007), never a transport
+concern. Each domain's service enforces the same behavior:
 
 - **Actor and workspace** come from authenticated context, never from a
   client-supplied tenant identifier (INV-01).
@@ -267,14 +267,13 @@ business-vocabulary-free and used by unrelated domains or surfaces.
 | `api/internal/server/` | Compose modules and middleware into one HTTP server. | Server lifecycle is not a product capability. | API entrypoint and handler modules. |
 | `api/internal/module/` | Shared module and endpoint descriptor types. | Domain modules return this common shape. | Handler packages, server, endpoint codegen. |
 | `api/internal/modules/` | Thin registry for schemas and endpoints. | Boot/codegen need central lists; logic stays domain-owned. | `main.go`, `gen-endpoints`. |
-| `api/internal/command/` | The command envelope (actor/workspace/idempotency/revision/transaction/outbox). | Cross-cutting; every domain mutation shares it. | All domain services. |
 | `api/internal/temporal/` | Timezone, interval, and recurrence/instance-identity helpers. | A library many domains call; owns no state. | calendar, capacity, planning, forecasts. |
 | `api/internal/database/` | System schema, per-domain schema registration seam, and DB reachability. | Cross-cutting DB infrastructure, not one domain's data. | API boot, health, domain repositories. |
-| `api/internal/clock/` | Deterministic time seam injected into date-sensitive logic and the kernel. | Time is cross-cutting and test-substitutable. | Middleware, repositories, kernel. |
+| `api/internal/httpc/`, `httpx/`, `middleware/` | Outbound HTTP seam, error mapping, logging and security headers. | Transport plumbing with no product vocabulary. | Server, integrations, handlers. |
 | `api/internal/testutil/` | Cross-domain test harnesses and fakes. | Used by unrelated domains; domain fakes stay domain-local. | API tests. |
-| `ui/src/layout/` | react-component-library shell configuration (shell constants, nav data, brand mark). | Shell is configured, not redrawn; not a product capability. | UI entrypoint, features. |
-| `ui/src/components/` | Shared presentation primitives and the illustrative reusable domain components. | Used by unrelated UI features and both the full planner and compact source-app widgets. | UI features. |
-| `ui/src/test-utils/` | Cross-feature render helpers, a11y helpers, and model tests. | Used by unrelated UI features. | UI tests. |
+| `ui/src/observatory/{ui,state,shell,world,sky}` | Observatory pieces, state (preferences, appearance, overlays, toast), frame, scenery and sun maths. | Shared by every page; no domain rules. | Pages and overlays. |
+| `ui/src/api/` | Thin Connect and REST clients. | Transport only. | `observatory/data`. |
+| `ui/src/observatory/testing/rig.tsx` | The one test rig: providers, RPC stubs, empty replies. | Used by every UI test; lint keeps it out of production. | UI tests. |
 
 The pure kernel (`planning`/`capacity`/`forecasts`) is **not** generic
 infrastructure — it is product logic and lives in its owning domains.
@@ -292,14 +291,15 @@ fixed order so contracts lead and every surface stays in sync:
    `make generate`.
 2. **API domain** — add domain code under `api/internal/<domain>/`,
    including a repository behind an interface and a domain-local
-   `schema.sql`; route every mutation through `api/internal/command/`.
+   `schema.sql`; mutations are service commands with actor, workspace,
+   revision and, where retries happen, idempotency.
 3. **Transport** — add handler code under `api/handlers/<domain>/`
    translating Connect requests into command/query calls.
 4. **CLI** — add commands under `cli/domains/<domain>/` at parity with
    the UI, emitting both machine-readable JSON and concise human output.
-5. **UI** — add API wrappers under `ui/src/api/<domain>.ts` and feature
-   code under `ui/src/features/<domain>/`, composing the shared domain
-   components rather than a per-screen task card.
+5. **UI** — add hooks in `ui/src/observatory/data/<area>.ts`, pure logic in
+   `observatory/model/`, and components in the owning page or overlay,
+   reusing the Observatory pieces.
 6. **Register and document** — register schemas/endpoints in
    `api/internal/modules/registry.go`, mount the module in
    `api/main.go`, update selectors/strings/tests, and update the docs
@@ -314,29 +314,13 @@ retention update [`DATA.md`](DATA.md); for temporal behavior update
 
 ## Architecture Maturity
 
-**This scenario is at documentation-first initialization.** The
-contracts, the thirteen product domains, the derived/authoritative data
-model, and the module boundaries are *modeled and documented*; **there is
-no product code yet**. Nothing in this scenario is "implemented" — the
-tables below describe the target shape to build against and the template
-scaffolding that ships with a generated scenario, not shipped product
-behavior.
-
 | Area | Maturity | Evidence | Remaining Work |
 |---|---|---|---|
-| Contracts / domains | Designed | 13 product domains + `health` infra domain modeled in `DOMAINS.md`; API surface and command envelope modeled in this doc and the plan (§20, §22). | Author proto services per domain; no `.proto`, Go, or TS product code exists yet. |
-| Pure kernel | Designed | Snapshot-in/result-out contract and invariants (INV-06, INV-11, INV-15) specified; fixtures F01–F16 enumerated. | Implement the deterministic solver and its fixtures. |
-| API | Template scaffold + design | Generated `react-vite` template ships module registry, per-domain schema seam, and a fenced `notes` example; command envelope is designed, not built. | Replace the fenced `notes` example with the real domains; build the command service. |
-| UI | Template scaffold + design | Observatory theme and the navigated-console shell configuration are designed in `DESIGN.md`/`EXPERIENCE.md`; template shell exists. | Configure `AppShell`, build the five destinations and domain components. |
-| CLI | Template scaffold + design | Logical verbs (`schedule.query`, `proposal.apply`, `focus.start`, …) enumerated in the plan (§21). | Build domain command groups at UI parity. |
-| Docs | In progress | This doc, `DOMAINS.md`, `DATA.md`, `FLOWS.md`, `INTEGRATIONS.md`, `DESIGN.md`, and `EXPERIENCE.md` authored; registered in `docs/manifest.json`. | Fill remaining stubs (SEAMS, TESTING, operations, business) as they become real. |
-
-The removable `notes` example domain is a copyable worked vertical slice,
-never product scope; `template-manager detemplate personal-planner`
-removes every fenced example once the first real domain is green. Use
-`docs/manifest.json` as the documentation contract; declared `maturity`
-values are maintained by agents and later grounded by Knowledge
-Observatory validation.
+| Domains and contracts | Implemented | Proto services and Go domains for work, inbox, calendar, capacity, goals, commitments, forecasts, focus, review, estimates, source intake, integrations, sharing, portability, workspace and access (`api/internal`, `api/handlers`). | Live Google OAuth connect stays credential-owned (decision D10). |
+| UI | Implemented | The v4 Observatory (`ui/src/observatory`): five destinations plus Settings, drawers, capture, focus; the old UI is deleted. | Physical TV acceptance; RTL review of charts. |
+| CLI | Implemented | Command groups in `cli/domains` for each domain. | Keep parity as UI verbs land. |
+| Sync | Implemented | Nutrition Planner events and handoffs, source intake with a composed Inbox, Portfolio projection, machine activity over Vrooli Events, server-resolved open URLs. | Agent Manager activity publisher wiring; source-proof enforcement once the bus stamps it. |
+| Docs | Active | Registered in `docs/manifest.json`. | Keep current with each change. |
 
 ## Intentional Deviations
 
@@ -345,7 +329,7 @@ when they are deliberate and durable.
 
 | Date | Deviation | Reason | Revisit Trigger |
 |---|---|---|---|
-| 2026-09-18 | **Observatory theme instead of the default operational-console kit.** The UI intentionally departs from the console's "avoid atmospheric backgrounds / compact-operational-only" defaults, adding a coordinated day/night decorative landscape band, editorial serif headings, and comfortable/editorial density. | Operator-approved decision D08. Beauty is a stated product requirement: the day/night scene is the wedge that earns the daily open, and repeated daily use is what makes the honest planning loop valuable (see [`../../DESIGN.md`](../../DESIGN.md), [`EXPERIENCE.md`](EXPERIENCE.md)). It is built on the Vrooli token plumbing and shell — it does not fork the design system. | If the navigated-console archetype cannot carry the decorative full-bleed scene band, record a scoped `shell-ejection` in `../reference/component-library-gaps.md` naming the exact `ui/src/` files. |
+| 2026-12-18 | **The Observatory draws its own frame and stylesheet.** The v4 redesign (operator commission: match it exactly) moves the frame with the page over a scenery world; the library `AppShell` has no slot for that, and the v4 CSS is written against its own DOM. | Beauty is a product requirement; see [`../../DESIGN.md`](../../DESIGN.md) and [`EXPERIENCE.md`](EXPERIENCE.md). The ejection is file-scoped and recorded in `../reference/component-library-gaps.md`. | When `AppShell` offers a background-world slot, a top-bar slot and a phone sheet. |
 | 2026-09-18 | **Pure kernel fenced from all side effects**, held to a snapshot-in/result-out contract rather than a service that reads the DB directly. | Determinism, explainability, and honest arithmetic (INV-11, INV-15); the kernel must be unit-testable against fixtures with no persistence, auth, HTTP, or rendering in scope. | Revisit only if a measured performance need forces streaming inputs; even then the purity boundary is preserved. |
 | 2026-09-18 | **Connect-RPC scheduling contracts, not a shared database, as the ecosystem integration API.** Consumer scenarios (Daily, Cadence, agent work) submit normalized scheduling intent and read accepted schedules through proto contracts. | Personal Planner is the single scheduling authority (INV-02); a shared database would create duplicate write authorities. Where a consumer is absent, ship the contract plus a fixture adapter and keep the live-integration gate explicitly open. | When a real consumer integrates and the contract earns a versioned revision. |
 
@@ -381,7 +365,7 @@ Every durable scenario document should be registered in
 | Data ownership, revisions, retention | `docs/concepts/DATA.md` |
 | Resources, scenarios, external services | `docs/concepts/INTEGRATIONS.md` |
 | UI decision and information architecture | `docs/concepts/EXPERIENCE.md` |
-| Shell/slot taxonomy and components | `docs/concepts/UI-ARCHITECTURE.md` |
+| UI layers, data flow and sync routes | `docs/concepts/UI-ARCHITECTURE.md` |
 | Binding UI design language | `DESIGN.md` |
 | Monetization and packaging | `docs/business/MONETIZATION.md` |
 | Deployment tiers and readiness | `docs/operations/DEPLOYMENT.md` |
@@ -395,7 +379,7 @@ Every durable scenario document should be registered in
 - [`DATA.md`](DATA.md) — data ownership, revisions, and storage
 - [`INTEGRATIONS.md`](INTEGRATIONS.md) — dependency contracts
 - [`EXPERIENCE.md`](EXPERIENCE.md) — UI decision and information architecture
-- [`UI-ARCHITECTURE.md`](UI-ARCHITECTURE.md) — shell configuration and components
+- [`UI-ARCHITECTURE.md`](UI-ARCHITECTURE.md) — UI layers, data flow and sync routes
 - [`../../DESIGN.md`](../../DESIGN.md) — the binding Observatory design contract
 - [`../business/MONETIZATION.md`](../business/MONETIZATION.md) — why beauty is the wedge
 - [`../operations/DEPLOYMENT.md`](../operations/DEPLOYMENT.md) — deployment readiness

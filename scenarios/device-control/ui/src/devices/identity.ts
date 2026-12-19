@@ -41,7 +41,14 @@ export function displayLabel(value?: string) {
 export function nameOf(surface: Surface, prefs: Preferences) {
   const chosen = prefs.devices[surface.id]?.name;
   if (chosen) return chosen;
-  if (surface.kind === "browser") return surface.name || "Chromium";
+  if (surface.kind === "browser") {
+    const name = surface.name?.trim() ?? "";
+    if (surface.provider === "chrome") return name && name !== "Chrome" ? name : "Google Chrome";
+    if (surface.provider === "browserbase") return name || "Cloud browser";
+    if (surface.is_default || ["", "Default browser", "New browser", "Browser"].includes(name))
+      return "Virtual browser";
+    return name || "Chromium";
+  }
   return (
     displayLabel(surface.name) ||
     displayLabel(surface.device?.model) ||
@@ -70,7 +77,8 @@ export function connectionName({ strategy_id, transport }: { strategy_id: string
   return transportNames.get(transport) ?? displayLabel(transport);
 }
 
-export function surfaceInfo({ device, kind, provider }: Surface) {
+export function surfaceInfo(surface: Surface) {
+  const { device, kind, provider } = surface;
   // AVDs use the host's ADB selector and have no physical USB connection.
   const connection =
     kind === "emulator" && device?.strategy_id === "android-adb" ? "ADB" : device && connectionName(device);
@@ -78,7 +86,19 @@ export function surfaceInfo({ device, kind, provider }: Surface) {
     Boolean,
   );
   if (info.length) return info.join(" · ");
-  if (kind === "browser") return provider === "chrome" ? "Google Chrome" : provider === "browserbase" ? "Browserbase" : "Chromium";
+  if (kind === "browser") {
+    if (provider === "chrome") {
+      if (surface.url) {
+        try {
+          return new URL(surface.url).hostname;
+        } catch {
+          /* Keep only known labels when the page URL is malformed. */
+        }
+      }
+      return "Chrome tab";
+    }
+    return provider === "browserbase" ? "Browserbase" : "Chromium";
+  }
   return displayLabel(device?.model) || transportNames.get(device?.strategy_id ?? "") || "";
 }
 

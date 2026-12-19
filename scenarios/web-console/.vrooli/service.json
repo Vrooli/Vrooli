@@ -660,7 +660,7 @@
         "description": "Provider-neutral connection metadata and lifecycle owner for managed integrations.",
         "degraded_behavior": "Runtime dependencies and local BYOK behavior remain available; connected-account management reports an explicit unavailable state until Integration Hub recovers."
       },
-      "browser-automation-studio": {
+      "device-control": {
         "uses": [
           {
             "id": "agent-browser",
@@ -672,12 +672,12 @@
         "required": false,
         "startup_policy": "try_start",
         "bundle_policy": "embed",
-        "include_ui": false,
+        "include_ui": true,
         "runtime_only": true,
-        "runtime_only_rationale": "Browser sessions run in Browser Automation Studio through its API.",
-        "description": "Managed browser sessions for Web Console agents.",
-        "degraded_behavior": "Terminal sessions and agent runs remain usable without browser control.",
-        "versionRange": ">=1.0.0 <2.0.0"
+        "runtime_only_rationale": "The installed Device Control service owns browser and device sessions. The desktop app opens its UI through a private browser session.",
+        "description": "Managed browser sessions and private access to Device Control.",
+        "degraded_behavior": "Terminal sessions and agent runs remain usable without device or browser control.",
+        "versionRange": ">=0.0.1 <1.0.0"
       },
       "agent-manager": {
         "uses": [

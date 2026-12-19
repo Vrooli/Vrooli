@@ -1,7 +1,7 @@
 import { setLocale } from "../../i18n";
 import { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders as render } from "../../test-utils";
 import { discoverRunBrowser, RunBrowserTarget } from "./RunBrowserTarget";
 import type { BrowserPaneSession } from "./BrowserPane";
@@ -39,6 +39,19 @@ describe("RunBrowserTarget", () => {
     });
   });
 
+  it("resumes a server-confirmed private step after phone sleep without replaying input", async () => {
+    PaneSocket.sent = [];
+    vi.stubGlobal("WebSocket", PaneSocket);
+    const sessions = [{ pane_handle: "f".repeat(48), mode: "user_attached", can_control: true, controller: true }];
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ sessions })));
+    render(<ActiveRunBrowser />);
+    await waitFor(() => expect(PaneSocket.sent.length).toBe(2));
+    expect(PaneSocket.sent.map(value => JSON.parse(value))).toEqual([
+      { type: "attach", role: "control", pane_handle: sessions[0]!.pane_handle },
+      { type: "subscribe_recording", session_id: sessions[0]!.pane_handle },
+    ]);
+  });
+
   it.each([401, 403, 503])("reports failed discovery (%i)", async status => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({}, { status })));
     await expect(discoverRunBrowser("wc-session")).rejects.toThrow();
@@ -52,6 +65,45 @@ describe("RunBrowserTarget", () => {
   ])("offers no browser without one live, authorized owner selector (%i, %j)", async (status, body) => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json(body, { status })));
     expect(await discoverRunBrowser("wc-session")).toBeUndefined();
+  });
+
+  it("rediscovers an idle viewer on return without requesting control", async () => {
+    vi.stubGlobal("WebSocket", PaneSocket);
+    let lookup = 0;
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ sessions: [
+      { pane_handle: String(++lookup).repeat(48), mode: "user_attached", can_control: true },
+    ] })));
+    render(<ActiveRunBrowser />);
+    await waitFor(() => expect(PaneSocket.sent[0]).toContain("1".repeat(48)));
+    fireEvent.focus(window);
+    expect(lookup).toBe(1);
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 4 * 3600_000);
+    try {
+      fireEvent.focus(window);
+      await waitFor(() => expect(PaneSocket.sent[2]).toContain("2".repeat(48)));
+      expect(JSON.parse(PaneSocket.sent[2]!).role).toBe("observe");
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("stops rotating handles after one failed recovery until the user reconnects", async () => {
+    vi.stubGlobal("WebSocket", PaneSocket);
+    let lookup = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url) => String(url).includes("/browser/pane/sessions")
+      ? Response.json({ sessions: [{ pane_handle: String(++lookup).repeat(48), mode: "managed", can_control: true }] })
+      : new Response(null, { status: 204 })));
+    render(<ActiveRunBrowser />);
+    await waitFor(() => expect(PaneSocket.instances).toHaveLength(1));
+    act(() => PaneSocket.instances[0]!.close());
+    await waitFor(() => expect(PaneSocket.instances).toHaveLength(2));
+    act(() => PaneSocket.instances[1]!.close());
+    const retry = await screen.findByRole("button", { name: "Reconnect" });
+    expect(lookup).toBe(3);
+    expect(PaneSocket.instances).toHaveLength(2);
+    expect(screen.queryByText(/Waiting for the first browser frame/)).toBeNull();
+    fireEvent.click(retry);
+    await waitFor(() => expect(PaneSocket.instances).toHaveLength(3));
   });
 
   it("mounts the observer only for one owner-attested active session",async()=>{
@@ -156,6 +208,23 @@ describe("RunBrowserTarget", () => {
     await waitFor(()=>expect(screen.queryByLabelText("Live browser surface")).not.toBeInTheDocument());
     expect(screen.queryByRole("button",{name:"Reconnect"})).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("polls a revoked observer and reconnects when the owner publishes a new session",async()=>{
+    vi.stubGlobal("WebSocket",PaneSocket);
+    const first="a".repeat(48), second="b".repeat(48);
+    const fetchMock=vi.fn()
+      .mockResolvedValueOnce(Response.json({sessions:[{pane_handle:first,mode:"managed",can_control:true}]}))
+      .mockResolvedValueOnce(Response.json({sessions:[{pane_handle:second,mode:"managed",can_control:true}]}));
+    vi.stubGlobal("fetch",(url:string|URL,init?:RequestInit)=>
+      String(url).includes("/browser/pane/sessions")?fetchMock(url,init):Promise.resolve(new Response(null,{status:204})));
+    render(<ActiveRunBrowser />);
+    await waitFor(()=>expect(PaneSocket.instances).toHaveLength(1));
+    act(()=>PaneSocket.instances[0]!.message(JSON.stringify({type:"session_access_revoked",session_id:first})));
+    expect(await screen.findByText(/browser owner revoked this stream/i)).toBeInTheDocument();
+    await waitFor(()=>expect(PaneSocket.instances).toHaveLength(2),{timeout:4000});
+    await waitFor(()=>expect(PaneSocket.sent.some((data)=>data.includes(second))).toBe(true));
+    expect(PaneSocket.instances[0]!.readyState).toBe(3);
   });
 
   it("keeps recoverable network loss on the active owner path with a fresh opaque handle",async()=>{

@@ -32,14 +32,10 @@ func (h *handlers) profileCall(_ cliapp.OperationContext) (*v.GetProfileResponse
 
 func (h *handlers) profileReport(_ cliapp.OperationContext, m *v.GetProfileResponse) cliapp.ListReport {
 	p := m.Profile
-	return cliapp.ListReport{Summary: []string{"Planning profile"}, ResultsHeading: "Profile", Results: []string{fmt.Sprintf("timezone=%s week_start=%s capacity=%dm reserve=%dm focus=%dm revision=%d", p.Timezone, p.WeekStart, p.DailyCapacityMinutes, p.ReserveMinutes, p.FocusSessionMinutes, p.Revision)}}
+	return cliapp.ListReport{Summary: []string{"Planning profile"}, ResultsHeading: "Profile", Results: []string{fmt.Sprintf("timezone=%s week_start=%s longest_day=%dm reserve=%dm focus=%dm revision=%d", p.Timezone, p.WeekStart, p.DailyCapacityMinutes, p.ReserveMinutes, p.FocusSessionMinutes, p.Revision)}}
 }
 
 func (h *handlers) updateCall(c cliapp.OperationContext) (*v.UpdateProfileResponse, error) {
-	capacity, err := parseInt32Flag(c.Flag("daily-capacity-minutes"), "daily-capacity-minutes")
-	if err != nil {
-		return nil, err
-	}
 	reserve, err := parseInt32Flag(c.Flag("reserve-minutes"), "reserve-minutes")
 	if err != nil {
 		return nil, err
@@ -52,7 +48,7 @@ func (h *handlers) updateCall(c cliapp.OperationContext) (*v.UpdateProfileRespon
 	if err != nil {
 		return nil, fmt.Errorf("revision must be an integer: %w", err)
 	}
-	r, err := h.client.UpdateProfile(context.Background(), connect.NewRequest(&v.UpdateProfileRequest{Timezone: c.Flag("timezone"), WeekStart: c.Flag("week-start"), DailyCapacityMinutes: capacity, ReserveMinutes: reserve, FocusSessionMinutes: focus, ExpectedRevision: revision}))
+	r, err := h.client.UpdateProfile(context.Background(), connect.NewRequest(&v.UpdateProfileRequest{Timezone: c.Flag("timezone"), WeekStart: c.Flag("week-start"), ReserveMinutes: reserve, FocusSessionMinutes: focus, ExpectedRevision: revision}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("update planning profile", err, nil)
 	}
@@ -83,8 +79,24 @@ func (h *handlers) availabilityCall(_ cliapp.OperationContext) (*v.ListAvailabil
 }
 
 func (h *handlers) availabilityReport(_ cliapp.OperationContext, m *v.ListAvailabilityResponse) cliapp.ListReport {
-	return cliapp.ListReport{Summary: []string{fmt.Sprintf("Availability revision %d", m.Revision)}, ResultsHeading: "Configured windows and exceptions", Results: []string{fmt.Sprintf("windows=%d exceptions=%d", len(m.Windows), len(m.Exceptions))}}
+	summary := fmt.Sprintf("Weekly hours, revision %d", m.Revision)
+	if m.DefaultHours {
+		summary += " (the default week: you have not saved hours yet)"
+	}
+	results := make([]string, 0, len(m.Windows)+len(m.Exceptions))
+	for _, w := range m.Windows {
+		results = append(results, fmt.Sprintf("weekday %d %s-%s %s", w.Weekday, clock(w.StartMinute), clock(w.EndMinute), w.Timezone))
+	}
+	if len(m.Windows) == 0 {
+		results = append(results, "every day off")
+	}
+	for _, e := range m.Exceptions {
+		results = append(results, fmt.Sprintf("%s %s %s-%s %s", e.Date, e.Kind, clock(e.StartMinute), clock(e.EndMinute), e.Reason))
+	}
+	return cliapp.ListReport{Summary: []string{summary}, ResultsHeading: "Hours and exceptions", Results: results}
 }
+
+func clock(minutes int32) string { return fmt.Sprintf("%02d:%02d", minutes/60, minutes%60) }
 
 func (h *handlers) replaceAvailabilityCall(c cliapp.OperationContext) (*v.ReplaceAvailabilityResponse, error) {
 	var windows []*v.AvailabilityWindow

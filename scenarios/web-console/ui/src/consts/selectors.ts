@@ -209,7 +209,8 @@ const literalSelectors = {
   },
   voice: {
     micButton: 'voice-mic-btn',
-    errorTooltip: 'voice-error-tooltip',
+    errorBanner: 'voice-error-banner',
+    errorBannerDismiss: 'voice-error-banner-dismiss',
   },
   ai: {
     open: 'toolbar-ai',
@@ -287,7 +288,7 @@ const literalSelectors = {
     filtersToggle: 'msg-jump-filters',
     advancedPanel: 'msg-nav-advanced',
     emptyState: 'msg-nav-empty',
-    // Convenience literal for the most common BAS chip; the full chip family
+    // Convenience literal for the most common browser workflow chip; the full chip family
     // is modeled by the dynamic `messages.navChip` selector below.
     chipUser: 'msg-nav-chip-user',
   },

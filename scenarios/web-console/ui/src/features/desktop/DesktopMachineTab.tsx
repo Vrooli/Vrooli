@@ -1,14 +1,15 @@
+import { CompanionSetup } from "./CompanionSetup";
 import { newRequestId } from "../../lib/requestId";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { DesktopReadiness, DesktopSession } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ReadinessState, type DesktopReadiness, type DesktopSession } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
 import { DesktopPane, type DesktopPreviewChange } from "./DesktopPane";
-import { canSendDesktopInput, desktopLeaseExpiresAt } from "./WorkspaceSurface";
+import type { MacLoginStage } from "./MacLogin";
+import { canSendDesktopInput, desktopGuidance, desktopLeaseExpiresAt, desktopRecovery, desktopWaitReason, requiresWaylandConsent, waylandViewOnly, WorkspaceSurfaceHandoff } from "./workspaceSurfaceContract";
 import type { DesktopKeyKind, DesktopModifier } from "./DesktopControlDeck";
 import type { DesktopViewportInput } from "./RemoteSurfaceViewport";
-import { createBridgeInteractiveTransport, createDesktopPeer, desktopJSON, createDesktopSessionTransport, DesktopLeaseRejectedError, DesktopPreviewPrivacyError, type DesktopPeer } from "./desktopTransport";
+import { cleanupDesktopOpenFailure, createBridgeInteractiveTransport, createDesktopPeer, desktopJSON, createDesktopSessionTransport, DesktopLeaseRejectedError, DesktopPreviewPrivacyError, type DesktopPeer } from "./desktopTransport";
 import { createFailureSequenceReporter, errorReference, logActionFailure } from "../../lib/errors";
 import { boundedClipboardText, OrderedLeaseInput, SingleFlightSurfaceOperation } from "./remoteSurface";
-import { WorkspaceSurfaceHandoff } from "./workspaceSurfaceContract";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -38,18 +39,13 @@ function acceptedReceipt(value: unknown): boolean {
   return receipt?.outcome === 1 || receipt?.outcome === "INPUT_OUTCOME_ACCEPTED";
 }
 
-export async function cleanupDesktopOpenFailure(
-  bridge: Pick<ReturnType<typeof createBridgeInteractiveTransport>, "close">,
-  transport: Pick<ReturnType<typeof createDesktopSessionTransport>, "close">,
-  grant: JsonRecord | undefined,
-  session: DesktopSession | undefined,
-): Promise<void> {
-  if (grant) {
-    try { await bridge.close({ grant, reason: "web_console_open_failed" }); } catch { /* cleanup is best effort */ }
-  }
-  if (session) {
-    try { await transport.close({ session: session.ref, reason: "web_console_open_failed" }); } catch { /* cleanup is best effort */ }
-  }
+// The Clipboard API is absent in insecure contexts and may be disabled by policy.
+function browserClipboard(): Partial<Clipboard> | undefined {
+  return navigator.clipboard;
+}
+
+function operationError(cause: unknown): Error {
+  return cause instanceof Error ? cause : new Error("Desktop operation failed.");
 }
 
 function bytesToBase64(value: string): string {
@@ -67,8 +63,16 @@ function base64ToJson(value: unknown): RTCSessionDescriptionInit {
 }
 
 
-export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; targetName?: string }) {
+interface MachineProps { nodeId?: string; targetName?: string; os?: string }
+
+export function DesktopMachineTab(props: MachineProps) {
+  // A new linked node must never inherit a sign-in attempt or an in-flight lease.
+  return <MachineDesktop key={props.nodeId} {...props} />;
+}
+
+function MachineDesktop({ nodeId, targetName, os }: MachineProps) {
   const [readiness, setReadiness] = useState<DesktopReadiness>();
+  const [macStage, setMacStage] = useState<MacLoginStage>();
   const [session, setSession] = useState<DesktopSession>();
   const [mediaStream, setMediaStream] = useState<MediaStream>();
   const [frame, setFrame] = useState<string>();
@@ -105,13 +109,13 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
   const ownerHeldKeysRef = useRef(new Set<string>());
   const sessionOperationRef = useRef(false);
   const heldKeysRef = useRef(new Set<string>());
-  const dataWaitersRef = useRef(new Map<string, (response: JsonRecord) => void>());
+  const dataWaitersRef = useRef(new Map<string, (response?: JsonRecord) => void>());
   const inputQueueRef = useRef(new OrderedLeaseInput());
   const lifecycleRef = useRef(new SingleFlightSurfaceOperation());
   const handoffRef = useMemo(() => new WorkspaceSurfaceHandoff("device-control", nodeId ?? "unselected"), [nodeId]);
   const transport = useMemo(() => nodeId ? createDesktopSessionTransport(`/api/v1/desktop/${encodeURIComponent(nodeId)}`) : null, [nodeId]);
   const bridgeTransport = useMemo(() => nodeId ? createBridgeInteractiveTransport("/api/v1/desktop-bridge") : null, [nodeId]);
-  const setSessionState = (next: DesktopSession | undefined) => {
+  const setSessionState = useCallback((next: DesktopSession | undefined) => {
     const previous = sessionRef.current;
     if (next?.ref?.sessionId !== previous?.ref?.sessionId) setLastAction(undefined);
     if (!next || !previous || next.leaseId !== previous.leaseId || next.leaseEpoch !== previous.leaseEpoch || !next.controller) {
@@ -124,7 +128,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
     sessionRef.current = next;
     setSession(next);
     inputQueueRef.current.updateLease(next ? { id: next.leaseId, epoch: next.leaseEpoch, controller: next.controller } : undefined);
-  };
+  }, []);
 
   const applyLeaseReceipt = (receipt: DesktopSession) => {
     const current = sessionRef.current;
@@ -135,14 +139,24 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
     setSessionState({ ...receipt, connectionState: current.connectionState, codec: current.codec });
   };
 
-  const updatePreviewChange = (change: DesktopPreviewChange | undefined) => {
+  const updatePreviewChange = useCallback((change: DesktopPreviewChange | undefined) => {
     previewChangeRef.current = change;
     setPreviewChange(change);
-  };
+  }, []);
+
+  const stopPeer = useCallback(() => {
+    // Keep the chosen transport until closeOwner so reconnect opens a new
+    // WebRTC session. Clear its media immediately even if ICE is still up.
+    peerRef.current?.close();
+    setMediaStream(undefined);
+    setLatency(undefined);
+    for (const finish of dataWaitersRef.current.values()) finish();
+  }, []);
 
   const rejectCurrentLease = (lease: Pick<DesktopLease, "id" | "epoch">, error: DesktopLeaseRejectedError) => {
     const current = sessionRef.current;
     if (!current || current.leaseId !== lease.id || current.leaseEpoch !== lease.epoch) return;
+    stopPeer();
     setFrame(undefined);
     updatePreviewChange(undefined);
     setSessionState({ ...current, connectionState: "revoked", controller: false, leaseId: "", leaseEpoch: 0n });
@@ -158,7 +172,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
     const currentLease = () => {
       const current = sessionRef.current;
       return current?.ref?.sessionId === active.ref?.sessionId && current?.leaseId === active.leaseId &&
-        current?.leaseEpoch === active.leaseEpoch && current.controller ? current : undefined;
+        current.leaseEpoch === active.leaseEpoch && current.controller ? current : undefined;
     };
     // Hide old media before the owner call and fence any frame already in flight.
     previewIntentRef.current = true;
@@ -194,22 +208,46 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
     }
   };
 
-  const denyLocalLeaseInput = () => {
+  const denyLocalLeaseInput = useCallback(() => {
     const active = sessionRef.current;
     if (active) setSessionState({ ...active, connectionState: "failed", controller: false, leaseId: "", leaseEpoch: 0n });
-  };
+  }, [setSessionState]);
 
+  const probeVersion = useRef(0);
+  const invalidateProbe = useCallback(() => { probeVersion.current++; }, []);
   const refreshReadiness = useCallback(async (displayId?: string) => {
     if (!transport || !bridgeTransport || !nodeId) return;
+    const version = ++probeVersion.current;
     try {
+      const next = await transport.readiness({ surface: SURFACE(nodeId), displayId });
+      if (version !== probeVersion.current) return;
       setError("");
-      setReadiness(await transport.readiness({ surface: SURFACE(nodeId), displayId }));
+      setReadiness(next);
       readinessFailureReporter.current.reset();
     } catch (cause) {
+      if (version !== probeVersion.current) return;
+      setReadiness(undefined);
       readinessFailureReporter.current.report(cause, { target_id: nodeId });
       setError(cause instanceof Error ? cause.message : "Desktop readiness is unavailable.");
     }
   }, [bridgeTransport, nodeId, transport]);
+
+  useEffect(() => {
+    if (macStage || session || operation || !desktopWaitReason(readiness)) return;
+    let timer: number;
+    const refresh = () => {
+      window.clearTimeout(timer);
+      if (!document.hidden && !sessionRef.current && !sessionOperationRef.current) {
+        void refreshReadiness(readiness?.selectedDisplayId);
+      }
+    };
+    if (!document.hidden) timer = window.setTimeout(refresh, readiness?.reasonCode === "probe_pending" ? 1500 : 12000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [macStage, operation, readiness, refreshReadiness, session]);
 
   const closeOwner = useCallback(async (reason = "user_closed") => {
     frameControllerRef.current?.abort();
@@ -218,26 +256,22 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
     previewGenerationRef.current++;
     updatePreviewChange(undefined);
     setOwnerPreviewPrivacy(undefined);
-    setMediaStream(undefined);
-    setLatency(undefined);
-    const peer = peerRef.current;
+    stopPeer();
     peerRef.current = undefined;
-    peer?.close();
-    let cleanupFailure: unknown;
+    let cleanupFailure: Error | undefined;
     const bridge = bridgeTransport;
     if (bridge && channelGrantRef.current) {
       try { await bridge.close({ grant: channelGrantRef.current, reason }); channelGrantRef.current = undefined; }
-      catch (cause) { cleanupFailure ??= cause; }
+      catch (cause) { cleanupFailure ??= operationError(cause); }
     }
     const activeSession = sessionRef.current;
     if (transport && activeSession) {
-      try { await transport.close({ session: activeSession.ref, reason }); } catch (cause) { cleanupFailure ??= cause; }
+      try { await transport.close({ session: activeSession.ref, reason }); } catch (cause) { cleanupFailure ??= operationError(cause); }
     }
     if (cleanupFailure !== undefined) throw cleanupFailure;
-    dataWaitersRef.current.clear();
     setSessionState(undefined);
     setClipboardGranted(false);
-  }, [bridgeTransport, transport]);
+  }, [bridgeTransport, setSessionState, stopPeer, transport, updatePreviewChange]);
 
   const close = useCallback(async (reason = "user_closed") => {
     const pending = handoffRef.dispatch({ type: "request", operation: "close" });
@@ -248,6 +282,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
       setError("");
       try {
         await closeOwner(reason);
+        if (readiness?.sessionType === "wayland") await refreshReadiness();
         handoffRef.dispatch({ type: "owner-closed", owner: "device-control" });
       } catch (cause) {
         denyLocalLeaseInput();
@@ -260,21 +295,16 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
         setOperation("");
       }
     });
-  }, [closeOwner, handoffRef, nodeId]);
+  }, [closeOwner, denyLocalLeaseInput, handoffRef, nodeId, readiness?.sessionType, refreshReadiness]);
 
   const handleDataResponse = (payload: string) => {
     try {
       const response = JSON.parse(payload) as JsonRecord;
       const receipt = typeof response.receipt === "object" && response.receipt !== null ? response.receipt as JsonRecord : undefined;
       const commandId = typeof receipt?.commandId === "string" ? receipt.commandId : "";
-      if (commandId) dataWaitersRef.current.get(commandId)?.(response);
-      if (typeof response.error === "string" && response.error.length > 0) {
-        setError("The desktop rejected a control request.");
-        if (/lease|revok|controller|stale_epoch/i.test(response.error)) {
-          const current = sessionRef.current;
-          if (current) setSessionState({ ...current, connectionState: "revoked", controller: false, leaseId: "", leaseEpoch: 0n });
-          handoffRef.dispatch({ type: "owner-revoked", owner: "device-control" });
-        }
+      // Only the pending command knows which lease an error belongs to.
+      if (commandId && typeof response.kind === "string") {
+        dataWaitersRef.current.get(`${response.kind}:${commandId}`)?.(response);
       }
     } catch {
       setError("Desktop data-channel response was invalid.");
@@ -285,33 +315,46 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
     const peer = peerRef.current;
     const commandId = request.commandId;
     if (!peer || typeof commandId !== "string") return { sent: false };
+    const key = `${kind}:${commandId}`;
     const response = new Promise<JsonRecord | undefined>((resolve) => {
-      const timer = setTimeout(() => {
-        dataWaitersRef.current.delete(commandId);
-        resolve(undefined);
-      }, 5000);
-      dataWaitersRef.current.set(commandId, (value) => {
+      const finish = (value?: JsonRecord) => {
         clearTimeout(timer);
-        dataWaitersRef.current.delete(commandId);
+        dataWaitersRef.current.delete(key);
         resolve(value);
-      });
+      };
+      const timer = setTimeout(finish, 5000);
+      dataWaitersRef.current.set(key, finish);
     });
-    const sent = await peer.sendData(desktopJSON({ kind, request }));
-    if (!sent) {
-      dataWaitersRef.current.delete(commandId);
-      return { sent: false };
+    try {
+      const sent = await peer.sendData(desktopJSON({ kind, request }));
+      return sent ? { sent: true, response: await response } : { sent: false };
+    } finally {
+      dataWaitersRef.current.get(key)?.();
     }
-    return { sent: true, response: await response };
   };
 
   useEffect(() => {
     void refreshReadiness();
+    const lifecycle = lifecycleRef.current;
+    // Closing an embedded document need not run React's unmount handlers.
+    // Dispatch the owner close independently of the WebRTC signaling receipt.
+    const leave = () => {
+      frameControllerRef.current?.abort();
+      stopPeer();
+      const ref = sessionRef.current?.ref;
+      if (ref) void transport?.close({session: ref, reason: "page_hidden"}).catch(() => undefined);
+      const grant = channelGrantRef.current;
+      if (grant) void bridgeTransport?.close({ grant, reason:"page_hidden" }).catch(() => undefined);
+    };
+    window.addEventListener("pagehide", leave);
     return () => {
+      invalidateProbe();
+      window.removeEventListener("pagehide", leave);
       const peer = peerRef.current;
       peerRef.current = undefined;
       peer?.close();
       handoffRef.dispatch({ type: "request", operation: "close" });
-      void lifecycleRef.current.run("close", async () => {
+      void lifecycle.run("close", async () => {
         try {
           await closeOwner("web_console_unmount");
           handoffRef.dispatch({ type: "owner-closed", owner: "device-control" });
@@ -320,7 +363,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
         }
       });
     };
-  }, [closeOwner, handoffRef, nodeId, refreshReadiness, transport]);
+  }, [bridgeTransport, closeOwner, handoffRef, invalidateProbe, nodeId, refreshReadiness, stopPeer, transport]);
 
   const openOwner = async (control = true, ready = readiness, preferWebRTC = false) => {
     if (!transport || !bridgeTransport || !nodeId) return;
@@ -329,15 +372,15 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
     const bridge = bridgeTransport;
     try {
       setError("");
-      const clipboard = Boolean(ready?.clipboardAllowed);
+      const clipboard = !macStage && Boolean(ready?.clipboardAllowed);
       const opened = await transport.open({ surface: SURFACE(nodeId), displayId: ready?.selectedDisplayId ?? "", ttlSeconds: sessionTtlSeconds, control, clipboard, requestId: newRequestId() });
       openedSession = opened;
-      if (ready?.state === 4 && ready.reasonCode === "wayland_portal_consent_required") {
+      if (requiresWaylandConsent(ready) || ready?.sessionType === "wayland") {
         // Only the owner can confirm capture, input and the selected display after consent.
         ready = await transport.readiness({ surface: SURFACE(nodeId), displayId: opened.selectedDisplayId });
         setReadiness(ready);
-        if (ready.state !== 6 || ready.selectedDisplayId !== opened.selectedDisplayId) {
-          throw new Error(ready.recovery || "Desktop sharing was not confirmed.");
+        if (ready.state !== ReadinessState.READY || ready.selectedDisplayId !== opened.selectedDisplayId || (opened.controller && waylandViewOnly(ready))) {
+          throw new Error(waylandViewOnly(ready) ? "This computer allowed viewing only." : desktopRecovery(ready));
         }
       }
       setClipboardGranted(clipboard);
@@ -373,20 +416,22 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
         };
         if (!privatePreviewRef.current && !previewChangeRef.current) await read(sessionRef.current ?? opened);
         setSessionState({ ...(sessionRef.current ?? opened), codec: "JPEG over HTTPS", connectionState: "connected" });
+        // Read both refs afresh after each asynchronous read or timer.
+        const activeCapture = () => !capture.signal.aborted && sessionRef.current?.ref?.sessionId === opened.ref?.sessionId;
+        const changingSession = () => sessionOperationRef.current;
         void (async () => {
-          while (!capture.signal.aborted) {
+          while (activeCapture()) {
             await new Promise<void>((resolve) => setTimeout(resolve, 220));
-            if (capture.signal.aborted) return;
             const current = sessionRef.current;
-            if (!current || current.ref?.sessionId !== opened.ref?.sessionId) return;
+            if (!current || !activeCapture()) return;
             const expiresAt = desktopLeaseExpiresAt(current);
             if (expiresAt !== undefined && expiresAt <= Date.now()) return;
-            if (privatePreviewRef.current || previewChangeRef.current || sessionOperationRef.current) continue;
+            if (privatePreviewRef.current || previewChangeRef.current || changingSession()) continue;
             try {
               await read(current);
             } catch (cause) {
-              if (capture.signal.aborted || sessionRef.current?.ref?.sessionId !== current.ref?.sessionId) return;
-              if (sessionOperationRef.current || sessionRef.current?.leaseEpoch !== current.leaseEpoch) continue;
+              if (!activeCapture()) return;
+              if (changingSession() || sessionRef.current?.leaseEpoch !== current.leaseEpoch) continue;
               if (cause instanceof DesktopLeaseRejectedError) {
                 rejectCurrentLease({ id: current.leaseId, epoch: current.leaseEpoch }, cause);
                 return;
@@ -398,7 +443,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
             }
           }
         })();
-        return;
+        return ready;
       }
       const sessionId = opened.ref?.sessionId ?? "";
       const channel = await bridge.open({ nodeId, surface: SURFACE(nodeId), sessionId, leaseId: opened.leaseId, leaseEpoch: opened.leaseEpoch, protocol: 1, role: control ? 1 : 2, takeover: false, ttlSeconds: sessionTtlSeconds, requestId: newRequestId() }) as JsonRecord;
@@ -408,8 +453,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
       const routes = Array.isArray(channel.routes)
         ? channel.routes.filter((route): route is JsonRecord => typeof route === "object" && route !== null)
         : [];
-      let peer: DesktopPeer;
-      peer = createDesktopPeer(setMediaStream, undefined, routes.map((route) => ({
+      const peer = createDesktopPeer(setMediaStream, undefined, routes.map((route) => ({
         url: typeof route.url === "string" ? route.url : undefined,
         username: typeof route.username === "string" ? route.username : undefined,
         credential: typeof route.credential === "string" ? route.credential : undefined,
@@ -418,9 +462,10 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
         // Only the currently owned peer may update the pane's session state.
         if (peerRef.current !== peer) return;
         const current = sessionRef.current;
-        if (!current) return;
+        if (!current || current.connectionState === "revoked") return;
         if (connectionState === "connected") {
           transportFailureReporter.current.reset();
+          setSessionState({ ...current, connectionState: "connected" });
           return;
         }
         if (connectionState === "connecting") return;
@@ -431,6 +476,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
           category: "dependency",
           retry: true,
         }, current.ref?.sessionId ? { session_id: current.ref.sessionId } : {});
+        stopPeer();
         setSessionState({ ...current, connectionState: sessionState });
         handoffRef.dispatch({ type: "owner-failed", owner: "device-control", message: connectionState === "failed" ? "Desktop transport failed." : "Desktop transport disconnected." });
       }, handleDataResponse);
@@ -445,20 +491,18 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
           await bridge.signal({ grant, kind: ICE, generation, payload: bytesToBase64(JSON.stringify(candidate)), requestId: newRequestId() });
         },
       });
-      setSessionState({ ...(sessionRef.current ?? opened), connectionState: "connected" });
+      return ready;
     } catch (cause) {
       frameControllerRef.current?.abort();
       frameControllerRef.current = undefined;
       setFrame(undefined);
-      const peer = peerRef.current;
+      stopPeer();
       peerRef.current = undefined;
-      peer?.close();
       await cleanupDesktopOpenFailure(bridge, transport, openedGrant, openedSession);
       channelGrantRef.current = undefined;
-      setMediaStream(undefined);
       setSessionState(undefined);
       setClipboardGranted(false);
-      logActionFailure("desktop.session.open", cause, { target_id: nodeId ?? "unselected" });
+      logActionFailure("desktop.session.open", cause, { target_id: nodeId });
       setError(cause instanceof Error ? cause.message : "Desktop connection failed.");
     }
   };
@@ -470,9 +514,9 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
       sessionOperationRef.current = true;
       setOperation("Opening desktop…");
       try {
-        await openOwner(control, ready, preferWebRTC);
+        const confirmed = await openOwner(control, ready, preferWebRTC);
         const active = sessionRef.current;
-        if (active) handoffRef.dispatch({ type: "owner-opened", owner: "device-control", canControl: true, leaseHeld: active.controller });
+        if (active) handoffRef.dispatch({ type: "owner-opened", owner: "device-control", canControl: !waylandViewOnly(confirmed), leaseHeld: active.controller });
         else handoffRef.dispatch({ type: "owner-failed", owner: "device-control", message: "Device owner failed to open a session." });
       } finally {
         sessionOperationRef.current = false;
@@ -480,6 +524,71 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
       }
     });
   };
+
+  const openRef = useRef(open);
+  useLayoutEffect(() => { openRef.current = open; });
+
+  // Only an authenticated Apple viewer can initiate handoff. A ready result
+  // from before sign-in (or from a previous attempt) cannot authorize it.
+  useEffect(() => {
+    if (macStage !== "live" || !transport || !nodeId) return;
+    const version = ++probeVersion.current;
+    let timer: number;
+    const probe = async () => {
+      try {
+        if (document.hidden) return;
+        const next = await transport.readiness({ surface: SURFACE(nodeId) });
+        if (version !== probeVersion.current || document.visibilityState === "hidden") return;
+        setReadiness(next);
+        if (next.state === ReadinessState.READY && next.captureAllowed && next.inputAllowed &&
+            next.sessionType.toLowerCase() === "aqua" && !next.previewPaused &&
+            (!next.expiresAt || (desktopLeaseExpiresAt(next) ?? 0) > Date.now())) {
+          setMacStage("switching");
+          void openRef.current(true, next, next.recovery !== "install_ffmpeg_for_webrtc");
+          return;
+        }
+      } catch {
+        // A stopped companion must not close an authorized Apple session.
+      } finally {
+        if (version === probeVersion.current) timer = window.setTimeout(() => { void probe(); }, 2500);
+      }
+    };
+    void probe();
+    return () => { window.clearTimeout(timer); };
+  }, [macStage, nodeId, transport]);
+
+  useEffect(() => {
+    if (macStage !== "switching" || operation) return;
+    const keepApple = () => {
+      setMacStage("fallback");
+      if (sessionRef.current) void close("mac_handoff_unavailable");
+    };
+    if (!session || !session.controller || ["failed", "disconnected", "revoked"].includes(session.connectionState)) {
+      keepApple();
+      return;
+    }
+    // ontrack can precede both ICE connectivity and the first media packet.
+    // Keep Screen Sharing visible while the browser is still waiting for video.
+    const track = mediaStream?.getVideoTracks()[0];
+    const ready = () => {
+      if (!canSendDesktopInput(readiness, session)) return;
+      if (frame || (track?.readyState === "live" && !track.muted)) setMacStage(undefined);
+    };
+    ready();
+    track?.addEventListener("unmute", ready);
+    const timer = window.setTimeout(keepApple, 12_000);
+    return () => {
+      window.clearTimeout(timer);
+      track?.removeEventListener("unmute", ready);
+    };
+  }, [close, frame, macStage, mediaStream, operation, readiness, session]);
+
+  const endMacLogin = useCallback(() => {
+    invalidateProbe();
+    setMacStage(undefined);
+    if (sessionOperationRef.current || sessionRef.current) void close("mac_login_ended");
+    else void refreshReadiness();
+  }, [close, invalidateProbe, refreshReadiness]);
 
   const activeInputSession = () => {
     const active = sessionRef.current;
@@ -498,6 +607,14 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
     if (!transport) throw new Error("Desktop transport is unavailable.");
     const data = await sendDataRequest(kind, request);
     if (data.sent && !data.response) throw new Error("Desktop input outcome is unknown. Check the desktop before retrying.");
+    if (data.response?.error === "stale_epoch") throw new DesktopLeaseRejectedError("stale");
+    if (data.response?.error === "controller_required" || data.response?.error === "revoked") throw new DesktopLeaseRejectedError("revoked");
+    if (!data.sent) {
+      const live = activeInputSession();
+      if (!live || live.leaseId !== request.leaseId || live.leaseEpoch !== request.leaseEpoch) {
+        throw new Error("Desktop control changed before the request could be sent.");
+      }
+    }
     const receipt = data.sent ? data.response?.receipt : await transport[kind](request);
     if (!acceptedReceipt(receipt)) throw new Error("The desktop rejected the request.");
     return receipt as JsonRecord;
@@ -587,45 +704,36 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
     }
   };
 
-  const sendChord = async (lease: DesktopLease, key: string, kind: Exclude<DesktopKeyKind, "character">, modifiers: string[]) => {
-    const pressed: string[] = [];
+  const sendKey = async (lease: DesktopLease, key: string, kind: DesktopKeyKind, modifiers: string[]) => {
+    // Shift remaps printable characters. Suspend only keys held by this lease.
+    const character = kind === "character";
+    const changes = character ? ["ShiftLeft", "ShiftRight"] : modifiers;
+    const restore: string[] = [];
+    let failure: Error | undefined;
     try {
-      for (const modifier of modifiers) {
-        if (ownerHeldKeysRef.current.has(modifier)) continue;
-        pressed.push(modifier);
-        await sendAction(lease, { key: { kind: keyKinds.down, key: modifier } });
+      for (const modifier of changes) {
+        if (ownerHeldKeysRef.current.has(modifier) !== character) continue;
+        // A lost down receipt can still leave a key held. Never synthesize a
+        // down to restore Shift unless we confirmed its release.
+        if (!character) restore.unshift(modifier);
+        await sendAction(lease, { key: { kind: character ? keyKinds.up : keyKinds.down, key: modifier } });
+        if (character) restore.push(modifier);
       }
-      await sendAction(lease, { key: { kind: keyKinds[kind], key } });
-    } finally {
-      let releaseFailure: unknown;
-      for (const modifier of pressed.reverse()) {
-        try { await sendAction(lease, { key: { kind: keyKinds.up, key: modifier } }); }
-        catch (cause) { releaseFailure = cause; }
-      }
-      if (releaseFailure) throw releaseFailure;
+      await sendAction(lease, { key: { kind: character ? keyKinds.press : keyKinds[kind], key } });
+    } catch (cause) {
+      // Only the owner may drain held keys after rejecting a controller.
+      if (cause instanceof DesktopLeaseRejectedError) throw cause;
+      failure = operationError(cause);
     }
-  };
-
-  const sendCharacter = async (lease: DesktopLease, key: string) => {
-    // The native key contract accepts printable presses. A held Shift can
-    // remap the requested symbol or cause the owner's text path to refuse it.
-    // Suspend only the Shift keys this lease holds, then restore them in order.
-    const suspended: string[] = [];
-    try {
-      for (const shift of ["ShiftLeft", "ShiftRight"]) {
-        if (!ownerHeldKeysRef.current.has(shift)) continue;
-        await sendAction(lease, { key: { kind: keyKinds.up, key: shift } });
-        suspended.push(shift);
+    for (const modifier of restore) {
+      try {
+        await sendAction(lease, { key: { kind: character ? keyKinds.down : keyKinds.up, key: modifier } });
+      } catch (cause) {
+        if (cause instanceof DesktopLeaseRejectedError) throw cause;
+        failure ??= operationError(cause);
       }
-      await sendAction(lease, { key: { kind: keyKinds.press, key } });
-    } finally {
-      let restoreFailure: unknown;
-      for (const shift of suspended) {
-        try { await sendAction(lease, { key: { kind: keyKinds.down, key: shift } }); }
-        catch (cause) { restoreFailure = cause; }
-      }
-      if (restoreFailure) throw restoreFailure;
     }
+    if (failure) throw failure;
   };
 
   const sendKeyboardInput = (key: string, kind: DesktopKeyKind, modifiers: DesktopModifier[] = []) => {
@@ -641,14 +749,14 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
     void queueInput(lease, async () => {
       if (kind === "down") ownerHeldKeysRef.current.add(key);
       if (kind === "up") ownerHeldKeysRef.current.delete(key);
-      if (kind === "character") await sendCharacter(lease, key);
-      else await sendChord(lease, key, kind, latch);
+      await sendKey(lease, key, kind, latch);
       if (kind !== "up") noteAction(lease, "Keyboard input sent");
     }, kind === "up");
   };
 
-  const pasteModifier = readiness?.sessionType?.toLowerCase() === "x11" ? "ControlLeft"
-    : readiness?.sessionType?.toLowerCase() === "aqua" ? "MetaLeft" : undefined;
+  const sessionType = (readiness?.sessionType ?? "").toLowerCase();
+  const pasteModifier = sessionType === "x11" ? "ControlLeft"
+    : sessionType === "aqua" ? "MetaLeft" : undefined;
   const unicodeText = Boolean(clipboardGranted && readiness?.clipboardAllowed && pasteModifier);
 
   const clipboardRequest = async (lease: DesktopLease, direction: number, text?: string) => {
@@ -670,7 +778,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
       return queueInput(lease, async () => {
         verifyPreview();
         await clipboardRequest(lease, TO_DESKTOP, boundedClipboardText(text));
-        await sendChord(lease, "v", "press", [pasteModifier]);
+        await sendKey(lease, "v", "press", [pasteModifier]);
         noteAction(lease, "Text sent");
       });
     }
@@ -759,12 +867,13 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
     });
   };
 
+  const clipboard = browserClipboard();
   const sendClipboard = async () => {
     const active = activeInputSession();
-    if (!active || !clipboardGranted || !navigator.clipboard?.readText) return;
+    if (!active || !clipboardGranted || !clipboard?.readText) return;
     const lease = leaseOf(active);
     try {
-      const text = boundedClipboardText(await navigator.clipboard.readText());
+      const text = boundedClipboardText(await clipboard.readText());
       await queueInput(lease, async () => {
         await clipboardRequest(lease, TO_DESKTOP, text);
         noteAction(lease, "Sent to desktop clipboard");
@@ -777,12 +886,13 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
 
   const readClipboard = async () => {
     const active = activeInputSession();
-    if (!active || !clipboardGranted || !navigator.clipboard?.writeText) return;
+    const write = clipboard?.writeText?.bind(clipboard);
+    if (!active || !clipboardGranted || !write) return;
     const lease = leaseOf(active);
     await queueInput(lease, async () => {
       const receipt = await clipboardRequest(lease, FROM_DESKTOP);
       if (typeof receipt.text !== "string") throw new Error("The desktop did not return clipboard text.");
-      await navigator.clipboard.writeText(boundedClipboardText(receipt.text));
+      await write(boundedClipboardText(receipt.text));
       noteAction(lease, "Copied from desktop clipboard");
     }, false, clipboardReadFailureReporter.current);
   };
@@ -801,8 +911,8 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
         await closeOwner("reconnect");
         const nextReadiness = await transport.readiness({ surface: SURFACE(nodeId), displayId });
         setReadiness(nextReadiness);
-        if (nextReadiness.state !== 6 || (displayId && nextReadiness.selectedDisplayId !== displayId)) {
-          const message = nextReadiness.recovery || "The requested display is unavailable.";
+        if ((nextReadiness.state !== ReadinessState.READY && !requiresWaylandConsent(nextReadiness)) || (displayId && nextReadiness.selectedDisplayId !== displayId)) {
+          const message = desktopRecovery(nextReadiness);
           handoffRef.dispatch({ type: "owner-failed", owner: "device-control", message });
           setError(message);
           return;
@@ -813,7 +923,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
         else handoffRef.dispatch({ type: "owner-failed", owner: "device-control", message: "Desktop reconnect did not establish a session." });
       } catch (cause) {
         denyLocalLeaseInput();
-        logActionFailure("desktop.session.reconnect", cause, { target_id: nodeId ?? "unselected" });
+        logActionFailure("desktop.session.reconnect", cause, { target_id: nodeId });
         handoffRef.dispatch({ type: "owner-failed", owner: "device-control", message: cause instanceof Error ? cause.message : "Desktop reconnect failed." });
         setError(cause instanceof Error ? cause.message : "Desktop reconnect failed.");
       } finally {
@@ -831,17 +941,20 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
         const stats = await peer.connection.getStats();
         if (peerRef.current !== peer) return;
         let selected: number | undefined;
-        for (const row of stats.values()) {
+        const rows: Iterable<unknown> = stats.values();
+        for (const row of rows) {
+          if (!row || typeof row !== "object" || !("type" in row) || !("selectedCandidatePairId" in row)) continue;
           if (row.type !== "transport" || typeof row.selectedCandidatePairId !== "string") continue;
-          const pair = stats.get(row.selectedCandidatePairId);
-          if (typeof pair?.currentRoundTripTime === "number") selected = Math.round(pair.currentRoundTripTime * 1000);
+          const pair: unknown = stats.get(row.selectedCandidatePairId);
+          if (!pair || typeof pair !== "object" || !("currentRoundTripTime" in pair)) continue;
+          if (typeof pair.currentRoundTripTime === "number") selected = Math.round(pair.currentRoundTripTime * 1000);
         }
         setLatency(selected);
       } catch { /* Browser statistics are optional. */ }
     };
     void sample();
     const timer = window.setInterval(() => { void sample(); }, 4000);
-    return () => window.clearInterval(timer);
+    return () => { window.clearInterval(timer); };
   }, [mediaStream]);
 
   const setPrivatePreview = useCallback((hidden: boolean) => {
@@ -850,7 +963,22 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
   }, []);
 
   if (!nodeId) return <DesktopPane targetName={targetName} readiness={{ state: 1, reasonCode: "This entry has no linked desktop", recovery: "Go back to Devices and open Desktop on the linked machine." } as DesktopReadiness} />;
-  return <DesktopPane targetName={targetName} readiness={readiness} session={session} mediaStream={mediaStream} frame={frame}
+  const mac = /^(darwin|macos|mac)$/i.test(os ?? "") || readiness?.sessionType.toLowerCase() === "aqua" ||
+    readiness?.reasonCode.startsWith("mac_") || readiness?.reasonCode === "no_aqua_session";
+  const nativeStep = desktopGuidance(readiness?.reasonCode);
+  const offerMacLogin = mac && !session && !operation && (readiness || error) &&
+    readiness?.reasonCode !== "probe_pending" && readiness?.state !== ReadinessState.READY &&
+    readiness?.state !== ReadinessState.PREBOOT;
+  return <>
+   <DesktopPane targetName={targetName} readiness={readiness} session={session} mediaStream={mediaStream} frame={frame}
+    macLogin={macStage || offerMacLogin ? {
+      nodeId, stage: macStage, nativeHelp: nativeStep?.login ? undefined : nativeStep?.help,
+      onStart: () => { invalidateProbe(); setMacStage("signing-in"); },
+      onConnect: () => { setMacStage("live"); },
+      onEnd: endMacLogin,
+      onCheck: () => { void refreshReadiness(); },
+      onRetryNative: () => { if (!sessionOperationRef.current && !sessionRef.current) setMacStage("live"); },
+    } : undefined}
     error={error} operation={operation} latency={latency} ownerPreviewPrivacy={ownerPreviewPrivacy}
     previewChange={previewChange} retainPreviewPrivacy={previewIntentRef.current}
     onSetPreviewPrivacy={readiness?.previewPrivacyAllowed ? (paused) => {
@@ -858,7 +986,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
       if (active) void changeOwnerPreview(active, paused);
     } : undefined}
     lastAction={lastAction} unicodeText={unicodeText} onTypeText={typeDesktopText}
-    onOpenWebRTC={readiness?.httpsFramesAllowed ? () => { void open(true, readiness, true); } : undefined}
+    onOpenWebRTC={readiness?.recovery !== "install_ffmpeg_for_webrtc" && (readiness?.httpsFramesAllowed || requiresWaylandConsent(readiness)) ? () => { void open(true, readiness, true); } : undefined}
     onOpen={() => { void open(true); }}
     onOpenViewer={() => { void open(false); }}
     onRefresh={() => { void refreshReadiness(); }}
@@ -873,8 +1001,11 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
     onReleaseInput={releaseHeldInput}
     onInput={sendDesktopInput}
     onKeyInput={sendKeyboardInput}
-    onClipboardToDesktop={clipboardGranted && typeof navigator.clipboard?.readText === "function" ? () => { void sendClipboard(); } : undefined}
-    onClipboardFromDesktop={clipboardGranted && typeof navigator.clipboard?.writeText === "function" ? () => { void readClipboard(); } : undefined}
+    onClipboardToDesktop={clipboardGranted && typeof clipboard?.readText === "function" ? () => { void sendClipboard(); } : undefined}
+    onClipboardFromDesktop={clipboardGranted && typeof clipboard?.writeText === "function" ? () => { void readClipboard(); } : undefined}
     onSurfaceFocusChange={(focused) => { handoffRef.dispatch({ type: "focus", focused }); }}
-  />;
+  />
+  {!macStage && !session && (readiness || error) && readiness?.reasonCode !== "probe_pending" &&
+    <CompanionSetup key={nodeId} nodeId={nodeId} targetName={targetName} readiness={readiness} onRefresh={refreshReadiness} />}
+  </>;
 }

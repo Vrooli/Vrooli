@@ -25,6 +25,14 @@ CREATE TABLE IF NOT EXISTS imported_events (
   busy INTEGER NOT NULL DEFAULT 1,
   status TEXT NOT NULL DEFAULT 'active',
   updated_at TEXT NOT NULL,
+  -- Provider calendar this slice came from; one connection syncs N calendars.
+  calendar_id TEXT NOT NULL DEFAULT '',
+  -- Slices of one occurrence share this key (one per civil day it touches).
+  occurrence_key TEXT NOT NULL DEFAULT '',
+  all_day INTEGER NOT NULL DEFAULT 0,
+  -- Owner-only details shown in the owner's own calendar (never shared).
+  location TEXT NOT NULL DEFAULT '',
+  link TEXT NOT NULL DEFAULT '',
   UNIQUE(connection_id, remote_event_id)
 );
 CREATE INDEX IF NOT EXISTS idx_imported_events_date ON imported_events(local_date, status, busy);
@@ -56,4 +64,15 @@ CREATE TABLE IF NOT EXISTS provider_refresh_clock (
   failures INTEGER NOT NULL DEFAULT 0,
   lease_until INTEGER NOT NULL DEFAULT 0,
   lease_token TEXT NOT NULL DEFAULT ''
+);
+
+-- Calendars the last sync read under each connection. Each one is a
+-- calendar source; shared calendars default to "just so I know".
+CREATE TABLE IF NOT EXISTS provider_calendars (
+  connection_id TEXT NOT NULL REFERENCES provider_connections(id),
+  calendar_id TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  access_role TEXT NOT NULL DEFAULT '',
+  primary_calendar INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (connection_id, calendar_id)
 );

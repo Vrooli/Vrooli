@@ -4,22 +4,44 @@ CREATE TABLE IF NOT EXISTS review_reflections (
   updated_at TEXT NOT NULL
 );
 
+-- Legacy daily "win" notes. Reflections are the one daily note now. Wins
+-- stored before the merge fold in when the schema is applied; a win restored
+-- from an older backup folds in as it is inserted. Neither text is lost.
 CREATE TABLE IF NOT EXISTS review_wins (
   local_date TEXT PRIMARY KEY,
   text TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+CREATE TRIGGER IF NOT EXISTS review_wins_fold_into_reflection AFTER INSERT ON review_wins
+WHEN trim(NEW.text)<>''
+BEGIN
+  INSERT INTO review_reflections(local_date, text, updated_at) VALUES (NEW.local_date, NEW.text, NEW.updated_at)
+    ON CONFLICT(local_date) DO UPDATE SET text=excluded.text || char(10) || char(10) || review_reflections.text
+    WHERE instr(review_reflections.text, excluded.text)=0;
+END;
+INSERT INTO review_reflections(local_date, text, updated_at)
+  SELECT local_date, text, updated_at FROM review_wins WHERE trim(text)<>''
+  ON CONFLICT(local_date) DO UPDATE SET text=excluded.text || char(10) || char(10) || review_reflections.text
+  WHERE instr(review_reflections.text, excluded.text)=0;
+DELETE FROM review_wins;
 
-CREATE TABLE IF NOT EXISTS estimation_bias (
-  period TEXT PRIMARY KEY,
-  avg_error_percent REAL NOT NULL DEFAULT 0,
-  over_ratio REAL NOT NULL DEFAULT 0,
-  under_ratio REAL NOT NULL DEFAULT 0,
-  by_category_json TEXT NOT NULL DEFAULT '{}',
-  accuracy_trend_json TEXT NOT NULL DEFAULT '[]',
-  sample_size INTEGER NOT NULL DEFAULT 0,
+-- A day the owner closed in review, with or without a reflection.
+CREATE TABLE IF NOT EXISTS review_day_closures (
+  local_date TEXT PRIMARY KEY,
+  closed_at TEXT NOT NULL
+);
+
+-- Up to three work items or goals chosen as a week's priorities, keyed by
+-- the week's first civil date. items_json is [{"kind":"work|goal","id":"..."}].
+CREATE TABLE IF NOT EXISTS weekly_priorities (
+  week_start TEXT PRIMARY KEY,
+  items_json TEXT NOT NULL DEFAULT '[]',
+  revision INTEGER NOT NULL CHECK (revision >= 1),
   updated_at TEXT NOT NULL
 );
+
+-- Calibration is derived on read; the former write-on-read cache is gone.
+DROP TABLE IF EXISTS estimation_bias;
 
 CREATE TABLE IF NOT EXISTS reminder_preferences (
   id TEXT PRIMARY KEY,
@@ -37,7 +59,11 @@ CREATE TABLE IF NOT EXISTS reminder_delivery_settings (
   recipient TEXT NOT NULL,
   kinds_json TEXT NOT NULL,
   review_minute INTEGER NOT NULL CHECK(review_minute BETWEEN 0 AND 1439),
-  transition_minutes INTEGER NOT NULL DEFAULT 0 CHECK(transition_minutes BETWEEN 0 AND 120)
+  transition_minutes INTEGER NOT NULL DEFAULT 0 CHECK(transition_minutes BETWEEN 0 AND 120),
+  -- The weekly review nudge: ISO weekday (1 = Monday .. 7 = Sunday) and minute.
+  weekly_review_weekday INTEGER NOT NULL DEFAULT 1 CHECK(weekly_review_weekday BETWEEN 1 AND 7),
+  weekly_review_minute INTEGER NOT NULL DEFAULT 540 CHECK(weekly_review_minute BETWEEN 0 AND 1439),
+  revision INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS reminder_delivery_jobs (

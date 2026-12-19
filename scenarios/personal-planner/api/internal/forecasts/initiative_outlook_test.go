@@ -33,7 +33,7 @@ func TestF06CompetingInitiativesSwapFourSharedHoursWithoutAcceptedOccupancy(t *t
 	seedForecastWork(t, db, "b-work", 240)
 	alpha := linkForecastGoal(t, ctx, db, "Alpha launch", tuesday, "a-work")
 	bravo := linkForecastGoal(t, ctx, db, "Bravo launch", tuesday, "b-work")
-	_, err := db.Exec(`INSERT INTO actor_planning_profiles VALUES('test-owner','default','UTC','monday',240,0,45,1,1);
+	_, err := db.Exec(`INSERT INTO actor_planning_profiles(owner_subject,id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at) VALUES('test-owner','default','UTC','monday',240,0,45,1,1);
 		INSERT INTO actor_availability_rules VALUES('test-owner','tuesday',2,540,780,'UTC','','',0,1)`)
 	require.NoError(t, err)
 
@@ -92,7 +92,7 @@ func TestInitiativeCoverageHonorsTargetAndSharedWorkCreditsOnlyOneBlock(t *testi
 	require.NoError(t, err)
 	_, err = secondGoalLink.CreateMilestone(ctx, goals.CreateMilestoneInput{GoalID: bravo.ID, Title: "Open follow-up", LinkedWorkItemID: "unknown"})
 	require.NoError(t, err)
-	_, err = db.Exec(`INSERT INTO actor_planning_profiles VALUES('test-owner','default','UTC','monday',60,0,45,1,1);
+	_, err = db.Exec(`INSERT INTO actor_planning_profiles(owner_subject,id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at) VALUES('test-owner','default','UTC','monday',60,0,45,1,1);
 		INSERT INTO actor_availability_rules VALUES('test-owner','tue',2,540,600,'UTC','','',0,1)`)
 	require.NoError(t, err)
 	_, err = calendars.Create(ctx, calendar.CreateInput{WorkItemID: "shared", LocalDate: later, StartMinutes: 540, DurationMinutes: 60, IdempotencyKey: "accepted"})

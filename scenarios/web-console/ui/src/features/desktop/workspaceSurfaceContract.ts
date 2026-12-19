@@ -1,9 +1,12 @@
+import { type DesktopReadiness, type DesktopSession, ReadinessState } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
+import type { RemoteSurfaceState } from "./remoteSurface";
+
 /**
  * Presentation handoff contract for Web Console surfaces. It records only
  * workspace facts; the named domain owner remains authoritative for sessions,
  * data, permissions, and controller leases.
  */
-export type WorkspaceSurfaceOwner = "bas" | "device-control" | "file-preview";
+export type WorkspaceSurfaceOwner = "device-control.browser" | "device-control" | "file-preview";
 export type WorkspaceSurfaceAccess = "read-only" | "observe" | "control";
 export type WorkspaceSurfaceLifecycle = "closed" | "loading" | "ready" | "reconnecting" | "failed" | "revoked";
 export type WorkspaceSurfaceOperation = "open" | "takeover" | "handback" | "reconnect" | "close";
@@ -156,4 +159,127 @@ export class WorkspaceSurfaceHandoff {
     this.current = transitionWorkspaceSurface(this.current, event);
     return this.current;
   }
+}
+
+/** One operator-visible state vocabulary for file, browser and device panes. */
+export type WorkspacePaneState = WorkspaceSurfacePaneState;
+
+export function projectRemoteSurfaceState(state: RemoteSurfaceState, authorized = true): WorkspacePaneState {
+  if (!authorized || state === "blocked") return "permission-blocked";
+  if (state === "offline") return "offline";
+  if (state === "revoked") return "revoked";
+  switch (state) {
+    case "ready": return "ready";
+    case "connecting": return "loading";
+    case "disconnected": return "reconnecting";
+    case "viewer": return "observe";
+    case "controller": return "controlling";
+    case "failed": return "failed";
+  }
+}
+
+export type FilePreviewStateName = "idle" | "resolving" | "loadingText" | "loadingListing" | "ready" | "choosing" | "unsupported" | "error";
+export function projectFilePreviewState(open: boolean, status: FilePreviewStateName): WorkspacePaneState {
+  if (!open) return "closed";
+  if (status === "idle" || status === "resolving" || status === "loadingText" || status === "loadingListing") return "loading";
+  if (status === "ready") return "ready";
+  if (status === "choosing") return "choosing";
+  if (status === "unsupported") return "unsupported";
+  return "failed";
+}
+
+type ReadinessLike = Pick<DesktopReadiness, "state"> & Partial<Pick<DesktopReadiness, "reasonCode" | "recovery" | "inputAllowed" | "sessionType">>;
+type SessionLike = Pick<DesktopSession, "connectionState" | "controller" | "leaseId" | "leaseEpoch"> & Partial<Pick<DesktopSession, "selectedDisplayId" | "codec" | "expiresAt">>;
+
+export function requiresWaylandConsent(readiness?: ReadinessLike): boolean {
+  return readiness?.state === ReadinessState.PERMISSION_REQUIRED && readiness.reasonCode === "wayland_portal_consent_required";
+}
+
+export function waylandViewOnly(readiness?: ReadinessLike): boolean {
+  return readiness?.state === ReadinessState.READY && readiness.sessionType === "wayland" && !readiness.inputAllowed;
+}
+
+type DesktopGuidance = {
+  title: string;
+  help: string;
+  watch?: boolean;
+  login?: boolean;
+};
+
+const guidance: ReadonlyMap<string, DesktopGuidance> = new Map([
+  ["mac_console_mismatch", { title: "Different account", help: "Switch to the account you linked on the Mac.", watch: true }],
+  ["mac_console_unverified", { title: "Check the Mac", help: "We couldn’t check who’s signed in. Check the Mac and try again." }],
+  ["mac_session_unverified", { title: "Desktop unavailable", help: "You’re signed in. Restart the desktop companion on the Mac." }],
+  ["no_aqua_session", { title: "Waiting for sign-in", help: "Unlock or sign in on the Mac.", watch: true, login: true }],
+  ["no_interactive_session", { title: "Waiting for sign-in", help: "Sign in on the Windows computer and open Device Control Companion.", watch: true, login: true }],
+  ["screen_locked", { title: "Screen locked", help: "Unlock this computer at its keyboard.", watch: true, login: true }],
+  ["native_build_required", { title: "Update needed", help: "Install the native Mac companion built with the Apple SDK and CGO." }],
+  ["display_size_unsupported", { title: "Display too large", help: "Choose a lower resolution for the main display." }],
+  ["no_display", { title: "Waiting for a display", help: "Connect a screen or wake it up.", watch: true }],
+  ["display_not_selected", { title: "Choose a display", help: "Choose an available display on that computer." }],
+  ["screen_recording_required", { title: "Screen access needed", help: "On the Mac, open Privacy & Security → Screen Recording and allow the desktop companion.", watch: true }],
+  ["accessibility_required", { title: "Control access needed", help: "On the Mac, open Privacy & Security → Accessibility and allow the desktop companion.", watch: true }],
+  ["vp8_encoder_unavailable", { title: "Video unavailable", help: "Install FFmpeg with the libvpx VP8 encoder on the computer running the companion." }],
+  ["wayland_session_inactive", { title: "Screen locked", help: "Sign in or unlock the linked Linux computer.", watch: true, login: true }],
+  ["wayland_portal_unavailable", { title: "Screen sharing unavailable", help: "Check the desktop portal and PipeWire in the selected Wayland login." }],
+  ["companion_unavailable", { title: "Setup needed", help: "Open the desktop companion on the linked computer." }],
+  ["probe_pending", { title: "Checking desktop…", help: "Waiting for the computer to respond.", watch: true }],
+]);
+
+export function desktopGuidance(code?: string) {
+  return code ? guidance.get(code === "mac_console_inactive" ? "no_aqua_session" : code) : undefined;
+}
+
+export function desktopWaitReason(readiness?: ReadinessLike): string | undefined {
+  if (!readiness || readiness.state === ReadinessState.READY || readiness.state === ReadinessState.OFFLINE) return;
+  const action = desktopGuidance(readiness.reasonCode);
+  return action?.watch ? action.title : undefined;
+}
+
+export function desktopRecovery(readiness?: ReadinessLike): string {
+  return desktopGuidance(readiness?.reasonCode)?.help || readiness?.recovery || "Desktop control is unavailable.";
+}
+
+export function desktopOwnerState(readiness?: ReadinessLike, session?: SessionLike): RemoteSurfaceState {
+  if (session?.connectionState === "revoked") return "revoked";
+  if (session?.connectionState === "failed") return "failed";
+  if (session?.connectionState === "disconnected") return "disconnected";
+  if (session?.connectionState === "connecting") return "connecting";
+  if (!readiness || readiness.state === ReadinessState.OFFLINE) return "offline";
+  if (readiness.state !== ReadinessState.READY) return "blocked";
+  if (session?.connectionState === "connected") return session.controller && !waylandViewOnly(readiness) ? "controller" : "viewer";
+  return "ready";
+}
+
+export function projectDesktopState(state: RemoteSurfaceState, hasSession: boolean): WorkspacePaneState {
+  return state === "connecting" && hasSession ? "reconnecting" : projectRemoteSurfaceState(state);
+}
+
+export function desktopPaneState(readiness?: ReadinessLike, session?: SessionLike): WorkspacePaneState {
+  if (!session && desktopWaitReason(readiness)) return "loading";
+  if (!session && readiness?.state === ReadinessState.FAILED) return "failed";
+  return projectDesktopState(desktopOwnerState(readiness, session), Boolean(session));
+}
+
+export function canControlDesktop(readiness?: ReadinessLike, session?: SessionLike): boolean {
+  return desktopPaneState(readiness, session) === "controlling" && Boolean(session?.leaseId) && (session?.leaseEpoch ?? 0n) > 0n;
+}
+
+export function desktopLeaseExpiresAt(session?: Pick<DesktopSession, "expiresAt">): number | undefined {
+  if (!session?.expiresAt) return undefined;
+  const { seconds, nanos } = session.expiresAt;
+  const millis = Number(seconds) * 1000 + nanos / 1_000_000;
+  return Number.isFinite(millis) && millis > 0 ? millis : undefined;
+}
+
+export function canSendDesktopInput(readiness?: ReadinessLike, session?: SessionLike): boolean {
+  return canControlDesktop(readiness, session) && (desktopLeaseExpiresAt(session) ?? 0) > Date.now();
+}
+
+export function isWorkspaceNavigationKey(event: Pick<KeyboardEvent, "key">): boolean {
+  return event.key === "Tab";
+}
+
+export function workspaceSurfaceTouchAction(controller: boolean): "none" | "auto" {
+  return controller ? "none" : "auto";
 }

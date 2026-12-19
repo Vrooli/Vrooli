@@ -50,9 +50,9 @@ if (initialPane?.kind === "files") {
 
 registerVoiceTransport();
 
-// INTEROP-CRITICAL: iframe bridge must be initialized before React mount
-// so parent scenarios receive the ready signal and can coordinate routing.
-if (window.top !== window.self) {
+// DesktopFleet has its own origin-checked Device Control handshake. Keep
+// generic inspection, screenshots and diagnostics off the desktop frame.
+if (window.top !== window.self && window.location.pathname !== "/desktops") {
   initIframeBridgeChild({ appId: "web-console" });
 }
 

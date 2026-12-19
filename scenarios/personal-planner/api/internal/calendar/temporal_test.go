@@ -31,7 +31,12 @@ func TestNativeEventsReserveElapsedTimeOnCivilGrid(t *testing.T) {
 		t.Helper()
 		result, err := nativeBusy(owner, db, "f12-owner", day, zone)
 		require.NoError(t, err)
-		require.Equal(t, spans, mergeIntervals(dayHoldIntervals(result)))
+		holds := make([]DayHold, 0, len(result))
+		for _, hold := range result {
+			require.Equal(t, SourcePlannerTasks, hold.source)
+			holds = append(holds, hold.DayHold)
+		}
+		require.Equal(t, spans, mergeIntervals(dayHoldIntervals(holds)))
 	}
 	check("2026-11-01", ny, []capacityInterval{{60, 120}})
 	check("2026-03-08", ny, []capacityInterval{{105, 120}, {180, 225}})
@@ -92,5 +97,10 @@ func TestNativeRoutineResolvesDSTAndKeepsOccurrenceIdentity(t *testing.T) {
 	require.NoError(t, err)
 	utc, err := repository.routineBusyOn(ctx, db, "2026-11-01", time.UTC)
 	require.NoError(t, err)
-	require.Contains(t, utc, capacityInterval{930, 950})
+	require.Contains(t, dayHoldIntervals(utc), capacityInterval{930, 950})
+	titled := map[string]capacityInterval{}
+	for _, hold := range utc {
+		titled[hold.Title] = capacityInterval{hold.Start, hold.End}
+	}
+	require.Equal(t, capacityInterval{930, 950}, titled["Tokyo evening"])
 }

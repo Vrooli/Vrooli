@@ -121,6 +121,7 @@ func TestSavedWorkSessionRulesDriveCalendarAcrossRestart(t *testing.T) {
 	}}
 	_, err = work.SetWorkSessionPolicy(ctx, workspaceRequest(policy, owner))
 	require.NoError(t, err)
+	workEveryDay(t, server, owner)
 	stop()
 	reopened, stopped := openWorkspaceRuntime(t, root, config)
 	t.Cleanup(stopped)

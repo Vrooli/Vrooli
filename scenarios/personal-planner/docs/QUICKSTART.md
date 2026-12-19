@@ -53,8 +53,8 @@ range and the UI in `20000-24999`; readiness is reported at `/health`.
 In Vrooli Desktop, open **Integrations**, then select **Personal Planner**
 under **Private browser sessions**. On another device, use the configured
 direct Planner HTTPS address with your existing managed Access session.
-Start by capturing a task on Today or adding a fixed calendar obligation
-in Plan. For existing Planner data, follow the offline adoption procedure
+Start by capturing a task (⌘K or the + tab) or adding an event on the
+Calendar. For existing Planner data, follow the offline adoption procedure
 in the [operator runbook](operations/RUNBOOK.md#adopt-the-legacy-database-into-a-private-workspace).
 
 ## 4 — Talk to the API

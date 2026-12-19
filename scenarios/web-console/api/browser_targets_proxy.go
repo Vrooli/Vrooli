@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -20,6 +21,8 @@ import (
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/workspaceipc"
 	"web-console/internal/workspaceactor"
+
+	"github.com/vrooli/api-core/discovery"
 )
 
 const browserTargetsPath = "/api/v1/browser/targets"
@@ -37,7 +40,7 @@ func (s *Server) mountBrowserTargets(runAuthority *webConsoleBrowserPaneReceiptR
 		authorizeHandoff: runAuthority.authorizeTargetHandoff,
 		actors:           actors,
 		resolve:          func(context.Context) (string, error) { return workspaceipc.BaseURL, nil },
-		client:           workspaceipc.NewClient("browser-automation-studio", 25*time.Second),
+		client:           workspaceipc.NewClient("device-control", 25*time.Second),
 	}
 	proxy.mount(s.router)
 }
@@ -46,7 +49,7 @@ func (p *browserTargetsProxy) mount(router *mux.Router) {
 	router.Handle(browserTargetsPath, p).Methods(http.MethodGet, http.MethodPost)
 	router.Handle(browserTargetsPath+"/profiles", p).Methods(http.MethodGet)
 	router.Handle(browserTargetsPath+"/default/open", p).Methods(http.MethodPost)
-	for _, action := range []string{"frame", "frame-stream", "state", "history", "history/{checkpoint}"} {
+	for _, action := range []string{"frame", "frame-stream", "activity", "state", "history", "history/{checkpoint}"} {
 		router.Handle(browserTargetsPath+"/{target}/"+action, p).Methods(http.MethodGet)
 	}
 	for _, action := range []string{"open", "open-address", "claim", "release", "navigate", "viewport", "input", "share", "take-control", "return"} {
@@ -153,12 +156,8 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		writeTargetProxyFailure(w, r, operation, "dependency_unavailable", "Browser provider unavailable", err)
 		return
 	}
-	baseURL, err := url.Parse(base)
-	if err != nil || (baseURL.Scheme != "http" && baseURL.Scheme != "https") || baseURL.Host == "" ||
-		baseURL.User != nil || baseURL.RawQuery != "" || baseURL.Fragment != "" {
-		if err == nil {
-			err = errors.New("browser provider endpoint violates URL policy")
-		}
+	baseURL, err := discovery.ParseHTTPOrigin(base)
+	if err != nil {
 		writeTargetProxyFailure(w, r, operation, "dependency_unavailable", "Browser provider unavailable", err)
 		return
 	}
@@ -169,6 +168,14 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	request.Header.Set("X-Browser-Target-Owner", ownerKey)
+	if mediaType := workspaceStreamType(path.Base(r.URL.Path)); r.Method == http.MethodGet && mediaType != "" {
+		if len(body) != 0 {
+			writeTargetProxyError(w, r, operation, "invalid_argument", "A browser stream request requires an empty body")
+			return
+		}
+		serveWorkspaceStream(w, request, p.client, principal.ExpiresAt, operation, mediaType)
+		return
+	}
 	liveFrame := r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/frame")
 	frameTag := r.Header.Get("If-None-Match")
 	if liveFrame && validBrowserFrameTag(frameTag) {
@@ -182,10 +189,6 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 	}
 	if r.Method == http.MethodPost && r.URL.Path == browserTargetsPath && idempotencyKey != "" {
 		request.Header.Set("Idempotency-Key", idempotencyKey)
-	}
-	if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/frame-stream") {
-		serveWorkspaceFrameStream(w, request, p.client, principal.ExpiresAt, operation)
-		return
 	}
 	response, err := p.client.Do(request)
 	if err != nil {
@@ -268,9 +271,8 @@ func (p *browserTargetsProxy) currentBrowserTargetOrigin(ctx context.Context, ta
 	if err != nil {
 		return "", err
 	}
-	endpoint, err := url.Parse(base)
-	if err != nil || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || endpoint.Host == "" ||
-		endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
+	endpoint, err := discovery.ParseHTTPOrigin(base)
+	if err != nil {
 		return "", errors.New("Browser provider unavailable")
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet,

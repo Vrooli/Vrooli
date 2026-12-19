@@ -38,3 +38,13 @@ CREATE TABLE IF NOT EXISTS commitment_work_items (
   PRIMARY KEY(commitment_id, work_item_id)
 );
 CREATE INDEX IF NOT EXISTS idx_commitment_work_items_work ON commitment_work_items(work_item_id, commitment_id);
+-- What a promise serves and follows, kept beside the portable v1 promise row.
+-- upstream_decision records the Portfolio fact (kind:date) the owner already
+-- answered, so "Source changed" appears again only when Portfolio moves again.
+CREATE TABLE IF NOT EXISTS commitment_links (
+  commitment_id TEXT PRIMARY KEY REFERENCES commitments(id),
+  goal_id TEXT NOT NULL DEFAULT '',
+  portfolio_ref TEXT NOT NULL DEFAULT '',
+  upstream_decision TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_commitment_links_goal ON commitment_links(goal_id) WHERE goal_id<>'';

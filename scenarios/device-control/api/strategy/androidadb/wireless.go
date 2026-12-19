@@ -171,8 +171,19 @@ func pairedOutput(out []byte) bool {
 	return strings.Contains(strings.ToLower(string(out)), "successfully paired")
 }
 
+// isWirelessSelector reports whether an adb device selector addresses a
+// wireless transport: a resolved IP:port, or an mDNS service name such as
+// adb-<serial>-<suffix>._adb-tls-connect._tcp that Android advertises for
+// Wireless Debugging. A service-name selector carries no colon, so it must be
+// recognized explicitly or it is mistaken for a USB serial.
+func isWirelessSelector(serial string) bool {
+	return strings.Contains(serial, ":") ||
+		strings.Contains(serial, "_adb-tls-connect._tcp") ||
+		strings.Contains(serial, "_adb-tls-pairing._tcp")
+}
+
 func transportForSerial(serial string) string {
-	if strings.Contains(serial, ":") {
+	if isWirelessSelector(serial) {
 		return "wireless"
 	}
 	return "usb"
@@ -192,6 +203,61 @@ func (a *Adapter) PromoteWireless(ctx context.Context) error {
 	if a.transport != "usb" {
 		return fmt.Errorf("device is already using %s transport", a.transport)
 	}
+	// Native Wireless Debugging (Android 11+) is the correct transport for a
+	// modern phone; legacy ADB-over-TCP is only the fallback for older devices.
+	if state := a.readWirelessDebuggingState(ctx); state != nil && state.NativeSupported != nil && *state.NativeSupported {
+		return a.promoteNativeWireless(ctx)
+	}
+	return a.promoteLegacyWireless(ctx)
+}
+
+// promoteNativeWireless enables Android's native Wireless Debugging and
+// connects to the phone's _adb-tls-connect endpoint. It never runs `adb tcpip`,
+// so the phone keeps its TLS wireless transport instead of a legacy listener.
+func (a *Adapter) promoteNativeWireless(ctx context.Context) error {
+	if err := a.SetWirelessDebugging(ctx, true); err != nil {
+		return err
+	}
+	var lastErr error
+	for attempt := 0; attempt < 12; attempt++ {
+		if discovered, err := a.runner.Run(ctx, "adb", "mdns", "services"); err == nil {
+			for _, endpoint := range wirelessEndpoints(string(discovered)) {
+				if _, err := a.runner.Run(ctx, "adb", "connect", endpoint); err != nil {
+					lastErr = err
+					continue
+				}
+				if err := a.waitForDevice(ctx, endpoint); err != nil {
+					lastErr = err
+					continue
+				}
+				if err := a.verifyWirelessEndpoint(ctx, endpoint); err != nil {
+					lastErr = err
+					continue
+				}
+				a.endpoint = endpoint
+				a.transport = "wireless"
+				return nil
+			}
+		} else {
+			lastErr = err
+		}
+		if attempt < 11 {
+			timer := time.NewTimer(500 * time.Millisecond)
+			select {
+			case <-timer.C:
+			case <-ctx.Done():
+				timer.Stop()
+				return ctx.Err()
+			}
+		}
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("no wireless endpoint was advertised")
+	}
+	return fmt.Errorf("enabled native wireless debugging, but no reachable endpoint was found: %w", lastErr)
+}
+
+func (a *Adapter) promoteLegacyWireless(ctx context.Context) error {
 	// Read the address while the USB transport is still usable. `adb tcpip`
 	// restarts adbd and commonly drops the USB-selected endpoint immediately.
 	route, err := a.runner.Run(ctx, "adb", a.args("shell", "ip", "route")...)
@@ -373,6 +439,19 @@ func (a *Adapter) ConnectNetwork(ctx context.Context, endpoint string) (strategy
 		}
 	}
 	return strategy.Device{}, fmt.Errorf("onboarded endpoint %q was not present after connect", endpoint)
+}
+
+// WirelessPairingAdvertised reports whether any phone is advertising Android
+// wireless debugging over mDNS. A phone advertises _adb-tls-connect as soon as
+// wireless debugging is on — even before this host has paired with it — so the
+// connect ladder can offer pairing instead of a dead-end "no phone" state.
+func (a *Adapter) WirelessPairingAdvertised(ctx context.Context) bool {
+	out, err := a.runner.Run(ctx, "adb", "mdns", "services")
+	if err != nil {
+		return false
+	}
+	services := string(out)
+	return strings.Contains(services, "_adb-tls-connect._tcp") || strings.Contains(services, "_adb-tls-pairing._tcp")
 }
 
 // PairWireless completes Android's one-time wireless-debugging pairing and

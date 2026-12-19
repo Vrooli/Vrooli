@@ -14,6 +14,7 @@ import (
 
 	"personal-planner/internal/focus"
 	"personal-planner/internal/review"
+	"personal-planner/internal/sourceintake"
 	"personal-planner/internal/workspaceaccess"
 )
 
@@ -49,13 +50,13 @@ func plannerNoticeSetup(open func() (*credentialauthority.Authority, error)) fun
 	}
 }
 
-func startPlannerReminders(parent context.Context, workspaces *workspaceaccess.Store, clock schedule.Clock, sender *review.HubSender, setup func() review.DeliverySetup, logger *log.Logger, reader review.PortfolioReader) func() {
+func startPlannerReminders(parent context.Context, workspaces *workspaceaccess.Store, clock schedule.Clock, sender *review.HubSender, setup func() review.DeliverySetup, logger *log.Logger) func() {
 	if sender == nil {
 		return func() {}
 	}
 	ctx, cancel := context.WithCancel(parent)
 	done := make(chan struct{})
-	dispatcher := review.Dispatcher{Portfolio: reader, Clock: clock, Hub: sender, Setup: setup, ReadFocus: plannerFocusPhase}
+	dispatcher := review.Dispatcher{Clock: clock, Hub: sender, Setup: setup, ReadFocus: plannerFocusPhase, FinishedActivities: plannerFinishedActivities}
 	go func() {
 		defer close(done)
 		ticker := time.NewTicker(20 * time.Second)
@@ -87,6 +88,20 @@ func startPlannerReminders(parent context.Context, workspaces *workspaceaccess.S
 		cancel()
 		<-done
 	}
+}
+
+// plannerFinishedActivities feeds Source Intake's watched, recently ended
+// machine activity to the activity_finished notice.
+func plannerFinishedActivities(ctx context.Context, db database.SQLExecutor, now time.Time) ([]review.FinishedActivity, error) {
+	finished, err := sourceintake.FinishedActivities(ctx, db, now)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]review.FinishedActivity, 0, len(finished))
+	for _, activity := range finished {
+		out = append(out, review.FinishedActivity{ID: activity.ID, State: string(activity.State), EndedAt: activity.EndedAt})
+	}
+	return out, nil
 }
 
 func plannerFocusPhase(ctx context.Context, db database.SQLExecutor) (review.FocusPhase, error) {

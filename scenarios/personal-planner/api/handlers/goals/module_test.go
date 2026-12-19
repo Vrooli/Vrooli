@@ -23,7 +23,7 @@ func TestTargetDateRoutesMapValidationConflictAndHistoryRead(t *testing.T) {
 	}
 	defer sqlDB.Close()
 	sqlDB.SetMaxOpenConns(1)
-	if _, err := sqlDB.Exec(Schema()); err != nil {
+	if _, err := sqlDB.Exec(testSchema()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := sqlDB.Exec(`INSERT INTO goals (id,title,purpose,status,progress_method,progress_basis_points,target_basis_points,target_date,created_at,updated_at,revision) VALUES ('g-1','Ship','', 'active','manual',0,10000,'2026-11-01',1,1,3)`); err != nil {
@@ -79,7 +79,7 @@ func TestMeasuredGoalRESTCreateReadRoundTripAndValidation(t *testing.T) {
 	}
 	defer sqlDB.Close()
 	sqlDB.SetMaxOpenConns(1)
-	if _, err := sqlDB.Exec(Schema()); err != nil {
+	if _, err := sqlDB.Exec(testSchema()); err != nil {
 		t.Fatal(err)
 	}
 	router := mux.NewRouter()
@@ -158,7 +158,7 @@ func TestGoalRoutesRejectMissingPrincipalAsUnauthorized(t *testing.T) {
 	}
 	defer sqlDB.Close()
 	sqlDB.SetMaxOpenConns(1)
-	if _, err := sqlDB.Exec(Schema()); err != nil {
+	if _, err := sqlDB.Exec(testSchema()); err != nil {
 		t.Fatal(err)
 	}
 	router := mux.NewRouter()

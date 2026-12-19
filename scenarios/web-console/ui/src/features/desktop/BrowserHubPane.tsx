@@ -1,14 +1,17 @@
+import type { Presentation } from "@vrooli/surface-presentation";
 import { newRequestId } from "../../lib/requestId";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { BrowserPane, type BrowserInputFrame, type BrowserPaneProps, type BrowserPaneSession } from "./BrowserPane";
-import { encodeBASHubInput, type BASHubInputSocket } from "./browserHubInput";
+import { encodeBrowserHubInput, type BrowserHubInputSocket } from "./browserHubInput";
 import { SingleFlightSurfaceOperation, type SurfaceSize, isRepeatableBrowserKey } from "./remoteSurface";
 import { WorkspaceSurfaceHandoff } from "./workspaceSurfaceContract";
 import { LatestFrameRenderQueue } from "./frameRenderQueue";
 import { BrowserHubTelemetry } from "./browserHubTelemetry";
-import { createFailureSequenceReporter, errorReference, toErrorInfo, type ErrorCategory } from "../../lib/errors";
+import { createFailureSequenceReporter, toErrorInfo, type ErrorCategory } from "../../lib/errors";
 
 export type HubMessage = {
+  activity?: unknown;
+  reason?: string;
   type?: string;
   session_id?: string;
   data?: string;
@@ -29,6 +32,10 @@ export type HubMessage = {
 export const MAX_BROWSER_FRAME_PIXELS = 16_777_216;
 const textReceiptTimeoutMs = 10_000;
 const staleSourceMessage = "The active browser tab changed. Check the visible tab and try again.";
+
+function returningControl(state: WorkspaceSurfaceHandoff["state"], closeAfterReturn: boolean): boolean {
+  return state.pending === "handback" || (state.pending === "close" && closeAfterReturn);
+}
 
 type QueuedBrowserFrame = BrowserInputFrame & {
   data: Uint8Array<ArrayBuffer>;
@@ -104,16 +111,18 @@ export function decodeBrowserHubBinaryFrame(buffer: ArrayBuffer, sessionID: stri
 
 export interface BrowserHubPaneProps extends Omit<BrowserPaneProps, "frame" | "onInput" | "loading" | "error"> {
   onControlReturned?: () => Promise<void>;
+  /** Presentation only. Report the driver after the matching stream has painted. */
+  onDriverChange?: (driver: "human" | "agent" | "idle") => void;
   onCloseFailed?: () => void;
   /** Rechecks the exact Web Console/run/thread owner chain after stream loss. */
-  onRevalidateOwner?: (reason: "stream-lost" | "owner-refused") => Promise<boolean>;
+  onRevalidateOwner?: (reason: "stream-lost" | "verify-only" | "owner-refused" | "poll") => Promise<boolean>;
 }
 
 let nextLocalControlGeneration = 0;
 let nextBrowserInputID = 0;
 
 /**
- * BrowserPane wired to the Web Console same-origin BAS stream facade. BAS
+ * BrowserPane wired to the Web Console same-origin Device Control stream facade. Device Control
  * validates the role receipt and remains the only session/input owner.
  */
 export interface BrowserHubPaneHandle {
@@ -121,9 +130,13 @@ export interface BrowserHubPaneHandle {
 }
 
 export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPaneProps>(function BrowserHubPane({
-  session, onControlReturned, onCloseFailed, onRevalidateOwner, ...paneProps
+  session, onControlReturned, onCloseFailed, onRevalidateOwner, onDriverChange, ...paneProps
 }, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const presentation = useRef<Presentation | null>(null);
+  const [previewPaused, setPreviewPaused] = useState(false);
+  const [privateStep, setPrivateStep] = useState(false);
+  const pauseTimer = useRef<number>();
   const firstPaintTimer = useRef<number>();
   const socketRef = useRef<WebSocket>();
   const telemetry = useMemo(() => new BrowserHubTelemetry(), [session?.sessionId]);
@@ -132,13 +145,13 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
   // Paint every frame. Publish diagnostics at most twice a second during
   // steady playback, without waking React for an idle or hidden stream.
   const statsTimer = useRef<number>();
-  const scheduleStats = () => {
+  const scheduleStats = useCallback(() => {
     if (statsTimer.current !== undefined) return;
     statsTimer.current = window.setTimeout(() => {
       statsTimer.current = undefined;
       setStats(telemetry.snapshot());
     }, 500);
-  };
+  }, [telemetry]);
   useEffect(() => () => {
     window.clearTimeout(statsTimer.current);
     statsTimer.current = undefined;
@@ -190,12 +203,12 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
   returnControlRef.current = onControlReturned;
   const closeAfterReturnRef = useRef(false);
   const returnUnconfirmed = useRef(false);
-  // BAS owns the session. This guard only coalesces pane requests that would
+  // Device Control owns the session. This guard only coalesces pane requests that would
   // otherwise trigger duplicate role-stream transitions from rapid clicks.
   const lifecycleRef = useRef(new SingleFlightSurfaceOperation());
   const handoff = useMemo(() => {
-    const owner = new WorkspaceSurfaceHandoff("bas", session?.sessionId ?? "unbound", Boolean(session?.capabilities.control));
-    if (session) owner.dispatch({ type: "owner-opened", owner: "bas", canControl: Boolean(session.capabilities.control), leaseHeld: Boolean(session.controller) });
+    const owner = new WorkspaceSurfaceHandoff("device-control.browser", session?.sessionId ?? "unbound", Boolean(session?.capabilities.control));
+    if (session) owner.dispatch({ type: "owner-opened", owner: "device-control.browser", canControl: Boolean(session.capabilities.control), leaseHeld: session.controller });
     return owner;
   }, [session?.sessionId]);
   const [handoffState, setHandoffState] = useState(handoff.state);
@@ -207,10 +220,10 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     setHandoffState({ ...next });
     return next;
   }, [handoff]);
-  const handbackPending = currentHandoffState.pending === "handback" || (currentHandoffState.pending === "close" && closeAfterReturnRef.current);
+  const handbackPending = returningControl(currentHandoffState, closeAfterReturnRef.current);
   const controlRoleRequested = Boolean(session?.capabilities.control && !handbackPending && (currentHandoffState.pending === "takeover" || (currentHandoffState.access === "control" && currentHandoffState.pending !== "close")));
   const controllerActive = currentHandoffState.access === "control" && !handbackPending && currentHandoffState.pending !== "close";
-  // This is only an in-memory queue fence. The BAS stream cookie and owner
+  // This is only an in-memory queue fence. The Device Control stream cookie and owner
   // receipt remain the authority for attaching and sending browser input.
   const localControlLease = useMemo(() => {
     const generation = ++nextLocalControlGeneration;
@@ -220,13 +233,13 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     sessionId: session?.sessionId,
     receipt: localControlLease.receipt,
     epoch: localControlLease.epoch,
-    active: controllerActive,
+    active: controllerActive && !previewPaused,
   });
   currentControlRef.current = {
     sessionId: session?.sessionId,
     receipt: localControlLease.receipt,
     epoch: localControlLease.epoch,
-    active: controllerActive,
+    active: controllerActive && !previewPaused,
   };
   useEffect(() => {
     ownerRevalidationFailureReporter.current.reset();
@@ -240,20 +253,29 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
     return `${scheme}//${window.location.host}/api/v1/browser/stream`;
   }, []);
-  const reportStreamFailure = useCallback((message: string, code: string, requestId: string) => {
+  const reportStreamFailure = useCallback((message: string, code: string, requestId: string, reason?: string) => {
     streamFailureReporter.current.report({
       message, code, category: "dependency", retry: true, requestId,
     });
-    if (role === "control") dispatchHandoff({ type: "request", operation: "handback" });
-    dispatchHandoff({ type: "owner-failed", owner: "bas", message });
+    // Sleep, loss of connectivity or an interrupted first paint is not a
+    // handback. Keep the role until fresh discovery confirms the next state.
+    if (role === "control" && reason !== "control_not_issued") return;
+    dispatchHandoff({ type: "owner-failed", owner: "device-control.browser", message });
   }, [dispatchHandoff, role]);
-  const revalidateOwner = useCallback(async (reason: "stream-lost" | "owner-refused") => {
+  // Discovery issues fresh handles. Switching handles starts a socket and
+  // resets the handoff, so only allow one automatic switch between paints.
+  const attemptedRecovery = useRef(false);
+  const revalidateOwner = useCallback(async (reason: "stream-lost" | "verify-only" | "owner-refused" | "poll") => {
     if (revalidatePendingRef.current) return;
     revalidatePendingRef.current = true;
     setReconnectAllowed(false);
     if (!onRevalidateOwner) { revalidatePendingRef.current = false; return; }
     try {
-      const active = await onRevalidateOwner(reason);
+      const pending = handoffStateRef.current.pending;
+      const preserveHandle = attemptedRecovery.current ||
+        pending === "handback" || pending === "close" || returnUnconfirmed.current;
+      if (reason === "stream-lost") attemptedRecovery.current = true;
+      const active = await onRevalidateOwner(reason === "stream-lost" && preserveHandle ? "verify-only" : reason);
       ownerRevalidationFailureReporter.current.reset();
       if (active && reason === "stream-lost") setReconnectAllowed(true);
     } catch (cause) {
@@ -267,6 +289,53 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     }
   }, [onRevalidateOwner]);
 
+  const refreshIdleViewer = useCallback(() => {
+    if (!session?.refreshHandleAt || Date.now() < session.refreshHandleAt ||
+        !onRevalidateOwner || role !== "observe" || returnUnconfirmed.current ||
+        streamRevokedRef.current || handoffStateRef.current.pending === "close" ||
+        handoffStateRef.current.pending === "handback") return false;
+    // Discovery may select a different tab. Never replay input across handles.
+    attemptedRecovery.current = false;
+    void revalidateOwner("stream-lost");
+    return true;
+  }, [session?.refreshHandleAt, onRevalidateOwner, role, revalidateOwner]);
+
+  useEffect(() => {
+    const resume = () => {
+      if (document.hidden) return;
+      if (connectionState === "disconnected" && onRevalidateOwner && !handbackPending) {
+        attemptedRecovery.current = false;
+        void revalidateOwner("stream-lost");
+      } else refreshIdleViewer();
+    };
+    window.addEventListener("pageshow", resume);
+    window.addEventListener("online", resume);
+    window.addEventListener("focus", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      window.removeEventListener("pageshow", resume);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("focus", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [refreshIdleViewer, connectionState, handbackPending, onRevalidateOwner, revalidateOwner]);
+
+  // A revoked handle is not necessarily the end of the conversation's browser.
+  // The agent may open a fresh tab/run session. Poll the owner while this pane
+  // is visible; a new handle updates `session`, which reconnects this viewer.
+  useEffect(() => {
+    if (!streamRevoked || !onRevalidateOwner) return;
+    let stopped = false;
+    let timer: number | undefined;
+    const check = async () => {
+      if (stopped) return;
+      if (!document.hidden) await revalidateOwner("poll");
+      if (!stopped) timer = window.setTimeout(() => { void check(); }, 3000);
+    };
+    timer = window.setTimeout(() => { void check(); }, 1200);
+    return () => { stopped = true; window.clearTimeout(timer); };
+  }, [streamRevoked, onRevalidateOwner, revalidateOwner]);
+
   frameContextRef.current.render = ({ capturedAt, viewport, inputSource, pageOrigin }, bitmap) => {
     try {
       const target = canvasRef.current;
@@ -277,6 +346,13 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
       if (!context) return;
       context.drawImage(bitmap, 0, 0, bitmap.width, bitmap.height);
       window.clearTimeout(firstPaintTimer.current);
+      if (session?.mode === "user-attached") {
+        window.clearTimeout(pauseTimer.current);
+        setPreviewPaused(false);
+        setPrivateStep(false);
+        pauseTimer.current = window.setTimeout(() => { setPreviewPaused(true); }, 3000);
+      }
+      attemptedRecovery.current = false;
       telemetry.recordFramePainted(performance.now(), capturedAt, Date.now());
       const size = { width: bitmap.width, height: bitmap.height };
       // A cropped or transitional image cannot locate a point across the full CSS viewport.
@@ -287,19 +363,19 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
         setRenderedFrame({ size, inputSource, pageOrigin, viewport: usable });
         setStats(telemetry.snapshot());
       } else scheduleStats();
-      if (handoffStateRef.current.pending === "takeover") dispatchHandoff({ type: "owner-control-granted", owner: "bas", leaseHeld: true });
-      else if (handoffStateRef.current.pending === "reconnect") dispatchHandoff({ type: "owner-reconnected", owner: "bas", access: controlRoleRequested ? "control" : "observe", leaseHeld: controlRoleRequested });
-      else if (handoffStateRef.current.pending === "open") dispatchHandoff({ type: "owner-opened", owner: "bas", canControl: Boolean(session?.capabilities.control), leaseHeld: controlRoleRequested });
+      if (handoffStateRef.current.pending === "takeover") dispatchHandoff({ type: "owner-control-granted", owner: "device-control.browser", leaseHeld: true });
+      else if (handoffStateRef.current.pending === "reconnect") dispatchHandoff({ type: "owner-reconnected", owner: "device-control.browser", access: controlRoleRequested ? "control" : "observe", leaseHeld: controlRoleRequested });
+      else if (handoffStateRef.current.pending === "open") dispatchHandoff({ type: "owner-opened", owner: "device-control.browser", canControl: Boolean(session?.capabilities.control), leaseHeld: controlRoleRequested });
       if (handbackPending && !controlRoleRequested && !returnStartedRef.current && returnControlRef.current) {
         returnStartedRef.current = true;
         void returnControlRef.current().then(() => {
           handbackFailureReporter.current.reset();
           returnUnconfirmed.current = false;
-          if (handoffStateRef.current.pending === "handback" || handoffStateRef.current.pending === "close" || handoffStateRef.current.lifecycle === "failed") dispatchHandoff({ type: "owner-handback-complete", owner: "bas", leaseHeld: false });
+          if (handoffStateRef.current.pending === "handback" || handoffStateRef.current.pending === "close" || handoffStateRef.current.lifecycle === "failed") dispatchHandoff({ type: "owner-handback-complete", owner: "device-control.browser", leaseHeld: false });
           if (closeAfterReturnRef.current) {
             closeAfterReturnRef.current = false;
             paneProps.onClose?.();
-            dispatchHandoff({ type: "owner-closed", owner: "bas" });
+            dispatchHandoff({ type: "owner-closed", owner: "device-control.browser" });
           }
         }).catch((cause: unknown) => {
           handbackFailureReporter.current.report(cause);
@@ -308,7 +384,7 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
             closeAfterReturnRef.current = false;
             onCloseFailed?.();
           }
-          dispatchHandoff({ type: "owner-operation-failed", owner: "bas", operation: "handback", message: "Run handback was not confirmed." });
+          dispatchHandoff({ type: "owner-operation-failed", owner: "device-control.browser", operation: "handback", message: "Run handback was not confirmed." });
           returnStartedRef.current = false;
           setStreamError("The browser is observing, but Agent Manager has not confirmed return to the run.");
         });
@@ -330,6 +406,9 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     frameQueueRef.current?.clear();
     const current = canvasRef.current;
     const sessionID = session?.sessionId;
+    // Handback belongs to this handshake. Completing it must not open
+    // a second observer or replay the one-time release.
+    const releaseAtAttach = returningControl(handoffStateRef.current, closeAfterReturnRef.current);
     dispatchHandoff({ type: "request", operation: reconnectCount > 0 ? "reconnect" : role === "control" ? "takeover" : "open" });
     if (current) {
       current.width = 0;
@@ -338,6 +417,8 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     setStats(telemetry.snapshot());
     setRenderedFrame(undefined);
     setInputSourceError("");
+    setPreviewPaused(false);
+    setPrivateStep(false);
     setConnectionState("connecting");
     streamRevokedRef.current = false;
     setStreamRevoked(false);
@@ -355,24 +436,25 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     setReconnectAllowed(false);
     // A successful handshake does not guarantee a usable image. Retry only on
     // explicit request, through the same owner-authorized attach exchange.
+    const firstPaintSeconds = session.mode === "user-attached" ? 35 : 15;
     const timer = window.setTimeout(() => {
       if (socketRef.current !== socket || failureReported || streamRevokedRef.current) return;
       socketRef.current = undefined;
       frameContextRef.current.streamGeneration += 1;
       frameQueueRef.current?.clear();
       socket.close();
-      const message = "The browser did not display a frame within 15 seconds. Reconnect to try again.";
+      const message = `The browser did not display a frame within ${String(firstPaintSeconds)} seconds. Reconnect to try again.`;
       reportStreamFailure(message, "browser_first_frame_timeout", connectionRequestID);
       setStreamError(message);
       setConnectionState("disconnected");
       setReconnectAllowed(true);
-    }, 15_000);
+    }, firstPaintSeconds * 1000);
     firstPaintTimer.current = timer;
     socket.addEventListener("open", () => {
       if (socketRef.current !== socket) return;
       streamFailureReporter.current.reset();
       setConnectionState("viewer");
-      const attach = JSON.stringify({ type: "attach", role, pane_handle: sessionID });
+      const attach = JSON.stringify({ type: "attach", role, pane_handle: sessionID, release_control: releaseAtAttach || undefined });
       const subscribe = JSON.stringify({ type: "subscribe_recording", session_id: sessionID });
       socket.send(attach);
       socket.send(subscribe);
@@ -393,32 +475,55 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
       try { message = JSON.parse(event.data) as HubMessage; }
       catch { setStreamError("The browser owner sent an unreadable stream message."); return; }
       telemetry.addBytes(new TextEncoder().encode(event.data).byteLength);
+      if (message.type === "agent_activity") {
+        if (role === "observe" && message.session_id === sessionID) presentation.current?.show(message.activity);
+        return;
+      }
       if (message.type === "browser_stream_error") {
+        presentation.current?.clear();
         const failure = toErrorInfo({
           message: "The browser owner refused or lost the authorized browser stream.",
           code: message.code, category: message.category, recovery: message.recovery,
           retry: message.retry, requestId: message.request_id,
         });
         const details = session?.mode === "user-attached"
-          ? role === "control" ? "Couldn’t take control of the shared tab." : "Chrome preview unavailable. Reopen the browser pane to reconnect."
-          : [failure.message, failure.recovery].filter(Boolean).join(" ");
-        const reference = errorReference(failure);
-        const feedback = reference ? `${details} (${reference})` : details;
+          ? role === "control" ? "Couldn’t take control of the shared tab." : "The browser owner refused or lost the stream."
+          : "The browser owner refused or lost the stream.";
         failureReported = true;
         void revalidateOwner("owner-refused");
-        reportStreamFailure(feedback, failure.code ?? "browser_stream_failed", failure.requestId ?? connectionRequestID);
-        setStreamError(feedback);
+        reportStreamFailure([details, failure.recovery].filter(Boolean).join(" "), failure.code ?? "browser_stream_failed", failure.requestId ?? connectionRequestID, message.reason);
+        setInputSourceError("");
+        setStreamError(details);
         setConnectionState("failed");
+        return;
+      }
+      if (message.type === "tab_preview_private" && session.mode === "user-attached" && message.session_id === sessionID) {
+        presentation.current?.clear();
+        // A private field is an intentional pause. Discard the last page and
+        // any pending tap. The next safe frame will resume the same stream.
+        window.clearTimeout(timer);
+        window.clearTimeout(pauseTimer.current);
+        frameContextRef.current.streamGeneration += 1;
+        frameQueueRef.current?.clear();
+        pendingTap.current = undefined;
+        pendingInput.current?.settle("Chrome paused for a private step.");
+        current.width = 0;
+        current.height = 0;
+        setRenderedFrame(undefined);
+        setPrivateStep(true);
+        setPreviewPaused(true);
         return;
       }
       if (message.type === "session_access_revoked" && message.session_id === sessionID
         && Object.keys(message).every((key) => key === "type" || key === "session_id")) {
+        presentation.current?.clear();
         streamRevokedRef.current = true;
         pendingInput.current?.settle("Browser access ended before input was confirmed.");
         frameContextRef.current.streamGeneration += 1;
         frameQueueRef.current?.clear();
         setRenderedFrame(undefined);
         setStreamRevoked(true);
+        setInputSourceError("");
         setStreamError("");
         setConnectionState("revoked");
         return;
@@ -434,7 +539,9 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
           : message.code === "TAB_INPUT_UNAVAILABLE" ? "Chrome couldn’t confirm this action. Check the shared tab before trying again."
           : undefined;
         if (!feedback) {
-          if (pendingInput.current?.id === message.input_id) pendingInput.current?.settle("Chrome rejected the action. Check the shared tab and try again.");
+          const rejection = "Chrome rejected the action. Check the shared tab and try again.";
+          if (pendingInput.current?.id === message.input_id) pendingInput.current?.settle(rejection);
+          if (session.mode === "user-attached") setInputSourceError(rejection);
           return;
         }
         if (pendingInput.current?.id === message.input_id) pendingInput.current?.settle(feedback);
@@ -454,9 +561,12 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
       if (failureReported) return;
       void revalidateOwner("stream-lost");
       const normalClosure = event.code === 1000 || event.code === 1001;
-      if (!normalClosure) {
+      if (!normalClosure || role === "control") {
         reportStreamFailure(`Browser stream closed with WebSocket code ${event.code} (request ${connectionRequestID}).`, "browser_stream_closed", connectionRequestID);
-        setStreamError(`The browser stream closed with code ${event.code}. Checking whether the run still owns an active browser session. (request ${connectionRequestID})`);
+        setStreamError("The browser connection was interrupted.");
+      }
+      if (attemptedRecovery.current && role === "observe") {
+        setStreamError("Connection interrupted. Reconnect to try again.");
       }
       setConnectionState("disconnected");
     });
@@ -467,33 +577,32 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
       telemetry.markDisconnected(performance.now());
       setStats(telemetry.snapshot());
       reportStreamFailure(`Browser stream connection failed (request ${connectionRequestID}).`, "browser_stream_connection_failed", connectionRequestID);
-      setStreamError(`The same-origin browser stream could not connect. Checking whether the run still owns an active browser session. (request ${connectionRequestID})`);
+      setStreamError("Couldn’t reach the browser stream.");
       setConnectionState("disconnected");
     });
     return () => {
       window.clearTimeout(timer);
+      window.clearTimeout(pauseTimer.current);
       pendingInput.current?.settle("The browser connection changed before input was confirmed.");
       frameContextRef.current.streamGeneration += 1;
       frameQueueRef.current?.clear();
       socketRef.current = undefined;
       if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) socket.close();
     };
-  }, [canObserve, reconnectCount, role, session?.mode, session?.sessionId, streamURL, controlRoleRequested, handoff, dispatchHandoff, reportStreamFailure, revalidateOwner, telemetry]);
+  }, [canObserve, reconnectCount, role, session?.mode, session?.sessionId, streamURL, controlRoleRequested, handoff, dispatchHandoff, reportStreamFailure, revalidateOwner, scheduleStats, telemetry]);
 
   const onInput: BrowserPaneProps["onInput"] = async (input, _order, lease, frame) => {
-    // The BAS driver applies a key press atomically when it receives key-down.
+    // The Device Control driver applies a key press atomically when it receives key-down.
     if (input.type === "key" && input.phase === "up") return;
     if (session?.mode === "user-attached" && input.type === "key") {
-      if (input.key.length === 1 && !input.modifiers?.some(key => key !== "Shift")) {
-        input = { type: "text", text: input.key };
-      } else if (input.modifiers?.length || !["Enter", "Escape", "Backspace", "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(input.key)) {
+      if (input.modifiers.length || !["Enter", "Escape", "Backspace", "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(input.key)) {
         return;
       }
     }
     const current = currentControlRef.current;
-    const socket = socketRef.current as (WebSocket & BASHubInputSocket) | undefined;
+    const socket = socketRef.current as (WebSocket & BrowserHubInputSocket) | undefined;
     const inputID = `wc-input-${++nextBrowserInputID}`;
-    const encoded = current.sessionId ? encodeBASHubInput(current.sessionId, input, inputID, frame) : undefined;
+    const encoded = current.sessionId ? encodeBrowserHubInput(current.sessionId, input, inputID, frame) : undefined;
     if (streamRevokedRef.current || !current.active || !current.sessionId || lease.receipt !== current.receipt || lease.epoch !== current.epoch || socket?.readyState !== WebSocket.OPEN || !encoded) {
       throw new Error("The owner-admitted browser stream is not ready for input.");
     }
@@ -535,11 +644,21 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
 
   const ownerTerminalState = session && ["offline", "blocked", "revoked", "failed"].includes(session.state) ? session.state : undefined;
   const liveState: BrowserPaneSession["state"] = ownerTerminalState ?? (streamRevoked ? "revoked" : connectionState === "viewer" && controllerActive ? "controller" : connectionState);
+  const driver = !renderedFrame || currentHandoffState.pending || currentHandoffState.lifecycle !== "ready" ? "idle" :
+    liveState === "controller" ? "human" : liveState === "viewer" ? "agent" : "idle";
+  useEffect(() => { onDriverChange?.(driver); }, [driver, onDriverChange]);
   const liveSession = session ? { ...session, state: liveState, controller: controllerActive, controlReceipt: controllerActive ? localControlLease.receipt : undefined, sessionEpoch: controllerActive ? localControlLease.epoch : undefined, frameSize: renderedFrame?.size, viewport: renderedFrame?.viewport, pageOrigin: renderedFrame?.pageOrigin, inputSource: renderedFrame?.inputSource, stats, frameAgeMs: stats.frameAgeMs } : undefined;
-  const reconnect = () => { void lifecycleRef.current.run("reconnect", async () => { telemetry.startReconnect(performance.now()); setStats(telemetry.snapshot()); dispatchHandoff({ type: "request", operation: "reconnect" }); setStreamError(""); setConnectionState("connecting"); setReconnectCount((count)=>count+1); }); };
+  const reconnect = () => { void lifecycleRef.current.run("reconnect", async () => {
+    if (onRevalidateOwner && (streamRevoked || controlRoleRequested)) {
+      attemptedRecovery.current = false;
+      await revalidateOwner(streamRevoked ? "poll" : "stream-lost");
+      return;
+    }
+    if (refreshIdleViewer()) return; telemetry.startReconnect(performance.now()); setStats(telemetry.snapshot()); dispatchHandoff({ type: "request", operation: "reconnect" }); setStreamError(""); setConnectionState("connecting"); setReconnectCount((count)=>count+1); }); };
   const pendingTap = useRef<{ sessionId: string; reconnectCount: number; point: { x: number; y: number }; frame: BrowserInputFrame }>();
   const takeControl: NonNullable<BrowserPaneProps["onActivateSurface"]> = (point, frame) => {
     void lifecycleRef.current.run("takeover", async () => {
+      if (refreshIdleViewer()) return;
       const pending = dispatchHandoff({ type: "request", operation: "takeover" });
       if (pending.pending !== "takeover") return;
       pendingTap.current = session && point && frame?.inputSource && frame.viewport
@@ -574,6 +693,7 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
   const releaseControl = () => { void lifecycleRef.current.run("handback", async () => { beginHandback(); }); };
   const closePane = () => {
     if (closeAfterReturnRef.current) return;
+    if (privateStep) { paneProps.onClose?.(); return; }
     if (controlRoleRequested || handbackPending || returnUnconfirmed.current) {
       closeAfterReturnRef.current = true;
       if (!handbackPending) beginHandback();
@@ -582,8 +702,23 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     }
     dispatchHandoff({ type: "request", operation: "close" });
     paneProps.onClose?.();
-    dispatchHandoff({ type: "owner-closed", owner: "bas" });
+    dispatchHandoff({ type: "owner-closed", owner: "device-control.browser" });
   };
   useImperativeHandle(ref, () => ({ requestClose: closePane }));
-  return <BrowserPane {...paneProps} onClose={closePane} session={liveSession} frame={<canvas key={`${session?.sessionId ?? "none"}:${session?.sessionEpoch ?? 0n}:${reconnectCount}:${canObserve ? role : "closed"}`} ref={canvasRef} />} onInput={onInput} onTakeControl={() => takeControl()} onActivateSurface={takeControl} onHandBack={releaseControl} onReconnect={reconnectAllowed ? reconnect : undefined} onSurfaceFocusChange={(focused) => { dispatchHandoff({ type: "focus", focused }); }} loading={Boolean(session && canObserve && !renderedFrame)} error={streamError || inputSourceError || undefined} />;
+  const turn = `${session?.sessionId ?? "none"}:${String(session?.sessionEpoch ?? 0n)}:${String(reconnectCount)}:${canObserve ? role : "closed"}`;
+  return <BrowserPane {...paneProps}
+    agentView={driver === "agent" && role === "observe" && canObserve ? { pane: presentation, turn } : undefined}
+    session={liveSession}
+    frame={<canvas key={turn} ref={canvasRef} />}
+    privateStep={privateStep}
+    previewPaused={previewPaused && (liveState === "viewer" || liveState === "controller")}
+    loading={Boolean(session && canObserve && !renderedFrame && !privateStep)}
+    error={streamError || inputSourceError || undefined}
+    onClose={closePane}
+    onInput={onInput}
+    onTakeControl={() => { takeControl(); }}
+    onActivateSurface={takeControl}
+    onHandBack={releaseControl}
+    onReconnect={reconnectAllowed || (streamRevoked && Boolean(onRevalidateOwner)) ? reconnect : undefined}
+    onSurfaceFocusChange={(focused) => { dispatchHandoff({ type: "focus", focused }); }} />;
 });

@@ -34,6 +34,27 @@ func (g *reconnectGate) allow(id string, now time.Time) bool {
 	return true
 }
 
+// adbServerGate bounds automatic adb-server restarts. A single cooldown applies
+// regardless of outcome, so a plugged-in phone with debugging off is restarted
+// at most once per cooldown instead of on every inventory read.
+type adbServerGate struct {
+	mu   sync.Mutex
+	next time.Time
+}
+
+func (g *adbServerGate) allow(now time.Time, cooldown time.Duration) bool {
+	if g == nil {
+		return false
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if now.Before(g.next) {
+		return false
+	}
+	g.next = now.Add(cooldown)
+	return true
+}
+
 func (g *reconnectGate) record(id string, now time.Time, ok bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()

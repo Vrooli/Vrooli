@@ -1,3 +1,4 @@
+import type { AgentView } from "./AgentPresentation";
 import { ChromeConnection, googleCloud } from "./ChromeConnection";
 import { newRequestId } from "../../lib/requestId";
 import { useImperativeHandle, type Ref, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -11,10 +12,11 @@ import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import type { BrowserHubPaneHandle } from "./BrowserHubPane";
 import { BrowserPane, type BrowserInputFrame, type BrowserPaneSession } from "./BrowserPane";
 import { BrowserNavigationSlot, ManagedBrowserNavigation, type BrowserHistoryOperation } from "./ManagedBrowserNavigation";
+import { useStudioLaunch } from "./useStudioLaunch";
 import { WorkspaceTargetHeader, type WorkspaceTargetCommand } from "./WorkspaceTargetHeader";
 import { discoverRunBrowser, RunBrowserTarget } from "./RunBrowserTarget";
 import { LiveScreenInspection } from "./LiveScreenInspection";
-import { toBASHubRecordingInput } from "./browserHubInput";
+import { toBrowserHubRecordingInput } from "./browserHubInput";
 import { startWorkspaceFrameSampler } from "./workspaceFrameSampler";
 import { startWorkspaceFrameStream } from "./workspaceFrameStream";
 import type { BrowserSurfaceInput, SurfaceSize } from "./remoteSurface";
@@ -149,11 +151,13 @@ export function ManagedBrowserWorkspace({
   const [target, setTarget] = useState<ManagedTarget>();
   const [targets, setTargets] = useState<ManagedTarget[]>([]);
   const [chromeStart] = useState(() => new URLSearchParams(location.search).get("chromeStart"));
-  const startInPicker = requestedPicker || chromeStart === "google-cloud" || chromeStart === "new-tab";
+  const startInPicker = requestedPicker || chromeStart === "google-cloud" || chromeStart === "new-tab" || chromeStart === "install";
   const [picker, setPicker] = useState(startInPicker);
   const [addressSlot, setAddressSlot] = useState<HTMLDivElement | null>(null);
-  const [connectChrome, setConnectChrome] = useState(false);
+  const [connectChrome, setConnectChrome] = useState(chromeStart === "install" || chromeStart === "google-cloud" || chromeStart === "new-tab");
+  const [chromeAutoStart] = useState(chromeStart === "install");
   const [runBrowser, setRunBrowser] = useState<BrowserPaneSession>();
+  const [runDriver, setRunDriver] = useState<"human" | "agent" | "idle">("idle");
   const [browserPreference, setBrowserPreference] = useState(() => localStorage.getItem(browserPreferenceKey) || "auto");
   const [sharedConversation, setSharedConversation] = useState<string>();
   const [runBrowserAvailable, setRunBrowserAvailable] = useState<boolean>();
@@ -202,6 +206,11 @@ export function ManagedBrowserWorkspace({
   const [busy, setBusy] = useState(false);
   const [openAttempt, setOpenAttempt] = useState(0);
   const [error, setError] = useState("");
+  const studio = useStudioLaunch(
+    picker || Boolean(target && !runBrowser && target.availability === "ready"),
+    picker ? undefined : target,
+    () => { setError(t(strings.workspaceTargetHeader.studioUnavailable)); },
+  );
   const [frameError, setFrameError] = useState(false);
   const [size, setSize] = useState<SurfaceSize>();
   const [frameViewport, setFrameViewport] = useState<SurfaceSize>();
@@ -418,14 +427,19 @@ export function ManagedBrowserWorkspace({
             }
           }
           if (signal.aborted) return;
-          refreshTargets();
+          // Direct viewing only needs the agent's stream. In the general
+          // picker, start inventory discovery alongside the run lookup.
+          if (!preferAgentBrowser) refreshTargets();
           const attachment = await discoverRunBrowser(conversationId, signal).catch(failure => {
             if (!signal.aborted) reportLookupFailure(failure);
             return undefined;
           });
           if (!signal.aborted) {
             if (attachment) setRunBrowser(attachment);
-            else setPicker(true);
+            else {
+              if (preferAgentBrowser) refreshTargets();
+              setPicker(true);
+            }
           }
           return;
         }
@@ -792,26 +806,30 @@ export function ManagedBrowserWorkspace({
     });
   };
 
-  const createBrowser = (profile?: BrowserSessionProfile, source = "fresh", startUrl?: string) => leaveRunBrowser(() => { void run("workspace_target.browser.create", async () => {
-    await release();
-    if (!pendingCreation.current || pendingCreation.current.profileId !== profile?.id) {
-      pendingCreation.current = { key: newRequestId(), profileId: profile?.id };
-    }
-    const response = await browserRequest("", {
-      method: "POST",
-      data: profile ? { session_profile_id: profile.id } : { name: "Browser" },
-      idempotencyKey: pendingCreation.current.key,
-    });
-    select(await readTarget(response, "browser"));
-    if (startUrl) {
-      queuedAddress.current = startUrl;
-      setNavigationQueued(true);
-    }
-    rememberBrowser(profile ? "profile:" + profile.id : source);
-    pendingCreation.current = undefined;
-    leaveBrowserProfiles();
-    setPicker(false);
-  }); });
+  const createBrowser = (profile?: BrowserSessionProfile, source?: string, startUrl?: string) => {
+    const open = async () => {
+      await release();
+      if (!pendingCreation.current || pendingCreation.current.profileId !== profile?.id) {
+        pendingCreation.current = { key: newRequestId(), profileId: profile?.id };
+      }
+      const response = await browserRequest("", {
+        method: "POST",
+        data: profile ? { session_profile_id: profile.id } : { name: "Browser" },
+        idempotencyKey: pendingCreation.current.key,
+      });
+      select(await readTarget(response, "browser"));
+      if (startUrl) {
+        queuedAddress.current = startUrl;
+        setNavigationQueued(true);
+      }
+      if (profile) rememberBrowser("profile:" + profile.id);
+      else if (source) rememberBrowser(source);
+      pendingCreation.current = undefined;
+      leaveBrowserProfiles();
+      setPicker(false);
+    };
+    leaveRunBrowser(() => { void run("workspace_target.browser.create", open); });
+  };
 
   const rememberBrowser = (source: string) => {
     setBrowserPreference(source);
@@ -1167,6 +1185,10 @@ export function ManagedBrowserWorkspace({
   });
   const canNavigateHistory = Boolean(browser && !browserStart && !browserDisconnected && !checkpoint && !addressReadOnly);
   const navigateHistory = (operation: BrowserHistoryOperation) => { void navigateBrowser({ operation }); };
+  const runStatus = runBrowser?.mode !== "user-attached" && runBrowser && runDriver !== "idle" ? {
+    label: t(runDriver === "human" ? strings.workspaceTargetPicker.status.youHaveControl : strings.workspaceTargetPicker.status.agentHasControl),
+    compact: t(runDriver === "human" ? strings.messagesPane.speaker.you : strings.messagesPane.speaker.agent),
+  } : undefined;
   const controlLabel = browserDisconnected ? t(strings.workspaceTargetPicker.status.browserUnavailable) : deviceUnavailable ? t(strings.workspaceTargetPicker.status.deviceUnavailable) :
     target?.availability !== "ready" ? undefined : lease ? t(strings.workspaceTargetPicker.status.youHaveControl) :
     target.driver === "agent" ? target.actor_label ? t(strings.workspaceTargetPicker.status.agentDrivingNamed, { name: target.actor_label }) : t(strings.workspaceTargetPicker.status.agentDriving) :
@@ -1174,6 +1196,11 @@ export function ManagedBrowserWorkspace({
     target.driver === "releasing" ? t(strings.workspaceTargetPicker.status.releasing) : target.kind !== "browser" && target.screen_state === "off" ?
     target.device_class === "tv" ? t(strings.workspaceTargetPicker.status.standby) : t(strings.workspaceTargetPicker.status.screenOff) :
     target.kind !== "browser" && target.lock_state === "locked" ? t(strings.workspaceTargetPicker.status.locked) : t(strings.workspaceTargetPicker.status.ready);
+  const agentView: AgentView | undefined = target?.driver === "agent" && target.availability === "ready" &&
+    !runBrowser && !lease && !picker && !checkpoint && !busy && !frameError && !waitingForViewport && !waitingForBrowserPaint
+    ? { target: { provider: target.kind === "browser" ? "browser" : "device", id: target.id },
+      turn: target.control_id ?? target.agent_run_id ?? target.id }
+    : undefined;
   const session: BrowserPaneSession | undefined = browser && {
     sessionId: browser.id,
     mode: "managed",
@@ -1196,7 +1223,7 @@ export function ManagedBrowserWorkspace({
   liveInputContext.current = { targetId, size, viewport: displayedViewport, inputReady };
 
   const sendBrowserInput = async (id: string, input: BrowserSurfaceInput, receipt: string, viewport?: SurfaceSize) => {
-    const event = toBASHubRecordingInput(id, input);
+    const event = toBrowserHubRecordingInput(id, input);
     if (!event) return;
     if (viewport && (event.input.type === "pointer" || event.input.type === "wheel")) {
       event.input.expected_viewport_width = viewport.width;
@@ -1264,9 +1291,15 @@ export function ManagedBrowserWorkspace({
     activityReturnFocus.current = trigger;
     setActivityOpen(true);
   };
+  const takeLabel = t(strings.workspaceTargetCommand.takeControl);
   const shortcuts = <>
-    {canTakeFromAgent && <IconButton type="button" size="sm" surface="ghost" aria-label={t(strings.workspaceTargetCommand.takeControl)} title={t(strings.workspaceTargetCommand.takeControl)}
-      disabled={busy} onClick={() => { void claim(); }}><Hand aria-hidden="true" /></IconButton>}
+    {canTakeFromAgent && (browser ?
+      <Button type="button" size="sm" variant="secondary" className="wc-browser-takeover" aria-label={takeLabel} title={takeLabel}
+        disabled={busy} onClick={() => { void claim(); }}>
+        <Hand aria-hidden="true" className="size-4" /><span className="wc-browser-take-label">{takeLabel}</span>
+      </Button> :
+      <IconButton type="button" size="sm" surface="ghost" aria-label={takeLabel} title={takeLabel}
+        disabled={busy} onClick={() => { void claim(); }}><Hand aria-hidden="true" /></IconButton>)}
     {handoffAction}
   </>;
 
@@ -1277,13 +1310,14 @@ export function ManagedBrowserWorkspace({
   if (canNavigateHistory) commands.push({ label: t(strings.workspaceTargetCommand.reloadPage), invoke: () => navigateHistory("reload"), disabled: busy });
   if (showBrowserNavigation) {
     if (canTakeFromAgent) commands.push({ label: t(strings.workspaceTargetCommand.takeControl), invoke: () => { void claim(); }, disabled: busy });
-    if (canUseKeyboard) commands.push({ label: t(strings.workspaceTargetCommand.agentActivity), invoke: () => openActivity(inspectTrigger.current) });
+    if (canUseKeyboard || canTakeFromAgent) commands.push({ label: t(strings.workspaceTargetCommand.agentActivity), invoke: () => { openActivity(inspectTrigger.current); } });
     if (canHandoff && handoffLabel) commands.push({ label: handoffLabel, invoke: handoff, disabled: busy });
   }
   if (canChangeViewport && !browserStart) commands.push({
     label: t(viewportDelayed ? strings.workspaceTargetCommand.retryBrowserView : narrowBrowser ? strings.workspaceTargetCommand.desktopView : strings.workspaceTargetCommand.fitToPhone),
     invoke: () => { void resizeBrowser(); }, disabled: busy || (waitingForViewport && !viewportDelayed),
   });
+  if (studio && !picker) commands.push({ label: t(strings.workspaceTargetHeader.openStudio), invoke: studio.open, disabled: busy || studio.pending });
   if (inspectionFrame && !checkpoint && !browserStart) commands.push({ label: t(strings.workspaceTargetCommand.inspectLive), invoke: () => setInspectionOpen(true), disabled: busy });
   if (lease) commands.push({ label: t(strings.workspaceTargetCommand.releaseControl), invoke: () => { void run("workspace_target.control.release", release); }, disabled: busy });
   if (conversationViews?.messages) commands.push({ label: t(strings.workspaceTargetCommand.messages), invoke: () => close({ mode: "messages" }), disabled: busy || switchingFromRun });
@@ -1341,8 +1375,10 @@ export function ManagedBrowserWorkspace({
         }}>
         {picker ? <WorkspaceTargetHeader sidebarToggle={sidebarToggle} paneActions={paneActions} busy={busy || switchingFromRun} onClose={() => close()} onSwitch={backFromPicker} driving="idle" shortcuts={null} commands={[]} menuTrigger={inspectTrigger} isDevice={false} picking /> :
         <WorkspaceTargetHeader sidebarToggle={sidebarToggle} paneActions={paneActions} name={displayedTarget?.name} isDevice={Boolean(target && target.kind !== "browser")} isTV={displayedTarget?.device_class === "tv"}
-          status={runBrowser?.mode === "user-attached" || (browser && lease && !browserDisconnected) ? undefined : canActivate && !canTakeFromAgent ? t(strings.workspaceTargetPicker.status.tapToControl) : controlLabel ?? (runBrowser ? t(strings.workspaceTargetPicker.status.agentHasControl) : undefined)}
-          driving={lease ? "human" : displayedTarget?.driver === "agent" ? "agent" : "idle"}
+          status={runBrowser ? runStatus?.label : browser && lease && !browserDisconnected ? undefined :
+            canActivate && !canTakeFromAgent ? t(strings.workspaceTargetPicker.status.tapToControl) : controlLabel}
+          compactStatus={runStatus?.compact}
+          driving={runBrowser ? runDriver : lease ? "human" : displayedTarget?.driver === "agent" ? "agent" : "idle"}
           busy={busy || switchingFromRun} onClose={() => close()} onSwitch={() => openPicker()}
           onSessionsOpen={() => loadPicker(!runBrowser)}
           sessions={browserSessions?.map(item => ({
@@ -1363,15 +1399,15 @@ export function ManagedBrowserWorkspace({
             title={keyboardLabel} aria-expanded={keyboardOpen} disabled={busy}
             onClick={toggleKeyboard}><Keyboard aria-hidden="true" /></IconButton>}
           activity={browser && <IconButton type="button" size="sm" surface="ghost"
-            className={showBrowserNavigation && canUseKeyboard ? "wc-browser-toolbar-activity-in-menu" : undefined}
+            className={showBrowserNavigation && (canUseKeyboard || canTakeFromAgent) ? "wc-browser-toolbar-activity-in-menu" : undefined}
             aria-label={t(strings.workspaceTargetCommand.agentActivity)} title={t(strings.workspaceTargetCommand.agentActivity)} aria-haspopup="dialog" aria-expanded={activityOpen}
             onClick={(event) => openActivity(event.currentTarget)}><History aria-hidden="true" /></IconButton>}
           shortcuts={shortcuts} commands={commands} menuTrigger={inspectTrigger}
-          detail={target ? { id: target.id, label: browser ? `Browser Automation Studio${browserProfile ? ` · ${browserProfile}` : ""}` : "Device Control" } : undefined} />}
+          detail={target ? { id: target.id, label: browser ? `Device Control${browserProfile ? ` · ${browserProfile}` : ""}` : "Device Control" } : undefined} />}
         <div className={`${picker ? "hidden" : "flex"} min-h-0 flex-1 flex-col ${showBrowserNavigation || runBrowser ? "" : "px-2 pb-1 pt-2 sm:px-3"}`}>
         {runBrowser && conversationId && <div className="min-h-0 flex-1 overflow-auto">
           <BrowserNavigationSlot.Provider value={addressSlot}>
-          <RunBrowserTarget ref={runBrowserPane} conversationId={conversationId} initialSession={runBrowser} onSessionChange={setRunBrowser}
+          <RunBrowserTarget ref={runBrowserPane} conversationId={conversationId} initialSession={runBrowser} onSessionChange={setRunBrowser} onDriverChange={setRunDriver}
             onUnavailable={runBrowserUnavailable} onClose={() => {
               const next = afterRunBrowserClose.current;
               afterRunBrowserClose.current = undefined;
@@ -1399,6 +1435,7 @@ export function ManagedBrowserWorkspace({
           onKeyboardOpenChange={setKeyboardOpen}
           onHandBack={lease ? () => { if (!busy) void run("workspace_target.control.release", release); } : undefined}
           onActivateSurface={canActivate ? (point, frame) => activateSurface(point, frame) : undefined}
+          agentView={browserDisconnected || browserStart ? undefined : agentView}
           framePending={!browserDisconnected && (!size || waitingForBrowserPaint)}
           frame={<canvas ref={canvasRef} aria-label="Live browser frame" style={browserDisconnected || !size || waitingForBrowserPaint ? { display: "none" } : undefined} />}
           error={picker || (browserStart && !browserDisconnected) ? undefined : error || (browserDisconnected ? t(strings.workspaceTargetError.browserFramesUnavailable) : undefined)}
@@ -1421,6 +1458,7 @@ export function ManagedBrowserWorkspace({
         </>}
         {target && target.kind !== "browser" && <div hidden={Boolean(checkpoint)} className="min-h-0 flex-1"><NativeDeviceWorkspacePane
           key={target.id} canvasRef={canvasRef} size={size} viewport={displayedViewport} target={target} busy={busy}
+          agentView={agentView}
           controller={Boolean(lease) && !picker && !checkpoint} frameError={frameError} error={picker ? undefined : error}
           onActivateSurface={canActivate ? (input, frame) => activateSurface(undefined, undefined, input, frame) : undefined}
           onActivateTVKey={!picker && !checkpoint ? activateTVKey : undefined}
@@ -1516,14 +1554,16 @@ export function ManagedBrowserWorkspace({
         </div>}
         </div>
       <WorkspaceTargetPicker
-        open={picker} returnFocusRef={viewer} busy={busy || switchingFromRun}
+        open={picker} studio={studio} returnFocusRef={viewer} busy={busy || switchingFromRun}
         error={error} selected={displayedTarget}
         inventoryError={Array.from(new Set([lookupError, ...Object.values(inventoryErrors).map(key => key && t(strings.workspaceTargetError[key]))])).filter(Boolean).join(" ")}
         loading={inventoryLoading.length > 0}
         onRefresh={() => openPicker()}
         targets={inventory}
         onClose={backFromPicker}
-        chromeConnection={conversationId && !sharedTab ? <ChromeConnection autoStart={connectChrome} key={conversationId} sessionId={conversationId}
+        focusChrome={connectChrome}
+        onBrowseChrome={conversationId && !sharedTab ? () => { openPicker(); setConnectChrome(true); } : undefined}
+        chromeConnection={conversationId && !sharedTab ? <ChromeConnection mode="connect" autoStart={chromeAutoStart} key={conversationId} sessionId={conversationId}
           inventoryRestricted={inventoryErrors.browser === "inventoryRestricted"}
           disabled={busy || switchingFromRun} onConnected={attachment => {
             stopOpening();
@@ -1564,7 +1604,7 @@ export function ManagedBrowserWorkspace({
           t(browserPreference === "fresh" ? strings.workspaceTargetPicker.add.fresh :
             sharedTab ? strings.workspaceTargetPicker.add.personal : strings.workspaceTargetPicker.add.autoHelp)}
         onAuto={() => openPreferredBrowser("auto")}
-        onFresh={() => createBrowser()}
+        onFresh={usage => { createBrowser(undefined, usage === "default" ? "fresh" : undefined); }}
         onPersonal={sharedTab ? () => openPreferredBrowser("auto") : undefined}
       />
       </section>

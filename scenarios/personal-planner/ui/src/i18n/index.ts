@@ -1,7 +1,9 @@
 /**
  * i18n initialization
  *
- * Wires i18next + react-i18next with bundled JSON resources. Components
+ * Wires i18next + react-i18next. English is bundled (it is the fallback and
+ * the usual first paint); every other catalog is its own chunk, fetched when
+ * that language is chosen, so a first load carries one language. Components
  * consume strings through `useTranslation()` and the typed key registry
  * in `src/consts/strings.ts`. Non-component code can use the exported
  * `i18n` singleton directly (`i18n.t(strings.x.y)`).
@@ -20,17 +22,16 @@
  *   2. Append the code to `LOCALE_CODES` in `./locales.ts`.
  *   3. Add the matching entry to `LOCALE_CONFIG` below (TypeScript will fail
  *      the build if you forget — the Record is keyed by `Locale`).
- *   4. Import + register the JSON in the `resources` block below.
+ *   4. Nothing to register: `import.meta.glob` below makes the catalog a
+ *      lazily loaded chunk.
  *   5. The language switcher reads `LOCALE_CONFIG` directly — no UI changes.
  *      The locales-parity test (`./locales/locales.test.ts`) verifies that
  *      `LOCALE_CODES`, `LOCALE_CONFIG`, and the catalog files all agree.
  */
-import i18n from "i18next";
+import i18n, { type BackendModule, type ResourceKey } from "i18next";
 import { initReactI18next, useTranslation } from "react-i18next";
 import { LOCALE_CODES, type Locale } from "./locales";
-import ar from "./locales/ar.json";
 import en from "./locales/en.json";
-import ja from "./locales/ja.json";
 
 interface LocaleConfig {
   /** Native-language label shown in switchers; never translated. */
@@ -72,12 +73,28 @@ const applyDocumentLocale = (lng: string) => {
   document.documentElement.dir = config.dir;
 };
 
-void i18n.use(initReactI18next).init({
-  resources: {
-    en: { translation: en },
-    ja: { translation: ja },
-    ar: { translation: ar },
+/** Every catalog but English, each a separate chunk loaded on first use. */
+const LAZY_CATALOGS = import.meta.glob<ResourceKey>(["./locales/*.json", "!./locales/en.json"], { import: "default" });
+
+const lazyCatalogs: BackendModule = {
+  type: "backend",
+  init: () => undefined,
+  read(language, _namespace, callback) {
+    const load = LAZY_CATALOGS[`./locales/${language}.json`];
+    if (!load) {
+      callback(null, language === "en" ? en : {});
+      return;
+    }
+    load().then((catalog) => callback(null, catalog), (error: unknown) => callback(error instanceof Error ? error : new Error(String(error)), null));
   },
+};
+
+/** Settles once the starting language's catalog is loaded; render after it so no string paints in the wrong language. */
+export const i18nReady: Promise<unknown> = i18n.use(lazyCatalogs).use(initReactI18next).init({
+  resources: { en: { translation: en } },
+  // English stays bundled; other languages come from `lazyCatalogs`.
+  partialBundledLanguages: true,
+  load: "currentOnly",
   lng: detectInitialLocale(),
   fallbackLng: "en",
   // React already escapes interpolated values; double-escaping mangles output.

@@ -164,6 +164,7 @@ describe("operator connections", () => {
         : undefined,
     );
     await user.click(await button(i18n.t(strings.welcome.browser)));
+    await user.click(await button(i18n.t(strings.connect.virtual)));
     await user.click(await button(i18n.t(strings.connect.default)));
     expect(await screen.findByText(i18n.t(strings.errors.credentialStore))).toBeVisible();
     expect(screen.getByRole("dialog")).not.toHaveTextContent("private-provider-detail");
@@ -181,6 +182,7 @@ describe("operator connections", () => {
     );
     await user.click(await button(i18n.t(strings.welcome.connect)));
     await user.click(await screen.findByTestId(selectors.pages.chooseBrowser));
+    await user.click(await button(i18n.t(strings.connect.virtual)));
     expect(await screen.findByText(i18n.t(strings.errors.credentialStore))).toBeVisible();
     onlyInventory(calls);
   });
@@ -196,12 +198,15 @@ describe("operator connections", () => {
     onlyInventory(calls);
   });
 
-  it("offers Google Chrome directly from Connect and opens the Chrome connection view", async () => {
+  it("offers Browser as one option and opens the Chrome connection view from inside it", async () => {
     const { user } = visit(({ path }) =>
       path === "/surfaces/chrome" ? Response.json({ available: true, folder: "/workspace/extension" }) : undefined,
     );
     await user.click(await button(i18n.t(strings.welcome.connect)));
-    const chrome = await button(new RegExp(i18n.t(strings.connect.chrome)));
+    expect(screen.queryByRole("button", { name: /^Google Chrome/ })).toBeNull();
+    await user.click(await screen.findByTestId(selectors.pages.chooseBrowser));
+    expect(await button(i18n.t(strings.connect.virtual))).toBeVisible();
+    const chrome = await screen.findByRole("button", { name: /^Google Chrome/ });
     expect(chrome).toBeVisible();
     await user.click(chrome);
     expect(await screen.findByText(i18n.t(strings.chrome.install))).toBeVisible();
@@ -305,9 +310,8 @@ describe("operator connections", () => {
   it("asks for separate cloud consent and never provisions when review is canceled", async () => {
     const { user, calls } = visit(() => undefined);
     await user.click(await button(/^Open a browser/));
-    const provider = await screen.findByRole("combobox", { name: "Browser provider" });
-    expect(provider).toHaveValue("managed");
-    await user.selectOptions(provider, "browserbase");
+    await user.click(await button(i18n.t(strings.connect.cloud)));
+    expect(screen.queryByRole("combobox", { name: "Browser provider" })).toBeNull();
     const launch = await button("Start paid session");
     const approve = await screen.findByRole("checkbox", { name: /I approve/ });
     expect(approve).not.toBeChecked();
@@ -319,10 +323,6 @@ describe("operator connections", () => {
     await user.type(await screen.findByLabelText(i18n.t(strings.connect.browserName)), " B");
     expect(approve).not.toBeChecked();
     expect(launch).toBeDisabled();
-    await user.click(approve);
-    await user.selectOptions(provider, "managed");
-    await user.selectOptions(provider, "browserbase");
-    expect(await screen.findByRole("checkbox")).not.toBeChecked();
     await user.click(await button("Close"));
     onlyInventory(calls);
   });
@@ -332,6 +332,7 @@ describe("operator connections", () => {
       path === "/surfaces/browser" ? Response.json({ code: "unavailable" }, { status: 503 }) : undefined,
     );
     await user.click(await button(/^Open a browser/));
+    await user.click(await button(i18n.t(strings.connect.virtual)));
     const field = await screen.findByLabelText(i18n.t(strings.connect.browserName));
     await user.type(field, "Fixture");
     const launch = await button("Create browser");

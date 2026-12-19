@@ -299,6 +299,12 @@
       {
         "id": "e12",
         "source": "assert-session-persistence",
+        "target": "teardown-test-sessions",
+        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
+      },
+      {
+        "id": "e-verify-teardown",
+        "source": "teardown-test-sessions",
         "target": "assert-no-session-leak",
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       }

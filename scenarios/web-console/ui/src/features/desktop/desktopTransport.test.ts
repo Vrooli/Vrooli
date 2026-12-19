@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createBridgeInteractiveTransport, createDesktopPeer, createDesktopSessionTransport, DesktopPreviewPrivacyError, projectDesktopPeerState } from "./desktopTransport";
-import { cleanupDesktopOpenFailure } from "./DesktopMachineTab";
+import { cleanupDesktopOpenFailure, createBridgeInteractiveTransport, createDesktopPeer, createDesktopSessionTransport, DesktopPreviewPrivacyError, projectDesktopPeerState } from "./desktopTransport";
 
 describe("desktop transport", () => {
   it("uses same-origin typed control-plane paths without node URLs", async () => {
@@ -13,6 +12,28 @@ describe("desktop transport", () => {
     );
     expect(JSON.stringify(fetchMock.mock.calls[0])).not.toContain("ssh");
     vi.unstubAllGlobals();
+  });
+
+  it("keeps the owner token on the local Web Console origin and refuses redirects", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ state: 6 }));
+    const getLocalSessionToken = vi.fn().mockResolvedValue("local-fixture");
+    vi.stubGlobal("fetch", fetchMock);
+    window.desktop = { auth: { getLocalSessionToken } } as unknown as NonNullable<Window["desktop"]>;
+    try {
+      await expect(createDesktopSessionTransport("https://other.test").readiness({})).rejects.toThrow("Same-origin");
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(getLocalSessionToken).not.toHaveBeenCalled();
+      await createDesktopSessionTransport().readiness({});
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const init = fetchMock.mock.calls[0]?.[1];
+      if (!init) throw new Error("Missing request options");
+      expect(init.redirect).toBe("error");
+      expect(init.cache).toBe("no-store");
+      expect(new Headers(init.headers).get("X-Vrooli-Local-Session")).toBe("local-fixture");
+    } finally {
+      delete window.desktop;
+      vi.unstubAllGlobals();
+    }
   });
 
   it("routes SDP signaling through the same-origin Device Control service", async () => {
@@ -89,7 +110,7 @@ describe("desktop transport", () => {
 
   it("explains a desktop readiness failure through Bridge", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("nope", { status: 503 })));
-    await expect(createDesktopSessionTransport().readiness({})).rejects.toThrow("Web Console could not reach this machine’s desktop service through Bridge.");
+    await expect(createDesktopSessionTransport("/api/v1/desktop/local").readiness({})).rejects.toThrow("Web Console could not reach this machine’s desktop service through Bridge.");
     await expect(createBridgeInteractiveTransport().open({})).rejects.toMatchObject({ status: 503, message: "Desktop channel OpenChannel failed" });
     vi.unstubAllGlobals();
   });
@@ -122,6 +143,17 @@ describe("desktop transport", () => {
     vi.unstubAllGlobals();
   });
 
+  it("revokes a viewer-only lease without treating a clipboard refusal as revocation", async () => {
+    const refusal = (message: string) => Response.json({ code: "permission_denied", message }, { status: 403 });
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(refusal("desktop session is viewer-only"))
+      .mockResolvedValueOnce(refusal("desktop clipboard is unavailable")));
+    const transport = createDesktopSessionTransport();
+    await expect(transport.input({})).rejects.toMatchObject({ reason: "revoked" });
+    await expect(transport.clipboard({})).rejects.toMatchObject({ status: 403, code: "permission_denied" });
+    vi.unstubAllGlobals();
+  });
+
   it("surfaces only typed owner privacy responses as recoverable preview pauses", async () => {
     const refusal = (message: string) => new Response(JSON.stringify({ code: "failed_precondition", message }), { status: 400 });
     vi.stubGlobal("fetch", vi.fn()
@@ -140,7 +172,7 @@ describe("controller preview privacy", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("requires a matching pause or resume receipt with explicit presence", async () => {
-    const fetch = vi.fn()
+    const fetch = vi.fn<typeof globalThis.fetch>()
       .mockResolvedValueOnce(Response.json({ paused: true }))
       .mockResolvedValueOnce(Response.json({ paused: false }))
       .mockResolvedValueOnce(Response.json({}))
@@ -153,7 +185,9 @@ describe("controller preview privacy", () => {
     await expect(transport.setPreviewPrivacy({ ...binding, paused: false })).rejects.toThrow("did not confirm");
     await expect(transport.setPreviewPrivacy({ ...binding, paused: false })).rejects.toThrow("did not confirm");
     expect(fetch.mock.calls[1]?.[0]).toMatch(/\/SetPreviewPrivacy$/);
-    expect(JSON.parse(fetch.mock.calls[1]?.[1].body)).toEqual({ leaseId: "lease-1", leaseEpoch: "3", paused: false });
+    const body = fetch.mock.calls[1]?.[1]?.body;
+    if (typeof body !== "string") throw new Error("Missing request body");
+    expect(JSON.parse(body)).toEqual({ leaseId: "lease-1", leaseEpoch: "3", paused: false });
   });
 
   it("recognizes the exact owner pause when reading a frame", async () => {
@@ -190,12 +224,16 @@ describe("createDesktopPeer", () => {
       createOffer = vi.fn().mockResolvedValue({ type: "offer", sdp: "x" });
       negotiationChannel = { close: vi.fn() };
       createDataChannel = vi.fn(() => this.negotiationChannel);
-      setLocalDescription = vi.fn(async (d: unknown) => { this.localDescription = d; });
-      setRemoteDescription = vi.fn(async (d: unknown) => { this.remoteDescription = d; });
+      setLocalDescription = vi.fn((d: unknown) => { this.localDescription = d; return Promise.resolve(); });
+      setRemoteDescription = vi.fn((d: unknown) => { this.remoteDescription = d; return Promise.resolve(); });
       close = vi.fn(() => { this.closed = true; });
     }
     vi.stubGlobal("RTCPeerConnection", FakePeerConnection as unknown as typeof RTCPeerConnection);
-    return { instances };
+    return () => {
+      const instance = instances[0];
+      if (!instance) throw new Error("Missing test peer");
+      return instance;
+    };
   }
 
   it("keeps connecting separate from disconnected and preserves terminal peer states", () => {
@@ -208,11 +246,11 @@ describe("createDesktopPeer", () => {
   });
 
   it("configures ICE servers only for routes with a url and forwards track streams", () => {
-    const { instances } = installMockPeerConnection();
+    const firstPeer = installMockPeerConnection();
     const onStream = vi.fn();
     const onState = vi.fn();
     createDesktopPeer(onStream, undefined, [{ url: "turn:a" }, { url: "" }, { username: "u" }], onState);
-    const pc = instances[0]!;
+    const pc = firstPeer();
     expect((pc.config as { iceServers: unknown[] }).iceServers).toEqual([{ urls: "turn:a", username: undefined, credential: undefined }]);
 
     const stream = { id: "s" } as unknown as MediaStream;
@@ -231,16 +269,16 @@ describe("createDesktopPeer", () => {
   });
 
   it("omits the config entirely when no route carries a url", () => {
-    const { instances } = installMockPeerConnection();
+    const firstPeer = installMockPeerConnection();
     createDesktopPeer(vi.fn(), undefined, []);
-    expect(instances[0]!.config).toBeUndefined();
+    expect(firstPeer().config).toBeUndefined();
   });
 
   it("delivers text and binary UTF-8 data-channel messages and ignores non-data channels", () => {
-    const { instances } = installMockPeerConnection();
+    const firstPeer = installMockPeerConnection();
     const onData = vi.fn();
     createDesktopPeer(vi.fn(), undefined, [], undefined, onData);
-    const pc = instances[0]!;
+    const pc = firstPeer();
 
     pc.ondatachannel?.({ channel: { label: "other" } });
     const dataChannel: { label: string; onmessage?: (m: unknown) => void } = { label: "data" };
@@ -255,16 +293,16 @@ describe("createDesktopPeer", () => {
   });
 
   it("negotiates an offer/answer and relays ICE candidates through the signal", async () => {
-    const { instances } = installMockPeerConnection();
+    const firstPeer = installMockPeerConnection();
     const onIce = vi.fn();
     const peer = createDesktopPeer(vi.fn(), onIce, []);
-    const pc = instances[0]!;
+    const pc = firstPeer();
 
     const sendIce = vi.fn().mockResolvedValue(undefined);
     const sendOffer = vi.fn().mockResolvedValue({ type: "answer", sdp: "y" });
     await peer.connect({ sendOffer, sendIce });
     expect(pc.createDataChannel).toHaveBeenCalledWith("desktop-negotiation");
-    expect(pc.createDataChannel.mock.invocationCallOrder[0]).toBeLessThan(pc.createOffer.mock.invocationCallOrder[0]!);
+    expect(pc.createDataChannel.mock.invocationCallOrder[0]).toBeLessThan(pc.createOffer.mock.invocationCallOrder[0] ?? 0);
     expect(pc.createOffer).toHaveBeenCalledWith({ offerToReceiveVideo: true, offerToReceiveAudio: false });
     expect(pc.localDescription).toEqual({ type: "offer", sdp: "x" });
     expect(pc.remoteDescription).toEqual({ type: "answer", sdp: "y" });
@@ -277,9 +315,9 @@ describe("createDesktopPeer", () => {
   });
 
   it("sendData waits for an open channel then writes the payload", async () => {
-    const { instances } = installMockPeerConnection();
+    const firstPeer = installMockPeerConnection();
     const peer = createDesktopPeer(vi.fn(), undefined, []);
-    const pc = instances[0]!;
+    const pc = firstPeer();
     const send = vi.fn();
     const channel: { label: string; readyState: string; send: typeof send; onmessage?: unknown } = { label: "data", readyState: "connecting", send };
     pc.ondatachannel?.({ channel });
@@ -289,19 +327,37 @@ describe("createDesktopPeer", () => {
     expect(send).toHaveBeenCalledWith("payload");
   });
 
+  it("holds early candidates until the owner accepts the offer", async () => {
+    const firstPeer = installMockPeerConnection();
+    const peer = createDesktopPeer(vi.fn());
+    const pc = firstPeer();
+    const sendIce = vi.fn().mockResolvedValue(undefined);
+    await peer.connect({
+      sendOffer: () => {
+        pc.onicecandidate?.({ candidate: { toJSON: () => ({ candidate: "before-answer" }) } });
+        expect(sendIce).not.toHaveBeenCalled();
+        return Promise.resolve({ type: "answer", sdp: "answer" });
+      },
+      sendIce,
+    });
+    expect(sendIce).toHaveBeenCalledWith({ candidate: "before-answer" });
+    expect(sendIce).toHaveBeenCalledTimes(1);
+    peer.close();
+  });
+
   it("sendData returns false when the channel reports closed", async () => {
-    const { instances } = installMockPeerConnection();
+    const firstPeer = installMockPeerConnection();
     const peer = createDesktopPeer(vi.fn(), undefined, []);
-    const pc = instances[0]!;
+    const pc = firstPeer();
     const channel = { label: "data", readyState: "closed", send: vi.fn() };
     pc.ondatachannel?.({ channel });
     await expect(peer.sendData("x")).resolves.toBe(false);
   });
 
   it("close detaches handlers and closes the connection", () => {
-    const { instances } = installMockPeerConnection();
+    const firstPeer = installMockPeerConnection();
     const peer = createDesktopPeer(vi.fn(), undefined, []);
-    const pc = instances[0]!;
+    const pc = firstPeer();
     peer.close();
     expect(pc.closed).toBe(true);
     expect(pc.ontrack).toBeNull();

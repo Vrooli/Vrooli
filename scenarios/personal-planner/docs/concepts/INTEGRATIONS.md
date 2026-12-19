@@ -1,5 +1,6 @@
 # Integrations — Personal Planner
 
+## Purpose Of This Document
 
 This document is the canonical dependency contract for Personal Planner:
 which Vrooli resources it uses, which scenarios it depends on, which
@@ -54,14 +55,15 @@ through the Scenario Dependency Analyzer.
 ### Portfolio schedule projection (optional)
 
 Planner consumes the published `portfolio.schedule-projection` v1 milestone
-JSON via Portfolio's `portfolio-projection --line <ID>` CLI operation. Its Plan
-Commitments view separately consumes the `portfolio.schedule` v2 schedule via
-`portfolio-schedule-projection`. It does not
+JSON via Portfolio's `portfolio-projection --line <ID>` CLI operation. It separately
+consumes the `portfolio.schedule` v2 schedule via
+`portfolio-schedule-projection` (Calendar date tags, Inbox changes, the daily
+reminder). It does not
 read Portfolio files or import Portfolio code. Configure
 `PERSONAL_PLANNER_PORTFOLIO_READER` as a JSON argv array (for example,
 `["python3","/path/to/steward.py"]`); Planner appends the public CLI
-arguments without invoking a shell. If unset or unavailable, the Plan
-commitments view keeps local planning usable. Milestone observations are
+arguments without invoking a shell. If unset or unavailable, local
+planning stays fully usable. Milestone observations are
 bounded to 15 seconds and 1 MiB, validated for contract version, complete
 scope, date-only semantics, and freshness, then stored only in the
 authenticated Planner workspace. The schedule view persists its versioned

@@ -110,6 +110,18 @@ describe("BrowserPane", () => {
     expect(screen.queryByRole("button", { name: "Take control" })).not.toBeInTheDocument();
   });
 
+  it("renders one centered status when a revoked stream also carries an error and loading state", () => {
+    render(<BrowserPane session={{ ...session, state: "revoked" }} loading
+      error="The browser did not display a frame within 15 seconds."
+      onReconnect={() => undefined} onClose={() => undefined} />);
+    expect(screen.getByTestId("workspace-pane-state")).toHaveAttribute("data-pane-state", "revoked");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByRole("alert")).toHaveTextContent(/browser owner revoked this stream/i);
+    expect(screen.getByRole("button", { name: "Reconnect" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Close session" })).toBeVisible();
+    expect(screen.queryByText("Browser stream unavailable.")).toBeNull();
+  });
+
   it("gives an owner-decoded frame a useful accessible image name when the decoder omits one", () => {
     render(<BrowserPane session={session} frame={<canvas className="decoded-frame" style={{ imageRendering: "pixelated" }} />} />);
     const frame = screen.getByRole("img", { name: "Live browser frame" });
@@ -245,6 +257,21 @@ describe("BrowserPane", () => {
     rerender(<BrowserPane session={{ ...session, state: "controller", controller: true, controlReceipt: "opaque", sessionEpoch: 3n }} frame={frame} />);
     fireEvent.click(screen.getByLabelText("Browser frame"));
     expect(sendInput).not.toHaveBeenCalled();
+  });
+
+  it("sends one bounded drag to the shared Chrome document and never holds the remote button", async () => {
+    const onInput = vi.fn(async (_input: BrowserSurfaceInput) => undefined);
+    const controlled = { ...session, mode: "user-attached" as const, state: "controller" as const, controller: true, controlReceipt: "opaque", sessionEpoch: 3n, inputSource: "a".repeat(32) };
+    render(<BrowserPane session={controlled} frame={<canvas />} onInput={onInput} />);
+    const surface = screen.getByLabelText("Live browser surface");
+    vi.spyOn(surface, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 100));
+    const start = { pointerType: "mouse", pointerId: 1, clientX: 50, clientY: 30, button: 0 };
+    fireEvent.pointerDown(surface, start);
+    fireEvent.pointerMove(surface, { ...start, clientX: 80, buttons: 1 });
+    expect(onInput).not.toHaveBeenCalled();
+    fireEvent.pointerUp(surface, { ...start, clientX: 80 });
+    await waitFor(() => expect(onInput).toHaveBeenCalledOnce());
+    expect(onInput.mock.calls.at(0)?.[0]).toEqual({ type: "pointer", phase: "drag", button: "left", x: 50, y: 5, x2: 80, y2: 5 });
   });
 
   it.each(["mouse", "touch"])("sends one atomic shared Chrome click from %s", async pointerType => {

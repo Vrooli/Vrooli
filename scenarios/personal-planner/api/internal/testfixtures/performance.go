@@ -71,12 +71,11 @@ func ReferenceScaleHandler(routed *database.RoutedDB) http.Handler {
 			http.Error(w, "request does not match the active test lease", http.StatusConflict)
 			return
 		}
-		if _, err := routed.PoolForContext(r.Context()); err != nil {
+		// Pin the exact leased pool: every later call fails against it rather
+		// than selecting a replacement pool or primary storage.
+		pinned, err := routed.PinTestPool(r.Context(), leaseID)
+		if err != nil {
 			http.Error(w, "active test lease is unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		if routed.ActiveLeaseID() != leaseID {
-			http.Error(w, "test lease changed during request setup", http.StatusConflict)
 			return
 		}
 		owner, _ := identity.PrincipalFromContext(r.Context())
@@ -100,7 +99,7 @@ func ReferenceScaleHandler(routed *database.RoutedDB) http.Handler {
 			http.Error(w, "local_date must use YYYY-MM-DD", http.StatusBadRequest)
 			return
 		}
-		tx, err := routed.BeginTx(r.Context(), nil)
+		tx, err := routed.BeginTx(pinned, nil)
 		if err != nil {
 			http.Error(w, "active test lease is unavailable", http.StatusServiceUnavailable)
 			return
@@ -116,7 +115,7 @@ func ReferenceScaleHandler(routed *database.RoutedDB) http.Handler {
 			http.Error(w, "reference fixture setup failed", http.StatusInternalServerError)
 			return
 		}
-		if _, err := routed.PoolForContext(r.Context()); err != nil {
+		if _, err := routed.PinTestPool(pinned, leaseID); err != nil {
 			_ = tx.Rollback()
 			http.Error(w, "active test lease changed during fixture setup", http.StatusServiceUnavailable)
 			return

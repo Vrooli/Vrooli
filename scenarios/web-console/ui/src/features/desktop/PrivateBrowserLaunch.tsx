@@ -6,6 +6,7 @@ import { strings } from "../../consts/strings";
 import { errorReference, logActionFailure, requireSuccessfulResponse, type ErrorInfo } from "../../lib/errors";
 
 const targets = {
+  "device-control": "Device Control",
   "source-ledger": "Source Ledger",
   "vrooli-memory": "Vrooli Memory",
 } as const;
@@ -20,6 +21,18 @@ function privateLaunchURL(value: unknown): URL {
     throw new Error("Private link unavailable.");
   }
   return url;
+}
+
+export async function requestPrivateBrowserLink(target: Target, signal?: AbortSignal): Promise<string> {
+  const endpoint = new URL(`${API_BASE_WITH_SUFFIX}/private-browser/${target}`, window.location.href);
+  if (endpoint.origin !== window.location.origin) throw new Error("Same-origin desktop endpoint required.");
+  const token = await window.desktop?.auth?.getLocalSessionToken?.();
+  if (!token) throw new Error("Local desktop session unavailable.");
+  const response = await fetch(endpoint.href, {
+    method: "POST", headers: { "X-Vrooli-Local-Session": token }, credentials: "omit", cache: "no-store", redirect: "error", ...(signal && { signal }),
+  });
+  const result = await (await requireSuccessfulResponse(response, "Private browser link request failed")).json() as { url?: unknown };
+  return privateLaunchURL(result.url).href;
 }
 
 export function PrivateBrowserLaunch({ open }: { open: boolean }) {
@@ -58,15 +71,7 @@ export function PrivateBrowserLaunch({ open }: { open: boolean }) {
     setLink(undefined);
     setError(undefined);
     try {
-      const endpoint = new URL(`${API_BASE_WITH_SUFFIX}/private-browser/${target}`, window.location.href);
-      if (endpoint.origin !== window.location.origin) throw new Error("Same-origin desktop endpoint required.");
-      const token = await window.desktop?.auth?.getLocalSessionToken?.();
-      if (!token) throw new Error("Local desktop session unavailable.");
-      const response = await fetch(endpoint.href, {
-        method: "POST", headers: { "X-Vrooli-Local-Session": token }, credentials: "omit", cache: "no-store", redirect: "error",
-      });
-      const result = await (await requireSuccessfulResponse(response, "Private browser link request failed")).json() as { url?: unknown };
-      setLink({ url: privateLaunchURL(result.url).href, target });
+      setLink({ url: await requestPrivateBrowserLink(target), target });
     } catch (failure) {
       setError(logActionFailure("browser.private_launch.create", failure));
     } finally {

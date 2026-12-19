@@ -192,8 +192,12 @@ type (
 func (f *keyFixture) capture(action string, req *keyRequest) (*keyResponse, error) {
 	f.calls = append(f.calls, action)
 	target, scope := "firecrawl", "search"
+	scenario, binding := "web-search", "live-search"
 	if req.Msg.ConnectionId == "photos" {
 		target, scope = "pexels", "media"
+	} else if req.Msg.ConnectionId == "cloud" {
+		target, scope = "browserbase", "browser-sessions"
+		scenario, binding = "device-control", "local-browser"
 	} else if req.Msg.ConnectionId != "research" {
 		f.t.Error("wrong ID")
 	}
@@ -201,7 +205,7 @@ func (f *keyFixture) capture(action string, req *keyRequest) (*keyResponse, erro
 		f.t.Error("incorrect key target or owner")
 	}
 	if action == "BindConnection" || action == "UnbindConnection" {
-		if req.Msg.BindingScenarioSlug != "web-search" || req.Msg.BindingContext != "live-search" || strings.Join(req.Msg.RequiredScopes, ",") != scope {
+		if req.Msg.BindingScenarioSlug != scenario || req.Msg.BindingContext != binding || strings.Join(req.Msg.RequiredScopes, ",") != scope {
 			f.t.Error("wrong binding")
 		}
 	}
@@ -258,6 +262,12 @@ func TestConsoleHubKeyActions(t *testing.T) {
 		{`{"action":"enable-search","connector":"firecrawl","id":"research"}`, 204},
 		{`{"action":"disable-search","connector":"firecrawl","id":"research"}`, 204},
 		{`{"action":"enable-search","connector":"pexels","id":"photos"}`, 204},
+		{`{"action":"enable-browserbase","connector":"browserbase","id":"cloud"}`, 204},
+		{`{"action":"disable-browserbase","connector":"browserbase","id":"cloud"}`, 204},
+		{`{"action":"enable-search","connector":"browserbase","id":"cloud"}`, 400},
+		{`{"action":"enable-browserbase","connector":"firecrawl","id":"research"}`, 400},
+		{`{"action":"enable-browserbase","connector":"browserbase","id":"cloud","value":"fixture"}`, 400},
+		{`{"action":"create","connector":"browserbase","id":"path/key","value":"fixture"}`, 400},
 		{`{"action":"enable-search","connector":"openrouter","id":"research"}`, 400},
 		{`{"action":"delete","connector":"firecrawl","id":"research"}`, 204},
 		{`{"action":"delete","connector":"firecrawl","id":"web-console-openrouter"}`, 400},
@@ -273,7 +283,7 @@ func TestConsoleHubKeyActions(t *testing.T) {
 			t.Errorf("wanted %d got %d", tc.status, w.Code)
 		}
 	}
-	if strings.Join(f.calls, ",") != "CreateConnection,RotateConnection,ProbeConnection,BindConnection,UnbindConnection,BindConnection,DeleteConnection" {
+	if strings.Join(f.calls, ",") != "CreateConnection,RotateConnection,ProbeConnection,BindConnection,UnbindConnection,BindConnection,BindConnection,UnbindConnection,DeleteConnection" {
 		t.Errorf("unexpected mutations %v", f.calls)
 	}
 }
@@ -290,6 +300,15 @@ func TestProjectHubSearchBinding(t *testing.T) {
 	c.Bindings[0].Context = "live-search"
 	if strings.Join(projectHubConnection(c).SupportedActions, ",") != "disable-search" {
 		t.Error("expected disable action")
+	}
+	c.ConnectorId = "browserbase"
+	if strings.Join(projectHubConnection(c).SupportedActions, ",") != "enable-browserbase" {
+		t.Fatal("missing browser grant action")
+	}
+	c.Bindings[0].ScenarioSlug = "device-control"
+	c.Bindings[0].Context = "local-browser"
+	if strings.Join(projectHubConnection(c).SupportedActions, ",") != "disable-browserbase" {
+		t.Fatal("missing browser revoke action")
 	}
 	c.ConnectorId = "openrouter"
 	if len(projectHubConnection(c).SupportedActions) != 0 {

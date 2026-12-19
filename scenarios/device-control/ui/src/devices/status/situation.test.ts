@@ -43,6 +43,19 @@ describe("situationFromReport", () => {
     expect(situation?.tone).toBe("ready");
   });
 
+  it("guides to pairing when a phone advertises wireless debugging but is not paired", () => {
+    const situation = situationFromReport({
+      rungs: [
+        { id: "usb-bus", status: "unavailable", next_action: "" },
+        { id: "usb-debugging", status: "unavailable", next_action: "" },
+        { id: "wireless-adb", status: "unavailable", next_action: "", advertised: "true" },
+      ],
+      first_next_action: "",
+    });
+    expect(situation?.id).toBe("pair");
+    expect(situation?.tone).toBe("attention");
+  });
+
   it("asks for wireless when only USB debugging is authorized", () => {
     const situation = situationFromReport({
       rungs: [rung("usb-bus", "available"), rung("usb-debugging", "available"), rung("wireless-adb", "unavailable")],
@@ -102,10 +115,18 @@ describe("situationFromDevice", () => {
     expect(situation?.tone).toBe("attention");
   });
 
-  it("reports a plain offline device without a legacy wireless route", () => {
+  it("gives an unreachable phone actionable reconnect steps", () => {
     const situation = situationFromDevice({
       availability: "offline",
       device: device([transport({ name: "usb", endpoint: "SERIAL", health: "unavailable" })]),
+    });
+    expect(situation?.id).toBe("reconnect");
+  });
+
+  it("keeps the short offline note for non-phone devices", () => {
+    const situation = situationFromDevice({
+      availability: "offline",
+      device: { ...device([transport({ name: "usb", endpoint: "SERIAL", health: "unavailable" })]), strategy_id: "android-tv-remote" },
     });
     expect(situation?.id).toBe("offline");
   });

@@ -151,7 +151,7 @@ func TestBrowserSessionProfileProxyUsesVerifiedWorkspaceOwner(t *testing.T) {
 		t.Fatalf("profile creation with read access returned %d", res.Code)
 	}
 	if forwarded.Load() != 0 {
-		t.Fatal("a denied profile request reached BAS")
+		t.Fatal("a denied profile request reached Device Control")
 	}
 	if res := call(http.MethodGet, index, "same-origin", "web-console:read", ""); res.Code != http.StatusOK ||
 		res.Header().Get("Cache-Control") != "no-store" || !strings.Contains(res.Body.String(), profileID) {
@@ -173,7 +173,7 @@ func TestBrowserTargetProxyComposesPrivateHandoffDecision(t *testing.T) {
 		}
 		if handoff.ControlID != "current-turn" || handoff.Decision == nil || handoff.Decision.TargetID != target ||
 			handoff.Decision.RunID != runID || handoff.Decision.GrantReceipt != "private-run-grant" {
-			t.Error("BAS did not receive the exact private authority decision")
+			t.Error("Device Control did not receive the exact private authority decision")
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = fmt.Fprint(w, `{"driver":"agent","control_id":"new-turn"}`)

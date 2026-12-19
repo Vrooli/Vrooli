@@ -38,6 +38,27 @@
           "notes": "Additional evidence is tracked for goal, milestone, and dependency cases covered by this requirement.",
           "status": "planned",
           "type": "manual"
+        },
+        {
+          "notes": "Goals answers at /goals with its heading, New goal card and Promises to people.",
+          "ref": "bas/cases/experience-spec/goals.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "An address for a goal that does not exist says the goal is finished or gone.",
+          "ref": "bas/cases/goals/unknown-goal-says-it-is-finished-or-gone.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "The New goal card needs a name, cancels cleanly, and creates a goal that opens and is listed. Runs on routed test storage.",
+          "ref": "bas/cases/goals/new-goal-form-creates-a-goal.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
         }
       ]
     },
@@ -118,6 +139,13 @@
           "notes": "The production Plan and CLI replay verifies that the five comparisons reach the user without changing the accepted baseline.",
           "status": "planned",
           "type": "manual"
+        },
+        {
+          "notes": "Try a change offers its five what-if choices and says nothing is saved; Routines and the filters panel open and close. Runs on routed test storage.",
+          "ref": "bas/cases/calendar/views-and-drawers-open.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
         }
       ]
     },
@@ -183,6 +211,27 @@
           "notes": "Review and learning tests establish the rule behavior. Longitudinal usefulness in the live workspace is still open.",
           "status": "planned",
           "type": "manual"
+        },
+        {
+          "notes": "Review answers at /review on Close the day, asking what got done.",
+          "ref": "bas/cases/experience-spec/review.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "Close the day, This week and Estimates each open from their address; an unknown view opens Close the day.",
+          "ref": "bas/cases/review/view-follows-the-address.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "Close the day walks three counted steps and back, and the This week and Estimates views open. Runs on routed test storage.",
+          "ref": "bas/cases/review/close-the-day-walks-three-steps.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
         }
       ]
     },
@@ -226,6 +275,34 @@
           "notes": "Live owner source delivery and a distinct Cadence deployment remain open. These fixtures verify the existing contracts.",
           "status": "planned",
           "type": "manual"
+        },
+        {
+          "notes": "Inbox answers at /inbox with its list heading or its one-at-a-time stack.",
+          "ref": "bas/cases/experience-spec/inbox.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "An app link that cannot be read, or comes from an app Planner does not take, says nothing was added.",
+          "ref": "bas/cases/inbox/app-link-that-cannot-be-read-adds-nothing.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "An old Nooch meal-block address that carries no block opens Calendar with a card saying nothing was added.",
+          "ref": "bas/cases/calendar/app-link-without-a-block-adds-nothing.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "A captured task appears under Captured by you, leaves the Inbox when sent to Today, and is listed in Today. Runs on routed test storage.",
+          "ref": "bas/cases/inbox/capture-lands-in-inbox-then-goes-to-today.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
         }
       ]
     },
@@ -275,6 +352,13 @@
           "notes": "Managed deployment and delivery to an approved live channel still need a separate receipt.",
           "status": "planned",
           "type": "manual"
+        },
+        {
+          "notes": "The recipient viewer answers at /shared outside the planner's navigation and says an unusable share is unavailable.",
+          "ref": "bas/cases/experience-spec/shared.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
         }
       ]
     },
@@ -330,11 +414,9 @@
           "type": "automation"
         },
         {
-          "notes": "Five real Quick Capture edits acknowledged and reflected in visible Outlook within the 5 s refresh budget on the routed reference dataset.",
-          "ref": "bas/cases/performance/p1-reference-scale-outlook.json",
-          "phase": "workflow",
-          "status": "implemented",
-          "type": "automation"
+          "notes": "Outlook refresh budget: five acknowledged captures reflected in the forecast within 5 s. The earlier measurement drove the Plan page's Outlook tab and Quick Capture dialog, which left with the old UI, so it has to be recreated against the Observatory's Goals landing sentence and the Try a change drawer.",
+          "status": "planned",
+          "type": "manual"
         },
         {
           "notes": "Operational diagnostics distinguish a ready database from an unreachable one.",
@@ -360,15 +442,8 @@
       "title": "Couch-ready Portal TV experience",
       "validation": [
         {
-          "notes": "A simulated gamepad Select changes the focused shell setting. Physical TV acceptance is tracked separately.",
+          "notes": "A simulated gamepad Select changes the focused sky choice in the shell's top bar. Physical TV acceptance is tracked separately.",
           "ref": "ui/src/App.test.tsx",
-          "phase": "unit",
-          "status": "implemented",
-          "type": "test"
-        },
-        {
-          "notes": "Checks the native title-dictation handoff, editable returned text, and preservation of typed text when a reply is stale.",
-          "ref": "ui/src/components/TodayDraftDictation.test.tsx",
           "phase": "unit",
           "status": "implemented",
           "type": "test"

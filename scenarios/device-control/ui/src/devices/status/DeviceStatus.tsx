@@ -6,6 +6,7 @@ import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { StatusArt } from "./StatusArt";
 import { StatusGlyph } from "./StatusGlyph";
+import { WirelessPairing } from "./WirelessPairing";
 import type { Situation, SituationId } from "./situation";
 import "./status.css";
 
@@ -18,6 +19,12 @@ const COPY: Record<SituationId, Copy> = {
     state: strings.status.ready.state,
     title: strings.status.ready.title,
     summary: strings.status.ready.summary,
+    steps: [],
+  },
+  pair: {
+    state: strings.pair.title,
+    title: strings.pair.title,
+    summary: strings.pair.intro,
     steps: [],
   },
   wirelessOff: {
@@ -71,7 +78,7 @@ const COPY: Record<SituationId, Copy> = {
     title: strings.status.reconnect.title,
     summary: strings.status.reconnect.summary,
     why: strings.status.reconnect.why,
-    steps: [strings.status.reconnect.step1, strings.status.reconnect.step2],
+    steps: [strings.status.reconnect.step1, strings.status.reconnect.step2, strings.status.reconnect.step3],
   },
   offline: {
     state: strings.status.offline.state,
@@ -145,6 +152,8 @@ function StatusPanel({
 export function DeviceStatus({
   situation,
   onAction,
+  onPaired,
+  onDismiss,
   action = "check",
   compact = false,
   floating = false,
@@ -153,6 +162,8 @@ export function DeviceStatus({
 }: {
   situation: Situation;
   onAction?: () => void;
+  onPaired?: () => void;
+  onDismiss?: () => void;
   action?: "check" | "reconnect";
   compact?: boolean;
   floating?: boolean;
@@ -163,6 +174,10 @@ export function DeviceStatus({
   const copy = COPY[situation.id];
   const [open, setOpen] = useState(defaultOpen);
   const panelId = "status-" + useId().replace(/:/g, "");
+  // The pairing situation carries an interactive form, so it owns its panel.
+  if (situation.id === "pair") {
+    return <WirelessPairing defaultOpen={defaultOpen} onPaired={onPaired} onDismiss={onDismiss} />;
+  }
   const label = subject
     ? `${subject}. ${t(strings.status.label, { state: t(copy.state) })}`
     : t(strings.status.label, { state: t(copy.state) });

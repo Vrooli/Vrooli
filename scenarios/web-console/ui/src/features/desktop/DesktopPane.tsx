@@ -8,12 +8,16 @@ import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { DesktopControlDeck, type DesktopKeyKind, type DesktopModifier } from "./DesktopControlDeck";
 import { RemoteSurfaceViewport, type DesktopInputMode, type DesktopViewportInput } from "./RemoteSurfaceViewport";
-import { canControlDesktop, desktopLeaseExpiresAt, desktopOwnerState, desktopPaneState, WorkspacePaneStateStatus, WorkspaceSurfacePane } from "./WorkspaceSurface";
+import { WorkspacePaneStateStatus, WorkspaceSurfacePane } from "./WorkspaceSurface";
+import { canControlDesktop, desktopRecovery, desktopGuidance, desktopWaitReason, requiresWaylandConsent, waylandViewOnly, desktopLeaseExpiresAt, desktopOwnerState, desktopPaneState } from "./workspaceSurfaceContract";
+import { DesktopLogin, DesktopScene } from "./DesktopScene";
+import { MacLogin, type MacLoginProps } from "./MacLogin";
 import "./DesktopPane.css";
 
 export type DesktopPreviewChange = { paused: boolean; pending: boolean };
 
 export interface DesktopPaneProps {
+  macLogin?: MacLoginProps;
   targetName?: string;
   readiness?: DesktopReadiness;
   session?: DesktopSession;
@@ -61,13 +65,14 @@ function useLeaseCountdown(expiresAt?: number) {
       setNow(current);
       if (expiresAt <= current) window.clearInterval(tick);
     }, 1000);
-    const expiry = window.setTimeout(() => setNow(Date.now()), Math.max(0, expiresAt - Date.now()));
+    const expiry = window.setTimeout(() => { setNow(Date.now()); }, Math.max(0, expiresAt - Date.now()));
     return () => { window.clearInterval(tick); window.clearTimeout(expiry); };
   }, [expiresAt]);
   return expiresAt === undefined ? undefined : Math.max(0, Math.ceil((expiresAt - Math.max(Date.now(), now)) / 1000));
 }
 
 export function DesktopPane({
+  macLogin,
   targetName = "Remote desktop", readiness, session, mediaStream, frame, error, operation, latency, ownerPreviewPrivacy, previewChange, retainPreviewPrivacy, onSetPreviewPrivacy, lastAction, unicodeText = false,
   onOpenWebRTC, onTypeText, onOpen, onOpenViewer, onRefresh, onReconnect, onClose, onTakeControl, onReleaseControl, onRevoke,
   onRenew, onSelectDisplay, onPrivatePreview, onReleaseInput, onInput, onKeyInput, onClipboardToDesktop, onClipboardFromDesktop, onSurfaceFocusChange,
@@ -94,8 +99,9 @@ export function DesktopPane({
   const expiresAt = desktopLeaseExpiresAt(session);
   const remaining = useLeaseCountdown(expiresAt);
   const leaseBlocked = Boolean(session?.controller) && (remaining === undefined || remaining === 0);
-  const controller = Boolean(!operation && !leaseBlocked && canControlDesktop(readiness, session));
-  const paneState = operation ? "reconnecting" : !readiness && !session ? error ? "failed" : "loading"
+  const macScreen = Boolean(macLogin?.stage && macLogin.stage !== "signing-in");
+  const controller = !macLogin && !operation && !leaseBlocked && canControlDesktop(readiness, session);
+  const paneState = macScreen ? "controlling" : macLogin ? "loading" : operation ? "reconnecting" : !readiness && !session ? error ? "failed" : "loading"
     : leaseBlocked && state === "controller" ? "observe" : desktopPaneState(readiness, session);
   const displayId = session?.selectedDisplayId || readiness?.selectedDisplayId;
   const displays = readiness?.displays ?? [];
@@ -103,11 +109,12 @@ export function DesktopPane({
   const displaySize = display?.width && display.height ? { width: display.width, height: display.height } : undefined;
   const stats = session?.transportStats;
   const blocked = state === "blocked" || state === "offline" || state === "revoked";
-  const needsConsent = readiness?.state === 4 && readiness.reasonCode === "wayland_portal_consent_required";
+  const needsConsent = requiresWaylandConsent(readiness);
+  const readOnly = waylandViewOnly(readiness);
   const readyToOpen = (state === "ready" || needsConsent) && !session;
   const hasViewer = Boolean((session || fullscreen && operation) && (!blocked || !session));
   const connected = state === "viewer" || state === "controller";
-  const ownerPaused = connected && Boolean(session?.previewPaused || ownerPreviewPrivacy === "paused");
+  const ownerPaused = connected && (session?.previewPaused || ownerPreviewPrivacy === "paused");
   const canSetPreviewPrivacy = controller && Boolean(onSetPreviewPrivacy);
   const privateTypingAllowed = Boolean(controller && session?.previewPaused && !previewChange);
   const hidePreviewLabel = mediaStream ? "Hide local preview" : "Hide preview";
@@ -125,12 +132,15 @@ export function DesktopPane({
     if (canSetPreviewPrivacy) onSetPreviewPrivacy?.(true);
     else setManualPrivacy(true);
   };
-  const canExpand = hasViewer && Boolean(frame || mediaStream || privacyMessage);
+  const canExpand = macScreen || hasViewer && Boolean(frame || mediaStream || privacyMessage);
+  const waiting = !session && !operation && desktopWaitReason(readiness);
+  const loginCheck = waiting && desktopGuidance(readiness?.reasonCode)?.login ? onRefresh : undefined;
   const status = operation || (state === "revoked" ? "Control revoked"
     : leaseBlocked ? remaining === 0 ? "Control expired" : "Control expiry unknown"
       : controller ? "You have control" : state === "viewer" ? "View only"
         : state === "disconnected" || state === "failed" ? "Connection lost"
-          : state === "connecting" ? "Connecting…" : state === "ready" ? "Reachable" : readiness || error ? "Unavailable" : "Checking readiness…");
+          : state === "connecting" ? "Connecting…" : state === "ready" ? "Reachable"
+            : (!session && desktopGuidance(readiness?.reasonCode)?.title) || (readiness || error ? "Unavailable" : "Checking readiness…"));
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -153,8 +163,8 @@ export function DesktopPane({
   }, [fullscreen]);
 
   useEffect(() => {
-    if (!session && fullscreen && !operation) setFullscreen(false);
-  }, [fullscreen, operation, session]);
+    if (!session && !macScreen && fullscreen && !operation) setFullscreen(false);
+  }, [fullscreen, macScreen, operation, session]);
 
   useEffect(() => {
     if (!fullscreen || !coarsePointer) return;
@@ -192,7 +202,7 @@ export function DesktopPane({
     const timer = window.setTimeout(() => {
       if (!toolsRef.current?.contains(document.activeElement)) setDeckHidden(true);
     }, idleControlsMs);
-    return () => window.clearTimeout(timer);
+    return () => { window.clearTimeout(timer); };
   }, [fullscreen, options, deckHidden, activity]);
 
   const showDeck = () => {
@@ -233,7 +243,7 @@ export function DesktopPane({
     const { key, code, type, location } = event;
     // Code identifies a held key across modifier changes. Its browser layout
     // value determines the owner symbol when the key goes down.
-    const identity = code && code !== "Unidentified" ? code : `${location}:${key.toLowerCase()}`;
+    const identity = code && code !== "Unidentified" ? code : `${(location).toString()}:${key.toLowerCase()}`;
     const held = physicalKeys.current;
     if (type === "keyup") {
       const symbol = held.get(identity);
@@ -273,7 +283,7 @@ export function DesktopPane({
   };
 
   const connectionStatus = <>
-    <span className={controller ? "desktop-control-active" : undefined}>{status}</span>
+    <span role={waiting ? "status" : undefined} className={controller ? "desktop-control-active" : undefined}>{status}</span>
     {displaySize && <span className="desktop-control-detail">{displaySize.width} × {displaySize.height}</span>}
     {latency !== undefined && <span className="desktop-control-detail" title={frame ? "Frame request time" : "Connection round trip"}>{latency} ms</span>}
     {session?.controller && remaining !== undefined && remaining > 0 && <span className="desktop-control-detail" aria-label="Time left on the desktop lease">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")} left</span>}
@@ -288,24 +298,26 @@ export function DesktopPane({
       {leaseBlocked && onRenew && <div className="desktop-control-notice"><span>{remaining === 0 ? "The desktop lease expired." : "The owner did not provide a lease expiration."}</span><Button type="button" onClick={onRenew} disabled={Boolean(operation)}>Reopen with control</Button></div>}
       {controller && remaining !== undefined && remaining > 0 && remaining <= 90 && onRenew && <div className="desktop-control-notice"><span>More time needed?</span><Button type="button" variant="secondary" onClick={onRenew}>Extend session</Button></div>}
       {fullscreen && controller && deckHidden && <Button type="button" variant="secondary" className="desktop-control-grip" onClick={showDeck}>Show controls</Button>}
-      {controller && (!fullscreen || !deckHidden) && <DesktopControlDeck key={`${session?.ref?.sessionId ?? ""}:${session?.leaseEpoch ?? 0n}`} fullscreen={fullscreen} mode={mode} setMode={(next) => { releaseInput(); setSelectedMode(next); }} trackpad={trackpad} loupe={loupe} setLoupe={setLoupe}
-        modifiers={modifiers} onToggleModifier={(modifier) => setModifiers((current) => current.includes(modifier) ? current.filter((value) => value !== modifier) : [...current, modifier])}
-        onKey={(key) => sendKey(key, "press")} onSendText={onTypeText} unicodeText={unicodeText} privateTypingAllowed={privateTypingAllowed}
+      {controller && (!fullscreen || !deckHidden) && <DesktopControlDeck key={`${session?.ref?.sessionId ?? ""}:${(session?.leaseEpoch ?? 0n).toString()}`} fullscreen={fullscreen} mode={mode} setMode={(next) => { releaseInput(); setSelectedMode(next); }} trackpad={trackpad} loupe={loupe} setLoupe={setLoupe}
+        modifiers={modifiers} onToggleModifier={(modifier) => { setModifiers((current) => current.includes(modifier) ? current.filter((value) => value !== modifier) : [...current, modifier]); }}
+        onKey={(key) => { sendKey(key, "press"); }} onSendText={onTypeText} unicodeText={unicodeText} privateTypingAllowed={privateTypingAllowed}
         canPausePreview={canSetPreviewPrivacy} onStartPrivateEntry={startPrivateEntry} />}
-      {state === "viewer" && onTakeControl && <div className="desktop-control-notice"><Button type="button" onClick={onTakeControl} disabled={Boolean(operation)}>Take control</Button></div>}
+      {state === "viewer" && readOnly && <div className="desktop-control-notice">The computer shared its screen for viewing only. Close this session before requesting remote interaction.</div>}
+      {state === "viewer" && !readOnly && onTakeControl && <div className="desktop-control-notice"><Button type="button" onClick={onTakeControl} disabled={Boolean(operation)}>Take control</Button></div>}
       {!fullscreen && <div className="desktop-control-footer">
         {controller && mode !== "trackpad" && <p>{mode === "scroll" ? "Drag to scroll · pinch to zoom" : "Tap to click · drag to pan · pinch to zoom"}</p>}
         <Button type="button" size="lg" variant="secondary" onClick={() => { setOptions(false); onClose?.(); }} disabled={Boolean(operation) || !onClose}>Done</Button>
       </div>}
     </div>;
 
-  return <WorkspaceSurfacePane compact showHeader={false} label="Remote desktop" title={targetName} owner="device-control" canControl={controller} onFocusChange={onSurfaceFocusChange} state={paneState}>
+  return <WorkspaceSurfacePane compact showHeader={false} label="Remote desktop" title={targetName} owner="device-control" canControl={controller || macScreen} onFocusChange={onSurfaceFocusChange} state={paneState}>
     <dialog
       ref={dialogRef}
       role={fullscreen ? "dialog" : "presentation"}
       aria-label={fullscreen ? `${targetName} remote desktop` : undefined}
       aria-modal={fullscreen || undefined}
       data-testid="desktop-pane"
+      data-mac-login={macLogin ? true : undefined}
       data-fullscreen={fullscreen || undefined}
       data-keyboard-open={keyboardOpen || undefined}
       className="desktop-control-pane"
@@ -325,25 +337,28 @@ export function DesktopPane({
       <div className="desktop-control-header">
         <div className="desktop-control-target">
           <Monitor aria-hidden="true" size={18} />
-          <div><h2>{fullscreen ? targetName : "Remote desktop"}</h2><div className="desktop-control-meta">{(fullscreen || !hasViewer) && <><WorkspacePaneStateStatus state={paneState} label="Remote desktop" />{connectionStatus}</>}</div></div>
+          <div><h2>{macLogin || fullscreen || !session ? targetName : "Remote desktop"}</h2><div className="desktop-control-meta">
+            {macLogin ? <span role="status">{macScreen ? "Apple Screen Sharing" : "Waiting for sign-in"}</span>
+              : (fullscreen || !hasViewer) && <><WorkspacePaneStateStatus state={paneState} label="Remote desktop" />{connectionStatus}</>}
+          </div></div>
         </div>
-        {displays.length > 1 && onSelectDisplay && <label className="desktop-control-display"><span className="sr-only">Display</span><select value={displayId || ""} disabled={Boolean(operation)} onChange={(event) => onSelectDisplay(event.target.value)}>
-          {displays.map((item, index) => <option key={item.id} value={item.id}>{item.name || `Display ${index + 1}`}</option>)}
+        {!macLogin && displays.length > 1 && onSelectDisplay && <label className="desktop-control-display"><span className="sr-only">Display</span><select value={displayId || ""} disabled={Boolean(operation)} onChange={(event) => { onSelectDisplay(event.target.value); }}>
+          {displays.map((item, index) => <option key={item.id} value={item.id}>{item.name || `Display ${(index + 1).toString()}`}</option>)}
         </select></label>}
         {fullscreen && controller && <Button type="button" className="desktop-control-release" size="lg" variant="ghost" aria-label="Release control" onClick={onReleaseControl} disabled={!onReleaseControl}>Release</Button>}
-        {fullscreen && leaseBlocked && !operation && onClose && <Button type="button" size="lg" variant="ghost" onClick={onClose}>Close session</Button>}
-        {(canExpand || fullscreen) && <span ref={fullscreenButton}><IconButton type="button" size="lg" variant="secondary" aria-label={fullscreen ? "Exit full screen" : "Enter full screen"} title={fullscreen ? "Exit full screen (Esc)" : "Enter full screen"} onClick={toggleFullscreen}>
+        {!macLogin && fullscreen && leaseBlocked && !operation && onClose && <Button type="button" size="lg" variant="ghost" onClick={onClose}>Close session</Button>}
+        {(canExpand || fullscreen) && <span ref={fullscreenButton}><IconButton type="button" size="lg" surface="soft" aria-label={fullscreen ? "Exit full screen" : "Enter full screen"} title={fullscreen ? "Exit full screen (Esc)" : "Enter full screen"} onClick={toggleFullscreen}>
           {fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
         </IconButton></span>}
-        {session && !blocked && <IconButton type="button" variant="ghost" aria-label="More desktop options" aria-expanded={options} onClick={toggleOptions}><MoreHorizontal aria-hidden="true" /></IconButton>}
+        {!macLogin && session && !blocked && <IconButton type="button" surface="ghost" aria-label="More desktop options" aria-expanded={options} onClick={toggleOptions}><MoreHorizontal aria-hidden="true" /></IconButton>}
       </div>
       <div className="desktop-control-notices">
-      {error && <p role="alert" className="desktop-control-error">{error}</p>}
+      {!macLogin && error && <p role="alert" className="desktop-control-error">{error}</p>}
       {options && session && !blocked && <div className="desktop-control-options" ref={optionsRef} aria-label="Desktop session options">
         {confirmRevoke ? <>
           <p role="alert">Revoke control and end this desktop session?</p>
           <div className="desktop-control-actions">
-            <Button type="button" variant="secondary" onClick={() => setConfirmRevoke(false)}>Cancel</Button>
+            <Button type="button" variant="secondary" onClick={() => { setConfirmRevoke(false); }}>Cancel</Button>
             <Button type="button" variant="danger" onClick={() => { setConfirmRevoke(false); setOptions(false); onRevoke?.(); }} disabled={Boolean(operation) || !onRevoke}>Revoke session</Button>
           </div>
         </> : <>
@@ -360,13 +375,13 @@ export function DesktopPane({
           {!canSetPreviewPrivacy && !manualPrivacy && !ownerPaused && <Button type="button" variant="ghost" onClick={() => { setManualPrivacy(true); setOptions(false); }}>{hidePreviewLabel}</Button>}
           {readiness?.reasonCode === "ready_manual_privacy" && !ownerPaused && canSetPreviewPrivacy &&
             <p className="desktop-control-detail">Pause desktop capture before opening a protected field.</p>}
-          {onRevoke && <Button type="button" variant="ghost" onClick={() => setConfirmRevoke(true)} disabled={Boolean(operation)}>Revoke…</Button>}
+          {onRevoke && <Button type="button" variant="ghost" onClick={() => { setConfirmRevoke(true); }} disabled={Boolean(operation)}>Revoke…</Button>}
           {lastAction && <p aria-label="Last confirmed desktop action">{lastAction}</p>}
-          <details><summary>Connection details</summary><p aria-label="Desktop transport statistics">{stats ? `Frames ${stats.framesSent} · dropped ${stats.framesDropped} · bytes ${stats.bytesSent} · rejected ${stats.controlMessagesRejected + stats.dataMessagesRejected}` : session.codec || "Waiting for transport statistics"}</p></details>
+          <details><summary>Connection details</summary><p aria-label="Desktop transport statistics">{stats ? `Frames ${(stats.framesSent).toString()} · dropped ${(stats.framesDropped).toString()} · bytes ${(stats.bytesSent).toString()} · rejected ${(stats.controlMessagesRejected + stats.dataMessagesRejected).toString()}` : session.codec || "Waiting for transport statistics"}</p></details>
         </>}
       </div>}
       </div>
-      {hasViewer ? <RemoteSurfaceViewport
+      {macLogin ? <MacLogin key={macLogin.nodeId} {...macLogin} /> : hasViewer ? <RemoteSurfaceViewport
         className={`desktop-control-screen${fullscreen ? " desktop-control-screen-full" : ""}`}
         frame={privacyMessage ? undefined : frame}
         mediaStream={privacyMessage ? undefined : mediaStream}
@@ -374,7 +389,7 @@ export function DesktopPane({
         mode={controller ? mode : "direct"}
         controller={controller}
         loupe={loupe && !privacyMessage}
-        interactionKey={`${session?.ref?.sessionId ?? ""}:${session?.leaseEpoch ?? 0n}:${session?.geometryRevision ?? ""}`}
+        interactionKey={`${session?.ref?.sessionId ?? ""}:${(session?.leaseEpoch ?? 0n).toString()}:${session?.geometryRevision ?? ""}`}
         onInput={onInput}
         onKeyInput={handleKeyboard}
         onReleaseInput={releaseInput}
@@ -392,22 +407,25 @@ export function DesktopPane({
           </>}
           {!previewChange && !ownerPaused && retainPreviewPrivacy && canSetPreviewPrivacy && <Button type="button" variant="secondary" onClick={() => onSetPreviewPrivacy?.(true)}>Pause desktop capture</Button>}
           {manualPrivacy && !previewChange && !ownerPaused && !retainPreviewPrivacy &&
-            <Button type="button" variant="secondary" onClick={() => setManualPrivacy(false)}>Show preview</Button>}
+            <Button type="button" variant="secondary" onClick={() => { setManualPrivacy(false); }}>Show preview</Button>}
         </div>}
       </RemoteSurfaceViewport> : readyToOpen ? <div className="desktop-control-entry">
-        <p>{needsConsent ? "Opening a desktop may ask someone on that computer to approve sharing." :
-          display?.name || "A desktop display is ready."}</p>
+        <DesktopScene state="ready" />
+        <p>{needsConsent ? "For control, turn on Allow Remote Interaction. If you see Remember This Selection, leave it checked to reconnect. Then choose Share." :
+          readOnly ? "This display is shared for viewing only." : display?.name || "A desktop display is ready."}</p>
         <div className="desktop-control-actions">
-          <Button type="button" onClick={onOpen} disabled={Boolean(operation) || !onOpen}>Open with control</Button>
+          {!readOnly && <Button type="button" onClick={onOpen} disabled={Boolean(operation) || !onOpen}>Open with control</Button>}
           <Button type="button" variant="secondary" onClick={onOpenViewer} disabled={Boolean(operation) || !onOpenViewer}>View only</Button>
-          {onOpenWebRTC && <Button type="button" variant="ghost" onClick={onOpenWebRTC} disabled={Boolean(operation)}>Open with WebRTC</Button>}
+          {!readOnly && onOpenWebRTC && <Button type="button" variant="ghost" onClick={onOpenWebRTC} disabled={Boolean(operation)}>Open with WebRTC</Button>}
         </div>
       </div> : blocked && (readiness || session || error) && <div className="desktop-control-entry">
-        <p>{state === "revoked" ? "The controller lease was revoked. Close this session before reconnecting." : readiness?.recovery || "Desktop control is unavailable."}</p>
-        <div className="desktop-control-actions">
-          {state !== "revoked" && <Button type="button" variant="secondary" onClick={onRefresh} disabled={Boolean(operation) || !onRefresh}>Check readiness</Button>}
+        {loginCheck ? <DesktopLogin onCheck={loginCheck} /> : !session && <DesktopScene state={waiting ? "waiting" : "offline"} />}
+        <p>{state === "revoked" ? "The controller lease was revoked. Close this session before reconnecting." : desktopRecovery(readiness)}</p>
+        {waiting && <small className="desktop-control-auto">Checking automatically</small>}
+        {!loginCheck && <div className="desktop-control-actions">
+          {state !== "revoked" && <Button type="button" variant="secondary" onClick={onRefresh} disabled={Boolean(operation) || !onRefresh}>{waiting ? "Check now" : "Check readiness"}</Button>}
           {session && <Button type="button" variant="secondary" onClick={onClose} disabled={Boolean(operation) || !onClose}>Close session</Button>}
-        </div>
+        </div>}
       </div>}
     </dialog>
   </WorkspaceSurfacePane>;

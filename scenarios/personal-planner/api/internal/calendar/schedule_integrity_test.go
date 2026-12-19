@@ -97,7 +97,7 @@ func TestScheduleDatedDemandSplitMoveCancelConservesEffort(t *testing.T) {
 	if err != nil || !dated.Dated || dated.Revision != 1 {
 		t.Fatalf("assign = %#v, %v", dated, err)
 	}
-	assertDaySchedule(t, svc, ctx, tuesday, 90, 90, 0, 330)
+	assertDaySchedule(t, svc, ctx, tuesday, 90, 90, 0, 390)
 
 	split := ChangeAllocationInput{AllocationID: dated.ID, ExpectedRevision: dated.Revision, IdempotencyKey: "split-session",
 		Split: &AllocationSplit{LocalDate: tuesday, StartMinutes: 600, DurationMinutes: 30, SetupMinutes: 5}}
@@ -109,7 +109,7 @@ func TestScheduleDatedDemandSplitMoveCancelConservesEffort(t *testing.T) {
 	if _, err := svc.ChangeAllocation(ctx, split); err == nil {
 		t.Fatal("expected planted failure")
 	}
-	assertDaySchedule(t, svc, ctx, tuesday, 90, 90, 0, 330)
+	assertDaySchedule(t, svc, ctx, tuesday, 90, 90, 0, 390)
 	if _, err := db.Exec("DROP TRIGGER reject_split_receipt"); err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestScheduleDatedDemandSplitMoveCancelConservesEffort(t *testing.T) {
 	if err != nil || len(parts) != 2 || parts[0].ID != dated.ID || parts[0].Revision != 2 || parts[1].ParentAllocationID != dated.ID {
 		t.Fatalf("split = %#v, %v", parts, err)
 	}
-	assertDaySchedule(t, svc, ctx, tuesday, 90, 60, 35, 325)
+	assertDaySchedule(t, svc, ctx, tuesday, 90, 60, 35, 385)
 	replay, err := svc.ChangeAllocation(ctx, split)
 	if err != nil || len(replay) != 2 || replay[1].ID != parts[1].ID {
 		t.Fatalf("split retry = %#v, %v", replay, err)
@@ -129,8 +129,8 @@ func TestScheduleDatedDemandSplitMoveCancelConservesEffort(t *testing.T) {
 	if err != nil || len(moved) != 1 || moved[0].ID != session.ID || moved[0].ParentAllocationID != dated.ID || moved[0].Revision != 2 {
 		t.Fatalf("move = %#v, %v", moved, err)
 	}
-	assertDaySchedule(t, svc, ctx, tuesday, 60, 60, 0, 360)
-	assertDaySchedule(t, svc, ctx, wednesday, 30, 0, 35, 385)
+	assertDaySchedule(t, svc, ctx, tuesday, 60, 60, 0, 420)
+	assertDaySchedule(t, svc, ctx, wednesday, 30, 0, 35, 445)
 	t.Log("F02: Tuesday 90 dated becomes 60 dated + 30 timed with 5 setup (90 active, 95 occupied); moving keeps Tuesday 60 and Wednesday 35 occupied on the same Work item and parent")
 	if _, err := svc.Create(ctx, CreateInput{WorkItemID: "work-1", LocalDate: wednesday, StartMinutes: 720, DurationMinutes: 1}); !errors.As(err, new(ErrDemandExceeded)) {
 		t.Fatalf("duplicate assignment was not refused: %v", err)
@@ -139,7 +139,7 @@ func TestScheduleDatedDemandSplitMoveCancelConservesEffort(t *testing.T) {
 	if err != nil || len(canceled) != 1 || canceled[0].ParentAllocationID != dated.ID || canceled[0].State != "canceled" {
 		t.Fatalf("cancel = %#v, %v", canceled, err)
 	}
-	assertDaySchedule(t, svc, ctx, wednesday, 0, 0, 0, 420)
+	assertDaySchedule(t, svc, ctx, wednesday, 0, 0, 0, 480)
 	p, err := svc.Preview(ctx, PreviewInput{WorkItemID: "work-1", LocalDate: wednesday, StartMinutes: 720, DurationMinutes: 30})
 	if err != nil || p.State != "feasible" {
 		t.Fatalf("canceled effort should return to unscheduled demand: %#v, %v", p, err)
@@ -148,7 +148,7 @@ func TestScheduleDatedDemandSplitMoveCancelConservesEffort(t *testing.T) {
 	if err != nil || replayedCreate.ID != dated.ID || replayedCreate.DurationMinutes != 90 || replayedCreate.Revision != 1 {
 		t.Fatalf("create receipt drifted after split: %#v, %v", replayedCreate, err)
 	}
-	assertDaySchedule(t, svc, ctx, tuesday, 60, 60, 0, 360)
+	assertDaySchedule(t, svc, ctx, tuesday, 60, 60, 0, 420)
 }
 
 // [REQ:PLAN-P1-002]
@@ -243,7 +243,7 @@ func TestScheduleConcurrentApplyAndConditionalUndo(t *testing.T) {
 		}
 		first = result.a
 	}
-	assertDaySchedule(t, svc, ctx, wednesday, 30, 0, 30, 390)
+	assertDaySchedule(t, svc, ctx, wednesday, 30, 0, 30, 450)
 	if _, err := svc.ApplyProposal(ctx, ApplyProposalInput{ProposalID: stale.ID, ExpectedRevision: stale.BaseRevision + 1, IdempotencyKey: "stale"}); !errors.As(err, new(ErrScheduleRevisionConflict)) {
 		t.Fatalf("newer expected revision revived stale proposal: %v", err)
 	}
@@ -256,7 +256,7 @@ func TestScheduleConcurrentApplyAndConditionalUndo(t *testing.T) {
 	if err != nil || len(replay.Allocations) != 1 || replay.Allocations[0].Revision != out.Allocations[0].Revision {
 		t.Fatalf("undo retry = %#v, %v", replay, err)
 	}
-	assertDaySchedule(t, svc, ctx, wednesday, 0, 0, 0, 420)
+	assertDaySchedule(t, svc, ctx, wednesday, 0, 0, 0, 480)
 	accepted, err := svc.ApplyProposal(ctx, apply)
 	if err != nil || accepted.ID != first.ID || accepted.State != "accepted" || accepted.Revision != 1 {
 		t.Fatalf("original apply receipt should survive undo: %#v, %v", accepted, err)
@@ -280,5 +280,5 @@ func TestScheduleConcurrentApplyAndConditionalUndo(t *testing.T) {
 	if err != nil || len(out.Allocations) != 0 || len(out.ReversePreview) != 1 || out.ReversePreview[0].LocalDate != tuesday || out.ReversePreview[0].Revision != moved[0].Revision {
 		t.Fatalf("expected reverse preview after intervening move: %#v, %v", out, err)
 	}
-	assertDaySchedule(t, svc, ctx, tuesday, 30, 0, 30, 390)
+	assertDaySchedule(t, svc, ctx, tuesday, 30, 0, 30, 450)
 }

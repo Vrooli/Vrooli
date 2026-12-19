@@ -12,7 +12,7 @@ import (
 )
 
 // [REQ:PLAN-P0-004] A workspace reserve reduces the available budget once.
-func TestSQLiteListTodayUsesWorkspaceCapacityAndReserve(t *testing.T) {
+func TestSQLiteListTodayUsesWorkspaceHoursAndReserve(t *testing.T) {
 	db, err := sql.Open("sqlite", "file:calendar-capacity-test?mode=memory&cache=shared")
 	if err != nil {
 		t.Fatal(err)
@@ -26,7 +26,9 @@ func TestSQLiteListTodayUsesWorkspaceCapacityAndReserve(t *testing.T) {
 		`CREATE TABLE availability_rules (id TEXT PRIMARY KEY, weekday INTEGER, start_minute INTEGER, end_minute INTEGER, timezone TEXT, effective_start_date TEXT, effective_end_date TEXT, priority INTEGER, revision INTEGER)`,
 		`CREATE TABLE availability_exceptions (id TEXT PRIMARY KEY, date TEXT, start_minute INTEGER, end_minute INTEGER, kind TEXT, reason TEXT, revision INTEGER)`,
 		`CREATE TABLE work_items (id TEXT PRIMARY KEY, title TEXT, source_label TEXT, status TEXT NOT NULL DEFAULT 'open', completed_at TEXT NOT NULL DEFAULT '')`,
-		`INSERT INTO planning_profiles VALUES ('default',420,60,'UTC')`,
+		// The stored daily capacity is ignored; Saturday's 09:00-16:00 hours set it.
+		`INSERT INTO planning_profiles VALUES ('default',100,60,'UTC')`,
+		`INSERT INTO availability_rules VALUES ('saturday',6,540,960,'UTC','','',0,1)`,
 		`INSERT INTO work_items(id,title,source_label) VALUES ('work-1','Draft','manual')`,
 		`INSERT INTO calendar_allocations VALUES ('allocation-1','work-1','2026-09-19',600,45,'accepted','2026-09-19T09:00:00Z')`,
 	} {
@@ -59,6 +61,7 @@ func TestSQLiteRoutineDemandSubtractsFromBreathingRoomAndPlacement(t *testing.T)
 		`CREATE TABLE availability_exceptions (id TEXT PRIMARY KEY, date TEXT, start_minute INTEGER, end_minute INTEGER, kind TEXT, reason TEXT, revision INTEGER)`,
 		`CREATE TABLE work_items (id TEXT PRIMARY KEY, title TEXT, source_label TEXT, status TEXT NOT NULL DEFAULT 'open', completed_at TEXT NOT NULL DEFAULT '')`,
 		`INSERT INTO planning_profiles VALUES ('default',480,60,'UTC')`,
+		`INSERT INTO availability_rules VALUES ('monday',1,540,1020,'UTC','','',0,1)`,
 		`INSERT INTO work_items(id,title,source_label) VALUES ('work-1','Draft','manual')`,
 		`INSERT INTO routines VALUES ('routine-1','Morning review','fixed','UTC','2026-09-21','','1',600,60,1,1,1,'2026-09-20T00:00:00Z')`,
 	} {
@@ -99,14 +102,15 @@ func TestSQLiteListTodaySubtractsExternalBusyUnionWithoutDoubleCountingOverlap(t
 		`CREATE TABLE availability_exceptions (id TEXT PRIMARY KEY, date TEXT, start_minute INTEGER, end_minute INTEGER, kind TEXT, reason TEXT, revision INTEGER)`,
 		`CREATE TABLE work_items (id TEXT PRIMARY KEY, title TEXT, source_label TEXT, status TEXT NOT NULL DEFAULT 'open', completed_at TEXT NOT NULL DEFAULT '')`,
 		`CREATE TABLE provider_connections (id TEXT PRIMARY KEY, status TEXT, source_kind TEXT, last_sync_at TEXT)`,
-		`CREATE TABLE provider_calendar_sync (connection_id TEXT, window_start TEXT, window_end TEXT)`,
-		`CREATE TABLE imported_events (id TEXT, connection_id TEXT, local_date TEXT, start_minutes INTEGER, duration_minutes INTEGER, busy INTEGER, status TEXT)`,
+		`CREATE TABLE provider_calendar_sync (connection_id TEXT, calendar_id TEXT, window_start TEXT, window_end TEXT)`,
+		`CREATE TABLE imported_events (id TEXT, connection_id TEXT, local_date TEXT, start_minutes INTEGER, duration_minutes INTEGER, busy INTEGER, status TEXT, title TEXT NOT NULL DEFAULT '', calendar_id TEXT NOT NULL DEFAULT '', occurrence_key TEXT NOT NULL DEFAULT '')`,
 		`INSERT INTO planning_profiles VALUES ('default',480,60,'UTC')`,
+		`INSERT INTO availability_rules VALUES ('saturday',6,540,1020,'UTC','','',0,1)`,
 		`INSERT INTO work_items(id,title,source_label) VALUES ('work-1','Draft','manual')`,
 		`INSERT INTO calendar_allocations VALUES ('allocation-1','work-1','2026-09-19',600,45,'accepted','2026-09-19T09:00:00Z')`,
 		`INSERT INTO provider_connections VALUES ('provider-1','synced','fixture','')`,
-		`INSERT INTO imported_events VALUES ('event-1','provider-1','2026-09-19',630,60,1,'active')`,
-		`INSERT INTO imported_events VALUES ('event-2','provider-1','2026-09-19',780,30,1,'active')`,
+		`INSERT INTO imported_events(id,connection_id,local_date,start_minutes,duration_minutes,busy,status) VALUES ('event-1','provider-1','2026-09-19',630,60,1,'active')`,
+		`INSERT INTO imported_events(id,connection_id,local_date,start_minutes,duration_minutes,busy,status) VALUES ('event-2','provider-1','2026-09-19',780,30,1,'active')`,
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatal(err)
@@ -136,14 +140,15 @@ func TestSQLitePreviewMovesPastAcceptedAndImportedBusyIntervals(t *testing.T) {
 		`CREATE TABLE availability_exceptions (id TEXT PRIMARY KEY, date TEXT, start_minute INTEGER, end_minute INTEGER, kind TEXT, reason TEXT, revision INTEGER)`,
 		`CREATE TABLE work_items (id TEXT PRIMARY KEY, title TEXT, source_label TEXT, status TEXT NOT NULL DEFAULT 'open', completed_at TEXT NOT NULL DEFAULT '')`,
 		`CREATE TABLE provider_connections (id TEXT PRIMARY KEY, status TEXT, source_kind TEXT, last_sync_at TEXT)`,
-		`CREATE TABLE provider_calendar_sync (connection_id TEXT, window_start TEXT, window_end TEXT)`,
-		`CREATE TABLE imported_events (id TEXT, connection_id TEXT, local_date TEXT, start_minutes INTEGER, duration_minutes INTEGER, busy INTEGER, status TEXT)`,
+		`CREATE TABLE provider_calendar_sync (connection_id TEXT, calendar_id TEXT, window_start TEXT, window_end TEXT)`,
+		`CREATE TABLE imported_events (id TEXT, connection_id TEXT, local_date TEXT, start_minutes INTEGER, duration_minutes INTEGER, busy INTEGER, status TEXT, title TEXT NOT NULL DEFAULT '', calendar_id TEXT NOT NULL DEFAULT '', occurrence_key TEXT NOT NULL DEFAULT '')`,
 		`INSERT INTO planning_profiles VALUES ('default',480,60,'UTC')`,
+		`INSERT INTO availability_rules VALUES ('saturday',6,540,1020,'UTC','','',0,1)`,
 		`INSERT INTO work_items(id,title,source_label) VALUES ('work-1','Draft','manual')`,
 		`INSERT INTO work_items(id,title,source_label) VALUES ('work-2','Review','manual')`,
 		`INSERT INTO calendar_allocations VALUES ('allocation-1','work-2','2026-09-19',600,45,'accepted','2026-09-19T09:00:00Z')`,
 		`INSERT INTO provider_connections VALUES ('provider-1','synced','fixture','')`,
-		`INSERT INTO imported_events VALUES ('event-1','provider-1','2026-09-19',645,30,1,'active')`,
+		`INSERT INTO imported_events(id,connection_id,local_date,start_minutes,duration_minutes,busy,status) VALUES ('event-1','provider-1','2026-09-19',645,30,1,'active')`,
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatal(err)
@@ -172,6 +177,7 @@ func TestSQLiteApplyProposalIsRevisionCheckedAndIdempotent(t *testing.T) {
 		`CREATE TABLE planning_profiles (id TEXT PRIMARY KEY, daily_capacity_minutes INTEGER, reserve_minutes INTEGER, timezone TEXT)`,
 		`CREATE TABLE availability_rules (id TEXT PRIMARY KEY, weekday INTEGER, start_minute INTEGER, end_minute INTEGER, timezone TEXT, effective_start_date TEXT, effective_end_date TEXT, priority INTEGER, revision INTEGER)`,
 		`CREATE TABLE availability_exceptions (id TEXT PRIMARY KEY, date TEXT, start_minute INTEGER, end_minute INTEGER, kind TEXT, reason TEXT, revision INTEGER)`,
+		`INSERT INTO availability_rules VALUES ('saturday',6,540,1020,'UTC','','',0,1)`,
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatal(err)
@@ -224,6 +230,7 @@ func TestSQLiteApplyProposalRechecksRoutinesWithSingleConnection(t *testing.T) {
 		`CREATE TABLE planning_profiles (id TEXT PRIMARY KEY, daily_capacity_minutes INTEGER, reserve_minutes INTEGER, timezone TEXT)`,
 		`CREATE TABLE availability_rules (id TEXT PRIMARY KEY, weekday INTEGER, start_minute INTEGER, end_minute INTEGER, timezone TEXT, effective_start_date TEXT, effective_end_date TEXT, priority INTEGER, revision INTEGER)`,
 		`CREATE TABLE availability_exceptions (id TEXT PRIMARY KEY, date TEXT, start_minute INTEGER, end_minute INTEGER, kind TEXT, reason TEXT, revision INTEGER)`,
+		`INSERT INTO availability_rules VALUES ('saturday',6,540,1020,'UTC','','',0,1)`,
 		`CREATE TABLE work_items (id TEXT PRIMARY KEY, title TEXT, source_label TEXT, status TEXT NOT NULL DEFAULT 'open', completed_at TEXT NOT NULL DEFAULT '')`,
 		`INSERT INTO planning_profiles VALUES ('default',480,60,'UTC')`,
 		`INSERT INTO work_items(id,title,source_label) VALUES ('work-1','Draft','manual')`,
@@ -270,6 +277,7 @@ func TestSQLiteScheduleProposalPlacesSelectedWorkInStableOrder(t *testing.T) {
 		`CREATE TABLE planning_profiles (id TEXT PRIMARY KEY, daily_capacity_minutes INTEGER, reserve_minutes INTEGER, timezone TEXT)`,
 		`CREATE TABLE availability_rules (id TEXT PRIMARY KEY, weekday INTEGER, start_minute INTEGER, end_minute INTEGER, timezone TEXT, effective_start_date TEXT, effective_end_date TEXT, priority INTEGER, revision INTEGER)`,
 		`CREATE TABLE availability_exceptions (id TEXT PRIMARY KEY, date TEXT, start_minute INTEGER, end_minute INTEGER, kind TEXT, reason TEXT, revision INTEGER)`,
+		`INSERT INTO availability_rules VALUES ('saturday',6,540,1020,'UTC','','',0,1)`,
 		`CREATE TABLE work_items (id TEXT PRIMARY KEY, title TEXT, description TEXT, remaining_minutes INTEGER, source_label TEXT, created_at TEXT, updated_at TEXT, status TEXT NOT NULL DEFAULT 'open', completed_at TEXT NOT NULL DEFAULT '')`,
 		`INSERT INTO planning_profiles VALUES ('default',480,60,'UTC')`,
 		`INSERT INTO work_items(id,title,description,remaining_minutes,source_label,created_at,updated_at) VALUES ('work-1','Draft','','45','manual','2026-09-19T00:00:00Z','2026-09-19T00:00:00Z')`,
@@ -279,7 +287,8 @@ func TestSQLiteScheduleProposalPlacesSelectedWorkInStableOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	repo := NewSQLiteRepository(db, schedule.System())
+	// Reservations hold their minutes from today on, so the fixture day is today.
+	repo := NewSQLiteRepository(db, schedule.NewFake(time.Date(2026, 9, 19, 6, 0, 0, 0, time.UTC)))
 	proposal, err := repo.PreviewSchedule(context.Background(), SchedulePreviewInput{LocalDate: "2026-09-19", StartMinutes: 540, WorkItemIDs: []string{"work-1", "work-2"}})
 	if err != nil {
 		t.Fatal(err)
@@ -429,7 +438,7 @@ func TestSQLiteCarryForwardPreservesHistoryAndIsIdempotent(t *testing.T) {
 		}
 	}
 	repo := NewSQLiteRepository(db, schedule.NewFake(time.Date(2026, 9, 19, 12, 0, 0, 0, time.UTC)))
-	first, err := repo.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-22", StartMinutes: 660})
+	first, err := repo.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-22", StartMinutes: new(660)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -443,7 +452,7 @@ func TestSQLiteCarryForwardPreservesHistoryAndIsIdempotent(t *testing.T) {
 	if _, err := db.Exec(`UPDATE work_items SET status='complete' WHERE id='work-1'`); err != nil {
 		t.Fatal(err)
 	}
-	second, err := repo.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-22", StartMinutes: 660})
+	second, err := repo.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-22", StartMinutes: new(660)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -451,23 +460,23 @@ func TestSQLiteCarryForwardPreservesHistoryAndIsIdempotent(t *testing.T) {
 		t.Fatalf("retry created a different allocation: first=%#v second=%#v", first, second)
 	}
 	conflict := ErrScheduleCommandConflict{"carry forward allocation"}
-	if _, err := repo.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-23", StartMinutes: 660}); err != conflict {
+	if _, err := repo.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-23", StartMinutes: new(660)}); err != conflict {
 		t.Fatalf("changed destination returned %v", err)
 	}
-	if _, err := repo.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-22", StartMinutes: 660, ReasonCode: RescheduleExternal}); err != conflict {
+	if _, err := repo.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-22", StartMinutes: new(660), ReasonCode: RescheduleExternal}); err != conflict {
 		t.Fatalf("changed reason returned %v", err)
 	}
 	if _, err := db.Exec(`DELETE FROM calendar_schedule_commands WHERE target_id='allocation-1'`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-23", StartMinutes: 660}); err != (ErrAllocationAlreadyCarried{ID: "allocation-1"}) {
+	if _, err := repo.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-23", StartMinutes: new(660)}); err != (ErrAllocationAlreadyCarried{ID: "allocation-1"}) {
 		t.Fatalf("legacy carry accepted a different destination: %v", err)
 	}
-	legacyRetry, err := repo.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-22", StartMinutes: 660})
+	legacyRetry, err := repo.CarryForward(context.Background(), CarryForwardInput{AllocationID: "allocation-1", TargetLocalDate: "2026-09-22", StartMinutes: new(660)})
 	if err != nil || legacyRetry.ID != first.ID {
 		t.Fatalf("legacy carry did not recover the existing placement: %#v, %v", legacyRetry, err)
 	}
-	if _, err := repo.CarryForward(context.Background(), CarryForwardInput{AllocationID: first.ID, TargetLocalDate: "2026-09-23", StartMinutes: 660}); err != (ErrCompletedWorkPlacement{WorkItemID: "work-1"}) {
+	if _, err := repo.CarryForward(context.Background(), CarryForwardInput{AllocationID: first.ID, TargetLocalDate: "2026-09-23", StartMinutes: new(660)}); err != (ErrCompletedWorkPlacement{WorkItemID: "work-1"}) {
 		t.Fatalf("completed work carry returned %v", err)
 	}
 	day, err := repo.ListToday(context.Background(), "2026-09-22")

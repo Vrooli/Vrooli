@@ -1,13 +1,17 @@
 import type { ReactNode } from "react";
-
-import { ThemeProvider } from "../theme/ThemeProvider";
+import { AppearanceProvider } from "../observatory/state/appearance";
+import { preferenceCache } from "../observatory/state/preferenceCache";
+import { PreferencesProvider } from "../observatory/state/preferences";
 
 /**
- * Composes the cross-cutting providers a real `<App />` mount needs.
- *
- * The workspace owns its query cache. Theme context can be mounted before
- * the workspace resolves so the access and error screens can also use it.
+ * Cross-cutting providers that must exist before the workspace answers:
+ * preferences (this device's cached copy) and the appearance they drive, so
+ * the access screen already wears the right sky.
  */
 export function Providers({ children }: { children: ReactNode }) {
-  return <ThemeProvider>{children}</ThemeProvider>;
+  return (
+    <PreferencesProvider store={preferenceCache}>
+      <AppearanceProvider>{children}</AppearanceProvider>
+    </PreferencesProvider>
+  );
 }

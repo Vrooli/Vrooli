@@ -12,25 +12,20 @@ Read the scenario's `.vrooli/ui-manifest.json` overlay when present, and
 overrides here only when they need rationale beyond the declaration
 itself.
 
-**Shell archetype (implemented).** Personal Planner uses the
-react-component-library **navigated console** archetype — a resizable
-sidebar and menu-backed phone navigation — configured, never redrawn. The
-`ui/manifest.json` shell declaration carries:
+**Shell (ejected).** The `ui/manifest.json` shell declaration names the
+navigated-console archetype, its library asset `AppShell`, and the
+Observatory frame that replaces it: `shell.entry` =
+`ui/src/observatory/shell/Shell.tsx`, `shell.export` = `Shell`. The frame is a
+recorded, file-scoped ejection (`Shell.tsx`, `Chrome.tsx`) in
+[`component-library-gaps.md`](component-library-gaps.md), with its reason and
+revisit condition.
 
-- `shell.archetype` = navigated console;
-- `shell.asset` — the library shell asset the scenario mounts;
-- `shell.entry` — the shell mount point (`ui/src/layout/AppShell.tsx`,
-  which mounts the library AppShell with this scenario's nav items and
-  router adapter and does not draw chrome);
-- `shell.export` — the shell export the scenario adopts.
-
-Today, Plan, Goals, Focus, Review, Search, and Settings are defined in
-`ui/src/layout/navItems.tsx`; the "Planner / Observatory" wordmark is in
-`BrandMark.tsx`. Today, Plan, Focus, and Review form the phone tab row. The
-Auto/Day/Night control is in the Today header and updates the shared theme.
-See
-[`../concepts/EXPERIENCE.md`](../concepts/EXPERIENCE.md) for the full shell
-configuration.
+Today, Inbox, Calendar, Goals and Review are the five destinations, plus
+Settings (`ui/src/observatory/shell/nav.ts`); focus, capture, search and
+what-if are modes over a page, not routes. Old addresses redirect to their
+new homes and keep the query and fragment an app's handoff carries
+(`ui/src/observatory/routes.tsx`). The Auto/Day/Night sky control sits in the
+top bar.
 
 **Observatory theme.** The operator-approved **Observatory** direction
 (decision D08) styles the shell: a coordinated day/night landscape that

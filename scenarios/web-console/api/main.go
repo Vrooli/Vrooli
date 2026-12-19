@@ -130,6 +130,7 @@ type Server struct {
 	codingBackupOperations sync.Mutex
 	codingBackupMu         sync.Mutex
 	codingBackups          map[string]*codingBackupGrant
+	continuationFundings   map[string]*continuationFunding
 	workspace              intworkspace.Store
 	groupTemplates         intgrouptemplates.Store
 	handoffRules           inthandoffrules.Store
@@ -744,7 +745,7 @@ func (s *Server) Handler() http.Handler {
 		handlers.AllowedHeaders([]string{"Content-Type", "X-Request-ID"}),
 	)
 	// Dev-only routed-isolation control plane: workflow-health calls
-	// InstallTestPool/Heartbeat/Clear here before running a mutating BAS case,
+	// InstallTestPool/Heartbeat/Clear here before running a mutating browser case,
 	// which is what lets those cases run without touching the operator's real
 	// database or storage roots. It mounts on the root mux because gorilla's
 	// Handle returns *mux.Route and so does not satisfy devrouting.Mux.

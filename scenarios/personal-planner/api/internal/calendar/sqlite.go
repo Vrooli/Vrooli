@@ -44,6 +44,10 @@ func workItem(ctx context.Context, db database.SQLExecutor, id string) (Allocati
 	return a, err
 }
 
+// remainingSchedulableMinutesOn is the work's remaining effort that still
+// needs a place: reservations from today on hold their minutes, while a past
+// reservation that was not done no longer does. It matches the "To schedule"
+// rule (latest reserved date before today means the work needs a place).
 func (r *sqliteRepository) remainingSchedulableMinutesOn(ctx context.Context, db database.SQLExecutor, workItemID string) (int, bool, error) {
 	var remaining int
 	err := db.QueryRowContext(ctx, `SELECT remaining_minutes FROM work_items WHERE id=? AND status NOT IN ('archived','source_released') AND (status<>'source_managed' OR ?)`, workItemID, mayScheduleSource(ctx)).Scan(&remaining)
@@ -56,8 +60,13 @@ func (r *sqliteRepository) remainingSchedulableMinutesOn(ctx context.Context, db
 	if err != nil {
 		return 0, false, err
 	}
+	location, err := r.feedLocation(ctx, db)
+	if err != nil {
+		return 0, false, err
+	}
+	today := r.clock.Now().In(location).Format(civilDayLayout)
 	var scheduled int
-	if err := db.QueryRowContext(ctx, `SELECT COALESCE(SUM(duration_minutes),0) FROM calendar_allocations WHERE work_item_id=? AND state='accepted'`, workItemID).Scan(&scheduled); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT COALESCE(SUM(duration_minutes),0) FROM calendar_allocations WHERE work_item_id=? AND state='accepted' AND local_date>=?`, workItemID, today).Scan(&scheduled); err != nil {
 		return 0, false, err
 	}
 	remaining -= scheduled
@@ -82,7 +91,7 @@ func clockLabel(minutes int) string { return fmt.Sprintf("%02d:%02d", minutes/60
 // Routines remain distinct from accepted work allocations, but they still
 // consume the time in which a proposal may be placed. Older focused fixtures
 // predate the routine tables, so their absence is treated as no routine demand.
-func (r *sqliteRepository) routineBusyOn(ctx context.Context, db database.SQLExecutor, date string, location *time.Location) ([]capacityInterval, error) {
+func (r *sqliteRepository) routineBusyOn(ctx context.Context, db database.SQLExecutor, date string, location *time.Location) ([]DayHold, error) {
 	civil, err := time.Parse(time.DateOnly, date)
 	if err != nil {
 		return nil, err
@@ -96,16 +105,19 @@ func (r *sqliteRepository) routineBusyOn(ctx context.Context, db database.SQLExe
 		}
 		return nil, err
 	}
-	intervals := make([]capacityInterval, 0, len(occurrences))
+	holds := make([]DayHold, 0, len(occurrences))
 	for _, occurrence := range occurrences {
 		end := occurrence.StartAt.Add(time.Duration(occurrence.DurationMinutes) * time.Minute)
 		for _, span := range temporal.WallSpans(occurrence.StartAt, end, location) {
 			if span.Date == date {
-				intervals = append(intervals, capacityInterval{span.StartMinute, span.EndMinute})
+				holds = append(holds, DayHold{
+					ID: fmt.Sprintf("routine/%s/%s/%d", occurrence.RoutineID, occurrence.LocalDate, span.StartMinute), Title: occurrence.Title,
+					Kind: "routine", Start: span.StartMinute, End: span.EndMinute,
+				})
 			}
 		}
 	}
-	return intervals, nil
+	return holds, nil
 }
 
 type capacityInterval struct{ start, end int }
@@ -162,15 +174,24 @@ func (r *sqliteRepository) CarryForward(ctx context.Context, in CarryForwardInpu
 			return Allocation{}, err
 		}
 		carried := source
-		carried.ID, carried.LocalDate, carried.StartMinutes = r.id(), in.TargetLocalDate, in.StartMinutes
+		carried.ID, carried.LocalDate = r.id(), in.TargetLocalDate
 		carried.CarriedFromID, carried.CreatedAt, carried.Revision = source.ID, r.clock.Now().UTC(), 1
-		if carried.Dated {
+		switch {
+		case carried.Dated:
 			carried.StartMinutes = 0
+		case in.StartMinutes != nil:
+			carried.StartMinutes = *in.StartMinutes
+		default:
+			start, err := r.firstOpenStart(ctx, tx, source, in.TargetLocalDate)
+			if err != nil {
+				return Allocation{}, err
+			}
+			carried.StartMinutes = start
 		}
 		if err := r.checkExistingSession(ctx, tx, &carried, source.DurationMinutes, false); err != nil {
 			return Allocation{}, err
 		}
-		if err := r.validatePlacement(ctx, tx, carried, source.ID, 0); err != nil {
+		if err := r.validatePlacement(ctx, tx, carried, source.ID); err != nil {
 			return Allocation{}, err
 		}
 		source.State = "carried_forward"
@@ -235,11 +256,29 @@ func (r *sqliteRepository) listRoutinesOn(ctx context.Context, db database.SQLEx
 
 func (r *sqliteRepository) CreateRoutine(ctx context.Context, in CreateRoutineInput) (Routine, error) {
 	routine := Routine{ID: r.id(), Title: in.Title, Kind: in.Kind, Timezone: in.Timezone, StartDate: in.StartDate, EndDate: in.EndDate, Weekdays: append([]int(nil), in.Weekdays...), StartMinute: in.StartMinute, DurationMinutes: in.DurationMinutes, FrequencyPerWeek: in.FrequencyPerWeek, Revision: 1, Active: true}
-	_, err := r.db.ExecContext(ctx, `INSERT INTO routines (id,title,kind,timezone,start_date,end_date,weekdays,start_minute,duration_minutes,frequency_per_week,revision,active,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, routine.ID, routine.Title, routine.Kind, routine.Timezone, routine.StartDate, routine.EndDate, formatWeekdays(routine.Weekdays), routine.StartMinute, routine.DurationMinutes, routine.FrequencyPerWeek, routine.Revision, 1, r.clock.Now().UTC().Format(time.RFC3339Nano))
-	if err != nil {
+	if _, err := r.db.ExecContext(ctx, `INSERT INTO routines (id,title,kind,timezone,start_date,end_date,weekdays,start_minute,duration_minutes,frequency_per_week,revision,active,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, routine.ID, routine.Title, routine.Kind, routine.Timezone, routine.StartDate, routine.EndDate, formatWeekdays(routine.Weekdays), routine.StartMinute, routine.DurationMinutes, routine.FrequencyPerWeek, routine.Revision, 1, r.clock.Now().UTC().Format(time.RFC3339Nano)); err != nil {
 		return Routine{}, fmt.Errorf("insert routine: %w", err)
 	}
 	return routine, nil
+}
+
+// transact runs fn in one transaction and commits when it succeeds.
+func (r *sqliteRepository) transact(ctx context.Context, fn func(*sql.Tx) error) error {
+	beginner, ok := r.db.(interface {
+		BeginTx(context.Context, *sql.TxOptions) (*sql.Tx, error)
+	})
+	if !ok {
+		return errors.New("calendar storage does not support transactions")
+	}
+	tx, err := beginner.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (r *sqliteRepository) ListRoutineOccurrences(ctx context.Context, start, end string) ([]RoutineOccurrence, error) {
@@ -427,4 +466,124 @@ func isFirstFlexibleDay(routine Routine, date time.Time) bool {
 		}
 	}
 	return count <= routine.FrequencyPerWeek
+}
+
+func (r *sqliteRepository) loadRoutine(ctx context.Context, id string) (Routine, error) {
+	routines, err := r.listRoutinesOn(ctx, r.db)
+	if err != nil {
+		return Routine{}, err
+	}
+	for _, routine := range routines {
+		if routine.ID == id {
+			return routine, nil
+		}
+	}
+	return Routine{}, ErrRoutineNotFound{id}
+}
+
+// changeRoutine applies one revisioned change to an active routine. Open
+// proposals on affected days go stale through their constraint digests.
+func (r *sqliteRepository) changeRoutine(ctx context.Context, id string, expected int64, statement string, args ...any) error {
+	return r.transact(ctx, func(tx *sql.Tx) error { return changeRoutineIn(ctx, tx, id, expected, statement, args...) })
+}
+
+// changeRoutineIn applies a revision-checked change to an active routine.
+func changeRoutineIn(ctx context.Context, tx *sql.Tx, id string, expected int64, statement string, args ...any) error {
+	result, err := tx.ExecContext(ctx, statement+` WHERE id=? AND revision=? AND active=1`, append(args, id, expected)...)
+	if err != nil {
+		return err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if changed == 1 {
+		return nil
+	}
+	var exists bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM routines WHERE id=? AND active=1)`, id).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		return ErrRoutineNotFound{id}
+	}
+	return ErrRoutineRevisionConflict{id}
+}
+
+func (r *sqliteRepository) UpdateRoutine(ctx context.Context, in UpdateRoutineInput) (Routine, error) {
+	if err := r.changeRoutine(ctx, in.RoutineID, in.ExpectedRevision, `UPDATE routines SET title=?,kind=?,timezone=?,start_date=?,end_date=?,weekdays=?,start_minute=?,duration_minutes=?,frequency_per_week=?,revision=revision+1`,
+		in.Title, in.Kind, in.Timezone, in.StartDate, in.EndDate, formatWeekdays(in.Weekdays), in.StartMinute, in.DurationMinutes, in.FrequencyPerWeek); err != nil {
+		return Routine{}, err
+	}
+	return r.loadRoutine(ctx, in.RoutineID)
+}
+
+func (r *sqliteRepository) EndRoutine(ctx context.Context, id string, expected int64, lastDate string) (Routine, error) {
+	current, err := r.loadRoutine(ctx, id)
+	if err != nil {
+		return Routine{}, err
+	}
+	if lastDate < current.StartDate {
+		return Routine{}, ErrInvalidAllocation{"last_date", "must not precede the routine's start date"}
+	}
+	if err := r.changeRoutine(ctx, id, expected, `UPDATE routines SET end_date=?,revision=revision+1`, lastDate); err != nil {
+		return Routine{}, err
+	}
+	return r.loadRoutine(ctx, id)
+}
+
+// DeleteRoutine retires the series. The row stays for history and backups,
+// and inactive routines generate no occurrences.
+// DeleteRoutine retires the series. The row and its occurrence changes stay,
+// so the returned single-use token can restore it exactly.
+func (r *sqliteRepository) DeleteRoutine(ctx context.Context, id string, expected int64) (string, error) {
+	token := r.id()
+	err := r.transact(ctx, func(tx *sql.Tx) error {
+		if err := changeRoutineIn(ctx, tx, id, expected, `UPDATE routines SET active=0,revision=revision+1`); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO calendar_routine_delete_undos(token,routine_id,deleted_revision,created_at) VALUES(?,?,?,?)`,
+			token, id, expected+1, r.clock.Now().UTC().Format(time.RFC3339Nano))
+		return err
+	})
+	if err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+// UndoDeleteRoutine restores the routine a token deleted, with the same id
+// and its next revision. A token works once, and only while the routine is
+// as it was left by the delete.
+func (r *sqliteRepository) UndoDeleteRoutine(ctx context.Context, token string) (Routine, error) {
+	var id string
+	err := r.transact(ctx, func(tx *sql.Tx) error {
+		var deletedRevision int64
+		var usedAt string
+		err := tx.QueryRowContext(ctx, `SELECT routine_id,deleted_revision,used_at FROM calendar_routine_delete_undos WHERE token=?`, token).Scan(&id, &deletedRevision, &usedAt)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrRoutineUndoNotFound{}
+		}
+		if err != nil {
+			return err
+		}
+		if usedAt != "" {
+			return ErrRoutineUndoUnavailable{"this undo was already used"}
+		}
+		result, err := tx.ExecContext(ctx, `UPDATE routines SET active=1,revision=revision+1 WHERE id=? AND revision=? AND active=0`, id, deletedRevision)
+		if err != nil {
+			return err
+		}
+		if restored, err := result.RowsAffected(); err != nil {
+			return err
+		} else if restored != 1 {
+			return ErrRoutineUndoUnavailable{"the routine changed after it was deleted"}
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE calendar_routine_delete_undos SET used_at=? WHERE token=?`, r.clock.Now().UTC().Format(time.RFC3339Nano), token)
+		return err
+	})
+	if err != nil {
+		return Routine{}, err
+	}
+	return r.loadRoutine(ctx, id)
 }

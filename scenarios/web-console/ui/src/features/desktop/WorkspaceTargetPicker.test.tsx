@@ -52,6 +52,20 @@ describe("WorkspaceTargetPicker", () => {
     expect(props.onNewBrowser).not.toHaveBeenCalled();
   });
 
+  it("opens a fresh browser directly without selecting a saved profile or an existing tab", () => {
+    const props = pickerProps();
+    const onFresh = vi.fn();
+    render(<WorkspaceTargetPicker {...props} selected={undefined} onFresh={onFresh} />);
+    const fresh = screen.getByRole("button", { name: strings.workspaceTargetPicker.freshBrowser });
+    expect(fresh).toHaveAccessibleDescription(strings.workspaceTargetPicker.add.newBrowserDescription);
+    expect(onFresh).not.toHaveBeenCalled();
+    fireEvent.click(fresh);
+    expect(onFresh).toHaveBeenCalledOnce();
+    expect(onFresh).toHaveBeenCalledWith("once");
+    expect(props.onNewBrowser).not.toHaveBeenCalled();
+    expect(props.onSelect).not.toHaveBeenCalled();
+  });
+
   it("keeps the Add or connect options and their descriptions reachable from the footer", () => {
     const props = pickerProps();
     render(<WorkspaceTargetPicker {...props} selected={undefined} />);
@@ -65,6 +79,36 @@ describe("WorkspaceTargetPicker", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: strings.workspaceTargetPicker.action.backToTargets }));
     expect(screen.getByRole("region", { name: strings.workspaceTargetPicker.title.targets })).toBeVisible();
   });
+});
+
+it("lists Google Chrome as an available target and opens its connection view", () => {
+  const props = pickerProps();
+  const onBrowseChrome = vi.fn();
+  const { rerender } = render(<WorkspaceTargetPicker {...props} onBrowseChrome={onBrowseChrome} />);
+  const list = screen.getByRole("list", { name: strings.workspaceTargetPicker.action.targetsLabel });
+  const available = within(list).getByRole("heading", { name: new RegExp(strings.workspaceTargetPicker.availableGroup) });
+  expect(available).toBeVisible();
+  const chrome = within(list).getByRole("button", {
+    name: strings.workspaceTargetPicker.chrome,
+    description: strings.workspaceTargetPicker.chromeDescription,
+  });
+  expect(within(list).getByRole("heading", { name: new RegExp(strings.workspaceTargetPicker.availableGroup) }))
+    .toHaveTextContent("2");
+  fireEvent.click(chrome);
+  expect(onBrowseChrome).toHaveBeenCalledOnce();
+  rerender(<WorkspaceTargetPicker {...props} onBrowseChrome={onBrowseChrome} focusChrome
+    chromeConnection={<p>Chrome connection options</p>} />);
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(strings.workspaceTargetPicker.chrome);
+  expect(screen.getByText("Chrome connection options")).toBeVisible();
+});
+
+it("keeps Google Chrome available when every discovered target is offline", () => {
+  const props = { ...pickerProps(), targets: [
+    { id: "handset", name: "Desk phone", kind: "device" as const, availability: "offline" as const, driver: "idle" as const },
+  ], onBrowseChrome: vi.fn() };
+  render(<WorkspaceTargetPicker {...props} />);
+  expect(screen.getByRole("heading", { name: new RegExp(strings.workspaceTargetPicker.availableGroup) })).toBeVisible();
+  expect(screen.getByRole("button", { name: strings.workspaceTargetPicker.chrome })).toBeVisible();
 });
 
 it("groups emulator sessions by platform and opens the chosen session from settings", () => {

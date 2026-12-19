@@ -2,14 +2,13 @@ import {
   create,
   fromJsonString,
 } from "@bufbuild/protobuf";
-import { resolveApiBase, buildApiUrl, createScenarioConnectTransport } from "@vrooli/api-base";
+import { resolveApiBase, createScenarioConnectTransport } from "@vrooli/api-base";
 import {
   ErrorEnvelopeSchema,
   type ErrorEnvelope,
 } from "@vrooli/proto-types/personal-planner/v1/shared/errors_pb";
 
 export const API_BASE = resolveApiBase();
-const REST_API_BASE = resolveApiBase({ appendSuffix: true });
 const PROTO_READ_OPTIONS = { ignoreUnknownFields: true } as const;
 export const WORKSPACE_RECHECK_EVENT = "personal-planner:workspace-recheck";
 
@@ -22,10 +21,6 @@ export function bindWorkspace(workspace: string | null): void {
   workspaceRequests?.abort();
   workspaceBinding = workspace;
   workspaceRequests = workspace ? new AbortController() : undefined;
-}
-
-export function isWorkspaceBound(workspace: string): boolean {
-  return workspaceBinding === workspace;
 }
 
 export async function plannerFetch(...args: Parameters<typeof fetch>): Promise<Response> {
@@ -92,13 +87,4 @@ export async function decodeApiError(res: Response): Promise<ApiError> {
   return new ApiError(envelope, res.status);
 }
 
-export async function uploadFile(path: string, formData: FormData): Promise<Response> {
-  return plannerFetch(buildApiUrl(path, { baseUrl: REST_API_BASE }), {
-    method: "POST",
-    body: formData,
-    cache: "no-store",
-  });
-}
-
 export { PROTO_READ_OPTIONS };
-export type { ErrorEnvelope };

@@ -285,6 +285,57 @@
   border-color: var(--strong);
 }
 
+/* ---- wireless pairing ---- */
+.pair-panel {
+  gap: 12px;
+}
+.pair-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pair-head-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 34px;
+  block-size: 34px;
+  border: 1px solid var(--status-line);
+  border-radius: 11px;
+  background: var(--status-soft);
+  color: var(--status);
+}
+.pair-form {
+  display: grid;
+  gap: 10px;
+}
+.pair-form .field {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 560;
+}
+.pair-form input {
+  min-block-size: var(--target, 40px);
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 620 20px/1 var(--font-mono, monospace);
+  letter-spacing: 0.35em;
+  text-align: center;
+}
+.pair-form input:focus-visible {
+  outline: var(--border-strong, 2px) solid var(--focus);
+  outline-offset: 1px;
+}
+.pair-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
 /* ---- illustration primitives ---- */
 .sa-body {
   fill: #15272b;

@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -715,42 +715,31 @@
       }
     },
     {
-      "id": "coding_backup_restart",
-      "path": "/api/v1/coding-backup/restart",
-      "method": "POST",
-      "summary": "Restart a session using an eligible backup source",
-      "description": "Starts a replacement local session from a bounded summary, leaving the original session available for reference.",
+      "id": "coding_backup_offer",
+      "path": "/api/v1/coding-backup/offer",
+      "method": "GET",
+      "summary": "Read the ways to continue a session after a plan limit",
+      "description": "Composes the continuation offer for one owned session from its owners: the confirmed harness limit, model-policy routes the harness can reach, probed local runtimes, installed harnesses that can use credits, and the LPBS credit account, balance, caps, top-ups and plans. Routes are ranked by the policy in coding_continuation_policy.json; primary names the single recommended route. Prices and credit conversions come only from the live LPBS catalog.",
       "category": "coding_backup",
-      "request": {
-        "type": "object",
-        "properties": {
-          "harness": "string (optional)",
-          "session_id": "string",
-          "source": "credits | subscription"
-        }
-      },
       "response": {
         "type": "object",
         "properties": {
-          "id": "string",
-          "name": "string"
+          "consent": "CodingBackupConsent | null",
+          "credits": "CreditTerms | null",
+          "funding": "{route_id, state: awaiting | credited, cents, currency} | null",
+          "harness": "string",
+          "harness_name": "string",
+          "limit": "CodingLimit",
+          "primary": "route id",
+          "routes": "ContinuationRoute[]",
+          "state": "clear | limited | on_credits | revocation_pending"
         }
       },
       "errors": [
         {
           "status": 400,
-          "code": "invalid_body",
-          "description": "Restart body is not valid JSON"
-        },
-        {
-          "status": 413,
-          "code": "request_too_large",
-          "description": "Restart body exceeds the allowed size"
-        },
-        {
-          "status": 400,
           "code": "invalid_argument",
-          "description": "A session or valid backup source is required"
+          "description": "A session is required"
         },
         {
           "status": 401,
@@ -763,14 +752,193 @@
           "description": "The requested session is unavailable to this owner"
         },
         {
+          "status": 503,
+          "code": "dependency_unavailable",
+          "description": "Session storage is unavailable"
+        }
+      ],
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Coding backup remains a browser REST surface while its handlers are migrated.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "coding_backup_continue",
+      "path": "/api/v1/coding-backup/continue",
+      "method": "POST",
+      "summary": "Continue a session on one offered route",
+      "description": "Re-derives the offer, accepts only a route it still contains, records the bounded credit consent the sheet stated when the route uses credits, and starts a replacement session from a bounded summary. The original session stays available. Idempotent per session and route.",
+      "category": "coding_backup",
+      "request": {
+        "type": "object",
+        "properties": {
+          "automatic": "bool (optional)",
+          "cap_credits": "int64 (optional; one of the offered caps)",
+          "route_id": "string",
+          "session_id": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "id": "string",
+          "name": "string",
+          "route_id": "string"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_body",
+          "description": "Continue body is not valid JSON"
+        },
+        {
+          "status": 413,
+          "code": "request_too_large",
+          "description": "Continue body exceeds the allowed size"
+        },
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A session is required or the cap is not one offered"
+        },
+        {
+          "status": 401,
+          "code": "unauthorized",
+          "description": "A signed-in owner is required"
+        },
+        {
+          "status": 401,
+          "code": "subscription_sign_in_required",
+          "description": "Sign in to Vrooli before continuing on credits"
+        },
+        {
+          "status": 402,
+          "code": "credits_required",
+          "description": "The credits account cannot fund this continuation"
+        },
+        {
+          "status": 404,
+          "code": "session_not_found",
+          "description": "The requested session is unavailable to this owner"
+        },
+        {
           "status": 409,
           "code": "session_state_conflict",
-          "description": "The session is not eligible for this backup restart"
+          "description": "The route is no longer offered or the session could not be started"
         },
         {
           "status": 503,
           "code": "dependency_unavailable",
           "description": "Session storage or creation is unavailable"
+        },
+        {
+          "status": 503,
+          "code": "credential_authority_unavailable",
+          "description": "Credit consent could not be saved"
+        }
+      ],
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Coding backup remains a browser REST surface while its handlers are migrated.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "coding_backup_funding",
+      "path": "/api/v1/coding-backup/funding",
+      "method": "POST",
+      "summary": "Open checkout to fund a credit continuation",
+      "description": "Validates the chosen top-up or plan against the live LPBS catalog, creates an LPBS checkout session for the signed-in business account, and remembers the pending purchase so the offer reports funding as credited once the balance rises. Returns only the checkout URL.",
+      "category": "coding_backup",
+      "request": {
+        "type": "object",
+        "properties": {
+          "amount_cents": "int64 (variable top-ups only)",
+          "price_id": "string",
+          "route_id": "string",
+          "session_id": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "route_id": "string",
+          "url": "https checkout URL"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_body",
+          "description": "Funding body is not valid JSON"
+        },
+        {
+          "status": 413,
+          "code": "request_too_large",
+          "description": "Funding body exceeds the allowed size"
+        },
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "The price or amount is not offered"
+        },
+        {
+          "status": 401,
+          "code": "unauthorized",
+          "description": "A signed-in owner is required"
+        },
+        {
+          "status": 401,
+          "code": "subscription_sign_in_required",
+          "description": "Sign in to Vrooli before adding credits"
+        },
+        {
+          "status": 404,
+          "code": "session_not_found",
+          "description": "The requested session is unavailable to this owner"
+        },
+        {
+          "status": 409,
+          "code": "session_state_conflict",
+          "description": "Credits are not offered for this session"
+        },
+        {
+          "status": 502,
+          "code": "upstream_failed",
+          "description": "LPBS returned an unusable checkout URL"
+        },
+        {
+          "status": 503,
+          "code": "subscription_authority_unavailable",
+          "description": "LPBS could not open checkout"
         }
       ],
       "rest_exception": {
@@ -1044,6 +1212,14 @@
           "total": "int32"
         }
       }
+    },
+    {
+      "id": "file_preview_project_folders",
+      "path": "/vrooli.web_console.v1.file_preview.FilePreviewService/ListProjectFolders",
+      "method": "POST",
+      "summary": "Browse project folders under the local home directory",
+      "description": "",
+      "category": "file_preview"
     },
     {
       "id": "file_preview_archive_list",
@@ -2891,6 +3067,21 @@
       "category": "workspace"
     },
     {
+      "id": "workspace_restore_group",
+      "path": "/vrooli.web_console.v1.workspace.WorkspaceService/RestoreGroup",
+      "method": "POST",
+      "summary": "Restore a closed tab group",
+      "description": "Atomically restores a captured group, its stable-ID roles, and membership for panes that still exist. Session claims may swap among included role IDs; claims held by other roles fail validation. Replaying the same operation key and IDs is safe and returns canonical persisted state.",
+      "category": "workspace",
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "The operation key must match the non-empty group ID; each role needs a unique non-empty ID and must reference that group; non-empty session IDs must be unique and unclaimed by roles outside the restore set"
+        }
+      ]
+    },
+    {
       "id": "workspace_list_roles",
       "path": "/vrooli.web_console.v1.workspace.WorkspaceService/ListRoles",
       "method": "POST",
@@ -2921,7 +3112,7 @@
         {
           "status": 400,
           "code": "invalid_argument",
-          "description": "Blank group_id, or a session_id already claimed by another role"
+          "description": "Blank or nonexistent group_id, or a session_id already claimed by another role"
         }
       ]
     },
@@ -2930,7 +3121,7 @@
       "path": "/vrooli.web_console.v1.workspace.WorkspaceService/UpdateRole",
       "method": "POST",
       "summary": "Update a role",
-      "description": "Updates fields on an existing role. Only fields with has_* = true are applied. Setting has_session_id with an empty session_id returns the role to waiting.",
+      "description": "Updates fields on an existing role. Reapplying the same field assignments preserves role state; each successful request advances updated_at. Only fields with has_* = true are applied. Setting has_session_id with an empty session_id returns the role to waiting.",
       "category": "workspace",
       "response": {
         "type": "object",
@@ -2947,7 +3138,7 @@
         {
           "status": 400,
           "code": "invalid_argument",
-          "description": "Blank group_id, or a session_id already claimed by another role"
+          "description": "Blank or nonexistent group_id, or a session_id already claimed by another role"
         }
       ]
     },

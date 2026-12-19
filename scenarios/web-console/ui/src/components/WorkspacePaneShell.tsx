@@ -2,7 +2,8 @@ import { CommandActions } from "./CommandActions";
 import { lazy, memo, Profiler, Suspense, useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { strings } from "../consts/strings";
-import { CodingBackup } from "./CodingBackup";
+import { BrowserAccessPrompt } from "../features/desktop/BrowserAccessPrompt";
+import { PlanLimitContinuation } from "./continuation/PlanLimitContinuation";
 import { useMessagesViewStore, type PaneViewMode } from "../stores/useMessagesViewStore";
 import type { PaneMetadata } from "../stores/useWorkspaceStore";
 import type { PlaybackFocusRequest, PlaybackVersion } from "../domains/tts-playback/types";
@@ -155,7 +156,8 @@ function WorkspacePaneShell({
       className="absolute inset-0 flex flex-col select-none"
       style={wrapperStyle}
     >
-      {isActive && <CodingBackup sessionId={sessionId} onRestarted={onRestarted} />}
+      {supportsMessagesView && isVisible && <BrowserAccessPrompt key={sessionId} sessionId={sessionId} />}
+      {isActive && <PlanLimitContinuation sessionId={sessionId} onRestarted={onRestarted} />}
       <div data-testid="terminal-pane-container" data-session-id={sessionId} className="relative flex-1 min-h-0 overflow-hidden">
         <ErrorBoundary region="terminal">
           <Profiler id="TerminalPane" onRender={onProfilerRender}>

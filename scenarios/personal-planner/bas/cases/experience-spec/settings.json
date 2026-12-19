@@ -1,17 +1,15 @@
 {
   "metadata": {
     "name": "experience-settings-spec-smoke",
-    "description": "Generated observer smoke for active experience page settings.",
-    "requirement": "OT-P0-001",
+    "description": "Given the live Settings page declared by experience/pages/settings.json, when it opens at desktop width, then it answers at its declared route and shows its defining elements.",
+    "requirement": "PLAN-P0-006",
     "version": "1",
     "labels": {
       "reset": "none",
       "spec_entry_id": "settings",
-      "surface": "experience-settings",
-      "routed_isolation": "true",
-      "requires_confirmation": "true"
+      "surface": "experience-settings"
     },
-    "execution_mode": "mutating"
+    "execution_mode": "observer"
   },
   "settings": {
     "viewport_width": 1280,
@@ -19,7 +17,7 @@
   },
   "nodes": [
     {
-      "id": "navigate-settings",
+      "id": "navigate-01",
       "action": {
         "type": "ACTION_TYPE_NAVIGATE",
         "navigate": {
@@ -35,43 +33,279 @@
       }
     },
     {
-      "id": "wait-settings-page",
+      "id": "wait-02",
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
-          "selector": "@selector/pages.settings",
+          "selector": "body[data-scene=\"settings\"]",
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 15000
         },
         "metadata": {
-          "label": "Settings page visible"
+          "label": "Settings scene is active"
         }
       }
     },
     {
-      "id": "measure-settings-navigation-paint",
+      "id": "assert-03",
       "action": {
-        "type": "ACTION_TYPE_EVALUATE",
-        "evaluate": {
-          "expression": "(() => {\n  const nav = performance.getEntriesByType('navigation')[0];\n  const paints = Object.fromEntries(\n    performance.getEntriesByType('paint').map(entry => [entry.name, entry.startTime])\n  );\n  return {\n    sample_point: 'after_page_selector_visible',\n    route: location.pathname,\n    navigation_ms: {\n      dom_content_loaded: nav ? nav.domContentLoadedEventEnd : null,\n      load_event: nav ? nav.loadEventEnd : null\n    },\n    paint_ms: paints\n  };\n})()",
-          "store_result": "planner_page_performance"
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "nav[aria-label=\"Main\"] button.on[aria-label=\"Settings\"]",
+          "mode": "ASSERTION_MODE_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "The rail marks Settings as the current page"
         },
         "metadata": {
-          "label": "Record navigation and paint timing after page becomes visible"
+          "label": "The rail marks Settings as the current page"
+        }
+      }
+    },
+    {
+      "id": "assert-04",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "main h1",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Settings"
+          },
+          "case_sensitive": true,
+          "timeout_ms": 10000,
+          "failure_message": "The page heading is Settings"
+        },
+        "metadata": {
+          "label": "The page heading is Settings"
+        }
+      }
+    },
+    {
+      "id": "assert-05",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "nav[aria-label=\"Settings sections\"] >> role=button[name=\"Appearance\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The Appearance section is listed"
+        },
+        "metadata": {
+          "label": "The Appearance section is listed"
+        }
+      }
+    },
+    {
+      "id": "assert-06",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "nav[aria-label=\"Settings sections\"] >> role=button[name=\"Your hours\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The Your hours section is listed"
+        },
+        "metadata": {
+          "label": "The Your hours section is listed"
+        }
+      }
+    },
+    {
+      "id": "assert-07",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "nav[aria-label=\"Settings sections\"] >> role=button[name=\"Planning\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The Planning section is listed"
+        },
+        "metadata": {
+          "label": "The Planning section is listed"
+        }
+      }
+    },
+    {
+      "id": "assert-08",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "nav[aria-label=\"Settings sections\"] >> role=button[name=\"Reminders\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The Reminders section is listed"
+        },
+        "metadata": {
+          "label": "The Reminders section is listed"
+        }
+      }
+    },
+    {
+      "id": "assert-09",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "nav[aria-label=\"Settings sections\"] >> role=button[name=\"Calendars & apps\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The Calendars & apps section is listed"
+        },
+        "metadata": {
+          "label": "The Calendars & apps section is listed"
+        }
+      }
+    },
+    {
+      "id": "assert-10",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "nav[aria-label=\"Settings sections\"] >> role=button[name=\"Sharing\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The Sharing section is listed"
+        },
+        "metadata": {
+          "label": "The Sharing section is listed"
+        }
+      }
+    },
+    {
+      "id": "assert-11",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "nav[aria-label=\"Settings sections\"] >> role=button[name=\"Your data\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The Your data section is listed"
+        },
+        "metadata": {
+          "label": "The Your data section is listed"
+        }
+      }
+    },
+    {
+      "id": "assert-12",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "nav[aria-label=\"Settings sections\"] >> role=button[name=\"About\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The About section is listed"
+        },
+        "metadata": {
+          "label": "The About section is listed"
+        }
+      }
+    },
+    {
+      "id": "assert-13",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "nav[aria-label=\"Settings sections\"] button[aria-current=\"page\"]",
+          "mode": "ASSERTION_MODE_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "One section is open"
+        },
+        "metadata": {
+          "label": "One section is open"
+        }
+      }
+    },
+    {
+      "id": "capture-14",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": true
+        },
+        "metadata": {
+          "label": "Capture Settings at desktop width"
         }
       }
     }
   ],
   "edges": [
     {
-      "id": "edge-settings-navigate-to-visible",
-      "source": "navigate-settings",
-      "target": "wait-settings-page"
+      "id": "edge-01",
+      "source": "navigate-01",
+      "target": "wait-02",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "edge-settings-visible-to-measure",
-      "source": "wait-settings-page",
-      "target": "measure-settings-navigation-paint"
+      "id": "edge-02",
+      "source": "wait-02",
+      "target": "assert-03",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-03",
+      "source": "assert-03",
+      "target": "assert-04",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-04",
+      "source": "assert-04",
+      "target": "assert-05",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-05",
+      "source": "assert-05",
+      "target": "assert-06",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-06",
+      "source": "assert-06",
+      "target": "assert-07",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-07",
+      "source": "assert-07",
+      "target": "assert-08",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-08",
+      "source": "assert-08",
+      "target": "assert-09",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-09",
+      "source": "assert-09",
+      "target": "assert-10",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-10",
+      "source": "assert-10",
+      "target": "assert-11",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-11",
+      "source": "assert-11",
+      "target": "assert-12",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-12",
+      "source": "assert-12",
+      "target": "assert-13",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-13",
+      "source": "assert-13",
+      "target": "capture-14",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     }
   ]
 }

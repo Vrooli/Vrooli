@@ -147,6 +147,12 @@
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       },
       {
+        "id": "edge-ensure-session-hydrate",
+        "source": "ensure-session",
+        "target": "hydrate",
+        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
+      },
+      {
         "id": "e2",
         "source": "hydrate",
         "target": "activate",
@@ -159,18 +165,6 @@
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       },
       {
-        "id": "e5",
-        "source": "inspect-inline",
-        "target": "assert-bounded",
-        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
-      },
-      {
-        "id": "e6",
-        "source": "assert-bounded",
-        "target": "assert-menu",
-        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
-      },
-      {
         "id": "e7",
         "source": "reveal",
         "target": "assert-revealed",
@@ -180,6 +174,18 @@
         "id": "e8",
         "source": "assert-revealed",
         "target": "inspect-inline",
+        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
+      },
+      {
+        "id": "e5",
+        "source": "inspect-inline",
+        "target": "assert-bounded",
+        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
+      },
+      {
+        "id": "e6",
+        "source": "assert-bounded",
+        "target": "assert-menu",
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       }
     ]

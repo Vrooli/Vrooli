@@ -2,93 +2,7 @@ import { Info } from "lucide-react";
 import { useId, useCallback, useEffect, useRef, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import { WorkspaceHeader } from "@vrooli/react-component-library/WorkspaceHeader/1";
 import { useTranslation } from "react-i18next";
-import type { DesktopReadiness, DesktopSession, ReadinessState } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
-
-import type { RemoteSurfaceState } from "./remoteSurface";
-import { workspaceSurfacePresentationAttributes, type WorkspaceSurfaceOwner, type WorkspaceSurfacePaneState } from "./workspaceSurfaceContract";
-
-/** One operator-visible state vocabulary for file, browser and device panes. */
-export type WorkspacePaneState = WorkspaceSurfacePaneState;
-
-export function projectRemoteSurfaceState(state: RemoteSurfaceState, authorized = true): WorkspacePaneState {
-  if (!authorized || state === "blocked") return "permission-blocked";
-  if (state === "offline") return "offline";
-  if (state === "revoked") return "revoked";
-  switch (state) {
-    case "ready": return "ready";
-    case "connecting": return "loading";
-    case "disconnected": return "reconnecting";
-    case "viewer": return "observe";
-    case "controller": return "controlling";
-    case "failed": return "failed";
-  }
-}
-
-export type FilePreviewStateName = "idle" | "resolving" | "loadingText" | "loadingListing" | "ready" | "choosing" | "unsupported" | "error";
-export function projectFilePreviewState(open: boolean, status: FilePreviewStateName): WorkspacePaneState {
-  if (!open) return "closed";
-  if (status === "idle" || status === "resolving" || status === "loadingText" || status === "loadingListing") return "loading";
-  if (status === "ready") return "ready";
-  if (status === "choosing") return "choosing";
-  if (status === "unsupported") return "unsupported";
-  return "failed";
-}
-
-export type DesktopSourceState = "offline" | "blocked" | "ready" | "connecting" | "disconnected" | "viewer" | "controller" | "revoked" | "failed";
-const OFFLINE = 1 as ReadinessState;
-const READY = 6 as ReadinessState;
-type ReadinessLike = Pick<DesktopReadiness, "state"> & Partial<Pick<DesktopReadiness, "reasonCode" | "recovery">>;
-type SessionLike = Pick<DesktopSession, "connectionState" | "controller" | "leaseId" | "leaseEpoch"> & Partial<Pick<DesktopSession, "selectedDisplayId" | "codec" | "expiresAt">>;
-
-export function desktopOwnerState(readiness?: ReadinessLike, session?: SessionLike): DesktopSourceState {
-  if (session?.connectionState === "revoked") return "revoked";
-  if (session?.connectionState === "failed") return "failed";
-  if (session?.connectionState === "disconnected") return "disconnected";
-  if (session?.connectionState === "connecting") return "connecting";
-  if (session?.connectionState === "connected") return session.controller ? "controller" : "viewer";
-  if (!readiness || readiness.state === OFFLINE) return "offline";
-  if (readiness.state !== READY) return "blocked";
-  return "ready";
-}
-
-export function projectDesktopState(state: DesktopSourceState, hasSession: boolean): WorkspacePaneState {
-  if (state === "offline") return "offline";
-  if (state === "blocked") return "permission-blocked";
-  if (state === "revoked") return "revoked";
-  if (state === "failed") return "failed";
-  if (state === "disconnected") return "reconnecting";
-  if (state === "connecting") return hasSession ? "reconnecting" : "loading";
-  if (state === "viewer") return "observe";
-  if (state === "controller") return "controlling";
-  return "ready";
-}
-
-export function desktopPaneState(readiness?: ReadinessLike, session?: SessionLike): WorkspacePaneState {
-  return projectDesktopState(desktopOwnerState(readiness, session), Boolean(session));
-}
-
-export function canControlDesktop(readiness?: ReadinessLike, session?: SessionLike): boolean {
-  return desktopPaneState(readiness, session) === "controlling" && Boolean(session?.leaseId) && (session?.leaseEpoch ?? 0n) > 0n;
-}
-
-export function desktopLeaseExpiresAt(session?: Pick<DesktopSession, "expiresAt">): number | undefined {
-  if (!session?.expiresAt) return undefined;
-  const { seconds, nanos } = session.expiresAt;
-  const millis = Number(seconds) * 1000 + nanos / 1_000_000;
-  return Number.isFinite(millis) && millis > 0 ? millis : undefined;
-}
-
-export function canSendDesktopInput(readiness?: ReadinessLike, session?: SessionLike): boolean {
-  return canControlDesktop(readiness, session) && (desktopLeaseExpiresAt(session) ?? 0) > Date.now();
-}
-
-export function isWorkspaceNavigationKey(event: Pick<KeyboardEvent, "key">): boolean {
-  return event.key === "Tab";
-}
-
-export function workspaceSurfaceTouchAction(controller: boolean): "none" | "auto" {
-  return controller ? "none" : "auto";
-}
+import { isWorkspaceNavigationKey, workspaceSurfacePresentationAttributes, type WorkspacePaneState, type WorkspaceSurfaceOwner } from "./workspaceSurfaceContract";
 
 const paneStateTone: Record<WorkspacePaneState, string> = {
   loading: "bg-wc-warning motion-safe:animate-pulse",
@@ -179,7 +93,7 @@ export function WorkspaceSurfacePane({ label, title, state, summary, stats, stat
   const t = translateRaw as (key: string) => string;
   const contractAttributes = workspaceSurfacePresentationAttributes(owner, state, false, canControl);
   const tooltipId = useId();
-  const details = compact && stats && owner === "bas" ? <div className="group relative ms-auto w-fit">
+  const details = compact && stats && owner === "device-control.browser" ? <div className="group relative ms-auto w-fit">
     <button type="button" aria-label={t("workspaceSurface.connectionDetails")} aria-describedby={tooltipId}
       className="grid size-10 place-items-center rounded-full text-app-muted hover:bg-wc-surface-raised">
       <Info size={17} aria-hidden="true" />

@@ -41,7 +41,7 @@ func TestChromeExtensionPath(t *testing.T) {
 				}
 				return
 			}
-			want, err := filepath.Abs("../../scenario-to-extension/templates/selected-tab-bridge")
+			want, err := filepath.Abs("../../device-control/extension")
 			var got struct{ Path string }
 			if err != nil || w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Path != want {
 				t.Fatalf("expected %q, got %d %s", want, w.Code, w.Body.String())

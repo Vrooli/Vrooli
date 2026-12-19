@@ -275,7 +275,7 @@ describe("machines surface", () => {
   });
 
   it("issues a join code on request and never before", async () => {
-    issueJoinCode.mockResolvedValue({ code: "7K4M92QXAB3D", expiresInSeconds: 581 });
+    issueJoinCode.mockResolvedValue({ code: "7K4M92QXAB3D", expiresAt: Date.now() + 581000 });
     render(<MachinesDrawer open onClose={vi.fn()} />);
     fireEvent.click(await screen.findByTestId("machines-add"));
     expect(issueJoinCode).not.toHaveBeenCalled();

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
-import { StatusBadge, type StatusTone } from "@vrooli/react-component-library/StatusBadge/1";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { strings } from "../../consts/strings";
 import type { Machine, PermissionPreset } from "../../api/machines";
@@ -90,7 +90,7 @@ export function MachineDetail({
             {[machine.target.os, machine.target.arch].filter(Boolean).join(" · ")}
           </p>
         </div>
-        {tab !== "desktop" && <StatusBadge tone={badge.tone as StatusTone}>{badge.label}</StatusBadge>}
+        {tab !== "desktop" && <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>}
       </div>
 
       <div className={tab === "desktop" ? "mx-auto mt-1 w-full max-w-5xl px-2 sm:px-4" : "mx-auto mt-4 w-full max-w-3xl px-5"}>
@@ -160,7 +160,7 @@ export function MachineDetail({
 
           {tab === "activity" && <MachineActivityTab machine={machine} attentionSessions={attentionSessions} />}
 
-          {tab === "desktop" && <DesktopMachineTab key={machine.target.id} nodeId={machine.target.node_id} targetName={title} />}
+          {tab === "desktop" && <DesktopMachineTab key={machine.target.id} nodeId={machine.target.node_id} targetName={title} os={machine.target.os} />}
         </div>
       </div>
     </section>

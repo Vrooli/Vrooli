@@ -21,16 +21,19 @@ func NewSQLiteRepository(db database.SQLTxExecutor, clock schedule.Clock) Reposi
 	return &sqliteRepository{db: db, clock: clock, id: uuid.NewString}
 }
 
-const commitmentSelect = `SELECT id,result,definition_of_done,promised_boundary,timezone,beneficiary,assumptions,scope_exclusions,state,risk,acknowledgment_status,created_at,updated_at,revision FROM commitments`
+const commitmentSelect = `SELECT c.id,c.result,c.definition_of_done,c.promised_boundary,c.timezone,c.beneficiary,c.assumptions,c.scope_exclusions,c.state,c.risk,c.acknowledgment_status,c.created_at,c.updated_at,c.revision,
+	COALESCE(l.goal_id,''),COALESCE(l.portfolio_ref,''),COALESCE(l.upstream_decision,'')
+	FROM commitments c LEFT JOIN commitment_links l ON l.commitment_id=c.id`
 
 func scanCommitment(row interface{ Scan(...any) error }) (Commitment, error) {
 	var x Commitment
-	err := row.Scan(&x.ID, &x.Result, &x.DefinitionOfDone, &x.PromisedBoundary, &x.Timezone, &x.Beneficiary, &x.Assumptions, &x.ScopeExclusions, &x.State, &x.Risk, &x.AcknowledgmentStatus, &x.CreatedAt, &x.UpdatedAt, &x.Revision)
+	err := row.Scan(&x.ID, &x.Result, &x.DefinitionOfDone, &x.PromisedBoundary, &x.Timezone, &x.Beneficiary, &x.Assumptions, &x.ScopeExclusions, &x.State, &x.Risk, &x.AcknowledgmentStatus, &x.CreatedAt, &x.UpdatedAt, &x.Revision,
+		&x.GoalID, &x.PortfolioRef, &x.UpstreamDecision)
 	return x, err
 }
 
 func (r *sqliteRepository) List(ctx context.Context) ([]Commitment, error) {
-	rows, err := r.db.QueryContext(ctx, commitmentSelect+` ORDER BY CASE WHEN state='active' THEN 0 WHEN state='proposed' THEN 1 ELSE 2 END,promised_boundary,updated_at DESC`)
+	rows, err := r.db.QueryContext(ctx, commitmentSelect+` ORDER BY CASE WHEN c.state='active' THEN 0 WHEN c.state='proposed' THEN 1 ELSE 2 END,c.promised_boundary,c.updated_at DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -92,6 +95,9 @@ func (r *sqliteRepository) Create(ctx context.Context, x Commitment) (Commitment
 	if err != nil {
 		return Commitment{}, fmt.Errorf("insert commitment: %w", err)
 	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO commitment_links (commitment_id,goal_id,portfolio_ref) VALUES (?,?,?)`, x.ID, x.GoalID, x.PortfolioRef); err != nil {
+		return Commitment{}, fmt.Errorf("insert commitment links: %w", err)
+	}
 	if err := insertRevision(ctx, tx, Revision{
 		ID: r.id(), CommitmentID: x.ID, PromisedBoundary: x.PromisedBoundary, Assumptions: x.Assumptions,
 		ScopeExclusions: x.ScopeExclusions, Reason: "initial promise", AcknowledgmentStatus: x.AcknowledgmentStatus,
@@ -119,7 +125,7 @@ func (r *sqliteRepository) UpdateState(ctx context.Context, id, state string, re
 	if n != 1 {
 		return Commitment{}, ErrRevisionConflict{id}
 	}
-	x, err := scanCommitment(r.db.QueryRowContext(ctx, commitmentSelect+` WHERE id=?`, id))
+	x, err := scanCommitment(r.db.QueryRowContext(ctx, commitmentSelect+` WHERE c.id=?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Commitment{}, ErrCommitmentNotFound{id}
 	}
@@ -144,7 +150,7 @@ func (r *sqliteRepository) Revise(ctx context.Context, in ReviseInput) (Commitme
 	if n != 1 {
 		return Commitment{}, Revision{}, ErrRevisionConflict{in.ID}
 	}
-	x, err := scanCommitment(tx.QueryRowContext(ctx, commitmentSelect+` WHERE id=?`, in.ID))
+	x, err := scanCommitment(tx.QueryRowContext(ctx, commitmentSelect+` WHERE c.id=?`, in.ID))
 	if err != nil {
 		return Commitment{}, Revision{}, err
 	}

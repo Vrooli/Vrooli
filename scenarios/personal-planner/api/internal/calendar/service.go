@@ -26,6 +26,16 @@ type Service interface {
 	ListRoutineOccurrences(context.Context, string, string) ([]RoutineOccurrence, error)
 	SkipRoutineOccurrence(context.Context, string, string, int64) error
 	RescheduleRoutineOccurrence(context.Context, string, string, int64, int64) error
+	UpdateRoutine(context.Context, UpdateRoutineInput) (Routine, error)
+	EndRoutine(ctx context.Context, routineID string, expectedRevision int64, lastDate string) (Routine, error)
+	// DeleteRoutine returns a single-use undo token.
+	DeleteRoutine(ctx context.Context, routineID string, expectedRevision int64) (string, error)
+	UndoDeleteRoutine(ctx context.Context, undoToken string) (Routine, error)
+	ListSources(context.Context) ([]CalendarSource, error)
+	UpdateSource(context.Context, UpdateSourceInput) (CalendarSource, error)
+	ListFeed(ctx context.Context, start, end string) (Feed, error)
+	ListDayCapacity(ctx context.Context, start, end string) (DayCapacityRange, error)
+	SuggestSlots(context.Context, SuggestSlotsInput) (SlotSuggestionSet, error)
 }
 
 func (s *service) ListRoutines(ctx context.Context) ([]Routine, error) {
@@ -33,48 +43,101 @@ func (s *service) ListRoutines(ctx context.Context) ([]Routine, error) {
 }
 
 func (s *service) CreateRoutine(ctx context.Context, in CreateRoutineInput) (Routine, error) {
-	if strings.TrimSpace(in.Title) == "" {
-		return Routine{}, ErrInvalidAllocation{"title", "required"}
+	in, err := validateRoutineDefinition(in)
+	if err != nil {
+		return Routine{}, err
+	}
+	return s.repo.CreateRoutine(ctx, in)
+}
+
+func (s *service) UpdateRoutine(ctx context.Context, in UpdateRoutineInput) (Routine, error) {
+	if err := validateRoutineTarget(in.RoutineID, in.ExpectedRevision); err != nil {
+		return Routine{}, err
+	}
+	definition, err := validateRoutineDefinition(in.CreateRoutineInput)
+	if err != nil {
+		return Routine{}, err
+	}
+	in.CreateRoutineInput = definition
+	return s.repo.UpdateRoutine(ctx, in)
+}
+
+func (s *service) EndRoutine(ctx context.Context, routineID string, expectedRevision int64, lastDate string) (Routine, error) {
+	if err := validateRoutineTarget(routineID, expectedRevision); err != nil {
+		return Routine{}, err
+	}
+	if !validCivilDate(lastDate) {
+		return Routine{}, ErrInvalidAllocation{"last_date", "must be YYYY-MM-DD"}
+	}
+	return s.repo.EndRoutine(ctx, routineID, expectedRevision, lastDate)
+}
+
+func (s *service) DeleteRoutine(ctx context.Context, routineID string, expectedRevision int64) (string, error) {
+	if err := validateRoutineTarget(routineID, expectedRevision); err != nil {
+		return "", err
+	}
+	return s.repo.DeleteRoutine(ctx, routineID, expectedRevision)
+}
+
+func (s *service) UndoDeleteRoutine(ctx context.Context, undoToken string) (Routine, error) {
+	if strings.TrimSpace(undoToken) == "" {
+		return Routine{}, ErrInvalidAllocation{"undo_token", "is required"}
+	}
+	return s.repo.UndoDeleteRoutine(ctx, undoToken)
+}
+
+func validateRoutineTarget(routineID string, expectedRevision int64) error {
+	if strings.TrimSpace(routineID) == "" {
+		return ErrInvalidAllocation{"routine_id", "required"}
+	}
+	if expectedRevision <= 0 {
+		return ErrInvalidAllocation{"expected_revision", "must be positive"}
+	}
+	return nil
+}
+
+// validateRoutineDefinition checks a full routine definition and returns it
+// normalized (a fixed routine runs on every chosen weekday).
+func validateRoutineDefinition(in CreateRoutineInput) (CreateRoutineInput, error) {
+	in.Title = strings.TrimSpace(in.Title)
+	if in.Title == "" {
+		return in, ErrInvalidAllocation{"title", "required"}
 	}
 	if in.Kind != "fixed" && in.Kind != "flexible" {
-		return Routine{}, ErrInvalidAllocation{"kind", "must be fixed or flexible"}
+		return in, ErrInvalidAllocation{"kind", "must be fixed or flexible"}
 	}
 	if _, err := time.LoadLocation(in.Timezone); err != nil {
-		return Routine{}, ErrInvalidAllocation{"timezone", "must be an IANA timezone"}
+		return in, ErrInvalidAllocation{"timezone", "must be an IANA timezone"}
 	}
-	if _, err := time.Parse("2006-01-02", in.StartDate); err != nil {
-		return Routine{}, ErrInvalidAllocation{"start_date", "must be YYYY-MM-DD"}
+	if !validCivilDate(in.StartDate) {
+		return in, ErrInvalidAllocation{"start_date", "must be YYYY-MM-DD"}
 	}
-	if in.EndDate != "" {
-		end, err := time.Parse("2006-01-02", in.EndDate)
-		if err != nil || in.EndDate < in.StartDate {
-			return Routine{}, ErrInvalidAllocation{"end_date", "must be an ordered YYYY-MM-DD date"}
-		}
-		_ = end
+	if in.EndDate != "" && (!validCivilDate(in.EndDate) || in.EndDate < in.StartDate) {
+		return in, ErrInvalidAllocation{"end_date", "must be an ordered YYYY-MM-DD date"}
 	}
 	if len(in.Weekdays) == 0 {
-		return Routine{}, ErrInvalidAllocation{"weekdays", "choose at least one weekday"}
+		return in, ErrInvalidAllocation{"weekdays", "choose at least one weekday"}
 	}
 	seen := map[int]bool{}
 	for _, day := range in.Weekdays {
 		if day < 1 || day > 7 || seen[day] {
-			return Routine{}, ErrInvalidAllocation{"weekdays", "must contain unique values from 1 through 7"}
+			return in, ErrInvalidAllocation{"weekdays", "must contain unique ISO weekdays from 1 (Monday) through 7 (Sunday)"}
 		}
 		seen[day] = true
 	}
 	if !validRoutineStartMinute(int64(in.StartMinute)) {
-		return Routine{}, ErrInvalidAllocation{"start_minute", "must be within the day"}
+		return in, ErrInvalidAllocation{"start_minute", "must be within the day"}
 	}
 	if in.DurationMinutes <= 0 || in.DurationMinutes > 1440-in.StartMinute {
-		return Routine{}, ErrInvalidAllocation{"duration_minutes", "must fit within the day"}
+		return in, ErrInvalidAllocation{"duration_minutes", "must fit within the day"}
 	}
 	if in.Kind == "flexible" && (in.FrequencyPerWeek < 1 || in.FrequencyPerWeek > len(in.Weekdays)) {
-		return Routine{}, ErrInvalidAllocation{"frequency_per_week", "must fit the eligible weekday count"}
+		return in, ErrInvalidAllocation{"frequency_per_week", "must fit the eligible weekday count"}
 	}
 	if in.Kind == "fixed" {
 		in.FrequencyPerWeek = len(in.Weekdays)
 	}
-	return s.repo.CreateRoutine(ctx, in)
+	return in, nil
 }
 
 func (s *service) ListRoutineOccurrences(ctx context.Context, start, end string) ([]RoutineOccurrence, error) {
@@ -123,9 +186,93 @@ func validRoutineStartMinute(minute int64) bool {
 	return minute >= 0 && minute < 1440
 }
 
-type service struct{ repo Repository }
+type service struct {
+	repo         Repository
+	apps         AppRegistry
+	contributors []FeedContributor
+}
 
-func NewService(repo Repository) Service { return &service{repo: repo} }
+// ServiceOption wires a boundary the calendar reads without importing it.
+type ServiceOption func(*service)
+
+// WithAppRegistry lists the registered apps that are calendar sources.
+func WithAppRegistry(apps AppRegistry) ServiceOption {
+	return func(s *service) { s.apps = apps }
+}
+
+// WithFeedContributors adds feed items owned by other boundaries.
+func WithFeedContributors(contributors ...FeedContributor) ServiceOption {
+	return func(s *service) { s.contributors = append(s.contributors, contributors...) }
+}
+
+func NewService(repo Repository, options ...ServiceOption) Service {
+	s := &service{repo: repo}
+	for _, option := range options {
+		option(s)
+	}
+	return s
+}
+
+func (s *service) appSources(ctx context.Context) ([]AppSource, error) {
+	if s.apps == nil {
+		return nil, nil
+	}
+	return s.apps(ctx)
+}
+
+func (s *service) ListSources(ctx context.Context) ([]CalendarSource, error) {
+	apps, err := s.appSources(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.repo.ListSources(ctx, apps)
+}
+
+func (s *service) UpdateSource(ctx context.Context, in UpdateSourceInput) (CalendarSource, error) {
+	if err := validateSourceUpdate(in); err != nil {
+		return CalendarSource{}, err
+	}
+	apps, err := s.appSources(ctx)
+	if err != nil {
+		return CalendarSource{}, err
+	}
+	return s.repo.UpdateSource(ctx, in, apps)
+}
+
+func (s *service) ListFeed(ctx context.Context, start, end string) (Feed, error) {
+	feed, err := s.repo.ListFeed(ctx, start, end)
+	if err != nil {
+		return Feed{}, err
+	}
+	location, err := time.LoadLocation(feed.Timezone)
+	if err != nil {
+		return Feed{}, err
+	}
+	for _, contribute := range s.contributors {
+		items, err := contribute(ctx, start, end, location)
+		if err != nil {
+			return Feed{}, err
+		}
+		for _, item := range items {
+			item.Counts = false
+			feed.Items = append(feed.Items, item)
+		}
+	}
+	sortFeed(feed.Items)
+	return feed, nil
+}
+
+func (s *service) ListDayCapacity(ctx context.Context, start, end string) (DayCapacityRange, error) {
+	return s.repo.ListDayCapacity(ctx, start, end)
+}
+
+func (s *service) SuggestSlots(ctx context.Context, in SuggestSlotsInput) (SlotSuggestionSet, error) {
+	in, err := validateSuggestSlots(in)
+	if err != nil {
+		return SlotSuggestionSet{}, err
+	}
+	return s.repo.SuggestSlots(ctx, in)
+}
 func (s *service) ListToday(ctx context.Context, date string) (Today, error) {
 	return s.repo.ListToday(ctx, date)
 }
@@ -244,7 +391,7 @@ func (s *service) CarryForward(ctx context.Context, in CarryForwardInput) (Alloc
 	if _, err := time.Parse("2006-01-02", in.TargetLocalDate); err != nil {
 		return Allocation{}, ErrInvalidAllocation{"target_local_date", "must be YYYY-MM-DD"}
 	}
-	if in.StartMinutes < 0 || in.StartMinutes >= 1440 {
+	if in.StartMinutes != nil && (*in.StartMinutes < 0 || *in.StartMinutes >= 1440) {
 		return Allocation{}, ErrInvalidAllocation{"start_minutes", "must be within the day"}
 	}
 	if in.ReasonCode == "" {

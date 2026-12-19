@@ -16,6 +16,7 @@ import (
 	"personal-planner/internal/middleware"
 	"personal-planner/internal/module"
 
+	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/schedule"
 	coreServer "github.com/vrooli/api-core/server"
 
@@ -62,6 +63,9 @@ func New(d Deps, modules ...module.Module) *Server {
 	s := &Server{deps: d, router: mux.NewRouter()}
 	s.router.Use(middleware.NewSecurityHeadersMiddleware())
 	s.router.Use(middleware.NewLoggingMiddleware(d.Clock, d.Logger))
+	// Records the browser-facing host so a module can resolve another app's
+	// address for the browser asking (owner routes' open URLs).
+	s.router.Use(discovery.ExternalHostMiddleware)
 	for _, m := range modules {
 		m.Mount(s.router)
 	}

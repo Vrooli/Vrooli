@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -22,6 +21,10 @@ import (
 const privateBrowserPath = "/api/v1/private-browser/{scenario}"
 
 var privateBrowserTargets = map[string]browserbridge.Options{
+	"device-control": {
+		Scenario: "device-control", RPCPrefix: "/vrooli.device_control.v1.",
+		AdditionalRPCPrefixes: []string{"/browser_automation_studio.v1."},
+	},
 	"source-ledger": {Scenario: "source-ledger", RPCPrefix: "/vrooli.source_ledger."},
 	"vrooli-memory": {Scenario: "vrooli-memory", RPCPrefix: "/vrooli.vrooli_memory."},
 }
@@ -52,7 +55,8 @@ func (p *privateBrowserLaunches) launch(w http.ResponseWriter, r *http.Request) 
 		writeRequestCatalogFailure(w, r, "private_browser.launch", "permission_denied", "A verified local desktop session is required", errors.New("desktop authorization requirements were not met"))
 		return
 	}
-	if !privateDesktopOrigin(w, r) {
+	if !localUIOrigin(r, os.Getenv("UI_PORT"), false) {
+		writeRequestCatalogFailure(w, r, "private_browser.launch", "permission_denied", "Same-origin desktop request required", errors.New("desktop origin validation failed"))
 		return
 	}
 	options, ok := privateBrowserTargets[mux.Vars(r)["scenario"]]
@@ -70,18 +74,6 @@ func (p *privateBrowserLaunches) launch(w http.ResponseWriter, r *http.Request) 
 	writeNoStoreJSON(w, http.StatusCreated, map[string]string{"url": link})
 }
 
-func privateDesktopOrigin(w http.ResponseWriter, r *http.Request) bool {
-	origin, err := url.Parse(r.Header.Get("Origin"))
-	// The native renderer is loopback. Check its exact lifecycle UI port in
-	// addition to matching the authority preserved by the colocated UI proxy.
-	if err != nil || origin.Scheme != "http" || origin.Port() != os.Getenv("UI_PORT") || origin.Port() == "" ||
-		(origin.Hostname() != "localhost" && origin.Hostname() != "127.0.0.1") || r.Header.Get("Sec-Fetch-Site") != "same-origin" {
-		writeRequestCatalogFailure(w, r, "private_browser.launch", "permission_denied", "Same-origin desktop request required", errors.New("desktop origin validation failed"))
-		return false
-	}
-	return webConsoleSameOrigin(w, r)
-}
-
 func (p *privateBrowserLaunches) open(ctx context.Context, options browserbridge.Options) (string, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -91,13 +83,13 @@ func (p *privateBrowserLaunches) open(ctx context.Context, options browserbridge
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	if earlier := p.active[options.Scenario]; earlier != nil {
-		_ = earlier.Close()
-		delete(p.active, options.Scenario)
-	}
 	session, err := browserbridge.Open(ctx, context.Background(), options)
 	if err != nil {
 		return "", err
+	}
+	// Keep an already open Studio usable if its replacement cannot start.
+	if earlier := p.active[options.Scenario]; earlier != nil {
+		_ = earlier.Close()
 	}
 	if p.active == nil {
 		p.active = make(map[string]*browserbridge.Session)

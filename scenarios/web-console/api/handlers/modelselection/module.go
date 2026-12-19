@@ -41,6 +41,9 @@ type ApplicableLimit struct {
 	Provenance   string
 	Options      []int64
 	DefaultValue int64
+	// DisplayMultiplier converts the values into the units people see; zero
+	// means they are already display units.
+	DisplayMultiplier float64
 }
 
 type Choice struct {
@@ -63,6 +66,9 @@ type Choice struct {
 	RouteKind           RouteKind
 	ApplicableLimit     ApplicableLimit
 	Economics           *agentcatalog.ModelEconomics
+	// SourceEndpoint is the declared billing source endpoint. It is server-side
+	// evidence for readiness probes and is not part of the browser contract.
+	SourceEndpoint string
 }
 
 type Result struct {
@@ -115,7 +121,7 @@ func (h *handler) GetRoleModelChoices(ctx context.Context, req *connect.Request[
 		SourceConfigurationSupported: result.SourceConfigurationSupported,
 	}
 	for _, choice := range result.Choices {
-		item := &modelselectionv1.RoleModelChoice{Model: choice.Model, Source: choice.Source, Provider: choice.Provider, LaunchModel: choice.LaunchModel, Effort: choice.Effort, ReasoningEfforts: choice.ReasoningEfforts, SourceLabel: choice.SourceLabel, IsDefault: choice.IsDefault, ContextWindowTokens: choice.ContextWindowTokens, ContextWindowSource: choice.ContextWindowSource, ContextLimitTokens: choice.ContextLimitTokens, Metered: choice.Metered, DisplayName: choice.DisplayName, PolicyCurrent: choice.PolicyCurrent, RouteKind: routeKindToProto(choice.RouteKind), ApplicableLimit: &modelselectionv1.ApplicableLimit{Kind: limitKindToProto(choice.ApplicableLimit.Kind), MaxValue: choice.ApplicableLimit.MaxValue, Unit: choice.ApplicableLimit.Unit, Provenance: choice.ApplicableLimit.Provenance, Options: choice.ApplicableLimit.Options, DefaultValue: choice.ApplicableLimit.DefaultValue}, Economics: economicsToProto(choice.Economics)}
+		item := &modelselectionv1.RoleModelChoice{Model: choice.Model, Source: choice.Source, Provider: choice.Provider, LaunchModel: choice.LaunchModel, Effort: choice.Effort, ReasoningEfforts: choice.ReasoningEfforts, SourceLabel: choice.SourceLabel, IsDefault: choice.IsDefault, ContextWindowTokens: choice.ContextWindowTokens, ContextWindowSource: choice.ContextWindowSource, ContextLimitTokens: choice.ContextLimitTokens, Metered: choice.Metered, DisplayName: choice.DisplayName, PolicyCurrent: choice.PolicyCurrent, RouteKind: routeKindToProto(choice.RouteKind), ApplicableLimit: &modelselectionv1.ApplicableLimit{Kind: limitKindToProto(choice.ApplicableLimit.Kind), MaxValue: choice.ApplicableLimit.MaxValue, Unit: choice.ApplicableLimit.Unit, Provenance: choice.ApplicableLimit.Provenance, Options: choice.ApplicableLimit.Options, DefaultValue: choice.ApplicableLimit.DefaultValue, DisplayMultiplier: choice.ApplicableLimit.DisplayMultiplier}, Economics: economicsToProto(choice.Economics)}
 		response.Choices = append(response.Choices, item)
 	}
 	return connect.NewResponse(response), nil

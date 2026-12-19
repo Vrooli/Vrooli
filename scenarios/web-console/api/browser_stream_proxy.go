@@ -14,18 +14,22 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vrooli/api-core/apihttp"
 	"web-console/internal/errorcontract"
 
 	"github.com/gorilla/websocket"
+	"github.com/vrooli/api-core/apihttp"
+	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/surfaceactivity"
 )
 
 const browserStreamAttachLimit = 4096
 
 var errBrowserStreamMessageNotAllowed = errors.New("browser stream message outside session allowlist")
 
+type browserURLResolver func(context.Context) (string, error)
+
 type browserStreamProxy struct {
-	resolve  desktopURLResolver
+	resolve  browserURLResolver
 	receipts browserPaneReceiptResolver
 	client   *http.Client
 	dialer   *websocket.Dialer
@@ -33,12 +37,13 @@ type browserStreamProxy struct {
 }
 
 type browserStreamAttach struct {
-	Type       string `json:"type"`
-	Role       string `json:"role"`
-	PaneHandle string `json:"pane_handle"`
+	ReleaseControl bool   `json:"release_control,omitempty"`
+	Type           string `json:"type"`
+	Role           string `json:"role"`
+	PaneHandle     string `json:"pane_handle"`
 }
 
-func newBrowserStreamProxy(resolve desktopURLResolver, receipts ...browserPaneReceiptResolver) *browserStreamProxy {
+func newBrowserStreamProxy(resolve browserURLResolver, receipts ...browserPaneReceiptResolver) *browserStreamProxy {
 	var receiptResolver browserPaneReceiptResolver
 	if len(receipts) > 0 {
 		receiptResolver = receipts[0]
@@ -102,8 +107,8 @@ func (p *browserStreamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeBrowserStreamHTTPFailure(w, r, "dependency_unavailable", "Browser session owner is unavailable", true, err)
 		return
 	}
-	baseURL, err := url.Parse(strings.TrimRight(base, "/"))
-	if err != nil || (baseURL.Scheme != "http" && baseURL.Scheme != "https") || baseURL.Host == "" || baseURL.User != nil {
+	baseURL, err := discovery.ParseHTTPOrigin(base)
+	if err != nil {
 		writeBrowserStreamHTTPFailure(w, r, "dependency_unavailable", "Browser session owner is unavailable", true, errors.New("browser session owner returned an invalid base URL"))
 		return
 	}
@@ -144,7 +149,7 @@ func (p *browserStreamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var attach browserStreamAttach
 	decoder := json.NewDecoder(bytes.NewReader(payload))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&attach); err != nil || attach.Type != "attach" || (attach.Role != "observe" && attach.Role != "control") || !validBrowserPaneHandle(attach.PaneHandle) {
+	if err := decoder.Decode(&attach); err != nil || attach.Type != "attach" || (attach.Role != "observe" && attach.Role != "control") || !validBrowserPaneHandle(attach.PaneHandle) || (attach.ReleaseControl && attach.Role != "observe") {
 		writeBrowserProxyError(r, downstream, "attach_invalid", "invalid_argument")
 		if err == nil {
 			err = errors.New("browser stream attach message is invalid")
@@ -163,9 +168,15 @@ func (p *browserStreamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sessionID = attach.PaneHandle
-	grant, err := p.receipts.IssueHandle(r.Context(), sessionID, attach.Role)
+	grant, err := p.receipts.IssueHandle(r.Context(), sessionID, attach.Role, attach.ReleaseControl)
 	if err != nil {
-		writeBrowserProxyError(r, downstream, "owner_denied", "permission_denied")
+		// No yield receipt was delivered. The viewer must not attempt to
+		// return control it never acquired. Later failures still need cleanup.
+		reason := "owner_denied"
+		if attach.Role == "control" {
+			reason = "control_not_issued"
+		}
+		writeBrowserProxyError(r, downstream, reason, "permission_denied")
 		logBrowserStreamFailure(r, "permission_denied", err)
 		return
 	}
@@ -232,6 +243,9 @@ func validBrowserSessionSelector(value string) bool {
 }
 
 func (p *browserStreamProxy) issueOwnerCookie(ctx context.Context, base *url.URL, sessionID, receipt, role string) (string, error) {
+	if !validBrowserSessionSelector(sessionID) || receipt == "" {
+		return "", errors.New("invalid browser session grant")
+	}
 	requestURL := *base
 	requestURL.Path = strings.TrimRight(requestURL.Path, "/") + "/api/v1/browser/sessions/" + url.PathEscape(sessionID) + "/stream-cookie"
 	body, err := json.Marshal(map[string]string{"receipt": receipt, "role": role})
@@ -245,7 +259,7 @@ func (p *browserStreamProxy) issueOwnerCookie(ctx context.Context, base *url.URL
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
 	// This is a server exchange authenticated by the scoped receipt. A
-	// synthetic Origin would incorrectly subject it to the BAS UI allowlist.
+	// synthetic Origin would incorrectly subject it to the Device Control UI allowlist.
 	response, err := p.client.Do(request)
 	if err != nil {
 		return "", err
@@ -361,6 +375,13 @@ func rewriteBrowserHubSessionID(messageType int, payload []byte, from, to string
 	if json.Unmarshal(raw, &selected) != nil || selected != from {
 		return nil, errors.New("session id mismatch")
 	}
+	if raw := message["activity"]; raw != nil {
+		event, ok := surfaceactivity.Decode(raw)
+		if !ok {
+			return nil, errBrowserStreamMessageNotAllowed
+		}
+		message["activity"], _ = json.Marshal(event)
+	}
 	value, _ := json.Marshal(to)
 	message["session_id"] = value
 	return json.Marshal(message)
@@ -418,6 +439,14 @@ func allowedBrowserHubOutput(messageType int, payload []byte, sessionID string) 
 		return false
 	}
 	switch message.Type {
+	case "agent_activity":
+		var fields map[string]json.RawMessage
+		if len(payload) > 1024 || json.Unmarshal(payload, &fields) != nil || len(fields) != 3 ||
+			fields["type"] == nil || fields["session_id"] == nil {
+			return false
+		}
+		_, ok := surfaceactivity.Decode(fields["activity"])
+		return ok
 	case "recording_subscribed", "recording_input_applied":
 		return true
 	case "recording_input_rejected":
@@ -430,7 +459,7 @@ func allowedBrowserHubOutput(messageType int, payload []byte, sessionID string) 
 			return len(fields) == 4 && json.Unmarshal(rawID, &inputID) == nil && len(inputID) > 0 && len(inputID) <= 128
 		}
 		return len(fields) == 3
-	case "session_access_revoked":
+	case "session_access_revoked", "tab_preview_private":
 		var fields map[string]json.RawMessage
 		return json.Unmarshal(payload, &fields) == nil && len(fields) == 2 && fields["type"] != nil && fields["session_id"] != nil && message.SessionID == sessionID
 	case "session_frame":
@@ -440,7 +469,7 @@ func allowedBrowserHubOutput(messageType int, payload []byte, sessionID string) 
 	}
 }
 
-// sanitizeBrowserBinaryFrame verifies BAS's source-bearing JPEG envelope and
+// sanitizeBrowserBinaryFrame verifies Device Control's source-bearing JPEG envelope and
 // removes page URL/title/page ID metadata before bytes enter browser state.
 func sanitizeBrowserBinaryFrame(payload []byte, sessionID, paneHandle string) ([]byte, error) {
 	if len(payload) < 4 || len(payload) > 8<<20 {

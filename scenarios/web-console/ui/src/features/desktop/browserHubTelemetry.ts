@@ -30,7 +30,7 @@ class LatencyWindow {
   }
 }
 
-/** In-memory, per-viewer measurements for the same-origin BAS stream. */
+/** In-memory, per-viewer measurements for the same-origin Device Control stream. */
 export class BrowserHubTelemetry {
   private readonly ack = new LatencyWindow();
   private readonly paint = new LatencyWindow();

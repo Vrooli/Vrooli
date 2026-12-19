@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Browser-rendered consent/revocation journeys for Web Console and BAS.
+// Browser-rendered consent/revocation journeys for Web Console.
 // Uses the checked-in UI components and caller transports, headless Chrome,
 // and a local in-memory consent authority/fake provider. No live service is used.
 import assert from 'node:assert/strict';
@@ -18,7 +18,6 @@ const chromeBin = process.env.CHROME_BIN || '/usr/bin/google-chrome';
 const evidenceDir = process.env.CONSENT_BROWSER_EVIDENCE_DIR || path.resolve(repoRoot, '../.vrooli/research/topics/web-console-monetization/runs/models-monetization-music-20261115');
 const cases = [
   { name: 'web-console', ui: path.join(repoRoot, 'scenarios/web-console/ui'), fixture: '/tests/e2e/consent-fixture.html', receiptKey: 'web-console.ai.remote-consent-receipt', sourceKey: 'web-console.ai.remote-consent-source', panel: 'remote-ai-consent', grant: 'remote-ai-consent-grant', source: 'remote-ai-consent-source', revokePrefix: 'remote-ai-consent-revoke-' },
-  { name: 'browser-automation-studio', ui: path.join(repoRoot, 'scenarios/browser-automation-studio/ui'), fixture: '/tests/e2e/consent-fixture.html', receiptKey: 'bas.ai.remote-consent-receipt', sourceKey: 'bas.ai.remote-consent-source', panel: 'ai-privacy-consent', grant: 'ai-privacy-consent-allow', source: 'ai-privacy-consent-source', revokePrefix: 'ai-privacy-consent-revoke-' },
 ];
 
 function freePort() {
@@ -149,7 +148,7 @@ async function startServers(uiRoot) {
   await once(proxy, 'listening');
   try {
     await waitUntil(async () => vite.exitCode !== null ? false : (await fetch(`http://127.0.0.1:${vitePort}/`)).ok, 30_000, `Vite did not start for ${uiRoot}`);
-    const fixtureScript = uiRoot.includes('browser-automation-studio') ? '/tests/e2e/consent-fixture/bas.tsx' : '/tests/e2e/consent-fixture/web-console.tsx';
+    const fixtureScript = '/tests/e2e/consent-fixture/web-console.tsx';
     const scriptResponse = await fetch(`http://127.0.0.1:${vitePort}${fixtureScript}`);
     if (!scriptResponse.ok) throw new Error(`Vite fixture transform returned ${scriptResponse.status}: ${(await scriptResponse.text()).slice(0, 1000)}\n${viteLogs.join('\n')}`);
   } catch (error) {
@@ -208,7 +207,7 @@ class CDP {
 }
 async function launchChrome() {
   const profile = await mkdtemp(path.join(tmpdir(), 'consent-chrome-'));
-  const chrome = spawn(chromeBin, ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore', detached: true });
+  const chrome = spawn(chromeBin, ['--headless=new', '--disable-background-networking', '--disable-gpu', '--disable-dev-shm-usage', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore', detached: true });
   const active = path.join(profile, 'DevToolsActivePort');
   const started = Date.now();
   let port;
@@ -219,13 +218,16 @@ async function launchChrome() {
   await waitUntil(async () => (await fetch(`http://127.0.0.1:${port}/json/version`)).ok, 5000, 'Chrome DevTools endpoint unavailable');
   return { chrome, profile, port };
 }
-async function newTab(browserPort, url) {
+async function newTab(browserPort, url, initialToken) {
   const response = await fetch(`http://127.0.0.1:${browserPort}/json/new?about:blank`, { method: 'PUT' });
   if (!response.ok) throw new Error(`Chrome could not open fixture tab (${response.status})`);
   const target = await response.json();
   const cdp = await CDP.connect(target.webSocketDebuggerUrl);
   try {
     await cdp.call('Page.enable');
+    // The renderer now asks its identity provider for proof. No credentials
+    // belong in a fixture URL, browser storage, proxy log or error report.
+    await cdp.call('Page.addScriptToEvaluateOnNewDocument', { source: identityProvider(initialToken) });
     await cdp.call('Runtime.enable');
     await cdp.call('Log.enable');
     await cdp.call('Network.enable');
@@ -243,8 +245,11 @@ async function click(cdp, testId) {
   const clicked = await cdp.evaluate(`(() => { const el=document.querySelector('[data-testid="${testId}"]'); if (!el) return false; el.click(); return true; })()`);
   assert.equal(clicked, true, `missing browser control ${testId}`);
 }
+function identityProvider(token) {
+  return `window.desktop = { auth: { getAccessToken: async () => ${JSON.stringify(token)} } };`;
+}
 async function setToken(cdp, signedToken) {
-  await cdp.evaluate(`sessionStorage.setItem('vrooli.web.access-token', JSON.stringify({accessToken:${JSON.stringify(signedToken)},expiresAt:new Date(Date.now()+3600000).toISOString()}))`);
+  await cdp.evaluate(identityProvider(signedToken));
 }
 async function waitForResult(cdp, expected) {
   await waitUntil(async () => String(await cdp.evaluate(`document.querySelector('[data-testid="request-result"]')?.textContent || ''`)).includes(expected), 5000, `request result did not contain ${expected}`);
@@ -255,7 +260,7 @@ async function runJourney(browserPort, testCase) {
   try {
     const authority = servers.authority;
     const user1Token = authority.tokenFor('user-1');
-    tab = await newTab(browserPort, `http://127.0.0.1:${servers.frontPort}${testCase.fixture}?fixtureToken=${encodeURIComponent(user1Token)}`);
+    tab = await newTab(browserPort, `http://127.0.0.1:${servers.frontPort}${testCase.fixture}`, user1Token);
     const { cdp } = tab;
     const outcome = { app: testCase.name, checks: [], acceptedDispatches: [], rejectedBeforeDispatch: [] };
     try {
@@ -341,7 +346,12 @@ async function runJourney(browserPort, testCase) {
     const id = revokeId.slice(testCase.revokePrefix.length);
     await click(cdp, revokeId);
     await waitUntil(async () => Boolean([...authority.grants.values()].find(grant => grant.id === id)?.revoked_at), 5000, `${testCase.name} revoke did not reach fake authority`);
-    await waitUntil(async () => String(await cdp.evaluate(`document.querySelector('[data-testid="${testCase.panel}"] [role="status"]')?.textContent || ''`)).includes('No consent receipt'), 5000, `${testCase.name} revoke UI did not finish clearing the active receipt`);
+    await waitUntil(() => cdp.evaluate(`
+      sessionStorage.getItem(${JSON.stringify(receipt)}) === null &&
+      sessionStorage.getItem(${JSON.stringify(source)}) === null &&
+      !document.querySelector('[data-testid="${revokeId}"]') &&
+      document.querySelector('[data-testid="${testCase.panel}"] [role="status"]')?.textContent.includes('No consent receipt')
+    `), 5000, `${testCase.name} revoke did not clear the grant from storage and the consent panel`);
     await cdp.evaluate(`sessionStorage.setItem(${JSON.stringify(receipt)}, ${JSON.stringify(creditsReceipt)}); sessionStorage.setItem(${JSON.stringify(source)}, 'vrooli-credits')`);
     const restoredReceipt = await cdp.evaluate(`sessionStorage.getItem(${JSON.stringify(receipt)})`);
     assert.equal(restoredReceipt, creditsReceipt, `${testCase.name} harness restores the revoked receipt before retry`);

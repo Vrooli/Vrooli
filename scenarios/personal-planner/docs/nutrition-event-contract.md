@@ -46,7 +46,7 @@ Restoring an event uses the same endpoint with `canceled: false` and the current
 
 ## Prefilled create handoff
 
-Open Personal Planner's Plan page with `?view=month` and these URL encoded query fields:
+Open Personal Planner at `/plan` (it redirects to Calendar on the proposed day and opens the nutrition drawer) with these URL encoded query fields:
 
 | Query field | Required | Meaning |
 | --- | --- | --- |
@@ -62,12 +62,12 @@ Open Personal Planner's Plan page with `?view=month` and these URL encoded query
 | `nutrition_recipe_id` | optional pair | Recipe identity for meal, prep, or cook |
 | `nutrition_recipe_revision` | optional pair | Positive decimal-string revision for the recipe |
 
-For example, construct the URL with `URLSearchParams` using the field names above. Personal Planner derives the calendar date from the start instant and timezone. It opens the calendar editor with the event fields and provenance prefilled; opening the link never creates an event. The owner must review the proposal and click **Save event**. The editor uses the existing create API and a stable key of `nutrition.v1.{workspace_hex}.{source_event_hex}`; each component encodes each Unicode code point as six lowercase hexadecimal digits. Reopening the same handoff cannot create a duplicate. After a successful save, Personal Planner navigates to `?view=month&event={event_id}&date=YYYY-MM-DD` to review the accepted event and its current revision.
+For example, construct the URL with `URLSearchParams` using the field names above. Personal Planner derives the calendar date from the start instant and timezone. It opens the nutrition drawer with the event fields and provenance prefilled; opening the link never creates an event. The owner must review the proposal and click **Add to calendar**. The editor uses the existing create API and a stable key of `nutrition.v1.{workspace_hex}.{source_event_hex}`; each component encodes each Unicode code point as six lowercase hexadecimal digits. Reopening the same handoff cannot create a duplicate. After a successful save, Calendar moves to the event's day and opens the accepted event in its drawer.
 
-An existing-event link uses `?view=month&event={event_id}&date=YYYY-MM-DD` directly. It loads the owner-scoped event and presents its current revision and Nutrition Planner provenance for review. Existing generic event links and legacy meal-block links remain supported.
+An existing-event link (`/plan?event={event_id}&date=YYYY-MM-DD`) loads the owner-scoped event and presents its current revision and Nutrition Planner provenance for review. Existing generic event links and legacy meal-block links remain supported.
 
 ## Prep and cooking time review
 
-Prep and cooking sources use the same typed `nutrition_origin` record and `nutrition.v1` command namespace. Their Nutrition Planner link carries the stable source identity, plan revision, pinned recipe identity, preferred local date, timezone, and an optional duration. It opens Personal Planner's meal-block editor, where the owner chooses the local start time and explicitly selects the earlier or later occurrence when a daylight-saving fold repeats that time. A nonexistent local time is rejected. The editor converts the reviewed wall time into an offset-bearing instant and only creates the event after **Add to calendar**. This preserves the typed source while keeping schedule time and DST interpretation under the Personal Planner owner.
+Prep and cooking sources use the same typed `nutrition_origin` record and `nutrition.v1` command namespace. Their Nutrition Planner link carries the stable source identity, plan revision, pinned recipe identity, preferred local date, timezone, and an optional duration. It opens `/plan/meal-block`, which redirects to Calendar and opens the nutrition drawer, where the owner chooses the local start time and explicitly selects the earlier or later occurrence when a daylight-saving fold repeats that time. A nonexistent local time is rejected. The editor converts the reviewed wall time into an offset-bearing instant and only creates the event after **Add to calendar**. This preserves the typed source while keeping schedule time and DST interpretation under the Personal Planner owner.
 
 Older prep/cook links without `contract=nutrition.v1` still create and read their original `meal_origin` records. Those records remain immutable and are not rewritten by typed handoffs. Typed source keys are `nutrition.v1.{workspace_hex}.{source_event_hex}`, with each Unicode code point encoded as six lowercase hexadecimal digits, and are namespaced to the verified Personal Planner owner. Repeating the source handoff first looks up the accepted event. The owner can reopen that event, edit its calendar fields, cancel it, or restore it; these operations retain the original Nutrition provenance and revision history.

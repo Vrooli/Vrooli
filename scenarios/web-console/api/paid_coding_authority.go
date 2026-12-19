@@ -10,8 +10,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
+
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/shared"
 
 	"web-console/handlers/modelselection"
 )
@@ -91,13 +94,30 @@ func (a codingAuthority) models(ctx context.Context, access, harness string) ([]
 	return response.Data, response.Reason, err
 }
 
-const codingSessionCap int64 = 5000
+const eligibilityProbeCap int64 = 1
 
-// codingCreditCapOptions are the bounded per-session ceilings enforced by the
-// paid coding session owner. The selected value is carried in AgentLaunch.
-var codingCreditCapOptions = []int64{1000, 5000, 10000}
-
-const codingCreditCapDefault int64 = 5000
+// creditCapLimit is the selectable spending cap for a paid coding session:
+// the continuation policy's caps in money, converted to LPBS wallet credits at
+// the live bundle's rate so launcher and plan-limit sheet offer the same caps.
+func creditCapLimit(bundle *shared.Bundle) (modelselection.ApplicableLimit, bool) {
+	terms := creditTermsFor(creditFacts{State: fundingReady, Bundle: bundle}, continuationRules)
+	if len(terms.Caps) == 0 || terms.DefaultCap <= 0 {
+		return modelselection.ApplicableLimit{}, false
+	}
+	options := make([]int64, 0, len(terms.Caps))
+	for _, c := range terms.Caps {
+		options = append(options, c.Credits)
+	}
+	multiplier := bundle.GetDisplayCreditsMultiplier()
+	if multiplier <= 0 {
+		multiplier = 1
+	}
+	return modelselection.ApplicableLimit{
+		Kind: modelselection.LimitKindSelectableCredits, MaxValue: options[len(options)-1], Unit: terms.CreditLabel,
+		Provenance: "Web Console paid-session cap enforced by LPBS-issued session credentials",
+		Options:    options, DefaultValue: terms.DefaultCap, DisplayMultiplier: multiplier,
+	}, true
+}
 
 func (s *Server) codingAuthorityDevice(ctx context.Context, account string, cap int64) (codingAuthority, codingKey, error) {
 	if s == nil || s.subscriptionResolver == nil || strings.TrimSpace(account) == "" || cap <= 0 {
@@ -126,7 +146,18 @@ func (s *Server) GetAccountRoleModelChoices(ctx context.Context, agent, target, 
 	if target != "" && target != "local" || result.CommandLiteral {
 		return result
 	}
-	authority, device, err := s.codingAuthorityDevice(ctx, account, codingSessionCap)
+	// Eligibility comes from the door; the cap selector needs the live bundle
+	// rate. Without prices the models stay listed and the cap is unreported,
+	// so a launch carrying an owner-approved cap still resolves its model.
+	limit := modelselection.ApplicableLimit{Kind: modelselection.LimitKindNotReported}
+	if overview, err := s.lpbsPricing(ctx); err == nil {
+		if priced, ok := creditCapLimit(overview.GetBundle()); ok {
+			limit = priced
+		}
+	}
+	// The probe key only lists eligible models; it must not demand a session's
+	// worth of balance, which the launch's own key reserves.
+	authority, device, err := s.codingAuthorityDevice(ctx, account, eligibilityProbeCap)
 	if err != nil {
 		result.Detail = err.Error()
 		return result
@@ -159,7 +190,7 @@ func (s *Server) GetAccountRoleModelChoices(ctx context.Context, agent, target, 
 			// provenance contract. Keep it unknown until that source is verifiable.
 			LaunchModel: model.ID, SourceLabel: "Vrooli credits", Metered: true, PolicyCurrent: true,
 			RouteKind:       modelselection.RouteKindVrooliCredit,
-			ApplicableLimit: modelselection.ApplicableLimit{Kind: modelselection.LimitKindSelectableCredits, MaxValue: codingCreditCapOptions[len(codingCreditCapOptions)-1], Unit: "credits", Provenance: "Web Console paid-session cap enforced by LPBS-issued session credentials", Options: append([]int64(nil), codingCreditCapOptions...), DefaultValue: codingCreditCapDefault},
+			ApplicableLimit: modelselection.ApplicableLimit{Kind: limit.Kind, MaxValue: limit.MaxValue, Unit: limit.Unit, Provenance: limit.Provenance, Options: slices.Clone(limit.Options), DefaultValue: limit.DefaultValue, DisplayMultiplier: limit.DisplayMultiplier},
 		})
 	}
 	return result

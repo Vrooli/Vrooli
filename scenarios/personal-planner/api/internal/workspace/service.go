@@ -13,6 +13,16 @@ type Service interface {
 	Update(context.Context, UpdateInput) (Profile, error)
 	ListAvailability(context.Context) (Availability, error)
 	ReplaceAvailability(context.Context, AvailabilityInput) (Availability, error)
+	GetPreferences(context.Context) (Preferences, error)
+	UpdatePreferences(context.Context, UpdatePreferencesInput) (Preferences, error)
+}
+
+func (s *service) GetPreferences(ctx context.Context) (Preferences, error) {
+	return s.repo.GetPreferences(ctx)
+}
+
+func (s *service) UpdatePreferences(ctx context.Context, in UpdatePreferencesInput) (Preferences, error) {
+	return s.repo.UpdatePreferences(ctx, in)
 }
 
 func (s *service) ListAvailability(ctx context.Context) (Availability, error) {
@@ -20,9 +30,6 @@ func (s *service) ListAvailability(ctx context.Context) (Availability, error) {
 }
 
 func (s *service) ReplaceAvailability(ctx context.Context, in AvailabilityInput) (Availability, error) {
-	if len(in.Windows) == 0 && len(in.Exceptions) == 0 {
-		return Availability{}, ErrInvalidAvailability{"availability", "configure at least one window or exception"}
-	}
 	for i, w := range in.Windows {
 		if w.Weekday < 1 || w.Weekday > 7 {
 			return Availability{}, ErrInvalidAvailability{fmt.Sprintf("windows[%d].weekday", i), "must be between 1 and 7"}
@@ -47,6 +54,14 @@ func (s *service) ReplaceAvailability(ctx context.Context, in AvailabilityInput)
 		if _, err := time.Parse("2006-01-02", e.Date); err != nil {
 			return Availability{}, ErrInvalidAvailability{fmt.Sprintf("exceptions[%d].date", i), "must be YYYY-MM-DD"}
 		}
+	}
+	current, err := s.repo.Get(ctx)
+	if err != nil {
+		return Availability{}, err
+	}
+	// The reserve is kept on working days; a week with every day off has none.
+	if longest := LongestDayMinutes(in.Windows); longest > 0 && current.ReserveMinutes > longest {
+		return Availability{}, ErrInvalidAvailability{"windows", fmt.Sprintf("your longest day (%d minutes) is shorter than the %d-minute reserve; lower the reserve first", longest, current.ReserveMinutes)}
 	}
 	for i := range in.Windows {
 		for j := i + 1; j < len(in.Windows); j++ {
@@ -75,16 +90,42 @@ func (s *service) Update(ctx context.Context, in UpdateInput) (Profile, error) {
 	if in.WeekStart != "monday" && in.WeekStart != "sunday" {
 		return Profile{}, ErrInvalidProfile{"week_start", "must be monday or sunday"}
 	}
-	if in.DailyCapacityMinutes < 0 || in.DailyCapacityMinutes > 1440 {
-		return Profile{}, ErrInvalidProfile{"daily_capacity_minutes", "must be between 0 and 1440"}
-	}
-	if in.ReserveMinutes < 0 || in.ReserveMinutes > in.DailyCapacityMinutes {
-		return Profile{}, ErrInvalidProfile{"reserve_minutes", "must not exceed daily capacity"}
-	}
 	if in.FocusSessionMinutes < 5 || in.FocusSessionMinutes > 240 {
 		return Profile{}, ErrInvalidProfile{"focus_session_minutes", "must be between 5 and 240"}
+	}
+	current, err := s.repo.Get(ctx)
+	if err != nil {
+		return Profile{}, err
+	}
+	if in.ReserveMinutes < 0 || in.ReserveMinutes > 24*60 || current.DailyCapacityMinutes > 0 && in.ReserveMinutes > current.DailyCapacityMinutes {
+		return Profile{}, ErrInvalidProfile{"reserve_minutes", fmt.Sprintf("must be between 0 and your longest day (%d minutes)", current.DailyCapacityMinutes)}
 	}
 	return s.repo.Update(ctx, in)
 }
 
 var timeLoadLocation = func(name string) (*time.Location, error) { return time.LoadLocation(name) }
+
+// LongestDayMinutes is the daily capacity the weekly hours imply (D2): the
+// longest ISO weekday's merged working time, 0 when every day is off.
+func LongestDayMinutes(windows []AvailabilityWindow) int {
+	var days [8][1440]bool
+	for _, w := range windows {
+		if w.Weekday < 1 || w.Weekday > 7 {
+			continue
+		}
+		for minute := max(w.StartMinute, 0); minute < min(w.EndMinute, 1440); minute++ {
+			days[w.Weekday][minute] = true
+		}
+	}
+	longest := 0
+	for _, day := range days[1:] {
+		total := 0
+		for _, open := range day {
+			if open {
+				total++
+			}
+		}
+		longest = max(longest, total)
+	}
+	return longest
+}

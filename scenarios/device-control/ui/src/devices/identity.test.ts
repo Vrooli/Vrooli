@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Surface } from "../api/surfaces";
 import { strings } from "../consts/strings";
+import type { Preferences } from "../app/preferences";
 import {
   displayLabel,
+  nameOf,
   typeOf,
   availability,
   connectionName,
@@ -102,6 +104,18 @@ describe("connection names", () => {
       }),
     ).toBe("Android TV Remote");
     expect(typeOf({ ...tv("fixture"), kind: "speaker" })).toBe("speaker");
+  });
+
+  it("gives browser targets distinct titles instead of raw provider defaults", () => {
+    const prefs = { devices: {} } as Preferences;
+    const browser = (overrides: Partial<Surface>) =>
+      ({ ...tv("browser"), kind: "browser", name: "", provider: "managed", ...overrides }) as Surface;
+    expect(nameOf(browser({ name: "Default browser", is_default: true }), prefs)).toBe("Virtual browser");
+    expect(nameOf(browser({ name: "New browser" }), prefs)).toBe("Virtual browser");
+    expect(nameOf(browser({ name: "Research" }), prefs)).toBe("Research");
+    expect(nameOf(browser({ provider: "chrome", name: "Google Chrome", url: "https://x.com/home?secret=1" }), prefs)).toBe("Google Chrome");
+    expect(surfaceInfo(browser({ provider: "chrome", name: "Google Chrome", url: "https://x.com/home?secret=1" }))).toBe("x.com");
+    expect(nameOf(browser({ provider: "browserbase", name: "", is_default: true }), prefs)).toBe("Cloud browser");
   });
 
   it("shows ADB for a host emulator, independent of the underlying USB selector", () => {

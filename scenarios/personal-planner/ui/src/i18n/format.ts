@@ -2,7 +2,7 @@
  * Locale-aware formatters built on the platform `Intl` APIs.
  *
  * Always use these helpers instead of `Date.prototype.toLocaleString()` or
- * raw `Intl.NumberFormat` calls so number, date, currency, and relative-time
+ * raw `Intl.NumberFormat` calls so number, date and relative-time
  * output follow the user's chosen locale automatically — even from non-React
  * code paths that don't have access to `useTranslation()`.
  *
@@ -36,24 +36,21 @@ export const formatDate = (
 ): string =>
   new Intl.DateTimeFormat(resolveIntlLocale(localeOverride), options).format(value);
 
+/** A date range in the current locale ("December 14 – 20"), sharing the parts both ends have in common. */
+export const formatDateRange = (
+  from: Date | number,
+  to: Date | number,
+  options?: Intl.DateTimeFormatOptions,
+  localeOverride?: string,
+): string =>
+  new Intl.DateTimeFormat(resolveIntlLocale(localeOverride), options).formatRange(from, to);
+
 export const formatNumber = (
   value: number | bigint,
   options?: Intl.NumberFormatOptions,
   localeOverride?: string,
 ): string =>
   new Intl.NumberFormat(resolveIntlLocale(localeOverride), options).format(value);
-
-export const formatCurrency = (
-  value: number,
-  currency: string,
-  options?: Intl.NumberFormatOptions,
-  localeOverride?: string,
-): string =>
-  new Intl.NumberFormat(resolveIntlLocale(localeOverride), {
-    style: "currency",
-    currency,
-    ...options,
-  }).format(value);
 
 export const formatRelativeTime = (
   value: number,
@@ -62,14 +59,3 @@ export const formatRelativeTime = (
   localeOverride?: string,
 ): string =>
   new Intl.RelativeTimeFormat(resolveIntlLocale(localeOverride), options).format(value, unit);
-
-/**
- * Format a list of strings using locale-appropriate conjunctions ("a, b, and c"
- * vs "a、b、c"). Uses `Intl.ListFormat`; safe to call with an empty array.
- */
-export const formatList = (
-  items: readonly string[],
-  options?: Intl.ListFormatOptions,
-  localeOverride?: string,
-): string =>
-  new Intl.ListFormat(resolveIntlLocale(localeOverride), options).format(items);

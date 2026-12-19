@@ -28,10 +28,15 @@ function workspaceHeaders(req) {
   const key = 'x-web-console-local-workspace'
   delete req.headers[key]
   const peer = req.socket.remoteAddress
+  // Express strips a mounted Connect procedure from req.url. Prove the same
+  // local owner when a conversation starts and when it later shares a tab.
+  const path = (req.originalUrl || req.url).split('?', 1)[0]
+  const conversation = req.method === 'POST' &&
+    /^\/vrooli\.web_console\.v1\.sessions\.SessionsService\/(?:Create|List)$/.test(path)
   if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(peer) ||
       !['localhost:' + uiPort, '127.0.0.1:' + uiPort].includes(req.headers.host) ||
       (req.headers['sec-fetch-site'] !== 'same-origin' && req.headers.origin !== 'http://' + req.headers.host) ||
-      !/^\/(?:api\/)?v1\/(?:browser\/|device\/targets|workspace\/sessions\/[^/]+\/target)/.test(req.url)) return {}
+      (!conversation && !/^\/(?:api\/)?v1\/(?:browser\/|desktop(?:-bridge)?\/|device\/targets|workspace\/sessions\/[^/]+\/target)/.test(path))) return {}
   try {
     const root = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
     return { [key]: readFileSync(join(root, 'vrooli', 'web-console', 'proxy-' + uiPort + '.key'), 'utf8') }

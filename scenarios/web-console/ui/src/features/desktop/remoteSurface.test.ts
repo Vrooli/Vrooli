@@ -119,7 +119,7 @@ describe("shared remote-surface input contract", () => {
     expect(() => boundedClipboardText("é".repeat(REMOTE_SURFACE_CLIPBOARD_LIMIT / 2 + 1))).toThrow("64 KiB");
   });
 
-  it("keeps browser page text input within BAS's smaller UTF-8 byte cap", () => {
+  it("keeps browser page text input within Device Control's smaller UTF-8 byte cap", () => {
     expect(boundedRemoteTextInput("é".repeat(REMOTE_SURFACE_TEXT_INPUT_LIMIT / 2))).toBe("é".repeat(REMOTE_SURFACE_TEXT_INPUT_LIMIT / 2));
     expect(() => boundedRemoteTextInput("é".repeat(REMOTE_SURFACE_TEXT_INPUT_LIMIT / 2 + 1))).toThrow("4 KiB");
   });
@@ -134,8 +134,8 @@ describe("shared remote-surface input contract", () => {
 
 describe("shared workspace surface handoff contract", () => {
   it("projects focus, access, lease and lifecycle through one shared presentation contract", () => {
-    expect(workspaceSurfacePresentationAttributes("bas", "controlling", true, true)).toMatchObject({
-      "data-surface-owner": "bas", "data-surface-lifecycle": "ready", "data-surface-access": "control",
+    expect(workspaceSurfacePresentationAttributes("device-control.browser", "controlling", true, true)).toMatchObject({
+      "data-surface-owner": "device-control.browser", "data-surface-lifecycle": "ready", "data-surface-access": "control",
       "data-surface-lease-held": "true", "data-surface-can-control": "true", "data-surface-focused": "true",
     });
     expect(workspaceSurfacePresentationAttributes("device-control", "reconnecting", false, true)).toMatchObject({
@@ -148,7 +148,7 @@ describe("shared workspace surface handoff contract", () => {
     });
   });
 
-  it.each<WorkspaceSurfaceOwner>(["bas", "device-control", "file-preview"])("keeps %s as the fixed owner through focus, close, and failure", (owner) => {
+  it.each<WorkspaceSurfaceOwner>(["device-control.browser", "device-control", "file-preview"])("keeps %s as the fixed owner through focus, close, and failure", (owner) => {
     let state = createWorkspaceSurfaceContract(owner, `${owner}-surface`, owner !== "file-preview");
     state = transitionWorkspaceSurface(state, { type: "focus", focused: true });
     state = transitionWorkspaceSurface(state, { type: "request", operation: "open" });
@@ -171,7 +171,7 @@ describe("shared workspace surface handoff contract", () => {
     expect(state.focused).toBe(false);
   });
 
-  it.each<WorkspaceSurfaceOwner>(["bas", "device-control"])("shares lease grant and handback transitions for %s", (owner) => {
+  it.each<WorkspaceSurfaceOwner>(["device-control.browser", "device-control"])("shares lease grant and handback transitions for %s", (owner) => {
     let state = createWorkspaceSurfaceContract(owner, `${owner}-surface`, true);
     state = transitionWorkspaceSurface(state, { type: "request", operation: "open" });
     state = transitionWorkspaceSurface(state, { type: "owner-opened", owner, canControl: true });
@@ -191,7 +191,7 @@ describe("shared workspace surface handoff contract", () => {
     state = transitionWorkspaceSurface(state, { type: "owner-opened", owner: "file-preview", canControl: true });
     expect(state.canControl).toBe(false);
     expect(transitionWorkspaceSurface(state, { type: "request", operation: "takeover" })).toEqual(state);
-    expect(transitionWorkspaceSurface(state, { type: "owner-control-granted", owner: "bas", leaseHeld: true })).toEqual(state);
+    expect(transitionWorkspaceSurface(state, { type: "owner-control-granted", owner: "device-control.browser", leaseHeld: true })).toEqual(state);
     expect(transitionWorkspaceSurface(state, { type: "owner-control-granted", owner: "file-preview", leaseHeld: true })).toEqual(state);
   });
 
@@ -210,23 +210,23 @@ describe("shared workspace surface handoff contract", () => {
     state = transitionWorkspaceSurface(state, { type: "owner-opened", owner: "device-control", canControl: true });
     state = transitionWorkspaceSurface(state, { type: "request", operation: "reconnect" });
     expect(state.lifecycle).toBe("reconnecting");
-    expect(transitionWorkspaceSurface(state, { type: "owner-reconnected", owner: "bas", access: "observe", leaseHeld: false })).toEqual(state);
+    expect(transitionWorkspaceSurface(state, { type: "owner-reconnected", owner: "device-control.browser", access: "observe", leaseHeld: false })).toEqual(state);
     state = transitionWorkspaceSurface(state, { type: "owner-reconnected", owner: "device-control", access: "observe", leaseHeld: false });
     expect(state.lifecycle).toBe("ready");
     expect(state.access).toBe("observe");
   });
 
   it("preserves cleanup when close races an open or owner transition fails", () => {
-    let state = createWorkspaceSurfaceContract("bas", "browser-1", true);
+    let state = createWorkspaceSurfaceContract("device-control.browser", "browser-1", true);
     state = transitionWorkspaceSurface(state, { type: "request", operation: "open" });
     state = transitionWorkspaceSurface(state, { type: "request", operation: "close" });
     expect(state.pending).toBe("close");
-    state = transitionWorkspaceSurface(state, { type: "owner-opened", owner: "bas", canControl: true });
+    state = transitionWorkspaceSurface(state, { type: "owner-opened", owner: "device-control.browser", canControl: true });
     expect(state.pending).toBe("close");
-    state = transitionWorkspaceSurface(state, { type: "owner-failed", owner: "bas", message: "partial owner open" });
+    state = transitionWorkspaceSurface(state, { type: "owner-failed", owner: "device-control.browser", message: "partial owner open" });
     expect(state.lifecycle).toBe("failed");
     expect(state.pending).toBe("close");
-    state = transitionWorkspaceSurface(state, { type: "owner-closed", owner: "bas" });
+    state = transitionWorkspaceSurface(state, { type: "owner-closed", owner: "device-control.browser" });
     expect(state.lifecycle).toBe("closed");
     expect(state.pending).toBeUndefined();
   });

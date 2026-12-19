@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -33,6 +34,7 @@ func (s *Server) googleIntegrationProxy(w http.ResponseWriter, r *http.Request, 
 }
 
 func (s *Server) googleIntegrationProxyWithClient(w http.ResponseWriter, r *http.Request, client *http.Client, hubPath string, methods ...string) {
+	w.Header().Set("Cache-Control", "no-store")
 	if !webConsoleSameOrigin(w, r) {
 		return
 	}
@@ -87,6 +89,7 @@ func (s *Server) googleIntegrationProxyWithClient(w http.ResponseWriter, r *http
 		}
 	}
 
+	var profileID string
 	body := io.Reader(nil)
 	if r.Method == http.MethodPut || r.Method == http.MethodPost {
 		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, googleProxyBodyMax))
@@ -98,6 +101,16 @@ func (s *Server) googleIntegrationProxyWithClient(w http.ResponseWriter, r *http
 			}
 			writeGoogleIntegrationFailure(w, r, hubPath, "invalid_body", "Google setup request body could not be read", errors.New("Google setup request body read failed"))
 			return
+		}
+		if hubPath == googleSecretPath {
+			var input struct {
+				ID string `json:"id"`
+			}
+			if json.Unmarshal(data, &input) != nil || strings.TrimSpace(input.ID) == "" {
+				writeGoogleIntegrationFailure(w, r, hubPath, "invalid_argument", "Google client profile is required", nil)
+				return
+			}
+			profileID = strings.TrimSpace(input.ID)
 		}
 		body = bytes.NewReader(data)
 	}
@@ -111,7 +124,10 @@ func (s *Server) googleIntegrationProxyWithClient(w http.ResponseWriter, r *http
 		writeGoogleIntegrationFailure(w, r, hubPath, "upstream_failed", "Google account setup is temporarily unavailable", errors.New("Integration Hub request could not be constructed"))
 		return
 	}
-	hubHeaders(upstreamRequest.Header, r)
+	if err := s.applyOwnerHeaders(r.Context(), r, "integration-hub", upstreamRequest.Header); err != nil {
+		writeGoogleIntegrationFailure(w, r, hubPath, "permission_denied", "Verified owner access required", err)
+		return
+	}
 	if body != nil {
 		upstreamRequest.Header.Set("Content-Type", "application/json")
 	}
@@ -132,6 +148,14 @@ func (s *Server) googleIntegrationProxyWithClient(w http.ResponseWriter, r *http
 		writeGoogleIntegrationFailure(w, r, hubPath, "upstream_failed", "Google account setup redirected unexpectedly", errors.New("unexpected redirect"))
 		return
 	}
+	// A credential write is one-way. Do not relay upstream error text,
+	// extra fields or an acknowledgement for a different profile.
+	if hubPath == googleSecretPath && response.StatusCode >= http.StatusBadRequest {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(response.StatusCode)
+		_, _ = io.WriteString(w, `{"error":"Google client secret could not be saved"}`)
+		return
+	}
 	responseBody, err := io.ReadAll(io.LimitReader(response.Body, googleProxyReplyMax+1))
 	if err != nil || len(responseBody) > googleProxyReplyMax {
 		cause := errors.New("Integration Hub response exceeded the configured limit")
@@ -141,7 +165,20 @@ func (s *Server) googleIntegrationProxyWithClient(w http.ResponseWriter, r *http
 		writeGoogleIntegrationFailure(w, r, hubPath, "upstream_failed", "Google account setup response is unavailable", cause)
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
+	if hubPath == googleSecretPath {
+		var ack struct {
+			ID               string `json:"id"`
+			SecretConfigured bool   `json:"secret_configured"`
+		}
+		if json.Unmarshal(responseBody, &ack) != nil || ack.ID != profileID || !ack.SecretConfigured {
+			writeGoogleIntegrationFailure(w, r, hubPath, "upstream_failed", "Google client secret storage was not confirmed", nil)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(response.StatusCode)
+		_ = json.NewEncoder(w).Encode(ack)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(response.StatusCode)
 	_, _ = w.Write(responseBody)

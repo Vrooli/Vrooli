@@ -112,7 +112,7 @@ func (s *Lifecycle) Archive(ctx context.Context, owner, id string) (LifecycleTas
 		id, status, task.ArchivedAt, task.ArchiveRevision); err != nil {
 		return task, err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE work_items SET status='archived',updated_at=? WHERE id=?`, task.ArchivedAt, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE work_items SET status='archived',updated_at=?,revision=revision+1 WHERE id=?`, task.ArchivedAt, id); err != nil {
 		return task, err
 	}
 	if err := s.archiveAllocations(ctx, tx, id, now); err != nil {
@@ -148,7 +148,7 @@ func (s *Lifecycle) Undo(ctx context.Context, owner, id, revision string) error 
 	if err := s.restoreAllocations(ctx, tx, id, now); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE work_items SET status=?,updated_at=? WHERE id=?`, previous, s.clock.Now().UTC().Format(time.RFC3339Nano), id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE work_items SET status=?,updated_at=?,revision=revision+1 WHERE id=?`, previous, s.clock.Now().UTC().Format(time.RFC3339Nano), id); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM work_item_archives WHERE work_item_id=?`, id); err != nil {

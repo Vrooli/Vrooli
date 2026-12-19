@@ -306,7 +306,7 @@
     "chromeHint": "Use a tab already open in Chrome or start one",
     "choose": "Connect a device",
     "browser": "Browser",
-    "browserHint": "New or your Chrome",
+    "browserHint": "Google Chrome, virtual, or cloud",
     "browserAccess": "Sign-ins stay on this computer.",
     "default": "Open managed browser",
     "create": "Create browser",
@@ -377,10 +377,11 @@
     "permission": "Opening Live starts in view-only mode. Taking control is a separate step.",
     "provider": "Browser provider",
     "managed": "Managed on this host",
-    "cloud": "Browserbase · paid",
+    "cloud": "Cloud browser",
     "cloudRisk": "Browserbase hosts this session remotely and can charge the configured account. A new session starts billing when created.",
     "cloudApproval": "I approve starting a paid Browserbase session.",
     "cloudOffline": "This remote session ended. Create a new paid session explicitly to continue.",
+    "stillOffline": "Still not reachable. Complete the steps above, then try again.",
     "cloudButton": "Start paid session",
     "pairingStarted": "Enter the six characters shown on your TV. The code uses numbers and letters A to F.",
     "pairingStarting": "Requesting a code…",
@@ -407,7 +408,11 @@
     "developerSteps": "In Settings, open About phone. Find Build number and tap it seven times. On Samsung, look under Software information. Go back to Settings and search for Developer options.",
     "appleCable": "Plug your unlocked device into the Mac running Device Control.",
     "appleTrust": "If you trust this Mac, tap Trust on your device.",
-    "appleTools": "What does the Mac need?"
+    "appleTools": "What does the Mac need?",
+    "virtual": "Virtual browser",
+    "browserChooseTitle": "Choose how to use a browser",
+    "browserChooseLead": "Use Google Chrome, a virtual browser on this computer, or a cloud browser if available.",
+    "cloudHint": "Run a paid Browserbase session in the cloud."
   },
   "live": {
     "title": "Live",
@@ -1114,15 +1119,31 @@
       "state": "Not reachable",
       "title": "This phone is not reachable",
       "summary": "Device Control cannot reach the phone right now.",
-      "why": "The phone may be off, asleep, or on a different network.",
-      "step1": "Check the phone is on and on the same Wi-Fi as this computer.",
-      "step2": "Choose Reconnect, or plug it in with a USB cable."
+      "why": "A phone that was restarted usually turns wireless debugging off until it is unlocked again. It may also be off, asleep, or on a different network.",
+      "step1": "Unlock the phone and check that Wireless debugging is still on.",
+      "step2": "Make sure the phone is on the same Wi-Fi as this computer.",
+      "step3": "Choose Reconnect, or plug it in with a USB cable."
     },
     "offline": {
       "state": "Offline",
       "title": "This device is offline",
       "summary": "Device Control cannot reach this device right now."
     }
+  },
+  "pair": {
+    "title": "Pair this phone wirelessly",
+    "intro": "Android asks for a one-time pairing code before this computer can connect without a cable.",
+    "where": "On the phone, open Settings, then Developer options, then Wireless debugging, and tap Pair device with pairing code.",
+    "keep": "Keep that screen open. The code is only valid while it is shown.",
+    "code": "Six-digit code",
+    "placeholder": "000000",
+    "submit": "Pair",
+    "pairing": "Pairing…",
+    "paired": "Paired. Connecting to the phone…",
+    "invalid": "Enter the six digits shown on the phone.",
+    "failed": "Pairing did not finish. Keep the pairing screen open on the phone and try again.",
+    "again": "Try again",
+    "dismiss": "Not now"
   },
   "unlock": {
     "title": "How {{name}} unlocks",

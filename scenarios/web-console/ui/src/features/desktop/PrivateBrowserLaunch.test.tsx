@@ -21,20 +21,24 @@ describe("PrivateBrowserLaunch", () => {
     vi.stubGlobal("fetch", fetch);
     render(<PrivateBrowserLaunch open />);
     expect(screen.queryByRole("button", { name: "Source Ledger" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Device Control" })).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("passes native proof to the same origin and presents a one-time local link", async () => {
+  it.each([
+    ["Device Control", "device-control"],
+    ["Vrooli Memory", "vrooli-memory"],
+  ])("passes native proof to the same origin and presents a one-time %s link", async (name, scenario) => {
     nativeSession();
     const url = "http://abc23.localhost:49152/_vrooli/open#ABC23";
     const fetch = vi.fn(async () => Response.json({ url }, { status: 201 }));
     vi.stubGlobal("fetch", fetch);
     render(<PrivateBrowserLaunch open />);
-    fireEvent.click(await screen.findByRole("button", { name: "Vrooli Memory" }));
+    fireEvent.click(await screen.findByRole("button", { name }));
     const link = await screen.findByRole("link", { name: strings.privateBrowserLaunch.openInBrowser });
     expect(link).toHaveAttribute("href", url);
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
-    expect(fetch).toHaveBeenCalledWith(`${window.location.origin}/api/v1/private-browser/vrooli-memory`, {
+    expect(fetch).toHaveBeenCalledWith(`${window.location.origin}/api/v1/private-browser/${scenario}`, {
       method: "POST", headers: { "X-Vrooli-Local-Session": "fixture-local-session" }, credentials: "omit", cache: "no-store", redirect: "error",
     });
   });

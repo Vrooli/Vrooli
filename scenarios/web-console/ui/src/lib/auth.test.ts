@@ -47,7 +47,7 @@ it("keeps workspace navigation local and restores it after a clean PKCE callback
   vi.stubGlobal("crypto", {
     randomUUID: () => "state-1",
     getRandomValues: (bytes: Uint8Array) => bytes.fill(7),
-    subtle: { digest: vi.fn(async () => new Uint8Array(32).fill(9).buffer) },
+    subtle: { digest: vi.fn().mockResolvedValue(new Uint8Array(32).fill(9).buffer) },
   });
   authRequest.mockResolvedValueOnce({ authorization_url: "http://127.0.0.1:15000/auth/login" });
 
@@ -147,7 +147,50 @@ describe("completeWebAuthCallback", () => {
     expect(sessionStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
     await expect(reloadedAuth.getAccessToken()).resolves.toBe("reacquired");
     expect(reloadedAuth.getWebAccessToken()).toBe("reacquired");
-    expect(authRequest).toHaveBeenCalledWith("/api/v1/auth/subscription/access-token", { method: "GET", signal: expect.any(AbortSignal) });
+    expect(authRequest).toHaveBeenCalledWith("/api/v1/auth/subscription/access-token", { method: "GET", signal: expect.any(AbortSignal) as unknown });
+  });
+
+  it("opens a signed-out workspace without a subscription round trip for every request", async () => {
+    vi.resetModules();
+    const { getAccessToken } = await import("./auth");
+    const { APIError } = await import("./errors");
+    vi.useFakeTimers();
+    const signedOut = new APIError(401, { code: "subscription_sign_in_required" });
+    authRequest.mockRejectedValueOnce(signedOut)
+      .mockResolvedValueOnce({ access_token: "new-session", expires_at: "2099-01-01T00:00:00Z" });
+    for (let i = 0; i < 5; i++) {
+      await expect(getAccessToken()).resolves.toBeNull();
+      vi.advanceTimersByTime(500);
+    }
+    expect(authRequest).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(15_000);
+    await expect(getAccessToken()).resolves.toBe("new-session");
+  });
+
+  it("accepts a sign-in callback immediately after opening a signed-out workspace", async () => {
+    vi.resetModules();
+    const { getAccessToken } = await import("./auth");
+    const { APIError } = await import("./errors");
+    authRequest.mockRejectedValueOnce(new APIError(401, { code: "subscription_sign_in_required" }));
+    await expect(getAccessToken()).resolves.toBeNull();
+    sessionStorage.setItem(AUTH_STATE_KEY, "pending");
+    sessionStorage.setItem(AUTH_VERIFIER_KEY, "verifier");
+    sessionStorage.setItem(AUTH_REDIRECT_KEY, "http://127.0.0.1:3210/");
+    stubCallbackWindow("?code=one-use&state=pending");
+    authRequest.mockResolvedValueOnce({ access_token: "just-signed-in", expires_at: "2099-01-01T00:00:00Z" });
+    await expect(getAccessToken()).resolves.toBe("just-signed-in");
+    expect(authRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not remember a server error as a signed-out session", async () => {
+    vi.resetModules();
+    const { getAccessToken } = await import("./auth");
+    const { APIError } = await import("./errors");
+    const failure = new APIError(503, { code: "subscription_authority_unavailable" });
+    authRequest.mockRejectedValueOnce(failure)
+      .mockResolvedValueOnce({ access_token: "recovered", expires_at: "2099-01-01T00:00:00Z" });
+    await expect(getAccessToken()).rejects.toBe(failure);
+    await expect(getAccessToken()).resolves.toBe("recovered");
   });
 
   it("reacquires a new access token after the in-memory token expires", async () => {
@@ -166,7 +209,7 @@ describe("completeWebAuthCallback", () => {
     authRequest.mockResolvedValueOnce({ access_token: "second", expires_at: new Date(now + 3_600_000).toISOString() });
     await expect(getAccessToken()).resolves.toBe("second");
     expect(authRequest).toHaveBeenCalledTimes(2);
-    expect(authRequest).toHaveBeenLastCalledWith("/api/v1/auth/subscription/access-token", { method: "GET", signal: expect.any(AbortSignal) });
+    expect(authRequest).toHaveBeenLastCalledWith("/api/v1/auth/subscription/access-token", { method: "GET", signal: expect.any(AbortSignal) as unknown });
   });
 
   it("releases all callers of a stalled refresh and allows one fresh retry", async () => {
@@ -174,7 +217,7 @@ describe("completeWebAuthCallback", () => {
     const auth = await import("./auth");
     vi.useFakeTimers();
     authRequest.mockImplementationOnce((_, { signal }: RequestInit) => new Promise((_, reject) => {
-      signal?.addEventListener("abort", () => reject(signal.reason));
+      signal?.addEventListener("abort", () => { reject(new Error("Refresh aborted")); });
     })).mockResolvedValueOnce({ access_token: "recovered", expires_at: "2099-01-01T00:00:00Z" });
     const pending = Promise.allSettled([auth.getAccessToken(), auth.getAccessToken()]);
     await vi.advanceTimersByTimeAsync(20_000);
@@ -213,10 +256,10 @@ describe("signOut", () => {
 
   it("forgets unredeemed sign-in state even when disconnect is offline", async () => {
     const keys = [AUTH_STATE_KEY, AUTH_VERIFIER_KEY, AUTH_REDIRECT_KEY];
-    keys.forEach(key => sessionStorage.setItem(key, "pending"));
+    for (const key of keys) sessionStorage.setItem(key, "pending");
     authRequest.mockRejectedValueOnce(new Error("offline"));
     await expect(signOut()).rejects.toThrow("offline");
-    keys.forEach(key => expect(sessionStorage.getItem(key)).toBeNull());
+    for (const key of keys) expect(sessionStorage.getItem(key)).toBeNull();
   });
 
   it("revokes the server session and clears the in-memory token", async () => {

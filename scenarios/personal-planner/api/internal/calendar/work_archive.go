@@ -41,7 +41,7 @@ func RestoreArchivedWorkAllocations(ctx context.Context, tx *sql.Tx, clock sched
 		if err != nil {
 			return err
 		}
-		if err := r.validatePlacement(ctx, tx, a, id, 0); err != nil {
+		if err := r.validatePlacement(ctx, tx, a, id); err != nil {
 			return err
 		}
 		a.State = "accepted"

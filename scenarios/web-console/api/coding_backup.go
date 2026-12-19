@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -221,6 +222,7 @@ func (s *Server) codingBackupHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	harness := r.URL.Query().Get("harness")
 	sessionID := r.URL.Query().Get("session_id")
+	onCredits := false
 	if sessionID != "" {
 		if s.sessionStore == nil {
 			writeRequestCatalogError(w, r, operation, "dependency_unavailable", "Session storage is temporarily unavailable")
@@ -236,19 +238,16 @@ func (s *Server) codingBackupHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		harness = string(row.AgentType)
+		onCredits = sessionOnCredits(row)
 	}
 	if r.Method == http.MethodGet {
 		limit := s.codingBackupLimit(r.Context(), harness, r.URL.Query().Get("session_id"))
-		grantHarness := harness
-		if harness == "claude" {
-			grantHarness = "opencode"
-		}
-		g := s.savedBackupGrant(r.Context(), grantHarness)
+		g := s.savedBackupGrant(r.Context(), harness)
 		var consent *cliutil.CodingBackupConsent
 		if g != nil && !g.RevocationPending {
 			consent = &g.Consent
 		}
-		writeNoStoreJSON(w, 200, map[string]any{"revocation_pending": g != nil && g.RevocationPending, "on_credits": activePaidCodingSessions.Environment(sessionID) != nil, "limit": limit, "consent": consent, "decision": cliutil.CodingBackupDecision(time.Now(), limit, consent, "live", false)})
+		writeNoStoreJSON(w, 200, map[string]any{"revocation_pending": g != nil && g.RevocationPending, "on_credits": onCredits, "limit": limit, "consent": consent, "decision": cliutil.CodingBackupDecision(time.Now(), limit, consent, "live", false)})
 		return
 	}
 	s.codingBackupOperations.Lock()
@@ -271,58 +270,59 @@ func (s *Server) codingBackupHandler(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, operation, &consent) {
 		return
 	}
+	if code, message, err := s.grantCodingBackup(r.Context(), owner, consent); code != "" {
+		writeRequestCatalogFailure(w, r, operation, code, message, err)
+		return
+	}
+	writeNoStoreJSON(w, 200, consent)
+}
+
+// grantCodingBackup replaces any earlier grant for the harness with bounded
+// consent: LPBS issues a parent key capped at MaxCredits, the door confirms the
+// model is eligible for this harness, and the record is kept by the credential
+// authority. Callers hold codingBackupOperations. It returns a catalog code and
+// message on refusal.
+func (s *Server) grantCodingBackup(ctx context.Context, owner string, consent cliutil.CodingBackupConsent) (string, string, error) {
 	if !consent.Valid(time.Now()) {
-		writeRequestCatalogError(w, r, "coding_backup.consent", "invalid_argument", "Choose a harness, account, model, positive cap and expiry within 24 hours")
-		return
+		return "invalid_argument", "Choose a harness, account, model, positive cap and expiry within 24 hours", nil
 	}
-	if err := s.revokeBackupGrant(r.Context(), s.savedBackupGrant(r.Context(), consent.Harness)); err != nil {
-		writeRequestCatalogFailure(w, r, operation, "credential_authority_unavailable", "Revoke the previous backup keys before replacing consent", err)
-		return
+	if err := s.revokeBackupGrant(ctx, s.savedBackupGrant(ctx, consent.Harness)); err != nil {
+		return "credential_authority_unavailable", "Revoke the previous backup keys before replacing consent", err
 	}
-	authority, device, err := s.codingAuthorityDevice(r.Context(), consent.Account, consent.MaxCredits)
+	authority, device, err := s.codingAuthorityDevice(ctx, consent.Account, consent.MaxCredits)
 	if err != nil {
-		code := codingBackupAuthorityErrorCode(err)
-		writeRequestCatalogFailure(w, r, operation, code, "The selected credits account could not be verified", err)
-		return
+		return codingBackupAuthorityErrorCode(err), "The selected credits account could not be verified", err
 	}
-	models, _, err := authority.models(r.Context(), device.Key, consent.Harness)
+	release := func() { paidCodingBinding{authority: authority, device: device}.revoke() }
+	models, _, err := authority.models(ctx, device.Key, consent.Harness)
 	if err != nil {
-		(paidCodingBinding{authority: authority, device: device}).revoke()
-		writeRequestCatalogFailure(w, r, operation, codingBackupAuthorityErrorCode(err), "Eligible coding models could not be loaded", err)
-		return
+		release()
+		return codingBackupAuthorityErrorCode(err), "Eligible coding models could not be loaded", err
 	}
-	offered := false
-	for _, m := range models {
-		offered = offered || m.ID == consent.Model
+	if !slices.ContainsFunc(models, func(m codingModel) bool { return m.ID == consent.Model }) {
+		release()
+		return "invalid_argument", "That harness and model are not currently eligible for credits", nil
 	}
-	if !offered {
-		paidCodingBinding{authority: authority, device: device}.revoke()
-		writeRequestCatalogError(w, r, "coding_backup.consent", "invalid_argument", "That harness and model are not currently eligible for credits")
-		return
+	if s.credentialClient == nil {
+		release()
+		return "credential_authority_unavailable", "Credential authority is temporarily unavailable", nil
 	}
-	g := &codingBackupGrant{Consent: consent, Authority: authority, Device: device, Owner: owner}
 	record := cliutil.CodingBackupRecord{Consent: consent, Owner: owner, BaseURL: authority.BaseURL, ParentID: device.ID, ParentKey: device.Key}
 	encoded, _ := json.Marshal(record)
-	if s.credentialClient == nil {
-		paidCodingBinding{authority: authority, device: device}.revoke()
-		writeRequestCatalogError(w, r, "coding_backup.consent", "credential_authority_unavailable", "Credential authority is temporarily unavailable")
-		return
-	}
-	if _, err := s.credentialClient.Provision(r.Context(), credentialclient.ProvisionRequest{Identity: cliutil.CodingBackupIdentity, Field: cliutil.CodingBackupField(owner, consent.Harness), Value: string(encoded)}); err != nil {
-		paidCodingBinding{authority: authority, device: device}.revoke()
-		writeRequestCatalogFailure(w, r, operation, "credential_authority_unavailable", "Could not save backup consent", err)
-		return
+	if _, err := s.credentialClient.Provision(ctx, credentialclient.ProvisionRequest{Identity: cliutil.CodingBackupIdentity, Field: cliutil.CodingBackupField(owner, consent.Harness), Value: string(encoded)}); err != nil {
+		release()
+		return "credential_authority_unavailable", "Could not save backup consent", err
 	}
 	s.codingBackupMu.Lock()
 	if s.codingBackups == nil {
 		s.codingBackups = map[string]*codingBackupGrant{}
 	}
-	s.codingBackups[owner+"/"+consent.Harness] = g
+	s.codingBackups[owner+"/"+consent.Harness] = &codingBackupGrant{Consent: consent, Authority: authority, Device: device, Owner: owner}
 	s.codingBackupMu.Unlock()
 	// Parent revocation closes active children at consent expiry as well as
 	// preventing new launches. Children also receive no longer than this TTL.
-	time.AfterFunc(time.Until(consent.ExpiresAt), func() { paidCodingBinding{authority: authority, device: device}.revoke() })
-	writeNoStoreJSON(w, 200, consent)
+	time.AfterFunc(time.Until(consent.ExpiresAt), release)
+	return "", "", nil
 }
 
 // resolveCodingBackup runs before composing a new native command. An explicit
@@ -359,88 +359,6 @@ func backupCreateInput(in sessionsH.CreateInput, g *codingBackupGrant) sessionsH
 	in.BusinessAccountID = g.Consent.Account
 	in.DisplayLabel = launch.AgentID + " · Vrooli credits"
 	return in
-}
-
-func (s *Server) codingBackupRestart(w http.ResponseWriter, r *http.Request) {
-	const operation = "coding_backup.restart"
-	if !webConsoleSameOrigin(w, r) {
-		return
-	}
-	var req struct {
-		SessionID string `json:"session_id"`
-		Source    string `json:"source"`
-		Harness   string `json:"harness"`
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, 4096)
-	if !decodeJSON(w, r, operation, &req) {
-		return
-	}
-	if s.sessionStore == nil {
-		writeRequestCatalogError(w, r, operation, "dependency_unavailable", "Session storage is temporarily unavailable")
-		return
-	}
-	if strings.TrimSpace(req.SessionID) == "" || req.Source != "credits" && req.Source != "subscription" {
-		writeRequestCatalogError(w, r, "coding_backup.restart", "invalid_argument", "A session and valid backup source are required")
-		return
-	}
-	owner := codingBackupOwner(r.Context())
-	if owner == "" {
-		writeRequestCatalogError(w, r, operation, "unauthorized", "Sign in to restart a coding session")
-		return
-	}
-	row, err := s.sessionStore.Get(r.Context(), req.SessionID)
-	if errors.Is(err, sql.ErrNoRows) || err == nil && row.Owner != owner {
-		writeRequestCatalogError(w, r, "coding_backup.restart", "session_not_found", "Session unavailable")
-		return
-	}
-	if err != nil {
-		writeRequestCatalogFailure(w, r, operation, "dependency_unavailable", "Session storage is temporarily unavailable", err)
-		return
-	}
-	harness := string(row.AgentType)
-	originalHarness := harness
-	if harness == "claude" && req.Harness == "opencode" && req.Source == "credits" {
-		harness = "opencode"
-	}
-	if !cliutil.SupportsModelSource(harness) {
-		writeRequestCatalogError(w, r, "coding_backup.restart", "invalid_argument", "Start OpenCode with a summary to change harness; this session cannot silently switch")
-		return
-	}
-	launch := codingBackupLaunch{Subscription: req.Source == "subscription"}
-	if !launch.Subscription {
-		launch.Grant = s.backupGrant(r.Context(), harness)
-		var consent *cliutil.CodingBackupConsent
-		if launch.Grant != nil {
-			consent = &launch.Grant.Consent
-		}
-		limit := s.codingBackupLimit(r.Context(), originalHarness, row.ID)
-		if originalHarness == "claude" && harness == "opencode" {
-			limit.Harness = harness
-		}
-		if cliutil.CodingBackupDecision(time.Now(), limit, consent, "live", true) != "credits" {
-			writeRequestCatalogError(w, r, "coding_backup.restart", "session_state_conflict", "Current limit and unexpired consent are required")
-			return
-		}
-	}
-	in := sessionsH.CreateInput{AgentLaunch: &sessionsH.AgentLaunch{AgentID: harness}, Shell: row.Shell, Cols: int(row.Cols), Rows: int(row.Rows), Backend: string(row.Backend), LaunchCommand: harness, ExecuteLaunchCommand: true, AgentType: harness, Origin: "ui", Owner: row.Owner, TargetID: "local", WorkingDir: row.CWD, DisplayLabel: harness}
-	in.RestartSummary = s.codingRestartSummary(r.Context(), row)
-	in.IdempotencyKey = "coding-backup:" + row.ID + ":" + req.Source
-	if launch.Grant != nil {
-		in = backupCreateInput(in, launch.Grant)
-		in.IdempotencyKey += ":" + launch.Grant.Device.ID
-	}
-	if s.desktopCreateSession == nil {
-		writeRequestCatalogError(w, r, "coding_backup.restart", "dependency_unavailable", "Session service is temporarily unavailable")
-		return
-	}
-	created, err := s.desktopCreateSession(context.WithValue(r.Context(), codingBackupContextKey{}, launch), in)
-	if err != nil {
-		writeRequestCatalogFailure(w, r, "coding_backup.restart", "session_state_conflict", "The replacement session could not be started", err)
-		return
-	}
-	// Leave the original transcript and session available for reference; the
-	// replacement starts from a bounded summary, never claims cross-provider resume.
-	writeNoStoreJSON(w, 200, map[string]any{"id": created.ID, "name": created.DisplayLabel})
 }
 
 func codingBackupAuthorityErrorCode(err error) string {

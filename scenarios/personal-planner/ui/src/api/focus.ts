@@ -1,10 +1,10 @@
 import { createClient } from "@connectrpc/connect";
-import { FocusService, type ActualCorrection, type FocusSession } from "@vrooli/proto-types/personal-planner/v1/focus/focus_pb";
+import { FocusService, type FocusSession } from "@vrooli/proto-types/personal-planner/v1/focus/focus_pb";
 
 import { API_BASE, plannerFetch, transport } from "./client";
 import { invalidResponse, isRecord, readResponseJson, readResponseList } from "./privateResponse";
 
-export const focusClient = createClient(FocusService, transport);
+const focusClient = createClient(FocusService, transport);
 
 export type Actual = {
   id: string;
@@ -72,16 +72,6 @@ export async function endFocus(session: FocusSession, idempotencyKey = ""): Prom
   return requireSession(await focusClient.endFocus(focusTransition(session, idempotencyKey)));
 }
 
-export async function fetchFocusLedger(localDate: string): Promise<{ actuals: Actual[]; unconfirmedSessions: FocusSession[] }> {
-  const { actuals, unconfirmedSessions } = await focusClient.listActuals({ localDate });
-  return { actuals, unconfirmedSessions };
-}
-
-export async function fetchActualCorrections(input: { actualId?: string; localDate?: string; limit?: number } = {}): Promise<ActualCorrection[]> {
-  const response = await focusClient.listActualCorrections({ actualId: input.actualId ?? "", localDate: input.localDate ?? "", limit: input.limit ?? 100 });
-  return response.corrections;
-}
-
 type RecordActual = {
   title: string;
   localDate: string;
@@ -112,34 +102,6 @@ export async function recordManualActual(input: RecordActual): Promise<Actual> {
   });
   if (!response.actual) throw new Error("Focus service returned no actual");
   return response.actual;
-}
-
-export async function correctActual(actual: Actual, input: { reportedMinutes: number; certainty?: string; note?: string; idempotencyKey?: string }): Promise<Actual> {
-  const response = await focusClient.correctActual({ id: actual.id, expectedRevision: actual.revision, reportedMinutes: BigInt(input.reportedMinutes), certainty: input.certainty ?? actual.certainty, note: input.note ?? actual.note, idempotencyKey: input.idempotencyKey ?? "" });
-  if (!response.actual) throw new Error("Focus service returned no actual");
-  return response.actual;
-}
-
-export type SessionNote = { sessionId: string; localDate: string; note: string; updatedAt: string };
-
-function decodeSessionNote(value: unknown): SessionNote {
-  if (!isRecord(value) || typeof value.session_id !== "string" || typeof value.local_date !== "string"
-    || typeof value.note !== "string" || typeof value.updated_at !== "string") {
-    throw invalidResponse();
-  }
-  return { sessionId: value.session_id, localDate: value.local_date, note: value.note, updatedAt: value.updated_at };
-}
-
-export async function saveSessionNote(input: { sessionId: string; note: string }): Promise<SessionNote> {
-  const response = await plannerFetch(`${API_BASE}/api/v1/focus/${encodeURIComponent(input.sessionId)}/note`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note: input.note }) });
-  if (!response.ok) throw new Error("The focus note could not be saved");
-  return decodeSessionNote(await readResponseJson(response));
-}
-
-export async function fetchSessionNotes(localDate = ""): Promise<SessionNote[]> {
-  const response = await plannerFetch(`${API_BASE}/api/v1/focus/notes?date=${encodeURIComponent(localDate)}`, { cache: "no-store" });
-  if (!response.ok) throw new Error("Focus notes are unavailable");
-  return readResponseList(response, decodeSessionNote);
 }
 
 export type PauseEvent = { id: string; sessionId: string; localDate: string; reason: "interrupted" | "blocked" | "distracted" | "rest" | "other"; recordedAt: string };

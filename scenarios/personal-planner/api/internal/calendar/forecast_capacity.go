@@ -48,11 +48,14 @@ func ReadForecastDayForOwner(ctx context.Context, db database.SQLExecutor, clock
 		AvailableMinutes: day.available, FreeMinutes: day.breathingRoom(), FixedFreeMinutes: fixed.breathingRoom(), ReserveMinutes: day.reserveMinutes}
 	// A fixed block appearing after acceptance can invalidate a reservation.
 	// Accepted intervals remain reserved while conflict resolution is pending.
+	// Hours do not: the owner may reserve time outside them.
+	taken := day.fixedBusy()
 	for _, allocation := range day.allocations {
-		feasible := allocation.Dated || fixed.fits(allocation.StartMinutes, allocation.DurationMinutes+allocation.SetupMinutes)
+		start, end := allocation.StartMinutes, allocation.StartMinutes+allocation.DurationMinutes+allocation.SetupMinutes
+		feasible := allocation.Dated || start >= 0 && end <= 1440 && !overlapsAny(taken, start, end)
 		result.Reservations = append(result.Reservations, ForecastReservation{Allocation: allocation, Feasible: feasible})
 		if feasible && !allocation.Dated {
-			fixed.reserve(allocation)
+			taken = append(taken, capacityInterval{start, end})
 		}
 	}
 	sort.SliceStable(result.Reservations, func(i, j int) bool { return !result.Reservations[i].Dated && result.Reservations[j].Dated })
@@ -73,8 +76,8 @@ func (d daySchedule) remaining(elapsed int) daySchedule {
 				continue
 			}
 		} else {
-			// Charge elapsed accepted time against the cap until reconciled.
-			// An elapsed reservation does not establish actual progress.
+			// Report elapsed accepted time; the remaining windows already
+			// exclude it. An elapsed reservation does not establish progress.
 			setupEnd := allocation.StartMinutes + allocation.SetupMinutes
 			end := setupEnd + allocation.DurationMinutes
 			remaining.elapsedOccupied += max(0, min(elapsed, end)-allocation.StartMinutes)

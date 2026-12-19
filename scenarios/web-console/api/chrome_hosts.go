@@ -26,7 +26,7 @@ const chromeHostsPath = "/api/v1/browser/hosts"
 const chromeExtensionOrigin = "chrome-extension://offokopcpedbcbhcpgfclbhgnibkjeem"
 
 // Only the extension's receipt digest survives restart. A registration routes
-// requests, never grants browser access. BAS and Agent Manager still issue and
+// requests, never grants browser access. Device Control and Agent Manager still issue and
 // consume each one-time code and own the resulting tab lease.
 const chromeHostSchema = `CREATE TABLE IF NOT EXISTS chrome_hosts (
  id TEXT PRIMARY KEY, owner_key TEXT NOT NULL, digest TEXT UNIQUE NOT NULL,
@@ -38,9 +38,15 @@ type chromeRequest struct {
 	panePairResponse
 	RequestID   string `json:"request_id"`
 	Destination string `json:"destination"`
+	Pending     bool   `json:"pending,omitempty"`
 }
 type chromeOffer struct {
 	owner   string
+	expires time.Time
+}
+type chromePending struct {
+	owner   string
+	host    string
 	expires time.Time
 }
 type chromeHosts struct {
@@ -51,10 +57,19 @@ type chromeHosts struct {
 	agentListeners map[string]chan chromeRequest
 	ready          map[string]string
 	launching      map[string]bool
+	access         map[string]chromeAccess
+	returns        map[string]chromeReturn
+	pending        map[string]chromePending
+	hub            *ConversationHub
 }
 
 func newChromeHosts(db dbx.Handle) *chromeHosts {
-	return &chromeHosts{db: db, offers: map[string]chromeOffer{}, listeners: map[string]chan chromeRequest{}, agentListeners: map[string]chan chromeRequest{}, ready: map[string]string{}, launching: map[string]bool{}}
+	return &chromeHosts{
+		db: db, offers: make(map[string]chromeOffer),
+		listeners: make(map[string]chan chromeRequest), agentListeners: make(map[string]chan chromeRequest),
+		ready: make(map[string]string), launching: make(map[string]bool), access: make(map[string]chromeAccess), returns: make(map[string]chromeReturn),
+		pending: make(map[string]chromePending),
+	}
 }
 func chromeDigest(value string) string {
 	sum := sha256.Sum256([]byte(value))
@@ -79,20 +94,34 @@ func chromeOwner(r *http.Request) string {
 	return chromeDigest(p.OwnerSubject())
 }
 
-func (h *chromeHosts) offer(r *http.Request, expires time.Time) (string, string) {
+// The extension checks a pinned loopback origin with an opaque routing
+// token. Neither registrations nor selected-tab reminders carry a grant.
+type chromeRoute struct {
+	API   string `json:"api"`
+	Token string `json:"token"`
+}
+
+func newChromeRoute() *chromeRoute {
 	port, err := strconv.ParseUint(os.Getenv("API_PORT"), 10, 16)
-	if err != nil || port == 0 || !localOperatorTransport(r) {
-		return "", ""
-	}
-	owner := chromeOwner(r)
-	if owner == "" {
-		return "", ""
+	if err != nil || port == 0 {
+		return nil
 	}
 	var key [32]byte
 	if _, err := rand.Read(key[:]); err != nil {
+		return nil
+	}
+	return &chromeRoute{API: "http://127.0.0.1:" + strconv.Itoa(int(port)), Token: hex.EncodeToString(key[:])}
+}
+
+func (h *chromeHosts) offer(r *http.Request, expires time.Time) (string, string) {
+	owner := chromeOwner(r)
+	if owner == "" || !localOperatorTransport(r) {
 		return "", ""
 	}
-	code := hex.EncodeToString(key[:])
+	route := newChromeRoute()
+	if route == nil {
+		return "", ""
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := time.Now()
@@ -104,8 +133,8 @@ func (h *chromeHosts) offer(r *http.Request, expires time.Time) (string, string)
 	if len(h.offers) >= 128 {
 		return "", ""
 	}
-	h.offers[chromeDigest(code)] = chromeOffer{owner, expires}
-	return code, "http://127.0.0.1:" + strconv.Itoa(int(port))
+	h.offers[chromeDigest(route.Token)] = chromeOffer{owner, expires}
+	return route.Token, route.API
 }
 
 func (h *chromeHosts) mount(router *mux.Router, resolver *webConsoleBrowserPaneReceiptResolver) {
@@ -117,7 +146,10 @@ func (h *chromeHosts) mount(router *mux.Router, resolver *webConsoleBrowserPaneR
 		router.HandleFunc(chromeHostsPath+path, h.console(resolver)).Methods(method)
 	}
 	router.HandleFunc(chromeHostsPath+"/agent", h.agent(resolver)).Methods(http.MethodPost)
-	for _, path := range []string{"/register", "/poll", "/unregister", "/ready"} {
+	router.HandleFunc(chromeHostsPath+"/return", h.collectReturn(resolver)).Methods(http.MethodPost)
+	router.HandleFunc(chromeHostsPath+"/access", h.conversationAccess(resolver)).Methods(http.MethodPost)
+	router.HandleFunc(chromeHostsPath+"/pending", h.console(resolver)).Methods(http.MethodGet)
+	for _, path := range []string{"/register", "/poll", "/unregister", "/ready", "/pending"} {
 		router.HandleFunc(chromeHostsPath+path, h.extension).Methods(http.MethodPost)
 	}
 }
@@ -141,6 +173,10 @@ func (h *chromeHosts) console(resolver *webConsoleBrowserPaneReceiptResolver) ht
 			return
 		}
 		if r.Method == http.MethodGet {
+			if r.URL.Path == chromeHostsPath+"/pending" {
+				h.pendingStatus(w, r, owner)
+				return
+			}
 			h.list(w, r, owner)
 			return
 		}
@@ -176,19 +212,58 @@ func (h *chromeHosts) console(resolver *webConsoleBrowserPaneReceiptResolver) ht
 			h.remove(w, r, id)
 			return
 		}
-		if strings.TrimSpace(body.Session) == "" || (body.Destination != "new-tab" && body.Destination != "existing" && body.Destination != "google-cloud") {
+		if strings.TrimSpace(body.Session) == "" || (body.Destination != "new-tab" && body.Destination != "existing" && body.Destination != "google-cloud" && body.Destination != "agent-tab") {
 			w.WriteHeader(400)
 			return
 		}
 		h.mu.Lock()
 		listener := h.listeners[id]
+		agentTabs := body.Destination != "agent-tab" || h.agentListeners[id] != nil
 		h.mu.Unlock()
 		if listener == nil {
 			w.WriteHeader(409)
 			return
 		}
-		grant, ok := resolver.pairForHost(w, r, body.Session)
-		if !ok {
+		if !agentTabs {
+			// A dedicated tab requires the standing extension opt-in. Never
+			// fall back to an ordinary tab from this named destination.
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusConflict)
+			_, _ = io.WriteString(w, `{"error":"chrome_opt_in_required"}`)
+			return
+		}
+		grant, pairErr := resolver.pairForHostRequest(r, body.Session, body.Host)
+		if pairErr != nil {
+			var failure *pairForHostFailure
+			if errors.As(pairErr, &failure) && failure.code == "browser_run_not_active" {
+				expiry := time.Now().Add(8 * time.Hour)
+				h.mu.Lock()
+				sent := false
+				if ch := h.listeners[id]; ch == listener && ch != nil {
+					select {
+					case ch <- chromeRequest{
+						panePairResponse: panePairResponse{ExpiresAt: expiry},
+						RequestID:        body.Session,
+						Destination:      body.Destination,
+						Pending:          true,
+					}:
+						sent = true
+					default:
+					}
+				}
+				h.mu.Unlock()
+				if !sent {
+					w.WriteHeader(http.StatusConflict)
+					return
+				}
+				writeNoStoreJSON(w, http.StatusOK, map[string]any{"pending": true, "expires_at": expiry})
+				return
+			}
+			if errors.As(pairErr, &failure) {
+				writeRequestCatalogError(w, r, "browser_pane.pair", failure.code, failure.message)
+			} else {
+				writeRequestCatalogError(w, r, "browser_pane.pair", "dependency_unavailable", "Browser pairing is unavailable")
+			}
 			return
 		}
 		// Only deliver to the currently listening instance. Forget and disconnect
@@ -197,7 +272,7 @@ func (h *chromeHosts) console(resolver *webConsoleBrowserPaneReceiptResolver) ht
 		sent := false
 		if ch := h.listeners[id]; ch != nil && grant.ExpiresAt.After(time.Now()) {
 			select {
-			case ch <- chromeRequest{grant, body.Session, body.Destination}:
+			case ch <- chromeRequest{panePairResponse: grant, RequestID: body.Session, Destination: body.Destination}:
 				sent = true
 			default:
 			}
@@ -231,8 +306,9 @@ func (h *chromeHosts) list(w http.ResponseWriter, r *http.Request, owner string)
 		}
 		h.mu.Lock()
 		online := h.listeners[id] != nil
+		agentTabs := h.agentListeners[id] != nil
 		h.mu.Unlock()
-		hosts = append(hosts, map[string]any{"id": id, "label": "Chrome · " + hostname, "online": online})
+		hosts = append(hosts, map[string]any{"id": id, "label": "Chrome · " + hostname, "online": online, "agent_tabs": agentTabs})
 	}
 	if rows.Err() != nil {
 		w.WriteHeader(503)
@@ -241,18 +317,54 @@ func (h *chromeHosts) list(w http.ResponseWriter, r *http.Request, owner string)
 	writeNoStoreJSON(w, 200, map[string]any{"hosts": hosts})
 }
 
-func (h *chromeHosts) remove(w http.ResponseWriter, r *http.Request, id string) {
+func (h *chromeHosts) pendingStatus(w http.ResponseWriter, r *http.Request, owner string) {
+	session := strings.TrimSpace(r.URL.Query().Get("session_id"))
+	if !validBrowserSessionSelector(session) {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
 	h.mu.Lock()
-	defer h.mu.Unlock()
+	entry, ok := h.pending[session]
+	if ok && (entry.owner != owner || !entry.expires.After(time.Now())) {
+		delete(h.pending, session)
+		ok = false
+	}
+	h.mu.Unlock()
+	if !ok {
+		writeNoStoreJSON(w, http.StatusOK, map[string]any{"pending": false})
+		return
+	}
+	writeNoStoreJSON(w, http.StatusOK, map[string]any{"pending": true, "expires_at": entry.expires})
+}
+
+func (h *chromeHosts) remove(w http.ResponseWriter, r *http.Request, id string) {
+	var removed []string
+	h.mu.Lock()
 	if _, err := h.db.ExecContext(r.Context(), "DELETE FROM chrome_hosts WHERE id=?", id); err != nil {
+		h.mu.Unlock()
 		w.WriteHeader(503)
 		return
 	}
 	delete(h.ready, id)
+	for session, entry := range h.returns {
+		if entry.host == id {
+			delete(h.returns, session)
+			removed = append(removed, session)
+		}
+	}
+	for session, entry := range h.pending {
+		if entry.host == id {
+			delete(h.pending, session)
+		}
+	}
 	delete(h.agentListeners, id)
 	if ch := h.listeners[id]; ch != nil {
 		delete(h.listeners, id)
 		close(ch)
+	}
+	h.mu.Unlock()
+	for _, session := range removed {
+		h.accessChanged(session)
 	}
 	w.WriteHeader(204)
 }
@@ -278,24 +390,32 @@ func (h *chromeHosts) activate(ctx context.Context, digest string, register bool
 	return id, err
 }
 
-func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
+func chromeExtensionRequest(w http.ResponseWriter, r *http.Request) bool {
 	w.Header().Set("Cache-Control", "no-store")
 	peer, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil || !net.ParseIP(peer).IsLoopback() || r.Host != "127.0.0.1:"+os.Getenv("API_PORT") || len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != chromeExtensionOrigin {
 		w.WriteHeader(403)
-		return
+		return false
 	}
 	for _, header := range []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "CF-Connecting-IP", "Authorization", "Cookie", "X-Vrooli-Test-Mode"} {
 		if len(r.Header.Values(header)) > 0 {
 			w.WriteHeader(403)
-			return
+			return false
 		}
 	}
 	w.Header().Set("Access-Control-Allow-Origin", chromeExtensionOrigin)
+	return true
+}
+
+func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
+	if !chromeExtensionRequest(w, r) {
+		return
+	}
 	var body struct {
 		Token     string `json:"token"`
 		AgentTabs bool   `json:"agent_tabs"`
 		SessionID string `json:"session_id"`
+		RequestID string `json:"request_id"`
 	}
 	if !decodeChromeBody(w, r, &body) {
 		return
@@ -328,6 +448,28 @@ func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
 	if register {
 		h.mu.Unlock()
 		w.WriteHeader(204)
+		return
+	}
+	if r.URL.Path == chromeHostsPath+"/pending" {
+		if !validBrowserSessionSelector(body.RequestID) {
+			h.mu.Unlock()
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		var owner string
+		err := h.db.QueryRowContext(r.Context(), "SELECT owner_key FROM chrome_hosts WHERE id=?", id).Scan(&owner)
+		if err != nil {
+			h.mu.Unlock()
+			if errors.Is(err, sql.ErrNoRows) {
+				w.WriteHeader(403)
+			} else {
+				w.WriteHeader(503)
+			}
+			return
+		}
+		h.pending[body.RequestID] = chromePending{owner: owner, host: id, expires: time.Now().Add(8 * time.Hour)}
+		h.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	if r.URL.Path == chromeHostsPath+"/ready" {

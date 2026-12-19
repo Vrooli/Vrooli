@@ -314,6 +314,12 @@ func (s *Service) refreshInventory(ctx context.Context, scan inventoryScan) ([]D
 		return nil, err
 	}
 	defer finish()
+	// A phone that just rebooted can be invisible to a stale local adb server.
+	// Restart it (rate-limited) so the phone reappears over USB and can be
+	// unlocked, before this refresh enumerates.
+	if scan.scope == "all" || scan.includes("android-adb") {
+		s.recoverStaleADBServer(inventoryCtx)
+	}
 	if err := s.selectCast(inventoryCtx, &scan); err != nil {
 		return nil, err
 	}

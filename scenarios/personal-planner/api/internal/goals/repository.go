@@ -13,4 +13,7 @@ type Repository interface {
 	UpdateMilestoneStatus(context.Context, string, string, int64) (Milestone, error)
 	WorkItemExists(context.Context, string) (bool, error)
 	MilestonesExistForGoal(context.Context, string, []string) (bool, error)
+	Get(context.Context, string) (Goal, error)
+	Update(context.Context, UpdateInput) (Goal, error)
+	Complete(context.Context, string, string, int64) (Goal, error)
 }

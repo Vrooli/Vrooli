@@ -1,7 +1,10 @@
+import { useTranslation } from "react-i18next";
+import { strings } from "../../consts/strings";
 import { useRef, useState } from "react";
 
 export function BrowserControlOverlay({ onRelease }: { onRelease: () => void }) {
-  const [position, setPosition] = useState({ x: 0.5, y: 0 });
+  const { t } = useTranslation();
+  const [position, setPosition] = useState({ x: 1, y: 1 });
   const drag = useRef<{ id: number; downX: number; downY: number; x: number; y: number }>();
   const moved = useRef(false);
   const clamp = (value: number) => Math.min(1, Math.max(0, value));
@@ -11,8 +14,8 @@ export function BrowserControlOverlay({ onRelease }: { onRelease: () => void }) 
     <div className="absolute inset-3">
       <div className="absolute w-max"
         style={{ left: position.x * 100 + "%", top: position.y * 100 + "%", transform: `translate(${-100 * position.x}%, ${-100 * position.y}%)` }}>
-        <button type="button" title="Drag to move"
-          className="pointer-events-auto block h-8 cursor-grab touch-none select-none rounded-full border border-emerald-300/70 bg-slate-950/95 px-3 text-xs font-semibold text-emerald-100 shadow-md shadow-black/30 hover:bg-emerald-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 active:cursor-grabbing"
+        <button type="button" title={t(strings.browserAccess.dragRelease)}
+          className="pointer-events-auto block h-10 cursor-grab touch-none select-none rounded-full border border-emerald-300/70 bg-slate-950/95 px-3 text-xs font-semibold text-emerald-100 shadow-md shadow-black/30 hover:bg-emerald-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 active:cursor-grabbing"
           onClick={(event) => {
             if (!moved.current || event.detail === 0) onRelease();
           }}
@@ -38,7 +41,7 @@ export function BrowserControlOverlay({ onRelease }: { onRelease: () => void }) 
           }}
           onPointerUp={(event) => { if (drag.current?.id === event.pointerId) drag.current = undefined; }}
           onLostPointerCapture={(event) => { if (drag.current?.id === event.pointerId) drag.current = undefined; }}>
-          Release control
+          {t(strings.workspaceTargetCommand.releaseControl)}
         </button>
       </div>
     </div>

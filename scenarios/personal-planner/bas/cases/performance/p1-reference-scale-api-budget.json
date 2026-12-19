@@ -2,7 +2,7 @@
   "metadata": {
     "name": "p1-reference-scale-api-budget",
     "description": "Enforce the initial 500 ms p95 for warm Today reads and durable native task creation. Measures 50 same-origin requests per operation after warmup against the disposable reference-scale dataset. [REQ:PLAN-P1-011]",
-    "requirement": "OT-P1-011",
+    "requirement": "PLAN-P1-011",
     "version": "1",
     "labels": {
       "reset": "none",
@@ -41,7 +41,7 @@
           "label": "Wait for the app shell before seeding"
         },
         "wait": {
-          "selector": "@selector/pages.today",
+          "selector": "body[data-scene=\"today\"]",
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 20000
         }

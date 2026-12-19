@@ -3,133 +3,106 @@
 ## Shared contract
 
 Read the [UI Architecture shared guide](/scenarios/template-manager/docs/concepts/UI-ARCHITECTURE.md). Template Manager owns
-the common contract and its implementation references — the shell/slot
-taxonomy, the archetype catalog, the density and navigation conventions,
-and the rule that a scenario *configures* the react-component-library
-shell rather than redrawing it. This document records only what is
-specific to Personal Planner; it does not restate the shared contract.
+the common contract: the slot taxonomy, the archetype catalog and the rule that
+a scenario configures the react-component-library shell unless it records an
+ejection. This document records only what is specific to Personal Planner.
 
 ## Scenario details
 
-Personal Planner's UI is the operator-approved **Observatory**
-experience (decision D08). Its look, feel, motion, color, appearance
-model, and time-geometry rules are governed by the binding design
-contract in [`../../DESIGN.md`](../../DESIGN.md); the surface set and
-information architecture are owned by
-[`EXPERIENCE.md`](EXPERIENCE.md). This file describes the implemented
-mapping onto the shared shell and the product behavior that remains owned
-by Planner.
+The product UI is the **Observatory**, a rule-for-rule port of the approved v4
+redesign (Web Studio work `personal-planner-redesign`). It lives entirely in
+`ui/src/observatory`. The look is owned by [`../../DESIGN.md`](../../DESIGN.md);
+the surface set by [`EXPERIENCE.md`](EXPERIENCE.md).
 
-### Shell archetype and configuration
+### Layers
 
-Personal Planner uses the react-component-library **navigated-console**
-archetype — a resizable left sidebar and menu-backed phone navigation —
-styled by the Observatory theme. The shell is **configured, not
-redrawn**. The configuration lives in `ui/src/layout/` and
-`ui/manifest.json`, and touches these files:
-
-| File | Role | Observatory setting |
+| Layer | Folder | Owns |
 |---|---|---|
-| `ui/manifest.json` | Declares the shell to the platform. | `shell.archetype` = navigated console; plus `shell.asset`, `shell.entry`, `shell.export`. |
-| `ui/src/layout/AppShell.tsx` | Configures the shared shell and connects React Router. | `density` = `sidebar`; `mobileNav` = `menu-tabs`; `mainMode` = `fill`. The scenario also sets sidebar sizing, route scrolling, and status-bar fill. |
-| `ui/src/layout/navItems.tsx` | Navigation data rendered by the shared shell. | Today, Plan, Goals, Focus, Review, Search, and Settings. Today, Plan, Focus, and Review are the phone tabs; the other destinations remain in the navigation menu. |
-| `ui/src/layout/BrandMark.tsx` | The wordmark shown by the shared shell. | The Planner / Observatory mark. |
+| Look | `observatory/styles/observatory.css` | The v4 stylesheet. Theme, device and motion are classes on `<body>`: `night`/`day`, `desktop`/`phone`, `calm`. |
+| Pieces | `observatory/ui/` | Icon (one data map), Chk, Ring, Slider, ISeg, Chip, ItemRow, Drawer, Popover, Presence, states. Same DOM and class names as v4. |
+| World | `observatory/world/` | The scenery behind every page: sky gradient, procedural stars and Milky Way, clouds, balloon, comet, constellations, one plate per page. Decorative (`aria-hidden`). |
+| Sky | `observatory/sky/` | NOAA sun times and Auto/Day/Night resolution for the workspace's place. Pure. |
+| Domain | `observatory/model/` | Pure view-model functions: day fit, gaps, lane layout, capture parser, hours maths, inbox decisions, handoff parsing, review charts, goal landing. No React, no API. |
+| Data | `observatory/data/` | React Query hooks and mutations over the Connect clients. The only place protos appear. |
+| State | `observatory/state/` | Preferences, appearance, the overlay state machine and toasts. |
+| Shell | `observatory/shell/` | Rail, top bar (capture bar, sky control), phone tab bar, scroll camera, global keys. |
+| Pages | `observatory/pages/<page>/` | Today, Inbox, Calendar, Goals, Review, Settings. |
+| Overlays | `observatory/overlays/` | Task, event, inbox, place, nutrition, routines and what-if drawers; capture palette; focus scope; mini-bar. |
 
-Because these are shell *constants and data*, not a bespoke layout, the
-Observatory theme rides on the shared shell plumbing (tokens, spacing
-scale, semantic status roles) while expressing the editorial,
-place-making feel. If the navigated-console archetype ever cannot carry
-the editorial composition — most plausibly the decorative full-bleed
-scene band — record a scoped `shell-ejection` in
-[`../reference/component-library-gaps.md`](../reference/component-library-gaps.md)
-naming the exact `ui/src/` files that own the exception. Pre-1.0
-availability alone does not justify a forced or ejected shell.
+Outside the frame: `ui/src/api/` (thin Connect and REST clients),
+`features/access` (workspace gate), `features/sharing` (public shared view),
+`components/` (crash fallback and `StandaloneScreen`), `i18n/` (en, ar, ja).
 
-### Destinations
+Rules: components render view models only; server engines own every figure
+(capacity, free time, forecasts, ratios), and the UI projects them, never
+recomputes; every visible string goes through `t(strings…)`; phone is a
+different composition chosen by `useAppearance().device` (below 760 px), not CSS
+reflow; no sample data in production code.
 
-`navItems.tsx` declares the following product destinations:
+### Shell
 
-- **Today** — the primary surface; answers "what can I usefully do
-  now?" and "what needs my attention?" with a next-action surface,
-  scoped capacity, a commitment notice, and the truthful Today timeline.
-  Fully usable manually before any automation, provider, or model is
-  configured.
-- **Plan** — one record set projected through Day, Week, Month, Agenda,
-  Timeline, Capacity, and Commitments perspectives (not seven stores).
-- **Goals** — outcomes, milestone status, linked work, and time
-  allocation.
-- **Focus** — the focused working screen (openable without a task for
-  spontaneous work): objective, timer/mode, next step, source link, next
-  stop time, pause/end.
-- **Review** — daily and weekly review with coverage, carry-forward, and
-  inspectable insights.
+The Observatory draws its own frame. This is a recorded, file-scoped ejection
+(`shell/Shell.tsx`, `shell/Chrome.tsx`) in
+[`../reference/component-library-gaps.md`](../reference/component-library-gaps.md):
+the v4 frame moves with the page over a scenery world, which `AppShell` has no
+slot for. Landmarks: the rail and the phone tab bar are `<nav>`, the top bar is
+`<header>`, page content is `<main>`. The library still provides
+`ErrorBoundary/1` and the `useLocale/1` strings provider.
 
-Commitments have a dedicated filter/view inside Plan and contextual
-access from Today. Search is a navigation destination. `GlobalCapture` is
-mounted alongside the shell. Settings holds availability,
-appearance, focus preferences, integrations, sharing management,
-notifications, data, and learning controls.
+Routes (`observatory/routes.tsx`): `/`, `/inbox`, `/calendar`, `/goals`,
+`/goals/:goalId`, `/review`, `/settings`, `/settings/:pane`, and the public
+`/shared` outside the shell. Old addresses redirect and keep their query and
+fragment: `/plan` and `/plan/meal-block` to Calendar, `/plan/source-intents` to
+Inbox, `/plan/work` to Calendar, `/focus` and `/search` to Today.
 
-### The appearance control
+Overlays are one state machine (`state/overlays.tsx`): pages ask for a drawer,
+popover, palette, focus scope, sheet or schedule preview; the shell renders it.
+Each drawer, popover and the palette is a lazy chunk registered in
+`overlays/layers.tsx`; they preload when the browser is idle. English is
+bundled; other catalogs load when chosen (`i18n/index.ts`).
+A page change closes them. `?focus=1` opens the focus scope (notifications use
+it).
 
-The **Auto / Day / Night** appearance control is rendered in the Today
-header with an accessible name and state. It switches the shared theme and
-scene — never card order, block placement, capacity values, scroll
-position, the scheduling timezone, the current date, or the plan. Auto
-uses editable transition hours (default 07:00 / 19:00) and **defers an
-automatic transition during a focus session** until the next break or
-session boundary. Settings owns the full appearance model (art-free /
-reduced-scenery / subdued-night options). See
-[`../../DESIGN.md`](../../DESIGN.md) for the binding appearance behavior
-and color roles.
+### Data flow and sync
 
-### The Observatory scene band
+- **Reads** are React Query hooks keyed by area. Mutations carry the revision
+  they saw, so the server refuses a stale write. Undoable commands return an undo
+  token; the toast's Undo sends it, and a lapsed token reads "can no longer be
+  undone" (`data/undo.ts`).
+- **Preferences** are one workspace document (WorkspaceService). A device copy
+  (`state/preferenceCache.ts`) paints the right sky before the workspace
+  answers; the workspace copy wins on load.
+- **Day rollover**: `data/queryKeys.ts` lists every day-scoped read
+  (`DAY_SCOPED_KEYS`) beside the area query keys. When the workspace date changes, the shell refreshes
+  each prefix once.
+- **Inbox** is composed on the server (ListInbox): new work, app requests from
+  source intake, reservation reviews and Portfolio changes, each with the
+  decisions the server allows. Triage returns an undo token.
+- **Nooch handoffs**: Nutrition Planner meal-block proposals arrive as Calendar
+  addresses (`pages/calendar/handoff.tsx`); the nutrition drawer books them as
+  native calendar events by idempotency key (`api/calendar.ts`). Nooch prep
+  requests arrive through source intake; `/plan/source-intents` links land on
+  the Inbox handoff card (`pages/inbox/Handoff.tsx`), which accepts, recognises
+  a link already delivered and handles withdrawals.
+- **Machine activity** (agent runs, image jobs, storage cleanups) is FYI: apps
+  publish `<source>.activity.v1` on Vrooli Events, Planner stores it apart from
+  work, and the calendar feed shows it without counting it against the day.
+- **Open in app**: the server resolves each item's owning route to an absolute
+  `open_url` for the host the browser used (calendar feed, Inbox, activity);
+  the UI shows Open only when it is set.
 
-The decorative day/night landscape occupies a **lower scene band**,
-rendered below the working area and behind an independent error boundary.
-It is a replaceable decorative asset: all meaningful, accessible content
-lives in real UI above it; no task text, buttons, date, or timeline is
-ever baked into the image; and it must never reduce the contrast or
-legibility of any working surface (contrast is verified over the
-brightest and darkest scene regions as a release gate). If the artwork
-fails to load, the themed surfaces above it stay fully readable. The
-scene is not a fixed overlay obscuring scrollable work.
+### Tests
 
-### Illustrative reusable domain components
-
-Personal Planner builds **reusable domain components** rather than a
-separate task card per screen, so the same domain rules are exercised by
-both the full planner and a compact source-app widget (plan §22.2). The
-names below are illustrative shape, not a required inventory; adapt them
-to the repository's component and naming conventions, and separate
-presentation from mutation hooks:
-
-| Component | Responsibility |
-|---|---|
-| `NextActionCard` | The Today next-action surface: criterion/eyebrow, available window, estimate, source chip, one dominant *Start focus* and a quieter *Open source*, and an alternative action. |
-| `CapacitySummary` | Explicit scope, usable time, planned time, reserve, and unknown demand with aligned tabular numerals; a details affordance — the same values the API returns (INV-16). |
-| `TimeHorizon` | The proportional timeline: block width ∝ duration (truthful time geometry), a now marker, density controls, and an accessible list equivalent. |
-| `WorkItemRow` / card | Status, source, remaining effort, target/commitment badges, and allocation summary for a work item. |
-| `CommitmentStatus` | Original vs current promise, forecast, risk state, definition of done, and a history link — promise and forecast kept visibly distinct. |
-| `ProposalDiff` | Move/add/remove operations, rationale reason codes, conflicts, selected-subset validation, and apply — original vs proposed geometry labeled. |
-| `FocusPanel` | Current intention, authoritative phase/time from a confirmed timestamp, pause/finish, and interruption capture. |
-| `HistoryDrawer` | Observed changes, user explanations, provenance, and revision comparisons — evidence separated from interpretation. |
-| `InsightCard` | Evidence sample size and coverage, a suggested setting change, a preview, and accept/dismiss (acceptance is a separate auditable setting command). |
-| `SharePreview` | The exact server-side viewer projection and the selected field mask, so an owner sees precisely what a recipient will see. |
-
-Every major surface must declare and legibly render the lifecycle states
-from the UX-state contract in [`../../DESIGN.md`](../../DESIGN.md)
-(loading, empty, partial, stale, over-capacity, nothing-fits,
-source-unavailable, saving-failed, a running focus session, …) in both
-Day and Night appearances, and must distinguish the honest states this
-product depends on: available time vs reserve, promise vs forecast,
-planned vs actual, source status vs planner state, and an empty view vs a
-failed query.
+One rig, `observatory/testing/rig.tsx` (providers, RPC stubs, empty replies);
+lint forbids production imports of it. `src/App.a11y.test.tsx` runs axe over
+every destination in both skies on the whole document. See
+[`../internal/TESTING.md`](../internal/TESTING.md).
 
 ### Cross-references
 
-- [`../../DESIGN.md`](../../DESIGN.md) — the binding Observatory design contract
-- [`EXPERIENCE.md`](EXPERIENCE.md) — UI decision, primary surface, information architecture
-- [`ARCHITECTURE.md`](ARCHITECTURE.md) — system shape and surface roles
-- [`DOMAINS.md`](DOMAINS.md) — the capabilities behind each destination
-- [`../reference/component-library-gaps.md`](../reference/component-library-gaps.md) — recorded shell exceptions
+- [`../../DESIGN.md`](../../DESIGN.md): the design contract
+- [`EXPERIENCE.md`](EXPERIENCE.md): surfaces and information architecture
+- [`ARCHITECTURE.md`](ARCHITECTURE.md): system shape
+- [`../operations/SOURCE-INTAKE.md`](../operations/SOURCE-INTAKE.md): app requests, machine activity, open URLs
+- [`../nutrition-event-contract.md`](../nutrition-event-contract.md): the Nutrition Planner event contract
+- [`../reference/ui-manifest.md`](../reference/ui-manifest.md), [`../reference/component-library-gaps.md`](../reference/component-library-gaps.md)

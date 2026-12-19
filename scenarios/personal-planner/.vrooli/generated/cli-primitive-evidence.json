@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "personal-planner",
   "generator": "v1.0.0",
-  "manifest_hash": "ca8e0cef69024900eb9eb3261aea7ca9fe45390a70e9e1cc8b720d7536b681a4",
+  "manifest_hash": "d0fc8ea4b9c17c054947b660323f6299ffcf7c991985f1d7fead334c9a0ccf10",
   "commands": [
     {
       "path": "calendar apply-placement",
@@ -71,6 +71,30 @@
       "observed_primitive": "proto_mutation"
     },
     {
+      "path": "calendar day-capacity",
+      "group": "calendar",
+      "command": "day-capacity",
+      "binding": "CalendarService.ListDayCapacity",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "calendar delete-routine",
+      "group": "calendar",
+      "command": "delete-routine",
+      "binding": "CalendarService.DeleteRoutine",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "calendar end-routine",
+      "group": "calendar",
+      "command": "end-routine",
+      "binding": "CalendarService.EndRoutine",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
       "path": "calendar event-status",
       "group": "calendar",
       "command": "event-status",
@@ -83,6 +107,14 @@
       "group": "calendar",
       "command": "events",
       "binding": "CalendarService.ListEvents",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "calendar feed",
+      "group": "calendar",
+      "command": "feed",
+      "binding": "CalendarService.ListCalendarFeed",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -151,6 +183,14 @@
       "observed_primitive": "proto_mutation"
     },
     {
+      "path": "calendar sources",
+      "group": "calendar",
+      "command": "sources",
+      "binding": "CalendarService.ListCalendarSources",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
       "path": "calendar start-schedule-preview",
       "group": "calendar",
       "command": "start-schedule-preview",
@@ -159,12 +199,28 @@
       "observed_primitive": "proto_mutation"
     },
     {
+      "path": "calendar suggest-slots",
+      "group": "calendar",
+      "command": "suggest-slots",
+      "binding": "CalendarService.SuggestSlots",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
       "path": "calendar today",
       "group": "calendar",
       "command": "today",
       "binding": "CalendarService.ListTodayAllocations",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "calendar undo-delete-routine",
+      "group": "calendar",
+      "command": "undo-delete-routine",
+      "binding": "CalendarService.UndoDeleteRoutine",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
     },
     {
       "path": "calendar undo-proposal",
@@ -183,10 +239,42 @@
       "observed_primitive": "proto_mutation"
     },
     {
+      "path": "calendar update-routine",
+      "group": "calendar",
+      "command": "update-routine",
+      "binding": "CalendarService.UpdateRoutine",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "calendar update-source",
+      "group": "calendar",
+      "command": "update-source",
+      "binding": "CalendarService.UpdateCalendarSource",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
       "path": "commitments create",
       "group": "commitments",
       "command": "create",
       "binding": "CommitmentsService.CreateCommitment",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "commitments for-work",
+      "group": "commitments",
+      "command": "for-work",
+      "binding": "CommitmentsService.ListCommitmentsForWork",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "commitments link",
+      "group": "commitments",
+      "command": "link",
+      "binding": "CommitmentsService.LinkCommitment",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -197,6 +285,14 @@
       "binding": "CommitmentsService.ListCommitments",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "commitments resolve-upstream",
+      "group": "commitments",
+      "command": "resolve-upstream",
+      "binding": "CommitmentsService.ResolveUpstreamChange",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
     },
     {
       "path": "commitments revise",
@@ -215,12 +311,28 @@
       "observed_primitive": "proto_list"
     },
     {
+      "path": "commitments set-work-links",
+      "group": "commitments",
+      "command": "set-work-links",
+      "binding": "CommitmentsService.ReplaceCommitmentWorkLinks",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
       "path": "commitments state",
       "group": "commitments",
       "command": "state",
       "binding": "CommitmentsService.UpdateCommitmentState",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "commitments work-links",
+      "group": "commitments",
+      "command": "work-links",
+      "binding": "CommitmentsService.GetCommitmentWorkLinks",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
     },
     {
       "path": "focus actuals",
@@ -327,6 +439,14 @@
       "observed_primitive": "proto_list"
     },
     {
+      "path": "goals complete",
+      "group": "goals",
+      "command": "complete",
+      "binding": "GoalsService.CompleteGoal",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
       "path": "goals complete-milestone",
       "group": "goals",
       "command": "complete-milestone",
@@ -367,10 +487,90 @@
       "observed_primitive": "proto_list"
     },
     {
+      "path": "goals outlook",
+      "group": "goals",
+      "command": "outlook",
+      "binding": "GoalsService.GetGoalOutlook",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "goals outlooks",
+      "group": "goals",
+      "command": "outlooks",
+      "binding": "GoalsService.ListGoalOutlooks",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
       "path": "goals progress",
       "group": "goals",
       "command": "progress",
       "binding": "GoalsService.UpdateGoalProgress",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "goals set-target-date",
+      "group": "goals",
+      "command": "set-target-date",
+      "binding": "GoalsService.SetGoalTargetDate",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "goals target-history",
+      "group": "goals",
+      "command": "target-history",
+      "binding": "GoalsService.ListGoalTargetDateHistory",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "goals update",
+      "group": "goals",
+      "command": "update",
+      "binding": "GoalsService.UpdateGoal",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "inbox count",
+      "group": "inbox",
+      "command": "count",
+      "binding": "InboxService.CountInbox",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "inbox list",
+      "group": "inbox",
+      "command": "list",
+      "binding": "InboxService.ListInbox",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "inbox preview-move",
+      "group": "inbox",
+      "command": "preview-move",
+      "binding": "InboxService.PreviewInboxMove",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "inbox triage",
+      "group": "inbox",
+      "command": "triage",
+      "binding": "InboxService.TriageInboxItem",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "inbox undo",
+      "group": "inbox",
+      "command": "undo",
+      "binding": "InboxService.UndoTriage",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -471,6 +671,14 @@
       "observed_primitive": "action"
     },
     {
+      "path": "review close-day",
+      "group": "review",
+      "command": "close-day",
+      "binding": "ReviewService.CloseDay",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
       "path": "review confirm-learning",
       "group": "review",
       "command": "confirm-learning",
@@ -495,10 +703,34 @@
       "observed_primitive": "proto_mutation"
     },
     {
+      "path": "review estimate-padding",
+      "group": "review",
+      "command": "estimate-padding",
+      "binding": "ReviewService.GetEstimatePadding",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "review estimate-ratios",
+      "group": "review",
+      "command": "estimate-ratios",
+      "binding": "ReviewService.ListEstimateRatios",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
       "path": "review learning",
       "group": "review",
       "command": "learning",
       "binding": "ReviewService.GetLearningReview",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "review priorities",
+      "group": "review",
+      "command": "priorities",
+      "binding": "ReviewService.GetWeeklyPriorities",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -511,10 +743,42 @@
       "observed_primitive": "proto_list"
     },
     {
+      "path": "review reminder-delivery",
+      "group": "review",
+      "command": "reminder-delivery",
+      "binding": "ReviewService.GetReminderDelivery",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
       "path": "review save-reflection",
       "group": "review",
       "command": "save-reflection",
       "binding": "ReviewService.SaveReflection",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "review set-estimate-padding",
+      "group": "review",
+      "command": "set-estimate-padding",
+      "binding": "ReviewService.SetEstimatePadding",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "review set-priorities",
+      "group": "review",
+      "command": "set-priorities",
+      "binding": "ReviewService.SetWeeklyPriorities",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "review set-reminder-delivery",
+      "group": "review",
+      "command": "set-reminder-delivery",
+      "binding": "ReviewService.SetReminderDelivery",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -623,10 +887,42 @@
       "observed_primitive": "action"
     },
     {
+      "path": "work capture",
+      "group": "work",
+      "command": "capture",
+      "binding": "WorkService.CaptureWork",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "work complete",
+      "group": "work",
+      "command": "complete",
+      "binding": "WorkService.CompleteWork",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
       "path": "work create",
       "group": "work",
       "command": "create",
       "binding": "WorkService.CreateWorkItem",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "work drop",
+      "group": "work",
+      "command": "drop",
+      "binding": "WorkService.DropWork",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "work estimate",
+      "group": "work",
+      "command": "estimate",
+      "binding": "WorkService.SetWorkEstimate",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -639,18 +935,18 @@
       "observed_primitive": "proto_list"
     },
     {
-      "path": "work list",
+      "path": "work history",
       "group": "work",
-      "command": "list",
-      "binding": "WorkService.ListWorkItems",
+      "command": "history",
+      "binding": "WorkService.ListWorkHistory",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
-      "path": "work plan",
+      "path": "work list",
       "group": "work",
-      "command": "plan",
-      "binding": "WorkService.GetTodayPlan",
+      "command": "list",
+      "binding": "WorkService.ListWorkItems",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -661,6 +957,14 @@
       "binding": "WorkService.GetWorkPrerequisites",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "work reopen",
+      "group": "work",
+      "command": "reopen",
+      "binding": "WorkService.ReopenWork",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
     },
     {
       "path": "work session-policy",
@@ -687,10 +991,58 @@
       "observed_primitive": "proto_mutation"
     },
     {
+      "path": "work set-steps",
+      "group": "work",
+      "command": "set-steps",
+      "binding": "WorkService.ReplaceWorkSteps",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "work snooze",
+      "group": "work",
+      "command": "snooze",
+      "binding": "WorkService.SnoozeWork",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "work step-done",
+      "group": "work",
+      "command": "step-done",
+      "binding": "WorkService.SetWorkStepDone",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "work undo",
+      "group": "work",
+      "command": "undo",
+      "binding": "WorkService.UndoWorkCommand",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "work update",
+      "group": "work",
+      "command": "update",
+      "binding": "WorkService.UpdateWorkItem",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
       "path": "workspace availability",
       "group": "workspace",
       "command": "availability",
       "binding": "WorkspaceService.ListAvailability",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "workspace preferences",
+      "group": "workspace",
+      "command": "preferences",
+      "binding": "WorkspaceService.GetPreferences",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -707,6 +1059,14 @@
       "group": "workspace",
       "command": "replace-availability",
       "binding": "WorkspaceService.ReplaceAvailability",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "workspace update-preferences",
+      "group": "workspace",
+      "command": "update-preferences",
+      "binding": "WorkspaceService.UpdatePreferences",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },

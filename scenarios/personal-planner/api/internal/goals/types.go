@@ -1,13 +1,22 @@
 package goals
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 const (
 	StatusActive       = "active"
+	StatusComplete     = "complete"
 	ProgressManual     = "manual"
 	ProgressMilestones = "milestones"
-	MilestoneOpen      = "open"
-	MilestoneDone      = "complete"
+	// ProgressHours measures effective actual minutes on goal-linked work
+	// against the sum of that work's original estimates.
+	ProgressHours = "hours"
+	// MaxPaceMinutesPerWeek is every minute of a week.
+	MaxPaceMinutesPerWeek = 7 * 24 * 60
+	MilestoneOpen         = "open"
+	MilestoneDone         = "complete"
 )
 
 type (
@@ -22,8 +31,13 @@ type (
 	Goal struct {
 		ID, Title, Purpose, Status, ProgressMethod       string
 		ProgressBasisPoints, TargetBasisPoints, Revision int64
-		TargetDate                                       string
+		TargetDate, CompletedDate                        string
 		Measure                                          *Measure
+		PaceMinutesPerWeek                               int64
+		ColorToken, Lesson                               string
+		// DoneMinutes and TotalMinutes are derived for the hours method.
+		DoneMinutes, TotalMinutes int64
+		CreatedAt, UpdatedAt      int64
 	}
 	TargetDateHistory struct {
 		GoalID             string `json:"goal_id"`
@@ -38,6 +52,16 @@ type (
 		TargetBasisPoints              int64
 		TargetDate                     string
 		Measure                        *Measure
+		PaceMinutesPerWeek             int64
+		ColorToken                     string
+	}
+	// UpdateInput changes only the fields that are non-nil.
+	UpdateInput struct {
+		ID                 string
+		ExpectedRevision   int64
+		Title, Purpose     *string
+		PaceMinutesPerWeek *int64
+		ColorToken         *string
 	}
 	ErrInvalidGoal struct{ Field, Reason string }
 	Milestone      struct {
@@ -50,6 +74,23 @@ type (
 		PrerequisiteMilestoneIDs                           []string
 	}
 )
+
+// FinishVarianceDays is completed minus target in days for finished goals
+// with a target; ok is false otherwise.
+func (g Goal) FinishVarianceDays() (int64, bool) {
+	if g.CompletedDate == "" || g.TargetDate == "" {
+		return 0, false
+	}
+	target, err := time.Parse(time.DateOnly, g.TargetDate)
+	if err != nil {
+		return 0, false
+	}
+	done, err := time.Parse(time.DateOnly, g.CompletedDate)
+	if err != nil {
+		return 0, false
+	}
+	return int64(done.Sub(target).Hours() / 24), true
+}
 
 func (e ErrInvalidGoal) Error() string { return fmt.Sprintf("%s: %s", e.Field, e.Reason) }
 

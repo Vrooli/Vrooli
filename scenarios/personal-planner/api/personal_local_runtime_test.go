@@ -134,15 +134,33 @@ func TestPlannerDeclaredLocalModeAndProtectedAlternatives(t *testing.T) {
 		require.NotEqual(t, personalLocalMode, selected)
 		require.NotEmpty(t, config.Providers)
 		handler := plannerServerConfiguration(selected, config, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			_, err := workspaceaccess.OwnerKey(r.Context())
-			require.ErrorIs(t, err, workspaceaccess.ErrUnauthenticated)
-			w.WriteHeader(http.StatusUnauthorized)
+			key, err := workspaceaccess.OwnerKey(r.Context())
+			if err != nil {
+				require.ErrorIs(t, err, workspaceaccess.ErrUnauthenticated)
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			require.Equal(t, workspaceaccess.InstallationOwnerKey(nil), key)
+			w.WriteHeader(http.StatusNoContent)
 		}))
-		req := httptest.NewRequest(http.MethodPost, "http://localhost/", nil)
-		req.Header.Set("X-Vrooli-Local-HTTP-Role", "personal-browser")
-		response := httptest.NewRecorder()
-		authn.Middleware(*handler.Authentication)(handler.Handler).ServeHTTP(response, req)
-		require.Equal(t, http.StatusUnauthorized, response.Code)
+		serve := func(headers map[string]string) int {
+			req := httptest.NewRequest(http.MethodPost, "http://localhost/", nil)
+			for name, value := range headers {
+				req.Header.Set(name, value)
+			}
+			response := httptest.NewRecorder()
+			authn.Middleware(*handler.Authentication)(handler.Handler).ServeHTTP(response, req)
+			return response.Code
+		}
+		// A forged local-socket role is an explicit claim, never the owner.
+		require.Equal(t, http.StatusUnauthorized, serve(map[string]string{"X-Vrooli-Local-HTTP-Role": "personal-browser"}), mode)
+		// An unidentified caller opens the owner's workspace by default;
+		// multi-user mode is the opt-in to restrictive access.
+		want := http.StatusNoContent
+		if selected == localMultiUserMode {
+			want = http.StatusUnauthorized
+		}
+		require.Equal(t, want, serve(nil), mode)
 	}
 }
 

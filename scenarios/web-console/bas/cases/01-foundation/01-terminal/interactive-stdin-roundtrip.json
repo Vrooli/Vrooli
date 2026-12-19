@@ -78,18 +78,6 @@
         }
       },
       {
-        "id": "reset-sessions",
-        "action": {
-          "type": "ACTION_TYPE_SUBFLOW",
-          "subflow": {
-            "workflow_path": "actions/capture-session-baseline.json"
-          },
-          "metadata": {
-            "label": "Capture session baseline"
-          }
-        }
-      },
-      {
         "id": "click-new-terminal",
         "action": {
           "type": "ACTION_TYPE_CLICK",
@@ -323,14 +311,8 @@
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       },
       {
-        "id": "e1",
-        "source": "open-workspace",
-        "target": "wait-terminal-pane",
-        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
-      },
-      {
         "id": "e2",
-        "source": "reset-sessions",
+        "source": "open-workspace",
         "target": "click-new-terminal",
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       },

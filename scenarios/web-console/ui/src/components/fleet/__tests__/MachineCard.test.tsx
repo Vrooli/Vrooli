@@ -34,6 +34,15 @@ function joinRequest(): JoinRequest {
 }
 
 describe("MachineCard", () => {
+  it("opens desktop status from a linked card or its name without offering a reconnect", () => {
+    const open = vi.fn();
+    render(<MachineCard machine={machine()} onOpen={vi.fn()} onDesktop={open} />);
+    fireEvent.click(screen.getByRole("button", { name: "Desktop" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remote machine" }));
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId("machines-reconnect-machine-1")).toBeNull();
+  });
+
   it("uses the machine silhouette for a remote machine", () => {
     const { container } = render(<MachineCard machine={machine()} />);
     expect(screen.getByTestId("fleet-card-machine-machine-1")).toBeInTheDocument();

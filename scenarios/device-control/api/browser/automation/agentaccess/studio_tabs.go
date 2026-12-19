@@ -260,7 +260,7 @@ func (t *StudioTab) ready() bool {
 }
 
 func (t *StudioTab) target() browsertargets.Target {
-	v := browsertargets.Target{ID: t.id, Provider: "chrome", Name: "Chrome", Availability: "ready", Driver: "idle", ControlID: t.control}
+	v := browsertargets.Target{ID: t.id, Provider: "chrome", Name: "Google Chrome", URL: t.address, Availability: "ready", Driver: "idle", ControlID: t.control}
 	if time.Now().Before(t.deadline) {
 		v.Driver = "human"
 		until := t.deadline

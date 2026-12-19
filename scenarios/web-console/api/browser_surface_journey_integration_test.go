@@ -19,15 +19,15 @@ import (
 )
 
 // This composes the production Web Console candidate-list handler, opaque-handle
-// resolver and stream proxy. AM and BAS remain fixture owners; this is source
+// resolver and stream proxy. AM and Device Control remain fixture owners; this is source
 // integration evidence, never a real-session qualification.
 func TestBrowserPaneCandidateToSameOriginFrameUsesOneOwnerSession(t *testing.T) {
 	const (
-		webSession = "wc-session"
-		basSession = "bas-session"
-		ownerRun   = "d28e41fa-c82a-4e6f-8c3b-0e6c50d9dc6c"
-		thread     = "thread-17"
-		human      = "human-3"
+		webSession     = "wc-session"
+		browserSession = "bas-session"
+		ownerRun       = "d28e41fa-c82a-4e6f-8c3b-0e6c50d9dc6c"
+		thread         = "thread-17"
+		human          = "human-3"
 	)
 	var ownerCookieRequests, ownerStreamRequests int
 	owner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -36,21 +36,21 @@ func TestBrowserPaneCandidateToSameOriginFrameUsesOneOwnerSession(t *testing.T) 
 			ownerCookieRequests++
 			var body map[string]string
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-				t.Errorf("decode BAS receipt request: %v", err)
+				t.Errorf("decode Device Control receipt request: %v", err)
 			}
 			if body["receipt"] != "bas-owner-receipt" || body["role"] != "observe" {
-				t.Errorf("BAS cookie receipt binding: %v", body)
+				t.Errorf("Device Control cookie receipt binding: %v", body)
 			}
 			http.SetCookie(w, &http.Cookie{Name: "bas_ws_bas-session", Value: "owner-cookie-secret", Path: "/ws/sessions/bas-session", HttpOnly: true, SameSite: http.SameSiteStrictMode})
 			_, _ = w.Write([]byte(`{"session_id":"bas-session","role":"observe"}`))
 		case "/ws/sessions/bas-session":
 			ownerStreamRequests++
 			if !strings.Contains(r.Header.Get("Cookie"), "bas_ws_bas-session=owner-cookie-secret") {
-				t.Errorf("BAS owner cookie missing: %q", r.Header.Get("Cookie"))
+				t.Errorf("Device Control owner cookie missing: %q", r.Header.Get("Cookie"))
 			}
 			conn, err := (&websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}).Upgrade(w, r, nil)
 			if err != nil {
-				t.Errorf("upgrade BAS stream: %v", err)
+				t.Errorf("upgrade Device Control stream: %v", err)
 				return
 			}
 			defer conn.Close()
@@ -59,7 +59,7 @@ func TestBrowserPaneCandidateToSameOriginFrameUsesOneOwnerSession(t *testing.T) 
 				return
 			}
 			header, _ := json.Marshal(map[string]any{
-				"version": 1, "session_id": basSession, "captured_at": "2026-11-19T22:00:00Z",
+				"version": 1, "session_id": browserSession, "captured_at": "2026-11-19T22:00:00Z",
 				"page_url": "https://private.example/?token=secret", "viewport_width": 1280, "viewport_height": 720,
 				"input_source": "0123456789abcdef0123456789abcdef", "page_id": "private-page-id",
 			})
@@ -87,16 +87,16 @@ func TestBrowserPaneCandidateToSameOriginFrameUsesOneOwnerSession(t *testing.T) 
 			if body["web_console_session_id"] != webSession || body["thread_id"] != thread || body["owner_subject"] != human {
 				t.Errorf("AM candidate binding: %v", body)
 			}
-			_ = json.NewEncoder(w).Encode(paneSessionInternalResponse{RunID: ownerRun, ThreadID: thread, Sessions: []paneSessionInternal{{SessionID: basSession, Mode: "managed"}}})
+			_ = json.NewEncoder(w).Encode(paneSessionInternalResponse{RunID: ownerRun, ThreadID: thread, Sessions: []paneSessionInternal{{SessionID: browserSession, Mode: "managed"}}})
 		case "/api/v1/browser/pane/resolve":
 			var body paneReceiptIssueRequest
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Errorf("decode AM receipt request: %v", err)
 			}
-			if body.RunID != ownerRun || body.SessionID != basSession || body.ThreadID != thread || body.Role != "observe" || body.OwnerSubject != human {
+			if body.RunID != ownerRun || body.SessionID != browserSession || body.ThreadID != thread || body.Role != "observe" || body.OwnerSubject != human {
 				t.Errorf("AM exact-session receipt binding: %+v", body)
 			}
-			_ = json.NewEncoder(w).Encode(paneReceiptIssueResponse{SessionID: basSession, Role: "observe", Receipt: "bas-owner-receipt"})
+			_ = json.NewEncoder(w).Encode(paneReceiptIssueResponse{SessionID: browserSession, Role: "observe", Receipt: "bas-owner-receipt"})
 		default:
 			http.NotFound(w, r)
 		}
@@ -134,11 +134,11 @@ func TestBrowserPaneCandidateToSameOriginFrameUsesOneOwnerSession(t *testing.T) 
 		t.Fatalf("candidate list=%+v err=%v", listed, err)
 	}
 	handle := listed.Sessions[0].Handle
-	if len(handle) != 48 || handle == basSession {
+	if len(handle) != 48 || handle == browserSession {
 		t.Fatalf("browser received non-opaque selector %q", handle)
 	}
 	public, _ := json.Marshal(listed)
-	if strings.Contains(string(public), ownerRun) || strings.Contains(string(public), thread) || strings.Contains(string(public), basSession) {
+	if strings.Contains(string(public), ownerRun) || strings.Contains(string(public), thread) || strings.Contains(string(public), browserSession) {
 		t.Fatalf("browser pane response leaked owner identifiers: %s", public)
 	}
 	conn, handshake, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(api.URL, "http")+"/api/v1/browser/stream", http.Header{"Origin": []string{api.URL}})
@@ -173,7 +173,7 @@ func TestBrowserPaneCandidateToSameOriginFrameUsesOneOwnerSession(t *testing.T) 
 		t.Fatalf("frame lost pane/session provenance: %v", safe)
 	}
 	if safe["viewport_width"] != float64(1280) || safe["viewport_height"] != float64(720) {
-		t.Fatalf("frame lost the paired BAS CSS viewport: %v", safe)
+		t.Fatalf("frame lost the paired Device Control CSS viewport: %v", safe)
 	}
 	if safe["input_source"] != "0123456789abcdef0123456789abcdef" || safe["page_id"] != nil {
 		t.Fatalf("frame lost its opaque source or exposed its page identity: %v", safe)

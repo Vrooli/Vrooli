@@ -1,95 +1,84 @@
 package calendar
 
 import (
-	"database/sql"
-	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
-func seedF03Gaps(t *testing.T, db *sql.DB) {
-	t.Helper()
-	_, err := db.Exec(`INSERT INTO actor_planning_profiles VALUES('owner','default','UTC','monday',90,0,25,1,0)`)
-	require.NoError(t, err)
-	for i := range 6 {
-		start := 547 + i*30
-		_, err := db.Exec(`INSERT INTO actor_availability_rules VALUES('owner',?,2,?,?,'UTC','','',0,1)`, fmt.Sprintf("gap-%d", i), start, start+15)
-		require.NoError(t, err)
-	}
-}
-
-// [REQ:PLAN-P0-004] F03/T05 proves hard chunk and setup constraints through preview and apply.
+// [REQ:PLAN-P0-004] F03 / T05: a day of six separate 15-minute gaps (90
+// minutes in total) distinguishes an indivisible task, useful 15-minute
+// chunks and a blocked 25-minute minimum. Setup occupies the calendar
+// independently of work effort, and every refusal names the longest usable
+// interval and the chunk rule rather than total hours alone.
 func TestScheduleF03SixGapsHonorChunkAndSetupPolicies(t *testing.T) {
 	db, svc, _ := setupScheduleTest(t)
 	ctx := eventOwnerContext("owner")
-	seedF03Gaps(t, db)
-
-	preview := func(work string, minimum, setup int) ScheduleProposal {
-		t.Helper()
-		p, err := svc.PreviewSchedule(ctx, SchedulePreviewInput{LocalDate: tuesday, StartMinutes: 540,
-			WorkItemIDs: []string{work}, WorkPolicies: []ScheduleWorkPolicy{{WorkItemID: work, MinimumChunkMinutes: minimum, SetupMinutes: setup}}})
+	_, err := db.Exec(`INSERT INTO actor_planning_profiles(owner_subject,id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at) VALUES('owner','default','UTC','monday',480,0,45,1,0)`)
+	require.NoError(t, err)
+	for i, start := range []int{540, 570, 600, 630, 660, 690} {
+		_, err := db.Exec(`INSERT INTO actor_availability_rules VALUES('owner',?,2,?,?,'UTC','','',0,1)`, "gap-"+string(rune('a'+i)), start, start+15)
 		require.NoError(t, err)
-		return p
-	}
-	blocked := preview("work-1", 0, 0)
-	require.Equal(t, "blocked", blocked.State)
-	require.Len(t, blocked.Placements, 1)
-	require.Contains(t, blocked.Placements[0].Reason, "90 work minutes must stay in one session")
-	require.Contains(t, blocked.Placements[0].Reason, "longest usable interval is 15 minutes")
-	blocked = preview("work-1", 25, 0)
-	require.Equal(t, "blocked", blocked.State)
-	require.Contains(t, blocked.Placements[0].Reason, "Minimum chunk: 25 minutes")
-	require.Contains(t, blocked.Placements[0].Reason, "longest usable interval is 15 minutes")
-	blocked = preview("work-1", 15, 5)
-	require.Equal(t, "blocked", blocked.State)
-	require.Contains(t, blocked.Placements[0].Reason, "5 minutes of setup per session")
-
-	p := preview("work-1", 15, 0)
-	require.Equal(t, "feasible", p.State)
-	require.Len(t, p.Placements, 6)
-	for index, placement := range p.Placements {
-		require.Equal(t, "work-1", placement.WorkItemID)
-		require.Equal(t, 547+index*30, placement.StartMinutes)
-		require.Equal(t, 15, placement.DurationMinutes)
 	}
 	assertDaySchedule(t, svc, ctx, tuesday, 0, 0, 0, 90)
-	apply := ApplyScheduleProposalInput{ProposalID: p.ID, ExpectedRevision: p.BaseRevision, IdempotencyKey: "accept-chunks", SelectedWorkItemIDs: []string{"work-1"}}
-	accepted, err := svc.ApplyScheduleProposal(ctx, apply)
-	require.NoError(t, err)
-	require.Len(t, accepted, 6)
-	assertDaySchedule(t, svc, ctx, tuesday, 90, 0, 90, 0)
-	replay, err := svc.ApplyScheduleProposal(ctx, apply)
-	require.NoError(t, err)
-	require.Equal(t, accepted, replay)
-	undone, err := svc.UndoProposal(ctx, UndoProposalInput{ProposalID: p.ID, IdempotencyKey: "undo-chunks"})
-	require.NoError(t, err)
-	require.Len(t, undone.Allocations, 6)
-	assertDaySchedule(t, svc, ctx, tuesday, 0, 0, 0, 90)
 
-	// Setup consumes the same six gaps but never inflates active effort. The
-	// partial preview reports 30 unscheduled minutes from the original demand.
-	p = preview("work-1", 10, 5)
-	require.Equal(t, "partial", p.State)
-	require.Len(t, p.Placements, 7)
-	require.Contains(t, p.Placements[6].Reason, "30 work minutes remain unplaced")
-	apply.ProposalID, apply.ExpectedRevision, apply.IdempotencyKey = p.ID, p.BaseRevision, "accept-with-setup"
-	accepted, err = svc.ApplyScheduleProposal(ctx, apply)
-	require.NoError(t, err)
-	require.Len(t, accepted, 6)
-	for _, block := range accepted {
-		require.Equal(t, 10, block.DurationMinutes)
-		require.Equal(t, 5, block.SetupMinutes)
+	preview := func(minimum, setup int) ScheduleProposal {
+		t.Helper()
+		proposal, err := svc.PreviewSchedule(ctx, SchedulePreviewInput{LocalDate: tuesday, StartMinutes: 0, HorizonDays: 1,
+			WorkItemIDs: []string{"work-1"}, WorkPolicies: []ScheduleWorkPolicy{{WorkItemID: "work-1", MinimumChunkMinutes: minimum, SetupMinutes: setup}}})
+		require.NoError(t, err)
+		return proposal
 	}
+	feasible := func(p ScheduleProposal) (placed []ProposedPlacement, refused []ProposedPlacement) {
+		for _, placement := range p.Placements {
+			if placement.State == "feasible" {
+				placed = append(placed, placement)
+			} else {
+				refused = append(refused, placement)
+			}
+		}
+		return placed, refused
+	}
+
+	// 90 indivisible minutes cannot fit any 15-minute gap.
+	placed, refused := feasible(preview(0, 0))
+	require.Empty(t, placed)
+	require.Len(t, refused, 1)
+	require.Contains(t, refused[0].Reason, "must stay in one session")
+	require.Contains(t, refused[0].Reason, "longest usable interval is 15 minutes")
+
+	// A 25-minute minimum chunk cannot fit either.
+	placed, refused = feasible(preview(25, 0))
+	require.Empty(t, placed)
+	require.Contains(t, refused[0].Reason, "Minimum chunk: 25 minutes")
+	require.Contains(t, refused[0].Reason, "longest usable interval is 15 minutes")
+
+	// Useful 15-minute chunks fill all six gaps.
+	placed, refused = feasible(preview(15, 0))
+	require.Empty(t, refused)
+	require.Len(t, placed, 6)
+	for i, placement := range placed {
+		require.Equal(t, [3]int{540 + 30*i, 15, 0}, [3]int{placement.StartMinutes, placement.DurationMinutes, placement.SetupMinutes})
+	}
+
+	// 15 active minutes plus five of setup need 20 and fit nowhere.
+	placed, refused = feasible(preview(15, 5))
+	require.Empty(t, placed)
+	require.Contains(t, refused[0].Reason, "with 5 minutes of setup")
+
+	// Ten active minutes plus five of setup fill every gap: 90 minutes of
+	// occupancy carry only 60 minutes of work, and 30 stay unplaced.
+	withSetup := preview(10, 5)
+	placed, refused = feasible(withSetup)
+	require.Len(t, placed, 6)
+	for _, placement := range placed {
+		require.Equal(t, [2]int{10, 5}, [2]int{placement.DurationMinutes, placement.SetupMinutes})
+	}
+	require.Len(t, refused, 1)
+	require.Contains(t, refused[0].Reason, "30 work minutes remain unplaced")
+	require.NotEqual(t, "feasible", withSetup.State, "no unqualified everything-fits claim")
+	allocations, err := svc.ApplyScheduleProposal(ctx, ApplyScheduleProposalInput{ProposalID: withSetup.ID, ExpectedRevision: withSetup.BaseRevision, IdempotencyKey: "f03-setup"})
+	require.NoError(t, err)
+	require.Len(t, allocations, 6)
 	assertDaySchedule(t, svc, ctx, tuesday, 60, 0, 90, 0)
-	t.Log("Six 15-minute gaps: indivisible blocked, 15-minute chunks fit, 25-minute minimum blocked, 15+5 setup blocked, 10+5 setup accepts 60 work minutes and reports 30 unplaced")
-}
-
-func TestScheduleChunksDistributesMinimumBeforeTopUp(t *testing.T) {
-	chunks, effort := chooseDayChunks([]capacityInterval{{540, 560}, {580, 600}}, 40, 32, 15, 0, false)
-	require.Equal(t, 32, effort)
-	require.Equal(t, []capacityInterval{{540, 557}, {580, 595}}, chunks)
-	chunks, effort = chooseDayChunks([]capacityInterval{{540, 1025}}, 485, 480, 480, 5, false)
-	require.Equal(t, 480, effort)
-	require.Equal(t, []capacityInterval{{540, 1020}}, chunks)
 }

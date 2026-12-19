@@ -1,4 +1,4 @@
-"""Real served UI, real API and native restart. Provider limit capture is synthetic."""
+"""Real served UI, real API and native continuation. Provider limit capture is synthetic."""
 import os
 import pathlib
 import sys
@@ -19,14 +19,18 @@ with sync_playwright() as p:
         status.first.click()
         dialog = page.get_by_test_id("coding-backup-dialog")
         expect(dialog).to_be_visible()
-        expect(dialog).to_contain_text("new session with a summary")
-        expect(dialog).to_contain_text("5,000 credits total")
+        expect(dialog).to_contain_text("session with a summary")
+        expect(dialog).to_contain_text("Backup cap")
+        # One primary action in the thumb zone; every other route stays behind a link.
+        primary = dialog.get_by_test_id("coding-backup-primary")
+        expect(primary).to_have_text("Continue on credits")
+        expect(page.locator("body")).not_to_contain_text("undefined")
         dialog.evaluate("async el => { await Promise.all(el.getAnimations({subtree:true}).filter(a => a.effect.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))); }")
-        expect(dialog.get_by_role("button", name="Continue on credits", exact=True)).to_be_in_viewport()
+        expect(primary).to_be_in_viewport()
         page.screenshot(path=str(pathlib.Path(evidence, f"restart-{name}.png")), full_page=True)
         if name == "desktop":
-            with page.expect_response(lambda r: r.url.endswith("/api/v1/coding-backup/restart") and r.request.method == "POST") as response:
-                dialog.get_by_role("button", name="Continue on credits", exact=True).click()
+            with page.expect_response(lambda r: r.url.endswith("/api/v1/coding-backup/continue") and r.request.method == "POST") as response:
+                primary.click()
             assert response.value.status == 200, response.value.text()
             created = response.value.json()["id"]
             print("CREATED_SESSION=" + created)

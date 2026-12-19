@@ -1,15 +1,18 @@
 package review
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/vrooli/api-core/schedule"
 
+	"personal-planner/internal/estimates"
+	"personal-planner/internal/goals"
 	"personal-planner/internal/temporal"
 )
 
@@ -24,15 +27,33 @@ type (
 		PlannedMinutes, RecordedActiveMinutes, FocusSessionCount, ActiveGoalCount, UnrecordedMinutes int64
 		CoverageNote                                                                                 string
 		UnconfirmedSecondsOnDay, UnconfirmedSecondsFromSessionsStartedOnDay                          int64
+		// FocusMinutes + LoggedMinutes = RecordedActiveMinutes.
+		FocusMinutes, LoggedMinutes, OverPlanMinutes int64
+		// ClosedAt is when the owner closed the day; DayState is past, today or future.
+		ClosedAt, DayState string
 	}
 	WeeklySummary struct {
 		WeekStartLocalDate                                                        string
 		Days                                                                      []DailySummary
 		PlannedMinutes, RecordedActiveMinutes, FocusSessionCount, ActiveGoalCount int64
 		CoverageNote                                                              string
+		FocusMinutes, LoggedMinutes                                               int64
+		PlanDoneBasisPoints, AverageRecordedMinutesPerDay, OverPlanDayCount       int64
+		GoalTime                                                                  []GoalTime
+		UnlinkedTime                                                              []KindTime
+		UnattributedMinutes                                                       int64
+	}
+	// GoalTime is a goal's recorded time in a week with its outlook.
+	GoalTime struct {
+		GoalID, Title, ColorToken, OutlookState               string
+		Minutes, FinishedCount, PaceMinutesPerWeek, DaysEarly int64
+	}
+	// KindTime is recorded time on work without a goal, by task kind.
+	KindTime struct {
+		Kind    string
+		Minutes int64
 	}
 	ReviewReflection struct{ LocalDate, Text, UpdatedAt string }
-	ReviewWin        struct{ LocalDate, Text, UpdatedAt string }
 	Calibration      struct {
 		Period          string             `json:"period"`
 		AvgErrorPercent float64            `json:"avg_error_percent"`
@@ -88,8 +109,7 @@ type (
 		Weekly(context.Context, string) (WeeklySummary, error)
 		Reflection(context.Context, string) (ReviewReflection, error)
 		SaveReflection(context.Context, string, string) (ReviewReflection, error)
-		Win(context.Context, string) (ReviewWin, error)
-		SaveWin(context.Context, string, string) (ReviewWin, error)
+		CloseDay(context.Context, string, string) (DailySummary, ReviewReflection, error)
 		Calibration(context.Context, string) (Calibration, error)
 		AgentReadModel(context.Context, string) (AgentReadModel, error)
 		GoalVariances(context.Context) ([]GoalVariance, error)
@@ -99,17 +119,28 @@ type (
 		ReminderPreferences(context.Context) (ReminderPreferences, error)
 		SaveReminderPreferences(context.Context, ReminderPreferences) (ReminderPreferences, error)
 	}
+	// GoalReader lists goals and their outlooks for the weekly review.
+	GoalReader interface {
+		List(context.Context) ([]goals.Goal, error)
+	}
+	OutlookReader interface {
+		List(context.Context) ([]goals.Outlook, error)
+	}
 	service struct {
 		db       SQLExecutor
 		clock    schedule.Clock
-		calendar func(context.Context) (*time.Location, time.Weekday, error)
+		calendar goals.Calendar
+		goals    GoalReader
+		outlooks OutlookReader
 	}
 )
 
+// NewService serves reads that need only the clock's own zone (reminders).
 func NewService(db SQLExecutor, clock schedule.Clock) Service { return &service{db: db, clock: clock} }
 
-func NewWorkspaceService(db SQLExecutor, clock schedule.Clock, calendar func(context.Context) (*time.Location, time.Weekday, error)) Service {
-	return &service{db: db, clock: clock, calendar: calendar}
+// NewWorkspaceService serves the owner's review in the workspace calendar.
+func NewWorkspaceService(db SQLExecutor, clock schedule.Clock, calendar goals.Calendar, goalReader GoalReader, outlooks OutlookReader) Service {
+	return &service{db: db, clock: clock, calendar: calendar, goals: goalReader, outlooks: outlooks}
 }
 
 func (s *service) reviewCalendar(ctx context.Context) (*time.Location, time.Weekday, error) {
@@ -136,8 +167,8 @@ func (s *service) dailyIn(ctx context.Context, localDate string, zone *time.Loca
 		return DailySummary{}, fmt.Errorf("local_date must be YYYY-MM-DD: %w", err)
 	}
 	begin, finish := temporal.DayBounds(parsed, zone)
-	var activeSeconds, sessions, unconfirmedSeconds, unconfirmedStartedHere int64
-	if err := s.db.QueryRowContext(ctx, reviewActivityOnDay, begin.Unix(), finish.Unix(), localDate).Scan(&activeSeconds, &sessions, &unconfirmedSeconds, &unconfirmedStartedHere); err != nil {
+	var focusSeconds, loggedSeconds, sessions, unconfirmedSeconds, unconfirmedStartedHere int64
+	if err := s.db.QueryRowContext(ctx, reviewActivityOnDay, begin.Unix(), finish.Unix(), localDate).Scan(&focusSeconds, &loggedSeconds, &sessions, &unconfirmedSeconds, &unconfirmedStartedHere); err != nil {
 		return DailySummary{}, fmt.Errorf("read focus history: %w", err)
 	}
 	var activeGoals int64
@@ -155,46 +186,26 @@ func (s *service) dailyIn(ctx context.Context, localDate string, zone *time.Loca
 	if unconfirmedStartedHere > 0 && unconfirmedStartedHere != unconfirmedSeconds {
 		coverage += fmt.Sprintf(" Sessions started on this day have %d minutes awaiting confirmation in total.", unconfirmedStartedHere/60)
 	}
+	var closedAt string
+	if err := s.db.QueryRowContext(ctx, `SELECT COALESCE((SELECT closed_at FROM review_day_closures WHERE local_date=?),'')`, localDate).Scan(&closedAt); err != nil {
+		return DailySummary{}, fmt.Errorf("read day closure: %w", err)
+	}
+	today := s.clock.Now().In(zone).Format(time.DateOnly)
+	dayState := "today"
+	switch {
+	case localDate < today:
+		dayState = "past"
+	case localDate > today:
+		dayState = "future"
+	}
+	focus, logged := focusSeconds/60, loggedSeconds/60
 	return DailySummary{
-		LocalDate: localDate, PlannedMinutes: plannedMinutes, RecordedActiveMinutes: activeSeconds / 60,
+		LocalDate: localDate, PlannedMinutes: plannedMinutes, RecordedActiveMinutes: focus + logged,
+		FocusMinutes: focus, LoggedMinutes: logged, OverPlanMinutes: max(0, focus+logged-plannedMinutes),
 		FocusSessionCount: sessions, ActiveGoalCount: activeGoals, CoverageNote: coverage,
 		UnconfirmedSecondsOnDay: unconfirmedSeconds, UnconfirmedSecondsFromSessionsStartedOnDay: unconfirmedStartedHere,
+		ClosedAt: closedAt, DayState: dayState,
 	}, nil
-}
-
-func (s *service) Win(ctx context.Context, localDate string) (ReviewWin, error) {
-	localDate, err := s.noteDate(ctx, localDate)
-	if err != nil {
-		return ReviewWin{}, err
-	}
-	var win ReviewWin
-	err = s.db.QueryRowContext(ctx, `SELECT local_date,text,updated_at FROM review_wins WHERE local_date=?`, localDate).Scan(&win.LocalDate, &win.Text, &win.UpdatedAt)
-	if err == sql.ErrNoRows {
-		return ReviewWin{LocalDate: localDate}, nil
-	}
-	if err != nil {
-		return ReviewWin{}, fmt.Errorf("read win: %w", err)
-	}
-	return win, nil
-}
-
-func (s *service) SaveWin(ctx context.Context, localDate, text string) (ReviewWin, error) {
-	localDate, err := s.noteDate(ctx, localDate)
-	if err != nil {
-		return ReviewWin{}, err
-	}
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return ReviewWin{}, fmt.Errorf("win text must not be empty")
-	}
-	if len([]rune(text)) > 500 {
-		return ReviewWin{}, fmt.Errorf("win text must be 500 characters or fewer")
-	}
-	updatedAt := s.clock.Now().UTC().Format(time.RFC3339Nano)
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO review_wins(local_date,text,updated_at) VALUES (?,?,?) ON CONFLICT(local_date) DO UPDATE SET text=excluded.text,updated_at=excluded.updated_at`, localDate, text, updatedAt); err != nil {
-		return ReviewWin{}, fmt.Errorf("save win: %w", err)
-	}
-	return ReviewWin{LocalDate: localDate, Text: text, UpdatedAt: updatedAt}, nil
 }
 
 func (s *service) AgentReadModel(ctx context.Context, period string) (AgentReadModel, error) {
@@ -253,13 +264,138 @@ func (s *service) Weekly(ctx context.Context, weekStartLocalDate string) (Weekly
 		result.Days = append(result.Days, summary)
 		result.PlannedMinutes += summary.PlannedMinutes
 		result.RecordedActiveMinutes += summary.RecordedActiveMinutes
+		result.FocusMinutes += summary.FocusMinutes
+		result.LoggedMinutes += summary.LoggedMinutes
 		result.FocusSessionCount += summary.FocusSessionCount
 		if day == 0 {
 			result.ActiveGoalCount = summary.ActiveGoalCount
 		}
 	}
+	summarizeElapsedDays(&result)
+	if err := s.attributeWeek(ctx, &result, zone, start); err != nil {
+		return WeeklySummary{}, err
+	}
 	return result, nil
 }
+
+// summarizeElapsedDays computes plan completion over the days up to today.
+// Each day counts at most its planned time, so a long day cannot hide a
+// short one.
+func summarizeElapsedDays(week *WeeklySummary) {
+	var planned, done, recorded, days int64
+	for _, day := range week.Days {
+		if day.DayState == "future" {
+			continue
+		}
+		days++
+		planned += day.PlannedMinutes
+		done += min(day.RecordedActiveMinutes, day.PlannedMinutes)
+		recorded += day.RecordedActiveMinutes
+		if day.OverPlanMinutes > 0 {
+			week.OverPlanDayCount++
+		}
+	}
+	if planned > 0 {
+		week.PlanDoneBasisPoints = done * 10000 / planned
+	}
+	if days > 0 {
+		week.AverageRecordedMinutesPerDay = recorded / days
+	}
+}
+
+// attributeWeek splits the week's recorded time by goal, by kind for work
+// without a goal, and time with no work item at all.
+func (s *service) attributeWeek(ctx context.Context, week *WeeklySummary, zone *time.Location, start time.Time) error {
+	week.GoalTime, week.UnlinkedTime = []GoalTime{}, []KindTime{}
+	if s.goals == nil {
+		return nil
+	}
+	end := start.AddDate(0, 0, 6)
+	activity, err := estimates.ReadActivity(ctx, s.db, zone, start.Format(time.DateOnly), end.Format(time.DateOnly))
+	if err != nil {
+		return err
+	}
+	byGoal, byKind := map[string]int64{}, map[string]int64{}
+	var unattributed int64
+	for _, a := range activity {
+		switch {
+		case a.WorkItemID == "":
+			unattributed += a.Seconds
+		case a.GoalID != "":
+			byGoal[a.GoalID] += a.Seconds
+		default:
+			byKind[estimates.NormalizeKind(a.Kind)] += a.Seconds
+		}
+	}
+	week.UnattributedMinutes = unattributed / 60
+	for kind, seconds := range byKind {
+		week.UnlinkedTime = append(week.UnlinkedTime, KindTime{Kind: kind, Minutes: seconds / 60})
+	}
+	slices.SortFunc(week.UnlinkedTime, func(a, b KindTime) int {
+		return cmp.Or(cmp.Compare(b.Minutes, a.Minutes), strings.Compare(a.Kind, b.Kind))
+	})
+	finished, err := finishedByGoal(ctx, s.db, zone, start, end)
+	if err != nil {
+		return err
+	}
+	list, err := s.goals.List(ctx)
+	if err != nil {
+		return err
+	}
+	outlooks := map[string]goals.Outlook{}
+	if s.outlooks != nil {
+		xs, err := s.outlooks.List(ctx)
+		if err != nil {
+			return err
+		}
+		for _, x := range xs {
+			outlooks[x.GoalID] = x
+		}
+	}
+	for _, g := range list {
+		minutes := byGoal[g.ID] / 60
+		if g.Status != goals.StatusActive && minutes == 0 {
+			continue
+		}
+		outlook := outlooks[g.ID]
+		week.GoalTime = append(week.GoalTime, GoalTime{GoalID: g.ID, Title: g.Title, ColorToken: g.ColorToken, Minutes: minutes,
+			FinishedCount: finished[g.ID], PaceMinutesPerWeek: g.PaceMinutesPerWeek, OutlookState: outlook.State, DaysEarly: outlook.DaysEarly})
+	}
+	slices.SortFunc(week.GoalTime, func(a, b GoalTime) int {
+		return cmp.Or(cmp.Compare(b.Minutes, a.Minutes), strings.Compare(a.Title, b.Title))
+	})
+	return nil
+}
+
+func finishedByGoal(ctx context.Context, db SQLExecutor, zone *time.Location, start, end time.Time) (map[string]int64, error) {
+	rows, err := db.QueryContext(ctx, `SELECT goal_id,completed_at FROM work_items WHERE goal_id<>'' AND status='complete' AND completed_at>=? AND completed_at<?`,
+		start.AddDate(0, 0, -2).Format(time.DateOnly), end.AddDate(0, 0, 3).Format(time.DateOnly))
+	if err != nil {
+		return nil, fmt.Errorf("read finished goal work: %w", err)
+	}
+	defer rows.Close()
+	from, until := start.Format(time.DateOnly), end.Format(time.DateOnly)
+	out := map[string]int64{}
+	for rows.Next() {
+		var goalID, completed string
+		if err := rows.Scan(&goalID, &completed); err != nil {
+			return nil, err
+		}
+		at, err := time.Parse(time.RFC3339Nano, completed)
+		if err != nil {
+			continue
+		}
+		if day := at.In(zone).Format(time.DateOnly); day >= from && day <= until {
+			out[goalID]++
+		}
+	}
+	return out, rows.Err()
+}
+
+const (
+	maxReflectionRunes = 4000
+	saveReflectionSQL  = `INSERT INTO review_reflections(local_date, text, updated_at) VALUES (?, ?, ?) ON CONFLICT(local_date) DO UPDATE SET text = excluded.text, updated_at = excluded.updated_at`
+)
 
 func (s *service) Reflection(ctx context.Context, localDate string) (ReviewReflection, error) {
 	localDate, err := s.noteDate(ctx, localDate)
@@ -286,85 +422,146 @@ func (s *service) SaveReflection(ctx context.Context, localDate, text string) (R
 	if text == "" {
 		return ReviewReflection{}, fmt.Errorf("reflection text must not be empty")
 	}
-	if len([]rune(text)) > 4000 {
-		return ReviewReflection{}, fmt.Errorf("reflection text must be 4000 characters or fewer")
+	if len([]rune(text)) > maxReflectionRunes {
+		return ReviewReflection{}, fmt.Errorf("reflection text must be %d characters or fewer", maxReflectionRunes)
 	}
 	updatedAt := s.clock.Now().UTC().Format(time.RFC3339)
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO review_reflections(local_date, text, updated_at) VALUES (?, ?, ?) ON CONFLICT(local_date) DO UPDATE SET text = excluded.text, updated_at = excluded.updated_at`, localDate, text, updatedAt); err != nil {
+	if _, err := s.db.ExecContext(ctx, saveReflectionSQL, localDate, text, updatedAt); err != nil {
 		return ReviewReflection{}, fmt.Errorf("save reflection: %w", err)
 	}
 	return ReviewReflection{LocalDate: localDate, Text: text, UpdatedAt: updatedAt}, nil
 }
 
-// Calibration recomputes and persists the read model from actuals explicitly
-// linked to planned allocations. The stored projection is the contract for
-// the UI and ecosystem agents; callers never need to reconstruct it.
+// CloseDay records that the owner reviewed the day. A non-empty line is
+// saved as the day's reflection in the same transaction.
+func (s *service) CloseDay(ctx context.Context, localDate, text string) (DailySummary, ReviewReflection, error) {
+	localDate, err := s.noteDate(ctx, localDate)
+	if err != nil {
+		return DailySummary{}, ReviewReflection{}, err
+	}
+	text = strings.TrimSpace(text)
+	if len([]rune(text)) > maxReflectionRunes {
+		return DailySummary{}, ReviewReflection{}, fmt.Errorf("reflection text must be %d characters or fewer", maxReflectionRunes)
+	}
+	tx, err := beginTx(ctx, s.db)
+	if err != nil {
+		return DailySummary{}, ReviewReflection{}, err
+	}
+	defer tx.Rollback()
+	now := s.clock.Now().UTC().Format(time.RFC3339)
+	if text != "" {
+		if _, err := tx.ExecContext(ctx, saveReflectionSQL, localDate, text, now); err != nil {
+			return DailySummary{}, ReviewReflection{}, fmt.Errorf("save reflection: %w", err)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO review_day_closures(local_date,closed_at) VALUES (?,?) ON CONFLICT(local_date) DO UPDATE SET closed_at=excluded.closed_at`, localDate, now); err != nil {
+		return DailySummary{}, ReviewReflection{}, fmt.Errorf("close day: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return DailySummary{}, ReviewReflection{}, err
+	}
+	reflection, err := s.Reflection(ctx, localDate)
+	if err != nil {
+		return DailySummary{}, ReviewReflection{}, err
+	}
+	summary, err := s.Daily(ctx, localDate)
+	return summary, reflection, err
+}
+
+func beginTx(ctx context.Context, db SQLExecutor) (*sql.Tx, error) {
+	txdb, ok := db.(interface {
+		BeginTx(context.Context, *sql.TxOptions) (*sql.Tx, error)
+	})
+	if !ok {
+		return nil, fmt.Errorf("review storage requires transactions")
+	}
+	return txdb.BeginTx(ctx, nil)
+}
+
+// Calibration compares each planned block with the actual time explicitly
+// linked to it, grouped by the task kind of the block's work. It is derived
+// on every read and never writes.
 func (s *service) Calibration(ctx context.Context, period string) (Calibration, error) {
 	if period == "" {
 		period = "all_time"
 	}
-	if period != "all_time" && period != "last_30d" && period != "last_90d" {
+	days, ok := calibrationPeriods[period]
+	if !ok {
 		return Calibration{}, fmt.Errorf("period must be all_time, last_30d, or last_90d")
 	}
+	zone, _, err := s.reviewCalendar(ctx)
+	if err != nil {
+		return Calibration{}, err
+	}
+	now := s.clock.Now()
 	cutoff := ""
-	if period != "all_time" {
-		days := 30
-		if period == "last_90d" {
-			days = 90
-		}
-		cutoff = s.clock.Now().In(s.clock.Now().Location()).AddDate(0, 0, -days).Format("2006-01-02")
+	if days > 0 {
+		cutoff = now.In(zone).AddDate(0, 0, -days).Format(time.DateOnly)
 	}
-	query := `SELECT SUM(m.reported_minutes), a.duration_minutes FROM focus_effective_manual_actuals m JOIN calendar_allocations a ON a.id=m.allocation_id WHERE m.allocation_id<>'' AND m.reported_minutes>0 AND a.duration_minutes>0`
-	args := []any{}
-	if cutoff != "" {
-		query += ` AND m.local_date>=?`
-		args = append(args, cutoff)
-	}
-	query += ` GROUP BY a.id, a.duration_minutes ORDER BY MAX(m.local_date), a.id`
-	rows, err := s.db.QueryContext(ctx, query, args...)
+	rows, err := s.db.QueryContext(ctx, calibrationSQL, cutoff, cutoff)
 	if err != nil {
 		return Calibration{}, fmt.Errorf("read calibration evidence: %w", err)
 	}
 	defer rows.Close()
-	var totalPercent float64
-	var over, under, samples int64
-	trend := []float64{}
+	var blocks []plannedBlock
 	for rows.Next() {
-		var actual, planned int64
-		if err := rows.Scan(&actual, &planned); err != nil {
+		var b plannedBlock
+		if err := rows.Scan(&b.kind, &b.planned, &b.actual); err != nil {
 			return Calibration{}, err
 		}
-		if planned <= 0 {
-			continue
-		}
-		percent := float64(actual-planned) / float64(planned) * 100
-		trend = append(trend, percent)
-		totalPercent += percent
-		samples++
-		if actual > planned {
-			over++
-		} else if actual < planned {
-			under++
-		}
+		blocks = append(blocks, b)
 	}
 	if err := rows.Err(); err != nil {
 		return Calibration{}, err
 	}
-	avg, overRatio, underRatio := 0.0, 0.0, 0.0
-	if samples > 0 {
-		avg = totalPercent / float64(samples)
-		overRatio = float64(over) / float64(samples)
-		underRatio = float64(under) / float64(samples)
+	return calibrate(period, blocks, now), nil
+}
+
+var calibrationPeriods = map[string]int{"all_time": 0, "last_30d": 30, "last_90d": 90}
+
+// calibrationSQL lists planned blocks with linked actual minutes, oldest
+// last-worked first. Blocks without a work item count as kind "other".
+const calibrationSQL = `SELECT COALESCE(NULLIF(w.kind,''),'` + estimates.UnsetKind + `'), a.duration_minutes, SUM(m.reported_minutes)
+FROM focus_effective_manual_actuals m
+JOIN calendar_allocations a ON a.id=m.allocation_id
+LEFT JOIN work_items w ON w.id=a.work_item_id
+WHERE m.allocation_id<>'' AND m.reported_minutes>0 AND a.duration_minutes>0 AND (?='' OR m.local_date>=?)
+GROUP BY a.id, a.duration_minutes
+ORDER BY MAX(m.local_date), a.id`
+
+type plannedBlock struct {
+	kind            string
+	planned, actual int64
+}
+
+// calibrate reports percent error (actual against plan) per block.
+func calibrate(period string, blocks []plannedBlock, now time.Time) Calibration {
+	out := Calibration{Period: period, ByCategory: map[string]float64{}, AccuracyTrend: []float64{}, SampleSize: int64(len(blocks)), UpdatedAt: now.UTC().Format(time.RFC3339Nano)}
+	if len(blocks) == 0 {
+		return out
 	}
-	trendJSON, err := json.Marshal(trend)
-	if err != nil {
-		return Calibration{}, err
+	var total float64
+	var over, under int64
+	sums, counts := map[string]float64{}, map[string]float64{}
+	for _, b := range blocks {
+		percent := float64(b.actual-b.planned) / float64(b.planned) * 100
+		out.AccuracyTrend = append(out.AccuracyTrend, percent)
+		total += percent
+		sums[b.kind] += percent
+		counts[b.kind]++
+		switch {
+		case b.actual > b.planned:
+			over++
+		case b.actual < b.planned:
+			under++
+		}
 	}
-	updated := s.clock.Now().UTC().Format(time.RFC3339Nano)
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO estimation_bias(period,avg_error_percent,over_ratio,under_ratio,by_category_json,accuracy_trend_json,sample_size,updated_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(period) DO UPDATE SET avg_error_percent=excluded.avg_error_percent,over_ratio=excluded.over_ratio,under_ratio=excluded.under_ratio,by_category_json=excluded.by_category_json,accuracy_trend_json=excluded.accuracy_trend_json,sample_size=excluded.sample_size,updated_at=excluded.updated_at`, period, avg, overRatio, underRatio, `{}`, string(trendJSON), samples, updated); err != nil {
-		return Calibration{}, fmt.Errorf("persist calibration: %w", err)
+	n := float64(len(blocks))
+	out.AvgErrorPercent, out.OverRatio, out.UnderRatio = total/n, float64(over)/n, float64(under)/n
+	for kind, sum := range sums {
+		out.ByCategory[kind] = sum / counts[kind]
 	}
-	return Calibration{Period: period, AvgErrorPercent: avg, OverRatio: overRatio, UnderRatio: underRatio, ByCategory: map[string]float64{}, AccuracyTrend: trend, SampleSize: samples, UpdatedAt: updated}, nil
+	return out
 }
 
 // GoalVariances is the durable goal-level learning read model. Dates are read
@@ -520,7 +717,7 @@ func (s *service) Reminders(ctx context.Context, localDate string) ([]Reminder, 
 	}
 	rows, err := remindersAt(ctx, s.db, localDate, now, prefs.LeadMinutes)
 	if err == nil && localDate == now.Format(time.DateOnly) {
-		rows = append(rows, (Dispatcher{}).portfolioReminders(ctx, s.db, now)...)
+		rows = append(rows, savedPortfolioReminders(ctx, s.db, now)...)
 	}
 	return rows, err
 }

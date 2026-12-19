@@ -15,15 +15,20 @@ type collection struct {
 	optionalInV1               bool
 }
 
+// A field spec is "name" (text), "name:i" (integer), "name:n" (nullable
+// integer) or "name:s" (nullable text). A trailing "?" marks a field added
+// after its collection: older backups omit it and restore its zero value.
 type field struct {
 	name, kind string
+	optional   bool
 }
 
 func records(name, order, fields string) collection {
 	columns := []field{}
 	for _, value := range strings.Fields(fields) {
+		value, optional := strings.CutSuffix(value, "?")
 		key, kind, _ := strings.Cut(value, ":")
-		columns = append(columns, field{key, kind})
+		columns = append(columns, field{key, kind, optional})
 	}
 	return collection{name: name, order: order, fields: columns}
 }
@@ -46,7 +51,9 @@ func added(table collection) collection {
 // Collections appear in restore order. The first order field is the public
 // identity except for compound keys, which SQLite checks before preview succeeds.
 var catalog = []collection{
-	records("work_items", "id", "id title description remaining_minutes:i original_estimate_minutes:i status completed_at snoozed_until source_label created_at updated_at"),
+	records("work_items", "id", "id title description remaining_minutes:i original_estimate_minutes:i status completed_at snoozed_until source_label created_at updated_at kind? due_date? goal_id? triage_decision? origin_ref?"),
+	added(records("work_item_steps", "work_item_id,position", "id work_item_id position:i title done:i")),
+	added(records("work_item_events", "id", "id work_item_id kind detail_json occurred_at")),
 	added(records("work_session_policies", "work_item_id", "work_item_id revision:i enabled:i allow_split:i minimum_minutes:i preferred_minutes:i maximum_minutes:i setup_minutes:i allow_short_final:i")),
 	added(records("work_dependency_sets", "work_item_id", "work_item_id revision:i")),
 	added(records("work_dependencies", "work_item_id,position", "work_item_id position:i predecessor_id wait_label release_earliest release_latest lag_minutes:i")),
@@ -55,11 +62,12 @@ var catalog = []collection{
 	records("work_item_completion_history", "id", "id work_item_id original_estimate_minutes:i final_actual_minutes:i variance_minutes:i created_date completed_date"),
 	records("work_item_snoozes", "id", "id work_item_id until_date reason created_at"),
 	owned(records("actor_planning_profiles", "id", "id timezone week_start daily_capacity_minutes:i reserve_minutes:i focus_session_minutes:i revision:i updated_at:i"), "partition"),
+	added(owned(records("actor_weekly_hours_state", "id", "id set_at:i"), "partition")),
 	added(owned(records("actor_planning_reserve_adjustments", "profile_revision", "profile_revision:i effective_from previous_reserve_minutes:i"), "partition")),
 	owned(records("actor_availability_rules", "id", "id weekday:i start_minute:i end_minute:i timezone effective_start_date effective_end_date priority:i revision:i"), "partition"),
 	owned(records("actor_availability_exceptions", "id", "id date start_minute:i end_minute:i kind reason revision:i"), "partition"),
 	records("calendar_schedule_state", "id", "id revision:i"),
-	owned(selected(records("calendar_events", "id", "id title subject notes availability timezone all_day:i start_date end_date_exclusive start_at end_at revision:i created_at updated_at"),
+	owned(selected(records("calendar_events", "id", "id title subject notes availability timezone all_day:i start_date end_date_exclusive start_at end_at revision:i created_at updated_at location?"),
 		"r.provider='' AND r.provider_event_id='' AND r.provider_calendar_id='' AND r.occurrence_id=''"), calendarEventOwner),
 	selected(records("calendar_event_cancellations", "event_id", "event_id"), "r.event_id IN (SELECT e.id FROM calendar_events e JOIN calendar_event_owners o ON o.event_id=e.id WHERE o.owner_subject=? AND e.provider='' AND e.provider_event_id='' AND e.provider_calendar_id='' AND e.occurrence_id='')"),
 	records("calendar_allocations", "id", "id work_item_id local_date start_minutes:i duration_minutes:i state created_at"),
@@ -79,8 +87,11 @@ var catalog = []collection{
 	selected(records("milestones", "id", "id goal_id title criteria due_date original_due_date completed_date status created_at:i updated_at:i revision:i"), "r.goal_id IN (SELECT goal_id FROM goal_owners WHERE owner_subject=?)"),
 	selected(records("milestone_work_links", "milestone_id", "milestone_id work_item_id created_at:i"), "r.milestone_id IN (SELECT m.id FROM milestones m JOIN goal_owners o ON o.goal_id=m.goal_id WHERE o.owner_subject=?)"),
 	selected(records("milestone_prerequisites", "milestone_id,prerequisite_milestone_id", "milestone_id prerequisite_milestone_id created_at:i"), "r.milestone_id IN (SELECT m.id FROM milestones m JOIN goal_owners o ON o.goal_id=m.goal_id WHERE o.owner_subject=?)"),
+	added(selected(records("goal_plans", "goal_id", "goal_id pace_minutes_per_week:i color_token lesson"), "r.goal_id IN (SELECT goal_id FROM goal_owners WHERE owner_subject=?)")),
+	added(selected(records("goal_pace_history", "history_id", "history_id:i goal_id previous_minutes:i minutes:i changed_at"), "r.goal_id IN (SELECT goal_id FROM goal_owners WHERE owner_subject=?)")),
 	records("commitments", "id", "id result definition_of_done promised_boundary timezone beneficiary assumptions scope_exclusions state risk acknowledgment_status created_at:i updated_at:i revision:i"),
 	records("commitment_revisions", "id", "id commitment_id promised_boundary assumptions scope_exclusions reason acknowledgment_status created_at:i revision:i"),
+	added(records("commitment_links", "commitment_id", "commitment_id goal_id portfolio_ref upstream_decision")),
 	records("focus_sessions", "id", "id work_item_id title mode state started_at:i active_started_at:n ended_at:i active_seconds:i wall_seconds:i revision:i"),
 	added(records("focus_session_timers", "session_id", "session_id work_seconds:i break_seconds:i cycle_count:i cycle_index:i phase phase_started_at:n phase_elapsed_seconds:i")),
 	added(selected(records("focus_session_segments", "id", "id session_id kind started_at:i ended_at:i"), "r.ended_at IS NOT NULL")),
@@ -95,6 +106,12 @@ var catalog = []collection{
 	added(records("review_learning_decisions", "offer_id", "offer_id evidence_key cohort choice previous_reserve:i offered_reserve:i profile_revision:i sample_count:i covered_days:i decided_at:i")),
 	records("review_reflections", "local_date", "local_date text updated_at"),
 	records("review_wins", "local_date", "local_date text updated_at"),
+	added(records("review_day_closures", "local_date", "local_date closed_at")),
+	added(records("weekly_priorities", "week_start", "week_start items_json revision:i updated_at")),
+	added(records("estimate_padding_settings", "id", "id kinds_json revision:i updated_at dismissed_offers_json?")),
+	added(records("calendar_source_settings", "source_id", "source_id kind color_token muted:i revision:i updated_at")),
+	added(owned(records("workspace_preferences", "id", "id document revision:i updated_at:i"), "partition")),
+	added(records("inbox_decisions", "item_kind,item_id", "item_kind item_id decision work_item_id decided_at basis")),
 }
 
 func (table collection) selectRows(owner string) (string, []any) {

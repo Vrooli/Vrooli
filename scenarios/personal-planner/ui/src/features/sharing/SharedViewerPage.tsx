@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { Button } from "@vrooli/react-component-library/Button/2";
 import type { ViewerProjection } from "@vrooli/proto-types/personal-planner/v1/sharing/sharing_pb";
 
 import { viewShare } from "../../api/sharing";
+import { StandaloneScreen } from "../../components/StandaloneScreen";
 import { useTranslation } from "../../i18n";
 import { Projection } from "./Projection";
 import { copy } from "./shareLabels";
-import "./sharing.css";
 
 export function SharedViewerPage() {
   const { hash } = useLocation();
@@ -73,19 +72,17 @@ function SharedViewer({ hash }: { hash: string }) {
     };
   }, [attempt, hash]);
 
-  return <main className="sharing-viewer" aria-labelledby="shared-heading">
-    <header className="sharing-viewer-heading">
-      <div>
-        <h1 id="shared-heading">{t(copy.viewerTitle)}</h1>
-        <p>{t(copy.viewerHint)}</p>
-      </div>
-    </header>
-    {status === "loading" && <p role="status">{t(copy.loadingShare)}</p>}
-    {status === "available" && projection && <Projection projection={projection} />}
-    {status === "unavailable" && <p role="alert">{t(copy.unavailable)}</p>}
-    {status === "retry" && <div role="alert">
-      <p>{t(copy.loadFailed)}</p>
-      <Button type="button" variant="secondary" onClick={() => setAttempt((next) => next + 1)}>{t(copy.retry)}</Button>
-    </div>}
-  </main>;
+  return (
+    <StandaloneScreen labelledBy="shared-heading" className="sharing-viewer">
+      <h1 id="shared-heading" className="serif">{t(copy.viewerTitle)}</h1>
+      <p className="muted">{t(copy.viewerHint)}</p>
+      {status === "loading" && <p role="status">{t(copy.loadingShare)}</p>}
+      {status === "available" && projection && <Projection projection={projection} />}
+      {status === "unavailable" && <p role="alert">{t(copy.unavailable)}</p>}
+      {status === "retry" && <div role="alert" className="sharing-retry">
+        <p>{t(copy.loadFailed)}</p>
+        <button type="button" className="btn" onClick={() => setAttempt((next) => next + 1)}>{t(copy.retry)}</button>
+      </div>}
+    </StandaloneScreen>
+  );
 }

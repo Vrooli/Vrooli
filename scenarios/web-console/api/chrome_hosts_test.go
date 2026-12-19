@@ -48,7 +48,7 @@ func TestChromeHosts(t *testing.T) {
 		if r.URL.Path != "/api/v1/browser/pane/pair" {
 			t.Error("unexpected request")
 		}
-		json.NewEncoder(w).Encode(panePairResponse{"fixture-private", "http://localhost:1234", time.Now().Add(time.Minute)})
+		json.NewEncoder(w).Encode(panePairResponse{PairingCode: "fixture-private", BridgeOrigin: "http://localhost:1234", ExpiresAt: time.Now().Add(time.Minute)})
 	}))
 	defer owner.Close()
 	resolver := newWebConsoleBrowserPaneReceiptResolver(browserPaneTestSessionStore{meta: sessionstore.Metadata{ID: "wc", Owner: "owner", Status: sessionstore.StatusLive, NativeThreadID: "thread"}})
@@ -93,12 +93,13 @@ func TestChromeHosts(t *testing.T) {
 	h.mount(router, resolver)
 	var list struct {
 		Hosts []struct {
-			ID     string
-			Online bool
+			ID        string `json:"id"`
+			Online    bool   `json:"online"`
+			AgentTabs bool   `json:"agent_tabs"`
 		}
 	}
 	body := run(hostConsoleRequest("owner", "", ""), 200)
-	if strings.Contains(body, token) || strings.Contains(body, chromeDigest(token)) || json.Unmarshal([]byte(body), &list) != nil || len(list.Hosts) != 1 || list.Hosts[0].Online {
+	if strings.Contains(body, token) || strings.Contains(body, chromeDigest(token)) || json.Unmarshal([]byte(body), &list) != nil || len(list.Hosts) != 1 || list.Hosts[0].Online || list.Hosts[0].AgentTabs {
 		t.Fatal("invalid restored inventory")
 	}
 	id := list.Hosts[0].ID
@@ -129,6 +130,11 @@ func TestChromeHosts(t *testing.T) {
 	}
 	result := poll()
 	run(hostConsoleRequest("owner", "/request", strings.Replace(request, `"wc"`, `"other"`, 1)), 403)
+	optin := httptest.NewRecorder()
+	router.ServeHTTP(optin, hostConsoleRequest("owner", "/request", strings.Replace(request, "google-cloud", "agent-tab", 1)))
+	if optin.Code != http.StatusConflict || !strings.Contains(optin.Body.String(), "chrome_opt_in_required") {
+		t.Fatal("agent tab allowed without standing opt-in", optin.Code, optin.Body.String())
+	}
 	reply := run(hostConsoleRequest("owner", "/request", request), 200)
 	if strings.Contains(reply, "fixture-private") || !strings.Contains(reply, "expires_at") {
 		t.Fatal("unsafe response")
@@ -146,6 +152,87 @@ func TestChromeHosts(t *testing.T) {
 	}
 	run(hostExtensionRequest("/register", token), 403)
 	run(hostExtensionRequest("/poll", token), 403)
+}
+
+func TestChromeHostsPendingWithoutActiveRun(t *testing.T) {
+	t.Setenv("API_PORT", "18080")
+	db := openTestSQLite(t, ":memory:")
+	if err := initSchema(context.Background(), db); err != nil {
+		t.Fatal(err)
+	}
+	h := newChromeHosts(db)
+	am := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/browser/pane/pair" {
+			t.Errorf("unexpected Agent Manager request %s", r.URL.Path)
+			w.WriteHeader(404)
+			return
+		}
+		w.WriteHeader(http.StatusGone)
+		_, _ = io.WriteString(w, `{"error":"browser_run_not_active"}`)
+	}))
+	defer am.Close()
+	resolver := chromeHostTestResolver(am)
+	router := mux.NewRouter()
+	h.mount(router, resolver)
+	call := func(req *http.Request) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		return w
+	}
+	token, _ := h.offer(hostConsoleRequest("owner", "/offer", ""), time.Now().Add(time.Minute))
+	if call(hostExtensionRequest("/register", token)).Code != 204 {
+		t.Fatal("register")
+	}
+	poll := hostExtensionRequest("/poll", token)
+	poll.Body = io.NopCloser(strings.NewReader(fmt.Sprintf(`{"token":%q,"agent_tabs":true}`, token)))
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() { done <- call(poll) }()
+	var id string
+	if err := db.QueryRowContext(t.Context(), "SELECT id FROM chrome_hosts WHERE owner_key=?", chromeDigest("owner")).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 200; i++ {
+		h.mu.Lock()
+		online := h.agentListeners[id] != nil
+		h.mu.Unlock()
+		if online {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	response := call(hostConsoleRequest("owner", "/request",
+		fmt.Sprintf(`{"host_id":%q,"web_console_session_id":"wc","destination":"agent-tab"}`, id)))
+	if response.Code != 200 || !strings.Contains(response.Body.String(), `"pending":true`) || strings.Contains(response.Body.String(), "pairing_code") {
+		t.Fatal("pending request was not returned", response.Code, response.Body.String())
+	}
+	var delivered chromeRequest
+	select {
+	case result := <-done:
+		if result.Code != 200 || json.Unmarshal(result.Body.Bytes(), &delivered) != nil || !delivered.Pending ||
+			delivered.Destination != "agent-tab" || delivered.RequestID != "wc" || delivered.PairingCode != "" {
+			t.Fatal("invalid pending delivery", result.Code, result.Body.String())
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("pending request timed out")
+	}
+	pending := hostConsoleRequest("owner", "/pending?session_id=wc", "")
+	pending.Method = http.MethodGet
+	if status := call(pending); status.Code != 200 || !strings.Contains(status.Body.String(), `"pending":false`) {
+		t.Fatal("unexpected pending status before extension ready", status.Code, status.Body.String())
+	}
+	ready := hostExtensionRequest("/pending", token)
+	ready.Body = io.NopCloser(strings.NewReader(fmt.Sprintf(`{"token":%q,"request_id":"wc"}`, token)))
+	if status := call(ready); status.Code != 204 {
+		t.Fatal("pending ready failed", status.Code)
+	}
+	if status := call(pending); status.Code != 200 || !strings.Contains(status.Body.String(), `"pending":true`) {
+		t.Fatal("pending status did not confirm", status.Code, status.Body.String())
+	}
+	foreign := hostConsoleRequest("other", "/pending?session_id=wc", "")
+	foreign.Method = http.MethodGet
+	if status := call(foreign); status.Code != 200 || !strings.Contains(status.Body.String(), `"pending":false`) {
+		t.Fatal("other owner saw pending state", status.Code, status.Body.String())
+	}
 }
 
 func TestChromeHostsOfferWithoutRun(t *testing.T) {
@@ -173,6 +260,16 @@ func TestChromeHostsOfferWithoutRun(t *testing.T) {
 	}
 }
 
+func chromeHostTestResolver(am *httptest.Server) *webConsoleBrowserPaneReceiptResolver {
+	resolver := newWebConsoleBrowserPaneReceiptResolver(browserPaneTestSessionStore{meta: sessionstore.Metadata{ID: "wc", Owner: "owner", Status: sessionstore.StatusLive, NativeThreadID: "thread"}})
+	resolver.private = nil
+	resolver.resolve = func(context.Context) (string, error) { return am.URL, nil }
+	resolver.tokens = webConsoleBrowserPaneRole.NewTokens("web-console", func(context.Context) (string, error) { return "fixture", nil }, servicetoken.WithExchanger(func(context.Context, string) (servicetoken.Exchanged, error) {
+		return servicetoken.Exchanged{AccessToken: "fixture", ExpiresAt: time.Now().Add(time.Hour), Subject: webConsoleBrowserPaneRole.Principal("web-console"), Audience: webConsoleBrowserPaneRole.Audience, Scopes: []string{webConsoleBrowserPaneRole.Scope}}, nil
+	}))
+	return resolver
+}
+
 func TestChromeAgentLaunch(t *testing.T) {
 	t.Setenv("API_PORT", "18080")
 	db := openTestSQLite(t, ":memory:")
@@ -180,7 +277,10 @@ func TestChromeAgentLaunch(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := newChromeHosts(db)
-	var connected atomic.Bool
+	h.hub = NewConversationHub()
+	updates, _, _ := h.hub.Subscribe(0)
+	defer h.hub.Unsubscribe(updates)
+	var connected, dedicated, replacement, manual, controller atomic.Bool
 	am := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v1/browser/resolve-context" {
 			if r.Header.Get("X-Agent-Identity-Token") != "signed" || r.URL.Query().Get("profile_mode") != "user_attached" {
@@ -200,22 +300,22 @@ func TestChromeAgentLaunch(t *testing.T) {
 		case "/api/v1/browser/pane/sessions":
 			list := paneSessionInternalResponse{RunID: "run-1", ThreadID: "thread"}
 			if connected.Load() {
-				list.Sessions = []paneSessionInternal{{SessionID: "new", Mode: "user_attached", CanControl: true}}
+				list.Sessions = []paneSessionInternal{{SessionID: "new", Mode: "user_attached", CanControl: true, UserSelected: manual.Load(), Controller: controller.Load()}}
 			}
 			json.NewEncoder(w).Encode(list)
 		case "/api/v1/browser/pane/pair":
+			if replacement.Load() {
+				w.WriteHeader(409)
+				return
+			}
+			dedicated.Store(binding["purpose"] == "agent-tab")
 			json.NewEncoder(w).Encode(map[string]any{"session_id": "new", "pairing_code": "sensitive", "bridge_origin": "http://localhost:1111", "expires_at": time.Now().Add(time.Minute)})
 		default:
 			w.WriteHeader(404)
 		}
 	}))
 	defer am.Close()
-	resolver := newWebConsoleBrowserPaneReceiptResolver(browserPaneTestSessionStore{meta: sessionstore.Metadata{ID: "wc", Owner: "owner", Status: sessionstore.StatusLive, NativeThreadID: "thread"}})
-	resolver.private = nil
-	resolver.resolve = func(context.Context) (string, error) { return am.URL, nil }
-	resolver.tokens = webConsoleBrowserPaneRole.NewTokens("web-console", func(context.Context) (string, error) { return "fixture", nil }, servicetoken.WithExchanger(func(context.Context, string) (servicetoken.Exchanged, error) {
-		return servicetoken.Exchanged{AccessToken: "fixture", ExpiresAt: time.Now().Add(time.Hour), Subject: webConsoleBrowserPaneRole.Principal("web-console"), Audience: webConsoleBrowserPaneRole.Audience, Scopes: []string{webConsoleBrowserPaneRole.Scope}}, nil
-	}))
+	resolver := chromeHostTestResolver(am)
 	router := mux.NewRouter()
 	h.mount(router, resolver)
 	call := func(req *http.Request) *httptest.ResponseRecorder {
@@ -231,9 +331,92 @@ func TestChromeAgentLaunch(t *testing.T) {
 	if launch("forged", "{}").Code != 403 || launch("signed", `{"host_id":"mychoice"}`).Code != 400 {
 		t.Fatal("accepted untrusted selectors")
 	}
-	if !strings.Contains(launch("signed", "{}").Body.String(), "chrome_opt_in_required") {
-		t.Fatal("missing opt-in")
+	access := func(owner, action, id string) *httptest.ResponseRecorder {
+		return call(hostConsoleRequest(owner, "/access", fmt.Sprintf(`{"web_console_session_id":"wc","action":%q,"request_id":%q}`, action, id)))
 	}
+	if access("owner", "check", "").Code != 204 {
+		t.Fatal("forgery raised an approval")
+	}
+	requestID := func() string {
+		response := launch("signed", "{}")
+		if response.Code != 409 || !strings.Contains(response.Body.String(), `"approval_pending":true`) || strings.Contains(response.Body.String(), "request_id") {
+			t.Fatal("agent did not receive pending state only")
+		}
+		result := access("owner", "check", "")
+		var ask struct {
+			ID      string    `json:"request_id"`
+			Expires time.Time `json:"expires_at"`
+		}
+		if json.Unmarshal(result.Body.Bytes(), &ask) != nil || ask.ID == "" || !ask.Expires.After(time.Now()) || strings.Contains(result.Body.String(), "run-1") {
+			t.Fatal("owner did not get a short-lived decision")
+		}
+		return ask.ID
+	}
+	id := requestID()
+	if access("someone-else", "check", "").Code != 204 || access("someone-else", "approve", id).Code != 409 ||
+		access("owner", "approve", "wrong").Code != 409 || requestID() != id {
+		t.Fatal("approval was not owner-bound or deduplicated")
+	}
+	select {
+	case update := <-updates.events:
+		if update.Kind != HubKindBrowserAccessChanged || update.SessionID != "wc" || update.Payload != struct{}{} {
+			t.Fatal("unexpected conversation event or private content")
+		}
+	default:
+		t.Fatal("no conversation event")
+	}
+	if len(updates.events) != 0 {
+		t.Fatal("duplicate requests spammed the conversation")
+	}
+	if access("owner", "decline", id).Code != 204 || access("owner", "approve", id).Code != 409 ||
+		!strings.Contains(launch("signed", "{}").Body.String(), `"approval_pending":false`) || access("owner", "check", "").Code != 204 {
+		t.Fatal("decline did not suppress a retry")
+	}
+	h.mu.Lock()
+	old := h.access["wc"]
+	old.expires = time.Now().Add(-time.Second)
+	h.access["wc"] = old
+	h.mu.Unlock()
+	next := requestID()
+	if next == id || access("owner", "approve", id).Code != 409 {
+		t.Fatal("expired request reused")
+	}
+	replacement.Store(true)
+	if access("owner", "approve", next).Code != 409 {
+		t.Fatal("approved a replacement run")
+	}
+	replacement.Store(false)
+	approval := access("owner", "approve", next)
+	if approval.Code != 200 || !strings.Contains(approval.Body.String(), "sensitive") || strings.Contains(approval.Body.String(), "session_id") ||
+		approval.Header().Get("Cache-Control") != "no-store" || dedicated.Load() || access("owner", "approve", next).Code != 409 {
+		t.Fatal("single-tab approval was not exclusive and private", approval.Code)
+	}
+	if launch("signed", "{}").Code != 409 {
+		t.Fatal("agent got control before browser confirmation")
+	}
+	waiting := access("owner", "check", "")
+	if waiting.Code != http.StatusOK || !strings.Contains(waiting.Body.String(), `"waiting_for_tab":true`) ||
+		strings.Contains(waiting.Body.String(), "sensitive") || access("someone-else", "check", "").Code != http.StatusNoContent {
+		t.Fatal("only the owner may see the pending tab handoff")
+	}
+	connected.Store(true)
+	manual.Store(true)
+	if retry := launch("signed", "{}"); retry.Code != 200 || !strings.Contains(retry.Body.String(), `"session_id":"new"`) {
+		t.Fatal("confirmed tab not returned to requesting run")
+	}
+	if access("owner", "check", "").Code != http.StatusNoContent {
+		t.Fatal("completed handoff still visible")
+	}
+	controller.Store(true)
+	if retry := launch("signed", "{}"); retry.Code != 409 || !strings.Contains(retry.Body.String(), "chrome_busy") {
+		t.Fatal("claimed while the owner was in control")
+	}
+	controller.Store(false)
+	if retry := launch("signed", "{}"); retry.Code != 200 || !strings.Contains(retry.Body.String(), `"reused":true`) {
+		t.Fatal("lost the same manually approved tab after release")
+	}
+	manual.Store(false)
+	connected.Store(false)
 	token, _ := h.offer(hostConsoleRequest("owner", "/offer", ""), time.Now().Add(time.Minute))
 	if call(hostExtensionRequest("/register", token)).Code != 204 {
 		t.Fatal("registration")
@@ -241,6 +424,42 @@ func TestChromeAgentLaunch(t *testing.T) {
 	if !strings.Contains(launch("signed", "{}").Body.String(), "chrome_offline") {
 		t.Fatal("offline")
 	}
+	t.Run("approval targets only the chosen online owner host", func(t *testing.T) {
+		pending := requestID()
+		remote := func(hostID string) *httptest.ResponseRecorder {
+			body := fmt.Sprintf(`{"web_console_session_id":"wc","action":"approve","request_id":%q,"host_id":%q}`, pending, hostID)
+			request := hostConsoleRequest("owner", "/access", body)
+			request.Header.Set("CF-Connecting-IP", "192.0.2.1")
+			return call(request)
+		}
+		var host string
+		if err := db.QueryRowContext(t.Context(), "SELECT id FROM chrome_hosts WHERE owner_key=?", chromeDigest("owner")).Scan(&host); err != nil {
+			t.Fatal(err)
+		}
+		if remote("foreign").Code != http.StatusNotFound || remote(host).Code != http.StatusConflict {
+			t.Fatal("unavailable hosts accepted a pairing")
+		}
+		messages := make(chan chromeRequest, 1)
+		h.listeners[host] = messages
+		defer delete(h.listeners, host)
+		reply := remote(host)
+		if reply.Code != http.StatusOK || strings.Contains(reply.Body.String(), "sensitive") || !strings.Contains(reply.Body.String(), "expires_at") {
+			t.Fatal("remote approval disclosed the pairing or failed")
+		}
+		select {
+		case req := <-messages:
+			if req.Destination != "existing" || req.RequestID != "wc" || req.PairingCode != "sensitive" || dedicated.Load() {
+				t.Fatal("approval did not offer one manually selected tab")
+			}
+		default:
+			t.Fatal("no remote pairing")
+		}
+		connected.Store(true)
+		defer connected.Store(false)
+		if launch("signed", "{}").Code != http.StatusOK {
+			t.Fatal("verified remote share unavailable")
+		}
+	})
 	poll := hostExtensionRequest("/poll", token)
 	poll.Body = io.NopCloser(strings.NewReader(fmt.Sprintf(`{"token":%q,"agent_tabs":true}`, token)))
 	done := make(chan *httptest.ResponseRecorder, 1)
@@ -258,7 +477,7 @@ func TestChromeAgentLaunch(t *testing.T) {
 	go func() { answer <- launch("signed", "{}") }()
 	select {
 	case request := <-done:
-		if request.Code != 200 || !strings.Contains(request.Body.String(), "agent-tab") || !strings.Contains(request.Body.String(), "sensitive") {
+		if !dedicated.Load() || request.Code != 200 || !strings.Contains(request.Body.String(), "agent-tab") || !strings.Contains(request.Body.String(), "sensitive") {
 			t.Fatal("bad delivery")
 		}
 	case <-time.After(2 * time.Second):

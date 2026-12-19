@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS calendar_events (
   title TEXT NOT NULL,
   subject TEXT NOT NULL DEFAULT '',
   notes TEXT NOT NULL DEFAULT '',
+  -- Where the event happens; empty for events without a place.
+  location TEXT NOT NULL DEFAULT '',
   availability TEXT NOT NULL,
   timezone TEXT NOT NULL,
   all_day INTEGER NOT NULL,
@@ -172,6 +174,14 @@ CREATE TABLE IF NOT EXISTS routine_occurrence_overrides (
   PRIMARY KEY (routine_id, local_date)
 );
 CREATE INDEX IF NOT EXISTS idx_routine_overrides_date ON routine_occurrence_overrides(local_date, status);
+-- Single-use undo for a routine delete; the routine row itself is kept.
+CREATE TABLE IF NOT EXISTS calendar_routine_delete_undos (
+  token TEXT PRIMARY KEY,
+  routine_id TEXT NOT NULL,
+  deleted_revision INTEGER NOT NULL CHECK(deleted_revision >= 1),
+  created_at TEXT NOT NULL,
+  used_at TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS routine_occurrence_reschedules (
   routine_id TEXT NOT NULL,
   local_date TEXT NOT NULL,
@@ -240,4 +250,16 @@ CREATE TABLE IF NOT EXISTS calendar_schedule_proposal_days (
   local_date TEXT NOT NULL,
   constraint_digest TEXT NOT NULL,
   PRIMARY KEY(proposal_id, local_date)
+);
+
+-- The owner's choices for a calendar source. Sources themselves are derived
+-- from Planner, connected calendars and the app registry on every read.
+-- An empty kind or colour keeps the derived default.
+CREATE TABLE IF NOT EXISTS calendar_source_settings (
+  source_id TEXT PRIMARY KEY CHECK(source_id <> ''),
+  kind TEXT NOT NULL DEFAULT '' CHECK(kind IN ('','me','fyi')),
+  color_token TEXT NOT NULL DEFAULT '',
+  muted INTEGER NOT NULL DEFAULT 0 CHECK(muted IN (0,1)),
+  revision INTEGER NOT NULL CHECK(revision >= 1),
+  updated_at TEXT NOT NULL
 );

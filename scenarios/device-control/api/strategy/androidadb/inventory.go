@@ -92,7 +92,7 @@ func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 			health, reason = strategy.HealthUnreachable, "device state is "+state
 		}
 		endpoint := serial
-		if state == "device" && strings.Contains(serial, ":") {
+		if state == "device" && isWirelessSelector(serial) {
 			selector := serial
 			if a.endpoint != "" && serial == a.endpoint {
 				selector = a.endpoint
@@ -130,6 +130,41 @@ func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 		}
 	}
 	return unambiguous, nil
+}
+
+// ADBServerSeesUSBDevice reports whether the adb server currently lists a
+// directly attached (non-wireless) device. When the USB bus shows an Android
+// device but this is false, the local server is stale and must be restarted
+// before the phone can be reached over USB.
+func (a *Adapter) ADBServerSeesUSBDevice(ctx context.Context) bool {
+	out, err := a.runner.Run(ctx, "adb", "devices", "-l")
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		fields := strings.Fields(strings.TrimSpace(line))
+		if len(fields) < 2 || fields[0] == "List" {
+			continue
+		}
+		if fields[1] == "device" && !isWirelessSelector(fields[0]) {
+			return true
+		}
+	}
+	return false
+}
+
+// RestartADBServer stops and starts the local adb server. It is the standard
+// recovery when the server cannot see a freshly attached phone: the daemon
+// re-enumerates USB devices on start, so a phone that just rebooted and
+// reconnected over USB is picked up and can then be unlocked.
+func (a *Adapter) RestartADBServer(ctx context.Context) error {
+	if _, err := a.runner.Run(ctx, "adb", "kill-server"); err != nil {
+		return fmt.Errorf("stop adb server: %w", err)
+	}
+	if _, err := a.runner.Run(ctx, "adb", "start-server"); err != nil {
+		return fmt.Errorf("start adb server: %w", err)
+	}
+	return nil
 }
 
 func (a *Adapter) DescribePerformance(ctx context.Context) (strategy.Declaration, error) {

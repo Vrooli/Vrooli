@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -15,13 +16,17 @@ import (
 	"personal-planner/internal/workspace"
 )
 
+// daySchedule is one civil day's capacity. Capacity follows the day's own
+// working hours; busy time from "just so I know" sources is kept apart in
+// uncounted and never reduces it.
 type daySchedule struct {
 	allocations                                  []Allocation
 	external                                     externalBusyResult
 	native                                       []DayHold
-	routines                                     []capacityInterval
+	routines                                     []DayHold
+	uncounted                                    []capacityInterval
 	availability, unprotected, windows, occupied []capacityInterval
-	dailyCap, configuredReserve, reserveMinutes  int
+	configuredReserve, reserveMinutes            int
 	available, timed, dated, elapsedOccupied     int
 	location                                     *time.Location
 }
@@ -54,7 +59,7 @@ func (r *sqliteRepository) ListToday(ctx context.Context, date string) (Today, e
 	if err != nil {
 		return Today{}, err
 	}
-	legacyPotential := min(day.dailyCap, intervalUnionMinutes(day.unprotected))
+	legacyPotential := intervalUnionMinutes(day.unprotected)
 	today := Today{Allocations: day.allocations, WorkReadiness: readiness, Holds: day.holds(), LocalDate: date, Timezone: day.location.String(),
 		AvailableMinutes:   max(0, legacyPotential-day.configuredReserve),
 		DatedDemandMinutes: day.dated, TimedOccupancyMinutes: day.timed, WholeDay: day.capacityTotals(),
@@ -84,7 +89,7 @@ func intersectionMinutes(items, windows []capacityInterval) int {
 }
 
 func (d *daySchedule) applyBudget() {
-	potential := min(max(0, d.dailyCap-d.elapsedOccupied), intervalUnionMinutes(d.windows))
+	potential := intervalUnionMinutes(d.windows)
 	d.reserveMinutes = min(d.configuredReserve, potential)
 	d.available = potential - d.reserveMinutes
 }
@@ -100,7 +105,6 @@ func (d daySchedule) capacityTotals() CapacityTotals {
 		PotentialCapacityMinutes: potential, ReserveMinutes: d.reserveMinutes, AllocatableBudgetMinutes: d.available,
 		PlannedOccupancyMinutes: planned, SafeSpareMinutes: d.breathingRoom(), UnallocatedRoomMinutes: max(0, potential-planned),
 		TimedOccupancyMinutes: d.timed, DatedDemandMinutes: d.dated, ElapsedOccupancyMinutes: d.elapsedOccupied,
-		DailyCapMinutes: d.dailyCap,
 	}
 }
 
@@ -140,23 +144,46 @@ func (r *sqliteRepository) buildDaySchedule(ctx context.Context, db database.SQL
 		}
 		day.reserve(a)
 	}
-	day.external, err = r.externalBusyOn(ctx, db, date)
+	kinds, err := loadSourceKinds(ctx, db)
 	if err != nil {
 		return daySchedule{}, err
 	}
-	day.routines, err = r.routineBusyOn(ctx, db, date, day.location)
+	day.external, err = r.externalBusyOn(ctx, db, date, kinds)
 	if err != nil {
 		return daySchedule{}, err
 	}
-	day.native, err = nativeBusy(ctx, db, owner, date, day.location)
+	day.uncounted = append(day.uncounted, day.external.uncounted...)
+	routines, err := r.routineBusyOn(ctx, db, date, day.location)
 	if err != nil {
 		return daySchedule{}, err
 	}
-	fixed := append(append(append([]capacityInterval(nil), day.external.intervals...), day.routines...), dayHoldIntervals(day.native)...)
+	if kinds.counts(SourcePlannerRoutines) {
+		day.routines = routines
+	} else {
+		day.uncounted = append(day.uncounted, dayHoldIntervals(routines)...)
+	}
+	native, err := nativeBusy(ctx, db, owner, date, day.location)
+	if err != nil {
+		return daySchedule{}, err
+	}
+	for _, hold := range native {
+		if kinds.counts(hold.source) {
+			day.native = append(day.native, hold.DayHold)
+		} else {
+			day.uncounted = append(day.uncounted, capacityInterval{hold.Start, hold.End})
+		}
+	}
+	fixed := day.fixedBusy()
 	day.windows = subtractIntervals(day.unprotected, fixed)
 	day.occupied = append(day.occupied, fixed...)
 	day.applyBudget()
 	return day, nil
+}
+
+// fixedBusy is the day's counted fixed obligations: busy calendar events,
+// routines and Planner events.
+func (d daySchedule) fixedBusy() []capacityInterval {
+	return append(append(append([]capacityInterval(nil), d.external.intervals...), dayHoldIntervals(d.routines)...), dayHoldIntervals(d.native)...)
 }
 
 func (d *daySchedule) reserve(a Allocation) {
@@ -169,7 +196,19 @@ func (d *daySchedule) reserve(a Allocation) {
 	}
 }
 
-func (r *sqliteRepository) validatePlacement(ctx context.Context, db database.SQLExecutor, a Allocation, excludeID string, sameDaySplitCredit int) error {
+// Placements have two origins. Hours and breathing room drive what Planner
+// proposes, so a proposed placement must still fit them when it is applied.
+// They never veto a time the owner chose: an owner placement is refused only
+// when it overlaps time that is already taken or the day cannot hold it.
+type placementOrigin int
+
+const (
+	ownerPlacement placementOrigin = iota
+	proposedPlacement
+)
+
+// validatePlacement checks a placement the owner chose.
+func (r *sqliteRepository) validatePlacement(ctx context.Context, db database.SQLExecutor, a Allocation, excludeID string) error {
 	day, err := r.daySchedule(ctx, db, a.LocalDate, excludeID)
 	if err != nil {
 		return err
@@ -177,26 +216,43 @@ func (r *sqliteRepository) validatePlacement(ctx context.Context, db database.SQ
 	if err := checkPlacementReadiness(ctx, db, day, a); err != nil {
 		return err
 	}
-	return day.validatePlacement(a, sameDaySplitCredit)
+	return day.validatePlacement(a, ownerPlacement)
 }
 
-func (day daySchedule) validatePlacement(a Allocation, sameDaySplitCredit int) error {
+func (day daySchedule) validatePlacement(a Allocation, origin placementOrigin) error {
 	occupancy := a.DurationMinutes + a.SetupMinutes
-	if !a.Dated && !day.fits(a.StartMinutes, occupancy) {
+	end := a.StartMinutes + occupancy
+	if !a.Dated && (a.StartMinutes < 0 || end > 1440) {
+		return ErrInvalidAllocation{"start_minutes", "the session must start and end within its day"}
+	}
+	if !a.Dated && overlapsAny(day.occupied, a.StartMinutes, end) {
 		return ErrAllocationConflict{}
 	}
-	if occupancy > day.breathingRoom()+sameDaySplitCredit {
-		return ErrAllocationConflict{}
+	// Even the owner cannot reserve more time than the day holds.
+	if left := 1440 - intervalUnionMinutes(append([]capacityInterval(nil), day.occupied...)) - day.dated; occupancy > left {
+		return ErrAllocationConflict{Reason: fmt.Sprintf("allocation needs %d minutes but %s has %d minutes left", occupancy, a.LocalDate, max(0, left))}
+	}
+	if origin == ownerPlacement {
+		return nil
+	}
+	if !a.Dated && !day.fits(a.StartMinutes, occupancy) {
+		if len(day.windows) == 0 {
+			return ErrAllocationConflict{Reason: fmt.Sprintf("%s has no working hours", a.LocalDate)}
+		}
+		return ErrAllocationConflict{Reason: "allocation falls outside the day's working hours"}
+	}
+	if room := day.breathingRoom(); occupancy > room {
+		return ErrAllocationConflict{Reason: fmt.Sprintf("allocation needs %d minutes but %s has %d minutes of breathing room", occupancy, a.LocalDate, room)}
 	}
 	return nil
 }
 
 func readAvailability(ctx context.Context, db database.SQLExecutor, owner, date string, draft *AvailabilityDraft) (daySchedule, error) {
-	capacity, reserve, timezone := 480, 60, "UTC"
-	profileTable, rulesTable, exceptionsTable, ownerClause := "planning_profiles", "availability_rules", "availability_exceptions", ""
+	reserve, timezone := 60, "UTC"
+	profileTable, exceptionsTable, ownerClause := "planning_profiles", "availability_exceptions", ""
 	var ownerArgs []any
 	if owner != "" {
-		profileTable, rulesTable, exceptionsTable, ownerClause = "actor_planning_profiles", "actor_availability_rules", "actor_availability_exceptions", "owner_subject=? AND "
+		profileTable, exceptionsTable, ownerClause = "actor_planning_profiles", "actor_availability_exceptions", "owner_subject=? AND "
 		ownerArgs = []any{owner}
 	}
 	reserveColumn := "reserve_minutes"
@@ -206,14 +262,11 @@ func readAvailability(ctx context.Context, db database.SQLExecutor, owner, date 
 			WHERE h.owner_subject=? AND h.effective_from>? ORDER BY h.effective_from,h.profile_revision LIMIT 1),reserve_minutes)`
 		profileArgs = []any{owner, date, owner}
 	}
-	err := db.QueryRowContext(ctx, `SELECT daily_capacity_minutes,`+reserveColumn+`,timezone FROM `+profileTable+` WHERE `+ownerClause+`id='default'`, profileArgs...).Scan(&capacity, &reserve, &timezone)
+	err := db.QueryRowContext(ctx, `SELECT `+reserveColumn+`,timezone FROM `+profileTable+` WHERE `+ownerClause+`id='default'`, profileArgs...).Scan(&reserve, &timezone)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return daySchedule{}, err
 	}
-	if capacity < 0 || capacity > 1440 {
-		return daySchedule{}, ErrInvalidCalendarData{Field: "daily capacity"}
-	}
-	// An effective reserve from an older profile may exceed today's cap.
+	// An effective reserve from an older profile may exceed today's hours.
 	// It still has to describe a quantity within one civil day.
 	if reserve < 0 || reserve > 1440 {
 		return daySchedule{}, ErrInvalidCalendarData{Field: "daily reserve"}
@@ -227,37 +280,23 @@ func readAvailability(ctx context.Context, db database.SQLExecutor, owner, date 
 		return daySchedule{}, ErrInvalidAllocation{"local_date", "must be YYYY-MM-DD"}
 	}
 	weekday := (int(day.Weekday())+6)%7 + 1
-	rows, err := db.QueryContext(ctx, `SELECT start_minute,end_minute FROM `+rulesTable+` WHERE `+ownerClause+`weekday=? AND (effective_start_date='' OR effective_start_date<=?) AND (effective_end_date='' OR effective_end_date>=?)`, append(ownerArgs, weekday, date, date)...)
+	week, err := weeklyHours(ctx, db, owner, timezone)
 	if err != nil {
 		return daySchedule{}, err
 	}
-	defer rows.Close()
+	// A weekday without hours is a day off; the default week applies until
+	// the owner saves hours (workspace.ReadWeeklyHours).
 	var windows []capacityInterval
-	for rows.Next() {
-		var i capacityInterval
-		if err := rows.Scan(&i.start, &i.end); err != nil {
-			return daySchedule{}, errors.Join(err, rows.Close())
+	for _, rule := range week {
+		if rule.Weekday != weekday || rule.EffectiveStartDate != "" && rule.EffectiveStartDate > date || rule.EffectiveEndDate != "" && rule.EffectiveEndDate < date {
+			continue
 		}
-		if i.start < 0 || i.end > 1440 || i.start >= i.end {
-			return daySchedule{}, errors.Join(ErrInvalidCalendarData{Field: "availability interval"}, rows.Close())
+		if rule.StartMinute < 0 || rule.EndMinute > 1440 || rule.StartMinute >= rule.EndMinute {
+			return daySchedule{}, ErrInvalidCalendarData{Field: "availability interval"}
 		}
-		windows = append(windows, i)
+		windows = append(windows, capacityInterval{rule.StartMinute, rule.EndMinute})
 	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return daySchedule{}, err
-	}
-	if len(windows) == 0 {
-		// Without configured windows, the full day is eligible and the cap
-		// still limits accepted effort.
-		var configured bool
-		if err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM `+rulesTable+` WHERE `+ownerClause+`(effective_start_date='' OR effective_start_date<=?) AND (effective_end_date='' OR effective_end_date>=?))`, append(ownerArgs, date, date)...).Scan(&configured); err != nil {
-			return daySchedule{}, err
-		}
-		if !configured {
-			windows = []capacityInterval{{0, 1440}}
-		}
-	}
-	rows, err = db.QueryContext(ctx, `SELECT start_minute,end_minute,kind FROM `+exceptionsTable+` WHERE `+ownerClause+`date=?`, append(ownerArgs, date)...)
+	rows, err := db.QueryContext(ctx, `SELECT start_minute,end_minute,kind FROM `+exceptionsTable+` WHERE `+ownerClause+`date=?`, append(ownerArgs, date)...)
 	if err != nil {
 		return daySchedule{}, err
 	}
@@ -285,13 +324,40 @@ func readAvailability(ctx context.Context, db database.SQLExecutor, owner, date 
 		windows = nil
 		if !draft.Protected {
 			windows = []capacityInterval{{draft.StartMinute, draft.EndMinute}}
-			// Revised hours replace the daily cap in the hypothetical only.
-			capacity = draft.EndMinute - draft.StartMinute
 		}
 	}
 	windows = mergeIntervals(windows)
-	return daySchedule{dailyCap: capacity, configuredReserve: reserve, availability: windows,
+	return daySchedule{configuredReserve: reserve, availability: windows,
 		unprotected: subtractIntervals(windows, protected), location: location}, nil
+}
+
+// weeklyHours reads the owner's effective week. The ownerless legacy tables
+// have no "hours set" marker, so there an empty table means the default week.
+func weeklyHours(ctx context.Context, db database.SQLExecutor, owner, timezone string) ([]workspace.AvailabilityWindow, error) {
+	if owner != "" {
+		hours, err := workspace.ReadWeeklyHours(ctx, db, owner)
+		return hours.Windows, err
+	}
+	rows, err := db.QueryContext(ctx, `SELECT weekday,start_minute,end_minute,effective_start_date,effective_end_date FROM availability_rules`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var week []workspace.AvailabilityWindow
+	for rows.Next() {
+		var rule workspace.AvailabilityWindow
+		if err := rows.Scan(&rule.Weekday, &rule.StartMinute, &rule.EndMinute, &rule.EffectiveStartDate, &rule.EffectiveEndDate); err != nil {
+			return nil, err
+		}
+		week = append(week, rule)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(week) == 0 {
+		week = workspace.DefaultWeeklyHours(timezone)
+	}
+	return week, nil
 }
 
 func mergeIntervals(items []capacityInterval) []capacityInterval {
@@ -334,7 +400,28 @@ func subtractIntervals(windows, protected []capacityInterval) []capacityInterval
 	return usable
 }
 
-func nativeBusy(ctx context.Context, db database.SQLExecutor, owner, date string, location *time.Location) ([]DayHold, error) {
+// sourcedHold is a busy interval with the calendar source it belongs to.
+type sourcedHold struct {
+	DayHold
+	source string
+}
+
+// nativeEventSource attributes a native event to the app that created it,
+// or to Planner's own row, "Your tasks & blocks", which holds everything the
+// owner plans in Planner (v4). It is the SQL form of nativeEventSourceID.
+const nativeEventSource = `CASE WHEN EXISTS(SELECT 1 FROM calendar_event_nutrition_origins n WHERE n.event_id=e.id)
+	OR EXISTS(SELECT 1 FROM calendar_event_meal_origins m WHERE m.event_id=e.id) THEN '` + appSourcePrefix + NutritionPlannerApp + `' ELSE '` + SourcePlannerTasks + `' END`
+
+// nativeEventSourceID attributes a native event to the app that created it,
+// or to Planner's own tasks-and-blocks row.
+func nativeEventSourceID(e Event) string {
+	if e.NutritionOrigin != nil || e.MealOrigin != nil {
+		return AppSourceID(NutritionPlannerApp)
+	}
+	return SourcePlannerTasks
+}
+
+func nativeBusy(ctx context.Context, db database.SQLExecutor, owner, date string, location *time.Location) ([]sourcedHold, error) {
 	if owner == "" {
 		return nil, nil
 	}
@@ -343,18 +430,18 @@ func nativeBusy(ctx context.Context, db database.SQLExecutor, owner, date string
 		return nil, err
 	}
 	dayStart, dayEnd := temporal.DayBounds(civil, location)
-	rows, err := db.QueryContext(ctx, `SELECT e.id,e.title,e.all_day,e.start_date,e.end_date_exclusive,e.start_at,e.end_at FROM calendar_events e
+	rows, err := db.QueryContext(ctx, `SELECT e.id,e.title,e.all_day,e.start_date,e.end_date_exclusive,e.start_at,e.end_at,`+nativeEventSource+` FROM calendar_events e
 		JOIN calendar_event_owners o ON o.event_id=e.id WHERE o.owner_subject=? AND e.range_start<=date(?, '+2 days')
 		AND e.range_end>date(?, '-2 days') AND e.availability='busy' AND NOT `+eventCancellation, owner, date, date)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var result []DayHold
+	var result []sourcedHold
 	for rows.Next() {
-		hold := DayHold{Kind: "native"}
+		hold := sourcedHold{DayHold: DayHold{Kind: "native"}}
 		var first, last, start, end string
-		if err := rows.Scan(&hold.ID, &hold.Title, &hold.AllDay, &first, &last, &start, &end); err != nil {
+		if err := rows.Scan(&hold.ID, &hold.Title, &hold.AllDay, &first, &last, &start, &end, &hold.source); err != nil {
 			return nil, err
 		}
 		if hold.AllDay {

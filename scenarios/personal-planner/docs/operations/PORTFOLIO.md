@@ -1,17 +1,17 @@
 # Portfolio schedule reads in Planner
 
-Planner currently has two read surfaces with different contracts. The
-line-specific milestone comparison below uses `portfolio.schedule-projection`
-v1. The Plan page's general Commitments view uses the standalone aggregate
-`portfolio.schedule` v2 described later in this document. Neither surface
-writes to Portfolio.
+Planner reads two Portfolio contracts. The line-specific milestone comparison
+below uses `portfolio.schedule-projection` v1. The standalone aggregate
+`portfolio.schedule` v2, described later, feeds the UI: its dated events appear
+as Portfolio date tags in the Calendar feed, and changes to work Planner took
+in appear in the Inbox. Neither read writes to Portfolio.
 
 ## Discoverable aggregate capability
 
 Portfolio exposes the aggregate as the read-only
 `portfolio-schedule-projection` CLI operation. The producer-owned contract,
-minimal output, and current capability limit are documented in the [Portfolio
-producer contract](../../../../../../.vrooli/portfolio/steward/guides/PORTFOLIO-SCHEDULE-PRODUCER-CONTRACT.md).
+minimal output, and current capability limit are documented in the Portfolio
+producer contract (`~/.vrooli/portfolio/steward/guides/PORTFOLIO-SCHEDULE-PRODUCER-CONTRACT.md`).
 Planner invokes that operation through its configured reader; it does not read
 Portfolio feed files. Its consumer API is declared in
 [`../../.vrooli/endpoints.json`](../../.vrooli/endpoints.json):
@@ -75,8 +75,9 @@ JSON argv scoped to the instance whose operator owns that Portfolio. Verify the
 command and its line authorization before enabling it. Never place Portfolio
 data or credentials in logs.
 
-For an upstream change marked `schedule review needed`, Plan can list the
-accepted allocations on the affected local date. `POST
+For an upstream change marked `schedule review needed`, the Inbox shows the
+change with keep or release, and the accepted allocations on the affected
+local date can be moved. `POST
 /api/v1/calendar/move-proposals` previews a selected allocation at a chosen
 date and start time without changing it. Apply the returned proposal through
 `POST /api/v1/calendar/move-proposals/{proposalID}/apply`, passing its base
@@ -86,19 +87,20 @@ valid and the moved allocation is unchanged, `POST
 undo returns a reverse preview and leaves the schedule as-is. These operations
 change Planner allocations only; they do not write to Portfolio.
 
-## Plan Commitments aggregate (v2)
+## Schedule aggregate (v2)
 
-The Plan page's Commitments view reads `portfolio.schedule` v2 through the
+Planner reads `portfolio.schedule` v2 through the
 read-only `portfolio-schedule-projection` CLI operation, with no user arguments.
 The envelope carries a content revision, observation and freshness timestamps,
 availability, completeness, timezone, events, roadmap windows, and per-source
 observation metadata. Planner stores the last complete schedule in the selected
-private workspace and refreshes once a minute while the view is open. Partial,
-unavailable, incompatible, or expired observations do not erase that saved copy;
-the view labels the source state and continues to show the last known schedule.
-If no complete snapshot exists yet, the latest partial snapshot remains visible
-with an explicit incomplete label. Legacy v1 input remains visible with
-freshness marked unknown during migration.
+private workspace. The refresh route and the opted-in reminder worker (at most
+every 15 minutes) observe it. Partial, unavailable, incompatible, or expired
+observations do not erase that saved copy; the saved schedule reports the
+source state and the Calendar keeps showing the last known events.
+If no complete snapshot exists yet, the Calendar shows no Portfolio tags; the
+saved read keeps the latest partial snapshot with an incomplete label. Legacy v1
+input is kept with freshness marked unknown.
 The schedule includes dated roadmap windows and the Portfolio delivery,
 publication and SEO feed. Event and roadmap provenance stays typed: events expose
 their source ID, optional `{line, milestone}` Portfolio reference, and time
@@ -146,9 +148,9 @@ Operator stance (verbatim): “Most problems are solved by removing patches and 
 Planner renders only fields in the current source allowlists. For Content Desk
 that is the owner-approved completion meaning and per-item observation time
 under `ownerMetadata`; for SEO it is the approved `ownerContext` and item update
-time, with `privacyClass: internal_project_metadata`. The Plan view keeps
-source freshness, completeness, lifecycle, date meaning, and the separate
-accepted-allocation state visible. It does not turn wanted-by dates into time
+time, with `privacyClass: internal_project_metadata`. The saved observation
+keeps source freshness, completeness, lifecycle, date meaning, and the separate
+accepted-allocation state. Planner does not turn wanted-by dates into time
 blocks or accept work implicitly.
 
 Owner links are created by Portfolio and Planner validates the returned route
@@ -245,11 +247,11 @@ Planner's cached Portfolio schedule boundary is tested with a synthetic incompat
 
 ## Daily Portfolio reminders
 
-A linked owner can enable **Daily Portfolio actions (background refresh)** in
+A linked owner gets the daily Portfolio reminder with **Send to my phone** in
 Settings → Reminders. The deployment needs a configured Portfolio reader and
 Notification Hub delivery. With reminders enabled and the sender ready, Planner
 checks the private workspace observation outside quiet hours, refreshing after
-15 minutes even when Plan is closed. Opening Plan still refreshes independently.
+15 minutes; no page needs to be open.
 
 Planner groups current operator requests into one private reminder per local
 day. The notification opens Today and contains no project text. An available
@@ -260,9 +262,5 @@ reminder uses the workspace date and does not imply a booked start. Agent-only
 slots, explicit terminal statuses and previous dates are excluded. Hub
 acceptance and device delivery are separate receipts.
 
-Today requests the authenticated schedule on open and every minute while
-visible. Its private in-app reminders show the current title and operator
-action when Show reminders is enabled and quiet hours allow. An observation
-older than 15 minutes cannot create a reminder. The local view works with a
-configured reader while Hub setup is pending. The background worker starts
-from the same schedule contract after opt-in, with no need to open Plan first.
+An observation older than 15 minutes cannot create a reminder. The background
+worker reads the same schedule contract after opt-in.

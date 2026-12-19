@@ -113,6 +113,18 @@ var catalog = map[string]Definition{
 		Message:  "The session is not in a state that allows this action",
 		Recovery: "Refresh the session state before trying again",
 	},
+	"browser_run_not_active": {
+		Status:   http.StatusConflict,
+		Category: apihttp.FailureCategoryValidation,
+		Message:  "Start a message in this conversation before connecting Chrome",
+		Recovery: "Send a message to the agent, then try connecting Chrome again",
+	},
+	"browser_pairing_unavailable": {
+		Status:   http.StatusConflict,
+		Category: apihttp.FailureCategoryValidation,
+		Message:  "Ask the agent to start a browser in this conversation, then try again",
+		Recovery: "Start a browser in the agent run, then try connecting Chrome again",
+	},
 	"idempotency_conflict": {
 		Status:   http.StatusConflict,
 		Category: apihttp.FailureCategoryValidation,

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ConversationEvent } from "../api/conversation";
+import { browserAccessChanged } from "../api/browserAccess";
 import { API_BASE_WITH_SUFFIX } from "../api/client";
 import { coerceOriginName, type BackendID, type SessionInfo } from "../api/sessions";
 import { useConversationStore } from "../stores/useConversationStore";
@@ -49,6 +50,10 @@ type GlobalEventEnvelope =
   | (GlobalEventEnvelopeBase & {
       kind: "device_status";
       payload: DeviceStatusPayload;
+    })
+  | (GlobalEventEnvelopeBase & {
+      kind: "browser_access_changed";
+      payload: Record<string, never>;
     })
   | (GlobalEventEnvelopeBase & {
       kind: "session_activity";
@@ -245,6 +250,9 @@ export function dispatchGlobalEvent(
       }
       break;
     }
+    case "browser_access_changed":
+      if (sessionId) browserAccessChanged(sessionId);
+      break;
     case "device_status":
       deviceLifecycle?.onDeviceStatus?.(sessionId, envelope.payload);
       break;
@@ -349,6 +357,7 @@ export function useGlobalEventStream(options: UseGlobalEventStreamOptions = {}):
       "conversation_capture_changed",
       "session_status",
       "device_status",
+      "browser_access_changed",
       "session_activity",
     ] as const;
 
@@ -443,6 +452,7 @@ export function useGlobalEventStream(options: UseGlobalEventStreamOptions = {}):
         attempt = 0;
         setStatus("open");
         invalidateWorkspace();
+        browserAccessChanged();
         // A reconnect may have missed events entirely. Refetching every tracked
         // session is the same repair the server's out-of-sync notice triggers,
         // applied to the case where the notice itself was what we missed. Each

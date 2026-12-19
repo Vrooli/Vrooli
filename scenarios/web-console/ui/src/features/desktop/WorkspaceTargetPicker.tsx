@@ -1,7 +1,7 @@
 import { EmulatorSessions, EmulatorSettings, emulatorPlatform, emulatorRepresentatives } from "./EmulatorSessions";
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
-import { Settings2, ArrowLeft, Check, ChevronRight, Globe, Loader2, Monitor, Plus, Smartphone, TabletSmartphone, Tv } from "lucide-react";
+import { ExternalLink, Settings2, ArrowLeft, Check, ChevronRight, Globe, Loader2, Monitor, Plus, Smartphone, TabletSmartphone, Tv } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { ControlBase } from "@vrooli/react-component-library/ControlBase/1";
@@ -9,6 +9,7 @@ import { ControlBase } from "@vrooli/react-component-library/ControlBase/1";
 
 import { statusBadge } from "../../components/machines/MachineList";
 import { useFleet } from "../../hooks/useFleet";
+import type { StudioLaunch } from "./useStudioLaunch";
 import type { BrowserSessionProfile, DeviceTarget, PhysicalDeviceDiscovery } from "./workspaceTargetAPI";
 
 export interface WorkspaceTargetConversation {
@@ -68,8 +69,11 @@ interface WorkspaceTargetPickerProps {
   onSelect: (target: WorkspaceTargetSummary) => void;
   browserDefault?: string;
   chromeConnection?: ReactNode;
+  onBrowseChrome?: () => void;
+  focusChrome?: boolean;
+  studio?: StudioLaunch;
   onPersonal?: () => void;
-  onFresh?: () => void;
+  onFresh?: (usage: "once" | "default") => void;
   onAuto?: () => void;
   onFreshGoogle?: () => void;
   onNewBrowser: () => void;
@@ -104,15 +108,16 @@ interface WorkspaceTargetPickerProps {
 }
 
 export function WorkspaceTargetPicker({
-  open, returnFocusRef, targets, selected, busy, loading, onRefresh, error, inventoryError, onClose, onSelect, chromeConnection, browserDefault, onFresh, onPersonal, onAuto, onFreshGoogle, onNewBrowser, onBrowseEmulators, onBrowsePhysical, emulatorSetup, physicalSetup,
-  onBrowseMachines, machineSetup, onBrowseBrowserProfiles, browserProfileSetup,
+  open, returnFocusRef, targets, selected, busy, loading, onRefresh, error, inventoryError, onClose, onSelect, chromeConnection, onBrowseChrome, studio, browserDefault, onFresh, onPersonal, onAuto, onFreshGoogle, onNewBrowser, onBrowseEmulators, onBrowsePhysical, emulatorSetup, physicalSetup,
+  onBrowseMachines, machineSetup, onBrowseBrowserProfiles, browserProfileSetup, focusChrome,
 }: WorkspaceTargetPickerProps) {
   const { t: translateRaw } = useTranslation();
   const t = translateRaw as (key: string, options?: Record<string, unknown>) => string;
   const screen = useRef<HTMLHeadingElement>(null);
   const [adding, setAdding] = useState(false);
-  const page = browserProfileSetup ? "browser-profile" : machineSetup ? "machines" : physicalSetup ? "physical" : emulatorSetup ? "emulator" : adding ? "add" : "targets";
+  const page = focusChrome && chromeConnection ? "chrome" : browserProfileSetup ? "browser-profile" : machineSetup ? "machines" : physicalSetup ? "physical" : emulatorSetup ? "emulator" : adding ? "add" : "targets";
   const pageTitle = {
+    chrome: t("workspaceTargetPicker.chrome"),
     physical: t("workspaceTargetPicker.title.physical"),
     emulator: t("workspaceTargetPicker.title.emulator"),
     machines: t("workspaceTargetPicker.title.machine"),
@@ -132,10 +137,22 @@ export function WorkspaceTargetPicker({
 
   const actions = page === "targets" ? (
     <>
-      <Button type="button" variant="primary" size="md" onClick={() => setAdding(true)} disabled={busy}>
+      {onFresh && <Button type="button" variant="primary" size="md" onClick={() => onFresh("once")} disabled={busy}
+        title={t("workspaceTargetPicker.add.newBrowserDescription")}>
+        <span className="inline-flex items-center gap-2"><Globe className="size-4" aria-hidden="true" />{t("workspaceTargetPicker.freshBrowser")}</span>
+      </Button>}
+      <Button type="button" variant={onFresh ? "secondary" : "primary"} size="md" onClick={() => setAdding(true)} disabled={busy}>
         <span className="inline-flex items-center gap-2"><Plus className="size-4" aria-hidden="true" />{t("workspaceTargetPicker.title.add")}</span>
       </Button>
-      {chromeConnection && <div className="min-w-0 flex-auto">{chromeConnection}</div>}
+      {studio && <Button type="button" variant="secondary" size="md" onClick={studio.open}
+        title={t("workspaceTargetHeader.studioHint")} disabled={busy || studio.pending}>
+        <span className="inline-flex items-center gap-2">
+          {studio.pending
+            ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            : <ExternalLink className="size-4" aria-hidden="true" />}
+          {t("workspaceTargetHeader.openStudio")}
+        </span>
+      </Button>}
       {onRefresh && <Button type="button" variant="secondary" size="md" onClick={onRefresh} disabled={busy || loading}>
         {t("workspaceTargetPicker.action.refresh")}
       </Button>}
@@ -176,7 +193,14 @@ export function WorkspaceTargetPicker({
           onClose();
         }
       }}>
-      <div className="mx-auto max-w-4xl px-[clamp(1rem,4cqw,2.5rem)] pb-12 pt-5">
+      {page === "chrome" ? <div className="mx-auto grid max-w-xl gap-3 p-4">
+        <h1 ref={screen} tabIndex={-1} className="sr-only">{pageTitle}</h1>
+        <div>
+          <BackButton onClick={onRefresh ?? onClose} disabled={busy}>{t("workspaceTargetPicker.action.backToTargets")}</BackButton>
+        </div>
+        {error && <p role="alert" className="text-sm text-wc-text-secondary">{error}</p>}
+        {chromeConnection}
+      </div> : <div className="mx-auto max-w-4xl px-[clamp(1rem,4cqw,2.5rem)] pb-12 pt-5">
         <header className="mb-5 flex items-center justify-between gap-4">
           <div className="min-w-0">
             <h1 ref={screen} tabIndex={-1} className="text-2xl font-semibold tracking-tight text-wc-text-primary sm:text-3xl">{pageTitle}</h1>
@@ -208,7 +232,7 @@ export function WorkspaceTargetPicker({
           {onAuto && <AddOption kind="browser" name={t("workspaceTargetPicker.add.auto")} description={t("workspaceTargetPicker.add.autoHelp")} busy={busy} onClick={onAuto} />}
           {onPersonal ? <AddOption kind="browser" name={t("workspaceTargetPicker.add.personal")} description={t("workspaceTargetPicker.add.personalReady")} busy={busy} onClick={onPersonal} /> :
             chromeConnection ?? <p className="py-3 text-sm text-wc-text-secondary"><strong className="block text-wc-text-primary">{t("workspaceTargetPicker.add.personal")}</strong>{t("workspaceTargetPicker.add.personalHelp")}</p>}
-          {onFresh && <AddOption kind="browser" name={t("workspaceTargetPicker.add.fresh")} description={t("workspaceTargetPicker.add.newBrowserDescription")} busy={busy} onClick={onFresh} />}
+          {onFresh && <AddOption kind="browser" name={t("workspaceTargetPicker.add.fresh")} description={t("workspaceTargetPicker.add.newBrowserDescription")} busy={busy} onClick={() => onFresh("default")} />}
           <p className="mt-4 text-sm text-wc-text-secondary">{t("workspaceTargetPicker.browserProfiles.intro")}</p>
           {browserProfileSetup.loading && <p role="status" className="flex items-center gap-2 text-sm text-wc-text-secondary">
             <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />{t("workspaceTargetPicker.loading.browserProfiles")}
@@ -316,9 +340,9 @@ export function WorkspaceTargetPicker({
             {onBrowseBrowserProfiles && <IconButton size="sm" surface="ghost" aria-label={t("workspaceTargetPicker.add.savedProfile")} title={t("workspaceTargetPicker.add.savedProfile")} disabled={busy} onClick={onBrowseBrowserProfiles}><Settings2 /></IconButton>}
           </div>
           {onFreshGoogle && <AddOption kind="browser" name={t("chromeConnection.freshGoogle")} description={t("workspaceTargetPicker.add.newBrowserDescription")} busy={busy} onClick={onFreshGoogle} />}
-          {chromeConnection && <div className="mb-5">{chromeConnection}</div>}
           <h2 className={heading}>{t("workspaceTargetPicker.profilesDevices")}</h2>
           <ul aria-label={t("workspaceTargetPicker.add.listLabel")} className={cards}>
+            {onBrowseChrome && <ChromeTargetCard busy={busy} onBrowse={onBrowseChrome} />}
             {options.map(({ kind, name, description, action }) => action && (
               <li key={name} className={card}>
                 <AddOption kind={kind} name={t("workspaceTargetPicker." + name)}
@@ -331,13 +355,14 @@ export function WorkspaceTargetPicker({
         <div>
           {(error || inventoryError) && <p role="alert" className="mb-4 text-sm leading-6 text-wc-text-secondary">{error || inventoryError}</p>}
           <ul aria-label={t("workspaceTargetPicker.action.targetsLabel")} className="space-y-6">
-            {Object.entries(groups).map(([group, members]) => members.length > 0 && (
+            {Object.entries(groups).map(([group, members]) => (members.length > 0 || (group === "availableGroup" && onBrowseChrome)) && (
               <li key={group}>
                 <h2 className={heading}>
                   {t("workspaceTargetPicker." + group)}
-                  <span className="rounded-full bg-wc-surface-raised px-2 text-xs tabular-nums text-wc-text-secondary">{members.length}</span>
+                  <span className="rounded-full bg-wc-surface-raised px-2 text-xs tabular-nums text-wc-text-secondary">{members.length + (group === "availableGroup" && onBrowseChrome ? 1 : 0)}</span>
                 </h2>
                 <ul className={group === "inUseHere" ? "grid gap-3" : cards}>
+                  {group === "availableGroup" && onBrowseChrome && <ChromeTargetCard busy={busy} onBrowse={onBrowseChrome} />}
                   {members.map((target) => {
                     const config = target.kind === "browser" && onBrowseBrowserProfiles ? (
                       <IconButton size="sm" surface="ghost" aria-label={t("workspaceTargetPicker.add.savedProfile") + " · " + target.name}
@@ -360,7 +385,7 @@ export function WorkspaceTargetPicker({
         </div>
       )}
         </div>
-      </div>
+      </div>}
     </section>
   );
 }
@@ -426,6 +451,28 @@ function AddOption({ kind, name, description, busy, onClick }: {
       </span>
     </ControlBase>
   );
+}
+
+function ChromeTargetCard({ busy, onBrowse }: { busy: boolean; onBrowse: () => void }) {
+  const { t: translate } = useTranslation();
+  const t = translate as (key: string) => string;
+  const descriptionId = useId();
+  return <li className={card}>
+    <ControlBase type="button" variant="ghost" size="lg" aria-label={t("workspaceTargetPicker.chrome")}
+      aria-describedby={descriptionId} disabled={busy} onClick={onBrowse}
+      className={`${pickerRow} min-w-0 !h-full !min-h-20 hover:!bg-wc-accent/5`}>
+      <span className={pickerRowLayout}>
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-wc-accent bg-wc-accent/10 text-wc-accent sm:size-10">
+          <Globe className="size-[17px]" aria-hidden="true" />
+        </span>
+        <span className="min-w-0">
+          <span className="block font-semibold leading-5 text-wc-text-primary [overflow-wrap:anywhere]">{t("workspaceTargetPicker.chrome")}</span>
+          <span id={descriptionId} className="block text-xs font-normal leading-4 text-wc-text-secondary [overflow-wrap:anywhere]">{t("workspaceTargetPicker.chromeDescription")}</span>
+        </span>
+        <ChevronRight className="size-3.5 shrink-0 text-wc-text-muted" aria-hidden="true" />
+      </span>
+    </ControlBase>
+  </li>;
 }
 
 function TargetCard({ target, config, name, current, featured, busy, onSelect }: Pick<WorkspaceTargetPickerProps, "busy" | "onSelect"> & {

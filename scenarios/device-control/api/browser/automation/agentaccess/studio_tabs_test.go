@@ -51,6 +51,12 @@ func TestStudioConsentSeparatesOwnersAndExpires(t *testing.T) {
 		t.Fatal("pairing code replayed")
 	}
 	retained := registry.Resolve("alex", mine.ID)
+	if retained == nil {
+		t.Fatal("paired tab not retained")
+	}
+	if target := retained.target(); target.Name != "Google Chrome" || target.URL != req.Tab.URL || target.Provider != "chrome" {
+		t.Fatalf("unexpected Chrome target identity: %+v", target)
+	}
 	invite("alex")
 	if retained == nil || registry.Resolve("alex", mine.ID) != retained {
 		t.Fatal("new invitation ended the previous share")

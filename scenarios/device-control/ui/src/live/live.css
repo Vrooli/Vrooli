@@ -365,6 +365,7 @@ body:has(.viewer.expanded) { overflow: hidden; }
   .live-heading { margin-inline: -16px; padding-inline: 7px 16px; margin-bottom: 9px; }
 }
 
+.offline-note { margin: 0; color: var(--muted); font-size: 13px; }
 .offline-actions { border-top: 1px solid var(--line); padding-top: 12px; }
 .offline-actions button.ghost { color: var(--accent); margin-inline-start: -10px; }
 .offline > details summary { padding-block: 4px; }

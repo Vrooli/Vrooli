@@ -932,10 +932,10 @@
             "portfolio-schedule-review"
           ],
           "maturity": "active",
-      "requiredBy": [
-        "implemented",
-        "validated"
-      ],
+          "requiredBy": [
+            "implemented",
+            "validated"
+          ],
           "completion": "required"
         }
       ]
@@ -1225,23 +1225,6 @@
             "operators"
           ],
           "knowledgeStatus": "accepted",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "optional"
-        },
-        {
-          "path": "reference/scene-integration-contract.md",
-          "docType": "planner-scene-integration-contract",
-          "title": "Planner Scene Integration Contract",
-          "description": "Observatory scene integration reference; accepted and unreviewed visual boundaries remain governed by I18 and the existing design sources.",
-          "audience": [
-            "developers",
-            "agents",
-            "operators"
-          ],
-          "knowledgeStatus": "supplemental",
           "maturity": "active",
           "requiredBy": [
             "implemented"

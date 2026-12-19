@@ -424,6 +424,9 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
   const groups: IntegrationGroup[] = useMemo(() => {
     const accounts = connections.isError ? [] : (connections.data?.connections ?? []).map((connection) => accountItem(connection, t, locale));
     const keyConnectors = connections.data?.key_connectors ?? [];
+    const browserSetup = typeof window !== "undefined" && window.location.search === "?setup=browserbase"
+      && keyConnectors.some((connector) => connector.id === "browserbase")
+      && !connections.data?.connections.some((connection) => connection.connector_id === "browserbase");
     const result: IntegrationGroup[] = [
       {
         id: "accounts",
@@ -434,13 +437,13 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
           <div className="mt-2 grid gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" size="sm" onClick={() => { setGoogleSetupOpen(true); }}>
-                {t(P.googleSetup.connectGoogle)}
+                {t(strings.googleAccountConnect.title)}
               </Button>
               <GoogleSetupPrompt />
               <span className="text-xs text-wc-text-muted">Gmail · Google OAuth</span>
             </div>
             {open && !connections.isError && keyConnectors.length > 0 && (
-              <KeyControls connectors={keyConnectors} />
+              <KeyControls connectors={keyConnectors} initialConnector={browserSetup ? "browserbase" : ""} />
             )}
           </div>
         ),
@@ -471,9 +474,14 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
   return (
     <div data-testid="integrations-panel">
       <PrivateBrowserLaunch open={open} />
-      {googleSetupOpen ? (
+      {googleSetupOpen ? <>
+        {!oauthReturn && (
+          <div className="mb-3 flex flex-wrap justify-end gap-2">
+            <GoogleSetupPrompt />
+          </div>
+        )}
         <GoogleAccountSetup onClose={() => { setGoogleSetupOpen(false); setOAuthReturn(undefined); }} oauthReturn={oauthReturn} />
-      ) : <>
+      </> : <>
         <IntegrationsOverview
           header={header}
           groups={groups}
@@ -510,8 +518,13 @@ function GoogleSetupPrompt() {
   const { t } = useTranslation();
   const [status, setStatus] = useState<"idle" | "copied" | "manual">("idle");
   const prompt = [
-    t(P.googleSetup.setupPrompt),
-    t(P.googleSetup.clientGuide),
+    t(P.googleSetup.setupPrompt, {
+      approve: t(strings.browserAccess.approve),
+      viewBrowser: t(strings.workspaceTargetPicker.viewBrowser),
+      takeControl: t(strings.workspaceTargetCommand.takeControl),
+      releaseControl: t(strings.workspaceTargetCommand.releaseControl),
+    }),
+    t(strings.googleAccountConnect.clientIntro),
     "https://console.cloud.google.com/apis/library/gmail.googleapis.com",
     "https://console.cloud.google.com/auth/clients",
     callbackURI() || t(P.googleSetup.invalidOrigin),
@@ -528,7 +541,7 @@ function GoogleSetupPrompt() {
       </Button>
       {status === "manual" && (
         <textarea readOnly className="w-full text-xs" rows={5} aria-label={t(P.googleSetup.copyPrompt)}
-          value={prompt} onFocus={(event) => event.currentTarget.select()} />
+          value={prompt} onFocus={(event) => { event.currentTarget.select(); }} />
       )}
     </>
   );

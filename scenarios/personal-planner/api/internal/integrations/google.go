@@ -32,12 +32,17 @@ func NewGoogleAdapter(client HTTPDoer, accessToken string) *GoogleAdapter {
 
 type ProviderCalendar struct {
 	ID, Summary, TimeZone string
-	Primary               bool
+	// owner, writer, reader or freeBusyReader.
+	AccessRole string
+	Primary    bool
+	// Shown in the provider's own calendar list.
+	Selected bool
 }
 
 type ImportedEvent struct {
 	RemoteID, SeriesID, OriginalStart, Revision string
 	LocalDate, Title, Status, EndDate           string
+	Location, Link                              string
 	StartAt, EndAt                              time.Time
 	StartMinutes, DurationMinutes               int
 	Busy                                        bool
@@ -72,6 +77,7 @@ func (t googleEventTime) instant() (time.Time, error) {
 
 type googleEvent struct {
 	ID, Status, Summary, Transparency, RecurringEventID, ETag, EventType string
+	Location, HTMLLink                                                   string
 	Start, End, OriginalStartTime                                        googleEventTime
 }
 
@@ -79,7 +85,7 @@ func (a *GoogleAdapter) ListCalendars(ctx context.Context) ([]ProviderCalendar, 
 	var out []ProviderCalendar
 	pageToken := ""
 	for pages := 0; pages < 500; pages++ {
-		query := url.Values{"maxResults": {"250"}, "showDeleted": {"false"}, "fields": {"nextPageToken,items(id,summary,timeZone,primary)"}}
+		query := url.Values{"maxResults": {"250"}, "showDeleted": {"false"}, "fields": {"nextPageToken,items(id,summary,timeZone,primary,accessRole,selected)"}}
 		if pageToken != "" {
 			query.Set("pageToken", pageToken)
 		}
@@ -108,7 +114,7 @@ func (a *GoogleAdapter) ListEvents(ctx context.Context, calendarID, syncToken st
 	for pages := 0; pages < 500; pages++ {
 		query := url.Values{
 			"maxResults": {"250"}, "singleEvents": {"true"}, "showDeleted": {"true"},
-			"fields": {"nextPageToken,nextSyncToken,items(id,status,summary,transparency,recurringEventId,etag,eventType,start,end,originalStartTime)"},
+			"fields": {"nextPageToken,nextSyncToken,items(id,status,summary,location,htmlLink,transparency,recurringEventId,etag,eventType,start,end,originalStartTime)"},
 		}
 		if syncToken != "" {
 			query.Set("syncToken", syncToken)
@@ -154,7 +160,7 @@ func normalizeGoogleEvent(item googleEvent) (ImportedEvent, error) {
 	if strings.TrimSpace(item.ID) == "" {
 		return ImportedEvent{}, errors.New("google calendar event has no identity")
 	}
-	event := ImportedEvent{RemoteID: item.ID, SeriesID: item.RecurringEventID, Revision: item.ETag, Title: strings.TrimSpace(item.Summary), Status: item.Status, Busy: item.Transparency != "transparent" && item.Status != "cancelled" && item.EventType != "workingLocation"}
+	event := ImportedEvent{RemoteID: item.ID, SeriesID: item.RecurringEventID, Revision: item.ETag, Title: strings.TrimSpace(item.Summary), Location: strings.TrimSpace(item.Location), Link: safeProviderLink(item.HTMLLink), Status: item.Status, Busy: item.Transparency != "transparent" && item.Status != "cancelled" && item.EventType != "workingLocation"}
 	event.OriginalStart = item.OriginalStartTime.Date
 	if item.OriginalStartTime.DateTime != "" {
 		original, err := item.OriginalStartTime.instant()
@@ -290,4 +296,13 @@ func decodeCalendarResponse(response *http.Response, target any) error {
 		return errors.New("Google Calendar response could not be decoded")
 	}
 	return nil
+}
+
+// safeProviderLink keeps only the provider's own https calendar pages.
+func safeProviderLink(raw string) string {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || parsed.Scheme != "https" || parsed.Host != "www.google.com" {
+		return ""
+	}
+	return parsed.String()
 }

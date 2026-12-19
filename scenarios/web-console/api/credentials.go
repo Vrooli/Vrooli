@@ -12,6 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/ai-provider-go/openai"
+	"github.com/vrooli/api-core/browserbase"
 	"github.com/vrooli/api-core/hostedsearch"
 	"github.com/vrooli/api-core/provenance"
 	"github.com/vrooli/cli-core/cliutil"
@@ -39,21 +40,21 @@ type credentialProvisionRequest struct {
 }
 
 type connectionMetadata struct {
-	ConnectorID      string   `json:"connector_id,omitempty"`
-	ProviderCheck    string   `json:"provider_check,omitempty"`
-	ProviderState    string   `json:"provider_state,omitempty"`
-	ProviderCheckedAt string `json:"provider_checked_at,omitempty"`
-	ID               string   `json:"id"`
-	Provider         string   `json:"provider"`
-	ConnectionName   string   `json:"connection_name"`
-	Status           string   `json:"status"`
-	AccountLabel     string   `json:"account_label,omitempty"`
-	Scopes           []string `json:"scopes,omitempty"`
-	Bindings         []string `json:"bindings,omitempty"`
-	LastVerifiedAt   string   `json:"last_verified_at,omitempty"`
-	Freshness        string   `json:"freshness,omitempty"`
-	NextAction       string   `json:"next_action,omitempty"`
-	SupportedActions []string `json:"supported_actions,omitempty"`
+	ConnectorID       string   `json:"connector_id,omitempty"`
+	ProviderCheck     string   `json:"provider_check,omitempty"`
+	ProviderState     string   `json:"provider_state,omitempty"`
+	ProviderCheckedAt string   `json:"provider_checked_at,omitempty"`
+	ID                string   `json:"id"`
+	Provider          string   `json:"provider"`
+	ConnectionName    string   `json:"connection_name"`
+	Status            string   `json:"status"`
+	AccountLabel      string   `json:"account_label,omitempty"`
+	Scopes            []string `json:"scopes,omitempty"`
+	Bindings          []string `json:"bindings,omitempty"`
+	LastVerifiedAt    string   `json:"last_verified_at,omitempty"`
+	Freshness         string   `json:"freshness,omitempty"`
+	NextAction        string   `json:"next_action,omitempty"`
+	SupportedActions  []string `json:"supported_actions,omitempty"`
 }
 
 // connectionsHandler projects credential-authority status into the
@@ -69,7 +70,7 @@ func (s *Server) connectionsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.TrimSpace(s.integrationHubURL) != "" {
-		if !hubIdentityPresent(r) {
+		if !s.hubOwnerPresent(r) {
 			writeRequestCatalogError(w, r, "credentials.connections", "permission_denied", "Sign in to manage connections")
 			return
 		}
@@ -123,12 +124,15 @@ func projectHubConnection(connection *commonv1.Connection) connectionMetadata {
 	if connection == nil {
 		return connectionMetadata{}
 	}
-	searchBound := false
+	searchBound, browserBound := false, false
 	bindings := make([]string, 0, len(connection.GetBindings()))
 	for _, binding := range connection.GetBindings() {
 		if slug := strings.TrimSpace(binding.GetScenarioSlug()); slug != "" {
 			if slug == "web-search" && binding.GetContext() == "live-search" {
 				searchBound = true
+			}
+			if slug == browserbase.Scenario && binding.GetContext() == browserbase.Binding {
+				browserBound = true
 			}
 			bindings = append(bindings, slug)
 		}
@@ -145,10 +149,16 @@ func projectHubConnection(connection *commonv1.Connection) connectionMetadata {
 		for _, action := range connection.GetSupportedActions() {
 			switch action {
 			case commonv1.ConnectionActionKind_CONNECTION_ACTION_KIND_BIND:
+				if connection.GetConnectorId() == "browserbase" && !browserBound && connection.GetStatus() == commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED {
+					actions = append(actions, "enable-browserbase")
+				}
 				if searchable && !searchBound && connection.GetStatus() == commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED {
 					actions = append(actions, "enable-search")
 				}
 			case commonv1.ConnectionActionKind_CONNECTION_ACTION_KIND_UNBIND:
+				if connection.GetConnectorId() == "browserbase" && browserBound {
+					actions = append(actions, "disable-browserbase")
+				}
 				if searchable && searchBound {
 					actions = append(actions, "disable-search")
 				}
@@ -226,7 +236,7 @@ func (s *Server) credentialProvisionHandler(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if strings.TrimSpace(s.integrationHubURL) != "" && strings.TrimSpace(request.Identity) == webConsoleOpenRouterIdentity && strings.TrimSpace(request.Field) == webConsoleOpenRouterField {
-		if !hubIdentityPresent(r) {
+		if !s.hubOwnerPresent(r) {
 			writeRequestCatalogError(w, r, "credentials.provision", "permission_denied", "Sign in to manage connections")
 			return
 		}
@@ -285,7 +295,7 @@ func (s *Server) credentialDeleteHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if strings.TrimSpace(s.integrationHubURL) != "" && strings.TrimSpace(request.Identity) == webConsoleOpenRouterIdentity && strings.TrimSpace(request.Field) == webConsoleOpenRouterField {
-		if !hubIdentityPresent(r) {
+		if !s.hubOwnerPresent(r) {
 			writeRequestCatalogError(w, r, "credentials.delete", "permission_denied", "Sign in to manage connections")
 			return
 		}
@@ -332,7 +342,7 @@ func (s *Server) credentialTestHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.TrimSpace(s.integrationHubURL) != "" {
-		if !hubIdentityPresent(r) {
+		if !s.hubOwnerPresent(r) {
 			writeRequestCatalogError(w, r, "credentials.test", "permission_denied", "Sign in to manage connections")
 			return
 		}

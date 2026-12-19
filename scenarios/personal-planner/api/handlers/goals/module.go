@@ -18,7 +18,8 @@ import (
 
 func Module(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger) module.Module {
 	service := g.NewService(g.NewSQLiteRepository(db, clock))
-	path, handler := gc.NewGoalsServiceHandler(NewConnectHandler(Deps{Service: service, Logger: logger}))
+	outlooks := g.NewOutlooks(db, clock, g.PlanningCalendar(db))
+	path, handler := gc.NewGoalsServiceHandler(NewConnectHandler(Deps{Service: service, Outlooks: outlooks, Logger: logger}))
 	return module.Module{Name: "goals", Mount: func(r *mux.Router) {
 		connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler})
 		r.HandleFunc("/api/v1/goals", func(w http.ResponseWriter, req *http.Request) {

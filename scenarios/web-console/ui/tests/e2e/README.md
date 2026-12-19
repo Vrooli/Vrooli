@@ -67,7 +67,7 @@ to retain synthetic Archive and Attention screenshots for visual review.
 Choose separate output directories for concurrent runs of the same variant.
 
 The fixtures use loopback or intercepted browser requests. They do not
-start BAS, visit live sessions, or authorize publication. These checks cover
+start Device Control, visit live sessions, or authorize publication. These checks cover
 selected interactions and geometry. Review screenshots for visual quality.
 
 ## Silent conversation stream recovery

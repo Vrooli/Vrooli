@@ -9,7 +9,6 @@ const DIRECT_FETCH_BOUNDARY = new Set([
   "api/client.ts", // shared authenticated REST and Connect transport
   "api/clientFailures.ts", // fixed same-origin diagnostics, including failures of auth itself
   "api/health.ts", // pre-auth liveness probe
-  "features/desktop/desktopTransport.ts", // separate native/Bridge Connect transports
   "features/desktop/PrivateBrowserLaunch.tsx", // isolated one-use local capability request
   "lib/auth.ts", // auth provider transport normalizes its own response contract
 ]);

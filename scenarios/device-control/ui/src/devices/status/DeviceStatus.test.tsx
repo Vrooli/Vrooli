@@ -32,6 +32,14 @@ describe("DeviceStatus", () => {
     expect(screen.getByText(i18n.t(strings.status.wirelessOff.title))).toBeInTheDocument();
   });
 
+  it("renders the wireless pairing form for the pair situation", () => {
+    renderWithProviders(
+      <DeviceStatus situation={{ id: "pair", tone: "attention", art: "phoneSetup", rungs: [] }} defaultOpen />,
+    );
+    expect(screen.getByText(i18n.t(strings.pair.title))).toBeInTheDocument();
+    expect(screen.getByLabelText(i18n.t(strings.pair.code))).toBeInTheDocument();
+  });
+
   it("offers the situation's action", async () => {
     const user = userEvent.setup();
     let checked = 0;

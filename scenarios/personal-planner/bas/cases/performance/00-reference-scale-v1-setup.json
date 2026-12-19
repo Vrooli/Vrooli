@@ -2,7 +2,7 @@
   "metadata": {
     "name": "00-reference-scale-v1-setup",
     "description": "Seed one fixed reference-scale-v1 dataset through the live routed Test Genie lease. The fixed receipt is recorded; setup traffic is excluded from the measured tab sequence.",
-    "requirement": "OT-P1-011",
+    "requirement": "PLAN-P1-011",
     "version": "1",
     "labels": {
       "reset": "none",
@@ -41,7 +41,7 @@
           "label": "Wait for the app shell before seeding"
         },
         "wait": {
-          "selector": "@selector/pages.today",
+          "selector": "body[data-scene=\"today\"]",
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 20000
         }

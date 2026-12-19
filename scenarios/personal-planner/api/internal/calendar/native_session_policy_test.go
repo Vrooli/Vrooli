@@ -60,7 +60,7 @@ func TestSavedSessionPolicyControlsPreviewAndStalesAffectedApply(t *testing.T) {
 	apply := ApplyScheduleProposalInput{ProposalID: preview.ID, ExpectedRevision: preview.BaseRevision, IdempotencyKey: "batch-stale", SelectedWorkItemIDs: []string{"work-1"}}
 	_, err = svc.ApplyScheduleProposal(ctx, apply)
 	require.ErrorAs(t, err, new(ErrStaleSessionPolicy))
-	assertDaySchedule(t, svc, ctx, tuesday, 0, 0, 0, 420)
+	assertDaySchedule(t, svc, ctx, tuesday, 0, 0, 0, 480)
 
 	updated, err := svc.PreviewSchedule(ctx, request)
 	require.NoError(t, err)
@@ -70,7 +70,7 @@ func TestSavedSessionPolicyControlsPreviewAndStalesAffectedApply(t *testing.T) {
 	allocations, err := svc.ApplyScheduleProposal(ctx, apply)
 	require.NoError(t, err)
 	require.Len(t, allocations, 3)
-	assertDaySchedule(t, svc, ctx, tuesday, 90, 0, 105, 315)
+	assertDaySchedule(t, svc, ctx, tuesday, 90, 0, 105, 375)
 	for _, a := range allocations {
 		require.GreaterOrEqual(t, a.DurationMinutes, 25)
 		require.LessOrEqual(t, a.DurationMinutes, 35)

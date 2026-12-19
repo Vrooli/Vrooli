@@ -80,18 +80,18 @@ func TestPlannerPortfolioReaderAtHomeRejectsLocatorSymlinkOutsideHome(t *testing
 	}
 }
 
-func TestPlannerPortfolioReaderKeepsRemoteDiscoveryDisabledAndAcceptsExplicitArgv(t *testing.T) {
-	reader, err := plannerPortfolioReader("remote_vrooli", "")
-	if err != nil || reader != nil {
-		t.Fatalf("remote discovery reader = %#v, err = %v; want disabled", reader, err)
-	}
-
-	reader, err = plannerPortfolioReader(personalLocalMode, `["python3","/deployment/steward.py"]`)
+// An explicit argv wins over discovery; with none, discovery is the same in
+// every access mode (TestPortfolioSyncInDefaultRemoteMode runs it there).
+func TestPlannerPortfolioReaderAcceptsExplicitArgv(t *testing.T) {
+	reader, err := plannerPortfolioReader(`["python3","/deployment/steward.py"]`)
 	if err != nil {
 		t.Fatalf("explicit argv returned error: %v", err)
 	}
 	got, ok := reader.(portfolioReadH.ExecReader)
 	if !ok || len(got) != 2 || got[0] != "python3" || got[1] != "/deployment/steward.py" {
 		t.Fatalf("explicit reader = %#v, want argv-only configured reader", reader)
+	}
+	if _, err := plannerPortfolioReader(`not json`); err == nil {
+		t.Fatal("invalid argv was accepted")
 	}
 }

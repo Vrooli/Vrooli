@@ -161,6 +161,19 @@ func (a *Adapter) updateCatalogLifecycle(ctx context.Context, sessionID string, 
 	return nil
 }
 
+func verifiedAgentManager(p identity.Principal) bool {
+	return p.IsVerified() && p.Kind == identity.ActorService && p.Source == identity.SourceScenarioAuthenticator && p.Subject == "agent-manager"
+}
+
+// The stored creator also owns any browser approval for this conversation.
+// Only Agent Manager can attribute a new session to its verified human caller.
+func sessionCreator(p identity.Principal, human string) string {
+	if subject := strings.TrimSpace(human); subject != "" && verifiedAgentManager(p) {
+		return subject
+	}
+	return p.OwnerSubject()
+}
+
 func sameVerifiedHumanOwner(ctx context.Context, owner string) bool {
 	principal, ok := identity.PrincipalFromContext(ctx)
 	if !ok || !principal.IsHuman() || principal.ExpiresAt.IsZero() || !time.Now().Before(principal.ExpiresAt) {
@@ -423,10 +436,8 @@ func (a *Adapter) Create(ctx context.Context, in CreateInput) (Session, error) {
 			}
 		}()
 	}
-	verifiedCaller := false
 	if principal, ok := identity.PrincipalFromContext(ctx); ok {
-		in.Owner = principal.OwnerSubject()
-		verifiedCaller = in.Owner != ""
+		in.Owner = sessionCreator(principal, in.HumanOwnerSubject)
 	} else if status, ok := identity.StatusFromContext(ctx); ok {
 		in.Owner = ""
 		// A normal UI terminal can start without an owner, as it already does
@@ -437,16 +448,6 @@ func (a *Adapter) Create(ctx context.Context, in CreateInput) (Session, error) {
 		if status.FailureClass != "" && status.FailureClass != identity.FailureMissing && !ordinaryUICreate {
 			return Session{}, fmt.Errorf("verified session owner required: %s: %w", status.FailureClass, ErrFailedPrecondition)
 		}
-	}
-	// A trusted, VERIFIED service caller opening a session for a verified human
-	// (tunnel-UI spawn) carries that human on the header; the stored creator
-	// owner is then the human, not the service caller. This only RELABELS a
-	// request the caller's own verified identity already authorized, so it is
-	// gated on a verified caller — an unverified caller that sets the header gets
-	// nothing. It is a creator-identity LABEL; web-console derives no authority
-	// from it. Empty leaves the caller-derived owner (the prior behaviour).
-	if verifiedCaller && in.HumanOwnerSubject != "" {
-		in.Owner = in.HumanOwnerSubject
 	}
 	if err := validateAgentRunIdentityCreate(ctx, in); err != nil {
 		return Session{}, err
@@ -2450,7 +2451,7 @@ func validateAgentRunIdentityCreate(ctx context.Context, in CreateInput) error {
 		return nil
 	}
 	principal, ok := identity.PrincipalFromContext(ctx)
-	if !ok || !principal.IsVerified() || principal.Kind != identity.ActorService || principal.Source != identity.SourceScenarioAuthenticator || principal.Subject != "agent-manager" {
+	if !ok || !verifiedAgentManager(principal) {
 		return fmt.Errorf("%w: child identity requires the verified agent-manager service", ErrFailedPrecondition)
 	}
 	if len(in.AgentRunIdentityToken) > 16384 || strings.TrimSpace(in.AgentRunIdentityToken) != in.AgentRunIdentityToken || in.RequestedSessionID == "" || in.TargetID != "" && in.TargetID != "local" || intsessions.NormalizeOrigin(in.Origin) != sessionstore.OriginProgrammatic || in.ExecuteLaunchCommand {

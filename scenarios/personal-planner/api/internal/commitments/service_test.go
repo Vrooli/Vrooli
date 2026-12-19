@@ -38,7 +38,7 @@ func (f *fakeRepository) List(context.Context) ([]Commitment, error) {
 
 func TestWorkLinkServiceRejectsInvalidAndMissingIDs(t *testing.T) {
 	repo := &fakeRepository{}
-	svc := NewService(repo, fakeWorkReader{"w1": true, "w2": true})
+	svc := NewService(repo, fakeWorkReader{"w1": true, "w2": true}, nil)
 	for _, ids := range [][]string{{"w1", ""}, {"w1", "w1"}, {"missing"}} {
 		_, err := svc.ReplaceWorkLinks(t.Context(), ReplaceWorkLinksInput{CommitmentID: "c1", WorkItemIDs: ids})
 		if err == nil {
@@ -49,6 +49,16 @@ func TestWorkLinkServiceRejectsInvalidAndMissingIDs(t *testing.T) {
 		t.Fatalf("invalid request mutated links: %+v", repo.links)
 	}
 }
+func (f *fakeRepository) Get(context.Context, string) (Commitment, error) { return Commitment{}, nil }
+func (f *fakeRepository) Link(context.Context, LinkInput) (Commitment, error) {
+	return Commitment{}, nil
+}
+func (f *fakeRepository) ListForWork(context.Context, string) ([]Commitment, error) { return nil, nil }
+func (f *fakeRepository) Resolve(context.Context, string, int64, string, string, string) (Commitment, *Revision, error) {
+	return Commitment{}, nil, nil
+}
+func (f *fakeRepository) GoalExists(context.Context, string) (bool, error) { return true, nil }
+
 func (f *fakeRepository) ListRevisions(context.Context, string) ([]Revision, error) {
 	return []Revision{f.revision}, nil
 }
@@ -73,7 +83,7 @@ func (f *fakeRepository) Revise(_ context.Context, in ReviseInput) (Commitment, 
 
 func TestServicePreservesExplicitPromiseBoundaries(t *testing.T) {
 	repo := &fakeRepository{}
-	service := NewService(repo, nil)
+	service := NewService(repo, nil, nil)
 	created, err := service.Create(context.Background(), CreateInput{Result: "Send the brief", PromisedBoundary: "2026-10-01"})
 	if err != nil || created.State != StateProposed || created.Risk != RiskUnknown || created.AcknowledgmentStatus != AcknowledgmentUnknown {
 		t.Fatalf("created=%+v err=%v", created, err)
@@ -89,7 +99,7 @@ func TestServicePreservesExplicitPromiseBoundaries(t *testing.T) {
 }
 
 func TestServiceRejectsInvalidPromiseBoundaries(t *testing.T) {
-	svc := NewService(&fakeRepository{}, nil)
+	svc := NewService(&fakeRepository{}, nil, nil)
 	for _, boundary := range []string{"", "after lunch", "2026-02-30", "2026-12-07T25:00"} {
 		_, err := svc.Create(t.Context(), CreateInput{Result: "Something useful", PromisedBoundary: boundary})
 		if _, ok := err.(ErrInvalidCommitment); !ok {

@@ -41,12 +41,26 @@ func (r *SQLiteRepository) List(ctx context.Context) ([]Connection, error) {
 
 func (r *SQLiteRepository) CreateFixture(ctx context.Context, name string) (Connection, error) {
 	id := "fixture-" + uuid.NewString()
-	_, err := r.db.ExecContext(ctx, `INSERT INTO provider_connections (id,provider,display_name,source_kind,status,health_message,read_only,revision) VALUES (?,?,?,?,?,?,?,?)`, id, "fixture", name, "fixture", "connected", "Synthetic read-only adapter; no provider account is connected.", 1, 1)
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Connection{}, err
 	}
-	return r.get(ctx, id)
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO provider_connections (id,provider,display_name,source_kind,status,health_message,read_only,revision) VALUES (?,?,?,?,?,?,?,?)`, id, "fixture", name, "fixture", "connected", "Synthetic read-only adapter; no provider account is connected.", 1, 1); err != nil {
+		return Connection{}, err
+	}
+	// A fixture connection holds one synthetic calendar the owner can classify.
+	if _, err := tx.ExecContext(ctx, `INSERT INTO provider_calendars (connection_id,calendar_id,summary,access_role,primary_calendar) VALUES (?,?,?,?,1)`, id, fixtureCalendarID, name, "owner"); err != nil {
+		return Connection{}, err
+	}
+	item, err := getConnection(ctx, tx, id)
+	if err != nil {
+		return Connection{}, err
+	}
+	return item, tx.Commit()
 }
+
+const fixtureCalendarID = "sample"
 
 func (r *SQLiteRepository) SyncFixture(ctx context.Context, in SyncInput) (Connection, error) {
 	now := r.clock.Now().UTC()
@@ -66,13 +80,18 @@ func (r *SQLiteRepository) SyncFixture(ctx context.Context, in SyncInput) (Conne
 	if _, err := tx.ExecContext(ctx, `DELETE FROM imported_events WHERE connection_id=?`, in.ID); err != nil {
 		return Connection{}, err
 	}
+	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO provider_calendars (connection_id,calendar_id,summary,access_role,primary_calendar)
+		SELECT id,?,display_name,'owner',1 FROM provider_connections WHERE id=?`, fixtureCalendarID, in.ID); err != nil {
+		return Connection{}, err
+	}
 	day := now.Format("2006-01-02")
 	for i, event := range []struct {
 		date            string
 		start, duration int
 		title           string
 	}{{day, 600, 60, "Sample team sync"}, {day, 720, 30, "Sample appointment"}, {now.AddDate(0, 0, 1).Format("2006-01-02"), 900, 30, "Sample planning block"}} {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO imported_events (id,connection_id,remote_event_id,local_date,start_minutes,duration_minutes,title,busy,status,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)`, fmt.Sprintf("%s-event-%d", in.ID, i+1), in.ID, fmt.Sprintf("sample-%d", i+1), event.date, event.start, event.duration, event.title, 1, "active", now.Format(time.RFC3339Nano)); err != nil {
+		eventID := fmt.Sprintf("%s-event-%d", in.ID, i+1)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO imported_events (id,connection_id,remote_event_id,local_date,start_minutes,duration_minutes,title,busy,status,updated_at,calendar_id,occurrence_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, eventID, in.ID, fmt.Sprintf("sample-%d", i+1), event.date, event.start, event.duration, event.title, 1, "active", now.Format(time.RFC3339Nano), fixtureCalendarID, eventID); err != nil {
 			return Connection{}, err
 		}
 	}

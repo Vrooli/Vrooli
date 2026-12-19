@@ -23,6 +23,7 @@ import ContextCompactionSheet from "./components/ContextCompactionSheet";
 import { parseApprovalsDeepLink, useApprovalsStore } from "./stores/useApprovalsStore";
 import { parseFilePreviewDeepLink, stripFilePreviewDeepLink, useFilePreviewDeepLinkStore } from "./stores/useFilePreviewDeepLinkStore";
 
+const DesktopFleet = lazy(() => import("./features/desktop/DesktopFleet"));
 const Workspace = lazy(() => import("./components/Workspace"));
 const PageIdentityTool = lazy(() => import("./features/page-identity/PageIdentityTool").then((module) => ({ default: module.PageIdentityTool })));
 
@@ -153,7 +154,7 @@ export default function App() {
 
       {/* Always render workspace — even during initial load or error */}
       <Suspense fallback={<LaunchScreen />}>
-        {pageIdentityMode ? (
+        {window.location.pathname === "/desktops" ? <DesktopFleet /> : pageIdentityMode ? (
           <PageIdentityTool onClose={leavePageIdentity} />
         ) : isLoading ? (
           <LaunchScreen />

@@ -218,24 +218,67 @@ describe("IntegrationsPanel", () => {
     renderWithProviders(<IntegrationsPanel open />);
     expect(await screen.findByText(/Google did not grant ongoing access/)).toBeVisible();
     fireEvent.click(await screen.findByRole("button", { name: "Continue to Google" }));
-    await waitFor(() => expect(mocks.startGoogleAuthorization).toHaveBeenCalledWith({
+    await waitFor(() => { expect(mocks.startGoogleAuthorization).toHaveBeenCalledWith({
       profile_id: "default", request_send_access: false, request_modify_access: false, reauthorize: true,
-    }));
+    }); });
     expect(await screen.findByText(/unexpected Google authorization link/)).toBeVisible();
   });
 
   it("copies Gmail guidance and offers manual selection if clipboard access fails", async () => {
     mocks.fetchCapabilities.mockResolvedValue(catalogue);
-    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("Denied"));
+    const writeText = vi.fn<(value: string) => Promise<void>>().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("Denied"));
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     renderWithProviders(<IntegrationsPanel open />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Copy agent prompt" }));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining("Never ask me to paste secrets"));
     expect(writeText.mock.calls[0]?.[0]).toContain(callbackURI());
+    expect(writeText.mock.calls[0]?.[0]).toMatch(/isolated browser.*Approve one tab.*Share this tab.*View browser.*Take control.*Release control/);
     expect(writeText.mock.calls[0]?.[0]).toContain("https://console.cloud.google.com/auth/clients");
     fireEvent.click(await screen.findByRole("button", { name: "Prompt copied" }));
     expect(await screen.findByRole("textbox", { name: "Copy agent prompt" })).toHaveValue(writeText.mock.calls[0]?.[0]);
+  });
+
+  it("offers a clean agent prompt on direct Gmail setup links without copying form or URL secrets", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.listGoogleAuthorizationCandidates.mockResolvedValue({ candidates: [] });
+    mocks.getGoogleClientProfile.mockRejectedValue(new APIError(404, { error: "profile unavailable", code: "not_found", category: "validation" }));
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    const path = new URL("/settings/integrations?setup=gmail&code=private-query#private-fragment", window.location.origin);
+    vi.stubGlobal("location", path);
+    renderWithProviders(<IntegrationsPanel open />);
+
+    fireEvent.change(await screen.findByTestId("google-client-secret"), { target: { value: "private-field" } });
+    fireEvent.click(screen.getByRole("button", { name: "Copy agent prompt" }));
+    expect(await screen.findByRole("button", { name: "Prompt copied" })).toBeVisible();
+    expect(writeText.mock.calls[0]?.[0]).toContain(callbackURI());
+    expect(writeText.mock.calls[0]?.[0]).not.toMatch(/private-(field|query|fragment)/);
+    expect(mocks.putGoogleClientSecret).not.toHaveBeenCalled();
+    expect(mocks.startGoogleAuthorization).not.toHaveBeenCalled();
+  });
+
+  it("keeps rejected credential values out of setup messages and agent guidance", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.listGoogleAuthorizationCandidates.mockResolvedValue({ candidates: [] });
+    mocks.getGoogleClientProfile.mockRejectedValue(new APIError(404, { error: "profile unavailable" }));
+    mocks.putGoogleClientProfile.mockResolvedValue({ id: "default" });
+    mocks.putGoogleClientSecret.mockRejectedValue(new APIError(422, { error: "rejected private-field" }));
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    renderWithProviders(<IntegrationsPanel open />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Connect Gmail" }));
+    fireEvent.change(await screen.findByTestId("google-client-id"), { target: { value: "fixture.apps.googleusercontent.com" } });
+    fireEvent.change(screen.getByTestId("google-client-secret"), { target: { value: "private-field" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Google app" }));
+    await waitFor(() => { expect(mocks.putGoogleClientSecret).toHaveBeenCalledOnce(); });
+    expect(await screen.findByRole("alert")).not.toHaveTextContent("private-field");
+    expect(document.body).not.toHaveTextContent("private-field");
+    fireEvent.click(screen.getByRole("button", { name: "Copy agent prompt" }));
+    expect(await screen.findByRole("button", { name: "Prompt copied" })).toBeVisible();
+    expect(writeText.mock.calls[0]?.[0]).not.toContain("private-field");
+    expect(mocks.startGoogleAuthorization).not.toHaveBeenCalled();
   });
 
   it("saves a Google OAuth app in the browser and starts Google consent with the selected scopes", async () => {
@@ -254,7 +297,7 @@ describe("IntegrationsPanel", () => {
     });
     mocks.listGoogleAuthorizationCandidates.mockResolvedValue({ candidates: [] });
     const assign = vi.fn();
-    vi.stubGlobal("location", { ...window.location, origin: "http://localhost:3000", href: "http://localhost:3000/", search: "", assign });
+    vi.stubGlobal("location", { origin: "http://localhost:3000", href: "http://localhost:3000/", search: "", assign });
     renderWithProviders(<IntegrationsPanel open />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Connect Gmail" }));
@@ -718,6 +761,34 @@ describe("IntegrationsPanel", () => {
     expect(mocks.removeOpenRouterKey).not.toHaveBeenCalled();
   });
 
+  it("preselects Browserbase only for a first-time setup link and never creates a key on load", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getConnections.mockResolvedValue({connections:[],key_connectors:[{id:"browserbase",name:"Browserbase",key_page:"https://www.browserbase.com/settings"}]});
+    window.history.replaceState({}, "", "/settings/integrations?setup=browserbase");
+    renderWithProviders(<IntegrationsPanel open />);
+    expect(await screen.findByRole("combobox", { name:"Provider" })).toHaveValue("browserbase");
+    expect(screen.getByRole("link",{name:"Open Browserbase settings"})).toHaveAttribute("href","https://www.browserbase.com/settings");
+    expect(screen.getByLabelText("API key")).toHaveValue("");
+    expect(screen.getByLabelText("Connection ID")).toHaveValue("");
+    expect(mocks.manageKey).not.toHaveBeenCalled();
+  });
+
+  it.each(["enable-browserbase", "disable-browserbase"])("requires an explicit local grant for %s", async (action) => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getConnections.mockResolvedValue({ connections: [{
+      id: "cloud-work", provider: "Browserbase", connection_name: "Cloud project", connector_id: "browserbase",
+      status: "connected", supported_actions: [action],
+    }] });
+    mocks.manageKey.mockResolvedValue(undefined);
+    renderWithProviders(<IntegrationsPanel open />);
+    fireEvent.click(await screen.findByText("Cloud project"));
+    expect(screen.getByText(action === "enable-browserbase" ? /may incur charges/ : /project ID and a time limit/)).toHaveTextContent("cloud-work");
+    expect(mocks.manageKey).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", {name: action === "enable-browserbase" ? "Allow local Device Control" : "Stop Device Control access"}));
+    expect(await screen.findByText("Connection updated.")).toBeInTheDocument();
+    expect(mocks.manageKey.mock.calls).toEqual([[action, "browserbase", "cloud-work", undefined]]);
+  });
+
   it.each(["enable-search", "disable-search"])("requires explicit %s for the selected key", async (action) => {
     mocks.fetchCapabilities.mockResolvedValue(catalogue);
     mocks.getConnections.mockResolvedValue({ connections: [{
@@ -949,7 +1020,7 @@ describe("IntegrationsPanel", () => {
         mocks.fetchCapabilities.mockResolvedValue(catalogue);
         mocks.getCommercialContext.mockResolvedValue(offer);
         renderWithProviders(<IntegrationsPanel open />);
-        await waitFor(() => expect(mocks.getSubscriptionSummary).toHaveBeenCalled());
+        await waitFor(() => { expect(mocks.getSubscriptionSummary).toHaveBeenCalled(); });
         expect(mocks.getCommercialContext).not.toHaveBeenCalled();
         expect(screen.queryByTestId("commercial-context")).toBeNull();
       } finally {
@@ -971,7 +1042,7 @@ describe("IntegrationsPanel", () => {
     mocks.getCommercialContext.mockResolvedValue({ ...offer, content: [] });
     rerender(<IntegrationsPanel open />);
     expect(screen.queryByText("Use hosted models")).toBeNull();
-    await waitFor(() => expect(mocks.getSubscriptionSummary).toHaveBeenCalledTimes(2));
+    await waitFor(() => { expect(mocks.getSubscriptionSummary).toHaveBeenCalledTimes(2); });
     expect(screen.queryByText("Use hosted models")).toBeNull();
   });
 
@@ -981,7 +1052,7 @@ describe("IntegrationsPanel", () => {
       mocks.fetchCapabilities.mockResolvedValue(catalogue);
       mocks.getCommercialContext.mockResolvedValue({ ...offer, ...status });
       const { queryClient } = renderWithProviders(<IntegrationsPanel open />);
-      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      await waitFor(() => { expect(queryClient.isFetching()).toBe(0); });
       expect(mocks.getCommercialContext).toHaveBeenCalled();
       expect(screen.queryByText("Use hosted models")).toBeNull();
     },
@@ -994,20 +1065,20 @@ describe("IntegrationsPanel", () => {
     const { queryClient } = renderWithProviders(<IntegrationsPanel open />);
     await screen.findByText("Use hosted models");
     mocks.getAccessToken.mockResolvedValue(null);
-    act(() => clearBusinessAccountData(queryClient));
-    await waitFor(() => expect(screen.queryByText("Use hosted models")).toBeNull());
+    act(() => { clearBusinessAccountData(queryClient); });
+    await waitFor(() => { expect(screen.queryByText("Use hosted models")).toBeNull(); });
   });
 
   it("retires an offer when its eligibility expires while the panel is open", async () => {
     mocks.getAccessToken.mockResolvedValue("signed-in");
     mocks.fetchCapabilities.mockResolvedValue(catalogue);
-    mocks.getCommercialContext.mockImplementation(async () => ({
+    mocks.getCommercialContext.mockImplementation(() => Promise.resolve({
       ...offer,
       content: [{ ...offer.content[0], expires_at: new Date(Date.now() + 500).toISOString() }],
     }));
     renderWithProviders(<IntegrationsPanel open />);
     await screen.findByText("Use hosted models");
-    await waitFor(() => expect(screen.queryByText("Use hosted models")).toBeNull(), { timeout: 2000 });
+    await waitFor(() => { expect(screen.queryByText("Use hosted models")).toBeNull(); }, { timeout: 2000 });
   });
 
   it("shows an account recommendation and lets it be dismissed", async () => {

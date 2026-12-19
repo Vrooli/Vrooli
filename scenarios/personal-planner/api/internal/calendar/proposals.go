@@ -225,7 +225,11 @@ func (r *sqliteRepository) acceptPlacement(ctx context.Context, tx *sql.Tx, day 
 	if err := checkPlacementReadiness(ctx, tx, *day, a); err != nil {
 		return Allocation{}, err
 	}
-	if err := day.validatePlacement(a, 0); err != nil {
+	origin := ownerPlacement
+	if proposalID != "" {
+		origin = proposedPlacement
+	}
+	if err := day.validatePlacement(a, origin); err != nil {
 		return Allocation{}, err
 	}
 	if proposalID != "" {

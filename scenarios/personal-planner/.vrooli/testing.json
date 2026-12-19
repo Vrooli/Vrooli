@@ -151,16 +151,16 @@
           },
           "test_utils": {
             "required_roots": [
-              "ui/src/test-utils"
+              "ui/src/observatory/testing"
             ],
             "production_import_ban": true,
-            "canonical_render_helper": "ui/src/test-utils/renderWithProviders.tsx"
+            "canonical_render_helper": "ui/src/observatory/testing/rig.tsx"
           },
           "projection": {
             "required_files": [
               "ui/vite.config.ts",
               "ui/src/test-setup.ts",
-              "ui/src/test-utils/renderWithProviders.tsx"
+              "ui/src/observatory/testing/rig.tsx"
             ],
             "required_scripts": [
               "test",

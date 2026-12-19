@@ -817,9 +817,13 @@
       "testId": "voice-mic-btn",
       "selector": "[data-testid=\"voice-mic-btn\"]"
     },
-    "voice.errorTooltip": {
-      "testId": "voice-error-tooltip",
-      "selector": "[data-testid=\"voice-error-tooltip\"]"
+    "voice.errorBanner": {
+      "testId": "voice-error-banner",
+      "selector": "[data-testid=\"voice-error-banner\"]"
+    },
+    "voice.errorBannerDismiss": {
+      "testId": "voice-error-banner-dismiss",
+      "selector": "[data-testid=\"voice-error-banner-dismiss\"]"
     },
     "ai.open": {
       "testId": "toolbar-ai",
@@ -1942,6 +1946,6 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "4ba7c6e08561842f4aa454706db525e4e49bb2ba4e38c4c42882e969ce755998",
-    "ui/src/consts/selectors.ts": "f2f8c476ce9be44b5fca707a6060151f7ae1a3c6c3f89ed2d3cab34a4b4f6369"
+    "ui/src/consts/selectors.ts": "c6e28058cbc9c219deead9f225b42a8f9f489054433f72421797c7dc1224afd7"
   }
 }

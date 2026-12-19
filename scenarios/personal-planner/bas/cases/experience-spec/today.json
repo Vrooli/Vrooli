@@ -1,17 +1,15 @@
 {
   "metadata": {
     "name": "experience-today-spec-smoke",
-    "description": "Generated observer smoke for active experience page today.",
-    "requirement": "OT-P0-005",
+    "description": "Given the live Today page declared by experience/pages/today.json, when it opens at desktop width, then it answers at its declared route and shows its defining elements.",
+    "requirement": "PLAN-P0-005",
     "version": "1",
     "labels": {
       "reset": "none",
       "spec_entry_id": "today",
-      "surface": "experience-today",
-      "routed_isolation": "true",
-      "requires_confirmation": "true"
+      "surface": "experience-today"
     },
-    "execution_mode": "mutating"
+    "execution_mode": "observer"
   },
   "settings": {
     "viewport_width": 1280,
@@ -19,7 +17,7 @@
   },
   "nodes": [
     {
-      "id": "navigate-today",
+      "id": "navigate-01",
       "action": {
         "type": "ACTION_TYPE_NAVIGATE",
         "navigate": {
@@ -30,48 +28,133 @@
           "timeout_ms": 30000
         },
         "metadata": {
-          "label": "Open today"
+          "label": "Open Today"
         }
       }
     },
     {
-      "id": "wait-today-page",
+      "id": "wait-02",
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
-          "selector": "@selector/pages.today",
+          "selector": "body[data-scene=\"today\"]",
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 15000
         },
         "metadata": {
-          "label": "today page visible"
+          "label": "Today scene is active"
         }
       }
     },
     {
-      "id": "measure-today-navigation-paint",
+      "id": "assert-03",
       "action": {
-        "type": "ACTION_TYPE_EVALUATE",
-        "evaluate": {
-          "expression": "(() => {\n  const nav = performance.getEntriesByType('navigation')[0];\n  const paints = Object.fromEntries(\n    performance.getEntriesByType('paint').map(entry => [entry.name, entry.startTime])\n  );\n  return {\n    sample_point: 'after_page_selector_visible',\n    route: location.pathname,\n    navigation_ms: {\n      dom_content_loaded: nav ? nav.domContentLoadedEventEnd : null,\n      load_event: nav ? nav.loadEventEnd : null\n    },\n    paint_ms: paints\n  };\n})()",
-          "store_result": "planner_page_performance"
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "nav[aria-label=\"Main\"] button[aria-label=\"Today\"][aria-current=\"page\"]",
+          "mode": "ASSERTION_MODE_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "The rail marks Today as the current page"
         },
         "metadata": {
-          "label": "Record navigation and paint timing after page becomes visible"
+          "label": "The rail marks Today as the current page"
+        }
+      }
+    },
+    {
+      "id": "assert-04",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "main h1:text-matches(\"^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), [A-Za-z]+ [0-9]{1,2}$\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The page heading is today's long date"
+        },
+        "metadata": {
+          "label": "The page heading is today's long date"
+        }
+      }
+    },
+    {
+      "id": "assert-05",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".kicker:text-matches(\"^Good (morning|afternoon|evening) · [0-9]{2}:[0-9]{2}$\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The kicker greets by part of day and shows the time"
+        },
+        "metadata": {
+          "label": "The kicker greets by part of day and shows the time"
+        }
+      }
+    },
+    {
+      "id": "assert-06",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".fit-sentence:text-matches(\"Your day fits|over by|day off\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The fit sentence states the day as fits, over by, or a day off"
+        },
+        "metadata": {
+          "label": "The fit sentence states the day as fits, over by, or a day off"
+        }
+      }
+    },
+    {
+      "id": "capture-07",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": true
+        },
+        "metadata": {
+          "label": "Capture Today at desktop width"
         }
       }
     }
   ],
   "edges": [
     {
-      "id": "edge-today-navigate-to-visible",
-      "source": "navigate-today",
-      "target": "wait-today-page"
+      "id": "edge-01",
+      "source": "navigate-01",
+      "target": "wait-02",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "edge-today-visible-to-measure",
-      "source": "wait-today-page",
-      "target": "measure-today-navigation-paint"
+      "id": "edge-02",
+      "source": "wait-02",
+      "target": "assert-03",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-03",
+      "source": "assert-03",
+      "target": "assert-04",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-04",
+      "source": "assert-04",
+      "target": "assert-05",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-05",
+      "source": "assert-05",
+      "target": "assert-06",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-06",
+      "source": "assert-06",
+      "target": "capture-07",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     }
   ]
 }

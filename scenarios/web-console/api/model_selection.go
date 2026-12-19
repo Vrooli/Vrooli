@@ -102,7 +102,7 @@ func (s *Server) GetRoleModelChoices(_ context.Context, agentID, targetID, launc
 			SourceLabel: modelSourceLabel(catalog.Billing, choice.Source), IsDefault: choice.Model == catalog.Roles[codingRoleName].Model,
 			ContextWindowTokens: window, ContextWindowSource: windowSource, ContextLimitTokens: descriptor.ContextLimitOptions(window, contextLimitCandidates),
 			Metered: modelSourceMetered(catalog.Billing, choice.Source), RouteKind: routeKind, ApplicableLimit: applicableLimit,
-			Economics: choice.Economics,
+			Economics: choice.Economics, SourceEndpoint: modelSourceEndpoint(catalog.Billing, choice.Source),
 		}
 		if choice.Source == "codex-subscription" {
 			item.ReasoningEfforts = efforts[launchModel]
@@ -317,6 +317,18 @@ func modelSourceLabel(billing *agentcatalog.Billing, source string) string {
 		}
 	}
 	return source
+}
+
+func modelSourceEndpoint(billing *agentcatalog.Billing, source string) string {
+	if billing == nil {
+		return ""
+	}
+	for _, candidate := range billing.Sources {
+		if candidate.ID == source {
+			return strings.TrimSpace(candidate.Endpoint)
+		}
+	}
+	return ""
 }
 
 func modelSourceMetered(billing *agentcatalog.Billing, source string) bool {

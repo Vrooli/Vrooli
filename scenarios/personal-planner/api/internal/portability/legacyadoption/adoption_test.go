@@ -29,7 +29,7 @@ func TestAdoptCopiesAndAssignsLegacyPlannerData(t *testing.T) {
 	runSQL(t, source, `
 		INSERT INTO work_items(id,title,created_at,updated_at) VALUES ('work','Synthetic work',?,?);
 		INSERT INTO goals(id,title,status,progress_method,created_at,updated_at,revision) VALUES ('goal','Synthetic goal','active','manual',1,2,8);
-		INSERT INTO planning_profiles VALUES ('default','America/New_York','monday',450,70,40,9,10);
+		INSERT INTO planning_profiles(id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at) VALUES ('default','America/New_York','monday',450,70,40,9,10);
 		INSERT INTO availability_rules(id,weekday,start_minute,end_minute,timezone,revision) VALUES ('window',2,510,750,'America/New_York',4);
 		INSERT INTO availability_exceptions(id,date,start_minute,end_minute,kind,reason,revision) VALUES ('exception','2026-12-02',520,600,'unavailable','Synthetic exception',5);
 		INSERT INTO provider_connections(id,provider,display_name,source_kind,status) VALUES ('fixture','google','Synthetic calendar','fixture','synced');
@@ -142,9 +142,9 @@ func TestAdoptRefusesConflictingOwnershipWithoutPublishing(t *testing.T) {
 		{"other calendar owner", `INSERT INTO calendar_event_owners VALUES ('event','fixture-other')`, "calendar_event_owners contains records for a different owner"},
 		{"mixed calendar owners", `INSERT INTO calendar_event_owners VALUES ('event','fixture-owner'),('second','fixture-other')`, "calendar_event_owners contains records for a different owner"},
 		{"other goal owner", `INSERT INTO goal_owners VALUES ('goal','fixture-other')`, "goal_owners contains records for a different owner"},
-		{"other settings owner", `INSERT INTO actor_planning_profiles VALUES ('fixture-other','default','UTC','monday',450,70,40,9,10)`, "actor_planning_profiles contains records for a different owner"},
-		{"competing settings versions", `INSERT INTO actor_planning_profiles VALUES ('fixture-owner','default','UTC','monday',450,70,40,9,10);
-			INSERT INTO planning_profiles VALUES ('default','America/New_York','monday',450,70,40,9,10)`, "planning_profiles has both legacy and owner settings"},
+		{"other settings owner", `INSERT INTO actor_planning_profiles(owner_subject,id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at) VALUES ('fixture-other','default','UTC','monday',450,70,40,9,10)`, "actor_planning_profiles contains records for a different owner"},
+		{"competing settings versions", `INSERT INTO actor_planning_profiles(owner_subject,id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at) VALUES ('fixture-owner','default','UTC','monday',450,70,40,9,10);
+			INSERT INTO planning_profiles(id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at) VALUES ('default','America/New_York','monday',450,70,40,9,10)`, "planning_profiles has both legacy and owner settings"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path, db := newLegacyDB(t)

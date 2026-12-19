@@ -66,7 +66,7 @@ func TestF01CapacityOnProductionWorkspace(t *testing.T) {
 	allocate("Timed work", 810, 120, false)
 	allocate("Date-assigned work", 0, 90, true)
 
-	read := func(label string) *calv1.ListTodayAllocationsResponse_CapacityTotals {
+	read := func(label string) *calv1.CapacityTotals {
 		t.Helper()
 		day, err := calendar.ListTodayAllocations(ctx, workspaceRequest(&calv1.ListTodayAllocationsRequest{LocalDate: localDate}, token))
 		require.NoError(t, err)
@@ -117,18 +117,19 @@ func TestF01CapacityOnProductionWorkspace(t *testing.T) {
 	require.EqualValues(t, 45, overlap.SafeSpareMinutes)
 	require.EqualValues(t, 105, overlap.UnallocatedRoomMinutes)
 
-	// A lower cap limits flexible occupancy independently of the fixed-time deductions.
+	// D2: capacity follows the day's hours. The profile reports the longest
+	// day, and a capacity sent by an older client changes nothing.
 	profile, err := workspace.GetProfile(ctx, workspaceRequest(&wsv1.GetProfileRequest{}, token))
 	require.NoError(t, err)
+	require.EqualValues(t, 480, profile.Msg.Profile.DailyCapacityMinutes)
 	_, err = workspace.UpdateProfile(ctx, workspaceRequest(&wsv1.UpdateProfileRequest{
 		Timezone: profile.Msg.Profile.Timezone, WeekStart: profile.Msg.Profile.WeekStart, DailyCapacityMinutes: 280,
 		ReserveMinutes: profile.Msg.Profile.ReserveMinutes, FocusSessionMinutes: profile.Msg.Profile.FocusSessionMinutes,
 		ExpectedRevision: profile.Msg.Profile.Revision,
 	}, token))
 	require.NoError(t, err)
-	capped := read("F01 with workload cap")
-	require.EqualValues(t, 280, capped.PotentialCapacityMinutes)
-	require.EqualValues(t, 220, capped.AllocatableBudgetMinutes)
-	require.EqualValues(t, 10, capped.SafeSpareMinutes)
-	require.EqualValues(t, 70, capped.UnallocatedRoomMinutes)
+	unchanged := read("F01 after a legacy capacity write")
+	require.EqualValues(t, 315, unchanged.PotentialCapacityMinutes)
+	require.EqualValues(t, 255, unchanged.AllocatableBudgetMinutes)
+	require.EqualValues(t, 45, unchanged.SafeSpareMinutes)
 }

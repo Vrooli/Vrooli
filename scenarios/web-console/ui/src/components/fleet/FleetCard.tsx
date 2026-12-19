@@ -30,7 +30,7 @@ import { StatusBadge, type StatusTone } from "@vrooli/react-component-library/St
 
 export interface FleetCardProps {
   testId?: string;
-  title: string;
+  title: ReactNode;
   meta?: string;
   /** Reachability, as a badge. One fact, one place. */
   status?: string;

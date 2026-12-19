@@ -3,10 +3,10 @@
   "project_id": "0c037e4d-dd01-4c3b-a23b-0e6a9e3ac9ff",
   "name": "web-console-deterministic-incomplete-coverage",
   "folder_path": "/bas/cases/02-messages/02-voice",
-  "description": "Uses the real Web Console mic control and its same-origin voice-stream proxy with a WAV-backed fake microphone. A bounded upstream close fires only after the first PCM frame reaches Audio Tools; the user must see the recoverable incomplete-coverage error and be able to export the metadata-only diagnostic rather than receive a false successful final.",
+  "description": "Web Console streams a microphone fixture to Audio Tools. After the first PCM frame, the upstream connection closes. Verify the incomplete-coverage warning and its dismiss control.",
   "metadata": {
     "name": "web-console-deterministic-incomplete-coverage",
-    "description": "Uses the real Web Console mic control and its same-origin voice-stream proxy with a WAV-backed fake microphone. A bounded upstream close fires only after the first PCM frame reaches Audio Tools; the user must see the recoverable incomplete-coverage error and be able to export the metadata-only diagnostic rather than receive a false successful final.",
+    "description": "Web Console streams a microphone fixture to Audio Tools. After the first PCM frame, the upstream connection closes. Verify the incomplete-coverage warning and its dismiss control.",
     "execution_mode": "mutating",
     "reset": "none",
     "labels": {
@@ -92,7 +92,7 @@
         "action": {
           "type": "ACTION_TYPE_WAIT",
           "wait": {
-            "selector": "@selector/voice.errorTooltip",
+            "selector": "@selector/voice.errorBanner",
             "state": "WAIT_STATE_UNSPECIFIED",
             "timeout_ms": 15000
           },
@@ -106,7 +106,7 @@
         "action": {
           "type": "ACTION_TYPE_ASSERT",
           "assert": {
-            "selector": "@selector/voice.errorTooltip",
+            "selector": "@selector/voice.errorBanner",
             "mode": "ASSERTION_MODE_TEXT_CONTAINS",
             "expected": {
               "string_value": "Streaming connection closed after deterministic qualification chunk limit"
@@ -119,16 +119,16 @@
         }
       },
       {
-        "id": "assert-safe-diagnostic",
+        "id": "assert-dismissible-error",
         "action": {
           "type": "ACTION_TYPE_ASSERT",
           "assert": {
-            "selector": "@selector/voice.exportDiagnostic",
+            "selector": "@selector/voice.errorBannerDismiss",
             "mode": "ASSERTION_MODE_EXISTS",
             "timeout_ms": 5000
           },
           "metadata": {
-            "label": "Assert that the failed turn offers a metadata-only diagnostic export"
+            "label": "Assert that the failed turn offers a dismissible recovery warning"
           }
         }
       },
@@ -179,12 +179,12 @@
       {
         "id": "e6",
         "source": "assert-recovery-error",
-        "target": "assert-safe-diagnostic",
+        "target": "assert-dismissible-error",
         "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
       },
       {
         "id": "e7",
-        "source": "assert-safe-diagnostic",
+        "source": "assert-dismissible-error",
         "target": "capture-recovery-evidence",
         "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
       }

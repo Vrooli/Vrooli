@@ -18,11 +18,10 @@ Machine-tier claims should only be added when the UI has stable selectors and
 the claim can be checked by the experience phase. Manual claims need
 attestations with expiry; aspirational claims are useful intent but never gate.
 
-The generated `notes` page is part of the removable example domain. Running
-`template-manager detemplate personal-planner` removes its page spec and registry
-entry with the rest of the notes example.
-
-The Notes example also demonstrates the generated semantic foundation: its
-`notes` region is bound to `data-experience-surface="notes"` and reports the
-canonical lifecycle vocabulary. Keep this boundary for every independently
-meaningful async region; passive UI primitives inherit their parent state.
+Pages: today, inbox, calendar, goals, review, settings (the v4 Observatory
+destinations) and shared (the recipient viewer outside the shell). Focus,
+capture and what-if are modes over a page, not pages. The old `/plan*`,
+`/focus` and `/search` addresses redirect, so Calendar, Inbox and Today list
+them as routes; that is what lets `bas/cases/shell/` open them. None declares
+a region binding yet; add `data-experience-surface` regions when a machine
+claim needs one, and the case selectors can then become registered bindings.

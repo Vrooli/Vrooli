@@ -18,6 +18,7 @@ const (
 	HubKindConversationOutOfSync      = "conversation_out_of_sync"
 	HubKindSessionStatus              = "session_status"
 	HubKindDeviceStatus               = "device_status"
+	HubKindBrowserAccessChanged       = "browser_access_changed"
 	// HubKindSessionActivity carries a session's activity (working, idle,
 	// waiting, unknown); see session_activity.go.
 	HubKindSessionActivity = "session_activity"

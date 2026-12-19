@@ -1,5 +1,6 @@
 import { usePortalComposer } from "../hooks/usePortalComposer";
 import { useChromeTabShare } from "../features/desktop/useChromeTabShare";
+import { watchBrowserAccess } from "../api/browserAccess";
 import { defaultPaneName } from "../lib/paneName";
 import { RunPanel } from "./RunPanel";
 import { chromeTheme } from "@vrooli/react-component-library/ChromeTheme";
@@ -546,7 +547,9 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     setMainFileHandoff(null);
     setSidePage(page => page?.kind === "devices" ? null : page);
     setBrowserWorkspaceEntry({ sessionID, startInPicker, preferAgentBrowser });
-    navigate("/devices");
+    // Restore this conversation on a phone reload. The server rediscovers
+    // the live browser and who controls it. Neither is saved in history.
+    navigate("/devices", { state: sessionID ? { browserConversation: sessionID, preferAgentBrowser } : null });
   }, [mobileSidebarOpen, navigate]);
   useChromeTabShare(activeSession?.id, workspacePanes.find(pane => pane.sessionId === activeSession?.id)?.name,
     id => openConversationBrowser(id, undefined, false, true));
@@ -1843,24 +1846,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       </IconButton>
     );
   }, [activeViewMode, browserWorkspaceActive, closeBrowserWorkspace, handlePaneToggleView, t, viewSwitchPendingPane, workspace.activePane]);
-  const browserViewButton = useMemo(() => (
-    <IconButton
-      data-testid="workspace-browser-view"
-      data-view-mode="browser"
-      aria-label={t(strings.workspaceTargetPicker.title.targets)}
-      title={t(strings.workspaceTargetPicker.title.targets)}
-      surface="ghost"
-      shape="rounded"
-      size="xs"
-      disabled={viewSwitchPendingPane === workspace.activePane}
-      onClick={(event) => {
-        if (!workspace.activePane) return;
-        openConversationBrowser(workspace.activePane, event.currentTarget);
-      }}
-    >
-      <Globe />
-    </IconButton>
-  ), [openConversationBrowser, t, viewSwitchPendingPane, workspace.activePane]);
   const browserExit = useRef<(afterRelease?: () => void) => void>(null);
   const exitDevices = useCallback(() => browserExit.current ? browserExit.current() : closeBrowserWorkspace(), [closeBrowserWorkspace]);
   const activeConversation = workspace.activePane;
@@ -1873,9 +1858,15 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       return Boolean(await discoverRunBrowser(activeConversation, signal));
     },
     retry: false,
-    refetchInterval: query => query.state.status === "error" ? 15000 : query.state.data ? 8000 : 3000,
+    // While the browser workspace owns the screen, its own live handle is
+    // authoritative; polling discovery only adds owner round trips and load.
+    refetchInterval: query => pageActive ? false : query.state.status === "error" ? 15000 : query.state.data ? 8000 : 3000,
     gcTime: 0,
   });
+  const { refetch: checkBrowser } = browserAvailability;
+  useEffect(() => watchBrowserAccess(changed => {
+    if (changed && changed === activeConversation && !launcherOpen) void checkBrowser();
+  }), [activeConversation, launcherOpen, checkBrowser]);
   const { data: sharedTarget } = useQuery({
     queryKey: ["conversation-target", activeConversation],
     enabled: Boolean(activeConversation) && !pageActive,
@@ -2733,13 +2724,18 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   }, [location.pathname, route.kind]);
 
   useEffect(() => {
-    if (route.kind !== "devices" || browserWorkspaceEntry) return;
+    if (route.kind !== "devices" || browserWorkspaceEntry || !isHydrated) return;
+    // A direct visit or a removed conversation opens the picker. Never
+    // substitute the active pane, which can change while a phone is asleep.
+    const state: unknown = location.state;
+    const entry = state && typeof state === "object" && "browserConversation" in state ? state : undefined;
+    const sessionID = workspacePanes.find(pane => pane.sessionId === entry?.browserConversation)?.sessionId;
     setBrowserWorkspaceEntry({
-      sessionID: workspace.activePane ?? undefined,
-      startInPicker: !workspace.activePane,
-      preferAgentBrowser: false,
+      sessionID,
+      startInPicker: !sessionID,
+      preferAgentBrowser: Boolean(sessionID && entry && "preferAgentBrowser" in entry && entry.preferAgentBrowser === true),
     });
-  }, [browserWorkspaceEntry, route.kind, workspace.activePane]);
+  }, [browserWorkspaceEntry, isHydrated, location.state, route.kind, workspacePanes]);
 
   // Persist the last navigable surface and resolve `/` to it.
   useEffect(() => {
@@ -2789,6 +2785,37 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   const sidebarHasFlagged = otherPanes.some((pane) => pane.manuallyUnread);
   const activePaneMeta = workspace.panes.find((pane) => pane.sessionId === workspace.activePane);
   const topbarTitle = activeSidebarPane?.name ?? t(strings.sessionSidebar.title);
+  const browserViewButton = agentBrowserReady ? (
+    <Button
+      data-testid="workspace-browser-view"
+      data-view-mode="browser"
+      variant="secondary"
+      size="sm"
+      disabled={viewSwitchPendingPane === activeConversation}
+      onClick={event => { openAgentBrowser(event.currentTarget); }}
+    >
+      <span className="inline-flex items-center gap-1.5">
+        <Globe aria-hidden="true" className="size-4 shrink-0" />
+        {t(strings.workspaceTargetPicker.viewBrowser)}
+      </span>
+    </Button>
+  ) : (
+    <IconButton
+      data-testid="workspace-browser-view"
+      data-view-mode="browser"
+      aria-label={t(strings.workspaceTargetPicker.title.targets)}
+      title={t(strings.workspaceTargetPicker.title.targets)}
+      surface="ghost"
+      shape="rounded"
+      size="xs"
+      disabled={viewSwitchPendingPane === activeConversation}
+      onClick={event => {
+        if (activeConversation) openConversationBrowser(activeConversation, event.currentTarget);
+      }}
+    >
+      <Globe />
+    </IconButton>
+  );
   const paneViewActions = (
     <>
       {!browserWorkspaceActive && browserViewButton}
@@ -3375,13 +3402,13 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
 
       {browserNotice && browserNotice === activeConversation && agentBrowserReady && !pageActive && !archiveUndo && (
         <div role="status" data-testid="agent-browser-notice"
-          className="fixed bottom-5 start-1/2 z-wc-toast flex w-max max-w-[94vw] -translate-x-1/2 items-center gap-3 rounded-xl border border-wc-default bg-wc-panel px-4 py-3 text-sm text-wc-primary shadow-xl rtl:translate-x-1/2">
+          className="fixed bottom-[min(40dvh,calc(8rem+var(--wc-safe-bottom,0px)))] start-1/2 z-[var(--layer-toast)] flex w-max max-w-[94vw] -translate-x-1/2 items-center gap-2 rounded-xl border border-wc-default bg-wc-surface-raised ps-4 pe-1 py-1 text-sm text-wc-text-primary shadow-xl rtl:translate-x-1/2">
           <MonitorSmartphone aria-hidden="true" className="size-4 shrink-0" />
           <span>{t(strings.workspaceTargetPicker.browserReady)}</span>
-          <button type="button" className="font-semibold underline underline-offset-4" onClick={() => openAgentBrowser(paneActionRef.current ?? undefined)}>
+          <button type="button" className="min-h-11 font-semibold text-wc-accent underline underline-offset-4" onClick={() => { openAgentBrowser(paneActionRef.current ?? undefined); }}>
             {t(strings.workspaceTargetPicker.viewBrowser)}
           </button>
-          <button type="button" className="p-1" aria-label={t(strings.workspaceTargetPicker.dismissBrowserNotice)} onClick={() => setBrowserNotice(undefined)}><X aria-hidden="true" className="size-4" /></button>
+          <button type="button" className="grid size-11 shrink-0 place-items-center rounded-lg" aria-label={t(strings.workspaceTargetPicker.dismissBrowserNotice)} onClick={() => { setBrowserNotice(undefined); }}><X aria-hidden="true" className="size-4" /></button>
         </div>
       )}
       {archiveUndo && (

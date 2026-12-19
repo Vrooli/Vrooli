@@ -163,56 +163,18 @@ export default tseslint.config(
         },
       ],
 
-      // ════════════════════════════════════════════════════════════════════════
-      // TEST-UTILS QUARANTINE (mirrors api/internal/testutil/no_prod_import_test.go)
+      // TEST-RIG QUARANTINE (mirrors api/internal/testutil/no_prod_import_test.go)
       //
-      // src/test-utils/ AND every per-feature `mocks/` sub-folder hold
-      // test-only scaffolding — fakes that mutate process-wide state,
-      // factories with arbitrary defaults, render helpers that wire mock
-      // providers. None of it should ever ship in a production bundle.
-      //
-      // Without this guardrail, a single accidental `import { makeHealthResponse }
-      // from "@/test-utils"` in production code drags the whole tree (including
-      // any future test-only deps) into the build. The Go side enforces this at
-      // the AST level via no_prod_import_test.go; this is its TS counterpart.
-      //
-      // Co-located mocks live under `features/<dom>/mocks/` (Pass-3 pattern:
-      // domain-specific test doubles ship with the feature so deletion is
-      // folder-scoped). Production code under `features/<dom>/` never imports
-      // from its own `mocks/` sub-folder; only the matching test files do.
-      //
-      // The patterns cover both relative paths and the `@/` alias. The override
-      // block below for *.test.{ts,tsx} / *.spec.{ts,tsx} turns the rule off so
-      // tests can — and should — import freely from these locations.
-      //
-      // If you hit this rule:
-      //   ✅ DO: confirm the import is in a test file (`*.test.{ts,tsx}` /
-      //         `*.spec.{ts,tsx}`). If yes, it's already exempt — your filename
-      //         may not match the override pattern.
-      //   ✅ DO: if you genuinely need a helper in production code, move it out
-      //         of test-utils (or features/<dom>/mocks/) into an appropriate
-      //         non-test location.
-      //   ❌ DON'T: disable the rule for a "one-off" production import. There
-      //         is no path back from a test-utils leak — every future build
-      //         carries it.
-      // ════════════════════════════════════════════════════════════════════════
+      // src/observatory/testing/ holds the one test harness: providers wired
+      // for tests, RPC stubs and empty replies. None of it may ship in a
+      // production bundle; tests (exempted below) import it freely.
       "no-restricted-imports": [
         "error",
         {
           patterns: [
             {
-              group: [
-                "**/test-utils",
-                "**/test-utils/*",
-                "@/test-utils",
-                "@/test-utils/*",
-                "**/features/*/mocks",
-                "**/features/*/mocks/*",
-                "@/features/*/mocks",
-                "@/features/*/mocks/*",
-              ],
-              message:
-                "Production code must not import from src/test-utils/ or any features/<dom>/mocks/ — these helpers are test-only. Move shared helpers out of those locations, or move the importing file to *.test.{ts,tsx}.",
+              group: ["**/testing/rig", "**/observatory/testing/*"],
+              message: "Production code must not import the test rig (src/observatory/testing/). Move shared helpers to a production module, or move the importing file to *.test.{ts,tsx}.",
             },
           ],
         },
@@ -228,9 +190,8 @@ export default tseslint.config(
       "@typescript-eslint/no-unsafe-assignment": "off",
       "@typescript-eslint/no-unsafe-return": "off",
       "react-refresh/only-export-components": "off",
-      // Tests are the consumers of src/test-utils/ — the production-side ban
-      // (in the main config block) is precisely what makes this directory
-      // safe to put fakes, factories, and provider plumbing in.
+      // Tests are the consumers of the test rig; the production-side ban above
+      // is what makes it safe to keep fakes and provider plumbing there.
       "no-restricted-imports": "off",
 
       // ════════════════════════════════════════════════════════════════════════

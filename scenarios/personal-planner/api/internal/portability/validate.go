@@ -2,6 +2,7 @@ package portability
 
 import (
 	"cmp"
+	"encoding/json"
 	"math"
 	"slices"
 	"strconv"
@@ -9,9 +10,12 @@ import (
 	"time"
 
 	"personal-planner/internal/calendar"
+	"personal-planner/internal/inbox"
 	"personal-planner/internal/review"
 	"personal-planner/internal/sessionpolicy"
+	"personal-planner/internal/work"
 	"personal-planner/internal/workdeps"
+	"personal-planner/internal/workspace"
 )
 
 func validRecord(table string, r record) bool {
@@ -30,7 +34,13 @@ func validRecord(table string, r record) bool {
 	case "work_items":
 		return strings.TrimSpace(r.text("title")) != "" && between(r.integer("remaining_minutes"), 0, math.MaxInt32) &&
 			between(r.integer("original_estimate_minutes"), 0, math.MaxInt32) &&
-			oneOf(r.text("status"), "open", "in_progress", "blocked", "complete", "done", "cancelled", "archived")
+			oneOf(r.text("status"), "open", "in_progress", "blocked", "complete", "done", "cancelled", "archived") &&
+			work.Kind(r.text("kind")).Valid() && optionalDate(r.text("due_date")) &&
+			oneOf(r.text("triage_decision"), string(work.DecisionNone), string(work.DecisionGoal), string(work.DecisionSomeday))
+	case "work_item_steps":
+		return strings.TrimSpace(r.text("title")) != "" && r.integer("position") >= 0 && between(r.integer("done"), 0, 1)
+	case "work_item_events":
+		return r.text("kind") != "" && validInstant(r.text("occurred_at")) && json.Valid([]byte(r.text("detail_json")))
 	case "work_session_policies":
 		return validWorkSessionPolicy(r)
 	case "work_item_archives":
@@ -53,9 +63,13 @@ func validRecord(table string, r record) bool {
 	case "actor_planning_profiles":
 		return r.text("id") == "default" && validZone(r.text("timezone")) &&
 			oneOf(r.text("week_start"), "monday", "sunday") &&
+			// Capacity is derived from the hours (D2) and is 0 for a week with
+			// every day off, so the reserve is bounded by the day, not by it.
 			between(r.integer("daily_capacity_minutes"), 0, 1440) &&
-			between(r.integer("reserve_minutes"), 0, r.integer("daily_capacity_minutes")) &&
+			between(r.integer("reserve_minutes"), 0, 1440) &&
 			between(r.integer("focus_session_minutes"), 5, 240)
+	case "actor_weekly_hours_state":
+		return r.text("id") == "default" && r.integer("set_at") >= 0
 	case "actor_planning_reserve_adjustments":
 		return r.integer("profile_revision") >= 2 && validDate(r.text("effective_from")) && r.integer("previous_reserve_minutes") >= 0
 
@@ -72,10 +86,27 @@ func validRecord(table string, r record) bool {
 		return between(r.integer("start_minute"), 0, 1439)
 	case "goals":
 		return strings.TrimSpace(r.text("title")) != "" &&
-			oneOf(r.text("progress_method"), "manual", "milestones") &&
+			oneOf(r.text("progress_method"), "manual", "milestones", "hours") &&
 			between(r.integer("progress_basis_points"), 0, 10000) &&
 			between(r.integer("target_basis_points"), 1, 10000) &&
 			optionalDate(r.text("target_date")) && optionalDate(r.text("completed_date"))
+	case "goal_plans":
+		return between(r.integer("pace_minutes_per_week"), 0, 10080)
+	case "goal_pace_history":
+		return between(r.integer("previous_minutes"), 0, 10080) && between(r.integer("minutes"), 0, 10080)
+	case "weekly_priorities":
+		return validDate(r.text("week_start")) && validWeeklyPriorities(r.text("items_json"))
+	case "calendar_source_settings":
+		return strings.TrimSpace(r.text("source_id")) != "" && oneOf(r.text("kind"), "", calendar.SourceKindMe, calendar.SourceKindFYI) &&
+			between(r.integer("muted"), 0, 1) && validInstant(r.text("updated_at"))
+	case "workspace_preferences":
+		return r.text("id") == "default" && r.integer("revision") >= 2 && workspace.ValidPreferencesDocument(r.text("document"))
+	case "inbox_decisions":
+		return strings.TrimSpace(r.text("item_id")) != "" && inbox.ValidDecision(r.text("item_kind"), r.text("decision")) &&
+			validInstant(r.text("decided_at"))
+	case "estimate_padding_settings":
+		dismissed := r.text("dismissed_offers_json")
+		return r.text("id") == "workspace" && json.Valid([]byte(r.text("kinds_json"))) && (dismissed == "" || json.Valid([]byte(dismissed)))
 	case "commitments":
 		return strings.TrimSpace(r.text("result")) != "" && strings.TrimSpace(r.text("promised_boundary")) != "" && validZone(r.text("timezone")) &&
 			oneOf(r.text("state"), "proposed", "active", "fulfilled", "cancelled")
@@ -217,6 +248,10 @@ var relationships = []relationship{
 	{"work_item_estimation_changes", "work_item_id", "work_items", false},
 	{"work_item_completion_history", "work_item_id", "work_items", false},
 	{"work_item_snoozes", "work_item_id", "work_items", false},
+	{"work_item_steps", "work_item_id", "work_items", false},
+	{"work_item_events", "work_item_id", "work_items", false},
+	{"work_items", "goal_id", "goals", true},
+	{"inbox_decisions", "work_item_id", "work_items", true},
 	{"calendar_event_cancellations", "event_id", "calendar_events", false},
 	{"calendar_allocations", "work_item_id", "work_items", false},
 	{"calendar_allocation_details", "allocation_id", "calendar_allocations", false},
@@ -467,4 +502,21 @@ func hasCycle(rows []record, child, parent string) bool {
 		}
 	}
 	return len(queue) != len(incoming)
+}
+
+// validWeeklyPriorities accepts at most three distinct work or goal refs.
+func validWeeklyPriorities(raw string) bool {
+	var items []struct{ Kind, ID string }
+	if json.Unmarshal([]byte(raw), &items) != nil || len(items) > review.MaxWeeklyPriorities {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, item := range items {
+		key := item.Kind + ":" + item.ID
+		if !oneOf(item.Kind, review.PriorityWork, review.PriorityGoal) || strings.TrimSpace(item.ID) == "" || seen[key] {
+			return false
+		}
+		seen[key] = true
+	}
+	return true
 }

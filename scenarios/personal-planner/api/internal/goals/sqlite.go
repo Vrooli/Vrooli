@@ -11,6 +11,8 @@ import (
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/schedule"
+
+	"personal-planner/internal/estimates"
 )
 
 type (
@@ -39,30 +41,82 @@ func goalOwner(ctx context.Context) (string, error) {
 	return principal.OwnerSubject(), nil
 }
 
+// goalSelect projects stored goal fields with derived progress. Milestone
+// goals count completed milestones; hours goals compare effective actual
+// minutes on linked work with the sum of its original estimates.
+const goalSelect = `WITH ` + estimates.EffectiveActualsCTE + `,
+goal_hours(goal_id, done_minutes, total_minutes) AS (
+  SELECT w.goal_id, COALESCE(SUM(a.seconds),0)/60, SUM(MAX(w.original_estimate_minutes,0))
+  FROM work_items w LEFT JOIN work_actuals a ON a.work_item_id=w.id
+  WHERE w.goal_id<>'' AND w.status NOT IN ('cancelled','archived') GROUP BY w.goal_id
+)
+SELECT g.id,g.title,g.purpose,g.status,g.progress_method,
+  CASE g.progress_method
+    WHEN 'milestones' THEN COALESCE((SELECT CAST(SUM(CASE WHEN status='complete' THEN 1 ELSE 0 END) * 10000 / NULLIF(COUNT(*),0) AS INTEGER) FROM milestones WHERE goal_id=g.id),0)
+    WHEN 'hours' THEN CASE WHEN COALESCE(h.total_minutes,0)>0 THEN MIN(10000, h.done_minutes*10000/h.total_minutes) ELSE 0 END
+    ELSE g.progress_basis_points END,
+  g.target_basis_points,g.revision,COALESCE(g.target_date,''),COALESCE(g.completed_date,''),g.created_at,g.updated_at,
+  m.unit,m.target_amount_minor,m.currency_code,m.basis,m.recurrence,m.period,
+  COALESCE(p.pace_minutes_per_week,0),COALESCE(p.color_token,''),COALESCE(p.lesson,''),
+  COALESCE(h.done_minutes,0),COALESCE(h.total_minutes,0)
+FROM goals g JOIN goal_owners o ON o.goal_id=g.id AND o.owner_subject=?
+LEFT JOIN goal_measures m ON m.goal_id=g.id
+LEFT JOIN goal_plans p ON p.goal_id=g.id
+LEFT JOIN goal_hours h ON h.goal_id=g.id`
+
+func scanGoal(row interface{ Scan(...any) error }) (Goal, error) {
+	var g Goal
+	var unit, currency, basis, recurrence, period sql.NullString
+	var amount sql.NullInt64
+	if err := row.Scan(&g.ID, &g.Title, &g.Purpose, &g.Status, &g.ProgressMethod, &g.ProgressBasisPoints, &g.TargetBasisPoints, &g.Revision, &g.TargetDate, &g.CompletedDate, &g.CreatedAt, &g.UpdatedAt,
+		&unit, &amount, &currency, &basis, &recurrence, &period, &g.PaceMinutesPerWeek, &g.ColorToken, &g.Lesson, &g.DoneMinutes, &g.TotalMinutes); err != nil {
+		return Goal{}, err
+	}
+	if unit.Valid {
+		g.Measure = &Measure{Unit: unit.String, TargetAmountMinor: amount.Int64, CurrencyCode: currency.String, Basis: basis.String, Recurrence: recurrence.String, Period: period.String}
+	}
+	return g, nil
+}
+
 func (r *sqliteRepository) List(ctx context.Context) ([]Goal, error) {
 	owner, err := goalOwner(ctx)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT g.id,g.title,g.purpose,g.status,g.progress_method,CASE WHEN g.progress_method='milestones' THEN COALESCE((SELECT CAST(SUM(CASE WHEN status='complete' THEN 1 ELSE 0 END) * 10000 / NULLIF(COUNT(*),0) AS INTEGER) FROM milestones WHERE goal_id=g.id),0) ELSE g.progress_basis_points END,g.target_basis_points,g.revision,COALESCE(g.target_date,''),m.unit,m.target_amount_minor,m.currency_code,m.basis,m.recurrence,m.period FROM goals g JOIN goal_owners o ON o.goal_id=g.id AND o.owner_subject=? LEFT JOIN goal_measures m ON m.goal_id=g.id ORDER BY g.updated_at DESC`, owner)
+	return listGoals(ctx, r.db, owner)
+}
+
+func listGoals(ctx context.Context, db database.SQLExecutor, owner string) ([]Goal, error) {
+	rows, err := db.QueryContext(ctx, goalSelect+` ORDER BY g.updated_at DESC`, owner)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := []Goal{}
 	for rows.Next() {
-		var g Goal
-		var unit, currency, basis, recurrence, period sql.NullString
-		var amount sql.NullInt64
-		if err := rows.Scan(&g.ID, &g.Title, &g.Purpose, &g.Status, &g.ProgressMethod, &g.ProgressBasisPoints, &g.TargetBasisPoints, &g.Revision, &g.TargetDate, &unit, &amount, &currency, &basis, &recurrence, &period); err != nil {
+		g, err := scanGoal(rows)
+		if err != nil {
 			return nil, err
-		}
-		if unit.Valid {
-			g.Measure = &Measure{Unit: unit.String, TargetAmountMinor: amount.Int64, CurrencyCode: currency.String, Basis: basis.String, Recurrence: recurrence.String, Period: period.String}
 		}
 		out = append(out, g)
 	}
 	return out, rows.Err()
+}
+
+func (r *sqliteRepository) Get(ctx context.Context, id string) (Goal, error) {
+	owner, err := goalOwner(ctx)
+	if err != nil {
+		return Goal{}, err
+	}
+	return getGoal(ctx, r.db, owner, id)
+}
+
+func getGoal(ctx context.Context, db database.SQLExecutor, owner, id string) (Goal, error) {
+	g, err := scanGoal(db.QueryRowContext(ctx, goalSelect+` WHERE g.id=?`, owner, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Goal{}, ErrGoalNotFound{id}
+	}
+	return g, err
 }
 
 func (r *sqliteRepository) Create(ctx context.Context, g Goal) (Goal, error) {
@@ -86,16 +140,20 @@ func (r *sqliteRepository) Create(ctx context.Context, g Goal) (Goal, error) {
 	if _, err := tx.ExecContext(ctx, `INSERT INTO goal_owners (goal_id,owner_subject) VALUES (?,?)`, g.ID, owner); err != nil {
 		return Goal{}, fmt.Errorf("assign goal owner: %w", err)
 	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO goal_plans (goal_id,pace_minutes_per_week,color_token) VALUES (?,?,?)`, g.ID, g.PaceMinutesPerWeek, g.ColorToken); err != nil {
+		return Goal{}, fmt.Errorf("insert goal plan: %w", err)
+	}
 	if g.Measure != nil {
 		m := g.Measure
 		if _, err := tx.ExecContext(ctx, `INSERT INTO goal_measures (goal_id,unit,target_amount_minor,currency_code,basis,recurrence,period) VALUES (?,?,?,?,?,?,?)`, g.ID, m.Unit, m.TargetAmountMinor, m.CurrencyCode, m.Basis, m.Recurrence, m.Period); err != nil {
 			return Goal{}, fmt.Errorf("insert goal measure: %w", err)
 		}
 	}
-	if err := tx.Commit(); err != nil {
+	created, err := getGoal(ctx, tx, owner, g.ID)
+	if err != nil {
 		return Goal{}, err
 	}
-	return g, nil
+	return created, tx.Commit()
 }
 
 func nullIfEmpty(value string) any {
@@ -156,20 +214,7 @@ func (r *sqliteRepository) ListTargetDateHistory(ctx context.Context, goalID str
 	} else if err != nil {
 		return nil, err
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT goal_id,previous_target_date,target_date,reason,resulting_revision,changed_at FROM goal_target_date_history WHERE goal_id=? ORDER BY history_id ASC`, goalID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	history := []TargetDateHistory{}
-	for rows.Next() {
-		var item TargetDateHistory
-		if err := rows.Scan(&item.GoalID, &item.PreviousTargetDate, &item.TargetDate, &item.Reason, &item.Revision, &item.ChangedAt); err != nil {
-			return nil, err
-		}
-		history = append(history, item)
-	}
-	return history, rows.Err()
+	return listTargetHistory(ctx, r.db, goalID)
 }
 
 func (r *sqliteRepository) UpdateProgress(ctx context.Context, id string, progress, revision int64) (Goal, error) {
@@ -192,12 +237,17 @@ func (r *sqliteRepository) UpdateProgress(ctx context.Context, id string, progre
 	if method == ProgressMilestones {
 		return Goal{}, ErrInvalidGoal{"progress", "progress is derived from milestone completion"}
 	}
+	if method == ProgressHours {
+		return Goal{}, ErrInvalidGoal{"progress", "progress is derived from time on linked work"}
+	}
 	now := r.clock.Now()
 	status := StatusActive
 	completedDate := ""
 	if progress == 10000 {
 		status = "complete"
-		completedDate = now.Format("2006-01-02")
+		if completedDate, err = workspaceDate(ctx, r.db, now); err != nil {
+			return Goal{}, err
+		}
 	}
 	res, err := r.db.ExecContext(ctx, `UPDATE goals SET progress_basis_points=?,status=?,completed_date=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=? AND EXISTS(SELECT 1 FROM goal_owners o WHERE o.goal_id=goals.id AND o.owner_subject=?)`, progress, status, completedDate, now.Unix(), id, revision, owner)
 	if err != nil {
@@ -210,12 +260,7 @@ func (r *sqliteRepository) UpdateProgress(ctx context.Context, id string, progre
 	if n != 1 {
 		return Goal{}, ErrRevisionConflict{id}
 	}
-	var g Goal
-	err = r.db.QueryRowContext(ctx, `SELECT g.id,g.title,g.purpose,g.status,g.progress_method,g.progress_basis_points,g.target_basis_points,g.revision FROM goals g JOIN goal_owners o ON o.goal_id=g.id WHERE g.id=? AND o.owner_subject=?`, id, owner).Scan(&g.ID, &g.Title, &g.Purpose, &g.Status, &g.ProgressMethod, &g.ProgressBasisPoints, &g.TargetBasisPoints, &g.Revision)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Goal{}, ErrGoalNotFound{id}
-	}
-	return g, err
+	return getGoal(ctx, r.db, owner, id)
 }
 
 func (r *sqliteRepository) ListMilestones(ctx context.Context, goalID string) ([]Milestone, error) {
@@ -340,7 +385,9 @@ func (r *sqliteRepository) UpdateMilestoneStatus(ctx context.Context, id, status
 	}
 	completedDate := ""
 	if status == MilestoneDone {
-		completedDate = now.Format("2006-01-02")
+		if completedDate, err = workspaceDate(ctx, tx, now); err != nil {
+			return Milestone{}, err
+		}
 	}
 	res, err := tx.ExecContext(ctx, `UPDATE milestones SET status=?,completed_date=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=? AND EXISTS(SELECT 1 FROM goal_owners o WHERE o.goal_id=milestones.goal_id AND o.owner_subject=?)`, status, completedDate, now.Unix(), id, revision, owner)
 	if err != nil {
@@ -424,5 +471,3 @@ func placeholders(n int) string {
 	}
 	return out
 }
-
-var _ = time.Time{}

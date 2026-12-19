@@ -9,8 +9,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { sessionPreviewSource } from "../../api/filePreview";
 import { FILE_PREVIEW_MAX_WIDTH, useFilePreviewStore, type RecentFilePreview } from "../../stores/useFilePreviewStore";
 import { ViewerActions } from "./ViewerActions";
-import { projectFilePreviewState, WorkspacePaneStateStatus, WorkspacePaneToolbar } from "../../features/desktop/WorkspaceSurface";
-import { WorkspaceSurfaceHandoff, workspaceSurfacePresentationAttributes } from "../../features/desktop/workspaceSurfaceContract";
+import { WorkspacePaneStateStatus, WorkspacePaneToolbar } from "../../features/desktop/WorkspaceSurface";
+import { projectFilePreviewState, WorkspaceSurfaceHandoff, workspaceSurfacePresentationAttributes } from "../../features/desktop/workspaceSurfaceContract";
 
 export interface WorkspaceFilePreviewRequest {
   sessionId: string;

@@ -1,5 +1,8 @@
 import { spawnSync } from "node:child_process";
+import { createClient, type Client } from "@connectrpc/connect";
+import { CalendarService } from "@vrooli/proto-types/personal-planner/v1/calendar/calendar_pb";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { CalendarEvent } from "./calendar";
 
 const apiBase = process.env.PLANNER_PARITY_API_BASE;
 const eventId = process.env.PLANNER_PARITY_EVENT_ID;
@@ -16,6 +19,9 @@ function requireParityConfig() {
 describe.skipIf(!apiBase || !eventId || !cliBinary || !actorToken)("Planner UI and CLI parity against routed test storage", () => {
   let calendar: typeof import("./calendar");
   let workspace: typeof import("./workspace");
+  let connect: Client<typeof CalendarService>;
+  /** The UI's REST read of one event, as the event drawer's owner sees it. */
+  let readEvent: (id: string) => Promise<CalendarEvent>;
 
   beforeAll(async () => {
     const { apiBase, actorToken } = requireParityConfig();
@@ -37,16 +43,23 @@ describe.skipIf(!apiBase || !eventId || !cliBinary || !actorToken)("Planner UI a
 
     calendar = await import("./calendar");
     workspace = await import("./workspace");
+    const client = await import("./client");
+    connect = createClient(CalendarService, client.transport);
+    readEvent = async (id) => {
+      const response = await client.plannerFetch(`${client.API_BASE}/api/v1/calendar/events/${encodeURIComponent(id)}`);
+      expect(response.ok).toBe(true);
+      return await response.json() as CalendarEvent;
+    };
   });
 
   afterAll(() => vi.unstubAllGlobals());
 
   it("shares event and profile identity/revisions through UI REST, UI Connect and the real CLI", async () => {
     const { eventId } = requireParityConfig();
-    const initialEvent = await calendar.fetchCalendarEvent(eventId);
+    const initialEvent = await readEvent(eventId);
     expect(initialEvent).toMatchObject({ id: eventId, title: "CLI updated routed event", revision: 3 });
 
-    const connectEvent = await calendar.calendarClient.getEvent({ eventId });
+    const connectEvent = await connect.getEvent({ eventId });
     expect(connectEvent.event).toMatchObject({ id: eventId, title: initialEvent.title, revision: 3n });
 
     const uiUpdatedEvent = await calendar.updateCalendarEvent(eventId, {
@@ -63,7 +76,7 @@ describe.skipIf(!apiBase || !eventId || !cliBinary || !actorToken)("Planner UI a
     }, initialEvent.revision);
     expect(uiUpdatedEvent).toMatchObject({ id: eventId, title: "UI TypeScript client event", revision: 4 });
 
-    const connectReadback = await calendar.calendarClient.getEvent({ eventId });
+    const connectReadback = await connect.getEvent({ eventId });
     expect(connectReadback.event).toMatchObject({ id: eventId, title: uiUpdatedEvent.title, revision: 4n });
     expect(runCLI("calendar", "get-event", "--event-id", eventId)).toContain("revision 4");
 

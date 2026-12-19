@@ -130,7 +130,10 @@ func TestBoundWorkspaceRemindersRecoverDuringProviderOutage(t *testing.T) {
 		return db
 	}
 	db := open()
-	require.NoError(t, review.SaveDeliverySettings(ctx, db, owner, review.DeliverySettings{Kinds: []string{"fixed"}}))
+	settings := review.DefaultDeliverySettings()
+	settings.Kinds = []string{"fixed"}
+	_, err = review.SaveDeliverySettings(ctx, db, owner, settings, 0)
+	require.NoError(t, err)
 
 	clock := schedule.NewFake(time.Date(2036, 12, 2, 11, 35, 0, 0, time.UTC))
 	importedStart := clock.Now().Add(3*time.Hour + 30*time.Minute)
@@ -162,7 +165,10 @@ func TestBoundWorkspaceRemindersRecoverDuringProviderOutage(t *testing.T) {
 	require.Len(t, before.Holds, 2)
 	require.Equal(t, "Native private calendar title", before.Holds[0].Title)
 	require.Equal(t, "imported", before.Holds[1].Kind)
-	require.Empty(t, before.Holds[1].Title, "external busy projection must not publish provider details")
+	// D1: the owner's own day view names their imported meetings. Notices are
+	// a separate path (calendar.FixedStarts carries ids and times only) and are
+	// checked below to carry no calendar titles.
+	require.Equal(t, "Imported private calendar title", before.Holds[1].Title)
 	adapter.outage = true
 	adapter.entered, adapter.release = make(chan struct{}), make(chan struct{})
 	clock.Advance(20 * time.Minute)
@@ -193,7 +199,11 @@ func TestBoundWorkspaceRemindersRecoverDuringProviderOutage(t *testing.T) {
 	require.NoError(t, worker.Dispatch(ctx, db, key))
 	require.Len(t, hub.calls, 1, "the native owner event can notify despite the outage")
 	require.Equal(t, "fixed", hub.calls[0].Kind)
-	require.NotContains(t, hub.calls[0].Body, "private calendar title")
+	// Notices can reach a lock screen: no calendar title, native or imported,
+	// appears in any notice the hub receives (D1 covers the owner's UI only).
+	for _, call := range hub.calls {
+		require.NotContains(t, call.Title+" "+call.Body, "private calendar title")
+	}
 	status, err := review.ReadDeliveryStatus(ctx, db, true)
 	require.NoError(t, err)
 	require.Equal(t, "retrying", status.Status)

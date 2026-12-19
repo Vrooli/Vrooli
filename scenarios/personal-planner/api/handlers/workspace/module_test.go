@@ -69,15 +69,25 @@ func TestWorkspaceWireBoundsPreserveSignedPrioritiesAndRefuseUnrepresentableRows
 	_, err = client.ListAvailability(ctx, connect.NewRequest(&v.ListAvailabilityRequest{}))
 	require.Equal(t, connect.CodeDataLoss, connect.CodeOf(err))
 
+	// D2: the stored capacity is never read; it is the longest day (Monday 02:00-04:00).
 	_, err = db.ExecContext(ctx, `UPDATE actor_planning_profiles SET daily_capacity_minutes=? WHERE owner_subject=?`, int64(math.MaxInt32)+1, owner)
 	require.NoError(t, err)
-	_, err = client.GetProfile(ctx, connect.NewRequest(&v.GetProfileRequest{}))
-	require.Equal(t, connect.CodeDataLoss, connect.CodeOf(err))
+	current, err := client.GetProfile(ctx, connect.NewRequest(&v.GetProfileRequest{}))
+	require.NoError(t, err)
+	require.EqualValues(t, 120, current.Msg.GetProfile().GetDailyCapacityMinutes())
 
 	updated, err := client.UpdateProfile(ctx, connect.NewRequest(&v.UpdateProfileRequest{
 		ExpectedRevision: input.ExpectedRevision + 1, Timezone: "UTC", WeekStart: "monday",
 		DailyCapacityMinutes: 450, ReserveMinutes: 45, FocusSessionMinutes: 30,
 	}))
 	require.NoError(t, err)
-	require.EqualValues(t, 450, updated.Msg.GetProfile().GetDailyCapacityMinutes())
+	require.EqualValues(t, 120, updated.Msg.GetProfile().GetDailyCapacityMinutes(), "a sent capacity is ignored")
+	var stored int
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT daily_capacity_minutes FROM actor_planning_profiles WHERE owner_subject=?`, owner).Scan(&stored))
+	require.Equal(t, 120, stored, "the compatibility column follows the hours")
+
+	_, err = client.UpdateProfile(ctx, connect.NewRequest(&v.UpdateProfileRequest{
+		ExpectedRevision: updated.Msg.GetProfile().GetRevision(), Timezone: "UTC", WeekStart: "monday", ReserveMinutes: 121, FocusSessionMinutes: 30,
+	}))
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "the reserve cannot exceed the longest day")
 }

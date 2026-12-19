@@ -1,5 +1,7 @@
 # Domains — Personal Planner
 
+## Purpose Of This Document
+
 This document is the canonical map of product capabilities, bounded
 contexts, and ownership for this scenario. Keep it current whenever a
 domain is added, renamed, split, merged, or removed.
@@ -21,7 +23,6 @@ owns the Planner reminder projection and hands delivery to Notification Hub.
 Observatory owns presentation and input for the Planner shell, including Today
 and the surfaces that Portal opens on TV.
 
-
 Use this document to answer:
 
 - What product capabilities does this scenario expose?
@@ -38,22 +39,24 @@ belong in [`DATA.md`](DATA.md). Dependency contracts belong in
 
 | Domain | Responsibility | Purpose | Owns Data | Primary Archetype | Secondary Traits | Glossary | Source Paths |
 |---|---|---|---|---|---|---|---|
-| health | Report runtime readiness and dependency reachability. | Expose API/database readiness and show the UI can read live backend state. | No product data. | reporting | query | HealthHandler | `api/handlers/health/`, `ui/src/features/health/`, `ui/src/components/HealthCard.tsx`, `packages/proto/schemas/personal-planner/v1/shared/health.proto` |
+| health | Report runtime readiness and dependency reachability. | Expose API/database readiness and show the UI can read live backend state. | No product data. | reporting | query | HealthHandler | `api/handlers/health/`, `packages/proto/schemas/personal-planner/v1/shared/health.proto`, `ui/src/api/health.ts`, `ui/src/observatory/pages/settings/AboutPane.tsx` |
 | access | Verify the existing Vrooli identity and dispatch to its private workspace. | Keep account entry at the existing Vrooli connection and isolate workspace data and browser caches. | Workspace routing and scope bindings. | orchestration | validation | WorkspaceAccess, WorkspaceSession | `api/handlers/access/`, `api/internal/workspaceaccess/`, `api/workspace_runtime_test.go`, `ui/src/features/access/` |
 | workspace | Own planning profile, availability rules and exceptions, and planning preferences. | Provide timezone and capacity policy to the other domains. | Planning profile, availability rule, availability exception. | service | crud, validation | Workspace, PlanningProfile, AvailabilityRule, AvailabilityException | `api/internal/workspace/`, `api/handlers/workspace/`, `cli/domains/workspace/`, `packages/proto/schemas/personal-planner/v1/workspace/` |
 | work | Own native work items, effort estimates and revisions, prerequisites, session rules, and the backlog. | Keep estimates, remaining effort and actual activity distinct. | Work item, effort revision, dependency edge, session policy, lifecycle and command receipts. | service | crud, mutation | WorkItem, EffortRevision, DependencyEdge, SessionPolicy, Backlog | `api/internal/work/`, `api/internal/workdeps/`, `api/internal/sessionpolicy/`, `api/session_policy_runtime_test.go`, `api/work_lifecycle_runtime_test.go`, `api/handlers/work/`, `cli/domains/work/`, `packages/proto/schemas/personal-planner/v1/work/` |
 | calendar | Own native events, routines, interval-aware capacity, proposals, and accepted allocations. | Use the same calendar constraints for workload previews and atomic accepted-schedule changes. | Native event, routine, occurrence override, allocation, schedule proposal, proposal job and command receipts. | orchestration | mutation, validation | Event, Routine, Allocation, ScheduleProposal, Reserve, ScheduleRevision | `api/internal/calendar/`, `api/handlers/calendar/`, `api/capacity_runtime_test.go`, `api/schedule_runtime_test.go`, `api/temporal_runtime_test.go`, `cli/domains/calendar/`, `packages/proto/schemas/personal-planner/v1/calendar/`, `bas/cases/performance/p1-reference-scale-api-budget.json` |
-| goals | Own goals, lightweight initiatives/references, and evidence-based milestones. | Connect time to intended outcomes and observable checkpoints without treating elapsed hours as achievement. | Goal, initiative reference, milestone. | service | crud | Goal, Initiative, Milestone | `api/internal/goals/`, `api/handlers/goals/`, `cli/domains/goals/`, `ui/src/pages/GoalsPage.tsx`, `packages/proto/schemas/personal-planner/v1/goals/` |
-| commitments | Own explicit promises, their revision/acknowledgment history, and definition-of-done/beneficiary metadata. | Preserve original and renegotiated promises so a forecast can never silently rewrite what was promised. | Commitment, commitment revision. | service | mutation, validation | Commitment, CommitmentRevision, Acknowledgment | `api/internal/commitments/`, `api/handlers/commitments/`, `cli/domains/commitments/`, `ui/src/api/commitments.ts`, `ui/src/features/commitments/`, `api/commitment_history_runtime_test.go`, `packages/proto/schemas/personal-planner/v1/commitments/` |
-| forecasts | Own shared-workload forecast snapshots, comparisons, risk and change explanations. | Show central and cautious outlooks and what changed without reserving time. | Forecast snapshot, change record. | aggregation | scoring, reporting | Forecast, Scenario, RiskState, ChangeRecord | `api/internal/forecasts/`, `api/handlers/forecasts/`, `api/dependencies_runtime_test.go`, `cli/domains/forecasts/`, `ui/src/components/ForecastWhatIf.tsx`, `packages/proto/schemas/personal-planner/v1/forecasts/`, `bas/cases/performance/p1-reference-scale-outlook.json` |
-| focus | Own durable focus sessions, session segments, actual-activity records, and corrections. | Track working sessions and real elapsed effort as facts distinct from scheduled time and task completion. | Focus session, session segment, manual actual, correction history. | service | mutation | FocusSession, SessionSegment, Actual, Correction | `api/internal/focus/`, `api/handlers/focus/`, `api/focus_runtime_test.go`, `api/actuals_runtime_test.go`, `cli/domains/focus/`, `ui/src/pages/FocusPage.tsx`, `packages/proto/schemas/personal-planner/v1/focus/` |
-| review | Own review read models, learning insights, and the Planner reminder projection. | Turn history into descriptive review and inspectable settings suggestions, and surface reminders with safe content. | Review record, learning insight, reminder preferences and delivery receipts. | aggregation | reporting, classification | Review, LearningInsight, Coverage, Reminder | `api/internal/review/`, `api/learning_runtime_test.go`, `api/notification_runtime_test.go`, `api/handlers/review/`, `cli/domains/review/`, `ui/src/pages/ReviewPage.tsx`, `ui/src/features/notifications/`, `packages/proto/schemas/personal-planner/v1/review/` |
-| integrations | Own read-only external calendar connections and imported events. | Bring authoritative external obligations into capacity as revisioned read-only projections with honest freshness. | Provider connection, provider calendar, imported event and sync cursor. | provider | service, mutation | ProviderConnection, ImportedEvent | `api/internal/integrations/`, `api/handlers/integrations/`, `cli/domains/integrations/`, `ui/src/api/integrations.ts`, `packages/proto/schemas/personal-planner/v1/integrations/` |
-| sharing | Own share grants and the server-side viewer projection layer. | Let owners expose selected commitment fields to a recipient-bound viewer without leaking private data. | Share grant, viewer projection. | provider | validation, query | ShareGrant, FieldMask, ViewerProjection | `api/internal/sharing/`, `api/handlers/sharing/`, `api/sharing_runtime_test.go`, `cli/domains/sharing/`, `ui/src/features/sharing/`, `packages/proto/schemas/personal-planner/v1/sharing/` |
-| sourceintake | Admit, reconcile, and retire revisioned work from source scenarios. | Connect source work to Planner without changing provider-owned facts. | Source intents, tombstones, and command receipts. | orchestration | service, validation | SourceIntent, SourceRevision | `api/internal/sourceintake/`, `api/handlers/sourceintake/`, `api/source_intake_runtime_test.go`, `api/source_completion_runtime_test.go`, `api/source_intake_meal_prep_test.go`, `cli/domains/sourceintake/`, `ui/src/pages/SourceIntentsPage.tsx` |
-| search | Read visible titles and canonical destinations from the current private workspace. | Provide literal title search across Work, goals, milestones, commitments, native calendar events and visible source intents. | No mutable data. Each title and visibility rule remains with its source owner. | aggregation | query, navigation | WorkspaceSearch, SearchResult | `api/internal/search/`, `api/handlers/search/`, `api/search_runtime_test.go`, `ui/src/features/search/` |
-| portability | Validate native workspace backups, coordinate private transfers, and adopt offline legacy SQLite data. | Preserve native records across private restore, legacy adoption, actuals CSV, and calendar ICS export. | Import/export jobs, private temporary files, and restore receipts. | orchestration | service, validation | NativeBackup, RestorePreview, TransferJob | `api/internal/portability/`, `api/handlers/portability/`, `api/cmd/adopt-legacy/`, `api/portability_runtime_test.go`, `api/import_runtime_test.go`, `cli/domains/portability/`, `ui/src/features/portability/` |
-| observatory | Present actionable Today planning and consistent Day, Night and Auto appearance across Planner surfaces. | Help users see their next action and use manual entry, keyboard, remote or controller in the Planner shell. | No planning records. Browser-local appearance choices and interaction state. | orchestration | presentation, navigation | Today, NextAction, Day, Night, Auto, PortalTV | `ui/src/App.tsx`, `ui/src/App.test.tsx`, `ui/src/pages/DashboardPage.tsx`, `ui/src/pages/DashboardPage.test.tsx`, `ui/src/components/TodayControls.tsx`, `ui/src/components/TodayDraftDictation.tsx`, `ui/src/components/TodayDraftDictation.test.tsx`, `ui/src/components/ObservatoryScene.tsx`, `ui/src/components/ObservatoryScene.test.tsx`, `ui/src/theme/` |
+| goals | Own goals, lightweight initiatives/references, and evidence-based milestones. | Connect time to intended outcomes and observable checkpoints without treating elapsed hours as achievement. | Goal, initiative reference, milestone. | service | crud | Goal, Initiative, Milestone | `api/internal/goals/`, `api/handlers/goals/`, `cli/domains/goals/`, `packages/proto/schemas/personal-planner/v1/goals/`, `ui/src/observatory/pages/goals/`, `ui/src/observatory/data/goals.ts` |
+| commitments | Own explicit promises, their revision/acknowledgment history, and definition-of-done/beneficiary metadata. | Preserve original and renegotiated promises so a forecast can never silently rewrite what was promised. | Commitment, commitment revision. | service | mutation, validation | Commitment, CommitmentRevision, Acknowledgment | `api/internal/commitments/`, `api/handlers/commitments/`, `cli/domains/commitments/`, `api/commitment_history_runtime_test.go`, `packages/proto/schemas/personal-planner/v1/commitments/`, `ui/src/api/commitments.ts`, `ui/src/observatory/pages/goals/Promises.tsx` |
+| forecasts | Own shared-workload forecast snapshots, comparisons, risk and change explanations. | Show central and cautious outlooks and what changed without reserving time. | Forecast snapshot, change record. | aggregation | scoring, reporting | Forecast, Scenario, RiskState, ChangeRecord | `api/internal/forecasts/`, `api/handlers/forecasts/`, `api/dependencies_runtime_test.go`, `cli/domains/forecasts/`, `packages/proto/schemas/personal-planner/v1/forecasts/`, `ui/src/observatory/pages/goals/Landing.tsx`, `ui/src/observatory/overlays/WhatIfDrawer.tsx` |
+| focus | Own durable focus sessions, session segments, actual-activity records, and corrections. | Track working sessions and real elapsed effort as facts distinct from scheduled time and task completion. | Focus session, session segment, manual actual, correction history. | service | mutation | FocusSession, SessionSegment, Actual, Correction | `api/internal/focus/`, `api/handlers/focus/`, `api/focus_runtime_test.go`, `api/actuals_runtime_test.go`, `cli/domains/focus/`, `packages/proto/schemas/personal-planner/v1/focus/`, `ui/src/api/focus.ts`, `ui/src/observatory/data/focus.ts`, `ui/src/observatory/overlays/FocusScope.tsx` |
+| review | Own review read models, learning insights, and the Planner reminder projection. | Turn history into descriptive review and inspectable settings suggestions, and surface reminders with safe content. | Review record, learning insight, reminder preferences and delivery receipts. | aggregation | reporting, classification | Review, LearningInsight, Coverage, Reminder | `api/internal/review/`, `api/learning_runtime_test.go`, `api/notification_runtime_test.go`, `api/handlers/review/`, `cli/domains/review/`, `packages/proto/schemas/personal-planner/v1/review/`, `ui/src/observatory/pages/review/`, `ui/src/observatory/data/review.ts`, `ui/src/api/review.ts` |
+| integrations | Own read-only external calendar connections and imported events. | Bring authoritative external obligations into capacity as revisioned read-only projections with honest freshness. | Provider connection, provider calendar, imported event and sync cursor. | provider | service, mutation | ProviderConnection, ImportedEvent | `api/internal/integrations/`, `api/handlers/integrations/`, `cli/domains/integrations/`, `packages/proto/schemas/personal-planner/v1/integrations/`, `ui/src/api/integrations.ts`, `ui/src/observatory/pages/settings/CalendarsPane.tsx` |
+| sharing | Own share grants and the server-side viewer projection layer. | Let owners expose selected commitment fields to a recipient-bound viewer without leaking private data. | Share grant, viewer projection. | provider | validation, query | ShareGrant, FieldMask, ViewerProjection | `api/internal/sharing/`, `api/handlers/sharing/`, `api/sharing_runtime_test.go`, `cli/domains/sharing/`, `packages/proto/schemas/personal-planner/v1/sharing/`, `ui/src/features/sharing/`, `ui/src/observatory/pages/settings/SharingPane.tsx` |
+| sourceintake | Admit, reconcile, and retire revisioned work from source scenarios. | Connect source work to Planner without changing provider-owned facts. | Source intents, tombstones, and command receipts. | orchestration | service, validation | SourceIntent, SourceRevision | `api/internal/sourceintake/`, `api/handlers/sourceintake/`, `api/source_intake_runtime_test.go`, `api/source_completion_runtime_test.go`, `api/source_intake_meal_prep_test.go`, `cli/domains/sourceintake/`, `ui/src/api/sourceIntake.ts`, `ui/src/observatory/pages/inbox/Handoff.tsx` |
+| inbox | Compose everything waiting for the owner's decision and apply triage. | One queue for new work, app requests, reservation reviews and Portfolio changes, with only the decisions each allows. | Triage receipts and undo tokens; items stay with their owners. | aggregation | orchestration, mutation | InboxItem, Triage, UndoToken | `api/internal/inbox/`, `api/handlers/inbox/`, `packages/proto/schemas/personal-planner/v1/inbox/`, `ui/src/observatory/pages/inbox/`, `ui/src/observatory/data/inbox.ts` |
+| estimates | Measure estimate accuracy and own padding by task kind. | Learn from actuals: ratios, the within-20% trend, the padding capture applies. | Estimate padding by kind. | reporting | scoring | EstimateRatio, Padding | `api/internal/estimates/`, `ui/src/observatory/pages/review/EstimatesView.tsx` |
+| search | Read visible titles and canonical destinations from the current private workspace. | Provide literal title search across Work, goals, milestones, commitments, native calendar events and visible source intents. | No mutable data. Each title and visibility rule remains with its source owner. | aggregation | query, navigation | WorkspaceSearch, SearchResult | `api/internal/search/`, `api/handlers/search/`, `api/search_runtime_test.go`, `ui/src/api/search.ts`, `ui/src/observatory/overlays/CapturePalette.tsx` |
+| portability | Validate native workspace backups, coordinate private transfers, and adopt offline legacy SQLite data. | Preserve native records across private restore, legacy adoption, actuals CSV, and calendar ICS export. | Import/export jobs, private temporary files, and restore receipts. | orchestration | service, validation | NativeBackup, RestorePreview, TransferJob | `api/internal/portability/`, `api/handlers/portability/`, `api/cmd/adopt-legacy/`, `api/portability_runtime_test.go`, `api/import_runtime_test.go`, `cli/domains/portability/`, `ui/src/api/portability.ts`, `ui/src/observatory/pages/settings/DataPane.tsx` |
+| observatory | Present the planner: the Observatory frame, pages, overlays, scenery and Auto/Day/Night. | Help the owner see what fits today, decide, work and review, by mouse, keyboard, remote or controller. | No planning records. Workspace preferences live in `workspace`; a device copy paints the sky early. | orchestration | presentation, navigation | Today, NextAction, Day, Night, Auto, PortalTV | `ui/src/observatory/`, `ui/src/App.tsx`, `ui/src/main.tsx` |
 
 ## Domain Details
 
@@ -68,9 +71,9 @@ belong in [`DATA.md`](DATA.md). Dependency contracts belong in
   domain behavior.
 - API: `api/handlers/health/`.
 - CLI: built-in `status` command is provided through cli-core.
-- UI: `ui/src/components/HealthCard.tsx`.
+- UI: Settings · About (`ui/src/observatory/pages/settings/AboutPane.tsx`).
 - Storage: none; probes configured database reachability.
-- Tests: handler, module, UI feature, and accessibility tests.
+- Tests: handler and module tests.
 - Related docs: [`../reference/api-endpoints.md`](../reference/api-endpoints.md).
 
 ### access
@@ -181,7 +184,7 @@ belong in [`DATA.md`](DATA.md). Dependency contracts belong in
   from workspace availability, calendar busy/allocations, and work demand
   (plan §10). Overlapping busy events subtract their *union*; reserve is
   counted exactly once. Calendar derives potential capacity, allocatable
-  budget, safe spare and unallocated room before Today and Plan render them.
+  budget, safe spare and unallocated room before Today and Calendar render them.
   Remaining-today clips at now and debits elapsed accepted occupancy from
   the same daily cap. Outlook consumes Calendar's remaining capacity and
   keeps unestimated work explicit.
@@ -313,14 +316,15 @@ belong in [`DATA.md`](DATA.md). Dependency contracts belong in
 
 ### observatory
 
-- Owns the Planner shell, Today presentation, local Day/Night/Auto choices,
-  and Planner-side controller focus and title-entry fallback.
-- Reads Calendar capacity and accepted placements, Work tasks, Focus state,
-  and Review notices. User actions call the owning domain's commands.
-- Portal owns launcher routing and native device input. Access owns opening
-  the private workspace through the existing Vrooli context.
-- Component tests cover Today, appearance, simulated Gamepad Select, and the
-  title dictation handoff. Physical device acceptance is an operator gate.
+- Owns the Planner's presentation: the frame, the six pages, overlays,
+  scenery and the Auto/Day/Night sky, plus controller and keyboard focus.
+- Reads every domain through `ui/src/observatory/data`; every user action is
+  the owning domain's command. Preferences are the `workspace` document.
+- Portal owns launcher routing and native device input; access owns opening
+  the private workspace.
+- Tests: page, overlay and model tests on the rig, gamepad Select on the sky
+  control, an axe sweep of every page in both skies. Physical device
+  acceptance is an operator gate.
 
 ## Shared Concepts
 
@@ -355,11 +359,11 @@ These are important but should not become product domains:
 - `api/internal/modules/` — thin registry for boot/codegen.
 - `api/internal/database/` — cross-cutting database infrastructure.
 - `api/internal/temporal/` — shared timezone/interval/recurrence helpers used by many domains (a library, not an owner).
-- `api/internal/command/` — shared command envelope (actor/workspace/idempotency/revision) used by every domain.
+- `api/internal/httpc/`, `httpx/`, `middleware/` — transport plumbing.
 - `api/internal/testutil/` — cross-domain test harnesses.
-- `ui/src/components/` — shared presentation primitives.
-- `ui/src/layout/` — library shell configuration (navigation data, mark, shell settings).
-- `ui/src/test-utils/` — cross-feature testing support.
+- `ui/src/observatory/{ui,state,shell,world,sky}` — Observatory pieces, state, frame and scenery.
+- `ui/src/components/` — crash fallback and the standalone screen.
+- `ui/src/observatory/testing/` — the test rig.
 
 If one of these starts using product vocabulary, split the product
 piece into an owning domain instead of growing infrastructure.

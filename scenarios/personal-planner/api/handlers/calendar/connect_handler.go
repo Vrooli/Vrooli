@@ -13,6 +13,7 @@ import (
 	workv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work"
 
 	d "personal-planner/internal/calendar"
+	"personal-planner/internal/portfoliosync"
 )
 
 type Deps struct {
@@ -21,6 +22,9 @@ type Deps struct {
 	Events      d.EventService
 	Logger      *log.Logger
 	Clock       schedule.Clock
+	// Portfolio refreshes the owner's Portfolio copy before the feed reads
+	// it and reports how current its date tags are; nil without Portfolio.
+	Portfolio *portfoliosync.Workspace
 }
 type connectHandler struct{ deps Deps }
 
@@ -77,8 +81,8 @@ func (h *connectHandler) ListTodayAllocations(ctx context.Context, req *connect.
 	return wireResponse(&projection, out)
 }
 
-func (projection *wireProjection) capacity(totals d.CapacityTotals) *v.ListTodayAllocationsResponse_CapacityTotals {
-	return &v.ListTodayAllocationsResponse_CapacityTotals{
+func (projection *wireProjection) capacity(totals d.CapacityTotals) *v.CapacityTotals {
+	return &v.CapacityTotals{
 		AvailabilityMinutes:      projection.number(totals.AvailabilityMinutes, "capacity.availability_minutes"),
 		ProtectedMinutes:         projection.number(totals.ProtectedMinutes, "capacity.protected_minutes"),
 		FixedBusyMinutes:         projection.number(totals.FixedBusyMinutes, "capacity.fixed_busy_minutes"),
@@ -91,7 +95,6 @@ func (projection *wireProjection) capacity(totals d.CapacityTotals) *v.ListToday
 		TimedOccupancyMinutes:    projection.number(totals.TimedOccupancyMinutes, "capacity.timed_occupancy_minutes"),
 		DatedDemandMinutes:       projection.number(totals.DatedDemandMinutes, "capacity.dated_demand_minutes"),
 		ElapsedOccupancyMinutes:  projection.number(totals.ElapsedOccupancyMinutes, "capacity.elapsed_occupancy_minutes"),
-		DailyCapMinutes:          projection.number(totals.DailyCapMinutes, "capacity.daily_cap_minutes"),
 	}
 }
 
@@ -227,7 +230,7 @@ func (h *connectHandler) UndoProposal(ctx context.Context, req *connect.Request[
 }
 
 func (h *connectHandler) CarryForwardAllocation(ctx context.Context, req *connect.Request[v.CarryForwardAllocationRequest]) (*connect.Response[v.CarryForwardAllocationResponse], error) {
-	a, err := h.deps.Service.CarryForward(ctx, d.CarryForwardInput{AllocationID: req.Msg.AllocationId, TargetLocalDate: req.Msg.TargetLocalDate, StartMinutes: int(req.Msg.StartMinutes), ReasonCode: d.RescheduleDeprioritized})
+	a, err := h.deps.Service.CarryForward(ctx, d.CarryForwardInput{AllocationID: req.Msg.AllocationId, TargetLocalDate: req.Msg.TargetLocalDate, StartMinutes: optionalMinutes(req.Msg.StartMinutes), ReasonCode: req.Msg.ReasonCode})
 	if err != nil {
 		return nil, d.ToConnectError(err)
 	}
@@ -288,6 +291,45 @@ func (h *connectHandler) RescheduleRoutineOccurrence(ctx context.Context, req *c
 		return nil, d.ToConnectError(err)
 	}
 	return connect.NewResponse(&v.RescheduleRoutineOccurrenceResponse{Rescheduled: true}), nil
+}
+
+func (h *connectHandler) UpdateRoutine(ctx context.Context, req *connect.Request[v.UpdateRoutineRequest]) (*connect.Response[v.UpdateRoutineResponse], error) {
+	m := req.Msg
+	routine, err := h.deps.Service.UpdateRoutine(ctx, d.UpdateRoutineInput{RoutineID: m.RoutineId, ExpectedRevision: m.ExpectedRevision, CreateRoutineInput: d.CreateRoutineInput{
+		Title: m.Title, Kind: m.Kind, Timezone: m.Timezone, StartDate: m.StartDate, EndDate: m.EndDate, Weekdays: ints(m.Weekdays),
+		StartMinute: int(m.StartMinute), DurationMinutes: int(m.DurationMinutes), FrequencyPerWeek: int(m.FrequencyPerWeek),
+	}})
+	if err != nil {
+		return nil, d.ToConnectError(err)
+	}
+	var projection wireProjection
+	return wireResponse(&projection, &v.UpdateRoutineResponse{Routine: projection.routine(routine)})
+}
+
+func (h *connectHandler) EndRoutine(ctx context.Context, req *connect.Request[v.EndRoutineRequest]) (*connect.Response[v.EndRoutineResponse], error) {
+	routine, err := h.deps.Service.EndRoutine(ctx, req.Msg.RoutineId, req.Msg.ExpectedRevision, req.Msg.LastDate)
+	if err != nil {
+		return nil, d.ToConnectError(err)
+	}
+	var projection wireProjection
+	return wireResponse(&projection, &v.EndRoutineResponse{Routine: projection.routine(routine)})
+}
+
+func (h *connectHandler) DeleteRoutine(ctx context.Context, req *connect.Request[v.DeleteRoutineRequest]) (*connect.Response[v.DeleteRoutineResponse], error) {
+	token, err := h.deps.Service.DeleteRoutine(ctx, req.Msg.RoutineId, req.Msg.ExpectedRevision)
+	if err != nil {
+		return nil, d.ToConnectError(err)
+	}
+	return connect.NewResponse(&v.DeleteRoutineResponse{UndoToken: token}), nil
+}
+
+func (h *connectHandler) UndoDeleteRoutine(ctx context.Context, req *connect.Request[v.UndoDeleteRoutineRequest]) (*connect.Response[v.UndoDeleteRoutineResponse], error) {
+	routine, err := h.deps.Service.UndoDeleteRoutine(ctx, req.Msg.UndoToken)
+	if err != nil {
+		return nil, d.ToConnectError(err)
+	}
+	var projection wireProjection
+	return wireResponse(&projection, &v.UndoDeleteRoutineResponse{Routine: projection.routine(routine)})
 }
 
 func (h *connectHandler) ListEvents(ctx context.Context, req *connect.Request[v.ListEventsRequest]) (*connect.Response[v.ListEventsResponse], error) {
@@ -366,12 +408,20 @@ func (projection *wireProjection) routine(r d.Routine) *v.Routine {
 }
 
 func eventToProto(event d.Event) *v.CalendarEvent {
-	return &v.CalendarEvent{Id: event.ID, Title: event.Title, Subject: event.Subject, Notes: event.Notes, Availability: event.Availability, Timezone: event.Timezone, AllDay: event.AllDay, StartDate: event.StartDate, EndDateExclusive: event.EndDateExclusive, StartAt: event.StartAt, EndAt: event.EndAt, Provider: event.Provider, ProviderCalendarId: event.ProviderCalendarID, ProviderEventId: event.ProviderEventID, OccurrenceId: event.OccurrenceID, Revision: event.Revision, Canceled: event.Canceled, CreatedAt: timestamppb.New(event.CreatedAt), UpdatedAt: timestamppb.New(event.UpdatedAt)}
+	return &v.CalendarEvent{Id: event.ID, Title: event.Title, Subject: event.Subject, Notes: event.Notes, Location: event.Location, Availability: event.Availability, Timezone: event.Timezone, AllDay: event.AllDay, StartDate: event.StartDate, EndDateExclusive: event.EndDateExclusive, StartAt: event.StartAt, EndAt: event.EndAt, Provider: event.Provider, ProviderCalendarId: event.ProviderCalendarID, ProviderEventId: event.ProviderEventID, OccurrenceId: event.OccurrenceID, Revision: event.Revision, Canceled: event.Canceled, CreatedAt: timestamppb.New(event.CreatedAt), UpdatedAt: timestamppb.New(event.UpdatedAt)}
 }
 
 func eventFromProto(event *v.CalendarEvent) d.Event {
 	if event == nil {
 		return d.Event{}
 	}
-	return d.Event{ID: event.Id, Title: event.Title, Subject: event.Subject, Notes: event.Notes, Availability: event.Availability, Timezone: event.Timezone, AllDay: event.AllDay, StartDate: event.StartDate, EndDateExclusive: event.EndDateExclusive, StartAt: event.StartAt, EndAt: event.EndAt, Provider: event.Provider, ProviderCalendarID: event.ProviderCalendarId, ProviderEventID: event.ProviderEventId, OccurrenceID: event.OccurrenceId}
+	return d.Event{ID: event.Id, Title: event.Title, Subject: event.Subject, Notes: event.Notes, Location: event.Location, Availability: event.Availability, Timezone: event.Timezone, AllDay: event.AllDay, StartDate: event.StartDate, EndDateExclusive: event.EndDateExclusive, StartAt: event.StartAt, EndAt: event.EndAt, Provider: event.Provider, ProviderCalendarID: event.ProviderCalendarId, ProviderEventID: event.ProviderEventId, OccurrenceID: event.OccurrenceId}
+}
+
+// optionalMinutes keeps an unset optional minute unset.
+func optionalMinutes(minutes *int32) *int {
+	if minutes == nil {
+		return nil
+	}
+	return new(int(*minutes))
 }
