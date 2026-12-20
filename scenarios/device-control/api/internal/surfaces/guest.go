@@ -120,6 +120,13 @@ func (s *service) closeSurface(w http.ResponseWriter, q request) (any, error) {
 	if empty(q) != nil || q.token != "" {
 		return nil, errInvalid
 	}
+	if q.agentTab {
+		if err := s.agentTabs.CloseOperatorTab(q.Context(), q.owner, q.id); err != nil {
+			return nil, err
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return nil, nil
+	}
 	if q.tab != nil {
 		s.chrome.End(q.tab)
 		w.WriteHeader(http.StatusNoContent)

@@ -200,6 +200,14 @@ two identities. `POST /api/v1/devices/{id}/split` restores the snapshots from
 the most recent merge. Historical audit aliases remain queryable from both
 resulting identities.
 
+`POST /api/v1/devices/{id}/performance` observes one device's performance and
+triages it. The body is `{ "sample_ms": 3000, "top": 25, "package": "…",
+"transport": "…", "baseline": <snapshot> }`; every field is optional. The
+response carries `snapshot` (the raw measurement), `triage` (ranked findings
+and a `verdict`), and, when `baseline` is supplied, `comparison` (the measured
+change since that baseline). It is read-only, needs no lease, and requires a
+transport that declares the `performance` capability.
+
 `GET /api/v1/devices/{id}/events` streams `text/event-stream` state-change
 events from the existing local event bus. Each event is emitted as an SSE
 `data:` record.

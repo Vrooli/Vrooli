@@ -1,6 +1,6 @@
 ---
 name: "browser-agent-access"
-description: "Browse a website, test a local scenario, recover a source after a page reader fails, or guide someone through sign-in with Device Control. Use an isolated browser by default and ask for a specific tab only when the task needs it."
+description: "Browse a website, test a local scenario, recover a source after a page reader fails, or guide someone through sign-in with Device Control. Prefer the person's connected Chrome tab when available and fall back to an isolated browser."
 license: "CC-BY-4.0"
 metadata:
   kind: "skill"
@@ -8,9 +8,9 @@ metadata:
   modes: ["tools"]
   tags: ["browser", "agents", "web-console", "permissions", "sessions", "research", "playwright", "browser-use"]
   status: "active"
-  revision: 11
+  revision: 13
   createdAt: "2026-11-19T00:00:00Z"
-  updatedAt: "2026-12-17T13:26:00Z"
+  updatedAt: "2026-12-18T21:35:00Z"
   requires:
     scenarios: ["device-control", "agent-manager"]
     commands: ["device-control browser", "vrooli browser"]
@@ -19,15 +19,15 @@ metadata:
 ---
 ## Tools focus: Browser agent access
 
-Use the current run’s Device Control session to complete and verify the task. An ordinary signed Agent Manager run can open a fresh isolated browser for permitted websites and local applications. Start with `vrooli browser capabilities` or `device-control browser capabilities --json`. Agent Manager resolves the run’s current grant. No custom profile, copied credentials or personal Chrome access is needed for isolated browsing.
+Use the current run’s Device Control session to complete and verify the task. An ordinary signed Agent Manager run can open a browser for permitted websites and local applications. Start with `vrooli browser capabilities` or `device-control browser capabilities --json`. Agent Manager resolves the run’s current grant. `vrooli browser open` prefers the person’s connected Chrome tab in the Vrooli group when it is available, because that preserves their real signed-in session, and falls back to an isolated browser otherwise. No custom profile or copied credentials are needed. The same live selected-tab session appears in Device Control’s single surface inventory for its human owner, where they can watch, navigate or take control without opening a second browser session.
 
 ### Choose the browser
 
 | User intent | Next step |
 |---|---|
-| Browse public content or test a local scenario | Use a suitable active session. Otherwise open a fresh managed browser at the authorized URL. **[S1]** |
-| Continue in an existing signed-in tab | Use the exact shared target. If missing, ask the user to approve one tab in this Web Console conversation. A fresh browser cannot represent their signed-in state. **[S0]** |
-| Use a separate agent tab in the user’s Chrome | Only with standing opt-in, use `vrooli browser open --backend chrome` (optionally add `--start-url "$URL"` to navigate). An agent tab grant does not cover the user’s other tabs. **[S1]** |
+| Browse public content or test a local scenario | Use a suitable active session. Otherwise run `vrooli browser open --start-url "$URL"`; it uses the connected Chrome tab when available and isolated managed browsing otherwise. Pass `--backend managed` only when a fresh isolated context is required. **[S1]** |
+| Continue in an existing signed-in tab | Use the exact shared target. If the connected Chrome tab is missing, ask the user to approve one tab in this Web Console conversation. A fresh isolated browser cannot represent their signed-in state. **[S0]** |
+| Require a separate agent tab in the user’s Chrome | With standing opt-in, pass `--backend chrome` (optionally add `--start-url "$URL"` to navigate). An agent tab grant does not cover the user’s other tabs. **[S1]** |
 | Recover a research source | Keep the original source policy, dates, restrictions and retry windows. Use an authorized browser tool in this harness or another permitted primary source. Capture the final URL, retrieval time, shareable passage and gaps. Mark browser observations unverified. **[S1]** |
 | Use Playwright MCP on a managed session | Check `device-control browser harnesses --json`. Connect the client over stdio with `device-control browser harness --adapter playwright-mcp --session "$SESSION"`. Use `accessibility-first` for read-only work. See the [harness guide](../../api/browser/automation/harness/README.md) for client setup, optional Browser Use and model costs. **[S1]** |
 | Run a governed task or review a workflow | Use the [Program Runtime bindings](../../api/browser/automation/agentaccess/PROGRAM-RUNTIME-ADAPTER.md) for the current session. Review the unsaved draft and independent assertions before requesting project access or replay. **[S3]** |
@@ -37,7 +37,7 @@ Use the current run’s Device Control session to complete and verify the task. 
 For the host CLI, set `URL` to the permitted address and keep the returned `session_id` as `SESSION`.
 
 ```sh
-vrooli browser open --backend managed --start-url "$URL"
+vrooli browser open --start-url "$URL"
 printf '%s' '{"operation":"read"}' | vrooli browser task "$SESSION"
 ```
 

@@ -13,6 +13,12 @@ export function needsUpdate(version?: string) {
 
 export { bundledVersion };
 export const bridgeId = "offokopcpedbcbhcpgfclbhgnibkjeem";
+// Must stay in sync with the extension metadata and shared Go contract.
+export const bridgeProtocolVersions = ["1"] as const;
+export function supportsProtocol(versions?: string[]) {
+  if (!versions || versions.length === 0) return true; // protocol-v1 copies did not report versions
+  return versions.some(version => (bridgeProtocolVersions as readonly string[]).includes(version));
+}
 
 interface ChromeRuntime {
   lastError?: unknown;
@@ -39,6 +45,8 @@ interface ChromeRuntime {
         remembered?: boolean;
         version?: number;
         extensionVersion?: string;
+        protocolVersions?: string[];
+        capabilities?: string[];
         reset?: boolean;
         failed?: boolean;
         ok?: boolean;
@@ -91,10 +99,13 @@ export async function detectBridge() {
     const response = await runtime.sendMessage(bridgeId, { type: "VROOLI_BRIDGE_STATUS" });
     return (
       response?.installed === true &&
-      response.version === 1 && {
+      response.version === 1 &&
+      supportsProtocol(response.protocolVersions) && {
         agentTabs: response.agentTabs === true,
         agentTabsAllowed: response.agentTabsAllowed === true,
         extensionVersion: response.extensionVersion,
+        protocolVersions: response.protocolVersions,
+        capabilities: response.capabilities,
         registration: response.registration === true,
         standalone: response.standalone === true,
       }
@@ -210,6 +221,17 @@ export async function checkChromeRequest(id: string) {
     return await localChromeRuntime()?.sendMessage(bridgeId, { type: "VROOLI_BRIDGE_CHECK", request_id: id });
   } catch {
     return undefined;
+  }
+}
+
+export async function reloadChromeBridge() {
+  const runtime = localChromeRuntime();
+  if (!runtime?.sendMessage) return false;
+  try {
+    const result = await runtime.sendMessage(bridgeId, { type: "VROOLI_BRIDGE_RELOAD" });
+    return result?.ok === true;
+  } catch {
+    return false;
   }
 }
 

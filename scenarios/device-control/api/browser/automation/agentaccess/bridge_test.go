@@ -1555,6 +1555,10 @@ func TestTabShareLifetime(t *testing.T) {
 	if got := tabShareExpiry(e, now); got != now.Add(19*time.Minute) {
 		t.Fatalf("profile expiry: %s", got)
 	}
+	e.tokenExpiresAt = now.Add(10 * time.Minute)
+	if got := tabShareExpiry(e, now); got != e.tokenExpiresAt {
+		t.Fatalf("credential expiry: %s", got)
+	}
 }
 
 func TestSelectedTabRejectionsNeverForwardPeerText(t *testing.T) {

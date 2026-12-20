@@ -298,7 +298,9 @@
     "shareStep2": "Chrome のツールバーにある Vrooli Device Control 拡張機能のアイコンをクリックします。",
     "shareStep3": "「このタブを共有」を選択します。確認すると Vrooli が自動的に接続します。",
     "shareStatus": "Chrome での確認を待っています…",
-    "sharePrivacy": "確認したタブだけが共有されます。パスワード、承認プロンプト、他のタブは共有されません。"
+    "sharePrivacy": "確認したタブだけが共有されます。パスワード、承認プロンプト、他のタブは共有されません。",
+    "storeHint": "Chrome ウェブストアから拡張機能を一度追加してください。以降は Chrome が自動的に更新します。",
+    "storeUpdate": "Chrome ウェブストアがこの拡張機能を自動的に更新します。更新が終わったら再確認してください。"
   },
   "connect": {
     "chrome": "Google Chrome",
@@ -737,13 +739,19 @@
       "unavailable": "利用不可"
     },
     "homePortal": "Portal TV",
-    "overrideLabel": "ホーム上書き",
+    "overrideLabel": "ホームボタン保護",
     "overrideStates": {
       "active": "有効",
       "off": "無効",
       "blocked": "権限が必要",
       "disconnected": "切断",
       "paused": "復旧中",
+      "unknown": "不明"
+    },
+    "bootProtection": "起動時の保護",
+    "bootStates": {
+      "observed": "起動後に実行済み",
+      "unavailable": "未確認",
       "unknown": "不明"
     },
     "details": "技術詳細",

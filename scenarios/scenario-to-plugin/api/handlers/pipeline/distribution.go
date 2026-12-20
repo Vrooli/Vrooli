@@ -29,12 +29,32 @@ type distributabilityReport struct {
 	Skills   []skillDistributionResult `json:"skills"`
 }
 
-type skillRequirementFrontmatter struct {
-	Metadata struct {
+type skillFrontmatter struct {
+	Name, Description, License, Compatibility string
+	AllowedTools                              string `yaml:"allowed-tools"`
+	Metadata                                  struct {
 		Requires struct {
-			Commands []string `yaml:"commands"`
+			Commands []string       `yaml:"commands"`
+			Other    map[string]any `yaml:",inline"`
 		} `yaml:"requires"`
-	} `yaml:"metadata"`
+		Other map[string]any `yaml:",inline"`
+	}
+}
+
+func parseSkillFrontmatter(text string) (skillFrontmatter, string, error) {
+	var front skillFrontmatter
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	rest, opened := strings.CutPrefix(text, "---\n")
+	header, _, closed := strings.Cut(rest+"\n", "\n---\n")
+	if !opened || !closed {
+		return front, "", fmt.Errorf("skill requires closed YAML frontmatter")
+	}
+	decoder := yaml.NewDecoder(strings.NewReader(header))
+	decoder.KnownFields(true)
+	if decoder.Decode(&front) != nil {
+		return front, "", fmt.Errorf("use valid YAML with supported skill fields")
+	}
+	return front, header, nil
 }
 
 func readSkillRequirements(path string) ([]string, error) {
@@ -42,29 +62,11 @@ func readSkillRequirements(path string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	text := string(b)
-	if !strings.HasPrefix(text, "---") {
-		return nil, fmt.Errorf("%s: missing frontmatter", path)
+	front, _, err := parseSkillFrontmatter(string(b))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	lines := strings.Split(text, "\n")
-	if len(lines) < 3 {
-		return nil, fmt.Errorf("%s: incomplete frontmatter", path)
-	}
-	end := -1
-	for i := 1; i < len(lines); i++ {
-		if strings.TrimSpace(lines[i]) == "---" {
-			end = i
-			break
-		}
-	}
-	if end < 0 {
-		return nil, fmt.Errorf("%s: unterminated frontmatter", path)
-	}
-	var fm skillRequirementFrontmatter
-	if err := yaml.Unmarshal([]byte(strings.Join(lines[1:end], "\n")), &fm); err != nil {
-		return nil, fmt.Errorf("%s: parse frontmatter: %w", path, err)
-	}
-	return fm.Metadata.Requires.Commands, nil
+	return front.Metadata.Requires.Commands, nil
 }
 
 func loadTargetCommands(path string) (string, map[string]bool, error) {
@@ -112,6 +114,9 @@ func requirementCommand(requirement, targetName string) string {
 	if targetName != "" && fields[0] == targetName {
 		fields = fields[1:]
 	}
+	if len(fields) == 0 {
+		return ""
+	}
 	if len(fields) >= 2 {
 		return fields[len(fields)-2] + " " + fields[len(fields)-1]
 	}
@@ -153,6 +158,9 @@ func distributabilityForScenario(root, scenario, target string) (distributabilit
 	}
 	report := distributabilityReport{Scenario: scenario, Target: target}
 	for _, skill := range m.Plugin.Skills {
+		if !localAsset(scenarioRoot, skill.Source) {
+			return distributabilityReport{}, fmt.Errorf("skill must be a regular scenario-local file")
+		}
 		source := filepath.Join(scenarioRoot, skill.Source)
 		result, err := evaluateSkillDistribution(source, manifestPath)
 		if err != nil {

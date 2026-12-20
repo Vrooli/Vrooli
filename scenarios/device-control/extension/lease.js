@@ -289,7 +289,12 @@ function onSocketClosed(socket) {
 function scheduleReconnect(lease) {
   if (active !== lease || lease.revoking || lease.socket) return;
   if (Date.now() >= lease.expiresAt) return revoke('expired');
-  if (lease.reconnectAttempts >= 5) return clearActive();
+  if (lease.reconnectAttempts >= 5) {
+    const tabId = lease.agentTab ? lease.tabId : undefined;
+    clearActive();
+    if (Number.isInteger(tabId)) void chrome.tabs.remove(tabId).catch(() => {});
+    return;
+  }
   const delay = Math.min(1000 * 2 ** lease.reconnectAttempts++, 10000);
   lease.reconnectTimer = setTimeout(async () => {
     await lease.commandQueue;

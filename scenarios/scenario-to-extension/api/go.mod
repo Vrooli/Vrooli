@@ -7,6 +7,7 @@ require (
 	github.com/gorilla/mux v1.8.1
 	github.com/rs/cors v1.10.1
 	github.com/vrooli/api-core v0.0.0
+	github.com/vrooli/vrooli/packages/browserextension-go v0.0.0
 )
 
 require github.com/vrooli/vrooli-cli-go v0.0.0 // indirect
@@ -47,6 +48,8 @@ require (
 )
 
 replace github.com/vrooli/api-core => ../../../packages/api-core
+
+replace github.com/vrooli/vrooli/packages/browserextension-go => ../../../packages/browserextension-go
 
 replace github.com/vrooli/repo-contract-go => ../../../packages/repo-contract-go
 

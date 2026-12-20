@@ -49,7 +49,7 @@ it("refreshes a pending report until reconciliation reaches a terminal state", a
 it("lets the operator manually refresh and renders partial receipts and unknowns", async () => {
   vi.useFakeTimers();
   const partialReport = {
-    run: { outcome: "failed", owner_receipts: { browser: { execution_id: "bas-retained" }, desktop: null }, assertions: null, errors: [{ class: "desktop_failed" }] },
+    run: { outcome: "failed", owner_receipts: { browser: { execution_id: "browser-run-retained" }, desktop: null }, assertions: null, errors: [{ class: "desktop_failed" }] },
     measurements: { tool_round_trips: null },
     comparison: { baseline: {}, current: {}, reliability: { status: "unknown" }, assertion_integrity: { status: "unmeasured" }, truncated: null },
     unknown: ["Device Control receipt unavailable"],
@@ -66,7 +66,7 @@ it("lets the operator manually refresh and renders partial receipts and unknowns
   await act(async () => { await Promise.resolve(); });
   fireEvent.click(screen.getByRole("button", { name: "learningReport.refreshReport" }));
   await act(async () => { await Promise.resolve(); });
-  expect(screen.getByText("bas-retained")).toBeInTheDocument();
+  expect(screen.getByText("browser-run-retained")).toBeInTheDocument();
   expect(screen.getByText(/Device Control receipt unavailable/)).toBeInTheDocument();
   expect(screen.getAllByText("learningReport.unknownValue").length).toBeGreaterThan(0);
   expect(getLearningReport).toHaveBeenCalledTimes(2);

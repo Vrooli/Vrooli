@@ -29,7 +29,8 @@ export function isGoogleTV(surface: Surface) {
 }
 
 function healthTone(status: PortalLauncherStatus) {
-  return status.health === "healthy" || status.health === "override" ? "positive" : "attention";
+  const active = status.health === "healthy" || status.health === "override";
+  return active && !status.app_alert && !status.warning ? "positive" : "attention";
 }
 
 function homeLabel(pkg: string | undefined, portal: string) {
@@ -76,6 +77,13 @@ export function PortalLauncherControl({ surface }: { surface: Surface }) {
     if (!override.connected) return t(labels.overrideStates.disconnected);
     if (override.pause_reason && override.pause_reason !== "none") return t(labels.overrideStates.paused);
     return t(labels.overrideStates.active);
+  })();
+  const bootState = (() => {
+    const boot = data?.boot;
+    if (!boot) return t(labels.bootStates.unknown);
+    if (boot.broadcast_state && boot.broadcast_state !== "observed") return t(labels.bootStates.unavailable);
+    if (typeof boot.route_attempted_boot === "number" && boot.route_attempted_boot >= 0) return t(labels.bootStates.observed);
+    return t(labels.bootStates.unknown);
   })();
   const primary = Boolean(data?.can_enable || data?.can_repair);
   return (
@@ -132,7 +140,16 @@ export function PortalLauncherControl({ surface }: { surface: Surface }) {
                     <dt>{t(labels.overrideLabel)}</dt>
                     <dd>{overrideState}</dd>
                   </div>
+                  <div>
+                    <dt>{t(labels.bootProtection)}</dt>
+                    <dd>{bootState}</dd>
+                  </div>
                 </dl>
+                {data.warning && (
+                  <p className="launcher-alert" role="status">
+                    {data.warning}
+                  </p>
+                )}
                 {act.error && (
                   <p className="launcher-alert" role="alert">
                     {errorMessage(act.error, t)}
@@ -185,7 +202,6 @@ export function PortalLauncherControl({ surface }: { surface: Surface }) {
                       </div>
                     )}
                   </dl>
-                  {data.warning && <p className="launcher-detail-note">{data.warning}</p>}
                   <button
                     type="button"
                     className="ghost"

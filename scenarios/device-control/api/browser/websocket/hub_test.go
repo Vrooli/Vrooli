@@ -2070,28 +2070,28 @@ func TestMissedTabPreviewDoesNotCloseLease(t *testing.T) {
 	}
 }
 
-func TestNavigationRequiresSelectedTabStream(t *testing.T) {
+func TestNavigationAcceptsBoundedManagedAndSelectedTabInput(t *testing.T) {
 	input := map[string]any{"type": "navigate", "url": "https://example.test/"}
-	if _, err := validateStreamInput(input, false); err == nil {
-		t.Fatal("navigation sent to generic driver")
-	}
-	if _, err := validateStreamInput(input, true); err != nil {
-		t.Fatal(err)
+	for _, selectedTab := range []bool{false, true} {
+		if _, err := validateStreamInput(input, selectedTab); err != nil {
+			t.Fatalf("selectedTab=%t: %v", selectedTab, err)
+		}
 	}
 	input["url"] = strings.Repeat("x", 8193)
-	if _, err := validateStreamInput(input, true); err == nil {
-		t.Fatal("accepted oversized URL")
+	for _, selectedTab := range []bool{false, true} {
+		if _, err := validateStreamInput(input, selectedTab); err == nil {
+			t.Fatalf("selectedTab=%t accepted oversized URL", selectedTab)
+		}
 	}
 }
 
-func TestHistoryRequiresSelectedTabStream(t *testing.T) {
+func TestHistoryAcceptsBoundedManagedAndSelectedTabInput(t *testing.T) {
 	for _, op := range []string{"go-back", "go-forward", "reload", "unknown"} {
 		input := map[string]any{"type": "history", "operation": op}
-		if _, err := validateStreamInput(input, false); err == nil {
-			t.Fatal("history sent to generic driver")
-		}
-		if _, err := validateStreamInput(input, true); (err == nil) != (op != "unknown") {
-			t.Fatalf("unexpected result for %s: %v", op, err)
+		for _, selectedTab := range []bool{false, true} {
+			if _, err := validateStreamInput(input, selectedTab); (err == nil) != (op != "unknown") {
+				t.Fatalf("selectedTab=%t unexpected result for %s: %v", selectedTab, op, err)
+			}
 		}
 	}
 }

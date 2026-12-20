@@ -24,6 +24,7 @@ require (
 	github.com/vrooli/platform-go v0.0.0
 	github.com/vrooli/repo-contract-go v0.0.0
 	github.com/vrooli/vrooli v3.2.0+incompatible
+	github.com/vrooli/vrooli/packages/browserextension-go v0.0.0
 	github.com/vrooli/vrooli/packages/capability-registry-go v0.0.0
 	github.com/vrooli/vrooli/packages/proto v0.0.0
 	go.yaml.in/yaml/v3 v3.0.6
@@ -104,6 +105,8 @@ require (
 replace github.com/vrooli/api-core => ../../../packages/api-core
 
 replace github.com/vrooli/cli-core => ../../../packages/cli-core
+
+replace github.com/vrooli/vrooli/packages/browserextension-go => ../../../packages/browserextension-go
 
 replace github.com/vrooli/vrooli/packages/capability-registry-go => ../../../packages/capability-registry-go
 

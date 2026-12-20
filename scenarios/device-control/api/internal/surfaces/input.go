@@ -16,6 +16,37 @@ import (
 )
 
 func (s *service) navigate(w http.ResponseWriter, q request) (any, error) {
+	if q.agentTab {
+		var in struct {
+			URL       string                   `json:"url"`
+			Operation driver.HistoryNavigation `json:"operation"`
+		}
+		if decode(q, &in) != nil || (in.URL == "") == (in.Operation == "") || len(in.URL) > 8192 {
+			return nil, errInvalid
+		}
+		return s.agentTabNavigate(q, in.URL, in.Operation)
+	}
+	if q.tab != nil {
+		var in struct {
+			URL       string                   `json:"url"`
+			Operation driver.HistoryNavigation `json:"operation"`
+		}
+		if decode(q, &in) != nil || (in.URL == "") == (in.Operation == "") || len(in.URL) > 8192 {
+			return nil, errInvalid
+		}
+		if q.token == "" {
+			return nil, browser.ErrLease
+		}
+		command := agentaccess.TabInput{Type: "navigate", URL: in.URL}
+		if in.Operation != "" {
+			command.Type, command.Operation = "history", string(in.Operation)
+		}
+		address, err := q.tab.Command(q.Context(), q.token, command)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]string{"url": address}, nil
+	}
 	if !q.browser() && !s.native.IsIOSSimulator(q.id) {
 		return nil, errUnsupported
 	}
@@ -62,6 +93,16 @@ func (s *service) input(w http.ResponseWriter, q request) (any, error) {
 	if q.token == "" {
 		return nil, control.ErrDeviceTargetLease
 	}
+	if q.agentTab {
+		var input agentaccess.TabInput
+		if decode(q, &input) != nil {
+			return nil, errInvalid
+		}
+		if err := s.agentTabs.OperatorTabInput(q.Context(), q.owner, q.id, q.token, input); err != nil {
+			return nil, err
+		}
+		return map[string]string{"status": "ok"}, nil
+	}
 	if q.tab != nil {
 		var input agentaccess.TabInput
 		if decode(q, &input) != nil {
@@ -100,15 +141,20 @@ func (s *service) input(w http.ResponseWriter, q request) (any, error) {
 		return nil, errInvalid
 	}
 	if q.desktop != nil {
-		if !validID(input.FrameRevision) || (input.Type != "tap" && input.Type != "key") || input.Transport != "" || input.Repeat > 1 || input.DurationMS != 0 || input.X2 != nil || input.Y2 != nil {
+		if !validID(input.FrameRevision) || input.Transport != "" || input.Repeat > 1 || input.Media != "" || input.Property != "" || input.Value != nil || input.Action != "" {
 			return nil, errInvalid
 		}
-	} else if input.FrameRevision != "" {
+	} else if input.FrameRevision != "" || input.Button != "" || input.HorizontalTicks != 0 || input.VerticalTicks != 0 ||
+		input.Type == "double_tap" || input.Type == "scroll" {
 		return nil, errInvalid
 	}
 	return s.recordings.perform(w, q, input.event(), func(step *recordings.Event, _ *cursor) (any, error) {
 		if q.desktop != nil {
-			err := q.desktop.Input(q.Context(), q.token, input.FrameRevision, input.Key, control.DeviceTargetInput{Kind: input.Type, X: input.X, Y: input.Y, Width: input.Width, Height: input.Height})
+			err := q.desktop.Event(q.Context(), q.token, input.FrameRevision, control.DesktopInput{
+				Kind: input.Type, Key: input.Key, Text: input.Text, X: input.X, Y: input.Y, EndX: input.X2, EndY: input.Y2,
+				Width: input.Width, Height: input.Height, DurationMS: input.DurationMS, Button: input.Button,
+				HorizontalTicks: input.HorizontalTicks, VerticalTicks: input.VerticalTicks,
+			})
 			return map[string]string{"status": "ok"}, err
 		}
 		if input.Type == "controller" || input.Type == "clear" {
@@ -131,15 +177,18 @@ func (s *service) input(w http.ResponseWriter, q request) (any, error) {
 type nativeInput struct {
 	control.DirectActuation
 	strategy.ControllerState
-	FrameRevision string `json:"frame_revision"`
-	Type          string `json:"type"`
-	X             *int   `json:"x"`
-	Y             *int   `json:"y"`
-	X2            *int   `json:"x2"`
-	Y2            *int   `json:"y2"`
-	Width         int    `json:"width"`
-	Height        int    `json:"height"`
-	DurationMS    int    `json:"duration_ms"`
+	FrameRevision   string `json:"frame_revision"`
+	Type            string `json:"type"`
+	X               *int   `json:"x"`
+	Y               *int   `json:"y"`
+	X2              *int   `json:"x2"`
+	Y2              *int   `json:"y2"`
+	Width           int    `json:"width"`
+	Height          int    `json:"height"`
+	DurationMS      int    `json:"duration_ms"`
+	Button          string `json:"button,omitempty"`
+	HorizontalTicks int    `json:"horizontal_ticks,omitempty"`
+	VerticalTicks   int    `json:"vertical_ticks,omitempty"`
 }
 
 func (in nativeInput) valid() bool {
@@ -160,8 +209,14 @@ func (in nativeInput) valid() bool {
 	if len(in.Buttons) != 0 || len(in.Axes) != 0 {
 		return false
 	}
-	if in.Type == "tap" || in.Type == "swipe" {
-		return !command && in.Transport == "" && in.Value == nil && in.Repeat == 0
+	if in.Type == "tap" || in.Type == "double_tap" || in.Type == "swipe" || in.Type == "scroll" {
+		if command || in.Transport != "" || in.Value != nil || in.Repeat != 0 {
+			return false
+		}
+		if in.Type == "scroll" {
+			return in.Button == ""
+		}
+		return in.HorizontalTicks == 0 && in.VerticalTicks == 0
 	}
 	if in.X != nil || in.Y != nil || in.X2 != nil || in.Y2 != nil || in.Width != 0 || in.Height != 0 || in.DurationMS != 0 {
 		return false
@@ -193,8 +248,10 @@ func (in nativeInput) event() recordings.Event {
 	case "clear":
 		// Each successful hold already includes the neutral release.
 		return recordings.Event{}
-	case "tap", "swipe":
+	case "tap", "double_tap", "swipe":
 		return recordings.Event{Action: in.Type, X: in.X, Y: in.Y, X2: in.X2, Y2: in.Y2, Width: in.Width, Height: in.Height, DurationMS: in.DurationMS}
+	case "scroll":
+		return recordings.Event{Action: in.Type, X: in.X, Y: in.Y, Width: in.Width, Height: in.Height}
 	case "key":
 		return keyEvent(in.Key)
 	case "media":

@@ -34,7 +34,7 @@ func TestBoundedDeviceSelection(t *testing.T) {
 	owner.Handle(agentRPC.AgentServiceStartAgentProcedure, connect.NewUnaryHandler(agentRPC.AgentServiceStartAgentProcedure, func(_ context.Context, r *connect.Request[agent.StartAgentRequest]) (*connect.Response[agent.StartAgentResponse], error) {
 		count := calls.Add(1)
 		m := r.Msg
-		if r.Header().Get("Authorization") != "Bearer write" || m.DeviceId != "phone" || m.ExpectSelected != "Library" || !m.SkillAvailable || m.AiSource != "local" || m.ObservationPreference != "semantic-only" || m.Goal != "select_visible_control" || m.PlanningMode != "direct" || m.MaxIterations != 1 || m.MaxDurationMs != 20000 {
+		if r.Header().Get("Authorization") != "" || m.DeviceId != "phone" || m.ExpectSelected != "Library" || !m.SkillAvailable || m.AiSource != "local" || m.ObservationPreference != "semantic-only" || m.Goal != "select_visible_control" || m.PlanningMode != "direct" || m.MaxIterations != 1 || m.MaxDurationMs != 20000 {
 			t.Error("selection policy mismatch")
 		}
 		data, _ := structpb.NewStruct(map[string]any{"DeviceID": "phone", "State": "completed", "goal_verified": count == 1, "private": "hidden"})
@@ -43,7 +43,7 @@ func TestBoundedDeviceSelection(t *testing.T) {
 	upstream := httptest.NewServer(owner)
 	defer upstream.Close()
 	router := mux.NewRouter()
-	deviceAppModule(deviceApps{func(context.Context, string) (string, error) { return upstream.URL, nil }}, chatauth.New(deviceIdentity{}, nil)).Mount(router)
+	deviceAppModule(deviceFixture(t, owner, upstream.URL), chatauth.New(deviceIdentity{}, nil)).Mount(router)
 	server := httptest.NewServer(router)
 	defer server.Close()
 	client := agentRPC.NewAgentServiceClient(server.Client(), server.URL)

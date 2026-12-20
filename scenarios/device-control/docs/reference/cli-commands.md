@@ -275,6 +275,8 @@ The CLI also exposes live state, evidence capture and replay export.
 
 ```bash
 device-control device state "<device-id>" --json
+device-control device performance "<device-id>" --sample-seconds 3 --out /tmp/before.json --json
+device-control device performance "<device-id>" --sample-seconds 3 --baseline /tmp/before.json --json
 device-control device semantics "<device-id>" --json
 device-control device screen "<device-id>" --operation wake --json
 device-control device screen "<device-id>" --operation sleep --json

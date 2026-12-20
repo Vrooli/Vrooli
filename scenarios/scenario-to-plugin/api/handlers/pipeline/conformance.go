@@ -29,8 +29,10 @@ type cliManifest struct {
 	} `json:"groups"`
 }
 
-var commandLine = regexp.MustCompile(`(?m)^[ \t]*([A-Za-z0-9._-]+)[ \t]+([A-Za-z0-9._-]+)([^\n]*)$`)
-var downloadURL = regexp.MustCompile(`(?i)^https?://[^\s"']+`)
+var (
+	commandLine = regexp.MustCompile(`(?m)^[ \t]*([A-Za-z0-9._-]+)[ \t]+([A-Za-z0-9._-]+)([^\n]*)$`)
+	downloadURL = regexp.MustCompile(`(?i)^https?://[^\s"']+`)
+)
 
 func (h *handler) conformance(p packageRecord) []*conf.Finding {
 	findings := make([]*conf.Finding, 0)
@@ -47,15 +49,17 @@ func (h *handler) conformance(p packageRecord) []*conf.Finding {
 	if err != nil || json.Unmarshal(manifestBytes, &manifest) != nil {
 		add("PLG-CONF-DRIFT", "pinned cli-manifest.json is missing or invalid", manifestRel)
 	}
+	binary := manifestName(filepath.Join(p.ScenarioRoot, manifestRel), manifest)
+	commands := map[[2]string]map[string]bool{}
 	groups := map[string]bool{}
-	flags := map[string]map[string]bool{}
 	for _, g := range manifest.Groups {
 		groups[g.Name] = true
-		flags[g.Name] = map[string]bool{}
 		for _, c := range g.Commands {
+			flags := map[string]bool{}
 			for _, f := range c.Flags {
-				flags[g.Name][f.Name] = true
+				flags[f.Name] = true
 			}
+			commands[[2]string{g.Name, c.Name}] = flags
 		}
 	}
 
@@ -79,26 +83,14 @@ func (h *handler) conformance(p packageRecord) []*conf.Finding {
 			offset := firstByteDifference(text, normalized)
 			add("PLG-CONF-UNICODE", fmt.Sprintf("skill is not NFC normalized at byte offset %d", offset), entry)
 		}
-		front := text
-		frontmatter := map[string]string{}
-		if strings.HasPrefix(front, "---\n") {
-			if end := strings.Index(front[4:], "\n---"); end >= 0 {
-				front = front[4 : 4+end]
-				for _, line := range strings.Split(front, "\n") {
-					parts := strings.SplitN(line, ":", 2)
-					if len(parts) == 2 {
-						frontmatter[strings.TrimSpace(parts[0])] = strings.TrimSpace(parts[1])
-					}
-				}
-			} else {
-				add("PLG-CONF-FRONTMATTER", "frontmatter is not closed", entry)
-			}
-		} else {
-			add("PLG-CONF-FRONTMATTER", "skill requires YAML frontmatter", entry)
+		front, header, err := parseSkillFrontmatter(text)
+		if err != nil {
+			add("PLG-CONF-FRONTMATTER", err.Error(), entry)
+			continue
 		}
 		folder := filepath.Base(filepath.Dir(entry))
-		name := frontmatter["name"]
-		description := frontmatter["description"]
+		name := front.Name
+		description := front.Description
 		if name == "" || description == "" {
 			add("PLG-CONF-FRONTMATTER", "name and description are required", entry)
 		}
@@ -108,88 +100,79 @@ func (h *handler) conformance(p packageRecord) []*conf.Finding {
 		if len(description) > 1024 {
 			add("PLG-CONF-FRONTMATTER", "skill description exceeds 1024 characters", entry)
 		}
-		for _, line := range strings.Split(front, "\n") {
-			if len(line) > 0 && (line[0] == ' ' || line[0] == '\t') {
-				continue
-			}
-			if strings.Contains(line, ":") {
-				key := strings.TrimSpace(strings.SplitN(line, ":", 2)[0])
-				if key != "name" && key != "description" && key != "allowed-tools" && key != "license" && key != "compatibility" && key != "metadata" {
-					add("PLG-CONF-FRONTMATTER", "unsupported frontmatter key", entry)
-				}
-			}
-		}
-		if strings.Contains(front, "<") || strings.Contains(front, ">") {
+		if strings.ContainsAny(header, "<>") {
 			add("PLG-CONF-ANGLE", "skill frontmatter contains angle brackets", entry)
 		}
-		allowed := strings.ToLower(frontmatter["allowed-tools"])
+		allowed := strings.ToLower(front.AllowedTools)
 		if strings.Contains(allowed, "bash(*)") || strings.Contains(allowed, "shell(*)") || strings.Contains(allowed, "network(*)") || strings.Contains(allowed, "filesystem(*)") || strings.Contains(allowed, "fs(*)") {
 			add("PLG-CONF-TOOLS", "allowed-tools grants unrestricted shell, network, or filesystem access", entry)
 		}
-		for _, match := range commandLine.FindAllStringSubmatch(text, -1) {
-			if strings.HasPrefix(strings.TrimSpace(match[0]), "#") || strings.HasPrefix(strings.TrimSpace(match[0]), "---") {
+		// Match the same shell examples used in standalone rehearsal.
+		// Do not parse prose, JSON requests or YAML as CLI commands.
+		for _, line := range shellExamples(text) {
+			fields := strings.Fields(line)
+			if fields[0] != binary {
 				continue
 			}
-			binary := match[1]
-			group := match[2]
+			group := fields[1]
 			if !groups[group] {
-				continue
-			} // prose and headings are not commands
-			if binary == "" {
-				add("PLG-CONF-DRIFT", "documented command has no executable", entry)
+				add("PLG-CONF-DRIFT", "documented group is absent from pinned cli-manifest", entry)
 				continue
 			}
-			fields := strings.Fields(match[3])
-			command := ""
-			if len(fields) > 0 {
-				command = strings.TrimSpace(fields[0])
+			command := group
+			if len(fields) > 2 && !strings.HasPrefix(fields[2], "-") {
+				command = fields[2]
 			}
-			if command != "" && !strings.HasPrefix(command, "-") && command != "\\" {
-				found := false
-				for _, g := range manifest.Groups {
-					if g.Name == group {
-						for _, c := range g.Commands {
-							if c.Name == command {
-								found = true
-							}
-						}
-					}
-				}
-				if !found {
-					add("PLG-CONF-DRIFT", "documented command is absent from pinned cli-manifest", entry)
-				}
+			flags := commands[[2]string{group, command}]
+			if flags == nil && command != group {
+				add("PLG-CONF-DRIFT", "documented command is absent from pinned cli-manifest", entry)
+				continue
 			}
-			if strings.Contains(match[3], "--") {
-				for _, flag := range strings.Fields(match[3]) {
-					if strings.HasPrefix(flag, "--") && !flags[group][strings.TrimPrefix(flag, "--")] && !strings.Contains(flag, "=") {
-						add("PLG-CONF-DRIFT", "documented flag is absent from pinned cli-manifest", entry)
-					}
+			for _, arg := range fields[2:] {
+				if arg == "--" {
+					break
+				}
+				flag, _, _ := strings.Cut(arg, "=")
+				// cli-core supplies both flags independently of command declarations.
+				if strings.HasPrefix(flag, "--") && flag != "--json" && flag != "--help" && !flags[flag[2:]] {
+					add("PLG-CONF-DRIFT", "documented flag is absent from pinned command", entry)
 				}
 			}
 		}
 	}
-	install, err := os.ReadFile(filepath.Join(p.Root, "cli/install.sh"))
+	installer := "cli/install.sh"
+	client, err := h.packagedClient(p)
 	if err != nil {
-		add("PLG-CONF-INSTALL-PRIV", "install script is missing", "cli/install.sh")
+		add("PLG-CONF-CLIENT", err.Error(), "mcp.json")
+	} else if client != nil {
+		installer = client.install
+	}
+	install, err := os.ReadFile(filepath.Join(p.Root, installer))
+	if err != nil {
+		add("PLG-CONF-INSTALL-PRIV", "install script is missing", installer)
 	} else {
 		s := string(install)
 		if strings.Contains(s, "sudo") || strings.Contains(s, "doas") || strings.Contains(s, "/usr/local") {
-			add("PLG-CONF-INSTALL-PRIV", "install script requests privilege or a system prefix", "cli/install.sh")
+			add("PLG-CONF-INSTALL-PRIV", "install script requests privilege or a system prefix", installer)
 		}
 		for _, line := range strings.Split(s, "\n") {
 			if (strings.Contains(line, ">") || strings.Contains(line, " cp ") || strings.Contains(line, " mv ") || strings.Contains(line, " install ")) && containsOutsideUserPrefix(line) {
-				add("PLG-CONF-INSTALL-PRIV", "install script writes outside its user-scoped prefix", "cli/install.sh")
+				add("PLG-CONF-INSTALL-PRIV", "install script writes outside its user-scoped prefix", installer)
 			}
 		}
 		downloads, verifications := parseInstallIntegrity(s)
 		for _, download := range downloads {
 			u := download.url
 			if u == "" || strings.Contains(u, "latest") || strings.Contains(u, "main") || strings.Contains(u, "master") || strings.Contains(u, "@") {
-				add("PLG-CONF-INSTALL-PIN", "download target must use a statically pinned URL", "cli/install.sh")
+				add("PLG-CONF-INSTALL-PIN", "download target must use a statically pinned URL", installer)
 			}
 		}
-		if reason := checksumMappingFailure(downloads, verifications); reason != "" {
-			add("PLG-CONF-INSTALL-SUM", reason, "cli/install.sh")
+		if client != nil {
+			if len(downloads) != 0 || len(verifications) != 1 || verifications[0] != (installVerification{algorithm: "sha256", manifest: "SHA256SUMS"}) || !client.checksumMatches(p.Root) {
+				add("PLG-CONF-INSTALL-SUM", "offline client must verify its packaged executable against SHA256SUMS", installer)
+			}
+		} else if reason := checksumMappingFailure(downloads, verifications); reason != "" {
+			add("PLG-CONF-INSTALL-SUM", reason, installer)
 		}
 	}
 	return findings

@@ -185,6 +185,44 @@ describe("Portal TV launcher management", () => {
     expect(screen.getByRole("button", { name: i18n.t(strings.common.retry) })).toBeInTheDocument();
   });
 
+  it("surfaces unarmed Home button protection as an early warning", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          Response.json(
+            status({
+              selected: true,
+              home_component: "com.vrooli.portal.tv.home/com.vrooli.portal.tv.HomeActivity",
+              current_home_package: "com.vrooli.portal.tv.home",
+              override: { requested: false, allowed: false, connected: false, foreground: false },
+              health: "healthy",
+              message: "Portal TV is the active Home launcher.",
+              warning: "Home button protection is not armed. Press Repair launcher to keep the Home button on Portal TV.",
+              next_action: "Repair the launcher to arm Home button protection.",
+              can_enable: false,
+              can_disable: true,
+              can_repair: true,
+              app_health: "healthy",
+              app_alert: false,
+              boot: { route_attempted_boot: 4, connected_boot: 4, broadcast_state: "observed" },
+            }),
+          ),
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<PortalLauncherControl surface={tv} />);
+    const pill = await screen.findByRole("button", {
+      name: i18n.t(strings.launcher.open, { status: i18n.t(strings.launcher.short.healthy) }),
+    });
+    expect(pill).toHaveAttribute("data-tone", "attention");
+    await user.click(pill);
+    expect(await screen.findByText(/Home button protection is not armed/)).toBeInTheDocument();
+    expect(screen.getByText(i18n.t(strings.launcher.bootStates.observed))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: i18n.t(strings.launcher.repairAction) })).toBeInTheDocument();
+  });
+
   it("stays out of the way on a TV transport that cannot manage app lifecycle", () => {
     const unsupported: Surface = {
       ...tv,

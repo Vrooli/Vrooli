@@ -122,6 +122,7 @@ func (s *StudioPrograms) ReserveAdhocExecution(ctx context.Context, id uuid.UUID
 // Storage, ingress, workspace IPC and process shutdown belong to the host.
 type Runtime struct {
 	Chrome   *agentaccess.StudioTabs
+	Broker   *agentaccess.Broker
 	WebViews *engine.AndroidWebViewEngine
 	*StudioPrograms
 	Targets   *browsertargets.Service
@@ -718,6 +719,9 @@ func Mount(mux *http.ServeMux, pool *coredb.RoutedDB, roots *filerouting.RoutedR
 				if receipt, handled, inputErr := accessBroker.ForwardControlInput(sessionID, body); handled {
 					return receipt, inputErr
 				}
+				if input["type"] == "navigate" || input["type"] == "history" {
+					return nil, errors.New("browser navigation requires a broker-controlled session")
+				}
 				return fallbackInputForwarder(sessionID, input)
 			})
 			chrome = agentaccess.NewStudioTabs(bridgeOrigin, extensionOrigin)
@@ -821,6 +825,7 @@ func Mount(mux *http.ServeMux, pool *coredb.RoutedDB, roots *filerouting.RoutedR
 	screenshots, _ := deps.Storage.(*browserstorage.FileStorage)
 	return &Runtime{
 		Chrome:         chrome,
+		Broker:         accessBroker,
 		StudioPrograms: &StudioPrograms{agentBroker: accessBroker, screenshots: screenshots, frameIndex: repo, Clock: clock, WorkflowResolver: deps.CatalogService, Validator: workflowValidator, ExecutionService: deps.ExecutionService},
 		Targets:        managedTargets,
 		WebViews:       deps.WebViews,

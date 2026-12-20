@@ -51,11 +51,13 @@ final class HomeIntegration {
         return false;
     }
     boolean overrideAllowed() { return overrideAllowed(activity); }
-    void enableOverride() {
+    void enableOverride() { enableOverride(true); }
+    void enableOverride(boolean openSettings) {
         rememberPrevious();
         if (previous() == null) throw new IllegalStateException("previous_home_unavailable");
-        if (!preferences.edit().putBoolean(HomeOverrideService.ENABLED, true).commit()) throw new IllegalStateException("preference_unavailable");
-        if (!overrideConnected()) openAccessibilitySettings();
+        if (!preferences.edit().putBoolean(HomeOverrideService.ENABLED, true)
+                .remove("home-override-pause").remove("home-override-retry-at-ms").commit()) throw new IllegalStateException("preference_unavailable");
+        if (openSettings && !overrideConnected()) openAccessibilitySettings();
     }
     void openAccessibilitySettings() {
         // Some Google TV forwarders accept the generic action then display a
@@ -76,6 +78,14 @@ final class HomeIntegration {
         if (previous == null) throw new IllegalStateException("previous_home_unavailable");
         if (!preferences.edit().putBoolean(HomeOverrideService.ENABLED, false).commit()) throw new IllegalStateException("preference_unavailable");
         activity.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setComponent(previous).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+    /** Pause routing even when no prior Home was recorded, then open the current Android Home. */
+    void pauseOverride() {
+        if (!preferences.edit().putBoolean(HomeOverrideService.ENABLED, false).commit()) throw new IllegalStateException("preference_unavailable");
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        ComponentName previous = previous();
+        if (previous != null) home.setComponent(previous);
+        activity.startActivity(home);
     }
     private ComponentName previous() {
         ComponentName value = ComponentName.unflattenFromString(preferences.getString("previous-home", ""));

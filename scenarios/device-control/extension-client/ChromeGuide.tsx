@@ -51,6 +51,8 @@ type Phrase =
   | "reload"
   | "save"
   | "saveHint"
+  | "storeHint"
+  | "storeUpdate"
   | "saved"
   | "saving"
   | "exists"
@@ -63,6 +65,7 @@ interface InstallProps {
   check?: () => Promise<boolean>;
   update?: boolean;
   disabled?: boolean;
+  storeUrl?: string;
   zip?: {
     download: () => Promise<void>;
     label: string;
@@ -73,7 +76,7 @@ interface InstallProps {
   };
 }
 
-export function ChromeInstall({ t, folder, copy, check, update, disabled, zip }: InstallProps) {
+export function ChromeInstall({ t, folder, copy, check, update, disabled, storeUrl, zip }: InstallProps) {
   const picker = (window as Window & { showDirectoryPicker?: Picker }).showDirectoryPicker;
   const [files, setFiles] = useState<Files>();
   const [step, setStep] = useState<Step>("address");
@@ -82,7 +85,23 @@ export function ChromeInstall({ t, folder, copy, check, update, disabled, zip }:
   const [checking, setChecking] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const preparing = files === "saving" || files === "packing";
-  const path = files === "saved" || files === "extract" ? undefined : folder;
+  const store = Boolean(storeUrl);
+  const storeAction = store && (
+    <div className="vc-actions">
+      <a
+        className="vc-button"
+        data-main
+        href={storeUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-disabled={disabled || undefined}
+      >
+        <Download size={16} aria-hidden />
+        {t("install")}
+      </a>
+    </div>
+  );
+  const path = store || files === "saved" || files === "extract" ? undefined : folder;
   const needFiles = !update && !path && files !== "saved" && files !== "extract";
 
   // Some Chrome windows signal only blur/focus when switching tabs.
@@ -181,7 +200,7 @@ export function ChromeInstall({ t, folder, copy, check, update, disabled, zip }:
     );
   }
 
-  const actions = (
+  const actions = !store && (
     <div className="vc-actions">
       {zip && files !== "extract" && (
         <button
@@ -248,15 +267,15 @@ export function ChromeInstall({ t, folder, copy, check, update, disabled, zip }:
       )}
       {needFiles ? (
         <>
-          <p>{!picker && zip ? zip.hint : t("saveHint")}</p>
-          {actions}
+          <p>{store ? t("storeHint") : !picker && zip ? zip.hint : t("saveHint")}</p>
+          {store ? storeAction : actions}
         </>
       ) : step === "address" ? (
         <>
           {files === "extract" && <p role="status">{zip?.extract}</p>}
-          <p>{t(update ? "reload" : "openExtensions")}</p>
-          {update && path && <code dir="ltr">{path}</code>}
-          {copyControl("copyAddress", address, "paste")}
+          <p>{store ? t("storeUpdate") : t(update ? "reload" : "openExtensions")}</p>
+          {update && path && !store && <code dir="ltr">{path}</code>}
+          {store ? storeAction : copyControl("copyAddress", address, "paste")}
         </>
       ) : step === "paste" ? (
         <>

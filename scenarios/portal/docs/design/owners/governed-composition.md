@@ -4,12 +4,12 @@
 
 ## Current owner boundaries
 
-Portal's `portal.do-task` program composes Browser Automation Studio's exact
-workflow execution and Device Control's exact saved-flow replay. Its contract
+Portal's `portal.do-task` program uses Device Control to execute the selected
+browser workflow and replay the saved desktop flow. Its contract
 requires immutable workflow and flow revisions, owner receipts, and completion
 of the browser step before the desktop step. Program Runtime owns session
-admission and execution; the two provider owners retain session, effect, and
-receipt authority. A contract file and a fixture are not evidence that a live
+admission and orchestration. Device Control owns the browser and desktop
+sessions, effects and separate execution receipts. A contract file and a fixture are not evidence that a live
 run or real operator reuse occurred.
 
 Task route selection in `api/internal/taskrouting` preserves target, account,
@@ -22,8 +22,8 @@ The browser-only `learningSensors` implementation has been removed from
 production. Portal now reports admitted task learning through the durable
 `/reports/new` and `/reports/:id` Studio route, backed by actor-scoped SQLite
 records and declared Program Runtime and Memory operations. The report retains
-producer-derived acceptance/context identity, task/attempt receipt, BAS and
-Device Control receipts, evaluator-derived assertion counts, measurements,
+producer-derived acceptance/context identity, task/attempt receipt, browser and
+desktop execution receipts, evaluator-derived assertion counts, measurements,
 baseline/current windows and denominators, reliability, truncation, integrity,
 failures, and explicit unknowns. It reconciles an uncertain operation using
 the same persisted idempotency key and contract digest.

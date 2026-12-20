@@ -10,12 +10,12 @@
     "workflow_id": {
       "type": "string",
       "required": true,
-      "description": "Exact BAS workflow UUID"
+      "description": "Exact Device Control workflow UUID"
     },
     "workflow_version": {
       "type": "integer",
       "required": true,
-      "description": "Exact BAS workflow revision"
+      "description": "Exact Device Control workflow revision"
     },
     "device_id": {
       "type": "string",
@@ -45,7 +45,7 @@
   },
   "assumptions": [
     "The caller authorizes both owner operations and supplies exact immutable revisions.",
-    "Browser Automation Studio and Device Control retain ownership of their sessions, effects, and receipts."
+    "Device Control and Device Control retain ownership of their sessions, effects, and receipts."
   ],
   "invariants": [
     "One bounded result envelope is printed exactly once on every path.",
@@ -57,25 +57,25 @@
   ],
   "bindings": [
     {
-      "id": "browser-automation-studio/workflows/execute",
+      "id": "device-control/browser/workflows/execute",
       "effect": "write",
       "optional": true,
-      "note": "Portal reports unavailable when Browser Automation Studio is not reachable."
+      "note": "Portal reports unavailable when Device Control is not reachable."
     },
     {
-      "id": "browser-automation-studio/executions/get",
+      "id": "device-control/browser/executions/get",
       "effect": "read",
       "optional": true,
       "note": "Verify the exact workflow ID, immutable revision, and terminal execution receipt before desktop replay."
     },
     {
-      "id": "browser-automation-studio/executions/wait-for",
+      "id": "device-control/browser/executions/wait-for",
       "effect": "read",
       "optional": true,
       "note": "Join the exact async execution once, bounded to 50 seconds to reserve the 120-second program wall budget for stop and receipt handling."
     },
     {
-      "id": "browser-automation-studio/executions/stop",
+      "id": "device-control/browser/executions/stop",
       "effect": "write",
       "optional": true,
       "note": "On wait failure, stop only the exact execution returned by the admission call and require its durable receipt."

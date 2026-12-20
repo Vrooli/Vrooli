@@ -174,7 +174,7 @@
       "prd_ref": "OT-P0-004",
       "category": "opt",
       "criticality": "P0",
-      "description": "Given client profile has no BAS or Device Control, when portal starts, portal shall ensure: Text UI and capability explanations work.",
+      "description": "Given a client profile without browser or device control, Portal must still provide text interaction and explain unavailable capabilities.",
       "tags": [
         "portal-everywhere",
         "OPT-01"
@@ -274,7 +274,7 @@
       "prd_ref": "OT-P0-004",
       "category": "opt",
       "criticality": "P0",
-      "description": "Given remote BAS uses a different account, when a local task loses its provider, portal shall ensure: The route is rejected as inequivalent.",
+      "description": "If the local provider becomes unavailable, Portal must reject a remote browser route that uses a different account.",
       "tags": [
         "portal-everywhere",
         "OPT-06"

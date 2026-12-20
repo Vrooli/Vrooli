@@ -38,7 +38,7 @@ From another device, use Web Console through the access-protected tunnel. Try th
 ### Share a tab from your own Chrome
 
 1. Open Device Control on this computer in Chrome. Choose **Devices → Connect → Google Chrome**, then **Connect an existing tab** or **Start a new controlled tab**.
-2. If the extension is missing, use **Save extension folder** or copy the local folder path. At `chrome://extensions`, enable Developer mode, choose **Load unpacked**, then select the folder that contains `manifest.json`. When updating the same folder, use Chrome’s reload button.
+2. If the extension is missing, choose **Add Vrooli to Chrome** and add it once from the configured Chrome Web Store listing. Vrooli detects the extension and continues automatically. For a managed deployment, install the generated policy instead. Only use **Save extension folder** and `chrome://extensions` > **Load unpacked** for advanced development when no Store listing is configured.
 3. Choose **Choose a tab**, switch to the page you want to share, and select **Share this tab** in the Vrooli Device Control extension within five minutes. Check the recipient in the popup.
 4. Studio shows that tab. Use **Take control** to send input. **Release control** keeps the view open. **Stop sharing** ends access. A share lasts at most eight hours.
 

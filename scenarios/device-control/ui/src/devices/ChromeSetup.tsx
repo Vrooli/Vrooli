@@ -241,6 +241,7 @@ export function ChromeSetup({ open }: { open: (id: string) => void }) {
       t={(key) => t(labels[key])}
       copy={copyText}
       folder={connection.data.folder}
+      storeUrl={connection.data.store_url}
       update={outdated}
       check={async () => {
         const result = (await version.refetch()).data;
@@ -249,7 +250,7 @@ export function ChromeSetup({ open }: { open: (id: string) => void }) {
     />
   );
   if (!installed && !outdated) {
-    if (!connection.data.folder && !("showDirectoryPicker" in window)) return <OtherComputer />;
+    if (!connection.data.folder && !connection.data.store_url && !("showDirectoryPicker" in window)) return <OtherComputer />;
     return install;
   }
   const update = t(labels.update, { version: bundledVersion });

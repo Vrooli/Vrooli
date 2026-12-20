@@ -38,6 +38,7 @@ const (
 type service struct {
 	compute      computeSource
 	chrome       *agentaccess.StudioTabs
+	agentTabs    AgentTabs
 	desktopSetup func(context.Context, bool) desktophelper.EnrollmentStatus
 	cloud        *browserbaseSettings
 	native       *control.Service
@@ -50,7 +51,8 @@ type service struct {
 }
 
 type request struct {
-	tab *agentaccess.StudioTab
+	tab      *agentaccess.StudioTab
+	agentTab bool
 	*http.Request
 	owner, id, token string
 	browserID        uuid.UUID
@@ -140,8 +142,8 @@ var Endpoints = func() []module.EndpointDescriptor {
 	return out
 }()
 
-func Module(targets NativeTargets, browsers *browser.Service, chrome *agentaccess.StudioTabs, db Database, status deviceworkspace.RunStatusChecker, auth authn.Config) module.Module {
-	return (&service{compute: newComputeSource(auth), chrome: chrome, desktopSetup: targets.DesktopSetup.Setup, cloud: newBrowserbaseSettings(db), native: targets.Primary, browsers: browsers, viewers: targets.Viewers, recordings: &recorder{db: db}, status: status, guests: targets.Guests}).module()
+func Module(targets NativeTargets, browsers *browser.Service, chrome *agentaccess.StudioTabs, agentTabs AgentTabs, db Database, status deviceworkspace.RunStatusChecker, auth authn.Config) module.Module {
+	return (&service{compute: newComputeSource(auth), chrome: chrome, agentTabs: agentTabs, desktopSetup: targets.DesktopSetup.Setup, cloud: newBrowserbaseSettings(db), native: targets.Primary, browsers: browsers, viewers: targets.Viewers, recordings: &recorder{db: db}, status: status, guests: targets.Guests}).module()
 }
 
 func (s *service) module() module.Module {
@@ -197,11 +199,23 @@ func (s *service) module() module.Module {
 					q.desktop = desktop
 				} else if tab := s.chrome.Resolve(owner, id); tab != nil {
 					switch rt.id {
-					case "state", "frame", "input", "claim", "release", "close":
+					case "state", "frame", "input", "claim", "release", "navigate", "close":
 						q.tab = tab
 					default:
 						refuse(w, errUnsupported)
 						return
+					}
+				} else if validID(id) && s.agentTabs != nil {
+					if _, owned := s.agentTabs.OperatorTab(owner, id); owned {
+						switch rt.id {
+						case "state", "frame", "activity", "input", "claim", "release", "take_control", "navigate", "close":
+							q.agentTab = true
+						default:
+							refuse(w, errUnsupported)
+							return
+						}
+					} else {
+						q.browserID = uuid.MustParse(id)
 					}
 				} else if validID(id) {
 					q.browserID = uuid.MustParse(id)
@@ -290,6 +304,10 @@ func refuse(w http.ResponseWriter, err error) {
 		fail(w, 409, "creation_conflict", "This request already created a different browser.")
 	case errors.Is(err, errNoGrant):
 		fail(w, 403, "grant_required", "The interrupted turn needs a current Agent Manager grant.")
+	case agentaccess.IsCredentialRejected(err):
+		fail(w, 403, "grant_required", "The browser run credential has expired or been revoked.")
+	case agentaccess.IsPermissionDenied(err):
+		fail(w, 403, "permission_denied", "The current browser grant does not allow that action.")
 	case errors.Is(err, errUnsupported), errors.Is(err, control.ErrDeviceTargetPrepareForbidden):
 		fail(w, 409, "unsupported", "This action is unavailable on the selected surface.")
 	case errors.Is(err, control.ErrDeviceTargetLocked):

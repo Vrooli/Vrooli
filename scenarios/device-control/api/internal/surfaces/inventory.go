@@ -103,6 +103,9 @@ func desktopView(t control.DeviceTarget) Surface {
 	}
 	if t.CanControl {
 		capabilities = append(capabilities, "tap", "key", "input", "record")
+		if t.Kind == "desktop" {
+			capabilities = append(capabilities, "text", "pointer-buttons", "drag", "scroll", "key-chords")
+		}
 	}
 	v := Surface{DeviceTarget: t, Capabilities: capabilities}
 	if t.CanControl {
@@ -157,6 +160,7 @@ func (s *service) list(_ http.ResponseWriter, q request) (any, error) {
 	for _, tab := range s.chrome.Targets(q.owner) {
 		surfaces = append(surfaces, chromeView(tab))
 	}
+	surfaces = append(surfaces, s.listAgentTabs(q.owner)...)
 	if q.desktop != nil {
 		surfaces = append(surfaces, desktopState(q, q.desktop.State(q.Context())))
 	}
@@ -226,6 +230,9 @@ func (s *service) open(_ http.ResponseWriter, q request) (any, error) {
 }
 
 func (s *service) state(_ http.ResponseWriter, q request) (any, error) {
+	if q.agentTab {
+		return s.agentTabState(q)
+	}
 	if q.tab != nil {
 		t, ok := q.tab.State()
 		if !ok {
@@ -325,6 +332,9 @@ func (s *service) claim(w http.ResponseWriter, q request) (any, error) {
 		return nil, err
 	}
 	var v Surface
+	if q.agentTab {
+		return s.agentTabClaim(q)
+	}
 	if q.tab != nil {
 		target, err := q.tab.Claim(q.token)
 		if err != nil {
@@ -397,7 +407,9 @@ func (s *service) release(w http.ResponseWriter, q request) (any, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(q.Context()), 5*time.Second)
 	defer cancel()
 	var err error
-	if q.tab != nil {
+	if q.agentTab {
+		err = s.agentTabs.ReleaseOperatorTab(q.owner, q.id, q.token)
+	} else if q.tab != nil {
 		err = q.tab.Release(q.token)
 	} else if q.desktop != nil {
 		err = q.desktop.Release(ctx, q.token)
@@ -420,6 +432,9 @@ func (s *service) take(_ http.ResponseWriter, q request) (any, error) {
 	}
 	if decode(q, &in) != nil || !validID(in.ControlID) || q.token != "" {
 		return nil, errInvalid
+	}
+	if q.agentTab {
+		return s.agentTabTake(q, in.ControlID)
 	}
 	if q.desktop != nil {
 		claim, err := q.desktop.TakeControl(q.Context(), in.ControlID)
@@ -491,6 +506,9 @@ func (s *service) frame(w http.ResponseWriter, q request) (any, error) {
 		s.browsers.ServeFrame(w, q.Request, q.owner, q.browserID)
 		return nil, nil
 	}
+	if q.agentTab {
+		return s.agentTabFrame(w, q)
+	}
 	var frame strategy.Frame
 	var err error
 	if q.tab != nil {
@@ -520,6 +538,17 @@ func (s *service) frame(w http.ResponseWriter, q request) (any, error) {
 	return nil, nil
 }
 func (s *service) activity(w http.ResponseWriter, q request) (any, error) {
+	if q.agentTab {
+		// Agent activity is owned by Agent Manager; Device Control still serves
+		// the observer contract without generating a second event stream.
+		w.Header().Set("Content-Type", "application/x-ndjson")
+		w.WriteHeader(http.StatusOK)
+		if flusher, ok := w.(http.Flusher); ok {
+			flusher.Flush()
+		}
+		<-q.Context().Done()
+		return nil, nil
+	}
 	if q.browser() {
 		s.browsers.ServeActivity(w, q.Request, q.owner, q.browserID)
 		return nil, nil

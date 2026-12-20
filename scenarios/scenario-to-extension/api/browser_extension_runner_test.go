@@ -619,6 +619,8 @@ func TestTestExtensionHandlerUsesBuildReferenceForExistingSession(t *testing.T) 
 		w.Header().Set("Content-Type", "application/json")
 		binding := BrowserExtensionReceipt{SessionID: "existing-session", Backend: "managed", ProfileID: "profile-1", PermissionRef: "permission-1", OwnerID: "owner-1", LeaseID: "lease-1", CallerID: "caller-run-1", ArtifactRef: build.BuildID, ExtensionID: "installed-extension", Version: "1.0", Digest: build.ArtifactSHA256, ManifestSHA256: build.ManifestSHA256}
 		switch {
+		case strings.HasSuffix(r.URL.Path, "/extensions/preflight"):
+			_ = json.NewEncoder(w).Encode(map[string]bool{"ready": true})
 		case strings.HasSuffix(r.URL.Path, "/extensions/install"):
 			var request map[string]string
 			if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
@@ -664,7 +666,7 @@ func TestTestExtensionHandlerUsesBuildReferenceForExistingSession(t *testing.T) 
 	if result.LifecycleReceipt == nil || result.LifecycleReceipt.RunBinding.CallerID != "caller-run-1" || result.LifecycleReceipt.RunBinding.PermissionRef != "permission-1" || result.LifecycleReceipt.Install.ArtifactRef != build.BuildID || result.LifecycleReceipt.Install.Digest != build.ArtifactSHA256 || result.LifecycleReceipt.SessionID != "existing-session" {
 		t.Fatalf("production HTTP path did not return a typed exact-run receipt: %#v", result.LifecycleReceipt)
 	}
-	if len(methods) != 4 {
+	if len(methods) != 5 {
 		t.Fatalf("broker calls = %#v", methods)
 	}
 }
@@ -695,9 +697,9 @@ func TestTestExtensionHandlerStopsOnStaleOrCrossRunReceipts(t *testing.T) {
 		badOperation        string
 		wantBrowserRequests int
 	}{
-		{"stale install", "stale-install", 1},
-		{"recent replayed install", "replayed-install", 1},
-		{"cross-run reload", "cross-run-reload", 3},
+		{"stale install", "stale-install", 2},
+		{"recent replayed install", "replayed-install", 2},
+		{"cross-run reload", "cross-run-reload", 4},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			previous := buildManager
@@ -714,6 +716,8 @@ func TestTestExtensionHandlerStopsOnStaleOrCrossRunReceipts(t *testing.T) {
 				w.Header().Set("Content-Type", "application/json")
 				receipt := BrowserExtensionReceipt{SessionID: "session-1", Backend: "managed", ProfileID: "profile-1", PermissionRef: "permission-1", OwnerID: "owner-1", LeaseID: "lease-1", CallerID: "caller-run-1", ArtifactRef: "build-1", ExtensionID: "extension-1", Version: "1.0", Digest: "artifact", ManifestSHA256: "manifest"}
 				switch {
+				case strings.HasSuffix(r.URL.Path, "/extensions/preflight"):
+					_ = json.NewEncoder(w).Encode(map[string]bool{"ready": true})
 				case strings.HasSuffix(r.URL.Path, "/install"):
 					receipt.Operation, receipt.State, receipt.OccurredAt = "install", "installed", baseTime
 					if tc.badOperation == "stale-install" {

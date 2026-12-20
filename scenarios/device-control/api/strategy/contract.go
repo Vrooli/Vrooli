@@ -39,6 +39,7 @@ const (
 	CapMedia             = "media"
 	CapPairing           = "pairing"
 	CapControllerState   = "controller-state"
+	CapPerformance       = "performance"
 )
 
 // Capabilities returns every capability identifier a strategy may declare, in
@@ -52,7 +53,7 @@ func Capabilities() []string {
 		CapDeviceLogs, CapWebViewAttach, CapScreenRecording, CapNativeRecording,
 		CapRecordingAudio, CapProperty, CapSensor, CapMedia, CapPairing,
 		CapControllerState, CapDeviceRestart, CapWirelessDebugging, CapReverseTCP,
-		CapMultiTouch,
+		CapMultiTouch, CapPerformance,
 	})
 }
 

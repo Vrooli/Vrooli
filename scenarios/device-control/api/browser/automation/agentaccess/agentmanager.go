@@ -13,7 +13,10 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/sessionpermission"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/operator"
 )
+
+var ErrBrowserCredentialRejected = errors.New("Agent Manager rejected the browser run credential")
 
 type browserCredentialsKey struct{}
 
@@ -198,6 +201,9 @@ func (a *AgentManagerProfileResolver) resolve(ctx context.Context, profileRef, e
 		return sessionpermission.Profile{}, nil, err
 	}
 	if resp.StatusCode != http.StatusOK {
+		if resp.StatusCode == http.StatusUnauthorized {
+			return sessionpermission.Profile{}, nil, fmt.Errorf("%w: profile resolver returned HTTP %d", ErrBrowserCredentialRejected, resp.StatusCode)
+		}
 		return sessionpermission.Profile{}, nil, fmt.Errorf("Agent Manager profile resolver returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(data)))
 	}
 	var response struct {
@@ -421,10 +427,12 @@ func (a *AgentManagerRunContext) resolveContext(ctx context.Context, credentials
 		return TrustedBrowserOpenContext{}, fmt.Errorf("Agent Manager browser context resolver returned HTTP %d", resp.StatusCode)
 	}
 	var response struct {
-		CallerID     string `json:"caller_id"`
-		RunID        string `json:"run_id"`
-		GrantReceipt string `json:"grant_receipt"`
-		Capability   struct {
+		CallerID          string    `json:"caller_id"`
+		RunID             string    `json:"run_id"`
+		GrantReceipt      string    `json:"grant_receipt"`
+		OwnerSubject      string    `json:"owner_subject"`
+		IdentityExpiresAt time.Time `json:"identity_expires_at"`
+		Capability        struct {
 			Permissions struct {
 				ProfileID string `json:"profileId"`
 			} `json:"permissions"`
@@ -440,7 +448,7 @@ func (a *AgentManagerRunContext) resolveContext(ctx context.Context, credentials
 	if response.CallerID == "" || strings.TrimSpace(response.RunID) == "" || response.GrantReceipt == "" || response.GrantReceipt != credentials.grantReceipt || strings.TrimSpace(response.Capability.Permissions.ProfileID) == "" {
 		return TrustedBrowserOpenContext{}, errors.New("Agent Manager browser context does not match the active run grant and persisted profile")
 	}
-	return TrustedBrowserOpenContext{CallerID: response.CallerID, GrantReceipt: response.GrantReceipt, IdentityToken: credentials.identityToken, PermissionRef: response.Capability.Permissions.ProfileID, RunID: response.RunID}, nil
+	return TrustedBrowserOpenContext{CallerID: response.CallerID, GrantReceipt: response.GrantReceipt, IdentityToken: credentials.identityToken, PermissionRef: response.Capability.Permissions.ProfileID, RunID: response.RunID, OwnerKey: operator.SubjectKey(strings.TrimSpace(response.OwnerSubject)), TokenExpiresAt: response.IdentityExpiresAt}, nil
 }
 
 func (a *AgentManagerRunContext) BrowserCallerID(ctx context.Context) (string, error) {
@@ -475,6 +483,9 @@ func (a *AgentManagerRunContext) resolveCaller(ctx context.Context, credentials 
 		return "", err
 	}
 	if resp.StatusCode != http.StatusOK {
+		if resp.StatusCode == http.StatusUnauthorized {
+			return "", fmt.Errorf("%w: caller resolution returned HTTP %d", ErrBrowserCredentialRejected, resp.StatusCode)
+		}
 		return "", fmt.Errorf("Agent Manager caller resolution returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(data)))
 	}
 	var result struct {

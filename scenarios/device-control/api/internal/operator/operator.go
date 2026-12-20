@@ -77,6 +77,15 @@ func key(subject string) string {
 	return hex.EncodeToString(digest[:])
 }
 
+// SubjectKey returns the stable operator partition for a verified human
+// subject. Web Console and Device Control use the same derivation.
+func SubjectKey(subject string) string {
+	if subject == "" {
+		return ""
+	}
+	return key(subject)
+}
+
 func offered(r *http.Request, headers ...string) bool {
 	for _, name := range headers {
 		if len(r.Header.Values(name)) != 0 {

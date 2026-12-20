@@ -169,3 +169,18 @@ it("preserves a busy share and offers an explicit retry", async () => {
   expect(listSurfaces).not.toHaveBeenCalled();
   expect(open).not.toHaveBeenCalled();
 });
+
+it("offers the Chrome Web Store install action without Developer mode instructions", async () => {
+  vi.mocked(chromeSetup).mockResolvedValue({
+    available: true,
+    folder,
+    install_mode: "store",
+    store_url: "https://chromewebstore.google.com/detail/vrooli/example",
+  });
+  setup(false);
+  const store = await screen.findByRole("link", { name: i18n.t(labels.install) });
+  expect(store).toHaveAttribute("href", "https://chromewebstore.google.com/detail/vrooli/example");
+  expect(store).toHaveAttribute("target", "_blank");
+  expect(await screen.findByText(i18n.t(labels.storeHint))).toBeVisible();
+  expect(screen.queryByText(address)).toBeNull();
+});

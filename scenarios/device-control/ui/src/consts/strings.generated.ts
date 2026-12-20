@@ -313,6 +313,8 @@ export const strings = {
     shareStep3: "chrome.shareStep3",
     shareStatus: "chrome.shareStatus",
     sharePrivacy: "chrome.sharePrivacy",
+    storeHint: "chrome.storeHint",
+    storeUpdate: "chrome.storeUpdate",
   },
   connect: {
     chrome: "connect.chrome",
@@ -759,6 +761,12 @@ export const strings = {
       disconnected: "launcher.overrideStates.disconnected",
       paused: "launcher.overrideStates.paused",
       unknown: "launcher.overrideStates.unknown",
+    },
+    bootProtection: "launcher.bootProtection",
+    bootStates: {
+      observed: "launcher.bootStates.observed",
+      unavailable: "launcher.bootStates.unavailable",
+      unknown: "launcher.bootStates.unknown",
     },
     details: "launcher.details",
     homeComponent: "launcher.homeComponent",

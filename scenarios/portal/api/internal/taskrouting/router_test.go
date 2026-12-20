@@ -22,7 +22,7 @@ func task() TaskRequirements {
 
 func route(state ProviderState) ProviderRoute {
 	return ProviderRoute{
-		ProviderID:         "bas",
+		ProviderID:         "device-control",
 		Version:            "v1",
 		Target:             task().Target,
 		Capabilities:       []string{"browser.export"},
@@ -59,7 +59,7 @@ func (f *lifecycleFake) Probe(_ context.Context, _ string) (ProviderRoute, error
 func TestRecoverStartsOwnerAndRechecksEquivalentReadyRoute(t *testing.T) { // OPT-04
 	fake := &lifecycleFake{probed: route(StateReady)}
 	decision, err := Recover(context.Background(), task(), []ProviderRoute{route(StateStopped)}, fake)
-	if err != nil || fake.started != "bas" || decision.Status != StatusSelected || decision.ReasonCode != "provider_recovered" {
+	if err != nil || fake.started != "device-control" || decision.Status != StatusSelected || decision.ReasonCode != "provider_recovered" {
 		t.Fatalf("err=%v started=%q decision=%+v", err, fake.started, decision)
 	}
 	if decision.TaskID != "task-1" || decision.Route == nil || decision.Route.Target != task().Target {
@@ -80,7 +80,7 @@ func TestDeniedProviderRequestsAuthorityAndDoesNotStartOwner(t *testing.T) { // 
 func TestEquivalentRejectsWrongAccountAndDestinationFallback(t *testing.T) { // OPT-06, OPT-07
 	original := route(StateLost)
 	wrongAccount := route(StateReady)
-	wrongAccount.ProviderID = "remote-bas"
+	wrongAccount.ProviderID = "remote-device-control"
 	wrongAccount.AccountID = "bob"
 	if ok, reason := Equivalent(task(), original, wrongAccount); ok || reason != "account_mismatch" {
 		t.Fatalf("wrong account: ok=%v reason=%q", ok, reason)
@@ -113,11 +113,11 @@ func TestResolveRetriedTaskSelectsFreshRouteWithoutChangingIdentity(t *testing.T
 
 func TestResolveDeterministicallyChoosesEquivalentProvider(t *testing.T) {
 	first := route(StateReady)
-	first.ProviderID = "z-bas"
+	first.ProviderID = "z-device-control"
 	second := route(StateReady)
-	second.ProviderID = "a-bas"
+	second.ProviderID = "a-device-control"
 	decision := Resolve(task(), []ProviderRoute{first, second})
-	if decision.Route == nil || decision.Route.ProviderID != "a-bas" {
+	if decision.Route == nil || decision.Route.ProviderID != "a-device-control" {
 		t.Fatalf("decision = %+v", decision)
 	}
 }

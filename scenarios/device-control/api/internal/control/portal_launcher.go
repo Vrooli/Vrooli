@@ -25,15 +25,17 @@ var (
 )
 
 type PortalLauncherOverride struct {
-	Requested     bool   `json:"requested"`
-	Allowed       bool   `json:"allowed"`
-	Connected     bool   `json:"connected"`
-	Foreground    bool   `json:"foreground"`
-	PauseReason   string `json:"pause_reason,omitempty"`
-	LastEvent     string `json:"last_event,omitempty"`
-	LastEventAtMS int64  `json:"last_event_at_ms,omitempty"`
-	PreviousHome  string `json:"previous_home,omitempty"`
-	StockHome     string `json:"last_stock_class,omitempty"`
+	Requested       bool   `json:"requested"`
+	Allowed         bool   `json:"allowed"`
+	Connected       bool   `json:"connected"`
+	Foreground      bool   `json:"foreground"`
+	PauseReason     string `json:"pause_reason,omitempty"`
+	LastEvent       string `json:"last_event,omitempty"`
+	LastEventAtMS   int64  `json:"last_event_at_ms,omitempty"`
+	PreviousHome    string `json:"previous_home,omitempty"`
+	StockHome       string `json:"last_stock_class,omitempty"`
+	LastFailureAtMS int64  `json:"last_failure_at_ms,omitempty"`
+	RetryAtMS       int64  `json:"retry_at_ms,omitempty"`
 }
 
 type PortalLauncherCrash struct {
@@ -41,6 +43,17 @@ type PortalLauncherCrash struct {
 	TimestampMS int64  `json:"timestamp_ms,omitempty"`
 	CrashClass  string `json:"crash_class,omitempty"`
 	CrashAtMS   int64  `json:"crash_at_ms,omitempty"`
+}
+
+// PortalLauncherBoot carries the TV app's own boot-time protection evidence:
+// the Android boot count the Home override last routed on, the boot count its
+// service connected on, and whether the boot broadcast was observed. It lets an
+// operator tell whether the Home button protection actually survived a reboot.
+type PortalLauncherBoot struct {
+	RouteAttemptedBoot int64  `json:"route_attempted_boot,omitempty"`
+	ConnectedBoot      int64  `json:"connected_boot,omitempty"`
+	BroadcastBoot      int64  `json:"broadcast_boot,omitempty"`
+	BroadcastState     string `json:"broadcast_state,omitempty"`
 }
 
 type PortalLauncherStatus struct {
@@ -57,14 +70,22 @@ type PortalLauncherStatus struct {
 	RoleHolders        []string                 `json:"role_holders,omitempty"`
 	Override           *PortalLauncherOverride  `json:"override,omitempty"`
 	Crash              *PortalLauncherCrash     `json:"crash,omitempty"`
-	Health             string                   `json:"health"`
-	Message            string                   `json:"message"`
-	Warning            string                   `json:"warning,omitempty"`
-	NextAction         string                   `json:"next_action,omitempty"`
-	CanEnable          bool                     `json:"can_enable"`
-	CanDisable         bool                     `json:"can_disable"`
-	CanRepair          bool                     `json:"can_repair"`
-	ObservedAt         time.Time                `json:"observed_at"`
+	Boot               *PortalLauncherBoot      `json:"boot,omitempty"`
+	// AppHealth, AppAlert and AppActive are the TV app's own honest launcher
+	// report, so the control plane can agree with the device instead of
+	// inferring a rosier state from the selected-Home role alone.
+	AppHealth  string    `json:"app_health,omitempty"`
+	AppAlert   bool      `json:"app_alert"`
+	AppActive  bool      `json:"app_active"`
+	Foreground bool      `json:"foreground"`
+	Health     string    `json:"health"`
+	Message    string    `json:"message"`
+	Warning    string    `json:"warning,omitempty"`
+	NextAction string    `json:"next_action,omitempty"`
+	CanEnable  bool      `json:"can_enable"`
+	CanDisable bool      `json:"can_disable"`
+	CanRepair  bool      `json:"can_repair"`
+	ObservedAt time.Time `json:"observed_at"`
 }
 
 func portalLauncherPackage(component string) bool {
@@ -83,6 +104,7 @@ func portalLauncherHealth(status *PortalLauncherStatus) {
 	status.Health = "fallback"
 	status.Message = "Google TV is the current Home app. Portal TV launcher is ready to set up."
 	status.NextAction = "Make Portal TV the Home app."
+	status.Warning = ""
 	status.CanEnable = false
 	status.CanDisable = false
 	status.CanRepair = false
@@ -102,11 +124,35 @@ func portalLauncherHealth(status *PortalLauncherStatus) {
 		status.Message = "Portal TV is the active Home launcher."
 		status.NextAction = ""
 		status.CanDisable = true
-		if override != nil && override.Requested && !override.Allowed {
-			status.Warning = "The optional Home button override permission is missing. Portal still stays Home through Android's selected Home app."
+		// Android's selected Home can still be reclaimed by Google TV, so the
+		// Home override is the durable protection that keeps the Home button on
+		// Portal. Say so plainly when it is not armed instead of implying the
+		// TV is safe.
+		switch {
+		case override == nil:
+			status.Warning = "Home button protection could not be confirmed. Press Repair launcher to keep the Home button on Portal TV."
+			status.NextAction = "Repair the launcher to arm Home button protection."
+			status.CanRepair = true
+		case !override.Requested:
+			status.Warning = "Home button protection is not armed. Press Repair launcher to keep the Home button on Portal TV."
+			status.NextAction = "Repair the launcher to arm Home button protection."
+			status.CanRepair = true
+		case !override.Allowed:
+			status.Warning = "The Home override permission is missing. Press Repair launcher to keep the Home button on Portal TV."
+			status.NextAction = "Repair the launcher to enable Portal's Home override."
+			status.CanRepair = true
+		case !override.Connected:
+			status.Warning = "The Home override service is disconnected. Press Repair launcher to reconnect it."
+			status.NextAction = "Repair the launcher to reconnect Portal's Home override."
+			status.CanRepair = true
+		case portalLauncherOverridePaused(override):
+			status.Warning = "The Home override is recovering after a failure. Press Repair launcher to resume it."
+			status.NextAction = "Repair the launcher to resume Portal's Home override."
+			status.CanRepair = true
 		}
+		portalLauncherAppWarning(status)
 		if status.Crash != nil && recentLauncherCrash(status.Crash) {
-			status.Warning = "Vrooli recovered after a crash. Check that Home still opens Portal normally."
+			status.Warning = joinLauncherWarning(status.Warning, "Vrooli recovered after a crash. Check that Home still opens Portal normally.")
 		}
 		return
 	}
@@ -114,6 +160,11 @@ func portalLauncherHealth(status *PortalLauncherStatus) {
 	case override == nil:
 		status.CanEnable = true
 		return
+	case portalLauncherOverrideActive(override):
+		status.Health = "override"
+		status.Message = "Portal TV is active through the Home override."
+		status.NextAction = ""
+		status.CanDisable = true
 	case override.Requested && !override.Allowed:
 		status.Health = "permission_needed"
 		status.Message = "Portal's Home override permission is missing, so Google TV remains active."
@@ -132,23 +183,93 @@ func portalLauncherHealth(status *PortalLauncherStatus) {
 		status.NextAction = "Repair the launcher to resume Portal's Home override."
 		status.CanRepair = true
 		status.CanDisable = true
-	case override.Requested && override.Allowed && override.Connected:
-		status.Health = "override"
-		status.Message = "Portal TV is active through the Home override."
-		status.NextAction = ""
-		status.CanDisable = true
 	default:
 		status.CanEnable = true
 	}
+	portalLauncherAppWarning(status)
 	if portalLauncherOverridePaused(override) {
-		status.Warning = "Home override paused: " + override.PauseReason
+		status.Warning = joinLauncherWarning(status.Warning, "Home override paused: "+override.PauseReason)
+	}
+	if status.Health == "override" && portalLauncherRoleHeld(status) {
+		// Some OEM builds hold the Home role for Portal while still resolving
+		// Home to Google TV. Say so plainly so the brief flash is not mistaken
+		// for a working selected-Home route.
+		status.Warning = joinLauncherWarning(status.Warning, "This TV still resolves Home to Google TV even though Portal holds the Home role, so Home-button protection redirects to Portal after a brief delay.")
 	}
 	if status.Crash != nil && recentLauncherCrash(status.Crash) {
-		status.Warning = "Vrooli recovered after a crash. Repair the launcher if Home does not open Portal."
+		status.Warning = joinLauncherWarning(status.Warning, "Vrooli recovered after a crash. Repair the launcher if Home does not open Portal.")
 	}
 	if status.Health == "override" && status.Crash != nil && recentLauncherCrash(status.Crash) {
-		status.Warning = "Vrooli recovered after a crash and is still routing Home to Portal."
+		status.Warning = joinLauncherWarning(status.Warning, "Vrooli recovered after a crash and is still routing Home to Portal.")
 	}
+}
+
+// portalLauncherRoleHeld reports whether the TV names Portal as a Home-role
+// holder. A role holder can still differ from the effective Home on OEM builds.
+func portalLauncherRoleHeld(status *PortalLauncherStatus) bool {
+	for _, holder := range status.RoleHolders {
+		if holder == portalTVLauncherPackage {
+			return true
+		}
+	}
+	return false
+}
+
+// portalLauncherAppWarning surfaces the TV app's own honest alert so a broken
+// protection is visible in the control plane even when the selected-Home role
+// still resolves to Portal.
+func portalLauncherAppWarning(status *PortalLauncherStatus) {
+	if !status.AppAlert {
+		return
+	}
+	message := "The TV reports the Home button protection needs attention."
+	switch status.AppHealth {
+	case "fallback", "permission_needed":
+		message = "The TV reports the Home button protection is off. Press Repair launcher to restore it."
+	case "disconnected":
+		message = "The TV reports the Home button protection is disconnected. Press Repair launcher to reconnect it."
+	case "paused":
+		message = "The TV reports the Home button protection is recovering after a failure. Press Repair launcher to resume it."
+	}
+	status.Warning = joinLauncherWarning(status.Warning, message)
+	if status.NextAction == "" {
+		status.NextAction = "Repair the launcher to restore Home button protection."
+	}
+	status.CanRepair = true
+}
+
+func joinLauncherWarning(existing, next string) string {
+	if existing == "" {
+		return next
+	}
+	return existing + " " + next
+}
+
+// portalLauncherBoot reads the TV app's boot-protection evidence. A missing
+// boot count is the app's own "-1" sentinel for "not observed on this boot".
+func portalLauncherBoot(values map[string]string) *PortalLauncherBoot {
+	boot := &PortalLauncherBoot{BroadcastState: values["home.broadcast_state"]}
+	found := false
+	for _, field := range []struct {
+		key    string
+		target *int64
+	}{
+		{"home.boot_seen", &boot.RouteAttemptedBoot},
+		{"home.connected_boot", &boot.ConnectedBoot},
+		{"home.broadcast_boot", &boot.BroadcastBoot},
+	} {
+		value := values[field.key]
+		if value == "" || value == "-1" {
+			continue
+		}
+		if _, err := fmt.Sscanf(value, "%d", field.target); err == nil {
+			found = true
+		}
+	}
+	if boot.BroadcastState == "" && !found {
+		return nil
+	}
+	return boot
 }
 
 func recentLauncherCrash(crash *PortalLauncherCrash) bool {
@@ -221,31 +342,39 @@ func (s *Service) ActOnPortalLauncher(ctx context.Context, deviceID, action, act
 		return response.Result, callErr
 	}
 	switch action {
-	case "enable":
+	case "enable", "repair":
 		if !status.Installed || status.Package == "" {
 			return status, ErrPortalLauncherNotInstalled
 		}
-		if status.Selected {
-			return status, nil
+		// Arm the Home button override first, while the stock Home is still
+		// effective, so the TV records the previous Home and can route the Home
+		// button back to Portal even if Google TV reclaims the selected Home
+		// role later. This is the durable protection the operator is missing.
+		var overrideErr error
+		if !portalLauncherOverrideActive(status.Override) {
+			overrideErr = s.activatePortalLauncherOverride(ctx, target, lifecycle, status.Package)
+			if overrideErr == nil {
+				s.waitPortalLauncherConnected(ctx, lifecycle, 4*time.Second)
+			}
 		}
-		// First ask Android to make Portal the selected Home app. Some TVs honor
-		// this immediately; others accept and keep Google TV, so verify the
-		// effective Home before falling back to the working override route.
-		if status.HomeComponent != "" {
+		// Also make Portal the selected Home so Home routes to it even without
+		// the override service. Never block on this: the override is the
+		// protection, and some TVs ignore the Home selection.
+		if !status.Selected && status.HomeComponent != "" {
 			_, _ = lifecycle(strategy.AppLifecycleRequest{Operation: "home-set", Package: status.Package, Value: status.HomeComponent})
 		}
-		refreshed, readErr := s.readPortalLauncherWithTarget(ctx, deviceID, lease.LeaseToken, lease.Actor, target)
-		if readErr == nil && refreshed.Selected {
-			return refreshed, nil
+		final, readErr := s.readPortalLauncherWithTarget(ctx, deviceID, lease.LeaseToken, lease.Actor, target)
+		if readErr != nil {
+			return status, portalLauncherActionError(readErr)
 		}
-		if err := s.activatePortalLauncherOverride(ctx, target, lifecycle, status.Package); err != nil {
-			if readErr == nil {
-				status = refreshed
-			}
-			return status, portalLauncherActionError(err)
+		// Success means the TV actually routes Home to Portal, by either route.
+		if final.Selected || portalLauncherOverrideActive(final.Override) {
+			return final, nil
 		}
-		s.waitPortalLauncherConnected(ctx, lifecycle, 3*time.Second)
-		return s.readPortalLauncherWithTarget(ctx, deviceID, lease.LeaseToken, lease.Actor, target)
+		if overrideErr != nil {
+			return final, portalLauncherActionError(overrideErr)
+		}
+		return final, ErrPortalLauncherActionFailed
 	case "disable":
 		if status.Selected {
 			fallback := portalLauncherFallbackPackage(status)
@@ -264,18 +393,6 @@ func (s *Service) ActOnPortalLauncher(ctx context.Context, deviceID, action, act
 				return status, portalLauncherActionError(err)
 			}
 		}
-		return s.readPortalLauncherWithTarget(ctx, deviceID, lease.LeaseToken, lease.Actor, target)
-	case "repair":
-		if !status.Installed || status.Package == "" {
-			return status, ErrPortalLauncherNotInstalled
-		}
-		if status.Selected {
-			return status, nil
-		}
-		if err := s.activatePortalLauncherOverride(ctx, target, lifecycle, status.Package); err != nil {
-			return status, portalLauncherActionError(err)
-		}
-		s.waitPortalLauncherConnected(ctx, lifecycle, 3*time.Second)
 		return s.readPortalLauncherWithTarget(ctx, deviceID, lease.LeaseToken, lease.Actor, target)
 	}
 	return status, nil
@@ -424,7 +541,24 @@ func (s *Service) readPortalLauncherWithTarget(ctx context.Context, deviceID, le
 			if value := values["home.last_event_time_ms"]; value != "" && value != "0" {
 				_, _ = fmt.Sscanf(value, "%d", &override.LastEventAtMS)
 			}
+			if value := values["home.last_failure_at_ms"]; value != "" && value != "0" {
+				_, _ = fmt.Sscanf(value, "%d", &override.LastFailureAtMS)
+			}
+			if value := values["home.retry_at_ms"]; value != "" && value != "0" {
+				_, _ = fmt.Sscanf(value, "%d", &override.RetryAtMS)
+			}
 			status.Override = override
+			// The TV app resolves its own Home and reports an honest launcher
+			// health. Trust it over the shell-only read so the control plane
+			// cannot claim Home is safe while the device says otherwise.
+			if value, ok := values["home.selected"]; ok {
+				status.Selected = value == "true"
+			}
+			status.AppActive = values["home.active"] == "true"
+			status.AppHealth = values["home.health"]
+			status.AppAlert = values["home.alert"] == "true"
+			status.Foreground = values["home.foreground"] == "true" || values["launcher.foreground"] == "true"
+			status.Boot = portalLauncherBoot(values)
 			if reason := values["process.exit.history_reason"]; reason != "" && reason != "unknown" {
 				crash := &PortalLauncherCrash{Reason: reason, CrashClass: values["process.crash.class"]}
 				if value := values["process.exit.history_timestamp_ms"]; value != "" && value != "0" {

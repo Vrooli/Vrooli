@@ -40,6 +40,28 @@ func TestScenarioToExtensionVerifierBindsOwnerMetadataToExactBuildAndDigest(t *t
 	}
 }
 
+func TestScenarioToExtensionVerifierAcceptsAdditiveMetadataFields(t *testing.T) {
+	digest, manifestDigest := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"artifact_ref": "build-42", "artifact_sha256": digest, "manifest_sha256": manifestDigest,
+			"extension_id": "abcdefghijklmnopabcdefghijklmnop", "version": "1.2.3",
+			"permissions": []string{"storage"}, "host_permissions": []string{"https://example.test/*"},
+			"channel": "stable", "protocol_versions": []string{"1"},
+			"future_contract_field": map[string]any{"ignored": true},
+		})
+	}))
+	defer server.Close()
+	verifier, err := NewScenarioToExtensionArtifactVerifier(server.URL, server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := verifier.VerifyBrowserExtensionArtifact(context.Background(), "build-42", digest); err != nil {
+		t.Fatalf("additive metadata field was rejected: %v", err)
+	}
+}
+
 func TestScenarioToExtensionVerifierRejectsUnboundOrMalformedOwnerMetadata(t *testing.T) {
 	digest := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	for name, payload := range map[string]scenarioToExtensionArtifactResponse{

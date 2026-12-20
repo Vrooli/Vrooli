@@ -148,7 +148,7 @@ The requirement modules retain planned status until producer evidence earns it.
 
 | Domain | Portal responsibility | Execution owner | Requirements |
 |---|---|---|---|
-| surfaces | Aggregate safe owner references, source failures, freshness, and target selection; host interactive surfaces. | Device Control for desktops/devices, BAS for browsers, Web Console for terminals, scenario owners for embeds. | `requirements/02-everywhere/module.json` CAT and EMB cases |
+| surfaces | Aggregate safe owner references, source failures, freshness, and target selection; host interactive surfaces. | Device Control for desktops, devices and browsers, Web Console for terminals, scenario owners for embeds. | `requirements/02-everywhere/module.json` CAT and EMB cases |
 | taskrouting | Resolve equivalent authorized routes and reconcile uncertain results before retry. | Program Runtime composes typed owner operations; destination owners enforce grants. | OPT cases |
 | companion | Present pill, palette, and the ordinary expanded workspace with shared identities. | Scenario-to-Desktop packages the shell; Device Control owns the user-session helper. | UI cases |
 | context | Capture explicit bounded context and annotations with source geometry and privacy. | Device Control provides desktop capture; existing artifact owners retain evidence. | UI-03, UI-06, UI-12 |

@@ -48,6 +48,7 @@ type historyOperatorProvider struct{}
 func (historyOperatorProvider) Source() identity.AuthSource {
 	return identity.SourceScenarioAuthenticator
 }
+
 func (historyOperatorProvider) VerifyRequest(_ context.Context, req *http.Request) (identity.Principal, error) {
 	if req.Header.Get("Authorization") != "Bearer history-test-operator" {
 		return identity.Principal{}, identity.NewFailure(identity.FailureMissing, identity.SourceScenarioAuthenticator)

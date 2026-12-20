@@ -2,7 +2,7 @@ package surfaces
 
 import (
 	"context"
-	"github.com/vrooli/api-core/discovery"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +14,7 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/localhttp"
 	d "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/devices"
 	rpc "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/devices/devices_v1connect"
 	"portal/internal/chatauth"
@@ -32,12 +33,46 @@ func (deviceIdentity) Verify(_ context.Context, token string) (identity.Principa
 	return p, nil
 }
 
+func deviceFixture(t *testing.T, owner http.Handler, skillURL string) deviceApps {
+	t.Helper()
+	if !localhttp.Supported {
+		t.Skip("requires local owner sockets")
+	}
+	namespace := fmt.Sprintf("portal-devices-%d-%d", os.Getpid(), time.Now().UnixNano())
+	listener, err := localhttp.Listen(namespace)
+	require.NoError(t, err)
+	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !localhttp.IsOwner(r.Context()) || r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" {
+			t.Error("device request requires a private hop without caller credentials")
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		owner.ServeHTTP(w, r)
+	})}
+	done := make(chan error, 1)
+	go func() { done <- localhttp.Serve(server, listener) }()
+	t.Cleanup(func() {
+		_ = server.Close()
+		_ = listener.Close()
+		require.ErrorIs(t, <-done, http.ErrServerClosed)
+		_ = os.Remove(listener.Addr().String() + ".lock")
+	})
+	h := newDeviceApps(localhttp.NewTransport(namespace, false))
+	h.resolve = func(_ context.Context, name string) (string, error) {
+		if name != "prompt-manager" {
+			t.Errorf("unexpected discovery for %q", name)
+		}
+		return skillURL, nil
+	}
+	return h
+}
+
 func TestConnectedDeviceApps(t *testing.T) {
 	var lists, launches atomic.Int32
 	owner := http.NewServeMux()
 	owner.Handle(rpc.DeviceServiceListDevicesProcedure, connect.NewUnaryHandler(rpc.DeviceServiceListDevicesProcedure, func(_ context.Context, r *connect.Request[d.ListDevicesRequest]) (*connect.Response[d.ListDevicesResponse], error) {
 		lists.Add(1)
-		if r.Header().Get("Cookie") != "" || r.Header().Get("Authorization") == "" {
+		if r.Header().Get("Cookie") != "" || r.Header().Get("Authorization") != "" {
 			t.Error("wrong forwarded proof")
 		}
 		return connect.NewResponse(&d.ListDevicesResponse{Devices: []*d.Device{
@@ -47,15 +82,13 @@ func TestConnectedDeviceApps(t *testing.T) {
 	}))
 	owner.Handle(rpc.DeviceServiceLaunchAppProcedure, connect.NewUnaryHandler(rpc.DeviceServiceLaunchAppProcedure, func(_ context.Context, r *connect.Request[d.LaunchAppRequest]) (*connect.Response[d.LaunchAppResponse], error) {
 		launches.Add(1)
-		if r.Header().Get("Authorization") != "Bearer write" || r.Msg.Device != "id:tv" || r.Msg.Wake || r.Msg.Actor != "portal" || r.Msg.App != "YouTube" {
+		if r.Header().Get("Authorization") != "" || r.Msg.Device != "id:tv" || r.Msg.Wake || r.Msg.Actor != "portal" || r.Msg.App != "YouTube" {
 			t.Error("wrong dispatch")
 		}
 		return connect.NewResponse(&d.LaunchAppResponse{DeviceId: "tv", Status: "foreground_verified", Package: "com.player", ForegroundPackage: "com.player", Detail: "private"}), nil
 	}))
-	upstream := httptest.NewServer(owner)
-	defer upstream.Close()
 	router := mux.NewRouter()
-	deviceAppModule(deviceApps{func(context.Context, string) (string, error) { return upstream.URL, nil }}, chatauth.New(deviceIdentity{}, nil)).Mount(router)
+	deviceAppModule(deviceFixture(t, owner, ""), chatauth.New(deviceIdentity{}, nil)).Mount(router)
 	server := httptest.NewServer(router)
 	defer server.Close()
 	client := rpc.NewDeviceServiceClient(server.Client(), server.URL)
@@ -94,7 +127,7 @@ func TestConnectedDeviceApps(t *testing.T) {
 	require.EqualValues(t, 1, launches.Load())
 }
 
-// Opt-in read-only check of the actual inventory and local discovery route.
+// Opt-in read-only check of the actual inventory through the private owner route.
 // The caller-facing account boundary is exercised independently above.
 func TestLocalLaunchInventory(t *testing.T) {
 	if os.Getenv("PORTAL_TEST_DEVICE_INVENTORY") != "1" {
@@ -102,9 +135,8 @@ func TestLocalLaunchInventory(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 	defer cancel()
-	client, err := (deviceApps{discovery.ResolveScenarioURLDefault}).localOwner(ctx)
-	require.NoError(t, err)
-	targets, err := deviceTargets(ctx, http.Header{}, client, true, false)
+	h := newDeviceApps(localhttp.NewScenarioTransport("device-control", false))
+	targets, err := deviceTargets(ctx, h.devices, true, false)
 	require.NoError(t, err)
 	require.NotEmpty(t, targets)
 	for _, v := range targets {

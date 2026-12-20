@@ -465,42 +465,24 @@ func (s *DesktopStream) Watch(ctx context.Context, publish func(strategy.Frame))
 }
 
 func (d *DesktopViewer) Input(ctx context.Context, token, revision, key string, tap DeviceTargetInput) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if !d.validLocked(token) || d.confirming {
-		return ErrDeviceTargetLease
-	}
-	if revision == "" || revision != d.frame.revision {
-		return ErrDeviceTargetFrame
-	}
-	action, err := d.frame.action(key, tap)
-	if err != nil {
-		return err
-	}
-	if err := d.stream.act(ctx, uuid.NewString(), action, d.frame.geometry); err != nil {
-		d.frame = desktopFrame{}
-		return err
-	}
-	return nil
+	return d.Event(ctx, token, revision, DesktopInput{
+		Kind: tap.Kind, Key: key, X: tap.X, Y: tap.Y, EndX: tap.EndX, EndY: tap.EndY,
+		Width: tap.Width, Height: tap.Height, DurationMS: tap.DurationMS,
+	})
 }
 
 func (frame desktopFrame) action(key string, tap DeviceTargetInput) (*desktopv1.Action, error) {
-	action := &desktopv1.Action{}
-	if key != "" {
-		if len(key) > 96 {
-			return nil, ErrDeviceTargetInput
-		}
-		action.Action = &desktopv1.Action_Key{Key: &desktopv1.KeyAction{Kind: desktopv1.KeyAction_KIND_PRESS, Key: key}}
-	} else {
-		if tap.Kind != "tap" || !tap.valid() {
-			return nil, ErrDeviceTargetInput
-		}
-		if tap.Width != frame.width || tap.Height != frame.height {
-			return nil, ErrDeviceTargetFrame
-		}
-		action.Action = &desktopv1.Action_Pointer{Pointer: &desktopv1.PointerAction{Kind: desktopv1.PointerAction_KIND_CLICK, Button: desktopv1.PointerAction_BUTTON_PRIMARY, DisplayId: frame.display, X: float64(*tap.X), Y: float64(*tap.Y)}}
+	actions, err := frame.actions(DesktopInput{
+		Kind: tap.Kind, Key: key, X: tap.X, Y: tap.Y, EndX: tap.EndX, EndY: tap.EndY,
+		Width: tap.Width, Height: tap.Height, DurationMS: tap.DurationMS,
+	})
+	if err != nil {
+		return nil, err
 	}
-	return action, nil
+	if len(actions) != 1 {
+		return nil, ErrDeviceTargetInput
+	}
+	return actions[0], nil
 }
 func (s *DesktopStream) act(ctx context.Context, id string, action *desktopv1.Action, geometry string) error {
 	act := s.viewer.client.Act

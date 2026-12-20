@@ -69,6 +69,52 @@ func groupWithClock(core *cliapp.ScenarioApp, now func() time.Time) cliapp.Subco
 			}
 			return emit(ctx, b, "Device state")
 		}),
+		command("performance", "Measure one device's performance and triage it (read-only)", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}, Flags: []cliapp.Flag{
+			{Name: "sample-seconds", Default: "2", Description: "CPU sampling window, 1 to 5 seconds"},
+			{Name: "top", Default: "25", Description: "resource consumers to retain, 1 to 200"},
+			{Name: "package", Description: "also observe frame performance for this exact package"},
+			{Name: "transport", Description: "exact observed transport profile"},
+			{Name: "baseline", Description: "path to a previously saved snapshot JSON to compare against"},
+			{Name: "out", Description: "write the observed snapshot JSON to this path for a later comparison"},
+		}}, func(ctx cliapp.RunContext) error {
+			sample, err := strconv.Atoi(ctx.Flag("sample-seconds"))
+			if err != nil || sample < 1 || sample > 5 {
+				return fmt.Errorf("sample-seconds must be between 1 and 5")
+			}
+			top, err := strconv.Atoi(ctx.Flag("top"))
+			if err != nil || top < 1 || top > 200 {
+				return fmt.Errorf("top must be between 1 and 200")
+			}
+			body := map[string]any{"sample_ms": sample * 1000, "top": top, "package": ctx.Flag("package"), "transport": ctx.Flag("transport")}
+			if path := ctx.Flag("baseline"); path != "" {
+				raw, err := os.ReadFile(path)
+				if err != nil {
+					return fmt.Errorf("read baseline snapshot: %w", err)
+				}
+				var snapshot any
+				if err := json.Unmarshal(raw, &snapshot); err != nil {
+					return fmt.Errorf("parse baseline snapshot: %w", err)
+				}
+				body["baseline"] = snapshot
+			}
+			payload, _ := json.Marshal(body)
+			b, err := core.Request(http.MethodPost, "/devices/"+url.PathEscape(ctx.Positional("id"))+"/performance", nil, payload)
+			if err != nil {
+				return err
+			}
+			if path := ctx.Flag("out"); path != "" {
+				var envelope struct {
+					Snapshot json.RawMessage `json:"snapshot"`
+				}
+				if err := json.Unmarshal(b, &envelope); err == nil && len(envelope.Snapshot) > 0 {
+					pretty, _ := json.MarshalIndent(envelope.Snapshot, "", "  ")
+					if err := os.WriteFile(path, pretty, 0o644); err != nil {
+						return fmt.Errorf("write snapshot: %w", err)
+					}
+				}
+			}
+			return emit(ctx, b, "Device performance")
+		}),
 		command("semantics", "Read a bounded accessibility snapshot from a device", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}, Flags: []cliapp.Flag{{Name: "lease", Description: "existing device lease; acquired automatically if omitted"}, {Name: "transport", Description: "exact observed transport profile"}, {Name: "actor", Default: "cli", Description: "lease actor"}}}, func(ctx cliapp.RunContext) error {
 			return post(ctx, core, "/devices/"+url.PathEscape(ctx.Positional("id"))+"/semantics", map[string]any{"lease_token": ctx.Flag("lease"), "transport": ctx.Flag("transport"), "actor": ctx.Flag("actor")}, "Device semantics")
 		}),

@@ -58,12 +58,16 @@ type TrustedOpenContextResolver interface {
 	ResolveBrowserOpen(context.Context) (TrustedBrowserOpenContext, error)
 }
 
+type operatorOwnerKeyKey struct{}
+
 type TrustedBrowserOpenContext struct {
-	CallerID      string
-	GrantReceipt  string
-	IdentityToken string
-	PermissionRef string
-	RunID         string
+	CallerID       string
+	GrantReceipt   string
+	IdentityToken  string
+	PermissionRef  string
+	RunID          string
+	OwnerKey       string
+	TokenExpiresAt time.Time
 }
 
 // OpenRequest is intentionally explicit: callers choose a named permission
@@ -398,9 +402,35 @@ func (b *Broker) ForwardControlInput(sessionID string, input []byte) (*driver.Fo
 	}
 	b.addEvidenceBytes(e, len(input))
 	ctx := WithBrowserAgentCredentials(context.Background(), e.identityToken, e.grantReceipt)
-	var receipt *driver.ForwardInputResponse
 	inputCtx, err := b.inputContext(ctx, e)
-	if err == nil {
+	var receipt *driver.ForwardInputResponse
+	var action struct {
+		Type      string `json:"type"`
+		Operation string `json:"operation"`
+		URL       string `json:"url"`
+		InputID   string `json:"input_id"`
+	}
+	if err == nil && json.Unmarshal(input, &action) == nil && (action.Type == "navigate" || action.Type == "history") {
+		switch action.Type {
+		case "navigate":
+			parsed, parseErr := url.ParseRequestURI(action.URL)
+			if parseErr != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.User != nil || len(action.URL) > 8192 {
+				err = errors.New("browser navigation requires a bounded HTTP(S) URL")
+			} else {
+				_, err = e.session.Navigate(inputCtx, parsed.String())
+			}
+		case "history":
+			operation := driver.HistoryNavigation(action.Operation)
+			if operation != driver.HistoryBack && operation != driver.HistoryForward && operation != driver.HistoryReload {
+				err = errors.New("unsupported browser history operation")
+			} else {
+				_, err = e.session.NavigateHistory(inputCtx, operation, nil)
+			}
+		}
+		if err == nil {
+			receipt = &driver.ForwardInputResponse{Status: "ok", InputID: action.InputID}
+		}
+	} else if err == nil {
 		receipt, err = e.session.ForwardInput(inputCtx, input)
 	}
 	category := inputEvidenceCategory(input)
@@ -456,7 +486,10 @@ type entry struct {
 	backend                                                            string
 	trace                                                              Trace
 	sessionID, leaseID, ownerID, callerID, grantReceipt, identityToken string
-	runID                                                              string
+	runID, ownerKey                                                    string
+	tokenExpiresAt                                                     time.Time
+	operatorControlID, operatorToken                                   string
+	operatorControlUntil                                               time.Time
 	pairingCodeHash, pairingNonce                                      string
 	dedicatedAgentTab                                                  bool // Set only by the authenticated pane issuer, never by the tab or public OpenRequest.
 	pairingExpires                                                     time.Time
@@ -1038,6 +1071,10 @@ func (b *Broker) openForRun(ctx context.Context, req OpenRequest, expected uuid.
 	if info, ok := b.preferredTab(ctx, trusted, req); ok {
 		return info, nil
 	}
+	ownerKey := trusted.OwnerKey
+	if provided, _ := ctx.Value(operatorOwnerKeyKey{}).(string); provided != "" {
+		ownerKey = provided
+	}
 	if req.PermissionRef != "" && req.PermissionRef != trusted.PermissionRef {
 		return SessionInfo{}, errors.New("requested permission profile does not match the trusted Agent Manager run context")
 	}
@@ -1153,11 +1190,19 @@ func (b *Broker) openForRun(ctx context.Context, req OpenRequest, expected uuid.
 		sessionID := uuid.NewString()
 		ownerID := execID.String()
 		expires := time.Now().Add(5 * time.Minute)
+		if !trusted.TokenExpiresAt.IsZero() && trusted.TokenExpiresAt.Before(expires) {
+			expires = trusted.TokenExpiresAt
+		}
+		if !expires.After(time.Now()) {
+			return SessionInfo{}, errors.New("browser run credential has expired")
+		}
 		e := &entry{
 			permissionRef: req.PermissionRef, profile: profile, policy: policy, backend: backend,
 			trace:     Trace{ID: uuid.NewString(), SessionID: sessionID, PermissionRef: req.PermissionRef},
-			sessionID: sessionID, leaseID: uuid.NewString(), ownerID: ownerID, runID: trusted.RunID,
-			callerID: trusted.CallerID, grantReceipt: trusted.GrantReceipt, identityToken: trusted.IdentityToken, openedAt: time.Now(),
+			sessionID: sessionID, leaseID: uuid.NewString(), ownerID: ownerID, runID: trusted.RunID, ownerKey: ownerKey,
+			tokenExpiresAt:    trusted.TokenExpiresAt,
+			operatorControlID: uuid.NewString(),
+			callerID:          trusted.CallerID, grantReceipt: trusted.GrantReceipt, identityToken: trusted.IdentityToken, openedAt: time.Now(),
 			pairingCodeHash: bridgeDigest(code), pairingNonce: nonce, pairingExpires: expires, dedicatedAgentTab: dedicated,
 		}
 		b.mu.Lock()
@@ -1246,7 +1291,7 @@ func (b *Broker) openForRun(ctx context.Context, req OpenRequest, expected uuid.
 		return SessionInfo{}, fmt.Errorf("open managed browser session: %w", err)
 	}
 	executionOwner, actualLease := s.OwnerIdentity()
-	e := &entry{session: s, permissionRef: req.PermissionRef, profile: profile, policy: policy, backend: backend, runtimeEvidence: runtimeEvidence, trace: Trace{ID: uuid.NewString(), SessionID: s.ID(), PermissionRef: req.PermissionRef}, sessionID: s.ID(), leaseID: actualLease, ownerID: executionOwner, callerID: trusted.CallerID, grantReceipt: trusted.GrantReceipt, identityToken: trusted.IdentityToken, tabURL: req.StartURL, openedAt: time.Now()}
+	e := &entry{session: s, permissionRef: req.PermissionRef, profile: profile, policy: policy, backend: backend, runtimeEvidence: runtimeEvidence, trace: Trace{ID: uuid.NewString(), SessionID: s.ID(), PermissionRef: req.PermissionRef}, sessionID: s.ID(), leaseID: actualLease, ownerID: executionOwner, runID: trusted.RunID, ownerKey: ownerKey, tokenExpiresAt: trusted.TokenExpiresAt, operatorControlID: uuid.NewString(), callerID: trusted.CallerID, grantReceipt: trusted.GrantReceipt, identityToken: trusted.IdentityToken, tabURL: req.StartURL, openedAt: time.Now()}
 	b.addEvidenceBytes(e, evidencePayloadSize(req.StartURL))
 	if _, err := s.Navigate(ctx, req.StartURL); err != nil {
 		_ = s.Close(ctx)
@@ -2033,42 +2078,7 @@ func (b *Broker) Close(ctx context.Context, sessionID string) error {
 	closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	if e.backend == string(sessionpermission.BackendUserAttached) {
-		if err := b.authorize(closeCtx, e, sessionpermission.ActionRequest{Kind: "close"}); err != nil {
-			return err
-		}
-		b.mu.Lock()
-		if b.entries[sessionID] != e || e.closed || e.revoking.Load() {
-			b.mu.Unlock()
-			return ErrSessionNotOwned
-		}
-		e.revoking.Store(true)
-		e.closed = true
-		e.closedAt = time.Now().UTC()
-		tab, conn := e.attachedTab, e.attachedSocket
-		// Keep the closed entry in the broker map until its short-lived proof
-		// expires. Agent Manager's verification callback resolves only through
-		// this map, including for user-attached sessions.
-		b.mu.Unlock()
-		// Revoke outside the operation lock so a bridge command waiting for its
-		// response is interrupted immediately instead of being allowed to finish.
-		if tab != nil {
-			_ = tab.Close()
-		} else if conn != nil {
-			_ = conn.Close()
-		}
-		var consentRevokeErr error
-		if err := b.revokeTabConsent(e); err != nil {
-			consentRevokeErr = fmt.Errorf("browser session closed locally but consent owner revocation failed: %w", err)
-		}
-		e.opMu.Lock()
-		e.attachedTab, e.attachedSocket = nil, nil
-		if err := b.issueClosedEvidenceProof(e, e.closedAt); err != nil {
-			e.opMu.Unlock()
-			return fmt.Errorf("browser session closed but broker evidence proof could not be prepared: %w", err)
-		}
-		proof := e.evidenceProof
-		e.opMu.Unlock()
-		return errors.Join(consentRevokeErr, b.finishCloseEvidence(closeCtx, sessionID, e, proof))
+		return b.closeSelectedTabEntry(closeCtx, e, true)
 	}
 	e.opMu.Lock()
 	b.mu.RLock()
@@ -2117,6 +2127,47 @@ func (b *Broker) Close(ctx context.Context, sessionID string) error {
 	proof := e.evidenceProof
 	e.opMu.Unlock()
 	return errors.Join(extensionCleanupErr, b.finishCloseEvidence(closeCtx, sessionID, e, proof))
+}
+
+func (b *Broker) closeSelectedTabEntry(closeCtx context.Context, e *entry, authorize bool) error {
+	if authorize {
+		if err := b.authorize(closeCtx, e, sessionpermission.ActionRequest{Kind: "close"}); err != nil {
+			return err
+		}
+	}
+	b.mu.Lock()
+	if b.entries[e.sessionID] != e || e.closed || e.revoking.Load() {
+		b.mu.Unlock()
+		return ErrSessionNotOwned
+	}
+	e.revoking.Store(true)
+	e.closed = true
+	e.closedAt = time.Now().UTC()
+	tab, conn := e.attachedTab, e.attachedSocket
+	// Keep the closed entry in the broker map until its short-lived proof
+	// expires. Agent Manager's verification callback resolves only through
+	// this map, including for user-attached sessions.
+	b.mu.Unlock()
+	// Revoke outside the operation lock so a bridge command waiting for its
+	// response is interrupted immediately instead of being allowed to finish.
+	if tab != nil {
+		_ = tab.Close()
+	} else if conn != nil {
+		_ = conn.Close()
+	}
+	var consentRevokeErr error
+	if err := b.revokeTabConsent(e); err != nil {
+		consentRevokeErr = fmt.Errorf("browser session closed locally but consent owner revocation failed: %w", err)
+	}
+	e.opMu.Lock()
+	e.attachedTab, e.attachedSocket = nil, nil
+	if err := b.issueClosedEvidenceProof(e, e.closedAt); err != nil {
+		e.opMu.Unlock()
+		return fmt.Errorf("browser session closed but broker evidence proof could not be prepared: %w", err)
+	}
+	proof := e.evidenceProof
+	e.opMu.Unlock()
+	return errors.Join(consentRevokeErr, b.finishCloseEvidence(closeCtx, e.sessionID, e, proof))
 }
 
 // SettlementReceipt returns only the LPBS result captured during this exact
@@ -2406,7 +2457,10 @@ func (b *Broker) lockStreamEntry(e *entry) error {
 	e.opMu.Lock()
 	b.mu.Lock()
 	owned := b.entries[e.sessionID] == e && !e.closed && !e.revoking.Load()
-	expired := owned && e.backend == string(sessionpermission.BackendUserAttached) && !e.socketTicketExpiry.IsZero() && !time.Now().Before(e.socketTicketExpiry)
+	now := time.Now()
+	expired := owned && e.backend == string(sessionpermission.BackendUserAttached) &&
+		((!e.socketTicketExpiry.IsZero() && !now.Before(e.socketTicketExpiry)) ||
+			(!e.tokenExpiresAt.IsZero() && !now.Before(e.tokenExpiresAt)))
 	var tab AttachedTab
 	var conn *websocket.Conn
 	if expired {

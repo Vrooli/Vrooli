@@ -91,6 +91,7 @@ function createHarness(options = {}) {
   let tabUpdates = 0;
   let tabCreateCalls = 0;
   let tabRemoveCalls = 0;
+  let reloadCalls = 0;
   let cookieWriteCalls = 0;
   const scriptTargets = [];
   const nativeCalls = [];
@@ -139,12 +140,12 @@ function createHarness(options = {}) {
     storage: { onChanged: { addListener(listener) { this.listener = listener; } }, local: {
       async get() { return local; },
       async set(values) { Object.assign(local, values); },
-      async remove(key) { delete local[key]; },
+      async remove(key) { for (const name of Array.isArray(key) ? key : [key]) delete local[name]; },
       async setAccessLevel() {},
     }, session: {
       async get() { return { ...session }; },
       async set(values) { Object.assign(session, values); },
-      async remove(key) { delete session[key]; },
+      async remove(key) { for (const name of Array.isArray(key) ? key : [key]) delete session[name]; },
     } },
     alarms: { async clear() {}, async create() {}, onAlarm: { addListener(listener) { alarmListener = listener; } } },
     runtime: {
@@ -156,6 +157,7 @@ function createHarness(options = {}) {
       onConnectExternal: { addListener(listener) { this.connect = listener; } },
       onMessageExternal: { addListener(listener) { externalListener = listener; } },
       onMessage: { addListener(listener) { runtimeListener = listener; } },
+      reload() { reloadCalls += 1; },
     },
     tabs: {
       onUpdated: { addListener(listener) { updatedListener = listener; } },
@@ -262,7 +264,7 @@ function createHarness(options = {}) {
   }
 
   return {
-    chrome, nativeCalls, pointers, session, checkReturn: sandbox.checkReturn,
+    chrome, nativeCalls, pointers, session, checkReturn: sandbox.checkReturn, reloadCalls: () => reloadCalls,
     fireAlarm(name) { return alarmListener({ name }); },
     markAgentTab() {
       vm.runInContext('active.agentTab = true', sandbox);
@@ -608,8 +610,12 @@ test('host registration requires a live local offer, permission and explicit sep
     assert.equal((await h.message({ type: 'FORGET_HOST', source })).ok, true);
     assert.equal(h.local.host, undefined);
     assert.deepEqual(calls.map(call => call.url), ['register', 'unregister'].map(action => api + '/api/v1/browser/hosts/' + action));
-    for (const { options } of calls) {
-      assert.equal(options.body, JSON.stringify({ token }));
+    for (const [index, { options }] of calls.entries()) {
+      const expected = index === 0
+        ? { token, extension_version: manifest.version, protocol_versions: ['1'],
+          capabilities: ['agent-tab', 'host-poll', 'permission-inventory', 'recording', 'selected-tab-control', 'workspace-registration'] }
+        : { token };
+      assert.equal(options.body, JSON.stringify(expected));
       assert.equal(options.method, 'POST');
       assert.equal(options.credentials, 'omit');
       assert.equal(options.redirect, 'error');
@@ -1355,7 +1361,8 @@ for (const reuse of [false, true]) test('registered host opens a fresh backgroun
     assert.equal(group.groupId, reuse ? 25 : undefined);
     assert.deepEqual(title, reuse ? undefined : [25, 'Vrooli']);
     assert.equal(paired.id, 43);
-    assert.deepEqual(pollBody, {token, agent_tabs:true});
+    assert.deepEqual(pollBody, { token, agent_tabs: true, extension_version: manifest.version,
+      protocol_versions: ['1'], capabilities: ['agent-tab', 'host-poll', 'permission-inventory', 'recording', 'selected-tab-control', 'workspace-registration'] });
     assert.deepEqual(ready, {token, session_id:'session'});
     assert.equal((await h.message({type: 'SELECTED_TAB_STATUS'})).agentTab, true);
     assert.equal((await h.message({type:'SET_AGENT_TABS', source:'http://localhost:9999', enabled:false})).ok, false);
@@ -2205,3 +2212,73 @@ for (const [change, reason] of Object.entries({
     } finally { await h.revoke(); }
   });
 }
+
+
+test('an idle remembered host acknowledges and reloads on an explicit owner request', async () => {
+  let pollCount = 0;
+  const acks = [];
+  const polls = [];
+  const h = createHarness({ local: { host: { source, api: 'http://127.0.0.1:8888', token: 'a'.repeat(64) } },
+    fetch: async (url, init) => {
+      const body = init?.body ? JSON.parse(init.body) : {};
+      if (url.endsWith('/hosts/poll')) {
+        polls.push(body);
+        pollCount++;
+        if (pollCount === 1) return { status: 200, ok: true, json: async () => ({ request_id: 'reload-unique', destination: 'reload-extension' }) };
+        return { status: 204, ok: true };
+      }
+      if (url.endsWith('/hosts/ack')) {
+        acks.push(body);
+        return { status: 204, ok: true };
+      }
+      return { status: 204, ok: true };
+    } });
+  try {
+    await h.poll();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.equal(h.reloadCalls(), 1);
+    assert.equal(polls.length, 1, 'no poll may race the pending reload');
+    assert.deepEqual(acks, [{ token: 'a'.repeat(64),
+      request_id: 'reload-unique', outcome: 'accepted' }]);
+    assert.equal(polls[0].extension_version, manifest.version);
+  } finally {
+    await h.message({ type: 'FORGET_HOST', source });
+  }
+});
+
+test('a reload refused by the host is acknowledged instead of reported as delivered', async () => {
+  const acks = [];
+  let pollCount = 0;
+  const h = createHarness({ local: { host: { source, api: 'http://127.0.0.1:8888', token: 'a'.repeat(64) } },
+    fetch: async (url, init) => {
+      const body = init?.body ? JSON.parse(init.body) : {};
+      if (url.endsWith('/hosts/poll')) {
+        pollCount++;
+        if (pollCount === 1) return { status: 200, ok: true, json: async () => ({ request_id: 'reload-busy', destination: 'reload-extension' }) };
+        return { status: 204, ok: true };
+      }
+      if (url.endsWith('/hosts/ack')) { acks.push(body); return { status: 409, ok: false }; }
+      return { status: 204, ok: true };
+    } });
+  try {
+    await h.poll();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.equal(h.reloadCalls(), 0);
+    assert.equal(acks.length, 1);
+    assert.equal(acks[0].request_id, 'reload-busy');
+    assert.equal(acks[0].outcome, 'accepted');
+  } finally {
+    await h.message({ type: 'FORGET_HOST', source });
+  }
+});
+
+test('an active share refuses an external reload request', async () => {
+  const h = createHarness();
+  await h.pair();
+  const result = await h.external({ type: 'VROOLI_BRIDGE_RELOAD' }, sender);
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'busy');
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(h.reloadCalls(), 0);
+  await h.revoke();
+});

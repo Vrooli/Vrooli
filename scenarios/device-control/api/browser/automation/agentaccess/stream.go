@@ -105,6 +105,9 @@ func (b *Broker) IssueStreamCookie(ctx context.Context, sessionID, receipt strin
 	if role == StreamControl && (!e.profile.Control || e.profile.Effect == sessionpermission.EffectObserve || e.handedOff) {
 		return StreamCookie{}, sessionpermission.ErrDenied
 	}
+	if role == StreamControl && time.Now().Before(e.operatorControlUntil) {
+		return StreamCookie{}, sessionpermission.ErrDenied
+	}
 	if e.profile.Approval != sessionpermission.ApprovalNone {
 		return StreamCookie{}, errors.New("stream receipt cannot replace a per-action approval requirement")
 	}

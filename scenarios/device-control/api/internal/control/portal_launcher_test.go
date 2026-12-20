@@ -2,6 +2,8 @@ package control
 
 import (
 	"context"
+	"fmt"
+	"strconv"
 	"testing"
 	"time"
 
@@ -83,8 +85,14 @@ type portalLauncherFixture struct {
 	selected             bool
 	homeSetIgnored       bool
 	accessibilityEnabled bool
+	accessibilityFails   bool
 	requested            bool
 	roleHolder           string
+	appHealth            string
+	appAlert             bool
+	bootSeen             int
+	bootSet              bool
+	broadcastState       string
 	calls                []strategy.AppLifecycleRequest
 	state                strategy.DeviceState
 }
@@ -129,10 +137,24 @@ func (f *portalLauncherFixture) AppLifecycle(_ context.Context, request strategy
 		if f.accessibilityEnabled {
 			allowed = "true"
 		}
-		return strategy.AppLifecycleResult{Operation: "app-status", Status: strategy.StatusAvailable, ApplicationStatus: map[string]string{
+		values := map[string]string{
 			"home.requested": requested, "home.allowed": allowed, "home.connected": connected,
 			"home.pause_reason": "none", "home.previous": "com.google.android.apps.tv.launcherx/com.google.android.apps.tv.launcherx.home.HomeActivity",
-		}}, nil
+			"home.selected": strconv.FormatBool(f.selected),
+			"home.active":   strconv.FormatBool(f.selected || (f.requested && f.accessibilityEnabled)),
+			"home.alert":    strconv.FormatBool(f.appAlert),
+		}
+		if f.appHealth != "" {
+			values["home.health"] = f.appHealth
+		}
+		if f.bootSet {
+			values["home.boot_seen"] = strconv.Itoa(f.bootSeen)
+			values["home.connected_boot"] = strconv.Itoa(f.bootSeen)
+		}
+		if f.broadcastState != "" {
+			values["home.broadcast_state"] = f.broadcastState
+		}
+		return strategy.AppLifecycleResult{Operation: "app-status", Status: strategy.StatusAvailable, ApplicationStatus: values}, nil
 	case "home-set":
 		if f.homeSetIgnored {
 			return strategy.AppLifecycleResult{Operation: "home-set", Package: request.Package, Status: strategy.StatusUnavailable, HomeComponent: "com.google.android.apps.tv.launcherx/com.google.android.apps.tv.launcherx.home.HomeActivity"}, context.DeadlineExceeded
@@ -140,6 +162,9 @@ func (f *portalLauncherFixture) AppLifecycle(_ context.Context, request strategy
 		f.selected = request.Package == portalTVLauncherPackage
 		return strategy.AppLifecycleResult{Operation: "home-set", Package: request.Package, Status: strategy.StatusAvailable, Outcome: "home_verified"}, nil
 	case "accessibility-enable":
+		if f.accessibilityFails {
+			return strategy.AppLifecycleResult{Operation: "accessibility-enable", Package: request.Package, Status: strategy.StatusUnavailable}, fmt.Errorf("accessibility configuration is unavailable")
+		}
 		f.accessibilityEnabled = true
 		enabled := true
 		return strategy.AppLifecycleResult{Operation: "accessibility-enable", Package: request.Package, Status: strategy.StatusAvailable, Outcome: "accessibility_enabled", ServiceConfigured: &enabled, ServiceEnabled: &enabled}, nil
@@ -240,6 +265,85 @@ func TestPortalLauncherHomeSetRequiresUnlockedScreen(t *testing.T) {
 	svc := portalLauncherService(t, fixture)
 	_, err := svc.ActOnPortalLauncher(context.Background(), "tv", "enable", "operator")
 	require.ErrorContains(t, err, "unlocked")
+}
+
+func TestPortalLauncherHealthWarnsWhenSelectedWithoutProtection(t *testing.T) {
+	status := PortalLauncherStatus{Installed: true, Selected: true, Override: &PortalLauncherOverride{}}
+	portalLauncherHealth(&status)
+	require.Equal(t, "healthy", status.Health)
+	require.Contains(t, status.Warning, "protection")
+	require.True(t, status.CanRepair)
+	require.True(t, status.CanDisable)
+	require.False(t, status.CanEnable)
+}
+
+func TestPortalLauncherHealthDisclosesRoleHeldButNotEffectiveHome(t *testing.T) {
+	status := PortalLauncherStatus{
+		Installed:   true,
+		Selected:    false,
+		RoleHolders: []string{portalTVLauncherPackage},
+		Override:    &PortalLauncherOverride{Requested: true, Allowed: true, Connected: true},
+	}
+	portalLauncherHealth(&status)
+	require.Equal(t, "override", status.Health)
+	require.Contains(t, status.Warning, "Google TV")
+	require.Contains(t, status.Warning, "Home role")
+	require.True(t, status.CanDisable)
+	require.False(t, status.CanEnable)
+}
+
+func TestPortalLauncherEnableArmsHomeButtonProtectionWhenHomeAlreadySelected(t *testing.T) {
+	fixture := &portalLauncherFixture{Strategy: fakes.New("android-adb", strategy.StatusAvailable, strategy.CapInput, strategy.CapAppLifecycle), selected: true}
+	svc := portalLauncherService(t, fixture)
+	ctx := context.Background()
+
+	status, err := svc.PortalLauncherStatus(ctx, "tv", "operator")
+	require.NoError(t, err)
+	require.True(t, status.Selected)
+	require.Equal(t, "healthy", status.Health)
+	require.Contains(t, status.Warning, "protection")
+	require.True(t, status.CanRepair)
+
+	armed, err := svc.ActOnPortalLauncher(ctx, "tv", "enable", "operator")
+	require.NoError(t, err)
+	require.True(t, armed.Selected)
+	require.True(t, portalLauncherOverrideActive(armed.Override))
+	require.Empty(t, armed.Warning)
+	require.Contains(t, fixture.calls, strategy.AppLifecycleRequest{Operation: "accessibility-enable", Package: portalTVLauncherPackage, Value: portalTVHomeService})
+	require.Contains(t, fixture.calls, strategy.AppLifecycleRequest{Operation: "deep-link", Package: portalTVLauncherPackage, Value: portalTVHomeDeepLink + "resume"})
+}
+
+func TestPortalLauncherEnableReportsFailureWhenHomeCannotBeProtected(t *testing.T) {
+	fixture := &portalLauncherFixture{Strategy: fakes.New("android-adb", strategy.StatusAvailable, strategy.CapInput, strategy.CapAppLifecycle), homeSetIgnored: true, accessibilityFails: true}
+	svc := portalLauncherService(t, fixture)
+
+	_, err := svc.ActOnPortalLauncher(context.Background(), "tv", "enable", "operator")
+	require.ErrorIs(t, err, ErrPortalLauncherActionFailed)
+}
+
+func TestPortalLauncherStatusSurfacesAppAlertAndBootEvidence(t *testing.T) {
+	fixture := &portalLauncherFixture{
+		Strategy:             fakes.New("android-adb", strategy.StatusAvailable, strategy.CapInput, strategy.CapAppLifecycle),
+		selected:             true,
+		requested:            true,
+		accessibilityEnabled: true,
+		appHealth:            "disconnected",
+		appAlert:             true,
+		bootSeen:             7,
+		bootSet:              true,
+		broadcastState:       "observed",
+	}
+	svc := portalLauncherService(t, fixture)
+	status, err := svc.PortalLauncherStatus(context.Background(), "tv", "operator")
+	require.NoError(t, err)
+	require.True(t, status.Selected)
+	require.True(t, status.AppAlert)
+	require.Equal(t, "disconnected", status.AppHealth)
+	require.NotNil(t, status.Boot)
+	require.Equal(t, int64(7), status.Boot.RouteAttemptedBoot)
+	require.Equal(t, "observed", status.Boot.BroadcastState)
+	require.Contains(t, status.Warning, "protection")
+	require.True(t, status.CanRepair)
 }
 
 func TestPortalLauncherDoesNotTreatRoleHolderAsEffectiveHome(t *testing.T) {

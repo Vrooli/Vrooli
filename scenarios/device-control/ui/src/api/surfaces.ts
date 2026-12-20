@@ -238,8 +238,21 @@ export type DesktopSetupStatus =
         | "local";
     };
 
+export interface ChromeExtensionSetup {
+  available: boolean;
+  folder?: string;
+  extension_id?: string;
+  name?: string;
+  version?: string;
+  channel?: string;
+  protocol_versions?: string[];
+  capabilities?: string[];
+  install_mode?: "store" | "unpacked";
+  store_url?: string;
+}
+
 export const chromeSetup = (signal: AbortSignal) =>
-  request<{ available: boolean; folder?: string }>(root + "/chrome", { signal });
+  request<ChromeExtensionSetup>(root + "/chrome", { signal });
 
 export const inviteChrome = (signal: AbortSignal) =>
   request<{ id: string; expires_at: string; pairing_code: string; bridge_origin: string }>(root + "/chrome", {
@@ -433,6 +446,8 @@ export interface PortalLauncherStatus {
     last_event_at_ms?: number;
     previous_home?: string;
     last_stock_class?: string;
+    last_failure_at_ms?: number;
+    retry_at_ms?: number;
   };
   crash?: {
     reason?: string;
@@ -440,6 +455,16 @@ export interface PortalLauncherStatus {
     crash_class?: string;
     crash_at_ms?: number;
   };
+  boot?: {
+    route_attempted_boot?: number;
+    connected_boot?: number;
+    broadcast_boot?: number;
+    broadcast_state?: string;
+  };
+  app_health?: string;
+  app_alert?: boolean;
+  app_active?: boolean;
+  foreground?: boolean;
   health: "healthy" | "override" | "fallback" | "permission_needed" | "disconnected" | "paused" | "missing";
   message: string;
   warning?: string;

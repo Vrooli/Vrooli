@@ -442,9 +442,14 @@ func TestBrowserTaskSelectsBrokerOnlyFromUserMessage(t *testing.T) {
 		require.NoError(t, err)
 		require.Contains(t, fake.startInput.Prompt, text)
 		if text[0] == 'B' {
+			require.Contains(t, fake.startInput.Prompt, "browser-agent-access")
+			require.Contains(t, fake.startInput.Prompt, "isolated browser by default")
+			require.Contains(t, fake.startInput.Prompt, "approve that tab in Web Console")
+			require.Contains(t, fake.startInput.Prompt, "Leave passwords, OAuth consent")
 			require.Contains(t, fake.startInput.Prompt, "focus_field")
 			require.Contains(t, fake.startInput.Prompt, "dictate")
 		} else {
+			require.NotContains(t, fake.startInput.Prompt, "browser-agent-access")
 			require.NotContains(t, fake.startInput.Prompt, "focus_field")
 		}
 	}

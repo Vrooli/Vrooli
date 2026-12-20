@@ -203,12 +203,23 @@ chrome.runtime.onMessageExternal.addListener((message, sender, respond) => {
       const permission = await chrome.permissions.contains(agentPermissions).catch(() => false);
       const hostAgentTabs = host?.source === sender.origin && host.agentTabs === true;
       respond({
-        installed: true, version: 1, extensionVersion: chrome.runtime.getManifest().version,
+        installed: true, ...bridgeStatusContract(),
         registration: true, standalone: true,
         agentTabs: hostAgentTabs,
         agentTabsAllowed: permission && (agentTabsAllowed === true || host?.agentTabs === true),
       });
     }).catch(() => respond({}));
+    return true;
+  }
+  if (message?.type === 'VROOLI_BRIDGE_RELOAD') {
+    (async () => {
+      if (active || pairing || busy || requestedWorkspace || await recordingInProgress() || await pendingRequest()) {
+        respond({ ok: false, reason: 'busy' });
+        return;
+      }
+      respond({ ok: true });
+      setTimeout(() => chrome.runtime.reload(), 50);
+    })().catch(() => respond({ ok: false, reason: 'failed' }));
     return true;
   }
   if (message?.type === 'VROOLI_BRIDGE_CHECK') {
@@ -260,9 +271,11 @@ async function openAgentTab(message, source) {
     return { ok: false };
   }
   const url = new URL('/chrome-tab.html#agent', source).href;
+  let openedTabId;
   try {
     const { created, groupId } = await createAgentTab(url);
-    for (let i = 0; i < 80; i++) {
+    openedTabId = created.id;
+    for (let i = 0; i < 250; i++) {
       const tab = await tabDeadline(chrome.tabs.get(created.id));
       if (tab.groupId !== groupId || tab.active || tab.incognito) throw new Error();
       if (tab.url === url && !tab.pendingUrl) {
@@ -277,6 +290,9 @@ async function openAgentTab(message, source) {
     }
     throw new Error();
   } catch {
+    if (openedTabId && active?.tabId !== openedTabId) {
+      await chrome.tabs.remove(openedTabId).catch(() => {});
+    }
     if (active?.agentTab) await revoke();
     await clearPending();
     return { ok: false };

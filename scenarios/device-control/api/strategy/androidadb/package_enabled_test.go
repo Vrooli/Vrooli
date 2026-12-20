@@ -54,6 +54,14 @@ func TestPackageEnabledChangeAndExactDefaultRestoreRequireReadback(t *testing.T)
 	require.Equal(t, 1, strings.Count(calls, "pm default-state"))
 	require.NotContains(t, calls, "pm enable --user")
 }
+func TestPackageEnabledRefusesToDisableAHomeHandler(t *testing.T) {
+	runner := enabledTestRunner()
+	runner.responses["adb -s tv shell cmd package query-activities --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME"] = []byte("com.example.home/.HomeActivity\n")
+	_, err := NewWithRunner(runner, "tv").AppLifecycle(context.Background(), strategy.AppLifecycleRequest{Operation: "package-enabled-set", Package: "com.example.home", Value: "disabled-user", ExpectedValue: "default"})
+	require.ErrorContains(t, err, "Home handler")
+	require.NotContains(t, strings.Join(runner.calls, "\n"), "pm disable-user", "a Home handler must never be disabled by this operation")
+}
+
 func TestPackageEnabledMutationRefusesStaleUnknownAndUnrelatedPackages(t *testing.T) {
 	for _, name := range []string{"stale", "unsupported-value", "prefix-collision", "shell-syntax"} {
 		t.Run(name, func(t *testing.T) {

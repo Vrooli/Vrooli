@@ -34,6 +34,8 @@ func Register(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 			{Name: "status", Description: "Show status for a build", Run: func(args []string) error { return runStatus(core, args) }},
 			{Name: "cancel", Description: "Cancel a running build", Run: func(args []string) error { return runCancel(core, args) }},
 			{Name: "download", Description: "Download a completed build as a ZIP archive", Run: func(args []string) error { return runDownload(core, args) }},
+			{Name: "release", Description: "Read the digest-bound release manifest for a ready build", Run: func(args []string) error { return runRelease(core, args) }},
+			{Name: "policy", Description: "Write a managed Chrome or Edge force-install policy for a ready build", Run: func(args []string) error { return runPolicy(core, args) }},
 			{Name: "test", Description: "Install, reload, and validate a ready build in an existing authorized Device Control session", Run: func(args []string) error { return runTest(core, args) }},
 			{Name: "templates", Aliases: []string{"list-templates"}, Description: "List available extension templates", Run: func(args []string) error { return runTemplates(core, args) }},
 			{Name: "builds", Aliases: []string{"list"}, Description: "List recent extension builds", Run: func(args []string) error { return runBuilds(core, args) }},
@@ -283,6 +285,105 @@ func runDownload(core *cliapp.ScenarioApp, args []string) error {
 		return cliapp.PrintReportJSON(os.Stdout, report)
 	}
 	return cliapp.RenderMutationReport(os.Stdout, report)
+}
+
+func runRelease(core *cliapp.ScenarioApp, args []string) error {
+	fs := support.NewFlagSet("extension release")
+	expectedDigest := fs.String("expected-digest", "", "Digest-bound artifact SHA-256 from the build receipt")
+	chromeStoreURL := fs.String("chrome-store-url", "", "Chrome Web Store listing URL to bind into the release")
+	edgeStoreURL := fs.String("edge-store-url", "", "Edge Add-ons listing URL to bind into the release")
+	jsonOutput := cliutil.JSONFlag(fs)
+	if err := support.ParseFlags(fs, args); err != nil {
+		return err
+	}
+	if fs.NArg() < 1 || strings.TrimSpace(*expectedDigest) == "" {
+		return fmt.Errorf("usage: extension release <build-id> --expected-digest SHA256 [--chrome-store-url URL] [--edge-store-url URL]")
+	}
+	id := fs.Arg(0)
+	query := support.BuildQuery(map[string]string{
+		"expected_digest":  *expectedDigest,
+		"chrome_store_url": *chromeStoreURL,
+		"edge_store_url":   *edgeStoreURL,
+	})
+	body, err := core.Get("/extension/artifact/"+id+"/release", query)
+	if err != nil {
+		return err
+	}
+	if *jsonOutput {
+		return support.WriteOutput("", body)
+	}
+	var release struct {
+		ExtensionID      string            `json:"extension_id"`
+		Name             string            `json:"name"`
+		Version          string            `json:"version"`
+		Channel          string            `json:"channel"`
+		ArtifactSHA256   string            `json:"artifact_sha256"`
+		ManifestSHA256   string            `json:"manifest_sha256"`
+		ArtifactBytes    int64             `json:"artifact_bytes"`
+		ProtocolVersions []string          `json:"protocol_versions"`
+		Capabilities     []string          `json:"capabilities"`
+		StoreURLs        map[string]string `json:"store_urls"`
+	}
+	if err := support.Decode(body, &release); err != nil {
+		return err
+	}
+	results := []string{
+		fmt.Sprintf("Build: %s", id),
+		fmt.Sprintf("Extension ID: %s", release.ExtensionID),
+		fmt.Sprintf("Name: %s", release.Name),
+		fmt.Sprintf("Version: %s (%s)", release.Version, release.Channel),
+		fmt.Sprintf("Artifact SHA-256: %s", release.ArtifactSHA256),
+		fmt.Sprintf("Manifest SHA-256: %s", release.ManifestSHA256),
+		fmt.Sprintf("Artifact bytes: %d", release.ArtifactBytes),
+		fmt.Sprintf("Protocols: %s", strings.Join(release.ProtocolVersions, ", ")),
+		fmt.Sprintf("Capabilities: %s", strings.Join(release.Capabilities, ", ")),
+	}
+	for browser, storeURL := range release.StoreURLs {
+		results = append(results, fmt.Sprintf("Store %s: %s", browser, storeURL))
+	}
+	report := cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("Release manifest for build %s", support.ShortID(id))},
+		ResultsHeading: "Release",
+		Results:        results,
+		RetrievalHints: []string{fmt.Sprintf("%s extension policy %s --expected-digest %s", support.CLIName, id, *expectedDigest)},
+	}
+	return cliapp.RenderListReport(os.Stdout, report)
+}
+
+func runPolicy(core *cliapp.ScenarioApp, args []string) error {
+	fs := support.NewFlagSet("extension policy")
+	expectedDigest := fs.String("expected-digest", "", "Digest-bound artifact SHA-256 from the build receipt")
+	browser := fs.String("browser", "chrome", "Managed Chromium browser target: chrome or edge")
+	updateURL := fs.String("update-url", "", "Optional custom update manifest URL; defaults to the browser store update endpoint")
+	output := fs.String("output", "", "Write the policy JSON to this path instead of stdout")
+	if err := support.ParseFlags(fs, args); err != nil {
+		return err
+	}
+	if fs.NArg() < 1 || strings.TrimSpace(*expectedDigest) == "" {
+		return fmt.Errorf("usage: extension policy <build-id> --expected-digest SHA256 [--browser chrome|edge] [--update-url URL] [--output PATH]")
+	}
+	id := fs.Arg(0)
+	query := support.BuildQuery(map[string]string{
+		"expected_digest": *expectedDigest,
+		"browser":         *browser,
+		"update_url":      *updateURL,
+	})
+	body, err := core.Get("/extension/artifact/"+id+"/policy", query)
+	if err != nil {
+		return err
+	}
+	if err := support.WriteOutput(*output, body); err != nil {
+		return err
+	}
+	if strings.TrimSpace(*output) != "" {
+		report := cliapp.MutationReport{
+			Result:      []string{fmt.Sprintf("Wrote managed %s policy for build %s", *browser, support.ShortID(id))},
+			Changes:     []string{fmt.Sprintf("Wrote %d bytes to %s", len(body), *output)},
+			NextCommand: []string{fmt.Sprintf("%s extension release %s --expected-digest %s", support.CLIName, id, *expectedDigest)},
+		}
+		return cliapp.RenderMutationReport(os.Stdout, report)
+	}
+	return nil
 }
 
 func runTest(core *cliapp.ScenarioApp, args []string) error {

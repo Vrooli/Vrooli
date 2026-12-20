@@ -32,10 +32,10 @@ class ProgramTest(unittest.TestCase):
     def test_contract_declares_the_read_receipt_owner(self):
         contract = json.loads((ROOT / "do-task.json").read_text())
         bindings = {item["id"]: item["effect"] for item in contract["bindings"]}
-        self.assertEqual("write", bindings["browser-automation-studio/workflows/execute"])
-        self.assertEqual("read", bindings["browser-automation-studio/executions/get"])
-        self.assertEqual("read", bindings["browser-automation-studio/executions/wait-for"])
-        self.assertEqual("write", bindings["browser-automation-studio/executions/stop"])
+        self.assertEqual("write", bindings["device-control/browser/workflows/execute"])
+        self.assertEqual("read", bindings["device-control/browser/executions/get"])
+        self.assertEqual("read", bindings["device-control/browser/executions/wait-for"])
+        self.assertEqual("write", bindings["device-control/browser/executions/stop"])
 
     def run_program(self, inputs, browser, desktop):
         if not hasattr(browser, "executions"):
@@ -65,7 +65,7 @@ class ProgramTest(unittest.TestCase):
             browser.executions.wait_for = lambda **kwargs: Handle([{"status": "completed"}])
         if not hasattr(browser.executions, "stop"):
             browser.executions.stop = lambda **kwargs: Handle([{"status": "stopped"}])
-        scope = {"inputs": inputs, "browser_automation_studio": browser, "device_control": desktop, "program": RuntimeProgram(inputs)}
+        scope = {"inputs": inputs, "device_control": NS(browser=browser, **vars(desktop)), "program": RuntimeProgram(inputs)}
         with contextlib.redirect_stdout(io.StringIO()):
             exec(compile((ROOT / "do-task.py").read_text(), "do-task.py", "exec"), scope)
         return scope["envelope"]
@@ -206,7 +206,7 @@ class ProgramTest(unittest.TestCase):
         browser = NS(workflows=NS(execute=lambda **kw: Handle([], {"status": "completed", "executionId": "b-json"})))
         desktop = NS(flow=NS(replay=lambda **kw: Handle([], {"disposition": "passed", "runId": "d-json"})))
         stdout = io.StringIO()
-        scope = {"inputs": self.valid(), "browser_automation_studio": browser, "device_control": desktop, "program": RuntimeProgram(self.valid())}
+        scope = {"inputs": self.valid(), "device_control": NS(browser=browser, **vars(desktop)), "program": RuntimeProgram(self.valid())}
         with contextlib.redirect_stdout(stdout):
             exec(compile((ROOT / "do-task.py").read_text(), "do-task.py", "exec"), scope)
         self.assertEqual(scope["envelope"], json.loads(stdout.getvalue()))

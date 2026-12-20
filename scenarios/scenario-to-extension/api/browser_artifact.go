@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+	browserextension "github.com/vrooli/vrooli/packages/browserextension-go"
 )
 
 const (
@@ -32,23 +33,21 @@ const (
 type BrowserExtensionArtifactMetadata struct {
 	ArtifactRef     string   `json:"artifact_ref"`
 	ArtifactSHA256  string   `json:"artifact_sha256"`
+	ArtifactBytes   int64    `json:"artifact_bytes"`
 	ManifestSHA256  string   `json:"manifest_sha256"`
 	ExtensionID     string   `json:"extension_id"`
+	Name            string   `json:"name"`
 	Version         string   `json:"version"`
 	Permissions     []string `json:"permissions"`
 	HostPermissions []string `json:"host_permissions"`
 	PermissionProbe string   `json:"permission_probe,omitempty"`
-}
 
-type extensionManifestForBrowserArtifact struct {
-	ManifestVersion         int      `json:"manifest_version"`
-	Name                    string   `json:"name"`
-	Version                 string   `json:"version"`
-	Key                     string   `json:"key"`
-	Permissions             []string `json:"permissions"`
-	OptionalPermissions     []string `json:"optional_permissions"`
-	HostPermissions         []string `json:"host_permissions"`
-	OptionalHostPermissions []string `json:"optional_host_permissions"`
+	OptionalPermissions     []string          `json:"optional_permissions"`
+	OptionalHostPermissions []string          `json:"optional_host_permissions"`
+	Channel                 string            `json:"channel"`
+	ProtocolVersions        []string          `json:"protocol_versions"`
+	Capabilities            []string          `json:"capabilities"`
+	StoreURLs               map[string]string `json:"store_urls,omitempty"`
 }
 
 // prepareBrowserExtensionManifest gives unpacked Chromium installs a stable
@@ -98,29 +97,10 @@ func prepareBrowserExtensionManifest(root string) error {
 	return nil
 }
 
-// chromeExtensionID derives Chromium's 32-character a-p ID from a manifest
-// key's base64 DER SubjectPublicKeyInfo. Only RSA public keys are accepted.
+// chromeExtensionID keeps the package-local verification helper while the
+// shared browser-extension contract owns ID derivation.
 func chromeExtensionID(encodedPublicKey string) (string, error) {
-	der, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encodedPublicKey))
-	if err != nil || len(der) == 0 {
-		return "", errors.New("manifest key is not valid base64")
-	}
-	publicKey, err := x509.ParsePKIXPublicKey(der)
-	if err != nil {
-		return "", fmt.Errorf("parse manifest public key: %w", err)
-	}
-	rsaKey, ok := publicKey.(*rsa.PublicKey)
-	if !ok || rsaKey.N == nil || rsaKey.N.BitLen() < 2048 {
-		return "", errors.New("manifest public key must be RSA with at least 2048 bits")
-	}
-	digest := sha256.Sum256(der)
-	const alphabet = "abcdefghijklmnop"
-	var id strings.Builder
-	for _, value := range digest[:16] {
-		id.WriteByte(alphabet[value>>4])
-		id.WriteByte(alphabet[value&0x0f])
-	}
-	return id.String(), nil
+	return browserextension.ExtensionIDFromKey(encodedPublicKey)
 }
 
 func (bm *BuildManager) VerifyBrowserExtensionArtifact(buildID, expectedDigest string) (BrowserExtensionArtifactMetadata, error) {
@@ -189,11 +169,8 @@ func (bm *BuildManager) VerifyBrowserExtensionArtifact(buildID, expectedDigest s
 	if readErr != nil || closeErr != nil || len(manifestBytes) > maxBrowserExtensionManifestBytes {
 		return BrowserExtensionArtifactMetadata{}, errors.New("release artifact manifest cannot be read within size limit")
 	}
-	var manifest extensionManifestForBrowserArtifact
-	if err := json.Unmarshal(manifestBytes, &manifest); err != nil {
-		return BrowserExtensionArtifactMetadata{}, errors.New("release artifact manifest is invalid JSON")
-	}
-	if manifest.ManifestVersion != 3 || strings.TrimSpace(manifest.Name) == "" || strings.TrimSpace(manifest.Version) == "" {
+	manifest, err := browserextension.ParseManifest(manifestBytes)
+	if err != nil {
 		return BrowserExtensionArtifactMetadata{}, errors.New("release artifact manifest does not meet the MV3 identity contract")
 	}
 	manifestHash := sha256.Sum256(manifestBytes)
@@ -201,7 +178,7 @@ func (bm *BuildManager) VerifyBrowserExtensionArtifact(buildID, expectedDigest s
 	if build.ManifestSHA256 == "" || manifestDigest != build.ManifestSHA256 {
 		return BrowserExtensionArtifactMetadata{}, errors.New("release artifact manifest differs from the artifact owner's validated manifest")
 	}
-	extensionID, err := chromeExtensionID(manifest.Key)
+	extensionID, err := browserextension.ExtensionIDFromManifest(manifest)
 	if err != nil {
 		return BrowserExtensionArtifactMetadata{}, fmt.Errorf("derive extension id from release artifact: %w", err)
 	}
@@ -226,12 +203,41 @@ func (bm *BuildManager) VerifyBrowserExtensionArtifact(buildID, expectedDigest s
 		}
 		permissionProbe = "chrome.permissions.getAll.v1"
 	}
+	sourceMetadata := browserextension.DefaultSourceMetadata()
+	for _, entry := range archive.File {
+		if entry.Name != browserextension.MetadataFileName {
+			continue
+		}
+		if entry.UncompressedSize64 == 0 || entry.UncompressedSize64 > 256<<10 {
+			return BrowserExtensionArtifactMetadata{}, errors.New("release artifact has an invalid extension metadata file")
+		}
+		reader, err := entry.Open()
+		if err != nil {
+			return BrowserExtensionArtifactMetadata{}, errors.New("release artifact extension metadata cannot be opened")
+		}
+		rawMetadata, readErr := io.ReadAll(io.LimitReader(reader, (256<<10)+1))
+		closeErr := reader.Close()
+		if readErr != nil || closeErr != nil || len(rawMetadata) > 256<<10 {
+			return BrowserExtensionArtifactMetadata{}, errors.New("release artifact extension metadata cannot be read within size limit")
+		}
+		sourceMetadata, err = browserextension.ParseSourceMetadata(rawMetadata)
+		if err != nil {
+			return BrowserExtensionArtifactMetadata{}, fmt.Errorf("release artifact extension metadata is invalid: %w", err)
+		}
+		break
+	}
 	return BrowserExtensionArtifactMetadata{
-		ArtifactRef: buildID, ArtifactSHA256: build.ArtifactSHA256,
-		ManifestSHA256: manifestDigest, ExtensionID: extensionID, Version: manifest.Version,
-		Permissions:     sortedUnique(append(manifest.Permissions, manifest.OptionalPermissions...)),
-		HostPermissions: sortedUnique(append(manifest.HostPermissions, manifest.OptionalHostPermissions...)),
-		PermissionProbe: permissionProbe,
+		ArtifactRef: buildID, ArtifactSHA256: build.ArtifactSHA256, ArtifactBytes: build.ArtifactBytes,
+		ManifestSHA256: manifestDigest, ExtensionID: extensionID, Name: manifest.Name, Version: manifest.Version,
+		Permissions:             sortedUnique(append(append([]string(nil), manifest.Permissions...), manifest.OptionalPermissions...)),
+		HostPermissions:         sortedUnique(append(append([]string(nil), manifest.HostPermissions...), manifest.OptionalHostPermissions...)),
+		OptionalPermissions:     sortedUnique(manifest.OptionalPermissions),
+		OptionalHostPermissions: sortedUnique(manifest.OptionalHostPermissions),
+		PermissionProbe:         permissionProbe,
+		Channel:                 sourceMetadata.Channel,
+		ProtocolVersions:        sourceMetadata.ProtocolVersions,
+		Capabilities:            sourceMetadata.Capabilities,
+		StoreURLs:               sourceMetadata.StoreURLs,
 	}, nil
 }
 
@@ -261,4 +267,100 @@ func browserExtensionArtifactMetadataHandler(w http.ResponseWriter, r *http.Requ
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	writeJSON(w, metadata, "verified browser extension artifact metadata")
+}
+
+func (bm *BuildManager) BrowserExtensionReleaseManifest(buildID, expectedDigest string, storeOverrides map[string]string) (browserextension.ReleaseManifest, error) {
+	metadata, err := bm.VerifyBrowserExtensionArtifact(buildID, expectedDigest)
+	if err != nil {
+		return browserextension.ReleaseManifest{}, err
+	}
+	source := browserextension.SourceMetadata{
+		SchemaVersion:    1,
+		Channel:          metadata.Channel,
+		ProtocolVersions: metadata.ProtocolVersions,
+		Capabilities:     metadata.Capabilities,
+		StoreURLs:        metadata.StoreURLs,
+	}
+	artifact := browserextension.ArtifactMetadata{
+		ExtensionID:             metadata.ExtensionID,
+		Name:                    metadata.Name,
+		Version:                 metadata.Version,
+		ArtifactSHA256:          metadata.ArtifactSHA256,
+		ManifestSHA256:          metadata.ManifestSHA256,
+		ArtifactBytes:           metadata.ArtifactBytes,
+		Permissions:             permissionDifference(metadata.Permissions, metadata.OptionalPermissions),
+		OptionalPermissions:     metadata.OptionalPermissions,
+		HostPermissions:         permissionDifference(metadata.HostPermissions, metadata.OptionalHostPermissions),
+		OptionalHostPermissions: metadata.OptionalHostPermissions,
+	}
+	return browserextension.NewReleaseManifest(artifact, source, storeOverrides)
+}
+
+func browserExtensionReleaseHandler(w http.ResponseWriter, r *http.Request) {
+	buildID := mux.Vars(r)["build_id"]
+	overrides := map[string]string{}
+	for browser, parameter := range map[string]string{
+		"chrome": "chrome_store_url",
+		"edge":   "edge_store_url",
+	} {
+		if value := strings.TrimSpace(r.URL.Query().Get(parameter)); value != "" {
+			if err := browserextension.ValidateStoreURL(value); err != nil {
+				respondWithError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			overrides[browser] = value
+		}
+	}
+	release, err := buildManager.BrowserExtensionReleaseManifest(buildID, r.URL.Query().Get("expected_digest"), overrides)
+	if err != nil {
+		respondWithError(w, http.StatusConflict, err.Error())
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	writeJSON(w, release, "verified browser extension release manifest")
+}
+
+func browserExtensionPolicyHandler(w http.ResponseWriter, r *http.Request) {
+	buildID := mux.Vars(r)["build_id"]
+	metadata, err := buildManager.VerifyBrowserExtensionArtifact(buildID, r.URL.Query().Get("expected_digest"))
+	if err != nil {
+		respondWithError(w, http.StatusConflict, err.Error())
+		return
+	}
+	browser := strings.TrimSpace(r.URL.Query().Get("browser"))
+	if browser == "" {
+		browser = "chrome"
+	}
+	updateURL := strings.TrimSpace(r.URL.Query().Get("update_url"))
+	if updateURL == "" {
+		updateURL, err = browserextension.DefaultStoreUpdateURL(browser)
+		if err != nil {
+			respondWithError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+	policy, err := browserextension.ForceInstallPolicy(metadata.ExtensionID, updateURL)
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(policy)
+}
+
+func permissionDifference(combined, optional []string) []string {
+	optionalSet := make(map[string]struct{}, len(optional))
+	for _, value := range optional {
+		optionalSet[value] = struct{}{}
+	}
+	result := make([]string, 0, len(combined))
+	for _, value := range combined {
+		if _, ok := optionalSet[value]; !ok {
+			result = append(result, value)
+		}
+	}
+	return result
 }

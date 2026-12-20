@@ -19,6 +19,7 @@ import (
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/principalrole"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/sessionpermission"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/operator"
 )
 
 const (
@@ -53,6 +54,7 @@ type paneSessionListRequest struct {
 	RunID             string `json:"run_id"`
 	GrantReceipt      string `json:"grant_receipt"`
 	ProfileID         string `json:"profile_id"`
+	OwnerSubject      string `json:"owner_subject,omitempty"`
 }
 
 const paneReceiptPath = "/internal/pane-stream-receipts"
@@ -128,7 +130,7 @@ func registerPaneReceiptHandlers(route chi.Router, prefix string, authority *Pan
 			}
 			if pair {
 				w.Header().Set("Cache-Control", "no-store")
-				handoff, err := authority.pairSelectedTab(req.Context(), runID, body.GrantReceipt, body.ProfileID, body.IdentityToken, body.DedicatedAgentTab)
+				handoff, err := authority.pairSelectedTab(req.Context(), runID, body.GrantReceipt, body.ProfileID, body.IdentityToken, body.DedicatedAgentTab, body.OwnerSubject)
 				if err != nil {
 					writeErrorStatus(w, http.StatusConflict, err)
 					return
@@ -367,7 +369,7 @@ const BrowserPaneIssuerPrincipalIdentity = "scenario-authenticator/service-princ
 
 // Rotate under the same lock as PairSelectedTab. A retry invalidates the old
 // code without extending the original consent window or touching active tabs.
-func (a *PaneStreamReceiptAuthority) rotatePendingPairing(runID uuid.UUID, grant, profile string, dedicated bool) (map[string]any, error) {
+func (a *PaneStreamReceiptAuthority) rotatePendingPairing(runID uuid.UUID, grant, profile string, dedicated bool, ownerKey string) (map[string]any, error) {
 	unavailable := errors.New("no pending selected-tab request")
 	b := a.broker
 	if b == nil || runID == uuid.Nil || grant == "" || profile == "" {
@@ -387,12 +389,18 @@ func (a *PaneStreamReceiptAuthority) rotatePendingPairing(runID uuid.UUID, grant
 		if e.pairingConsumed || e.pairingCodeHash == "" || !e.pairingExpires.After(now) || e.revoking.Load() || e.closed {
 			continue
 		}
+		if ownerKey != "" && e.ownerKey != "" && e.ownerKey != ownerKey {
+			continue
+		}
 		if newest == nil || e.openedAt.After(newest.openedAt) {
 			newest = e
 		}
 	}
 	if newest == nil {
 		return nil, unavailable
+	}
+	if newest.ownerKey == "" && ownerKey != "" {
+		newest.ownerKey = ownerKey
 	}
 	code, err := randomBridgeToken()
 	if err != nil {
@@ -406,10 +414,11 @@ func (a *PaneStreamReceiptAuthority) rotatePendingPairing(runID uuid.UUID, grant
 
 // Agent Manager can supply the current identity before a managed browser
 // exists. Keep live managed credentials as a fallback for older senders.
-func (a *PaneStreamReceiptAuthority) pairSelectedTab(ctx context.Context, id uuid.UUID, grant, profile, token string, dedicated bool) (map[string]any, error) {
+func (a *PaneStreamReceiptAuthority) pairSelectedTab(ctx context.Context, id uuid.UUID, grant, profile, token string, dedicated bool, ownerSubject string) (map[string]any, error) {
 	a.pairMu.Lock()
 	defer a.pairMu.Unlock()
-	result, unavailable := a.rotatePendingPairing(id, grant, profile, dedicated)
+	ownerKey := operator.SubjectKey(strings.TrimSpace(ownerSubject))
+	result, unavailable := a.rotatePendingPairing(id, grant, profile, dedicated, ownerKey)
 	b := a.broker
 	if unavailable == nil || b == nil || b.manager == nil || profile == "" || id == uuid.Nil || grant == "" {
 		return result, unavailable
@@ -437,15 +446,25 @@ func (a *PaneStreamReceiptAuthority) pairSelectedTab(ctx context.Context, id uui
 		if owned, ok := b.manager.Get(source.sessionID); !ok || owned != source.session {
 			return nil, unavailable
 		}
-		if retry, err := a.rotatePendingPairing(id, grant, profile, dedicated); err == nil {
+		if retry, err := a.rotatePendingPairing(id, grant, profile, dedicated, ownerKey); err == nil {
 			return retry, nil
 		}
 		token = source.identityToken
 	}
 	credentials := WithBrowserAgentCredentials(ctx, token, grant)
+	if ownerKey != "" {
+		credentials = context.WithValue(credentials, operatorOwnerKeyKey{}, ownerKey)
+	}
 	info, err := b.openForRun(credentials, OpenRequest{Backend: "user_attached", PermissionRef: profile, GrantReceipt: grant}, id, dedicated)
 	if err != nil || info.PairingCode == "" {
 		return nil, unavailable
+	}
+	if ownerKey != "" {
+		b.mu.Lock()
+		if e := b.entries[info.SessionID]; e != nil && e.ownerKey == "" {
+			e.ownerKey = ownerKey
+		}
+		b.mu.Unlock()
 	}
 	return map[string]any{"session_id": info.SessionID, "pairing_code": info.PairingCode, "bridge_origin": origin, "expires_at": info.PairingExpires}, nil
 }

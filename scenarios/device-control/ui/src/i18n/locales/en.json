@@ -299,7 +299,9 @@
     "shareStep2": "Click the Vrooli Device Control extension icon in Chrome's toolbar.",
     "shareStep3": "Choose “Share this tab”. Vrooli connects automatically when you confirm.",
     "shareStatus": "Waiting for you to confirm in Chrome…",
-    "sharePrivacy": "Only the tab you confirm is shared. Passwords, approval prompts and other tabs stay with you."
+    "sharePrivacy": "Only the tab you confirm is shared. Passwords, approval prompts and other tabs stay with you.",
+    "storeHint": "Add the extension once from the Chrome Web Store. Chrome keeps it updated automatically.",
+    "storeUpdate": "Chrome Web Store keeps this extension updated automatically. Check again after the update finishes."
   },
   "connect": {
     "chrome": "Google Chrome",
@@ -738,13 +740,19 @@
       "unavailable": "Unavailable"
     },
     "homePortal": "Portal TV",
-    "overrideLabel": "Home override",
+    "overrideLabel": "Home button protection",
     "overrideStates": {
-      "active": "Active",
-      "off": "Not enabled",
+      "active": "Armed",
+      "off": "Not armed",
       "blocked": "Permission needed",
       "disconnected": "Disconnected",
       "paused": "Recovering",
+      "unknown": "Unknown"
+    },
+    "bootProtection": "Boot protection",
+    "bootStates": {
+      "observed": "Ran after boot",
+      "unavailable": "Not confirmed",
       "unknown": "Unknown"
     },
     "details": "Technical details",

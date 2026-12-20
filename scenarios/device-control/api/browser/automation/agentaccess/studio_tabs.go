@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/browsertargets"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/driver"
 )
 
 // StudioTabs holds explicitly selected personal tabs for human operators.
@@ -366,9 +367,13 @@ func (t *StudioTab) Input(ctx context.Context, token string, in TabInput) error 
 	default:
 		return browsertargets.ErrInvalid
 	}
-	action, err := in.action(&t.viewport, nil)
+	action, err := in.action(&t.viewport, studioURL)
 	if err != nil {
-		return browsertargets.ErrViewportChanged
+		var driverErr *driver.Error
+		if errors.As(err, &driverErr) {
+			return browsertargets.ErrViewportChanged
+		}
+		return err
 	}
 	ctx, stop := context.WithTimeout(ctx, 3*time.Second)
 	defer stop()
@@ -380,4 +385,49 @@ func (t *StudioTab) Input(ctx context.Context, token string, in TabInput) error 
 		return browsertargets.ErrUnavailable
 	}
 	return nil
+}
+
+// Command navigates or changes history under the same short human lease.
+// The revision is filled from the last captured frame when the caller does
+// not supply one, so the surface address bar needs no hidden protocol fields.
+func (t *StudioTab) Command(ctx context.Context, token string, in TabInput) (string, error) {
+	t.wire.Lock()
+	defer t.wire.Unlock()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if !t.ready() || !t.holds(token) {
+		return "", browsertargets.ErrLease
+	}
+	if in.Type != "navigate" && in.Type != "history" {
+		return "", browsertargets.ErrInvalid
+	}
+	if in.Source == "" {
+		in.Source = t.viewport.tabInputSource
+	}
+	action, err := in.action(&t.viewport, studioURL)
+	if err != nil {
+		var driverErr *driver.Error
+		if errors.As(err, &driverErr) {
+			return "", browsertargets.ErrViewportChanged
+		}
+		return "", err
+	}
+	ctx, stop := context.WithTimeout(ctx, 3*time.Second)
+	defer stop()
+	address, err := t.socket.CurrentURL(ctx)
+	if err != nil || address != t.viewport.tabInputURL || !t.holds(token) || !t.ready() || ctx.Err() != nil {
+		return "", browsertargets.ErrViewportChanged
+	}
+	if err = t.socket.Act(ctx, action); err != nil {
+		return "", browsertargets.ErrUnavailable
+	}
+	if action.Type == "navigate" {
+		t.address = action.URL
+		return action.URL, nil
+	}
+	if next, err := t.socket.CurrentURL(ctx); err == nil && next != "" {
+		t.address = next
+		return next, nil
+	}
+	return t.address, nil
 }

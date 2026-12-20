@@ -23,7 +23,7 @@ let lastFailure;
 // MV3 classic workers import synchronously. Listeners register before Chrome
 // delivers the first event and share exactly one in-memory lease.
 importScripts(
-  'policy.js', 'targets.js', 'native-input.js', 'capture.js', 'recorder.js',
+  'policy.js', 'contract.js', 'targets.js', 'native-input.js', 'capture.js', 'recorder.js',
   'lease.js', 'commands.js', 'registered-host.js', 'return.js', 'workspace.js',
 );
 

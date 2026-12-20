@@ -13,6 +13,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/scopecatalog"
 	agent "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/agents"
 	agentRPC "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/agents/agents_v1connect"
@@ -32,11 +33,24 @@ var DeviceAppEndpoints = []module.EndpointDescriptor{
 }
 
 type deviceApps struct {
+	devices rpc.DeviceServiceClient
+	agents  agentRPC.AgentServiceClient
 	resolve func(context.Context, string) (string, error)
 }
 
+func newDeviceApps(transport http.RoundTripper) deviceApps {
+	// Portal checks the account at ingress. The private hop carries no
+	// caller credentials, cookies, or user-selected Device Control endpoint.
+	client := &http.Client{Transport: transport, Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return deviceApps{
+		devices: rpc.NewDeviceServiceClient(client, localhttp.BaseURL, connect.WithReadMaxBytes(2<<20)),
+		agents:  agentRPC.NewAgentServiceClient(client, localhttp.BaseURL),
+		resolve: discovery.ResolveScenarioURLDefault,
+	}
+}
+
 func DeviceAppsModule() module.Module {
-	return deviceAppModule(deviceApps{discovery.ResolveScenarioURLDefault}, chatauth.FromEnvironment(nil))
+	return deviceAppModule(newDeviceApps(localhttp.NewScenarioTransport("device-control", false)), chatauth.FromEnvironment(nil))
 }
 
 func deviceAppModule(h deviceApps, auth connect.Interceptor) module.Module {
@@ -55,23 +69,16 @@ func deviceAppModule(h deviceApps, auth connect.Interceptor) module.Module {
 	}}
 }
 
-var localDeviceHTTP = &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{IdleConnTimeout: 30 * time.Second}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+var localSkillHTTP = &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{IdleConnTimeout: 30 * time.Second}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 func (h deviceApps) owner(ctx context.Context, header http.Header, write bool) (rpc.DeviceServiceClient, error) {
 	p, ok := chatauth.VerifiedAccount(ctx)
-	if !ok || len(header.Values("X-Agent-Identity-Token")) > 0 || !scopecatalog.MatchCapability(p.Scopes, "device-control:read") || (write && !scopecatalog.MatchCapability(p.Scopes, "device-control:write")) {
+	if !ok || len(header.Values("X-Agent-Identity-Token")) > 0 || len(header.Values("X-Agent-Operation-Token")) > 0 || len(header.Values("X-Vrooli-Workspace-Target-Credential")) > 0 || !scopecatalog.MatchCapability(p.Scopes, "device-control:read") || (write && !scopecatalog.MatchCapability(p.Scopes, "device-control:write")) {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("operator device permission required"))
 	}
-	return h.localOwner(ctx)
+	return h.devices, nil
 }
 
-func (h deviceApps) localOwner(ctx context.Context) (rpc.DeviceServiceClient, error) {
-	base, err := h.localURL(ctx, "device-control")
-	if err != nil {
-		return nil, err
-	}
-	return rpc.NewDeviceServiceClient(localDeviceHTTP, base, connect.WithReadMaxBytes(2<<20)), nil
-}
 func (h deviceApps) localURL(ctx context.Context, name string) (string, error) {
 	base, err := h.resolve(ctx, name)
 	u, parseErr := url.Parse(base)
@@ -85,9 +92,8 @@ func (h deviceApps) localURL(ctx context.Context, name string) (string, error) {
 	return base, nil
 }
 
-func deviceCall[I, O any](ctx context.Context, header http.Header, msg *I, call func(context.Context, *connect.Request[I]) (*connect.Response[O], error)) (*O, error) {
+func deviceCall[I, O any](ctx context.Context, msg *I, call func(context.Context, *connect.Request[I]) (*connect.Response[O], error)) (*O, error) {
 	req := connect.NewRequest(msg)
-	req.Header().Set("Authorization", header.Get("Authorization"))
 	res, err := call(ctx, req)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeOf(err), errors.New("device operation unconfirmed"))
@@ -95,8 +101,8 @@ func deviceCall[I, O any](ctx context.Context, header http.Header, msg *I, call 
 	return res.Msg, nil
 }
 
-func deviceTargets(ctx context.Context, header http.Header, client rpc.DeviceServiceClient, allowLaunch, allowSelection bool) ([]*d.Device, error) {
-	inventory, err := deviceCall(ctx, header, &d.ListDevicesRequest{}, client.ListDevices)
+func deviceTargets(ctx context.Context, client rpc.DeviceServiceClient, allowLaunch, allowSelection bool) ([]*d.Device, error) {
+	inventory, err := deviceCall(ctx, &d.ListDevicesRequest{}, client.ListDevices)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +129,7 @@ func (h deviceApps) list(ctx context.Context, r *connect.Request[d.ListDevicesRe
 	if err != nil {
 		return nil, err
 	}
-	targets, err := deviceTargets(ctx, r.Header(), client, true, true)
+	targets, err := deviceTargets(ctx, client, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +146,7 @@ func (h deviceApps) launch(ctx context.Context, r *connect.Request[d.LaunchAppRe
 	if !pinned || id == "" || app == "" || len(app) > 256 || strings.IndexFunc(app, unicode.IsControl) >= 0 || r.Msg.Wake || r.Msg.Actor != "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("exact device and app required"))
 	}
-	targets, err := deviceTargets(ctx, r.Header(), client, true, false)
+	targets, err := deviceTargets(ctx, client, true, false)
 	if err != nil {
 		return nil, err
 	}
@@ -148,7 +154,7 @@ func (h deviceApps) launch(ctx context.Context, r *connect.Request[d.LaunchAppRe
 		if target.Id != id {
 			continue
 		}
-		result, err := deviceCall(ctx, r.Header(), &d.LaunchAppRequest{Device: "id:" + id, App: app, Actor: "portal"}, client.LaunchApp)
+		result, err := deviceCall(ctx, &d.LaunchAppRequest{Device: "id:" + id, App: app, Actor: "portal"}, client.LaunchApp)
 		if err != nil {
 			return nil, err
 		}
@@ -171,7 +177,7 @@ func (h deviceApps) selectControl(ctx context.Context, r *connect.Request[agent.
 	if id == "" || label == "" || len(label) > 128 || strings.IndexFunc(label, unicode.IsControl) >= 0 || r.Msg.Goal != "" || r.Msg.Actor != "" || r.Msg.DryRun || r.Msg.AiSource != "" || r.Msg.ExpectScreenState != "" || r.Msg.ExpectForegroundPackage != "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("exact device and selection required"))
 	}
-	targets, err := deviceTargets(ctx, r.Header(), client, false, true)
+	targets, err := deviceTargets(ctx, client, false, true)
 	if err != nil {
 		return nil, err
 	}
@@ -188,16 +194,12 @@ func (h deviceApps) selectControl(ctx context.Context, r *connect.Request[agent.
 	if err != nil {
 		return nil, err
 	}
-	skill, err := skillRPC.NewSkillsServiceClient(localDeviceHTTP, manager).GetSkill(ctx, connect.NewRequest(&skills.GetSkillRequest{Id: "device-control"}))
+	skill, err := skillRPC.NewSkillsServiceClient(localSkillHTTP, manager).GetSkill(ctx, connect.NewRequest(&skills.GetSkillRequest{Id: "device-control"}))
 	if err != nil || skill.Msg.GetSkill().GetId() != "device-control" || skill.Msg.GetSkill().GetContent() == "" {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("device skill unavailable"))
 	}
-	base, err := h.localURL(ctx, "device-control")
-	if err != nil {
-		return nil, err
-	}
 	request := &agent.StartAgentRequest{Goal: "select_visible_control", DeviceId: id, Actor: "portal", SkillAvailable: true, ExpectSelected: label, AiSource: "local", MaxIterations: 1, MaxDurationMs: 20000, PlanningMode: "direct", ObservationPreference: "semantic-only"}
-	result, err := deviceCall(ctx, r.Header(), request, agentRPC.NewAgentServiceClient(localDeviceHTTP, base).StartAgent)
+	result, err := deviceCall(ctx, request, h.agents.StartAgent)
 	if err != nil {
 		return nil, err
 	}

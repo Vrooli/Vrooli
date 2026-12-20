@@ -1,5 +1,33 @@
 # Progress — Portal
 
+## Launcher health, retry and Device Control management — 2026-12-18
+
+The TV launcher no longer turns a transient Home routing or foreground-start
+failure into a silent permanent fallback to Google TV: `HomeOverrideService`
+keeps the override requested, records the typed pause reason and retries with
+bounded 2–30 s backoff, while an explicit Portal setting pause still disables
+it. A crash recorder preserves the local exception class, thread and stack
+fingerprint, and the launcher reopens itself once after a recent crash while
+still selected Home. `LauncherHealthPolicy` exposes one health state through
+the read-only status provider, a Home-screen warning banner, Settings → Home,
+and Device Control's new Portal TV launcher card (detected from app-lifecycle
+capability), which lets an operator make Portal TV the default Home app,
+restore Google TV, or repair the override after an unlocked-screen check.
+`vrooli-portal://home?action=pause|resume` connects those actions to the
+existing native integration without touching Android Home ownership outside the
+typed lifecycle endpoint.
+
+Follow-up the same day: Device Control launcher status and actions now use
+non-exclusive observation sessions, so polling no longer hides the remote
+controls or fails with `control_busy` while the operator is driving the TV. The
+`resume` deep link arms the override without opening TV Accessibility settings
+when Device Control has already enabled the service through its typed lifecycle
+step. Signed daily `0.4.72`/code90 is installed on the physical Hisense Google
+TV; physical verification confirmed Repair/Enable reaches
+`com.vrooli.portal.tv.home/com.vrooli.portal.tv.HomeActivity` on HOME,
+Restore returns Google TV, Enable returns to Portal, and launcher status polling
+leaves the Device Control surface driver idle.
+
 ## Secure TV gateway and voice overlay completion — 2026-12-15
 
 Portal now provisions a private LAN CA and rotating server leaf in scenario data

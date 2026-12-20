@@ -3,6 +3,7 @@ package agentaccess
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/driver"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/session"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/sessionpermission"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/operator"
 )
 
 func TestOriginPatternPreservesWildcardAndPortScope(t *testing.T) {
@@ -58,7 +60,7 @@ func TestResolveBrowserOpenBindsProfileToAMRunContext(t *testing.T) {
 			http.Error(w, "missing trusted credentials", http.StatusUnauthorized)
 			return
 		}
-		_, _ = w.Write([]byte(`{"caller_id":"run:run-1","run_id":"run-1","grant_receipt":"receipt-1","harness":"codex","capability":{"enabled":true,"permissions":{"profileId":"audio-profile","audioMode":"pipewire_qualification"}}}`))
+		_, _ = w.Write([]byte(`{"caller_id":"run:run-1","run_id":"run-1","grant_receipt":"receipt-1","harness":"codex","owner_subject":"alice","identity_expires_at":"2030-01-02T03:04:05Z","capability":{"enabled":true,"permissions":{"profileId":"audio-profile","audioMode":"pipewire_qualification"}}}`))
 	}))
 	defer server.Close()
 	resolver := &AgentManagerRunContext{BaseURL: server.URL, Client: server.Client()}
@@ -67,7 +69,7 @@ func TestResolveBrowserOpenBindsProfileToAMRunContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if trusted.CallerID != "run:run-1" || trusted.RunID != "run-1" || trusted.PermissionRef != "audio-profile" || trusted.GrantReceipt != "receipt-1" || trusted.IdentityToken != "signed-token" {
+	if trusted.CallerID != "run:run-1" || trusted.RunID != "run-1" || trusted.PermissionRef != "audio-profile" || trusted.GrantReceipt != "receipt-1" || trusted.IdentityToken != "signed-token" || trusted.OwnerKey != operator.SubjectKey("alice") || trusted.TokenExpiresAt.UTC().Format("2006-01-02T15:04:05Z") != "2030-01-02T03:04:05Z" {
 		t.Fatalf("trusted open context = %#v", trusted)
 	}
 	ctx = WithBrowserAgentCredentials(context.Background(), "signed-token", "wrong-receipt")
@@ -1048,5 +1050,18 @@ func TestControlInputResolvesCallerAndProfileOncePerEvent(t *testing.T) {
 	e.callerID = "run:other"
 	if _, err := b.inputContext(ctx, e); err == nil {
 		t.Fatal("accepted a different run")
+	}
+}
+
+func TestResolveBrowserCallerClassifiesExpiredCredential(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, `{"error":"run_identity_invalid"}`, http.StatusUnauthorized)
+	}))
+	defer server.Close()
+	resolver := &AgentManagerRunContext{BaseURL: server.URL, Client: server.Client()}
+	ctx := WithBrowserAgentCredentials(context.Background(), "expired-token", "receipt-1")
+	_, err := resolver.BrowserCallerID(ctx)
+	if !errors.Is(err, ErrBrowserCredentialRejected) {
+		t.Fatalf("caller error = %v", err)
 	}
 }

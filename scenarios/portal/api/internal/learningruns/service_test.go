@@ -179,7 +179,7 @@ func (r *reconciliationRuntime) RunDeclared(_ context.Context, name, digest, key
 		}
 		stdout := r.taskStdout
 		if stdout == "" {
-			stdout = `{"status":"ok","signals":{"result":{"identity":{"context_key":"portal-do-task/v1/derived","acceptance_id":"portal.do-task/owner-receipts","acceptance_version":1,"acceptance_digest":"acceptance-digest"},"assertions":{"required":10,"completed":10,"passed":10,"results":{}},"browser":{"execution_id":"bas-1","workflow_id":"wf","workflow_version":2,"status":"completed"},"desktop":{"run_id":"dc-1","flow_id":"flow","flow_version":3,"device_id":"device","context_key":"owner-context","status":"passed"}}}}`
+			stdout = `{"status":"ok","signals":{"result":{"identity":{"context_key":"portal-do-task/v1/derived","acceptance_id":"portal.do-task/owner-receipts","acceptance_version":1,"acceptance_digest":"acceptance-digest"},"assertions":{"required":10,"completed":10,"passed":10,"results":{}},"browser":{"execution_id":"browser-run-1","workflow_id":"wf","workflow_version":2,"status":"completed"},"desktop":{"run_id":"dc-1","flow_id":"flow","flow_version":3,"device_id":"device","context_key":"owner-context","status":"passed"}}}}`
 		}
 		learning := r.taskLearning
 		if learning == "" {
@@ -212,7 +212,7 @@ func TestServicePersistsPartialOwnerReceiptAndUnknownMeasurementsOnFailure(t *te
 	repo := NewSQLiteRepository(db)
 	runtime := newReconciliationRuntime()
 	runtime.uncertainFirst = false
-	runtime.taskStdout = `{"status":"failed","errors":[{"class":"desktop_failed","detail":"owner receipt mismatch"}],"signals":{"result":{"identity":{"context_key":"portal-do-task/v1/derived"},"assertions":{"required":10,"completed":8,"passed":7,"results":{}},"browser":{"execution_id":"bas-1","workflow_id":"wf","workflow_version":2,"status":"completed"},"desktop":{"status":"unknown"}}}}`
+	runtime.taskStdout = `{"status":"failed","errors":[{"class":"desktop_failed","detail":"owner receipt mismatch"}],"signals":{"result":{"identity":{"context_key":"portal-do-task/v1/derived"},"assertions":{"required":10,"completed":8,"passed":7,"results":{}},"browser":{"execution_id":"browser-run-1","workflow_id":"wf","workflow_version":2,"status":"completed"},"desktop":{"status":"unknown"}}}}`
 	runtime.taskLearning = `{"task_id":"task-1","attempt_id":"attempt-1","measurements":{"assertions_required":10,"assertions_completed":8}}`
 	runtime.memoryStdout = `{"status":"ok","signals":{"rows":[]}}`
 	service := NewService(repo, runtime, time.Now)
@@ -238,7 +238,7 @@ func TestServicePersistsPartialOwnerReceiptAndUnknownMeasurementsOnFailure(t *te
 		t.Fatal(err)
 	}
 	owners := record(envelope.Report.Run["owner_receipts"])
-	if stringField(record(owners["browser"]), "execution_id") != "bas-1" || stringField(record(owners["desktop"]), "run_id") != "" {
+	if stringField(record(owners["browser"]), "execution_id") != "browser-run-1" || stringField(record(owners["desktop"]), "run_id") != "" {
 		t.Fatalf("partial receipts=%v", owners)
 	}
 	if envelope.Report.Measurements["assertions_required"] != float64(10) || envelope.Report.Measurements["assertions_completed"] != float64(8) || envelope.Report.Measurements["tool_round_trips"] != nil {
@@ -313,7 +313,7 @@ func TestServiceReconcilesUncertainAdmissionAndPersistsMappedReport(t *testing.T
 		t.Fatalf("run identity=%v", envelope.Report.Run)
 	}
 	owners := record(envelope.Report.Run["owner_receipts"])
-	if stringField(record(owners["browser"]), "execution_id") != "bas-1" || stringField(record(owners["desktop"]), "run_id") != "dc-1" {
+	if stringField(record(owners["browser"]), "execution_id") != "browser-run-1" || stringField(record(owners["desktop"]), "run_id") != "dc-1" {
 		t.Fatalf("owner receipts=%v", owners)
 	}
 	if envelope.Report.Measurements["assertions_required"] != float64(10) || envelope.Report.Measurements["assertions_completed"] != float64(10) {

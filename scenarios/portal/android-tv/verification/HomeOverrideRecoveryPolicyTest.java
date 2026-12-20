@@ -9,7 +9,10 @@ public final class HomeOverrideRecoveryPolicyTest {
         equal("", HomeOverrideRecoveryPolicy.message(""));
         equal(true, HomeOverrideRecoveryPolicy.message("routing-burst-limit").contains("reconnect"));
         equal(true, HomeOverrideRecoveryPolicy.message("unknown-code").contains("unclassified"));
-        System.out.println("PASS: Home override failures map to stable diagnostics and recovery guidance");
+        equal(15000L, HomeOverrideRecoveryPolicy.retryDelayMs("routing-burst-limit", 0));
+        equal(2000L, HomeOverrideRecoveryPolicy.retryDelayMs("launch-IllegalStateException", 0));
+        equal(30000L, HomeOverrideRecoveryPolicy.retryDelayMs("launch-IllegalStateException", 99));
+        System.out.println("PASS: Home override failures map to stable diagnostics, bounded retries and recovery guidance");
     }
 
     private static void equal(Object expected, Object actual) {

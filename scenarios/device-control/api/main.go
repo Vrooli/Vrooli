@@ -340,7 +340,7 @@ func main() {
 		workspace,
 		deviceworkspaceH.AgentModule(controlService, agentAuthority),
 		operator.Private(desktop),
-		surfaces.Module(nativeTargets, browsers.Targets, browsers.Chrome, db, agentAuthority.DeviceTargetGrantActive, authentication),
+		surfaces.Module(nativeTargets, browsers.Targets, browsers.Chrome, browsers.Broker, db, agentAuthority.DeviceTargetGrantActive, authentication),
 		workbench.Module(db, nativeTargets, browsers.StudioPrograms, authentication),
 		verification.Module(db),
 		operator.Native(flowsH.Module(internalflows.NewResolverWithAnchors(gateway, controlService.Anchors()))),

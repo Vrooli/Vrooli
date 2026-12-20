@@ -99,11 +99,11 @@ For Linux, [verify the login and prepare the desktop owner](../../../device-cont
 
 ## Browser tasks in Agent mode
 
-Use a signed-in Agent chat with an authorized Agent Manager run and a Browser Automation Studio grant. Begin with an empty composer, no attached context or selected skills, and no open viewer. Say “Browser task. In the managed browser, open [the requested site] and draft hello in the Message field.” Review the visible text, then say “Run browser task” within 15 seconds. “Stop listening” keeps the draft here. Editing the draft, changing conversations or switching modes cancels voice confirmation. You can also type the browser task and submit it normally.
+Use a signed-in Agent chat. An ordinary Agent Manager run can open an isolated Device Control browser without choosing a custom profile. Begin with an empty composer, no attached context or selected skills, and no open viewer. Say “Browser task. In the managed browser, open [the requested site] and draft hello in the Message field.” Review the visible text, then say “Run browser task” within 15 seconds. “Stop listening” keeps the draft here. Editing the draft, changing conversations or switching modes cancels voice confirmation. You can also type the browser task and submit it normally.
 
-Portal gives the agent the browser task instructions. The agent still needs to check its available browser grant. A managed browser has an isolated session. An existing workspace requires its owner’s assignment. Personal browser tabs require explicit sharing and currently lack the accessibility targeting used here.
+Portal gives the agent [browser task instructions](../../../device-control/skills/browser-agent-access/SKILL.md). Use an isolated browser or an explicitly assigned workspace for this dictation flow. To work on a personal page, share that specific tab in Web Console. A shared tab supports finding controls by their accessible names. This dictation flow also requires a single-use field binding. Keep passwords, OAuth consent and sensitive decisions with the user.
 
-Browser Automation Studio matches a single ordinary textbox or searchbox by its accessible name and the exact page origin. The field must be empty. Supported fields include text and search inputs, textareas and editable HTML with a textbox or searchbox role. Rich editors receive plain text through the browser’s undoable editing operation. Existing text and embedded attachments prevent insertion. The session must retain the same field and focus. The binding expires after 60 seconds and permits one draft. The driver checks the actual resulting text without submitting. A verified draft inside a temporary managed browser disappears when that browser closes. Use an explicitly assigned persistent workspace for drafts you want to keep.
+Device Control matches a single ordinary textbox or searchbox by its accessible name and the exact page origin. The field must be empty. Supported fields include text and search inputs, textareas and editable HTML with a textbox or searchbox role. Rich editors receive plain text through the browser’s undoable editing operation. Existing text and embedded attachments prevent insertion. The session must retain the same field and focus. The binding expires after 60 seconds and permits one draft. The driver checks the actual resulting text without submitting. A verified draft inside a temporary managed browser disappears when that browser closes. Use an explicitly assigned persistent workspace for drafts you want to keep.
 
 ## TV
 
@@ -116,7 +116,16 @@ Run the following from the repository root with the current local UI port. Use a
 ```bash
 python3 scenarios/portal/ui/scripts/check-application-routes.py 24965
 python3 scenarios/portal/ui/scripts/check-spoken-browser-task.py 24965
-scenarios/browser-automation-studio/scripts/check-browser-fields.sh
+(
+  temporary=$(mktemp -d) || exit 1
+  trap 'rm -f "$temporary/device-control" && rmdir "$temporary"' EXIT
+  cd scenarios/device-control || exit 1
+  (cd cli && go build -o "$temporary/device-control" .) || exit 1
+  cd api || exit 1
+  DEVICE_CONTROL_WORKSPACE_AGENT_TEST_CLI="$temporary/device-control" \
+  DEVICE_CONTROL_TEST_DRIVER_ROOT="$PWD/../playwright-driver" \
+    go test ./browser/automation/agentaccess -count=1 -run '^TestWorkspaceAgentUsesOrdinaryBrowserCLI$' -v
+)
 python3 scenarios/portal/ui/scripts/check-spoken-launch.py 24965
 python3 scenarios/portal/ui/scripts/check-spoken-composer.py 24965
 python3 scenarios/portal/ui/scripts/check-spoken-composer.py 24965 --stream
@@ -124,7 +133,7 @@ python3 scenarios/portal/ui/scripts/check-spoken-send.py 24965
 (cd scenarios/web-console/ui && pnpm exec vitest run usePortalComposer MobileToolbar)
 ```
 
-The browser-task speech check intercepts chat submission with a test endpoint. The browser field check uses an isolated driver, the real browser CLI, a temporary workspace, a local page and a fixture for Agent Manager authorization. A live authenticated agent run is a separate check.
+The browser-task speech check intercepts chat submission with a test endpoint. The browser field check needs the installed Playwright driver dependencies and approved Chromium. Set `DEVICE_CONTROL_TEST_BROWSER_EXECUTABLE_PATH` to the absolute path of the test browser when using the packaged runtime. The check uses an isolated driver, the real browser CLI, a temporary workspace, a local page and a fixture for Agent Manager authorization. A live authenticated agent run is a separate check.
 
 The desktop extension, OS microphone permission, physical devices and speech in noisy rooms need separate trials. See the [research and trial design](../internal/voice-device-references.md).
 

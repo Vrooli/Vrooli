@@ -43,6 +43,7 @@ import (
 	attconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/attestation/attestation_v1connect"
 	comp "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/composition"
 	compconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/composition/composition_v1connect"
+	conf "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/conformance"
 	confconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/conformance/conformance_v1connect"
 	decl "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/declaration"
 	declconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/declaration/declaration_v1connect"
@@ -52,7 +53,6 @@ import (
 	rehconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/rehearsal/rehearsal_v1connect"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
-	conf "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/conformance"
 )
 
 type serviceManifest struct {
@@ -222,6 +222,9 @@ func mount(r *mux.Router, resultPath string, result http.Handler) {
 func (h *handler) scenarioRoot(name string) string { return filepath.Join(h.root, "scenarios", name) }
 
 func (h *handler) read(name string) (serviceManifest, string, error) {
+	if !validPluginName(name) {
+		return serviceManifest{}, "", connect.NewError(connect.CodeInvalidArgument, errors.New("invalid scenario name"))
+	}
 	root := h.scenarioRoot(name)
 	b, err := os.ReadFile(filepath.Join(root, ".vrooli", "service.json"))
 	if err != nil {
@@ -274,6 +277,13 @@ func (h *handler) readiness(name string) (*decl.Declaration, *decl.Readiness, st
 			r.BlockingPrerequisite = c.code
 		}
 	}
+	if c := m.serviceClient(); c != nil {
+		ready := c.ready(root, m)
+		r.Prerequisites = append(r.Prerequisites, prerequisite("PLG-DECL-CLIENT", "standalone MCP client, installer, INSTALL.md and skills are present", ready))
+		if !ready && r.BlockingPrerequisite == "" {
+			r.BlockingPrerequisite = "PLG-DECL-CLIENT"
+		}
+	}
 	r.Eligible = r.BlockingPrerequisite == ""
 	return d, r, root, nil
 }
@@ -317,7 +327,13 @@ func (h *handler) Compose(ctx context.Context, req *connect.Request[comp.Compose
 	if err := h.pruneExpiredPackages(ctx, time.Now().UTC()); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("prune expired packages: %w", err))
 	}
-	m, _, _ := h.read(req.Msg.Scenario)
+	m, _, err := h.read(req.Msg.Scenario)
+	if err != nil {
+		return nil, err
+	}
+	if m.Plugin == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("PLG-DECL-SOURCE"))
+	}
 	selectedSkills := d.Skills
 	if strings.EqualFold(strings.TrimSpace(req.Msg.EntitlementTier), "tier-2") && strings.TrimSpace(req.Msg.TargetCliManifest) == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("PLG-DIST-TARGET: tier-2 composition requires target_cli_manifest"))
@@ -362,11 +378,24 @@ func (h *handler) Compose(ctx context.Context, req *connect.Request[comp.Compose
 		}
 	}()
 	manifest := map[string]any{"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", "name": d.Slug, "version": m.Service.Version, "description": m.Service.Description}
+	client := m.serviceClient()
 	for _, s := range selectedSkills {
+		if !localAsset(scenarioRoot, s.Source) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("PLG-COMPOSE-SKILL: use a regular scenario-local skill"))
+		}
 		src := filepath.Join(scenarioRoot, s.Source)
 		body, e := os.ReadFile(src)
 		if e != nil {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s: %w", s.Source, e))
+		}
+		// A single-purpose client exposes only its selected service. Use
+		// the skill's description, not the broader scenario's capabilities.
+		if client != nil && len(selectedSkills) == 1 {
+			front, _, err := parseSkillFrontmatter(string(body))
+			if err != nil {
+				return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+			}
+			manifest["description"] = front.Description
 		}
 		dst := filepath.Join(root, s.Source)
 		if e = os.MkdirAll(filepath.Dir(dst), 0o755); e != nil {
@@ -396,6 +425,9 @@ func (h *handler) Compose(ctx context.Context, req *connect.Request[comp.Compose
 		return nil, err
 	}
 	for _, rel := range append([]string{m.Plugin.Standalone.InstallScript}, m.Plugin.Standalone.RuntimeBinaries...) {
+		if !localAsset(scenarioRoot, rel) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("PLG-COMPOSE-STANDALONE: use regular scenario-local files"))
+		}
 		src := filepath.Join(scenarioRoot, rel)
 		dst := filepath.Join(root, rel)
 		b, e := os.ReadFile(src)
@@ -409,7 +441,11 @@ func (h *handler) Compose(ctx context.Context, req *connect.Request[comp.Compose
 			return nil, e
 		}
 	}
-	if err := copyProgramAssets(scenarioRoot, root); err != nil {
+	if client != nil {
+		if err := client.compose(scenarioRoot, root); err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
+	} else if err := copyProgramAssets(scenarioRoot, root); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	if secret := findSecret(root); secret != "" {
@@ -630,6 +666,9 @@ func (h *handler) Check(ctx context.Context, req *connect.Request[conf.CheckRequ
 		out.Passed = false
 		out.Findings = append(out.Findings, &conf.Finding{Code: "PLG-CONF-SPEC", Message: "plugin.json is missing"})
 	}
+	if p.Package.McpAuthentication == "user_config" && !p.artifactIntact() {
+		out.Findings = append(out.Findings, &conf.Finding{Code: "PLG-CONF-CLIENT", Message: "service archive differs from its composed digest"})
+	}
 	out.Findings = append(out.Findings, h.conformance(p)...)
 	if len(out.Findings) > 0 {
 		out.Passed = false
@@ -640,7 +679,7 @@ func (h *handler) Check(ctx context.Context, req *connect.Request[conf.CheckRequ
 	return connect.NewResponse(out), nil
 }
 
-func (h *handler) persistConformanceRun(ctx context.Context, p packageRecord, result *conf.CheckResponse) error {
+func (h *handler) persistConformanceRun(ctx context.Context, p packageRecord, result *conf.CheckResponse) (err error) {
 	if h.db == nil {
 		return nil
 	}
@@ -648,7 +687,11 @@ func (h *handler) persistConformanceRun(ctx context.Context, p packageRecord, re
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() {
+		if rollback := tx.Rollback(); rollback != nil && !errors.Is(rollback, sql.ErrTxDone) {
+			err = errors.Join(err, fmt.Errorf("rollback conformance run: %w", rollback))
+		}
+	}()
 	passed := 0
 	if result.Passed {
 		passed = 1
@@ -699,14 +742,24 @@ func (h *handler) Attest(ctx context.Context, req *connect.Request[att.AttestReq
 		return connect.NewResponse(&att.AttestResponse{Passed: false, ArtifactDigest: p.Package.Digest, Findings: []*att.Finding{{Code: "PLG-ATTEST-ORDER", Message: "conformance must pass before attestation"}}}), nil
 	}
 	if scanner := os.Getenv("SCENARIO_TO_PLUGIN_SCANNER_FINDINGS"); scanner != "" {
-		var findings []struct {
-			Severity, Message string `json:"severity"`
+		// Scanner detail can contain sensitive paths or source. Only project
+		// the release decision and a normalized severity into gate evidence.
+		reject := func(reason string) *connect.Response[att.AttestResponse] {
+			return connect.NewResponse(&att.AttestResponse{ArtifactDigest: p.Package.Digest, Findings: []*att.Finding{{Code: "PLG-ATTEST-SCAN", Message: reason}}})
 		}
-		if json.Unmarshal([]byte(scanner), &findings) == nil {
-			for _, finding := range findings {
-				if strings.EqualFold(finding.Severity, "high") || strings.EqualFold(finding.Severity, "critical") {
-					return connect.NewResponse(&att.AttestResponse{Passed: false, ArtifactDigest: p.Package.Digest, Findings: []*att.Finding{{Code: "PLG-ATTEST-SCAN", Message: finding.Severity + ": " + finding.Message}}}), nil
-				}
+		var findings []struct {
+			Severity string `json:"severity"`
+		}
+		if json.Unmarshal([]byte(scanner), &findings) != nil || findings == nil {
+			return reject("scanner findings must be a JSON array"), nil
+		}
+		for _, finding := range findings {
+			switch severity := strings.ToLower(strings.TrimSpace(finding.Severity)); severity {
+			case "critical", "high":
+				return reject("scanner reported a " + severity + " severity finding"), nil
+			case "low", "medium", "info", "informational":
+			default:
+				return reject("scanner returned an unknown severity"), nil
 			}
 		}
 	}
@@ -769,8 +822,12 @@ func findSecret(root string) string {
 		if err != nil || found != "" || info.IsDir() {
 			return nil
 		}
+		if !info.Mode().IsRegular() {
+			found, _ = filepath.Rel(root, path)
+			return filepath.SkipAll
+		}
 		b, e := os.ReadFile(path)
-		if e == nil && secretInBytes(b) {
+		if e != nil || secretInBytes(b) {
 			found, _ = filepath.Rel(root, path)
 		}
 		return nil
@@ -782,8 +839,10 @@ func secretInBytes(b []byte) bool {
 	return credentialLiteral.Match(b)
 }
 
-var credentialLiteral = regexp.MustCompile(`(?:sk-[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{16,}|BEGIN PRIVATE KEY)`)
-var privateKeyBlock = regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)`)
+var (
+	credentialLiteral = regexp.MustCompile(`(?:sk-[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{16,}|BEGIN PRIVATE KEY)`)
+	privateKeyBlock   = regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)`)
+)
 
 func validateManagedEvidence(name string, body []byte, artifactDigest string) error {
 	var document map[string]any
@@ -848,6 +907,13 @@ func (h *handler) Run(ctx context.Context, req *connect.Request[reh.RunRequest])
 	}
 	if req.Msg.Sandbox != "" && req.Msg.Sandbox != "workspace-sandbox" {
 		return connect.NewResponse(&reh.RunResponse{Passed: false, Findings: []*reh.Finding{{Code: "PLG-REHEARSE-ISOLATE", Message: "rehearsal requires workspace-sandbox isolation"}}}), nil
+	}
+	client, err := h.packagedClient(p)
+	if err != nil {
+		return clientFailure("PLG-REHEARSE-CLEAN", err.Error()), nil
+	}
+	if client != nil {
+		return h.rehearseClient(ctx, p, client), nil
 	}
 	script := filepath.Join(p.Root, "cli/install.sh")
 	if _, err := os.Stat(script); err != nil {
@@ -1015,26 +1081,29 @@ func (h *handler) reportRehearsalVerdict(ctx context.Context, p packageRecord, j
 	return err
 }
 
-func (h *handler) documentedCommands(p packageRecord) []string {
-	commands := make([]string, 0)
-	for _, skill := range p.PackageSkills() {
-		body, err := os.ReadFile(filepath.Join(p.Root, skill))
-		if err != nil {
+func shellExamples(text string) []string {
+	var commands []string
+	var fenced, shell bool
+	for _, line := range strings.Split(strings.ReplaceAll(text, "\\\n", " "), "\n") {
+		line = strings.TrimSpace(line)
+		if lang, ok := strings.CutPrefix(line, "```"); ok {
+			fenced = !fenced
+			shell = fenced && (lang == "" || lang == "sh" || lang == "bash" || lang == "shell")
 			continue
 		}
-		inCode := false
-		for _, line := range strings.Split(string(body), "\n") {
-			trimmed := strings.TrimSpace(line)
-			if strings.HasPrefix(trimmed, "```") {
-				inCode = !inCode
-				continue
-			}
-			if !inCode {
-				continue
-			}
-			if match := commandLine.FindStringSubmatch(line); len(match) > 2 {
-				commands = append(commands, strings.TrimSpace(match[0]))
-			}
+		if shell && commandLine.MatchString(line) {
+			commands = append(commands, line)
+		}
+	}
+	return commands
+}
+
+func (h *handler) documentedCommands(p packageRecord) []string {
+	var commands []string
+	for _, skill := range p.PackageSkills() {
+		body, err := os.ReadFile(filepath.Join(p.Root, skill))
+		if err == nil {
+			commands = append(commands, shellExamples(string(body))...)
 		}
 	}
 	return commands
@@ -1087,6 +1156,9 @@ func (h *handler) Publish(ctx context.Context, req *connect.Request[dist.Publish
 	artifact, err := os.ReadFile(filepath.Join(p.Root, ".agent-plugin.tar.gz"))
 	if err != nil {
 		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-REGISTRY: composed artifact archive is missing"}), nil
+	}
+	if fmt.Sprintf("sha256:%x", sha256.Sum256(artifact)) != p.Package.Digest {
+		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-ATTEST: artifact bytes differ from the attested digest"}), nil
 	}
 	readEvidence := func(name string) ([]byte, error) { return os.ReadFile(filepath.Join(p.Root, name)) }
 	signature, sigErr := readEvidence("cosign.signature.json")

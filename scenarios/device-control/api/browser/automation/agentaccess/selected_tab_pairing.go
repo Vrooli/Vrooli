@@ -3,14 +3,16 @@ package agentaccess
 import (
 	"context"
 	"errors"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/sessionpermission"
 	"net/url"
 	"strings"
+
+	browserextension "github.com/vrooli/vrooli/packages/browserextension-go"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/sessionpermission"
 )
 
 // Pairing creates no access to a tab. The extension must prove continuity
 // across two connections after the consent owner verifies the selected tab.
-const SelectedTabExtensionOrigin = "chrome-extension://offokopcpedbcbhcpgfclbhgnibkjeem"
+const SelectedTabExtensionOrigin = "chrome-extension://" + browserextension.DeviceControlExtensionID
 
 type selectedTabRequest struct{}
 type selectedTabUsage struct{}

@@ -13,8 +13,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.ResolveInfo;
 import android.os.Handler;
-import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -34,17 +34,33 @@ public final class HomeOverrideService extends AccessibilityService {
     private boolean connected, receiverRegistered, bootPending;
     private boolean foreground;
     private String lastStockClass = "unknown";
-    private int boot = -1, wakeGeneration;
+    private int boot = -1, wakeGeneration, retryAttempt;
+    private long pausedUntil;
     private final BroadcastReceiver wake = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { deferWake(); }
     };
     private final SharedPreferences.OnSharedPreferenceChangeListener changed = (prefs, key) -> {
         if ("previous-home".equals(key) && connected) configure();
+        if ("home-override-pause".equals(key) || "home-override-retry-at-ms".equals(key)) {
+            if (connected && requested() && prefs.getString("home-override-pause", null) == null) {
+                scheduleImmediateRetry();
+            }
+        }
         if (ENABLED.equals(key)) {
             if (connected) configure();
-            if (requested()) startKeepAlive(); else { bootPending = false; stopKeepAlive(); }
+            if (requested()) {
+                retryAttempt = 0; pausedUntil = 0;
+                prefs.edit().remove("home-override-pause").remove("home-override-retry-at-ms").apply();
+                startKeepAlive();
+                considerWake();
+                deferWake();
+            } else {
+                clearRetry();
+                stopKeepAlive();
+            }
         }
     };
+    private final Runnable retry = this::retryAfterPause;
 
     /** Record Android's boot broadcast without launching an activity or changing accessibility settings. */
     public static final class BootReceiver extends BroadcastReceiver {
@@ -96,6 +112,12 @@ public final class HomeOverrideService extends AccessibilityService {
             recordLifecycle("connected");
             int previousBoot = HomeBootMetadataPolicy.read(() -> preferences.getInt("home-override-boot", -1));
             bootPending = HomeOverridePolicy.startForBoot(boot, previousBoot);
+            long retryAt = preferences.getLong("home-override-retry-at-ms", 0);
+            long delay = retryAt <= 0 ? 0 : Math.max(0, retryAt - System.currentTimeMillis());
+            if (delay > 0) {
+                pausedUntil = SystemClock.elapsedRealtime() + delay;
+                handler.removeCallbacks(retry); handler.postDelayed(retry, delay);
+            }
             if (requested()) { startKeepAlive(); considerWake(); deferWake(); }
         } catch (RuntimeException unavailable) { pause("connect-" + unavailable.getClass().getSimpleName()); }
     }
@@ -117,22 +139,37 @@ public final class HomeOverrideService extends AccessibilityService {
 
     private void startKeepAlive() {
         if (!connected || !requested() || !HomeIntegration.overrideAllowed(this)) return;
+        if (foreground) { updateNotification(); return; }
         try { startForegroundService(new Intent(this, HomeOverrideService.class)); }
         catch (RuntimeException unavailable) { pause("start-" + unavailable.getClass().getSimpleName()); }
+    }
+
+    private Notification notification() {
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        NotificationChannel channel = new NotificationChannel(CHANNEL, "TV Home override", NotificationManager.IMPORTANCE_LOW);
+        channel.setSound(null, null); channel.enableVibration(false);
+        if (manager != null) manager.createNotificationChannel(channel);
+        Intent settings = new Intent(this, MainActivity.class).setAction(SETTINGS_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent open = PendingIntent.getActivity(this, NOTIFICATION, settings, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        String reason = preferences == null ? "none" : preferences.getString("home-override-pause", "none");
+        boolean recovering = reason != null && !reason.isEmpty() && !"none".equals(reason) && SystemClock.elapsedRealtime() < pausedUntil;
+        String text = recovering ? "Home override retrying · open Settings for diagnosis"
+                : connected ? "Home override is active · open Settings to pause"
+                : "Home override is reconnecting · open Settings to pause";
+        return new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_settings)
+                .setContentTitle("Vrooli TV").setContentText(text)
+                .setContentIntent(open).setOngoing(true).setShowWhen(false).setCategory(Notification.CATEGORY_SERVICE).build();
+    }
+
+    private void updateNotification() {
+        if (!foreground) return;
+        try { startForeground(NOTIFICATION, notification()); } catch (RuntimeException ignored) { /* retry handles service start */ }
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (!requested() || !HomeIntegration.overrideAllowed(this)) { stopKeepAlive(); return START_NOT_STICKY; }
         try {
-            NotificationManager manager = getSystemService(NotificationManager.class);
-            NotificationChannel channel = new NotificationChannel(CHANNEL, "TV Home override", NotificationManager.IMPORTANCE_LOW);
-            channel.setSound(null, null); channel.enableVibration(false); manager.createNotificationChannel(channel);
-            Intent settings = new Intent(this, MainActivity.class).setAction(SETTINGS_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            PendingIntent open = PendingIntent.getActivity(this, NOTIFICATION, settings, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            Notification notification = new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_settings)
-                    .setContentTitle("Vrooli TV").setContentText(connected ? "Home override is active · open Settings to pause" : "Home override is reconnecting · open Settings to pause")
-                    .setContentIntent(open).setOngoing(true).setShowWhen(false).setCategory(Notification.CATEGORY_SERVICE).build();
-            startForeground(NOTIFICATION, notification);
+            startForeground(NOTIFICATION, notification());
             foreground = true;
             return START_STICKY;
         } catch (RuntimeException unavailable) { pause("foreground-" + unavailable.getClass().getSimpleName()); return START_NOT_STICKY; }
@@ -143,6 +180,7 @@ public final class HomeOverrideService extends AccessibilityService {
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         if (!connected || event == null || event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        if (SystemClock.elapsedRealtime() < pausedUntil) return;
         ComponentName stock = ComponentName.unflattenFromString(preferences.getString("previous-home", ""));
         if (stock != null && event.getPackageName() != null && stock.getPackageName().contentEquals(event.getPackageName()) && event.getClassName() != null) {
             String value = event.getClassName().toString();
@@ -162,12 +200,42 @@ public final class HomeOverrideService extends AccessibilityService {
     }
     private void considerWake() {
         if (!connected || !requested() || !interactive() || !unlocked()) return;
+        if (SystemClock.elapsedRealtime() < pausedUntil) return;
         if (bootPending) {
             bootPending = false;
             preferences.edit().putInt("home-override-boot", boot).apply();
             openHome();
-        } else handle(policy.wake(true, true, true, SystemClock.elapsedRealtime()));
+            return;
+        }
+        if (recoverAfterCrash()) { openHome(); return; }
+        handle(policy.wake(true, true, true, SystemClock.elapsedRealtime()));
     }
+
+    /** A crash in the launcher process must not become a silent permanent fallback to Google TV. */
+    private boolean recoverAfterCrash() {
+        if (preferences == null) return false;
+        String reason = preferences.getString("process.exit.reason", "unknown");
+        if (!"crash".equals(reason) && !"native_crash".equals(reason) && !"anr".equals(reason)) return false;
+        long at = preferences.getLong("process.exit.timestamp_ms", 0);
+        long now = System.currentTimeMillis();
+        if (at <= 0 || now - at > LauncherHealthPolicy.RECENT_CRASH_MS) return false;
+        long previousStart = preferences.getLong("process.started_at_ms", 0);
+        if (previousStart <= 0) return false;
+        if (preferences.getLong("process.exit.observed_at_ms", 0) < previousStart) return false;
+        long recovered = preferences.getLong("home-recovered-at-ms", 0);
+        if (recovered >= previousStart) return false;
+        if (!portalIsSelectedHome()) return false;
+        preferences.edit().putLong("home-recovered-at-ms", now).putString("home-override-last-event", "recovered-after-" + reason).apply();
+        return true;
+    }
+
+    private boolean portalIsSelectedHome() {
+        try {
+            ResolveInfo home = getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0);
+            return home != null && home.activityInfo != null && getPackageName().equals(home.activityInfo.packageName);
+        } catch (RuntimeException unavailable) { return false; }
+    }
+
     private void handle(HomeOverridePolicy.Decision decision) {
         if (decision == HomeOverridePolicy.Decision.PAUSE) pause("routing-burst");
         else if (decision == HomeOverridePolicy.Decision.OPEN_HOME) openHome();
@@ -178,12 +246,61 @@ public final class HomeOverrideService extends AccessibilityService {
             startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                     .setComponent(new ComponentName(getPackageName(), "com.vrooli.portal.tv.HomeActivity"))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
+            retryAttempt = 0;
+            pausedUntil = 0;
+            if (preferences != null) preferences.edit().remove("home-override-pause").remove("home-override-retry-at-ms").apply();
+            if (foreground) updateNotification();
         } catch (RuntimeException unavailable) { pause("launch-" + unavailable.getClass().getSimpleName()); }
     }
-    private void pause(String reason) { if (preferences != null) preferences.edit().putBoolean(ENABLED, false).putString("home-override-pause", reason).commit(); stopKeepAlive(); }
+
+    /** Record a transient failure and retry with bounded backoff; never silently disable the override. */
+    private void pause(String reason) {
+        if (preferences == null) return;
+        long now = System.currentTimeMillis();
+        long delay = HomeOverrideRecoveryPolicy.retryDelayMs(reason, retryAttempt);
+        retryAttempt = Math.min(retryAttempt + 1, 4);
+        pausedUntil = SystemClock.elapsedRealtime() + delay;
+        preferences.edit().putString("home-override-pause", reason)
+                .putLong("home-override-last-failure-at-ms", now)
+                .putLong("home-override-retry-at-ms", now + delay).apply();
+        handler.removeCallbacks(retry);
+        handler.postDelayed(retry, delay);
+        updateNotification();
+    }
+
+    private void scheduleImmediateRetry() {
+        handler.removeCallbacks(retry);
+        pausedUntil = 0;
+        retryAttempt = 0;
+        if (preferences != null) preferences.edit().remove("home-override-pause").remove("home-override-retry-at-ms").apply();
+        if (!connected || !requested() || !HomeIntegration.overrideAllowed(this)) return;
+        startKeepAlive();
+        considerWake();
+        deferWake();
+        updateNotification();
+    }
+
+    private void retryAfterPause() {
+        if (!connected || !requested() || !HomeIntegration.overrideAllowed(this)) return;
+        long remaining = pausedUntil - SystemClock.elapsedRealtime();
+        if (remaining > 0) { handler.postDelayed(retry, Math.max(250, remaining)); return; }
+        pausedUntil = 0;
+        if (preferences != null) preferences.edit().remove("home-override-pause").remove("home-override-retry-at-ms").apply();
+        startKeepAlive();
+        considerWake();
+        deferWake();
+        updateNotification();
+    }
+
+    private void clearRetry() {
+        handler.removeCallbacks(retry);
+        pausedUntil = 0;
+        retryAttempt = 0;
+    }
+
     private void stopKeepAlive() { foreground = false; ++wakeGeneration; stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); }
     @Override public void onInterrupt() { /* No speech, key stream or gesture work. */ }
-    @Override public boolean onUnbind(Intent intent) { recordLifecycle("unbound"); connected = false; stopKeepAlive(); return false; }
+    @Override public boolean onUnbind(Intent intent) { recordLifecycle("unbound"); connected = false; clearRetry(); stopKeepAlive(); return false; }
     @Override public void onDestroy() {
         recordLifecycle("destroyed");
         connected = false; if (live == this) live = null;

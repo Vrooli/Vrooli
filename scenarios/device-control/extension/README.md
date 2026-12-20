@@ -4,16 +4,66 @@ Use the extension to share a selected Chrome tab with a Web Console conversation
 
 ## Install or update
 
+The extension has one stable identity: Chrome extension ID
+`offokopcpedbcbhcpgfclbhgnibkjeem`. Do not change the manifest `key` or load a
+different copy alongside it.
+
+### Normal installation
+
 1. For direct control, open **Devices → Connect → Google Chrome** in local Device Control. For agent assistance, open **Browser & devices** in the Web Console conversation and choose **Google Chrome** in **Available**, then **Connect an existing tab** or **Start a new controlled tab**.
-2. Choose **Save extension folder**. Web Console also offers a ZIP. Extract it before loading the extension.
-3. In another tab, open `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select the folder containing `manifest.json`. Pin **Vrooli Device Control**.
-4. Return to the app. Check the offered version and Chrome extension ID `offokopcpedbcbhcpgfclbhgnibkjeem`.
+2. If the extension is missing, choose **Add Vrooli to Chrome**. Device Control or Web Console opens the Chrome Web Store listing in the default browser. Choose **Add to Chrome** once and return to Vrooli; the page detects the installed extension and continues automatically.
+3. When a Chrome Web Store listing is not configured for this installation, Vrooli falls back to the advanced development installation below.
+
+Chrome keeps a Store-installed extension updated automatically. When a test
+profile or self-hosted installation needs an update, Vrooli offers the
+configured Store update action or managed policy update instead of asking for
+routine `chrome://extensions` visits.
+
+### Managed or offline installation
+
+Administrators can force-install the same extension with Chromium
+`ExtensionSettings` policy. Generate the policy from the release pipeline:
+
+```sh
+scenario-to-extension extension policy BUILD_ID --expected-digest SHA256 \
+  --browser chrome --output chrome-policy.json
+```
+
+The release record binds the extension ID, artifact digest, version, channel,
+protocol versions, capabilities and optional Store URLs:
+
+```sh
+scenario-to-extension extension release BUILD_ID --expected-digest SHA256
+```
+
+Managed Chrome and Edge deployments can use the Store update endpoint or an
+internal signed CRX update feed. Policy installation and updates do not use
+Developer mode.
+
+### Advanced development installation
+
+Use this only for a source checkout, a local extension change, or an offline
+development loop.
+
+1. Choose **Save extension folder** (or download the ZIP and extract it).
+2. In another tab, open `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select the folder containing `manifest.json`. Pin **Vrooli Device Control**.
+3. Return to the app. Check the offered version and extension ID
+   `offokopcpedbcbhcpgfclbhgnibkjeem`.
 
 Chrome’s debugger permission enables input and screenshots on a shared tab. Installing the extension gives the agent no tab. You choose the tab, and any access across sites requires another permission.
 
 From a source checkout, **Use the local installation folder** shows `scenarios/device-control/extension`.
 
-**Reload** reads Chrome's original folder. If that folder moved, use **Load unpacked** with the new folder. The public manifest key keeps the extension ID stable. End any share and save local steps before reloading.
+**Reload** reads Chrome's original folder. If that folder moved, use **Load unpacked** with the new folder. End any share and save local steps before reloading.
+
+### Source contract
+
+`vrooli-extension.json` declares the Vrooli channel, protocol versions,
+capabilities and optional Store URLs without adding non-standard fields to the
+browser manifest. The shared browser-extension package validates the manifest
+key, derives the extension ID and produces the digest-bound release manifest
+and policy documents. Release tooling supplies Store URLs at publish time; do
+not hardcode them into extension runtime behavior.
 
 ## Control your own tab in Studio
 

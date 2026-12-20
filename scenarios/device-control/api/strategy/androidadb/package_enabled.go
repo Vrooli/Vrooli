@@ -46,6 +46,25 @@ func (a *Adapter) readPackageEnabled(ctx context.Context, user, pkg string) (int
 	}
 	return state, nil
 }
+
+// homeHandlerPackages lists the packages that currently declare a HOME handler
+// for the active user. A package that is not currently a handler (already
+// disabled, or never a launcher) is absent.
+func (a *Adapter) homeHandlerPackages(ctx context.Context, user string) (map[string]bool, error) {
+	out, err := a.runner.Run(ctx, "adb", a.args("shell", "cmd", "package", "query-activities", "--brief", "--user", user, "-a", "android.intent.action.MAIN", "-c", "android.intent.category.HOME")...)
+	if err != nil || len(out) > 128*1024 {
+		return nil, fmt.Errorf("Home handler list is unavailable")
+	}
+	packages := map[string]bool{}
+	for _, candidate := range parseHomeCandidates(string(out)) {
+		pkg, _, _ := strings.Cut(candidate.Component, "/")
+		if pkg != "" {
+			packages[pkg] = true
+		}
+	}
+	return packages, nil
+}
+
 func (a *Adapter) setPackageEnabled(ctx context.Context, request strategy.AppLifecycleRequest) (strategy.AppLifecycleResult, error) {
 	result := strategy.AppLifecycleResult{Operation: "package-enabled-set", Package: request.Package, Status: strategy.StatusUnavailable}
 	desired, desiredOK := enabledSettings[request.Value]
@@ -72,6 +91,18 @@ func (a *Adapter) setPackageEnabled(ctx context.Context, request strategy.AppLif
 		result.Outcome = "enabled_setting_verified"
 		result.ObservedAt = time.Now().UTC()
 		return result, nil
+	}
+	// Never disable a package that handles the TV Home intent. Removing the
+	// last Home handler can leave the device with no launcher and no way back
+	// from its own UI, so this operation refuses even when asked.
+	if desired == enabledSettings["disabled-user"] {
+		handlers, handlerErr := a.homeHandlerPackages(ctx, user)
+		if handlerErr != nil {
+			return result, fmt.Errorf("refusing to disable %s: %w", request.Package, handlerErr)
+		}
+		if handlers[request.Package] {
+			return result, fmt.Errorf("refusing to disable %s: it handles the TV Home intent, and disabling a Home handler can leave the device without a launcher", request.Package)
+		}
 	}
 	currentUser, err := a.currentAndroidUser(ctx)
 	if err != nil || currentUser != user {

@@ -367,6 +367,33 @@ func TestWorkspaceSandboxCompositionConformanceAndRehearsal(t *testing.T) {
 	}
 }
 
+func TestScannerFindingsBlockAttestation(t *testing.T) {
+	h := newHandler(fixtureRoot(t, true), nil, nil)
+	pkg, err := h.Compose(t.Context(), connect.NewRequest(&comp.ComposeRequest{Scenario: "fixture"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := connect.NewRequest(&att.AttestRequest{PackageId: pkg.Msg.Package.Id, DryRun: true})
+	for _, test := range []struct {
+		scan string
+		ok   bool
+	}{
+		{`[{"severity":"high","message":"private context"}]`, false},
+		{`[{"severity":"low"},{"severity":"CRITICAL"}]`, false},
+		{`[{}]`, false},
+		{`null`, false},
+		{`[`, false},
+		{`[]`, true},
+		{`[{"severity":"medium"}]`, true},
+	} {
+		t.Setenv("SCENARIO_TO_PLUGIN_SCANNER_FINDINGS", test.scan)
+		res, err := h.Attest(t.Context(), req)
+		if err != nil || res.Msg.Passed != test.ok || !test.ok && !hasAttestationFinding(res.Msg.Findings, "PLG-ATTEST-SCAN") {
+			t.Fatalf("scan %s: %v %v", test.scan, res, err)
+		}
+	}
+}
+
 func TestAttestationRequiresConformanceAndEmitsDigestBoundEvidence(t *testing.T) {
 	repoRoot := scenarioRepoRoot(t)
 	h := &handler{root: repoRoot, packages: map[string]packageRecord{}}

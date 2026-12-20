@@ -35,6 +35,7 @@
   <activity android:name="com.vrooli.portal.tv.MainActivity" android:exported="true" android:screenOrientation="landscape" android:launchMode="singleTask">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
    <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="vrooli-portal" android:host="connect"/></intent-filter>
+   <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="vrooli-portal" android:host="home"/></intent-filter>
   </activity>
   <activity-alias android:name="com.vrooli.portal.tv.HomeActivity" android:targetActivity="com.vrooli.portal.tv.MainActivity" android:enabled="${homeEnabled}" android:exported="true">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>

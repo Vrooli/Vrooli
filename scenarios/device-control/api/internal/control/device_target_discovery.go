@@ -189,7 +189,20 @@ func (s *Service) ReconnectDevice(ctx context.Context, id string) (Device, error
 		}
 	}
 	if s.hasTransportStrategy(id) {
-		return s.ReconnectWireless(ctx, id)
+		device, err := s.ReconnectWireless(ctx, id)
+		if err == nil {
+			return device, nil
+		}
+		// A changed DHCP address on a classic-TCP transport cannot be found by
+		// mDNS. Re-derive the endpoint from the device's other transports (a
+		// Cast receiver's current IP, say) and verify the enrolled serial
+		// before giving up, so a moved TV heals without a manual re-onboard.
+		if ctx.Err() == nil {
+			if recovered, recoverErr := s.reconnectAlternateEndpoint(ctx, row, err); recoverErr == nil {
+				return recovered, nil
+			}
+		}
+		return Device{}, err
 	}
 	scan := inventoryScan{scope: deviceFromRecord(row).OnboardingKind, id: id, retained: true}
 	switch row.StrategyID {

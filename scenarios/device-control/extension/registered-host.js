@@ -4,6 +4,7 @@ const HOST_ALARM = 'host-poll';
 const HOST_ORIGINS = ['http://127.0.0.1/*', 'http://localhost/*'];
 let pollController;
 let waitingForRequest = false;
+let reloadScheduled = false;
 let retryTimer;
 let retryDelay = 1000;
 
@@ -15,15 +16,17 @@ function validHost(host) {
 function hostPost(host, action, signal, fields = {}) {
   return fetch(host.api + '/api/v1/browser/hosts/' + action, {
     method: 'POST', credentials: 'omit', redirect: 'error', cache: 'no-store',
-    headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ token: host.token, ...fields }), signal,
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({ token: host.token, ...fields }), signal,
   });
 }
 
 async function forgetHost(host) {
   await forgetReturn();
   clearTimeout(retryTimer);
+  reloadScheduled = false;
   pollController?.abort("forgotten");
-  await chrome.storage.local.remove('host');
+  await chrome.storage.local.remove(['host', 'reloadRequestId']);
   await chrome.alarms.clear(HOST_ALARM);
   const pending = await pendingRequest();
   if (pending?.fromHost && pending.source === host.source) await clearPending();
@@ -259,7 +262,28 @@ async function createAgentTab(url) {
 async function deliverRequest(request, host) {
   if (await recordingInProgress()) return;
   if (typeof request?.request_id !== 'string' || !/^[!-~]{1,128}$/.test(request.request_id) ||
-      !['google-cloud', 'new-tab', 'existing', 'agent-tab'].includes(request.destination) || await pendingRequest()) return;
+      !['google-cloud', 'new-tab', 'existing', 'agent-tab', 'reload-extension'].includes(request.destination)) return;
+  if (request.destination === 'reload-extension') {
+    // Reload is an explicit owner command with a result. Refuse before
+    // touching the runtime when anything is sharing, recording or pending.
+    if (active || pairing || requestedWorkspace || await recordingInProgress() || await pendingRequest()) {
+      await hostPost(host, 'ack', AbortSignal.timeout(4000),
+        { request_id: request.request_id, outcome: 'refused', reason: 'busy' }).catch(() => null);
+      return;
+    }
+    const acknowledged = await hostPost(host, 'ack', AbortSignal.timeout(4000),
+      { request_id: request.request_id, outcome: 'accepted' }).catch(() => null);
+    if (!acknowledged?.ok) return;
+    // Keep the acknowledgement marker across the reload so the next host poll
+    // proves which extension version reconnected. The alarm restarts the
+    // worker promptly; runtime.reload() does not fire onStartup reliably.
+    await chrome.storage.local.set({ reloadRequestId: request.request_id });
+    await chrome.alarms.create(HOST_ALARM, { when: Date.now() + 1000, periodInMinutes: 1 });
+    reloadScheduled = true;
+    setTimeout(() => chrome.runtime.reload(), 50);
+    return;
+  }
+  if (await pendingRequest()) return;
   const dedicated = host.agentTabs === true && await chrome.permissions.contains(agentPermissions);
   if (request.pending) {
     if (request.destination === 'agent-tab' && !dedicated) return;
@@ -280,11 +304,13 @@ async function deliverRequest(request, host) {
   }
   // Only the authenticated host poll reaches here, under the worker lock.
   // Never adopt a tab by title, group membership, active window or caller ID.
+  let openedTabId;
   try {
     const { created, groupId } = await createAgentTab(url);
+    openedTabId = created.id;
     const pending = await pendingRequest();
     if (!pending?.fromHost || pending.code !== request.pairing_code) throw new Error();
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 250; i++) {
       const tab = await tabDeadline(chrome.tabs.get(created.id));
       if (tab.groupId !== groupId || tab.active || tab.incognito) throw new Error();
       if (tab.url === url && !tab.pendingUrl) {
@@ -302,6 +328,9 @@ async function deliverRequest(request, host) {
     }
     throw new Error();
   } catch {
+    if (openedTabId && active?.tabId !== openedTabId) {
+      await chrome.tabs.remove(openedTabId).catch(() => {});
+    }
     if (active?.agentTab) await revoke();
     await clearPending();
     lastFailure = 'Could not open an agent tab. Retry in Web Console.';
@@ -334,7 +363,7 @@ async function pollHost(restore = false) {
   let healthy = false;
   const deadline = setTimeout(() => controller.abort(), 25000);
   try {
-    const { host } = await chrome.storage.local.get('host');
+    const { host, reloadRequestId } = await chrome.storage.local.get(['host', 'reloadRequestId']);
     if (!validHost(host)) { retry = false; return; }
     if (restore) await chrome.alarms.create(HOST_ALARM, { periodInMinutes: 1 });
     if (!await chrome.permissions.contains({ origins: HOST_ORIGINS })) return;
@@ -348,7 +377,9 @@ async function pollHost(restore = false) {
     }
     const enabled = !host.registering && host.agentTabs === true && await chrome.permissions.contains(agentPermissions);
     const response = await hostPost(host, host.registering ? 'register' : 'poll', controller.signal,
-      enabled ? { agent_tabs: true } : {});
+      { ...bridgeHostContract(), ...(enabled ? { agent_tabs: true } : {}),
+        ...(typeof reloadRequestId === 'string' && reloadRequestId ? { reload_request_id: reloadRequestId } : {}) });
+    if (reloadRequestId && response.ok) await chrome.storage.local.remove('reloadRequestId');
     const request = response.status === 200 ? await response.json() : null;
     if (controller.signal.aborted || busy) return;
     busy = true;
@@ -373,7 +404,7 @@ async function pollHost(restore = false) {
     clearTimeout(deadline);
     waitingForRequest = false;
     pollController = null;
-    if (retry && controller.signal.reason !== "forgotten") {
+    if (retry && !reloadScheduled && controller.signal.reason !== "forgotten") {
       // A completed long poll needs no offline backoff. Renew promptly so
       // launches don't see a disconnected host between healthy requests.
       retryTimer = setTimeout(pollHost, healthy ? 25 : retryDelay);

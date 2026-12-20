@@ -94,6 +94,8 @@ func (b *Broker) previewSelectedTab(e *entry, hub tabPreviewHub, cookie string, 
 			continue
 		}
 		if b.lockStreamEntry(e) != nil {
+			hub.ExpireTabPreview(e.sessionID, cookie)
+			b.RevokeStreamCookie(e.sessionID)
 			return
 		}
 		if !hub.ValidateSessionStreamCookie(e.sessionID, cookie) {
@@ -109,6 +111,7 @@ func (b *Broker) previewSelectedTab(e *entry, hub tabPreviewHub, cookie string, 
 		started := time.Now()
 		frame, stage := b.captureTabFrame(capture, e)
 		exhausted := false
+		credentialRejected := false
 		if frame != nil && capture.Err() == nil && activeTabPreview(e) {
 			if misses > 0 {
 				log.Printf("selected_tab_preview recovered missed_frames=%d", misses)
@@ -133,6 +136,10 @@ func (b *Broker) previewSelectedTab(e *entry, hub tabPreviewHub, cookie string, 
 			captureOnly = true
 			ticker.Reset(time.Second)
 			hub.PauseTabPreview(e.sessionID, cookie)
+		} else if stage == "credential_rejected" {
+			credentialRejected = true
+			exhausted = true
+			log.Printf("selected_tab_preview stopped stage=credential_rejected")
 		} else {
 			misses++
 			if misses == 1 {
@@ -160,6 +167,11 @@ func (b *Broker) previewSelectedTab(e *entry, hub tabPreviewHub, cookie string, 
 		stop()
 		live := activeTabPreview(e)
 		e.opMu.Unlock()
+		if credentialRejected {
+			b.expireSelectedTabEntry(e)
+			hub.ExpireTabPreview(e.sessionID, cookie)
+			return
+		}
 		// A slow or dropped snapshot is not a session close. Recheck
 		// authorization on every attempt and retire only this viewer.
 		if !live || exhausted {
@@ -186,7 +198,13 @@ func (b *Broker) captureTabFrame(ctx context.Context, e *entry) ([]byte, string)
 	if err != nil || !e.profile.AllowsURL(url) {
 		return nil, "scope"
 	}
-	if b.authorize(ctx, e, sessionpermission.ActionRequest{Kind: "observe", CurrentURL: url, TargetURL: url}) != nil || !activeTabPreview(e) {
+	if err := b.authorize(ctx, e, sessionpermission.ActionRequest{Kind: "observe", CurrentURL: url, TargetURL: url}); err != nil {
+		if errors.Is(err, ErrBrowserCredentialRejected) {
+			return nil, "credential_rejected"
+		}
+		return nil, "authorization"
+	}
+	if !activeTabPreview(e) {
 		return nil, "authorization"
 	}
 	tab, err := e.attachedTab.(tabPreviewSource).Preview(ctx)

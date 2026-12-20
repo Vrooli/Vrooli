@@ -23,6 +23,15 @@ The caller needs an active lease and the current frame revision. A stale
 revision is rejected before input reaches the helper. Platform support
 still depends on the selected backend and OS session permissions.
 
+The local desktop human surface accepts typed `tap` and `double_tap` (with
+optional `button`: primary/left, secondary/right or middle), `swipe` as a
+pointer drag, bounded `scroll` wheel ticks, `text` as redacted Unicode typing,
+and `key` names, including modifier chords such as `Ctrl+Shift+L`. Multi-step
+gestures and text run under one lease and frame revision; if a later helper
+step fails, the controller attempts to release any modifier or pointer button
+it already pressed. Text is bounded to 512 runes, scroll to ±20 ticks and drag
+duration to 5 seconds.
+
 ## Desktop helper transport
 
 The experimental canonical `DesktopHelperService` defines Open, Observe, Act, and Stop
@@ -166,6 +175,7 @@ and gap reports.
 | `media` | Media transport | Play, pause, stop, next, previous, or set absolute volume. |
 | `pairing` | Interactive pairing | Complete a secret-bearing transport pairing exchange without serializing the secret. |
 | `screen-control` | Explicit screen state | Request screen on or off without a toggle. A separate fresh state read is required to verify the result. |
+| `performance` | Device performance observation | Read one bounded, point-in-time snapshot of CPU, memory, storage, thermal status and per-process load, then triage it. Read-only: it never mutates the device or occupies an input lease. |
 
 ### Wake, sleep, and readiness
 
@@ -473,6 +483,14 @@ for a promoted phone or network-onboarded TV; the ambient ADB server is never
 used for a device that has a registered governed transport. Select `--transport`
 explicitly to override.
 
+Reconnect verifies the enrolled serial against the current endpoint. An Android
+Wireless Debugging endpoint is re-discovered over mDNS when its TLS port rotates.
+A classic-TCP TV or box does not advertise over mDNS, so when its DHCP address
+changes the control plane re-derives a candidate `host:5555` from the device's
+other transports (for example a Cast receiver's current IP), re-onboards it, and
+verifies the serial before replacing the stale endpoint; only when no candidate
+recovers the device does it report the device unavailable.
+
 Local Android Virtual Devices use an identity derived from the emulator's AVD
 profile path and Android installation ID. Device Control resolves that identity
 to the current ADB transport before native operations. An ordinary stop and
@@ -648,6 +666,7 @@ implementation will resolve — recorded as unknown rather than guessed.
 | `native-recording` | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ✅ |
 | `device-logs` | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
 | `webview-attach` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `performance` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Expected profile** | `full` | `remote` | `cast-state` | `driver`+`manager` | `driver`+`manager` | `observer` | `manager` |
 
 Legend: ✅ expected · ❌ expected absent · ⚠️ partial · ➖ not meaningful · ? unknown

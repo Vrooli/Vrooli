@@ -24,14 +24,22 @@ type ScenarioToExtensionArtifactVerifier struct {
 }
 
 type scenarioToExtensionArtifactResponse struct {
-	ArtifactRef     string   `json:"artifact_ref"`
-	ArtifactSHA256  string   `json:"artifact_sha256"`
-	ManifestSHA256  string   `json:"manifest_sha256"`
-	ExtensionID     string   `json:"extension_id"`
-	Version         string   `json:"version"`
-	Permissions     []string `json:"permissions"`
-	HostPermissions []string `json:"host_permissions"`
-	PermissionProbe string   `json:"permission_probe,omitempty"`
+	ArtifactRef             string            `json:"artifact_ref"`
+	ArtifactSHA256          string            `json:"artifact_sha256"`
+	ArtifactBytes           int64             `json:"artifact_bytes,omitempty"`
+	ManifestSHA256          string            `json:"manifest_sha256"`
+	ExtensionID             string            `json:"extension_id"`
+	Name                    string            `json:"name,omitempty"`
+	Version                 string            `json:"version"`
+	Permissions             []string          `json:"permissions"`
+	HostPermissions         []string          `json:"host_permissions"`
+	OptionalPermissions     []string          `json:"optional_permissions,omitempty"`
+	OptionalHostPermissions []string          `json:"optional_host_permissions,omitempty"`
+	Channel                 string            `json:"channel,omitempty"`
+	ProtocolVersions        []string          `json:"protocol_versions,omitempty"`
+	Capabilities            []string          `json:"capabilities,omitempty"`
+	StoreURLs               map[string]string `json:"store_urls,omitempty"`
+	PermissionProbe         string            `json:"permission_probe,omitempty"`
 }
 
 func NewScenarioToExtensionArtifactVerifier(baseURL string, client *http.Client) (*ScenarioToExtensionArtifactVerifier, error) {
@@ -84,7 +92,10 @@ func (v *ScenarioToExtensionArtifactVerifier) VerifyBrowserExtensionArtifact(ctx
 	}
 	var metadata scenarioToExtensionArtifactResponse
 	decoder := json.NewDecoder(io.LimitReader(response.Body, 64<<10))
-	decoder.DisallowUnknownFields()
+	// This metadata owner contract evolves additively. Extra fields are
+	// ignored so a new release/install field does not break older Device
+	// Control runtimes; the exact identity, digest, permission and trailing-
+	// data checks below still fail closed.
 	if err := decoder.Decode(&metadata); err != nil {
 		return ExtensionArtifact{}, fmt.Errorf("decode artifact owner metadata: %w", err)
 	}

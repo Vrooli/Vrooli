@@ -77,6 +77,20 @@ dependencies and VCS metadata, validates the manifest, and records the exact
 artifact digest. Product extensions can therefore use the same durable packaging
 and receipt path without product-specific logic in the ramp.
 
+A source directory may also include `vrooli-extension.json` declaring its
+Vrooli channel, protocol versions, capabilities and optional Store URLs. The
+bundle output, extension ID and release metadata use the shared
+`browserextension-go` contract:
+
+```sh
+# Read the digest-bound release manifest
+scenario-to-extension extension release BUILD_ID --expected-digest SHA256
+
+# Write a managed Chrome or Edge force-install policy
+scenario-to-extension extension policy BUILD_ID --expected-digest SHA256 \
+  --browser chrome --output chrome-policy.json
+```
+
 Generation is restart-safe. Build state is stored beside the generated output,
 running jobs resume after an API restart, and `POST /api/v1/extension/cancel/{build_id}`
 records a terminal `canceled` state for an interrupted job. A ready build includes an

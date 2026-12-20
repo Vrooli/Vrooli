@@ -35,7 +35,7 @@ def step_validate():
 def step_act():
     envelope["phase"] = "act"
     try:
-        browser_handle = browser_automation_studio.workflows.execute(
+        browser_handle = device_control.browser.workflows.execute(
             workflow_id=inputs["workflow_id"], workflow_version=inputs["workflow_version"], wait_for_completion=False
         )
         browser = browser_handle.head(1)
@@ -50,24 +50,24 @@ def step_act():
         # If the bounded observation expires, stop that same owner execution
         # and require its durable terminal receipt before advancing.
         try:
-            wait_handle = browser_automation_studio.executions.wait_for(
+            wait_handle = device_control.browser.executions.wait_for(
                 execution_id=execution_id, timeout_ms=50000
             )
             waited = wait_handle.head(1)
             if len(waited) != 1:
                 raise RuntimeError("browser owner returned no terminal wait receipt")
         except Exception:
-            stop_handle = browser_automation_studio.executions.stop(execution_id=execution_id)
+            stop_handle = device_control.browser.executions.stop(execution_id=execution_id)
             stopped = stop_handle.head(1)
             if len(stopped) != 1 or str(stopped[0].get("status", "")).lower() not in ("stopped", "completed"):
                 return program.fail("failed", "browser_failed", "browser execution timeout has no acknowledged stop receipt", "act:browser", detail_limit=160)
             envelope["evidence"].append("browser-stop:" + execution_id)
-            execution_handle = browser_automation_studio.executions.get(execution_id=execution_id)
+            execution_handle = device_control.browser.executions.get(execution_id=execution_id)
             executions = execution_handle.head(1)
             if len(executions) != 1:
                 return program.fail("failed", "browser_failed", "browser stop has no durable execution receipt", "act:browser", detail_limit=160)
         else:
-            execution_handle = browser_automation_studio.executions.get(execution_id=execution_id)
+            execution_handle = device_control.browser.executions.get(execution_id=execution_id)
             executions = execution_handle.head(1)
             if len(executions) != 1:
                 return program.fail("failed", "browser_failed", "browser owner returned no durable execution receipt", "act:browser", detail_limit=160)

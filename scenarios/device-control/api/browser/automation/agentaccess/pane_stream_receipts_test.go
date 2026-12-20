@@ -16,6 +16,7 @@ import (
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/session"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/sessionpermission"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/operator"
 )
 
 func TestPaneStreamReceiptAuthorityRejectsWrongBrokerBindingAndInactiveSession(t *testing.T) {
@@ -288,13 +289,13 @@ func TestPanePairingRotatesOnlyNewestPendingCode(t *testing.T) {
 		id             uuid.UUID
 		grant, profile string
 	}{{uuid.New(), "grant", "tab"}, {id, "other", "tab"}, {id, "grant", "other"}} {
-		if _, err := a.rotatePendingPairing(args.id, args.grant, args.profile, false); err == nil {
+		if _, err := a.rotatePendingPairing(args.id, args.grant, args.profile, false, ""); err == nil {
 			t.Fatal("wrong selector accepted")
 		}
 	}
 	previous := "old"
 	for i := 0; i < 2; i++ {
-		res, err := a.rotatePendingPairing(id, "grant", "tab", i == 0)
+		res, err := a.rotatePendingPairing(id, "grant", "tab", i == 0, "")
 		if current.dedicatedAgentTab != (i == 0) {
 			t.Fatal("destination outlived its pairing code")
 		}
@@ -308,7 +309,7 @@ func TestPanePairingRotatesOnlyNewestPendingCode(t *testing.T) {
 	}
 	current.pairingConsumed = true
 	older.revoking.Store(true)
-	if _, err := a.rotatePendingPairing(id, "grant", "tab", false); err == nil {
+	if _, err := a.rotatePendingPairing(id, "grant", "tab", false, ""); err == nil {
 		t.Fatal("accepted inactive request")
 	}
 }
@@ -341,7 +342,7 @@ func TestPanePairingOpensWithManagedOrDelegatedRunCredentials(t *testing.T) {
 	profiles.rows["tab"], profiles.policies["tab"] = profile, policy
 	a := NewPaneStreamReceiptAuthority(b)
 	id := uuid.MustParse(strings.TrimPrefix(callers["A"], "run:"))
-	if _, err := a.pairSelectedTab(context.Background(), id, "grant:"+callers["B"], "tab", "", false); err == nil {
+	if _, err := a.pairSelectedTab(context.Background(), id, "grant:"+callers["B"], "tab", "", false, ""); err == nil {
 		t.Fatal("accepted foreign grant")
 	}
 	for _, cold := range []bool{false, true} {
@@ -349,18 +350,19 @@ func TestPanePairingOpensWithManagedOrDelegatedRunCredentials(t *testing.T) {
 		if cold {
 			b.entries = make(map[string]*entry)
 			token = "signed:" + callers["A"]
-			if _, err := a.pairSelectedTab(context.Background(), uuid.New(), "grant:"+callers["A"], "tab", token, true); err == nil || len(b.entries) != 0 {
+			if _, err := a.pairSelectedTab(context.Background(), uuid.New(), "grant:"+callers["A"], "tab", token, true, ""); err == nil || len(b.entries) != 0 {
 				t.Fatal("accepted wrong run")
 			}
 		}
 		initial := len(b.entries)
 		for i := 0; i < 2; i++ {
-			result, err := a.pairSelectedTab(context.Background(), id, "grant:"+callers["A"], "tab", token, cold)
+			result, err := a.pairSelectedTab(context.Background(), id, "grant:"+callers["A"], "tab", token, cold, "owner-A")
 			if err != nil || result["pairing_code"] == "" || len(b.entries) != initial+1 {
 				t.Fatal("expected one pending request", err)
 			}
-			if b.entries[result["session_id"].(string)].dedicatedAgentTab != cold {
-				t.Fatal("pairing lost the requested destination")
+			entry := b.entries[result["session_id"].(string)]
+			if entry.dedicatedAgentTab != cold || entry.ownerKey != operator.SubjectKey("owner-A") {
+				t.Fatal("pairing lost the requested destination or operator owner")
 			}
 		}
 	}

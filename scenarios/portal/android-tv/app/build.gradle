@@ -1,13 +1,24 @@
 plugins { id 'com.android.application' }
 def metadata = new groovy.json.JsonSlurper().parse(rootProject.file('vrooli-native.json'))
+// A named profile overrides the top-level identity. `-Pprofile=daily` or
+// `-Pprofile=preview` selects one; otherwise `default_profile` decides. The
+// selected profile is the single source for the package, label and Home
+// enablement, so a plain build can never silently disable the Home alias and
+// strand the launcher on the stock Home app.
+def profiles = (metadata.profiles instanceof Map) ? metadata.profiles : [:]
+def selectedProfile = (findProperty('profile') ?: metadata.default_profile ?: '').toString().trim()
+def profile = selectedProfile ? profiles[selectedProfile] : null
+if (selectedProfile && profile == null) throw new GradleException("unknown profile '${selectedProfile}'; known: ${profiles.keySet().join(', ')}")
+def homeEnabled = ((profile != null && profile.containsKey('home_enabled')) ? profile.home_enabled : metadata.home_enabled) == true
+def appId = profile?.package_name ?: metadata.package_name
+def applicationLabel = profile?.app_name ?: metadata.app_name
 android {
- namespace metadata.namespace ?: metadata.package_name
+ namespace metadata.namespace ?: appId
  compileSdk metadata.target_sdk
  buildToolsVersion '35.0.0'
  defaultConfig {
-  applicationId metadata.package_name; minSdk 26; targetSdk metadata.target_sdk; versionCode metadata.version_code; versionName metadata.version_name
-  def homeEnabled = metadata.home_enabled == true
-  manifestPlaceholders = [appLabel: metadata.app_name, homeEnabled: homeEnabled.toString()]
+  applicationId appId; minSdk 26; targetSdk metadata.target_sdk; versionCode metadata.version_code; versionName metadata.version_name
+  manifestPlaceholders = [appLabel: applicationLabel, homeEnabled: homeEnabled.toString()]
   buildConfigField 'boolean', 'HOME_ENABLED', homeEnabled.toString()
  }
  buildFeatures { buildConfig true }
@@ -27,11 +38,13 @@ tasks.register('compilePortalPolicyVerification', JavaCompile) {
  source file('src/main/java/com/vrooli/portal/tv/ApplicationActionPolicy.java'), rootProject.file('verification/ApplicationActionPolicyTest.java')
  source file('src/main/java/com/vrooli/portal/tv/WeatherPolicy.java'), rootProject.file('verification/WeatherPolicyTest.java')
  source file('src/main/java/com/vrooli/portal/tv/LivingSceneModel.java'), rootProject.file('verification/LivingSceneModelTest.java')
+ source file('src/main/java/com/vrooli/portal/tv/LivingSceneMotion.java'), rootProject.file('verification/LivingSceneMotionTest.java')
  source file('src/main/java/com/vrooli/portal/tv/ProcessDiagnosticsPolicy.java'), rootProject.file('verification/ProcessDiagnosticsPolicyTest.java')
  source file('src/main/java/com/vrooli/portal/tv/RemoteVoiceKeyPolicy.java'), rootProject.file('verification/RemoteVoiceKeyTest.java')
  source file('src/main/java/com/vrooli/portal/tv/VoiceAssistantPolicy.java'), rootProject.file('verification/VoiceAssistantPolicyTest.java')
  source file('src/main/java/com/vrooli/portal/tv/TvAppsMetadataPolicy.java'), rootProject.file('verification/TvAppsMetadataPolicyTest.java')
  source file('src/main/java/com/vrooli/portal/tv/StatusValuePolicy.java'), rootProject.file('verification/StatusValuePolicyTest.java')
+ source file('src/main/java/com/vrooli/portal/tv/LauncherHealthPolicy.java'), rootProject.file('verification/LauncherHealthPolicyTest.java')
  classpath = files()
  destinationDirectory = policyClasses
  sourceCompatibility = '17'; targetCompatibility = '17'
@@ -91,6 +104,12 @@ tasks.register('verifyLivingSceneModel', JavaExec) {
  mainClass = 'com.vrooli.portal.tv.LivingSceneModelTest'
 }
 tasks.named('preBuild').configure { dependsOn 'verifyLivingSceneModel' }
+tasks.register('verifyLivingSceneMotion', JavaExec) {
+ dependsOn 'compilePortalPolicyVerification'
+ classpath = files(policyClasses)
+ mainClass = 'com.vrooli.portal.tv.LivingSceneMotionTest'
+}
+tasks.named('preBuild').configure { dependsOn 'verifyLivingSceneMotion' }
 tasks.register('verifyProcessDiagnosticsPolicy', JavaExec) {
  dependsOn 'compilePortalPolicyVerification'
  classpath = files(policyClasses)
@@ -121,3 +140,9 @@ tasks.register('verifyStatusValuePolicy', JavaExec) {
  mainClass = 'com.vrooli.portal.tv.StatusValuePolicyTest'
 }
 tasks.named('preBuild').configure { dependsOn 'verifyStatusValuePolicy' }
+tasks.register('verifyLauncherHealthPolicy', JavaExec) {
+ dependsOn 'compilePortalPolicyVerification'
+ classpath = files(policyClasses)
+ mainClass = 'com.vrooli.portal.tv.LauncherHealthPolicyTest'
+}
+tasks.named('preBuild').configure { dependsOn 'verifyLauncherHealthPolicy' }

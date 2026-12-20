@@ -422,12 +422,17 @@ func (b *Broker) SetTabConsentIssuer(issuer TabConsentIssuer) {
 
 func tabShareExpiry(e *entry, now time.Time) time.Time {
 	// Existing-tab shares and dedicated agent tabs share the same eight-hour
-	// ceiling. The run's browser budget can still shorten the lease.
+	// ceiling. The run's browser budget and credential lifetime can still
+	// shorten the lease; an expired run credential must never leave a live
+	// preview loop behind.
 	expiry := now.Add(8 * time.Hour)
 	if e.profile.MaxDuration > 0 {
 		if deadline := e.openedAt.Add(e.profile.MaxDuration); deadline.Before(expiry) {
-			return deadline
+			expiry = deadline
 		}
+	}
+	if !e.tokenExpiresAt.IsZero() && e.tokenExpiresAt.Before(expiry) {
+		expiry = e.tokenExpiresAt
 	}
 	return expiry
 }
@@ -734,12 +739,14 @@ func (b *Broker) scheduleSocketExpiry(e *entry, expiry time.Time) {
 		b.mu.Lock()
 		var conn *websocket.Conn
 		var tab AttachedTab
+		expired := false
 		if b.entries[e.sessionID] == e && !time.Now().Before(expiry) {
 			e.revoking.Store(true)
 			e.closed = true
 			e.closedAt = time.Now().UTC()
 			conn, tab = e.attachedSocket, e.attachedTab
 			delete(b.entries, e.sessionID)
+			expired = true
 		}
 		b.mu.Unlock()
 		if tab != nil {
@@ -747,7 +754,34 @@ func (b *Broker) scheduleSocketExpiry(e *entry, expiry time.Time) {
 		} else if conn != nil {
 			_ = conn.Close()
 		}
+		if expired {
+			b.RevokeStreamCookie(e.sessionID)
+		}
 	})
+}
+
+func (b *Broker) expireSelectedTabEntry(e *entry) {
+	b.mu.Lock()
+	var conn *websocket.Conn
+	var tab AttachedTab
+	expired := false
+	if b.entries[e.sessionID] == e && !e.closed {
+		e.revoking.Store(true)
+		e.closed = true
+		e.closedAt = time.Now().UTC()
+		conn, tab = e.attachedSocket, e.attachedTab
+		delete(b.entries, e.sessionID)
+		expired = true
+	}
+	b.mu.Unlock()
+	if tab != nil {
+		_ = tab.Close()
+	} else if conn != nil {
+		_ = conn.Close()
+	}
+	if expired {
+		b.RevokeStreamCookie(e.sessionID)
+	}
 }
 
 func (b *Broker) clearSocketTicket(e *entry) {

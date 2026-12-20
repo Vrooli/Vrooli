@@ -20,15 +20,28 @@ public final class StatusProvider extends ContentProvider {
             return selectedHome != null && selectedHome.activityInfo != null
                     && getContext().getPackageName().equals(selectedHome.activityInfo.packageName);
         }, false);
+        boolean requested = booleanValue(p, HomeOverrideService.ENABLED, false);
+        boolean allowed = StatusValuePolicy.read(() -> HomeIntegration.overrideAllowed(getContext()), false);
+        boolean connected = HomeOverrideService.connected();
+        String pauseReason = stringValue(p, "home-override-pause", "none");
+        String exitReason = stringValue(p, "process.exit.reason", "unknown");
+        long exitAt = longValue(p, "process.exit.timestamp_ms", 0);
+        LauncherHealthPolicy.Health health = LauncherHealthPolicy.evaluate(portalHomeSelected, requested, allowed,
+                connected, pauseReason, exitReason, exitAt, System.currentTimeMillis());
         c.addRow(new Object[]{"home.selected", Boolean.toString(portalHomeSelected)});
+        c.addRow(new Object[]{"home.active", Boolean.toString(portalHomeSelected || (requested && connected))});
+        c.addRow(new Object[]{"home.health", health.state});
+        c.addRow(new Object[]{"home.alert", Boolean.toString(health.alert)});
         c.addRow(new Object[]{"launcher.foreground", Boolean.toString(booleanValue(p, "launcher.foreground", false))});
         c.addRow(new Object[]{"launcher.last_resumed_at_ms", Long.toString(longValue(p, "launcher.last_resumed_at_ms", 0))});
         c.addRow(new Object[]{"launcher.last_paused_at_ms", Long.toString(longValue(p, "launcher.last_paused_at_ms", 0))});
-        c.addRow(new Object[]{"home.requested", Boolean.toString(booleanValue(p, HomeOverrideService.ENABLED, false))});
-        c.addRow(new Object[]{"home.allowed", Boolean.toString(StatusValuePolicy.read(() -> HomeIntegration.overrideAllowed(getContext()), false))});
-        c.addRow(new Object[]{"home.connected", Boolean.toString(HomeOverrideService.connected())});
+        c.addRow(new Object[]{"home.requested", Boolean.toString(requested)});
+        c.addRow(new Object[]{"home.allowed", Boolean.toString(allowed)});
+        c.addRow(new Object[]{"home.connected", Boolean.toString(connected)});
         c.addRow(new Object[]{"home.foreground", Boolean.toString(HomeOverrideService.foreground())});
-        c.addRow(new Object[]{"home.pause_reason", stringValue(p, "home-override-pause", "none")});
+        c.addRow(new Object[]{"home.pause_reason", pauseReason});
+        c.addRow(new Object[]{"home.last_failure_at_ms", Long.toString(longValue(p, "home-override-last-failure-at-ms", 0))});
+        c.addRow(new Object[]{"home.retry_at_ms", Long.toString(longValue(p, "home-override-retry-at-ms", 0))});
         c.addRow(new Object[]{"home.previous", stringValue(p, "previous-home", "unknown")});
         c.addRow(new Object[]{"home.last_stock_class", HomeOverrideService.lastStockClass()});
         c.addRow(new Object[]{"home.boot_seen", Integer.toString(intValue(p, "home-override-boot", -1))});
@@ -49,6 +62,10 @@ public final class StatusProvider extends ContentProvider {
         c.addRow(new Object[]{"process.exit.history_importance", Integer.toString(intValue(p, "process.exit.importance", -1))});
         c.addRow(new Object[]{"process.exit.history_timestamp_ms", Long.toString(longValue(p, "process.exit.timestamp_ms", 0))});
         c.addRow(new Object[]{"process.exit.history_observed_at_ms", Long.toString(longValue(p, "process.exit.observed_at_ms", 0))});
+        c.addRow(new Object[]{"process.crash.class", stringValue(p, "process.crash.class", "none")});
+        c.addRow(new Object[]{"process.crash.thread", stringValue(p, "process.crash.thread", "none")});
+        c.addRow(new Object[]{"process.crash.stack_hash", stringValue(p, "process.crash.stack_hash", "none")});
+        c.addRow(new Object[]{"process.crash.at_ms", Long.toString(longValue(p, "process.crash.at_ms", 0))});
         for (java.util.Map.Entry<String, String> metric : UiTimings.snapshot().entrySet()) c.addRow(new Object[]{metric.getKey(), metric.getValue()});
         return c;
     }

@@ -44,7 +44,7 @@ final class ProcessDiagnostics {
         ProcessDiagnosticsPolicy.ExitSummary exit = previousStart <= 0
                 ? ProcessDiagnosticsPolicy.unavailable("no_prior_start")
                 : readLatestExit(context, previousStart);
-        preferences.edit()
+        android.content.SharedPreferences.Editor editor = preferences.edit()
                 .putInt("process.started_boot_count", boot)
                 .putString(PREFIX + "state", exit.state)
                 .putString(PREFIX + "reason", exit.reason)
@@ -52,8 +52,12 @@ final class ProcessDiagnostics {
                 .putInt(PREFIX + "status", exit.status)
                 .putInt(PREFIX + "importance", exit.importance)
                 .putLong(PREFIX + "timestamp_ms", exit.timestampMs)
-                .putLong(PREFIX + "observed_at_ms", now)
-                .apply();
+                .putLong(PREFIX + "observed_at_ms", now);
+        if (!"crash".equals(exit.reason) && !"native_crash".equals(exit.reason) && !"anr".equals(exit.reason)) {
+            editor.remove("process.crash.class").remove("process.crash.thread")
+                    .remove("process.crash.stack_hash").remove("process.crash.at_ms");
+        }
+        editor.apply();
     }
 
     /** Diagnostics must never prevent Portal from starting when boot metadata is unavailable. */

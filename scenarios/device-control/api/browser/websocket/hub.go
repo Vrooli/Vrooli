@@ -1161,18 +1161,18 @@ func (c *Client) readPump() {
 }
 
 func validateStreamInput(input map[string]any, selectedTab bool) (int, error) {
-	if selectedTab && input["type"] == "history" {
+	if input["type"] == "history" {
 		switch input["operation"] {
 		case "go-back", "go-forward", "reload":
 			return 0, nil
 		}
-		return 0, errors.New("unsupported shared tab history operation")
+		return 0, errors.New("unsupported browser history operation")
 	}
-	if selectedTab && input["type"] == "navigate" {
+	if input["type"] == "navigate" {
 		if dest, ok := input["url"].(string); ok && len(dest) > 0 && len(dest) <= 8192 {
 			return 0, nil
 		}
-		return 0, errors.New("shared tab navigation requires a bounded URL")
+		return 0, errors.New("browser navigation requires a bounded URL")
 	}
 	return validateRecordingInput(input)
 }

@@ -43,6 +43,7 @@ var contracts = []capabilityContract{
 	{CapSensor, "SensorReader", implements[SensorReader], "sensor"},
 	{CapMedia, "MediaController", implements[MediaController], "media"},
 	{CapPairing, "Pairer", implements[Pairer], "pairing"},
+	{CapPerformance, "PerformanceObserver", implements[PerformanceObserver], "performance"},
 }
 
 // CapabilityContract is the queryable form of one capability's executor

@@ -56,6 +56,34 @@ The stream probe checks exactly forty delivered clicks, a single first frame and
 
 For renderer regressions, use a repeatable color change behind the cursor and read the canvas on animation frames. Measure pointer, held input, touch and human takeover separately. Place the slow consumer on its own connection. Record misses, duplicates, timeouts and transport failures alongside successful samples.
 
+## Device performance observation
+
+The budgets above are host-side. A separate capability measures the *device*
+itself. `POST /api/v1/devices/{id}/performance` returns one bounded, read-only
+`PerformanceSnapshot` (CPU, memory, storage, thermal, per-process load), a
+device-agnostic `triage` with a verdict, and, when a baseline snapshot is
+supplied, a `comparison` of the measured change. The vocabulary lives in
+`strategy.PerformanceSnapshot` and the triage in `internal/performance`; the
+Android collector is `strategy/androidadb.ObservePerformance`. `device-control
+device performance "<id>"` is the CLI entry point, and the
+`device-performance-optimize` skill runs the measure/triage/act/re-measure loop.
+
+Two traps this capability exists to prevent:
+
+- **A high load average is not saturation on an embedded SoC.** A TV keeps tens
+  of vendor driver threads in uninterruptible (D) sleep; they count toward load
+  and consume no CPU. The snapshot reports `uninterruptible_threads` next to
+  `load1` so the triage explains the number instead of flagging it.
+- **An unobserved metric is not zero.** Every field is a pointer; a field named
+  in `unavailable` was not observed on that transport and must never be read as
+  a healthy default.
+
+The first physical baseline (Hisense `SmartTV 4K`, serial `AE70A4D38B`,
+20 December 2026) is kept under `docs/internal/performance-evidence/2026-12-20-tv/`.
+It found the device idle-healthy: about 6% CPU busy, roughly 600 MB memory
+available, and a load average near 56 explained by 54 D-state driver threads.
+The real pressures were storage (about 72% full) and swap churn, not CPU.
+
 ## Cross-References
 
 [Observation and logging](../operations/OBSERVABILITY.md) · [Desktop acceptance](TESTING.md#desktop-acceptance) · [Privacy](SECURITY.md)

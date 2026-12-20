@@ -34,7 +34,12 @@ final class LivingSceneView extends SurfaceView implements SurfaceHolder.Callbac
     private static final float LAKE_TOP = H * 0.79f;
     private static final float MAIN_BASE = H * 0.82f;
     private static final float MAIN_AMP = H * 0.52f;
-    private static final int FRAME_MS = 33;
+    // Motion constants live in LivingSceneMotion so a verification test can
+    // assert the per-frame budget without a device.
+    private static final int FRAME_MS = LivingSceneMotion.FRAME_MS;
+    private static final float CLOUD_DRIFT = LivingSceneMotion.CLOUD_DRIFT;
+    private static final float WATER_DRIFT = LivingSceneMotion.WATER_DRIFT;
+    private static final float FOG_DRIFT = LivingSceneMotion.FOG_DRIFT;
 
     private static final int[] FOREST_SPRING = {0xff3f6b4a, 0xff5a8659, 0xff7fa36a};
     private static final int[] FOREST_SUMMER = {0xff2f5c42, 0xff41734e, 0xff5b8a5f};
@@ -941,7 +946,7 @@ final class LivingSceneView extends SurfaceView implements SurfaceHolder.Callbac
     private void drawClouds(Canvas c, LivingSceneModel.Palette p, float sec) {
         if (cloudSprites == null) buildCloudSprites();
         float cover = p.cloudCover;
-        float speed = 0.55f + LivingSceneModel.wind(condition) * 1.25f;
+        float speed = CLOUD_DRIFT * (LivingSceneMotion.CLOUD_WIND_BASE + LivingSceneModel.wind(condition) * LivingSceneMotion.CLOUD_WIND_SCALE);
         paint.setStyle(Paint.Style.FILL);
         paint.setFilterBitmap(true);
         paint.setColorFilter(filter(1, p.cloudLight));
@@ -968,15 +973,15 @@ final class LivingSceneView extends SurfaceView implements SurfaceHolder.Callbac
                 || LivingSceneModel.foggy(condition) || LivingSceneModel.storming(condition)) return;
         paint.setShader(null);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(2.1f);
+        paint.setStrokeWidth(2.4f);
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setColor(LivingSceneModel.withAlpha(0xff101b22, (int) (86f * p.light)));
         for (Bird bird : birds) {
             float x = wrap(bird.baseX + sec * bird.speed, W + 320f) - 160f;
-            float y = bird.baseY + (float) Math.sin(sec * 0.42f + bird.phase) * 16f;
-            float flap = (float) Math.sin(sec * 2.9f + bird.phase);
-            float span = 9f * bird.scale;
-            float rise = 5.5f * bird.scale * flap;
+            float y = bird.baseY + (float) Math.sin(sec * LivingSceneMotion.BIRD_BOB_RATE + bird.phase) * LivingSceneMotion.BIRD_BOB_AMPLITUDE;
+            float flap = (float) Math.sin(sec * LivingSceneMotion.BIRD_FLAP_RATE + bird.phase);
+            float span = LivingSceneMotion.BIRD_SPAN * bird.scale;
+            float rise = LivingSceneMotion.BIRD_FLAP_AMPLITUDE * bird.scale * flap;
             c.drawLine(x, y, x - span, y - rise, paint);
             c.drawLine(x, y, x + span, y - rise, paint);
         }
@@ -994,7 +999,7 @@ final class LivingSceneView extends SurfaceView implements SurfaceHolder.Callbac
         int bands = fog ? 3 : 2;
         for (int i = 0; i < bands; i++) {
             float y = H * (0.675f + i * (fog ? 0.087f : 0.058f));
-            float drift = wrap(sec * (7f - i * 2.2f) + i * 410f, W * 1.5f) - W * 0.25f;
+            float drift = wrap(sec * FOG_DRIFT * (LivingSceneMotion.FOG_SPEED_BASE - i * LivingSceneMotion.FOG_SPEED_STEP) + i * 410f, W * 1.5f) - W * 0.25f;
             float alpha = fog ? (58f - i * 9f) : 16f;
             paint.setAlpha((int) (alpha * (0.6f + p.light * 0.4f)));
             rect.set(drift, y, drift + W * 0.92f, y + H * 0.16f);
@@ -1019,9 +1024,9 @@ final class LivingSceneView extends SurfaceView implements SurfaceHolder.Callbac
         paint.setStrokeCap(Paint.Cap.ROUND);
         for (int i = 0; i < 8; i++) {
             float y = LAKE_TOP + 22f + i * 10.4f;
-            float x = wrap(i * 227f + sec * (9f + i % 5 * 4f), W + 260f) - 130f;
+            float x = wrap(i * 227f + sec * WATER_DRIFT * (LivingSceneMotion.WATER_SPEED_BASE + i % 5 * LivingSceneMotion.WATER_SPEED_STEP), W + 260f) - 130f;
             float length = 42f + (i % 6) * 26f;
-            float alpha = 14f + (0.5f + 0.5f * (float) Math.sin(sec * 0.75f + i * 1.3f)) * 26f;
+            float alpha = 14f + (0.5f + 0.5f * (float) Math.sin(sec * 1.5f + i * 1.3f)) * 26f;
             paint.setStrokeWidth(1.1f + (i % 3) * 0.45f);
             paint.setColor(LivingSceneModel.withAlpha(shimmer, (int) alpha));
             c.drawLine(x, y, x + length, y, paint);
@@ -1030,9 +1035,9 @@ final class LivingSceneView extends SurfaceView implements SurfaceHolder.Callbac
             int glitter = LivingSceneModel.mix(p.sunGlow, 0xffffffff, 0.45f);
             for (int i = 0; i < 10; i++) {
                 float y = LAKE_TOP + 16f + i * 12f;
-                float sway = (float) Math.sin(sec * 0.9f + i * 0.8f) * 24f;
+                float sway = (float) Math.sin(sec * 1.8f + i * 0.8f) * 24f;
                 float width = 10f + (i % 4) * 14f;
-                float alpha = 22f + (0.5f + 0.5f * (float) Math.sin(sec * 1.4f + i)) * 34f;
+                float alpha = 22f + (0.5f + 0.5f * (float) Math.sin(sec * 2.6f + i)) * 34f;
                 paint.setStrokeWidth(1.4f + (i % 3) * 0.5f);
                 paint.setColor(LivingSceneModel.withAlpha(glitter, (int) alpha));
                 c.drawLine(celestialX + sway - width * 0.5f, y, celestialX + sway + width * 0.5f, y, paint);
@@ -1212,7 +1217,7 @@ final class LivingSceneView extends SurfaceView implements SurfaceHolder.Callbac
             float x = cloudRandom.nextFloat() * (W + 900f);
             float y = high ? 90f + cloudRandom.nextFloat() * 190f : 235f + cloudRandom.nextFloat() * 185f;
             float scale = high ? 0.42f + cloudRandom.nextFloat() * 0.42f : 0.78f + cloudRandom.nextFloat() * 0.82f;
-            float speed = high ? 1.6f + cloudRandom.nextFloat() * 2.8f : 3.6f + cloudRandom.nextFloat() * 7.5f;
+            float speed = high ? LivingSceneMotion.CLOUD_SPEED_MIN_HIGH + cloudRandom.nextFloat() * 2.8f : LivingSceneMotion.CLOUD_SPEED_MIN_LOW + cloudRandom.nextFloat() * 7.5f;
             float alpha = high ? 42f + cloudRandom.nextFloat() * 46f : 58f + cloudRandom.nextFloat() * 66f;
             clouds[i] = new Cloud(x, y, scale, speed, alpha, cloudRandom.nextInt(3),
                     high ? 0 : 1, i / (float) clouds.length, cloudRandom.nextFloat() * 6.28f);
@@ -1247,7 +1252,8 @@ final class LivingSceneView extends SurfaceView implements SurfaceHolder.Callbac
         Random birdRandom = new Random(0xB19D);
         for (int i = 0; i < birds.length; i++) {
             birds[i] = new Bird(birdRandom.nextFloat() * W, H * (0.20f + birdRandom.nextFloat() * 0.18f),
-                    7f + birdRandom.nextFloat() * 7f, 0.7f + birdRandom.nextFloat() * 0.7f,
+                    LivingSceneMotion.BIRD_SPEED_MIN + birdRandom.nextFloat() * LivingSceneMotion.BIRD_SPEED_SPAN,
+                    0.7f + birdRandom.nextFloat() * 0.7f,
                     birdRandom.nextFloat() * 6.28f);
         }
 

@@ -1,5 +1,128 @@
 # Portal Android TV launcher
 
+## Home button flash is a platform limit — 19 December 2026
+
+Operator requirement: pressing the remote Home button must open Portal directly
+and must never show the Google TV launcher, even for a moment; the only way back
+to Google TV should be turning the launcher's Home override off in Portal
+Settings.
+
+Live investigation on the physical Hisense Android 11 TV (`SmartTV 4K`, serial
+`AE70A4D38B`) established that the flash is a platform limit, not a Portal bug,
+and that only the package route can remove it:
+
+- `cmd package set-home-activity` to Portal returns `Success`, but
+  `cmd package resolve-activity -a MAIN -c HOME` still returns
+  `com.google.android.apps.tv.launcherx/.home.HomeActivity`. `dumpsys role`
+  already lists Portal (`com.vrooli.portal.tv.home`) as the
+  `android.app.role.HOME` holder, and `dumpsys package preferred` already lists
+  Portal as the HOME persistent-preferred activity — yet HOME still launches
+  Google TV. The role, the preferred activity and the effective Home disagree.
+- The disagreement is a vendor home layer, not a missing grant. `dumpsys
+  activity` reports `mHomeProcess: com.google.android.apps.tv.launcherx` even
+  while Portal holds the HOME role and is the preferred HOME activity, so the
+  framework keeps Google TV as the home process. The vendor ships a
+  **persistent** `com.vt.tv.homekitproxy` (`HomeKitProxy`, `PERSISTENT`) plus
+  vendor properties and settings that own the launcher transition —
+  `sys.vt.current_pkg`, `persist.vt.hi_launcher_cpuset`,
+  `persist.vt.hi_cpuset_after_launcher`, and the global settings
+  `pre_package_name` / `running_package_name`. `am force-stop` of Google TV
+  makes the next HOME start its `ProfileChooserActivity`, proving the framework
+  resolves HOME to Google TV rather than to Portal. On this firmware the Android
+  HOME role is therefore cosmetic; changing it does not move the effective Home.
+- Accessibility key filtering is disabled on this vendor build. With
+  `android:canRequestFilterKeyEvents="true"` and
+  `android:accessibilityFlags="flagRequestFilterKeyEvents"` and the runtime
+  `FLAG_REQUEST_FILTER_KEY_EVENTS` flag all set (`dumpsys accessibility` reports
+  `capabilities=8`), `AccessibilityService.onKeyEvent` receives no key at all.
+  A consumed HOME key is therefore not achievable here.
+- `android:priority` on the Home intent-filter is ignored: Portal can declare a
+  higher priority than Google TV's `priority=2` and the resolver still reports
+  Portal at `priority=0` and returns Google TV.
+
+The accessibility override therefore remains the only working protection and
+necessarily shows Google TV for one to two seconds before redirecting. The
+source change that added HOME key interception was reverted: it is dead on this
+device, it flipped a deliberate no-key-filter privacy capability, and there is
+no device evidence it works anywhere. The bounded window-state redirect is
+unchanged.
+
+The only route that removes the flash is the documented package route: disable
+the stock launcher packages so Portal is the sole Home handler (see
+`Persistent activation is pending` above for the exact enabled settings and
+restoration order). That is a TV system-package change with boot and
+household-app implications; the repo requires it to be an explicit operator
+choice, and it has not been applied. Until it is chosen, Home briefly shows
+Google TV and then opens Portal.
+
+## Building, installing and recovering the TV app — 20 December 2026
+
+The TV app is a separate artifact from the Portal scenario lifecycle. Use
+`make` in this directory; it encodes what a plain `gradle` invocation used to
+hide:
+
+```bash
+make build              # default profile (daily: package com.vrooli.portal.tv.home, Home enabled)
+make PROFILE=preview build
+make install            # build, then adb install -r
+make verify             # launcher policy checks, including the motion budget
+```
+
+- **Profiles are real.** `vrooli-native.json` names `daily` and `preview`, and
+  `app/build.gradle` resolves `default_profile` (or `-Pprofile=...`) into the
+  package, label and Home enablement. Before this, a plain build read a
+  top-level that had no `home_enabled`, so it silently produced the daily
+  package with the Home alias **disabled** — enough to strand the launcher on
+  the stock Home app.
+- **Signing.** The launcher on the TV is release-signed (`CN=Vrooli Android
+  Upload, O=Vrooli`). That key is **not a file in this checkout** — it lives in
+  the credential authority and `scenario-to-android` resolves it as
+  `<identity>/keystore-base64` (+ `password`, `key-password`, `alias`) before
+  signing, which is why the DN matches. This checkout holds only the debug key,
+  so `adb install -r` cannot update a release build in place. Sign a release
+  through `scenario-to-android` (or with the operator's upload keystore via
+  `gradle :app:assembleRelease -Dvrooli.android.signing.properties=<file>`);
+  otherwise uninstall first and accept that the TV holds a debug-signed build
+  until a release replaces it. Do not extract the signing credential ad hoc —
+  it is the operator's to release.
+
+### Recovering the Home override
+
+`home.requested=false` with `home.health=fallback` means the Home override is
+off and the TV is showing Google TV, even though the app is installed and
+connected. The accessibility permission can still be present; only the app's
+own `home-override-enabled` preference is missing, and a reinstall clears it.
+
+Arm it without touching the TV remote through the Device Control control plane,
+which enables the accessibility service, records the previous Home and verifies
+the result:
+
+```
+POST /api/v1/surfaces/{tv-id}/launcher   {"action":"repair"}
+```
+
+`action` is `enable`, `disable` or `repair`. Success means the TV actually
+routes Home to Portal by either route. Read `GET /api/v1/surfaces/{tv-id}/launcher`
+first: it reports `selected`, `home_component`, `override.requested/allowed/connected`
+and the `home_candidates` with their priorities.
+
+Two readings of the status provider mislead a first look. `home.foreground` is
+the override *service's* foreground state, not whether Portal is on screen; the
+app's own state is `launcher.foreground`. And the override only routes while the
+screen is interactive and unlocked, so pressing Home on a sleeping TV
+(`dumpsys power` → `mWakefulness=Asleep`) correctly leaves the stock Home
+visible. Wake the screen (`input keyevent 224`) before concluding the override
+is broken.
+
+### Living scene motion budget
+
+`LivingSceneMotion` owns the per-frame motion of the scene, and
+`verification/LivingSceneMotionTest.java` fails the build when any layer drops
+below a visible drift. A calm background still has to move: below about one
+pixel per frame the compositor posts identical pictures and the operator
+reports that the animation "looks like a few fps". The pre-fix values (a bird at
+0.33 px/frame, a cloud at 0.03-0.2 px/frame) fail that check.
+
 ## Secure LAN Portal, working hold overlay and volume safety — 15 December 2026
 
 Daily `0.4.71`/code89 (`android-release:03356251e3c573dcae25b94ee9bfca6de2240799f0e5b9ee23613e3cda48ec34`)

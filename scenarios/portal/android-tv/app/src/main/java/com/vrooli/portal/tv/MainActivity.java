@@ -1394,8 +1394,39 @@ public final class MainActivity extends Activity {
         }
         if (!match.launchUnique()) notice("No unique app found. Check TV apps and the Portal library.");
     }
+    private LauncherHealthPolicy.Health launcherHealth() {
+        return LauncherHealthPolicy.evaluate(homeIntegration.selected(), homeIntegration.overrideRequested(),
+                homeIntegration.overrideAllowed(), homeIntegration.overrideConnected(),
+                preferences.getString("home-override-pause", "none"),
+                preferences.getString("process.exit.reason", "unknown"),
+                preferences.getLong("process.exit.timestamp_ms", 0), System.currentTimeMillis());
+    }
+
     private void home() {
         LinearLayout body = column(); body.setClipChildren(false); body.setClipToPadding(false);
+        LauncherHealthPolicy.Health launcher = launcherHealth();
+        if (launcher.alert) {
+            TextView warning = text(launcher.label + " · " + launcher.message, 14, TvTheme.TEXT);
+            warning.setId(View.generateViewId());
+            warning.setFocusable(true); warning.setClickable(true);
+            warning.setTag("home-health");
+            warning.setContentDescription("Launcher warning, " + launcher.message + ", open Home settings");
+            warning.setPadding(dp(18), dp(12), dp(18), dp(12));
+            warning.setBackground(TvTheme.surface(this, 0xCC6B3B32, false));
+            warning.setOnFocusChangeListener((view, focused) -> {
+                warning.setBackground(TvTheme.surface(this, focused ? 0xE0884A3E : 0xCC6B3B32, focused));
+                if (focused) state.focused.put("Home", "home-health");
+            });
+            warning.setOnClickListener(v -> {
+                settingsSection = "Home";
+                state.focused.put("Settings", "settings-control:override");
+                navigate("Settings");
+            });
+            targets.put("home-health", warning);
+            LinearLayout.LayoutParams warningParams = new LinearLayout.LayoutParams(-1, -2);
+            warningParams.leftMargin = dp(48); warningParams.rightMargin = dp(48);
+            body.addView(warning, warningParams);
+        }
         ScrollView viewport = new ScrollView(this); viewport.setFillViewport(false);
         viewport.setVerticalScrollBarEnabled(false); viewport.setClipToPadding(true); viewport.setClipChildren(true);
         LinearLayout grid = column(); grid.setPadding(dp(48), dp(12), dp(48), 0); grid.setClipChildren(false); grid.setClipToPadding(false);
@@ -1970,21 +2001,29 @@ public final class MainActivity extends Activity {
         settingsPane.removeAllViews(); LinearLayout body = column(); body.setPadding(dp(4), dp(6), dp(6), dp(6));
         if ("Home".equals(section)) {
             boolean active = homeIntegration.selected() || homeIntegration.overrideRequested() && homeIntegration.overrideConnected();
-            String status = active ? "Home active" : homeIntegration.overrideRequested() ? homeIntegration.overrideAllowed() ? "Home override disconnected" : "Permission needed" : "Home override paused";
-            settingsStatus(body, status, active ? TvTheme.ACCENT : TvTheme.SECONDARY);
+            LauncherHealthPolicy.Health health = launcherHealth();
+            settingsStatus(body, health.label, health.alert ? 0xFFFFB4AB : active ? TvTheme.ACCENT : TvTheme.SECONDARY);
+            if (!health.message.isEmpty()) settingsStatus(body, health.message, TvTheme.SECONDARY);
             String pauseReason = preferences.getString("home-override-pause", "");
-            String recovery = active ? "" : HomeOverrideRecoveryPolicy.message(pauseReason);
-            if (!recovery.isEmpty()) settingsStatus(body, recovery, TvTheme.SECONDARY);
+            String recovery = active && !health.alert ? "" : HomeOverrideRecoveryPolicy.message(pauseReason);
+            if (!recovery.isEmpty() && !recovery.equals(health.message)) settingsStatus(body, recovery, TvTheme.SECONDARY);
+            String exitReason = preferences.getString("process.exit.reason", "unknown");
+            long exitAt = preferences.getLong("process.exit.timestamp_ms", 0);
+            if (LauncherHealthPolicy.recentCrash(exitReason, exitAt, System.currentTimeMillis())) {
+                String crashClass = preferences.getString("process.crash.class", "none");
+                String stackHash = preferences.getString("process.crash.stack_hash", "none");
+                settingsStatus(body, "Last process exit: " + exitReason + " · " + crashClass + " · signature " + stackHash, TvTheme.SECONDARY);
+            }
             if (homeIntegration.overrideRequested() && homeIntegration.overrideAllowed() && !homeIntegration.overrideConnected()) {
                 settingsStatus(body, "Android has not connected the Home service. Open Accessibility to reconnect it.", TvTheme.SECONDARY);
             }
             if (homeIntegration.previousAvailable()) {
-                boolean pause = homeIntegration.overrideRequested() && homeIntegration.overrideConnected();
-                settingsAction(body, "override", pause ? "Pause override" : homeIntegration.overrideRequested() ? "Reconnect override" : "Enable override", pause ? "Open Google TV" : "Vrooli Home", () -> {
-                    try { if (pause) homeIntegration.openPrevious(); else homeIntegration.enableOverride(); }
+                boolean overrideConnected = homeIntegration.overrideRequested() && homeIntegration.overrideConnected();
+                settingsAction(body, "override", overrideConnected ? "Pause override" : homeIntegration.overrideRequested() ? "Reconnect override" : "Enable override", overrideConnected ? "Open Google TV" : "Vrooli Home", () -> {
+                    try { if (overrideConnected) homeIntegration.openPrevious(); else homeIntegration.enableOverride(); }
                     catch (Exception ignored) { notice("Open Android Home or accessibility settings."); }
                 });
-                if (homeIntegration.overrideRequested() && !pause) settingsAction(body, "pause-disconnected", "Pause override", "Open Google TV", () -> {
+                if (homeIntegration.overrideRequested() && !overrideConnected) settingsAction(body, "pause-disconnected", "Pause override", "Open Google TV", () -> {
                     try { homeIntegration.openPrevious(); }
                     catch (Exception ignored) { notice("Open Android Home settings."); }
                 });
@@ -2200,6 +2239,17 @@ public final class MainActivity extends Activity {
             savePosition(); cancelRequest(); closeWeb(false); state.systemHome(); showPage(false); refreshTvApps(); HomeOverrideService.homeArrived(); return;
         }
         Uri uri = intent == null ? null : intent.getData();
+        if (uri != null && "vrooli-portal".equals(uri.getScheme()) && "home".equals(uri.getHost())) {
+            String action = uri.getQueryParameter("action");
+            cancelRequest(); closeWeb(false); settingsSection = "Home";
+            state.focused.put("Settings", "settings-control:override");
+            try {
+                if ("pause".equals(action)) { homeIntegration.pauseOverride(); return; }
+                if ("resume".equals(action)) { homeIntegration.enableOverride(false); return; }
+            } catch (Exception ignored) { notice("Open Android Home settings to review the launcher."); }
+            navigate("Settings");
+            return;
+        }
         if (uri != null && "vrooli-portal".equals(uri.getScheme()) && "connect".equals(uri.getHost())) {
             closeWeb(false); savePosition(); cancelRequest(); connectionDraft = uri.getQueryParameter("server"); settingsSection = "Portal"; state.focused.put("Settings", "settings-category:Portal"); navigate("Settings");
         }
