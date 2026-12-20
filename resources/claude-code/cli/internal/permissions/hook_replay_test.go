@@ -63,7 +63,7 @@ func newGuardHost(t *testing.T) guardHost {
 	base := t.TempDir()
 	h := guardHost{home: filepath.Join(base, "home"), temp: filepath.Join(base, "tmp")}
 	h.repo = filepath.Join(h.home, "Vrooli")
-	for _, dir := range []string{filepath.Join(h.repo, ".git"), filepath.Join(h.repo, "scratch"), filepath.Join(h.repo, "scenarios", "app"), h.temp} {
+	for _, dir := range []string{filepath.Join(h.repo, ".git"), filepath.Join(h.repo, ".vrooli"), filepath.Join(h.repo, "scratch"), filepath.Join(h.repo, "scenarios", "app"), h.temp} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -119,9 +119,9 @@ func TestGuardDecidesDeletionThroughTheSharedRuntime(t *testing.T) {
 		{"compound deletion in temp", h.repo, "default", "cd " + h.temp + " && rm -rf build", GuardExitContinue, false},
 		{"read-only find pipeline", h.repo, "default", "find . -name '*.go' | head", GuardExitContinue, false},
 		{"deletion word in a search", h.repo, "default", "grep -rn 'rm -rf' docs | wc -l", GuardExitContinue, false},
-		{"repository tree asks", h.repo, "default", "rm -r scenarios/app", GuardExitContinue, true},
-		{"ask becomes deny when nobody can confirm", h.repo, "bypassPermissions", "rm -r scenarios/app", GuardExitDeny, false},
-		{"ask becomes deny in an unknown mode", h.repo, "", "rm -r scenarios/app", GuardExitDeny, false},
+		{"repository configuration asks", h.repo, "default", "rm .vrooli/service.json", GuardExitContinue, true},
+		{"ask becomes deny when nobody can confirm", h.repo, "bypassPermissions", "rm .vrooli/service.json", GuardExitDeny, false},
+		{"ask becomes deny in an unknown mode", h.repo, "", "rm .vrooli/service.json", GuardExitDeny, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -167,7 +167,7 @@ func TestNativeHookRefusalCarriesProviderEvaluatorIdentity(t *testing.T) {
 // Claude Code reads to raise its own confirmation prompt.
 func TestGuardAsksThroughClaudesPermissionDecision(t *testing.T) {
 	h := newGuardHost(t)
-	got := runGuard(t, h.env, h.repo, "acceptEdits", "rm -r scenarios/app", nil)
+	got := runGuard(t, h.env, h.repo, "acceptEdits", "rm .vrooli/service.json", nil)
 	var output struct {
 		HookSpecificOutput map[string]string `json:"hookSpecificOutput"`
 	}
@@ -175,7 +175,7 @@ func TestGuardAsksThroughClaudesPermissionDecision(t *testing.T) {
 		t.Fatalf("exit %d stdout %q: %v", got.exit, got.stdout, err)
 	}
 	decision := output.HookSpecificOutput
-	if decision["hookEventName"] != "PreToolUse" || decision["permissionDecision"] != "ask" || !strings.Contains(decision["permissionDecisionReason"], "recursive deletion") {
+	if decision["hookEventName"] != "PreToolUse" || decision["permissionDecision"] != "ask" || !strings.Contains(decision["permissionDecisionReason"], "configuration") {
 		t.Fatalf("permission decision = %v", decision)
 	}
 }
@@ -228,12 +228,17 @@ func TestGuardExplainsItsRefusal(t *testing.T) {
 func TestGuardRecordsDecisionsInItsAuditLog(t *testing.T) {
 	h := newGuardHost(t)
 	runGuard(t, h.env, h.repo, "default", "rm -rf /etc", nil)
-	runGuard(t, h.env, h.repo, "default", "rm -r scenarios/app", nil)
+	// Repository-tree and repository-pattern deletions are audited log-only
+	// under the operator's floor policy, so they reach the hook as an allow and
+	// are recorded in the runtime's own guard-events log, not as an ask here.
+	// Use a still-enforced zone (repository configuration) to prove an ask is
+	// recorded by the hook.
+	runGuard(t, h.env, h.repo, "default", "rm .vrooli/service.json", nil)
 	data, err := os.ReadFile(h.env.LogPath)
 	if err != nil {
 		t.Fatalf("read audit log: %v", err)
 	}
-	for _, want := range []string{"BLOCKED", "rm -rf /etc", "ASK", "rm -r scenarios/app"} {
+	for _, want := range []string{"BLOCKED", "rm -rf /etc", "ASK", "rm .vrooli/service.json"} {
 		if !strings.Contains(string(data), want) {
 			t.Fatalf("audit log lacks %q: %q", want, string(data))
 		}
@@ -303,8 +308,11 @@ func TestGuardLetsASessionRemoveWhatItCreated(t *testing.T) {
 	if got := run("rm -rf "+made, true); got.exit != GuardExitContinue || strings.Contains(got.stdout, `"ask"`) {
 		t.Fatalf("the session's own folder should pass without asking: exit %d stdout %q stderr %q", got.exit, got.stdout, got.stderr)
 	}
-	if got := run("rm -rf "+made, false); !strings.Contains(got.stdout, `"ask"`) {
-		t.Fatalf("without a session the same folder asks: exit %d stdout %q", got.exit, got.stdout)
+	// Repository-tree deletions are log-only under the operator's floor policy,
+	// so the same folder is allowed with or without a session; the relaxation is
+	// recorded in the runtime's guard-events log rather than as a hook ask.
+	if got := run("rm -rf "+made, false); got.exit != GuardExitContinue || strings.Contains(got.stdout, `"ask"`) {
+		t.Fatalf("without a session the folder is allowed by the log-only floor: exit %d stdout %q", got.exit, got.stdout)
 	}
 }
 
