@@ -10,6 +10,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/vrooli/api-core/storage"
 )
 
 const (
@@ -40,14 +42,14 @@ func (s *Studio) AddVersionFromUpload(ctx context.Context, workID, filename stri
 	}
 	ext := strings.ToLower(filepath.Ext(base))
 	tmpParent := filepath.Join(s.dataDir, ".tmp")
-	if err := os.MkdirAll(tmpParent, 0o755); err != nil {
+	if err := storage.EnsureDirectory(tmpParent, 0o700); err != nil {
 		return Version{}, err
 	}
-	tmpRoot, err := os.MkdirTemp(tmpParent, "upload-")
+	tmpRoot, err := storage.CreateTempDir(tmpParent, "upload-")
 	if err != nil {
 		return Version{}, err
 	}
-	defer os.RemoveAll(tmpRoot)
+	defer func() { _ = storage.RemoveTree(tmpRoot) }()
 	root := tmpRoot
 	if ext == ".zip" {
 		root, err = extractZipArchive(tmpRoot, data)
@@ -60,7 +62,7 @@ func (s *Studio) AddVersionFromUpload(ctx context.Context, workID, filename stri
 		if ext == "" {
 			safeName = slugify(base)
 		}
-		if err := os.WriteFile(filepath.Join(tmpRoot, safeName), data, 0o644); err != nil {
+		if err := storage.WriteFileAtomic(filepath.Join(tmpRoot, safeName), data, 0o600); err != nil {
 			return Version{}, err
 		}
 		if strings.TrimSpace(entry) == "" {
@@ -111,14 +113,14 @@ func extractZipArchive(destRoot string, data []byte) (string, error) {
 		if !ok {
 			return "", fmt.Errorf("invalid archive entry path %q", f.Name)
 		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		if err := storage.EnsureDirectory(filepath.Dir(target), 0o700); err != nil {
 			return "", err
 		}
 		rc, err := f.Open()
 		if err != nil {
 			return "", err
 		}
-		out, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+		out, err := storage.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 		if err != nil {
 			rc.Close()
 			return "", err

@@ -52,6 +52,10 @@ export interface ChromeHost {
   label: string;
   online: boolean;
   agent_tabs?: boolean;
+  extension_version?: string;
+  protocol_versions?: string[];
+  capabilities?: string[];
+  compatibility?: { status?: string; reason?: string };
 }
 
 type HostAction = { host_id: string } | {
@@ -67,6 +71,13 @@ export async function chromePending(id: string, signal: AbortSignal) {
   if (!response.ok) return undefined;
   const payload = await readChromeResponse(response);
   return typeof payload.pending === "boolean" ? payload as { pending: boolean; expires_at?: string } : undefined;
+}
+
+export function reloadChromeHost(signal: AbortSignal, hostId: string) {
+  return authenticatedRestFetch("/api/v1/browser/hosts/reload", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ host_id: hostId }), signal, mode: "same-origin", redirect: "error", cache: "no-store",
+  });
 }
 
 export function chromeHosts(signal: AbortSignal, action?: HostAction) {

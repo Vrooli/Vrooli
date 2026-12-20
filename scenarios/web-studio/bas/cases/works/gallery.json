@@ -1,0 +1,155 @@
+{
+  "metadata": {
+    "name": "web-studio-gallery-and-review-queue",
+    "description": "Check that the flat gallery has design entry links or its empty state, a count and review filters. Open the review desk without submitting feedback.",
+    "requirement": "WS-P0-002",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "surface": "works"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1360,
+    "viewport_height": 860
+  },
+  "nodes": [
+    {
+      "id": "open-works",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "@scenario/self",
+          "scenario_path": "/#/works",
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open works"
+        }
+      }
+    },
+    {
+      "id": "wait-content",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/works.content",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "Show a direct work entry or the empty library"
+        }
+      }
+    },
+    {
+      "id": "check-works-views",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/works.views",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Reviews"
+          },
+          "case_sensitive": true,
+          "timeout_ms": 10000,
+          "failure_message": "Check works.views for Reviews"
+        },
+        "metadata": {
+          "label": "Check works.views for Reviews"
+        }
+      }
+    },
+    {
+      "id": "check-works-filters",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/works.filters",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Needs answer"
+          },
+          "case_sensitive": true,
+          "timeout_ms": 10000,
+          "failure_message": "Check works.filters for Needs answer"
+        },
+        "metadata": {
+          "label": "Check works.filters for Needs answer"
+        }
+      }
+    },
+    {
+      "id": "check-works-count",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/works.count",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "works"
+          },
+          "case_sensitive": true,
+          "timeout_ms": 10000,
+          "failure_message": "Check works.count for works"
+        },
+        "metadata": {
+          "label": "Check works.count for works"
+        }
+      }
+    },
+    {
+      "id": "open-reviews",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "@scenario/self",
+          "scenario_path": "/#/reviews",
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open reviews"
+        }
+      }
+    },
+    {
+      "id": "wait-desk",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/reviews.desk",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "Show the review desk"
+        }
+      }
+    },
+    {
+      "id": "check-reviews-filters",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/reviews.filters",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Needs answer"
+          },
+          "case_sensitive": true,
+          "timeout_ms": 10000,
+          "failure_message": "Check reviews.filters for Needs answer"
+        },
+        "metadata": {
+          "label": "Check reviews.filters for Needs answer"
+        }
+      }
+    }
+  ]
+}

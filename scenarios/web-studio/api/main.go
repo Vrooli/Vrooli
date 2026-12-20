@@ -4,12 +4,11 @@ import (
 	"context"
 	"log"
 	"os"
+	"web-studio/internal/studio"
 
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
 	_ "modernc.org/sqlite"
-
-	"web-studio/internal/studio"
 )
 
 func main() {

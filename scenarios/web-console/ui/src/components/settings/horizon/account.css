@@ -138,3 +138,43 @@
 .more-offers .plan-option + .plan-option {
   margin-top: 0.75rem;
 }
+.horizon .art {
+  border-radius: 1.25rem 1.25rem 0 0;
+  overflow: hidden;
+  margin-bottom: 0.5rem;
+}
+.horizon .art > svg { display: block; width: 100%; height: auto; }
+.account-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  color: var(--color-muted-foreground);
+  margin: 0;
+}
+.account-text-link {
+  background: none;
+  border: 0;
+  padding: 0.625rem 0.25rem;
+  min-block-size: 44px;
+  color: var(--color-foreground);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+.account-text-link:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 4px; }
+.account-more > summary { cursor: pointer; padding: 0.625rem 0; color: var(--color-muted-foreground); text-align: center; list-style: none; }
+.account-more > summary::-webkit-details-marker { display: none; }
+.account-more[open] > summary { color: var(--color-foreground); }
+.account-pending {
+  border: 1px solid var(--color-border);
+  border-radius: 0.875rem;
+  padding: 0.75rem 1rem 0.25rem;
+  color: var(--color-muted-foreground);
+}
+.account-pending code { color: var(--color-foreground); font-weight: 600; letter-spacing: 0.08em; }
+/* The shared account panel sets no control height; keep every action inside
+ * the account surface a full phone touch target. */
+.account-horizon button { min-block-size: 44px; }

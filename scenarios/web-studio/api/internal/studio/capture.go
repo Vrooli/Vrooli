@@ -14,6 +14,9 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/storage"
 )
 
 //go:embed capture.py
@@ -97,20 +100,24 @@ func (c *CaptureService) Capture(ctx context.Context, versionID string) (map[str
 	c.captureMu.Lock()
 	defer c.captureMu.Unlock()
 
-	var media, entry, sourcePath string
-	err := c.studio.db.QueryRowContext(ctx, `SELECT media, COALESCE(entry_path,''), COALESCE(source_path,'') FROM versions WHERE id=?`, versionID).Scan(&media, &entry, &sourcePath)
+	var media, entry, sourceHash string
+	err := c.studio.db.QueryRowContext(ctx, `SELECT media, COALESCE(entry_path,''), COALESCE(source_hash,'') FROM versions WHERE id=?`, versionID).Scan(&media, &entry, &sourceHash)
 	if err != nil {
 		return nil, ErrNotFound
 	}
+	// Browser and evidence subprocesses cannot pin the paired request lease.
+	if database.IsTestMode(ctx) && media != "image" {
+		return c.fallbackCapture(ctx, versionID, media, entry, sourceHash, "isolated test request uses static snapshot checks")
+	}
 	outDir := filepath.Join(c.studio.dataDir, "captures", versionID)
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
+	if err := storage.EnsureDirectory(outDir, 0o700); err != nil {
 		return nil, err
 	}
 	scriptPath := filepath.Join(c.studio.dataDir, ".cache", "capture.py")
-	if err := os.MkdirAll(filepath.Dir(scriptPath), 0o755); err != nil {
+	if err := storage.EnsureDirectory(filepath.Dir(scriptPath), 0o700); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(scriptPath, captureScript, 0o644); err != nil {
+	if err := storage.WriteFileAtomic(scriptPath, captureScript, 0o600); err != nil {
 		return nil, err
 	}
 	py, err := exec.LookPath("python3")
@@ -142,11 +149,11 @@ func (c *CaptureService) Capture(ctx context.Context, versionID string) (map[str
 				Error string `json:"error"`
 			}
 			if json.Unmarshal(raw, &env) == nil && env.Error != "" {
-				return c.fallbackCapture(ctx, versionID, media, entry, sourcePath, env.Error)
+				return c.fallbackCapture(ctx, versionID, media, entry, sourceHash, env.Error)
 			}
 			return nil, fmt.Errorf("capture failed: %s", strings.TrimSpace(string(ee.Stderr)))
 		}
-		return c.fallbackCapture(ctx, versionID, media, entry, sourcePath, err.Error())
+		return c.fallbackCapture(ctx, versionID, media, entry, sourceHash, err.Error())
 	}
 	var payload map[string]any
 	if err := json.Unmarshal(raw, &payload); err != nil {
@@ -166,12 +173,9 @@ func (c *CaptureService) Capture(ctx context.Context, versionID string) (map[str
 		c.enrichEvidence(ctx, versionID, preview, payload)
 	}
 	payload["captured_at"] = nowISO()
-	payloadJSON, _ := json.Marshal(payload)
-	engine, _ := payload["engine"].(string)
-	if _, err := c.studio.db.ExecContext(ctx, `INSERT INTO captures (version_id,captured_at,engine,payload_json) VALUES (?,?,?,?)`, versionID, payload["captured_at"], engine, string(payloadJSON)); err != nil {
+	if err := c.studio.recordCapture(ctx, versionID, sourceHash, payload); err != nil {
 		return nil, err
 	}
-	_, _ = c.studio.db.ExecContext(ctx, `UPDATE works SET updated_at=? WHERE id=(SELECT work_id FROM versions WHERE id=?)`, nowISO(), versionID)
 	return payload, nil
 }
 
@@ -181,7 +185,7 @@ var (
 	spaceRe       = regexp.MustCompile(`\s+`)
 )
 
-func (c *CaptureService) fallbackCapture(ctx context.Context, versionID, media, entry, sourcePath, reason string) (map[string]any, error) {
+func (c *CaptureService) fallbackCapture(ctx context.Context, versionID, media, entry, sourceHash, reason string) (map[string]any, error) {
 	// Honest static fallback: no browser metrics are invented.
 	payload := map[string]any{
 		"engine":      "static",
@@ -207,10 +211,8 @@ func (c *CaptureService) fallbackCapture(ctx context.Context, versionID, media, 
 			payload["checks"] = checks
 		}
 	}
-	raw, _ := json.Marshal(payload)
-	if _, err := c.studio.db.ExecContext(ctx, `INSERT INTO captures (version_id,captured_at,engine,payload_json) VALUES (?,?,?,?)`, versionID, payload["captured_at"], "static", string(raw)); err != nil {
+	if err := c.studio.recordCapture(ctx, versionID, sourceHash, payload); err != nil {
 		return nil, err
 	}
-	_, _ = c.studio.db.ExecContext(ctx, `UPDATE works SET updated_at=? WHERE id=(SELECT work_id FROM versions WHERE id=?)`, nowISO(), versionID)
 	return payload, nil
 }

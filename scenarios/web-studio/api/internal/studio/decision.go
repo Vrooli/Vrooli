@@ -13,6 +13,9 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/storage"
 )
 
 func (s *Studio) buildExplainer(ctx context.Context, d Decision, w Work, v Version, compare *Version) (string, error) {
@@ -138,6 +141,9 @@ func buildPacket(d Decision, w Work, v Version, compare *Version) string {
 }
 
 func (s *Studio) sendToHub(ctx context.Context, in DecisionInput, w Work, v Version, decisionID string) (string, error) {
+	if database.IsTestMode(ctx) {
+		return "", fmt.Errorf("notification hub is unavailable in isolated test mode")
+	}
 	var compare *Version
 	if in.CompareLabel != "" {
 		for i := range w.Versions {
@@ -159,11 +165,18 @@ func (s *Studio) sendToHub(ctx context.Context, in DecisionInput, w Work, v Vers
 		return "", err
 	}
 	dir := filepath.Join(s.dataDir, "decisions", decisionID)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if in.DryRun {
+		dir, err = storage.CreateTempDir(s.dataDir, ".decision-preview-*")
+		if err != nil {
+			return "", err
+		}
+		defer func() { _ = storage.RemoveTree(dir) }()
+	}
+	if err := storage.EnsureDirectory(dir, 0o700); err != nil {
 		return "", err
 	}
 	pagePath := filepath.Join(dir, "decision.html")
-	if err := os.WriteFile(pagePath, []byte(page), 0o644); err != nil {
+	if err := storage.WriteFileAtomic(pagePath, []byte(page), 0o600); err != nil {
 		return "", err
 	}
 	cli, err := exec.LookPath("notification-hub")
@@ -180,7 +193,8 @@ func (s *Studio) sendToHub(ctx context.Context, in DecisionInput, w Work, v Vers
 	if recommendKey == "" && len(in.Options) > 0 {
 		recommendKey = in.Options[0].Key
 	}
-	args := []string{"conversations", "ask",
+	args := []string{
+		"conversations", "ask",
 		"--subject-key", "web-studio-" + strings.ReplaceAll(decisionID, "_", "-"),
 		"--question", in.Question,
 		"--explainer", pagePath,
@@ -199,7 +213,7 @@ func (s *Studio) sendToHub(ctx context.Context, in DecisionInput, w Work, v Vers
 	if packetPath != "" {
 		if _, statErr := os.Stat(packetPath); statErr != nil {
 			generated := filepath.Join(dir, "BRIEF.md")
-			if err := os.WriteFile(generated, []byte(buildPacket(rec, w, v, compare)), 0o644); err == nil {
+			if err := storage.WriteFileAtomic(generated, []byte(buildPacket(rec, w, v, compare)), 0o600); err == nil {
 				packetPath = generated
 			}
 		}
@@ -230,7 +244,7 @@ func (s *Studio) sendToHub(ctx context.Context, in DecisionInput, w Work, v Vers
 	}
 	askID := extractAskID(stdout.Bytes())
 	if askID == "" {
-		askID = "sent"
+		return "", fmt.Errorf("Hub returned no ask ID. Check delivery in Notification Hub before retrying")
 	}
 	return askID, nil
 }
@@ -421,6 +435,9 @@ func verdictForAnswer(answer string, options []DecisionOption) string {
 // the exact version's feedback. Hub remains the delivery/answer transport;
 // Web Studio owns the record and write-back.
 func (s *Studio) SyncDecisionFromHub(ctx context.Context, id string) (map[string]any, error) {
+	if database.IsTestMode(ctx) {
+		return nil, fmt.Errorf("notification hub is unavailable in isolated test mode")
+	}
 	d, err := s.GetDecision(ctx, id)
 	if err != nil {
 		return nil, err

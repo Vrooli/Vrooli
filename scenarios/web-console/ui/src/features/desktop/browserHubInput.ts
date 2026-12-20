@@ -91,7 +91,7 @@ export function sendBrowserHubInput(socket: BrowserHubInputSocket, sessionId: st
 
 /** Encode one bounded input with the source of the frame used to compose it. */
 export function encodeBrowserHubInput(sessionId: string, surfaceInput: BrowserSurfaceInput, inputID?: string, frame?: BrowserInputFrame): string | undefined {
-  if ((surfaceInput.type === "navigate" || surfaceInput.type === "history") && (!inputID || !frame?.inputSource)) return undefined;
+  if ((surfaceInput.type === "navigate" || surfaceInput.type === "history") && !inputID) return undefined;
   const message = toBrowserHubRecordingInput(sessionId, surfaceInput);
   if (!message) return undefined;
   if (inputID) message.input.input_id = inputID;

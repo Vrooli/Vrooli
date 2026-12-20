@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"context"
 	"encoding/binary"
 	"fmt"
 	"image"
@@ -147,7 +148,7 @@ func writeFileResponse(w http.ResponseWriter, r *http.Request, path string) {
 	_, _ = w.Write(data)
 }
 
-func (s *Studio) thumbnailPath(versionID string) string {
+func (s *Studio) thumbnailPath(ctx context.Context, versionID string) string {
 	dir := filepath.Join(s.dataDir, "captures", versionID)
 	for _, name := range []string{"thumb.webp", "thumb.png", "desktop.webp", "desktop.png"} {
 		p := filepath.Join(dir, name)
@@ -156,8 +157,7 @@ func (s *Studio) thumbnailPath(versionID string) string {
 		}
 	}
 	// image version fallback: its own asset
-	var media, entry string
-	if err := s.db.QueryRow(`SELECT media, COALESCE(entry_path,'') FROM versions WHERE id=?`, versionID).Scan(&media, &entry); err == nil && media == "image" && entry != "" {
+	if media, entry, err := s.versionEntry(ctx, versionID); err == nil && media == "image" && entry != "" {
 		if full, ok := safeJoin(s.versionSnapshotDir(versionID), entry); ok {
 			if st, err := os.Stat(full); err == nil && !st.IsDir() {
 				return full
@@ -169,7 +169,7 @@ func (s *Studio) thumbnailPath(versionID string) string {
 
 func (s *Studio) handleThumbnail(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	path := s.thumbnailPath(id)
+	path := s.thumbnailPath(r.Context(), id)
 	if path == "" {
 		http.Error(w, "no thumbnail", http.StatusNotFound)
 		return
@@ -192,8 +192,7 @@ func (s *Studio) handleCaptureArtifact(w http.ResponseWriter, r *http.Request) {
 func (s *Studio) handlePreview(w http.ResponseWriter, r *http.Request) {
 	versionID := r.PathValue("id")
 	rel := r.PathValue("path")
-	var media, entry string
-	err := s.db.QueryRow(`SELECT media, COALESCE(entry_path,'') FROM versions WHERE id=?`, versionID).Scan(&media, &entry)
+	_, entry, err := s.versionEntry(r.Context(), versionID)
 	if err != nil {
 		http.Error(w, "version not found", http.StatusNotFound)
 		return
@@ -215,5 +214,4 @@ func (s *Studio) handlePreview(w http.ResponseWriter, r *http.Request) {
 	}
 	// For HTML preview, strip nothing; the parent srcdoc wrapper owns CSP/sandbox.
 	writeFileResponse(w, r, full)
-	_ = media
 }

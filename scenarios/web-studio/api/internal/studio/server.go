@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -13,7 +14,7 @@ import (
 	"github.com/vrooli/api-core/health"
 )
 
-func (s *Studio) Handler() http.Handler {
+func (s *Studio) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health.New("web-studio").Handler())
 	mux.HandleFunc("GET /api/v1/health", health.New("web-studio").Handler())
@@ -24,6 +25,7 @@ func (s *Studio) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/works", s.handleWorks)
 	mux.HandleFunc("POST /api/v1/works", s.handleCreateWork)
 	mux.HandleFunc("POST /api/v1/works/open", s.handleOpenWork)
+	mux.HandleFunc("GET /api/v1/works/{id}/brief", s.handleBrief)
 	mux.HandleFunc("GET /api/v1/works/{id}", s.handleGetWork)
 	mux.HandleFunc("PATCH /api/v1/works/{id}", s.handleUpdateWork)
 	mux.HandleFunc("DELETE /api/v1/works/{id}", s.handleDeleteWork)
@@ -151,20 +153,11 @@ func (s *Studio) handleWorks(w http.ResponseWriter, r *http.Request) {
 	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
 	projectFilter := r.URL.Query().Get("project")
 	formatFilter := r.URL.Query().Get("format")
-	// list work ids
-	rows, err := s.db.QueryContext(r.Context(), `SELECT id FROM works ORDER BY rowid`)
+	ids, err := s.workIDs(r.Context())
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "list_failed", err.Error())
+		mapErr(w, err)
 		return
 	}
-	var ids []string
-	for rows.Next() {
-		var id string
-		if rows.Scan(&id) == nil {
-			ids = append(ids, id)
-		}
-	}
-	rows.Close()
 	for _, id := range ids {
 		work, err := s.GetWork(r.Context(), id)
 		if err != nil {
@@ -256,6 +249,7 @@ func (s *Studio) handleOpenWork(w http.ResponseWriter, r *http.Request) {
 		Entry     string `json:"entry"`
 		Work      string `json:"work"`
 		Label     string `json:"label"`
+		Revises   string `json:"revises"`
 		Notes     string `json:"notes"`
 		Author    string `json:"author"`
 		Title     string `json:"title"`
@@ -291,10 +285,12 @@ func (s *Studio) handleOpenWork(w http.ResponseWriter, r *http.Request) {
 	}
 	// Reuse an existing work with the same title so a missing or stale id never spawns a duplicate.
 	if workID == "" {
-		var existingID string
-		if err := s.db.QueryRowContext(r.Context(), `SELECT id FROM works WHERE lower(trim(title))=lower(trim(?)) LIMIT 1`, title).Scan(&existingID); err == nil {
-			workID = existingID
+		existingID, err := s.workByTitle(r.Context(), title)
+		if err != nil {
+			mapErr(w, err)
+			return
 		}
+		workID = existingID
 	}
 	if workID == "" {
 		projectID := in.ProjectID
@@ -351,7 +347,7 @@ func (s *Studio) handleOpenWork(w http.ResponseWriter, r *http.Request) {
 		}
 		workID = work.ID
 	}
-	v, err := s.AddVersion(r.Context(), AddVersionInput{WorkID: workID, Path: root, Entry: entry, Media: media, Label: in.Label, Notes: in.Notes, Author: in.Author})
+	v, err := s.AddVersion(r.Context(), AddVersionInput{WorkID: workID, Path: root, Entry: entry, Media: media, Label: in.Label, Revises: in.Revises, Notes: in.Notes, Author: in.Author})
 	if err != nil {
 		mapErr(w, err)
 		return
@@ -371,53 +367,16 @@ func (s *Studio) handleGetWork(w http.ResponseWriter, r *http.Request) {
 
 func (s *Studio) handleUpdateWork(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	var in struct {
-		Title        *string         `json:"title"`
-		Target       *string         `json:"target"`
-		Concept      json.RawMessage `json:"concept"`
-		ProjectID    *string         `json:"projectId"`
-		FormatLabel  *string         `json:"formatLabel"`
-		ScopeLabel   *string         `json:"scopeLabel"`
-		PrimaryLabel *string         `json:"primaryLabel"`
-		Archived     *bool           `json:"archived"`
-	}
+	var in workPatch
 	if err := decodeJSON(r, &in); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid_json", err.Error())
 		return
 	}
-	if _, err := s.GetWork(r.Context(), id); err != nil {
+	work, err := s.patchWork(r.Context(), id, in)
+	if err != nil {
 		mapErr(w, err)
 		return
 	}
-	if in.Title != nil {
-		_, _ = s.db.ExecContext(r.Context(), `UPDATE works SET title=? WHERE id=?`, strings.TrimSpace(*in.Title), id)
-	}
-	if in.Target != nil {
-		_, _ = s.db.ExecContext(r.Context(), `UPDATE works SET target=? WHERE id=?`, strings.TrimSpace(*in.Target), id)
-	}
-	if len(in.Concept) > 0 && string(in.Concept) != "null" {
-		_, _ = s.db.ExecContext(r.Context(), `UPDATE works SET concept_json=? WHERE id=?`, string(in.Concept), id)
-	}
-	if in.ProjectID != nil {
-		_, _ = s.db.ExecContext(r.Context(), `UPDATE works SET project_id=? WHERE id=?`, *in.ProjectID, id)
-	}
-	if in.FormatLabel != nil {
-		_, _ = s.db.ExecContext(r.Context(), `UPDATE works SET format_label=? WHERE id=?`, *in.FormatLabel, id)
-	}
-	if in.ScopeLabel != nil {
-		_, _ = s.db.ExecContext(r.Context(), `UPDATE works SET scope_label=? WHERE id=?`, *in.ScopeLabel, id)
-	}
-	if in.PrimaryLabel != nil {
-		_, _ = s.db.ExecContext(r.Context(), `UPDATE works SET primary_label=? WHERE id=?`, strings.TrimSpace(*in.PrimaryLabel), id)
-	}
-	if in.Archived != nil {
-		if err := s.SetWorkArchived(r.Context(), id, *in.Archived); err != nil {
-			mapErr(w, err)
-			return
-		}
-	}
-	_, _ = s.db.ExecContext(r.Context(), `UPDATE works SET updated_at=? WHERE id=?`, nowISO(), id)
-	work, _ := s.GetWork(r.Context(), id)
 	writeJSON(w, http.StatusOK, work)
 }
 
@@ -539,7 +498,8 @@ func (s *Studio) handleCapture(w http.ResponseWriter, r *http.Request) {
 
 func (s *Studio) handleInputs(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if _, _, err := s.GetVersionByID(r.Context(), id); err != nil {
+	v, workID, err := s.GetVersionByID(r.Context(), id)
+	if err != nil {
 		mapErr(w, err)
 		return
 	}
@@ -548,6 +508,19 @@ func (s *Studio) handleInputs(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid_json", err.Error())
 		return
 	}
+	if len(trace) == 0 {
+		writeErr(w, http.StatusBadRequest, "empty_inputs", "provide a nonempty trace")
+		return
+	}
+	if hash, ok := trace["sourceHash"]; ok && hash != v.SourceHash {
+		writeErr(w, http.StatusConflict, "stale_inputs", "snapshot changed before inputs were recorded")
+		return
+	}
+	if err := s.checkAmendable(r.Context(), workID, v); err != nil {
+		writeErr(w, http.StatusConflict, "reviewed_inputs", err.Error())
+		return
+	}
+	trace["sourceHash"] = v.SourceHash
 	if err := s.SaveInputs(r.Context(), id, trace); err != nil {
 		mapErr(w, err)
 		return
@@ -596,15 +569,9 @@ func (s *Studio) handleUpdateFinding(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, f)
 		return
 	}
-	if _, err := s.db.ExecContext(r.Context(), `UPDATE findings SET detail=COALESCE(NULLIF(?,''),detail), fix=COALESCE(NULLIF(?,''),fix), severity=COALESCE(NULLIF(?,''),severity) WHERE version_id=? AND id=?`, in.Detail, in.Fix, in.Severity, id, fid); err != nil {
-		mapErr(w, err)
-		return
-	}
-	var f Finding
-	err := s.db.QueryRowContext(r.Context(), `SELECT id,COALESCE(severity,'medium'),COALESCE(facet,''),COALESCE(state,'open'),COALESCE(skill,''),COALESCE(title,''),COALESCE(detail,''),COALESCE(evidence,''),COALESCE(fix,'') FROM findings WHERE version_id=? AND id=?`, id, fid).
-		Scan(&f.ID, &f.Severity, &f.Facet, &f.State, &f.Skill, &f.Title, &f.Detail, &f.Evidence, &f.Fix)
+	f, err := s.updateFindingDetails(r.Context(), id, fid, in.Detail, in.Fix, in.Severity)
 	if err != nil {
-		mapErr(w, ErrNotFound)
+		mapErr(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, f)
@@ -752,6 +719,10 @@ func (s *Studio) handleCreateDecision(w http.ResponseWriter, r *http.Request) {
 	d, err := s.CreateDecision(r.Context(), in)
 	if err != nil {
 		mapErr(w, err)
+		return
+	}
+	if in.DryRun {
+		writeJSON(w, http.StatusOK, d)
 		return
 	}
 	writeJSON(w, http.StatusCreated, d)
@@ -905,15 +876,14 @@ func (s *Studio) handleCompare(w http.ResponseWriter, r *http.Request) {
 	}
 	baseLabel := r.URL.Query().Get("base")
 	compareLabel := r.URL.Query().Get("compare")
+	if compareLabel == "" {
+		compareLabel = work.PrimaryLabel
+	}
 	if compareLabel == "" && len(work.Versions) > 0 {
 		compareLabel = work.Versions[0].Label
 	}
 	if baseLabel == "" {
-		for _, v := range work.Versions {
-			if v.Label != compareLabel && versionNum(v.Label) < versionNum(compareLabel) {
-				baseLabel = v.Label
-			}
-		}
+		baseLabel = comparisonBase(work, compareLabel)
 	}
 	find := func(label string) *Version {
 		for i := range work.Versions {
@@ -946,7 +916,7 @@ func (s *Studio) handleCompare(w http.ResponseWriter, r *http.Request) {
 }
 
 func round2(v float64) float64 {
-	return float64(int(v*100+0.5)) / 100
+	return math.Round(v*100) / 100
 }
 
 func (s *Studio) handleSeed(w http.ResponseWriter, r *http.Request) {

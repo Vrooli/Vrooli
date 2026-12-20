@@ -9,15 +9,17 @@ type Project struct {
 }
 
 type Finding struct {
-	ID       string `json:"id"`
-	Severity string `json:"severity"`
-	Facet    string `json:"facet"`
-	State    string `json:"state"`
-	Skill    string `json:"skill"`
-	Title    string `json:"title"`
-	Detail   string `json:"detail"`
-	Evidence string `json:"evidence"`
-	Fix      string `json:"fix"`
+	CarriedFrom string `json:"carriedFrom,omitempty"`
+	CheckKey    string `json:"checkKey,omitempty"`
+	ID          string `json:"id"`
+	Severity    string `json:"severity"`
+	Facet       string `json:"facet"`
+	State       string `json:"state"`
+	Skill       string `json:"skill"`
+	Title       string `json:"title"`
+	Detail      string `json:"detail"`
+	Evidence    string `json:"evidence"`
+	Fix         string `json:"fix"`
 }
 
 type FeedbackEntry struct {
@@ -90,6 +92,7 @@ type CaptureMeta struct {
 }
 
 type Version struct {
+	Revises    string         `json:"revises,omitempty"`
 	ID         string         `json:"id"`
 	Label      string         `json:"label"`
 	Date       string         `json:"date"`
@@ -112,21 +115,21 @@ type Version struct {
 }
 
 type Work struct {
-	ID          string          `json:"id"`
-	ProjectID   string          `json:"projectId"`
-	Title       string          `json:"title"`
-	Target      string          `json:"target"`
-	Kind        string          `json:"kind"`
-	FormatKey   string          `json:"formatKey"`
-	FormatLabel string          `json:"formatLabel"`
-	ScopeKey    string          `json:"scopeKey"`
-	ScopeLabel  string          `json:"scopeLabel"`
-	Updated     string          `json:"updated"`
-	Archived    bool            `json:"archived"`
-	PrimaryLabel string         `json:"primaryLabel,omitempty"`
-	Thumb       string          `json:"thumb,omitempty"`
-	Concept     json.RawMessage `json:"concept"`
-	Versions    []Version       `json:"versions"`
+	ID           string          `json:"id"`
+	ProjectID    string          `json:"projectId"`
+	Title        string          `json:"title"`
+	Target       string          `json:"target"`
+	Kind         string          `json:"kind"`
+	FormatKey    string          `json:"formatKey"`
+	FormatLabel  string          `json:"formatLabel"`
+	ScopeKey     string          `json:"scopeKey"`
+	ScopeLabel   string          `json:"scopeLabel"`
+	Updated      string          `json:"updated"`
+	Archived     bool            `json:"archived"`
+	PrimaryLabel string          `json:"primaryLabel,omitempty"`
+	Thumb        string          `json:"thumb,omitempty"`
+	Concept      json.RawMessage `json:"concept"`
+	Versions     []Version       `json:"versions"`
 }
 
 type DecisionOption struct {
@@ -203,6 +206,7 @@ var decisionTemplates = []DecisionTemplate{
 }
 
 type QualityLedger struct {
+	Patterns []Pattern      `json:"patterns"`
 	Skills   []SkillTrust   `json:"skills"`
 	Facets   []FacetCount   `json:"facets"`
 	FixQueue []FixQueueItem `json:"fixQueue"`

@@ -11,7 +11,6 @@
  * will do before doing it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { getCodingBackup, removeCodingBackup, type CodingBackupStatus } from "../../api/monetization";
 import {
@@ -19,10 +18,11 @@ import {
   type ContinuationOffer, type ContinuationRoute,
 } from "../../api/codingContinuation";
 import { createFailureSequenceReporter, errorReference, logActionFailure } from "../../lib/errors";
-import { settingsPath } from "../../lib/workspaceRoutes";
 import AgentMark from "../launcher/AgentMark";
 import { RouteIllustration, type IllustrationKind } from "./RouteIllustration";
 import { SLIDER_STEPS, amountModel, capLabel, centsToSlider, sliderToCents, elapsedShare, hoursLabel, isCreditRoute, otherRoutes, priceFor, relativeTime, routeSubtitle, routeTitle, settleAmount, type AmountModel } from "./continuationModel";
+import { clearIntent, readIntent } from "./continuationIntent";
+import { useAccountConnect } from "./useAccountConnect";
 import "./continuation.css";
 
 const STATUS_POLL_MS = 30_000;
@@ -64,7 +64,8 @@ function routeIcon(route: ContinuationRoute) {
 
 export function PlanLimitContinuation({ sessionId, onRestarted }: { sessionId: string; onRestarted?: (id: string) => void }) {
   const [status, setStatus] = useState<CodingBackupStatus | null>(null);
-  const [open, setOpen] = useState(false);
+  // Coming back from sign-in reopens the sheet the user left from.
+  const [open, setOpen] = useState(() => readIntent(sessionId) !== null);
   const reporter = useRef(createFailureSequenceReporter("coding_backup.status.load"));
 
   const loadStatus = useCallback(async () => {
@@ -101,7 +102,7 @@ export function PlanLimitContinuation({ sessionId, onRestarted }: { sessionId: s
 }
 
 function ContinuationSheet({ sessionId, onClose, onRestarted }: { sessionId: string; onClose: () => void; onRestarted: (id: string) => void }) {
-  const navigate = useNavigate();
+  const intent = useRef(readIntent(sessionId));
   const [offer, setOffer] = useState<ContinuationOffer | null>(null);
   const [loadError, setLoadError] = useState<Failure | null>(null);
   const [selected, setSelected] = useState("");
@@ -133,6 +134,11 @@ function ContinuationSheet({ sessionId, onClose, onRestarted }: { sessionId: str
     return () => { controller.abort(); };
   }, [load]);
 
+  const connect = useAccountConnect(sessionId, () => { void load(); });
+  const { resume } = connect;
+  useEffect(() => { if (intent.current) resume(); }, [resume]);
+  const approving = connect.state.phase === "approving" ? connect.state : null;
+
   // Defaults follow the offer; the user's edits survive refreshes.
   useEffect(() => {
     if (!offer) return;
@@ -148,8 +154,16 @@ function ContinuationSheet({ sessionId, onClose, onRestarted }: { sessionId: str
   const credits = offer?.credits;
   const model = useMemo(() => credits && currency ? amountModel(credits.top_ups, currency) : null, [credits, currency]);
   useEffect(() => {
-    if (model && amount === 0) { setAmount(model.initial); setAmountDraft(String(model.initial / 100)); }
+    if (!model || amount !== 0) return;
+    const wanted = intent.current?.amount_cents && intent.current.currency === model.currency ? settleAmount(model, intent.current.amount_cents) : model.initial;
+    setAmount(wanted); setAmountDraft(String(wanted / 100));
   }, [model, amount]);
+
+  // The intent is spent once the account is connected (or there is no credit route to connect).
+  useEffect(() => {
+    if (!offer || !intent.current) return;
+    if (!offer.routes.some((r) => isCreditRoute(r) && r.funding === "signed_out")) clearIntent();
+  }, [offer]);
 
   const awaitingFunding = offer?.funding?.state === "awaiting";
   // While a purchase is open elsewhere, watch for the credits to land.
@@ -209,7 +223,7 @@ function ContinuationSheet({ sessionId, onClose, onRestarted }: { sessionId: str
       : <div className="pl-skeleton" aria-busy="true" aria-label="Loading options"><div style={{ blockSize: 22 }} /><div style={{ blockSize: 120 }} /><div style={{ blockSize: 150 }} /></div>;
     footer = <Footer fine="Your session and conversation are unchanged." cta={{ label: "Close", quiet: true, onClick: onClose }} />;
   } else if (offer.state === "clear") {
-    body = <div className="pl"><p className="pl-lede">Your {offer.harness_name} plan has usage available again. Nothing needs to change.</p><Visual kind="wait" harness={offer.harness} caption="Plan available" /></div>;
+    body = <div className="pl"><p className="pl-lede">Your {offer.harness_name} plan has usage available again. Nothing needs to change.</p><Visual kind="clear" harness={offer.harness} caption="Plan available" /></div>;
     footer = <Footer cta={{ label: "Done", quiet: true, onClick: onClose }} />;
   } else if (offer.state === "revocation_pending") {
     body = <div className="pl"><ErrorNote title="Credit keys are still being revoked" failure={{ message: "New credit sessions are blocked. Existing keys may work until revocation finishes or they expire." }} />{actionError && <ErrorNote title="Revocation didn't finish" failure={actionError} />}</div>;
@@ -239,7 +253,10 @@ function ContinuationSheet({ sessionId, onClose, onRestarted }: { sessionId: str
     const reset = resetTime(offer.limit.resets_at);
     const creditsDown = credits?.state === "unavailable";
     const links: LinkSpec[] = [];
+    const signedOut = isCreditRoute(route) && route.funding === "signed_out";
     if (route.kind !== "wait") links.push({ label: "Wait for reset", onClick: onClose });
+    if (signedOut && approving) links.splice(0, links.length, { label: "Open the approval again", onClick: () => { window.open(approving.url, "_blank", "noopener"); } }, { label: "Cancel", onClick: connect.cancel });
+    else if (signedOut) links.push({ label: "I have an account · Sign in", onClick: () => { connect.start({ purpose: "sign_in" }); } });
     if (isCreditRoute(route) && route.funding === "low" && credits && !awaitingFunding) {
       if (mode === "topup" && credits.plans.length) links.push({ label: "Subscribe instead", onClick: () => { setMode("plan"); } });
       if (mode === "plan" && credits.top_ups.length) links.push({ label: "One-time top-up", onClick: () => { setMode("topup"); } });
@@ -249,8 +266,13 @@ function ContinuationSheet({ sessionId, onClose, onRestarted }: { sessionId: str
     let cta: CtaSpec;
     if (awaitingFunding) {
       cta = { label: "Waiting for payment…", busy: true, onClick: () => {} };
-    } else if (isCreditRoute(route) && route.funding === "signed_out") {
-      cta = { label: "Sign in to continue", onClick: () => { onClose(); navigate(settingsPath("account")); } };
+    } else if (signedOut && approving) {
+      cta = { label: "Waiting for approval…", busy: true, onClick: () => {} };
+    } else if (signedOut) {
+      const leaving = connect.state.phase === "leaving";
+      cta = model
+        ? { label: leaving ? "Opening Vrooli…" : `Buy ${formatMoney(amount, model.currency)} credits & continue`, busy: leaving, onClick: () => { connect.start({ purpose: "buy", amount_cents: amount, currency: model.currency }); } }
+        : { label: leaving ? "Opening Vrooli…" : "Buy credits & continue", busy: leaving, onClick: () => { connect.start({ purpose: "buy" }); } };
     } else if (isCreditRoute(route) && route.funding === "low") {
       const plan = credits?.plans[0];
       const option = model && credits ? priceFor(credits.top_ups, model.currency, amount) : undefined;
@@ -272,8 +294,10 @@ function ContinuationSheet({ sessionId, onClose, onRestarted }: { sessionId: str
       {offer.funding?.state === "held" && <p className="pl-status" role="status"><Icon name="shield" /><span>Your payment went through. Vrooli holds new credits on young accounts for a short safety period, so they can't be spent yet. This session is safe — continue another way or come back once the hold ends.</span></p>}
       {awaitingFunding && <p className="pl-status" role="status"><Icon name="shield" /><span>Finish the secure payment in the other tab. Credits apply automatically and this session continues on its own — you can come back any time.</span></p>}
       {creditsDown && route.kind !== "credits" && <ErrorNote title="Vrooli credits are temporarily unavailable" failure={{ message: "We couldn't check your credit balance or offers. Everything else below still works." }} onRetry={() => { void load(); }} />}
-      {!awaitingFunding && view.card}
+      {approving && <p className="pl-status" role="status"><Icon name="shield" /><span>Approve this computer in the Vrooli tab — check it shows <strong className="pl-code">{approving.reference}</strong>. New here? The same steps create your account. This sheet continues on its own once you approve.</span></p>}
+      {!awaitingFunding && !approving && view.card}
       {actionError && <ErrorNote title="That didn't work — nothing was charged" failure={actionError} />}
+      {connect.state.phase === "failed" && <ErrorNote title="Sign-in didn't start" failure={connect.state} />}
       {showOptions && extras.length > 0 && <div className="pl-options" id="pl-other-options">
         <div className="pl-group"><span>Other ways to continue</span><span>{extras.length}</span></div>
         {extras.map((r) => <button key={r.id} type="button" className="pl-option" data-route={r.id} disabled={busy} onClick={() => { setSelected(r.id); setShowOptions(false); setMode("topup"); }}>
@@ -325,10 +349,20 @@ function describeRoute(input: RouteViewInput): RouteView {
     const destination = route.harness_name;
     const where = route.kind === "handoff" ? ` in ${destination}` : "";
     if (route.funding === "signed_out") {
+      // Purchase-led: the amount is chosen here, sign-in (or sign-up) happens on
+      // Vrooli, and the user comes back to this sheet ready to pay that amount.
+      const m = input.model;
+      const option = m && credits ? priceFor(credits.top_ups, m.currency, input.amount) : undefined;
+      const estimate = input.amount * (option?.display_credits_per_cent ?? 0);
       return {
-        illustration: "signin", caption: `Sign in once · this session continues${where}`,
-        card: <section className="pl-card" aria-label="Sign in"><h3>Continue{where} with Vrooli credits</h3><p className="pl-desc">Sign in to your Vrooli account to use credits as a backup when {harness} runs out. Your {harness} plan stays as it is.</p></section>,
-        fine: "Signing in doesn't charge anything.", action: "Sign in to continue",
+        illustration: "signin", fill: m ? sliderShare(m, input.amount) : 0,
+        caption: m ? `Sign in · add ${formatMoney(input.amount, m.currency)} · ${destination} continues` : `Sign in · add credits · ${destination} continues`,
+        card: <section className="pl-card" aria-label="Buy credits">
+          <h3>Keep going{where} with Vrooli credits</h3>
+          <p className="pl-desc">Pick an amount, then sign in or create a free Vrooli account. After you pay, {destination} continues on its own{route.kind === "handoff" ? "" : ` and your ${harness} plan stays as it is`}.</p>
+          {m && credits && <AmountComposer input={input} model={m} estimate={estimate} label={credits.credit_label} currencies={[...new Set(credits.top_ups.map((o) => o.currency))]} />}
+        </section>,
+        fine: "Nothing is charged until you confirm the payment.", action: "Buy credits & continue",
       };
     }
     if (route.funding === "low" && credits) {
@@ -348,7 +382,7 @@ function describeRoute(input: RouteViewInput): RouteView {
       const balance = credits.balance.known ? credits.balance.display : 0;
       const currencies = [...new Set(credits.top_ups.map((o) => o.currency))];
       return {
-        illustration: "topup", tone: "warn", fill: m ? centsToSlider(m, input.amount) / (m.stops ? Math.max(1, m.stops.length - 1) : SLIDER_STEPS) : 0,
+        illustration: "topup", tone: "warn", fill: m ? sliderShare(m, input.amount) : 0,
         caption: m ? `Add ${formatMoney(input.amount, m.currency)} → about ${formatCredits(estimate)} ${credits.credit_label}` : "Add credits",
         card: <section className="pl-card" aria-label="Add credits">
           <h3>Add credits &amp; continue{where}</h3>
@@ -408,7 +442,11 @@ function describeRoute(input: RouteViewInput): RouteView {
   };
 }
 
-function AmountComposer({ input, model, estimate, after, label, currencies }: { input: RouteViewInput; model: AmountModel; estimate: number; after: number; label: string; currencies: string[] }) {
+function sliderShare(model: AmountModel, cents: number): number {
+  return centsToSlider(model, cents) / (model.stops ? Math.max(1, model.stops.length - 1) : SLIDER_STEPS);
+}
+
+function AmountComposer({ input, model, estimate, after, label, currencies }: { input: RouteViewInput; model: AmountModel; estimate: number; after?: number; label: string; currencies: string[] }) {
   const symbol = useMemo(() => new Intl.NumberFormat(undefined, { style: "currency", currency: model.currency, currencyDisplay: "narrowSymbol" }).formatToParts(0).find((p) => p.type === "currency")?.value ?? model.currency, [model.currency]);
   const commit = (raw: string) => {
     const cents = settleAmount(model, Math.round(Number.parseFloat(raw) * 100));
@@ -432,7 +470,7 @@ function AmountComposer({ input, model, estimate, after, label, currencies }: { 
     <input className="pl-range" type="range" aria-label="Amount" aria-valuetext={formatMoney(input.amount, model.currency)} min={0} max={sliderMax} step={1} value={sliderValue}
       onChange={(e) => { const cents = sliderToCents(model, Number(e.target.value)); input.setAmount(cents); input.setAmountDraft(String(cents / 100)); }} />
     <div className="pl-range-labels"><span>{formatMoney(model.min, model.currency)}</span><span>{formatMoney(model.max, model.currency)}</span></div>
-    <div className="pl-topup-meta"><span>≈ {formatCredits(estimate)} {label} added</span><span>Balance after ≈ {formatCredits(after)}</span></div>
+    <div className="pl-topup-meta"><span>≈ {formatCredits(estimate)} {label} added</span>{after !== undefined && <span>Balance after ≈ {formatCredits(after)}</span>}</div>
   </div>;
 }
 

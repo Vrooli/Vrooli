@@ -1,0 +1,226 @@
+{
+  "_metadata": {
+    "last_validated_at": "2026-12-20T00:51:26-05:00",
+    "module_name": "Workflow",
+    "priority": "P1"
+  },
+  "requirements": [
+    {
+      "id": "WS-P1-001",
+      "title": "CLI surface",
+      "status": "complete",
+      "prd_ref": "OT-P1-001",
+      "criticality": "P1",
+      "description": "web-studio CLI covers open/list/capture/metrics/findings/feedback/decisions/quality/seed with JSON output.",
+      "tags": [
+        "cli"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "cli/main_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "cli/compose_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "WS-P1-002",
+      "title": "Real workspace seed",
+      "status": "complete",
+      "prd_ref": "OT-P1-002",
+      "criticality": "P1",
+      "description": "Seeds real workspace design assets idempotently from api/internal/studio/seed.json.",
+      "tags": [
+        "seed"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/studio/seed_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "WS-P1-003",
+      "title": "Notification Hub delivery bridge",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-003",
+      "criticality": "P1",
+      "description": "dry-run/real send through `notification-hub conversations ask` with explainer, options, recommendation and packet; stores ask id.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "requirements/README.md",
+          "status": "not_implemented",
+          "notes": "Check the dry-run request without delivering a live message."
+        }
+      ]
+    },
+    {
+      "id": "WS-P1-004",
+      "title": "Responsive + themes",
+      "status": "complete",
+      "prd_ref": "OT-P1-004",
+      "criticality": "P1",
+      "description": "light/dark/system and 320–1440 with keyboard-accessible resize/palette.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/scripts/test-works.py",
+          "phase": "integration",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "WS-P1-005",
+      "title": "Canvas Desk version workspace",
+      "status": "complete",
+      "prd_ref": "OT-P1-005",
+      "criticality": "P1",
+      "description": "Canvas Desk version workspace: Input/Results/Feedback for full HTML reviews, Input/Feedback for image versions (findings in collapsible disclosure), Input/Decision for decision versions using the same review thread + composer and pinned ask card. Live/still preview with annotation overlay, chat thread, optional verdict/decision choice, tucked ratings, Results evidence/Rive signal, resizable rail; no capture for image/decision.",
+      "tags": [
+        "ui",
+        "feedback",
+        "results",
+        "annotations",
+        "rive"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/studio/studio_p2_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/scripts/test-review-shell.py",
+          "phase": "integration",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "WS-P1-006",
+      "title": "Unified Reviews desk",
+      "status": "complete",
+      "prd_ref": "OT-P1-006",
+      "criticality": "P1",
+      "description": "Review queue and Decisions converge into one Reviews stream with filters/search, master-detail live preview focus panel, compact quick answer options, in-place Request decision, secondary Hub page modal, and legacy route redirects; GET /api/v1/reviews exposes the unified stream.",
+      "tags": [
+        "ui",
+        "reviews",
+        "decisions",
+        "queue"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/studio/reviews_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/scripts/test-works.py",
+          "phase": "integration",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "WS-P1-007",
+      "title": "Work folders \u0026 entry templates",
+      "status": "complete",
+      "prd_ref": "OT-P1-007",
+      "criticality": "P1",
+      "description": "Initialize a managed folder with a presentation, review shell, before-and-after slider or gallery. Sync the entry and declared or discovered pages together. Sort numeric releases semantically and protect reviewed snapshots from amendment.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "cli/managed_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "cli/init_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/studio/replace_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/studio/ordering_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/scripts/test-entry-templates.py",
+          "phase": "integration",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "WS-P1-008",
+      "title": "Review shell regions",
+      "status": "complete",
+      "prd_ref": "OT-P1-008",
+      "criticality": "P1",
+      "description": "Mark optional topbar, sidebar and stage elements with data-ws-region. Keep authored HTML, controls and commentary synchronized in the isolated preview. Allow reviewers to return to the original presentation.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/studio/regions_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/scripts/test-review-shell.py",
+          "phase": "integration",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "WS-P1-009",
+      "title": "Works library",
+      "status": "complete",
+      "prd_ref": "OT-P1-009",
+      "criticality": "P1",
+      "description": "Show one searchable card per redesign. Open the declared entry directly, with a separate link for pending decisions. Keep archived work out of active reviews and quality metrics, allow restoration and require confirmation for permanent deletion.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/scripts/test-works.py",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "cli/works_index_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

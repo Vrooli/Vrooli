@@ -96,19 +96,12 @@ func (s *Server) codingContinuationContinueHandler(w http.ResponseWriter, r *htt
 	if !ok {
 		return
 	}
-	s.codingBackupOperations.Lock()
-	defer s.codingBackupOperations.Unlock()
-	offer, facts := s.continuationOffer(r.Context(), row)
-	route, found := offer.route(req.RouteID)
-	if !found || route.Kind == routeWait {
-		writeRequestCatalogError(w, r, operation, "session_state_conflict", "That way to continue is no longer available. Reopen the options to see what is.")
+	// Reading the offer and recording consent are one decision; the launch
+	// re-checks that consent under the same lock in preparePaidCodingSession,
+	// so the lock is released before the session starts.
+	route, facts, ok := s.decideContinuation(w, r, operation, row, req)
+	if !ok {
 		return
-	}
-	if route.Kind == routeCredits || route.Kind == routeHandoff {
-		if code, message, err := s.ensureContinuationConsent(r.Context(), route, offer, facts, req); code != "" {
-			writeRequestCatalogFailure(w, r, operation, code, message, err)
-			return
-		}
 	}
 	created, err := s.startContinuation(r.Context(), row, route, facts.Limit)
 	if err != nil {
@@ -121,6 +114,24 @@ func (s *Server) codingContinuationContinueHandler(w http.ResponseWriter, r *htt
 	}
 	s.forgetFunding(codingBackupOwner(r.Context()), row.ID)
 	writeNoStoreJSON(w, http.StatusOK, map[string]any{"id": created.ID, "name": created.DisplayLabel, "route_id": route.ID})
+}
+
+func (s *Server) decideContinuation(w http.ResponseWriter, r *http.Request, operation string, row sessionstore.Metadata, req continueRequest) (continuationRoute, continuationFacts, bool) {
+	s.codingBackupOperations.Lock()
+	defer s.codingBackupOperations.Unlock()
+	offer, facts := s.continuationOffer(r.Context(), row)
+	route, found := offer.route(req.RouteID)
+	if !found || route.Kind == routeWait {
+		writeRequestCatalogError(w, r, operation, "session_state_conflict", "That way to continue is no longer available. Reopen the options to see what is.")
+		return route, facts, false
+	}
+	if route.Kind == routeCredits || route.Kind == routeHandoff {
+		if code, message, err := s.ensureContinuationConsent(r.Context(), route, offer, facts, req); code != "" {
+			writeRequestCatalogFailure(w, r, operation, code, message, err)
+			return route, facts, false
+		}
+	}
+	return route, facts, true
 }
 
 // ensureContinuationConsent reuses matching saved consent or records the new

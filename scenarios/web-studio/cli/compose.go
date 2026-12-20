@@ -1,0 +1,213 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/vrooli/api-core/storage"
+)
+
+func readBrief(work, label string) (map[string]any, error) {
+	var result map[string]any
+	err := doReq("GET", "/api/v1/works/"+url.PathEscape(work)+"/brief?label="+url.QueryEscape(label), nil, &result)
+	return result, err
+}
+
+func briefRef(args []string) (string, string, error) {
+	if len(args) == 1 && args[0] != "" && !strings.Contains(args[0], "--") && !strings.Contains(args[0], ":") {
+		return args[0], "", nil
+	}
+	return parseVersionRef(args)
+}
+
+func cmdBrief(args []string) error {
+	fs := newFS("brief")
+	fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+	fs.Bool("json", true, "JSON output")
+	if err := parseArgs(fs, args); err != nil {
+		return err
+	}
+	work, label, err := briefRef(fs.Args())
+	if err != nil {
+		return err
+	}
+	b, err := readBrief(work, label)
+	if err != nil {
+		return err
+	}
+	printJSON(b)
+	return nil
+}
+
+func inputPath(dir, label string) (string, error) {
+	if label == "" || filepath.Base(label) != label || label == "." || label == ".." {
+		return "", fmt.Errorf("invalid input label %q", label)
+	}
+	return filepath.Join(dir, ".studio", "inputs", label+".json"), nil
+}
+
+func composeInputs(args []string) error {
+	fs := newFS("inputs compose")
+	fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+	agent := fs.String("agent", "", "designer or agent")
+	posture := fs.String("posture", "adaptive", "design constraints")
+	skills := fs.String("skills", "", "comma-separated skills used")
+	from := fs.String("from", "", "prior work or work--label")
+	files := []struct {
+		kind, title, flag string
+		path              *string
+	}{
+		{"brief", "Brief", "brief", nil}, {"direction", "Direction", "direction", nil}, {"facts", "Grounding", "grounding", nil}, {"refs", "References", "references", nil}, {"kit", "Design kit", "kit", nil},
+	}
+	for i, f := range files {
+		files[i].path = fs.String(f.flag, "", f.title+" text file")
+	}
+	if err := parseArgs(fs, args); err != nil {
+		return err
+	}
+	if fs.NArg() != 2 || *files[0].path == "" {
+		return fmt.Errorf("usage: web-studio inputs compose <folder> <label> --brief FILE")
+	}
+	path, err := inputPath(fs.Arg(0), fs.Arg(1))
+	if err != nil {
+		return err
+	}
+	if info, err := os.Stat(fs.Arg(0)); err != nil || !info.IsDir() {
+		return fmt.Errorf("expected existing work folder %q", fs.Arg(0))
+	}
+	var blocks []map[string]any
+	var sections, names []string
+	add := func(kind, title, source, body string) {
+		blocks = append(blocks, map[string]any{"id": kind, "kind": kind, "title": title, "source": source, "prompt": body, "tokens": (utf8.RuneCountInString(body) + 3) / 4})
+		sections = append(sections, "## "+title+"\n"+body)
+	}
+	add("policy", "Design posture", "--posture", *posture)
+	for _, f := range files {
+		if *f.path == "" {
+			continue
+		}
+		data, err := os.ReadFile(*f.path)
+		if err != nil {
+			return err
+		}
+		if !utf8.Valid(data) || strings.TrimSpace(string(data)) == "" {
+			return fmt.Errorf("%s needs nonempty UTF-8 text", f.flag)
+		}
+		add(f.kind, f.title, filepath.Base(*f.path), string(data))
+	}
+	for _, name := range strings.Split(*skills, ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			names = append(names, name)
+		}
+	}
+	if len(names) > 0 {
+		add("skills", "Skills", "--skills", strings.Join(names, ", "))
+	}
+	if *from != "" {
+		w, l, err := briefRef([]string{*from})
+		if err != nil {
+			return err
+		}
+		prior, err := readBrief(w, l)
+		if err != nil {
+			return err
+		}
+		if l == "" {
+			resolved, _ := prior["label"].(string)
+			if resolved == "" {
+				return fmt.Errorf("missing entry label for %s", w)
+			}
+			*from = versionID(w, resolved)
+		}
+		raw, err := json.MarshalIndent(prior, "", "  ")
+		if err != nil {
+			return err
+		}
+		add("feedback", "Prior review evidence", *from, string(raw))
+	}
+	prompt := strings.Join(sections, "\n\n")
+	trace := map[string]any{"kind": "generation", "prompt": prompt, "blocks": blocks, "skills": names, "posture": *posture, "derivedFrom": *from, "agent": *agent, "runId": fmt.Sprintf("brief-%.12x", sha256.Sum256([]byte(prompt)))}
+	raw, err := json.MarshalIndent(trace, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err = storage.EnsureDirectory(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	if err = storage.WriteFileAtomic(path, raw, 0o600); err != nil {
+		return err
+	}
+	fmt.Println(prompt)
+	return nil
+}
+
+func readInputs(dir, label string) (map[string]any, error) {
+	if label == "" {
+		return nil, nil
+	}
+	path, err := inputPath(dir, label)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var trace map[string]any
+	if err := json.Unmarshal(raw, &trace); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if len(trace) == 0 {
+		return nil, fmt.Errorf("expected input object in %s", path)
+	}
+	return trace, nil
+}
+
+func revisionParent(trace map[string]any, work, label string) string {
+	from, _ := trace["derivedFrom"].(string)
+	if work == "" || trace["kind"] != "generation" || from == "" {
+		return ""
+	}
+	source, parent, err := parseVersionRef([]string{from})
+	if err == nil && source == work && parent != label {
+		return parent
+	}
+	return ""
+}
+
+func syncInputs(dir, workID, label string, dry bool) (bool, error) {
+	trace, err := readInputs(dir, label)
+	if err != nil || trace == nil {
+		return false, err
+	}
+	route := "/api/v1/versions/" + url.PathEscape(versionID(workID, label))
+	var result struct {
+		Version struct {
+			SourceHash string
+			Trace      map[string]any
+		}
+	}
+	if err = doReq("GET", route, nil, &result); err != nil {
+		return false, err
+	}
+	trace["sourceHash"] = result.Version.SourceHash
+	a, _ := json.Marshal(trace)
+	b, _ := json.Marshal(result.Version.Trace)
+	if string(a) == string(b) {
+		return false, nil
+	}
+	if dry {
+		return true, nil
+	}
+	var out map[string]any
+	return true, doReq("PUT", route+"/inputs", trace, &out)
+}

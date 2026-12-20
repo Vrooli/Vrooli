@@ -47,7 +47,7 @@ it("ships the pinned Device Control extension with its full worker graph and man
   const popup = files.get(manifest.action.default_popup)!;
   const popupScripts = Array.from(popup.matchAll(/<script src="([^"]+)"/g), match => match[1]);
   expect(popupScripts).toContain("popup.js");
-  const expected = ["manifest.json", manifest.action.default_popup, manifest.background.service_worker, ...imported, ...popupScripts];
+  const expected = ["manifest.json", "vrooli-extension.json", manifest.action.default_popup, manifest.background.service_worker, ...imported, ...popupScripts];
   expect(Array.from(files.keys()).sort()).toEqual(expected.sort());
   for (const content of files.values()) expect(content.trim()).not.toBe("");
 });

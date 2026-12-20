@@ -62,6 +62,15 @@ describe("Device Control Hub input adapter", () => {
     expect(encodeBrowserHubInput("opaque-pane-handle", { type: "key", phase: "up", key: "x", modifiers: [] }, "wc-input-2")).toBeUndefined();
   });
 
+  it("encodes managed-session navigation without requiring a shared-tab source stamp", () => {
+    const encoded = encodeBrowserHubInput("managed-session", { type: "navigate", url: "https://example.test/" }, "wc-input-9");
+    expect(encoded).toBe(JSON.stringify({
+      type: "recording_input",
+      session_id: "managed-session",
+      input: { type: "navigate", url: "https://example.test/", input_id: "wc-input-9" },
+    }));
+  });
+
   it("adapts BrowserPane's ordered callback without putting receipts in Hub messages", async () => {
     const send = vi.fn();
     let readyState = 1;

@@ -46,6 +46,7 @@ import ActivationSetupCard from "./ActivationSetupCard";
 import TerminalLauncher from "./TerminalLauncher";
 import { useArchiveRepair } from "./launcher/useArchiveRepair";
 import MobileToolbar from "./MobileToolbar";
+import { isMobileLayout, sidePaneOverlay } from "../lib/layout";
 import type { MobileToolbarHandle } from "./MobileToolbar";
 import AiInput from "./AiInput";
 import FullScreenComposer from "./FullScreenComposer";
@@ -763,8 +764,9 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     setRunScriptRequest({ sessionId, path, text });
   }, []);
   // --- Mobile single-column layout ---
+  const coarsePointer = () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
   const [isMobile, setIsMobile] = useState(
-    () => typeof window !== "undefined" && window.innerWidth < 768,
+    () => typeof window !== "undefined" && isMobileLayout(window.innerWidth, window.innerHeight, coarsePointer()),
   );
   const launchRun = useCallback(async (command: string, workingDir: string) => {
     const session = await launchSession({ command, workingDir, ephemeral: true });
@@ -801,7 +803,11 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   );
   const [filePreviewAreaWidth, setFilePreviewAreaWidth] = useState(0);
   useEffect(() => {
-    const onResize = () => { setIsMobile(window.innerWidth < 768); setViewportWidth(window.innerWidth); };
+    const onResize = () => {
+      const coarse = coarsePointer();
+      setIsMobile(isMobileLayout(window.innerWidth, window.innerHeight, coarse));
+      setViewportWidth(window.innerWidth);
+    };
     window.addEventListener("resize", onResize);
     return () => { window.removeEventListener("resize", onResize); };
   }, []);
@@ -821,6 +827,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     FILE_PREVIEW_MAX_WIDTH,
     Math.max(ARTIFACT_VIEWER_MIN_WIDTH, availableFilePreviewWidth - ARTIFACT_WORKSPACE_MIN_WIDTH),
   );
+  const overlaySecondaryPane = sidePaneOverlay(isMobile, viewportWidth);
+  const mobileSideBySide = isMobile && !overlaySecondaryPane;
 
 
   const initializedPanes = useRef(new Set<string>());
@@ -2877,7 +2885,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       paneActions={sideMenu}
       onClose={() => setPaneChooserOpen(false)} />
   ) : sideBrowser || sideSessionContent ? (
-    <SidePagePanel containerRef={filePreviewAreaRef} mobile={isMobile} width={effectiveFilePreviewWidth}
+    <SidePagePanel containerRef={filePreviewAreaRef} mobile={overlaySecondaryPane} width={effectiveFilePreviewWidth}
       maxWidth={maxFilePreviewWidth} onWidthChange={setFilePreviewWidth}>
       {sideBrowser ? browserWorkspace : sideSessionContent}
     </SidePagePanel>
@@ -3090,17 +3098,20 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
           )}
           </div>
           </div>
-          {!isMobile && secondaryPane}
+          {!overlaySecondaryPane && secondaryPane}
           </div>
         </div>
 
-      {isMobile && secondaryPane}
+      {overlaySecondaryPane && secondaryPane}
 
       {runScriptRequest && <RunScriptDialog path={runScriptRequest.path} text={runScriptRequest.text} onClose={() => { setRunScriptRequest(null); }} onRun={runScript} />}
       {runCommandRequest && <RunCommandDialog command={runCommandRequest.command} workingDir={runCommandRequest.workingDir} onClose={() => { setRunCommandRequest(null); }} onRun={runCommand} />}
 
       {/* Bottom bar */}
-      <div className={cn("relative z-wc-chrome shrink-0", pageActive && "hidden")}>
+      <div
+        className={cn("relative z-wc-chrome shrink-0", pageActive && "hidden")}
+        style={mobileSideBySide && Boolean(secondaryPane) ? { width: `calc(100% - ${effectiveFilePreviewWidth}px)` } : undefined}
+      >
         {/* Playback pill: floats over the pane above the toolbar and takes no
          * layout height. Workspace passes who is speaking; the pill reads the
          * position from the pane's transport itself. */}

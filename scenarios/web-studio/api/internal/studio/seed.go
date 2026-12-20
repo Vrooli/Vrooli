@@ -136,7 +136,7 @@ func (s *Studio) Seed(ctx context.Context) (map[string]any, error) {
 		}
 		work, err := s.CreateWork(ctx, CreateWorkInput{
 			ProjectID: item.ProjectID, Title: item.Title, Target: item.Target,
-			FormatKey: formatKey, FormatLabel: formatLabel, ScopeKey: scopeKey, Concept: item.Concept,
+			FormatKey: formatKey, FormatLabel: formatLabel, ScopeKey: scopeKey, PrimaryLabel: item.Label, Concept: item.Concept,
 		})
 		if err != nil {
 			skipped = append(skipped, map[string]any{"title": item.Title, "reason": err.Error()})

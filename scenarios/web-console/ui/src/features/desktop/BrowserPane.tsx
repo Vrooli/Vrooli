@@ -140,8 +140,9 @@ export function BrowserPane({ session, launchAssociation, frame, agentView, load
   const canInteractWithFrame = !surfaceHidden && !previewPaused && !framePending && Boolean(session?.viewport && session.frameSize && session.capabilities.frames);
   const canSendInput = canInteractWithFrame && controller && Boolean(onInput);
   // Address and history commands bind to the document, not pixel geometry.
-  const pageReady = Boolean(!surfaceHidden && !previewPaused && !framePending && session?.mode === "user-attached" &&
-    session.inputSource && session.frameSize && session.capabilities.frames && onInput);
+  const managedAgentBrowser = session?.mode === "managed" && session.association.source === "agent-run";
+  const pageReady = Boolean(!surfaceHidden && !previewPaused && !framePending && session?.capabilities.frames && onInput &&
+    (managedAgentBrowser || (session?.mode === "user-attached" && session.inputSource && session.frameSize)));
   const canNavigate = pageReady && controller;
   const canClaimPage = pageReady && authorizationValid && session?.capabilities.control && state === "viewer";
   const canActivate = canInteractWithFrame && authorizationValid && session?.capabilities.control === true && session.state === "viewer" && !controller && Boolean(onActivateSurface && frame);
@@ -564,12 +565,12 @@ export function BrowserPane({ session, launchAssociation, frame, agentView, load
         session.capabilities.clipboard && "clipboard",
       ].filter(Boolean).join(" · ") || "none"}{session.permissionProfile ? ` · permission profile ${session.permissionProfile}` : ""}</p>}
       {controlsBeforeFrame && controls}
-      {session.mode === "user-attached" && !surfaceHidden && !privateStep && authorizationValid && (
-        <SharedTabAddress key={session.sessionId} origin={session.pageOrigin} source={session.inputSource}
+      {(session.mode === "user-attached" || managedAgentBrowser) && !surfaceHidden && !privateStep && authorizationValid && (
+        <SharedTabAddress key={session.sessionId} origin={session.pageOrigin} source={session.inputSource} managed={managedAgentBrowser}
           state={state} enabled={canNavigate} activate={canClaimPage ? onTakeControl : undefined}
           send={input => {
             setInputError("");
-            return sendBrowserInput(input, { inputSource: session.inputSource });
+            return sendBrowserInput(input, session.inputSource ? { inputSource: session.inputSource } : undefined);
           }} />
       )}
       <div {...zoom.handlers} hidden={surfaceHidden} className={surfaceHidden ? undefined : "relative flex min-h-0 flex-1 flex-col overflow-hidden"}>
@@ -637,9 +638,10 @@ export function BrowserPane({ session, launchAssociation, frame, agentView, load
 
 type PageCommand = Extract<BrowserSurfaceInput, { type: "navigate" | "history" }>;
 
-function SharedTabAddress({ origin, source, state, enabled, activate, send }: {
+function SharedTabAddress({ origin, source, managed, state, enabled, activate, send }: {
   origin?: string;
   source?: string;
+  managed?: boolean;
   state: RemoteSurfaceState;
   enabled: boolean;
   activate?: () => void;
@@ -652,17 +654,18 @@ function SharedTabAddress({ origin, source, state, enabled, activate, send }: {
   const pending = useRef<{ input: PageCommand; source: string }>();
   const destination = browserDestination(draft ?? "");
   const differentSite = destination && origin && new URL(destination).origin !== origin;
+  const ready = managed || Boolean(source);
   const execute = async (input: PageCommand) => {
     if (await send(input)) setDraft(undefined);
     setOpening(false);
   };
   const request = (input: PageCommand) => {
-    if (!source || opening || (!enabled && !activate)) return;
+    if (!ready || opening || (!enabled && !activate)) return;
     setError("");
     setOpening(true);
     if (enabled) void execute(input);
     else {
-      pending.current = { input, source };
+      pending.current = { input, source: source ?? "" };
       activate?.();
     }
   };
@@ -670,9 +673,9 @@ function SharedTabAddress({ origin, source, state, enabled, activate, send }: {
   useEffect(() => {
     const queued = pending.current;
     if (!queued) return;
-    if (enabled && source) {
+    if (enabled && ready) {
       pending.current = undefined;
-      if (queued.source === source) { void execute(queued.input); return; }
+      if (queued.source === (source ?? "")) { void execute(queued.input); return; }
     } else if (["viewer", "connecting", "controller"].includes(state)) return;
     pending.current = undefined;
     setError("The tab changed. Check the page and try again.");
@@ -689,7 +692,7 @@ function SharedTabAddress({ origin, source, state, enabled, activate, send }: {
     return () => window.clearTimeout(timer);
   }, [opening]);
   const navigation = <ManagedBrowserNavigation start={false} value={draft ?? origin ?? ""} edited={draft !== undefined}
-    readOnly={(!enabled && !activate) || !source || opening} busy={opening} opening={opening}
+    readOnly={(!enabled && !activate) || !ready || opening} busy={opening} opening={opening}
     onReset={() => { setDraft(undefined); setError(""); }}
     history={operation => request({ type: "history", operation })}
     onChange={value => { setError(""); setDraft(value); }} onNavigate={url => request({ type: "navigate", url })} />;

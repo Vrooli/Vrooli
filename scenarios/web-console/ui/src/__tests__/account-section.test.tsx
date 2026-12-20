@@ -1,6 +1,6 @@
 import { checkAccountState, checkSignedOutBindings } from "./accountExperience";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders as render } from "../test-utils";
 
 vi.mock("../api/monetization", () => ({
@@ -23,7 +23,14 @@ vi.mock("../lib/auth", () => ({
   signOut: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("../api/machineConnect", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../api/machineConnect")>(),
+  machineConnect: vi.fn(),
+}));
+
 import { canStartMachineSignIn, startSignIn, signOut } from "../lib/auth";
+import { machineConnect, parseMachineConnectView, type MachineConnectAction, type MachineConnectView } from "../api/machineConnect";
+import { useWorkspaceStore } from "../stores/useWorkspaceStore";
 import { APIError } from "../lib/errors";
 import {
   getBusinessAccountUsage,
@@ -67,8 +74,8 @@ describe("AccountSection", () => {
     vi.mocked(canStartMachineSignIn).mockReturnValue(false);
     try {
       render(<AccountSection />);
-      await waitFor(() => expect(screen.getByRole("button", { name: "Refresh machine status" })).toBeEnabled());
-      expect(screen.queryByText("Sign in")).toBeNull();
+      await waitFor(() => { expect(screen.getByRole("button", { name: "Refresh machine status" })).toBeEnabled(); });
+      expect(screen.queryByText("Sign in or create account")).toBeNull();
       expect(screen.getByTestId("account-key-card")).toBeInTheDocument();
       expect(screen.queryByTestId("account-refresh-token")).toBeNull();
       expect(screen.queryByText("Connect machine")).toBeNull();
@@ -82,20 +89,23 @@ describe("AccountSection", () => {
   it("keeps sign-in available without advertising unverified machine setup", async () => {
     sessionMock.mockResolvedValue({ configured: false });
     render(<AccountSection />);
-    await waitFor(() => expect(screen.getByText("Sign in")).toBeEnabled());
-    expect(screen.queryByText("Connect with an administrator-provided token")).toBeNull();
+    await waitFor(() => { expect(screen.getByText("Sign in or create account")).toBeEnabled(); });
+    expect(screen.queryByText("Connect with an administrator token instead")).toBeNull();
   });
 
   it("explains the signed-out local-first experience", async () => {
     render(<AccountSection />);
 
-    await waitFor(() => { expect(screen.getByText("Sign in to Vrooli")).toBeInTheDocument(); });
+    await waitFor(() => { expect(screen.getByText("Your Vrooli account")).toBeInTheDocument(); });
     checkAccountState("signed-out");
+    // The BAS flow opens the provider-key disclosure before asserting its input.
+    fireEvent.click(screen.getByTestId("account-key-disclosure"));
     checkSignedOutBindings();
-    expect(screen.getByTestId("account-free-access-card")).toBeInTheDocument();
     expect(screen.queryByTestId("account-refresh-token")).toBeNull();
-    expect(screen.getByText("Local Ollama generation")).toBeInTheDocument();
-    expect(screen.getByText(/Local workspace features stay available without an account/)).toBeInTheDocument();
+    expect(screen.getByText(/local models and your own keys always work here/)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /This machine works on its own/ })).toBeInTheDocument();
+    // One primary action; billing needs an account first, so it is not offered yet.
+    expect(screen.queryByText("Manage billing")).toBeNull();
     expect(screen.getByRole("region", { name: "Subscription and access" })).toBeInTheDocument();
   });
 
@@ -173,9 +183,7 @@ describe("AccountSection", () => {
     vi.stubGlobal("open", openSpy);
     try {
       render(<AccountSection />);
-      await waitFor(() => { expect(screen.getByText("Manage billing")).toBeInTheDocument(); });
-      fireEvent.click(screen.getByText("Manage billing"));
-      fireEvent.click(screen.getByText("Compare plans"));
+      fireEvent.click(await screen.findByText("Compare plans"));
       expect(await screen.findByText("Test monthly")).toBeVisible();
       expect(screen.getByText("Web Console only")).toBeVisible();
       expect(screen.getByText("Full suite")).not.toBeVisible();
@@ -188,10 +196,8 @@ describe("AccountSection", () => {
       expect(screen.getByText(/110.00 billed yearly/)).toBeVisible();
       expect(screen.getByText("Test yearly")).toBeVisible();
       expect(screen.queryByText("Test monthly")).toBeNull();
-      expect(openSpy).toHaveBeenCalledTimes(1);
-      expect(String(openSpy.mock.calls[0]?.[0] ?? "")).toContain("/account");
+      expect(openSpy).not.toHaveBeenCalled();
       expect(screen.getByRole("link",{name:"Review plans on Vrooli"})).toHaveAttribute("href",expect.stringMatching(/\/pricing$/));
-      expect(openSpy.mock.calls[0]?.[1]).toBe("_blank");
     } finally {
       vi.unstubAllGlobals();
     }
@@ -222,12 +228,12 @@ describe("AccountSection", () => {
   it("provisions a session from a pasted refresh token", async () => {
     provisionSessionMock.mockResolvedValue(undefined as never);
     render(<AccountSection />);
-    fireEvent.click(await screen.findByText("Connect with an administrator-provided token"));
+    fireEvent.click(await screen.findByText("Connect with an administrator token instead"));
     expect(screen.getByTestId("account-refresh-token")).toContainElement(screen.getByLabelText("Device-scoped refresh token"));
     const connect = screen.getByRole("button", { name: "Connect machine" });
     expect(connect).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Device-scoped refresh token"), { target: { value: "  refresh-xyz  " } });
-    await waitFor(() => expect(connect).toBeEnabled());
+    await waitFor(() => { expect(connect).toBeEnabled(); });
     sessionMock.mockResolvedValue({ configured: true });
     fireEvent.click(connect);
     expect(startSignIn).not.toHaveBeenCalled();
@@ -238,7 +244,7 @@ describe("AccountSection", () => {
   it("waits for confirmed session state before claiming a machine connection", async () => {
     provisionSessionMock.mockResolvedValue(undefined as never);
     render(<AccountSection />);
-    fireEvent.click(await screen.findByText("Connect with an administrator-provided token"));
+    fireEvent.click(await screen.findByText("Connect with an administrator token instead"));
     fireEvent.change(screen.getByLabelText("Device-scoped refresh token"), { target: { value: "fixture" } });
     fireEvent.click(screen.getByText("Connect machine"));
     expect(await screen.findByText(/Machine connection is unconfirmed/)).toBeVisible();
@@ -247,11 +253,11 @@ describe("AccountSection", () => {
 
   it("never submits a machine credential through ordinary sign-in", async () => {
     render(<AccountSection />);
-    const setup = await screen.findByText("Connect with an administrator-provided token");
+    const setup = await screen.findByText("Connect with an administrator token instead");
     fireEvent.click(setup);
     fireEvent.change(screen.getByLabelText("Device-scoped refresh token"), { target: { value: "fixture" } });
-    fireEvent.click(screen.getByText("Sign in"));
-    await waitFor(() => expect(startSignIn).toHaveBeenCalledOnce());
+    fireEvent.click(screen.getByText("Sign in or create account"));
+    await waitFor(() => { expect(startSignIn).toHaveBeenCalledOnce(); });
     expect(provisionSessionMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId("account-refresh-token")).toBeNull();
   });
@@ -259,7 +265,7 @@ describe("AccountSection", () => {
   it("discards canceled machine credentials and keeps failed imports private", async () => {
     provisionSessionMock.mockRejectedValueOnce(new Error("secret-fixture"));
     render(<AccountSection />);
-    const setup = await screen.findByText("Connect with an administrator-provided token");
+    const setup = await screen.findByText("Connect with an administrator token instead");
     fireEvent.click(setup);
     const fill = () => fireEvent.change(screen.getByLabelText("Device-scoped refresh token"), { target: { value: "secret-fixture" } });
     fill();
@@ -281,13 +287,13 @@ describe("AccountSection", () => {
     }, "request-auth-12"));
 
     render(<AccountSection />);
-    await waitFor(() => { expect(screen.getByText("Sign in")).toBeInTheDocument(); });
-    fireEvent.click(screen.getByText("Sign in"));
+    await waitFor(() => { expect(screen.getByText("Sign in or create account")).toBeInTheDocument(); });
+    fireEvent.click(screen.getByText("Sign in or create account"));
 
     expect(await screen.findByText(/Identity provider is unavailable/)).toBeInTheDocument();
     const detail = screen.getByText(/request request-auth-12/);
     expect(detail).toBeInTheDocument();
-    expect(detail.compareDocumentPosition(screen.getByText("Connect with an administrator-provided token")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(detail.compareDocumentPosition(screen.getByText("Connect with an administrator token instead")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("delegates successful sign-out to the auth store", async () => {
@@ -327,7 +333,128 @@ describe("shared account status presentation", () => {
     render(<AccountSection />);
     const error = await screen.findByRole("alert");
     expect(error).toHaveTextContent("Account status is temporarily unavailable");
-    expect(screen.getByTestId("account-free-access-card")).toBeInTheDocument();
-    expect(screen.getByText("Local Ollama generation")).toBeInTheDocument();
+    expect(screen.getByText(/local models and your own keys always work here/)).toBeInTheDocument();
+  });
+});
+
+
+describe("connecting this computer from another device", () => {
+  const url = "https://vrooli.example/auth/hosted#AbCd12_-" + "x".repeat(35);
+  const pending = { status: "pending" as const, reference: "AbCd12_-", approvalUrl: url, expiresAt: Date.now() + 300_000, pollAfterMs: 5000 };
+  const remoteAt = (https: boolean, pane = "live") => {
+    vi.mocked(canStartMachineSignIn).mockReturnValue(false);
+    vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, protocol: https ? "https:" : "http:" } as Location);
+    useWorkspaceStore.setState({ activePane: pane, panes: [{ sessionId: "live", name: "Live" }, { sessionId: "other", name: "Other" }] } as never);
+  };
+  /** Answer each action; nothing is pending until "begin". */
+  const serve = (answers: Partial<Record<MachineConnectAction, () => Promise<MachineConnectView>>>) => {
+    vi.mocked(machineConnect).mockImplementation((_workspace, action) => answers[action]?.() ?? Promise.resolve({ status: "disconnected" }));
+  };
+  const newTab = () => {
+    const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
+    vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    return tab;
+  };
+  beforeEach(() => {
+    sessionMock.mockResolvedValue({ configured: false });
+    summaryMock.mockResolvedValue({ configured: false });
+  });
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  it("approves on Vrooli in another tab and confirms only a verified connection", async () => {
+    remoteAt(true);
+    serve({ begin: async () => pending });
+    const tab = newTab();
+    render(<AccountSection />);
+    fireEvent.click(await screen.findByText("Sign in or create account"));
+    await waitFor(() => { expect(tab.location.href).toBe(url); });
+    expect(machineConnect).toHaveBeenCalledWith("live", "begin");
+    expect(startSignIn).not.toHaveBeenCalled();
+    expect(await screen.findByTestId("account-connect-pending")).toHaveTextContent("AbCd12_-");
+    expect(screen.queryByText("Sign in or create account")).toBeNull();
+    expect(sessionStorage.getItem("web-console.continuation.intent")).toBeNull();
+  });
+
+  it("explains an unregistered installation instead of a dead end", async () => {
+    remoteAt(true);
+    serve({ begin: async () => ({ status: "unregistered" }) });
+    newTab();
+    render(<AccountSection />);
+    fireEvent.click(await screen.findByText("Sign in or create account"));
+    expect(await screen.findByTestId("account-connect-error")).toHaveTextContent(/isn't set up on this computer yet/);
+  });
+
+  it("picks up an approval the server still holds after a reload", async () => {
+    remoteAt(true);
+    serve({ resume: async () => pending });
+    const open = vi.spyOn(window, "open");
+    render(<AccountSection />);
+    expect(await screen.findByTestId("account-connect-pending")).toHaveTextContent("AbCd12_-");
+    expect(machineConnect).toHaveBeenCalledWith("live", "resume");
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("refuses an unsafe approval link before anything opens it", async () => {
+    remoteAt(true);
+    serve({ begin: async () => parseMachineConnectView({ status: "pending", scope: "account:connect", reference: "AbCd12_-", poll_after_seconds: 5,
+      approval_url: url.replace("https:", "http:"), expires_at: new Date(Date.now() + 300_000).toISOString() }) });
+    const tab = newTab();
+    render(<AccountSection />);
+    fireEvent.click(await screen.findByText("Sign in or create account"));
+    expect(await screen.findByTestId("account-connect-error")).toBeInTheDocument();
+    expect(tab.close).toHaveBeenCalled();
+    expect(tab.location.href).toBe("");
+    expect(screen.queryByTestId("account-connect-pending")).toBeNull();
+  });
+
+  it("keeps keyboard focus in the entry while sign-in becomes the approval and back", async () => {
+    remoteAt(true);
+    serve({ begin: async () => pending });
+    newTab();
+    render(<AccountSection />);
+    const signIn = (await screen.findByText("Sign in or create account")).closest("button")!;
+    signIn.focus();
+    fireEvent.click(signIn);
+    await waitFor(() => { expect(screen.getByTestId("account-connect-reopen")).toHaveFocus(); });
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    cancel.focus();
+    fireEvent.click(cancel);
+    await waitFor(() => { expect(screen.getByText("Sign in or create account").closest("button")).toHaveFocus(); });
+    expect(machineConnect).toHaveBeenLastCalledWith("live", "cancel");
+  });
+
+  it("leaves focus where the person moved it while the approval starts", async () => {
+    remoteAt(true);
+    let finish!: (view: MachineConnectView) => void;
+    serve({ begin: () => new Promise(resolve => { finish = resolve; }) });
+    newTab();
+    render(<AccountSection />);
+    const signIn = (await screen.findByText("Sign in or create account")).closest("button")!;
+    signIn.focus();
+    fireEvent.click(signIn);
+    const keys = screen.getByTestId("account-key-disclosure");
+    keys.focus();
+    finish(pending);
+    await screen.findByTestId("account-connect-pending");
+    expect(keys).toHaveFocus();
+  });
+
+  it("stops polling the previous workspace when the active pane changes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    remoteAt(true);
+    const polls: AbortSignal[] = [];
+    vi.mocked(machineConnect).mockImplementation((workspace, action, signal) => {
+      if (action === "resume" && workspace === "live" && !signal) return Promise.resolve(pending);
+      if (signal) { polls.push(signal); return new Promise(() => {}); }
+      return Promise.resolve({ status: "disconnected" });
+    });
+    render(<AccountSection />);
+    await screen.findByTestId("account-connect-pending");
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    expect(polls).toHaveLength(1);
+    expect(polls[0]?.aborted).toBe(false);
+    act(() => { useWorkspaceStore.setState({ activePane: "other" } as never); });
+    expect(polls[0]?.aborted).toBe(true);
+    expect(screen.queryByText("AbCd12_-")).toBeNull();
   });
 });

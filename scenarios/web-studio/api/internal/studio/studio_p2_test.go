@@ -58,6 +58,7 @@ func uploadRequest(t *testing.T, workID, filename string, data []byte, fields ma
 }
 
 func TestUploadZipCreatesExactSnapshot(t *testing.T) {
+	t.Log("[REQ:WS-P2-003]")
 	st, ctx := newTestStudio(t)
 	work, err := st.CreateWork(ctx, CreateWorkInput{Title: "Uploaded Landing", ProjectID: "general"})
 	if err != nil {
@@ -104,6 +105,7 @@ func TestUploadZipCreatesExactSnapshot(t *testing.T) {
 }
 
 func TestUploadSingleHTMLAndImage(t *testing.T) {
+	t.Log("[REQ:WS-P2-003]")
 	st, ctx := newTestStudio(t)
 	work, err := st.CreateWork(ctx, CreateWorkInput{Title: "Single file", ProjectID: "general"})
 	if err != nil {
@@ -140,6 +142,7 @@ func TestUploadSingleHTMLAndImage(t *testing.T) {
 }
 
 func TestQualityLedgerDerivesFromExactEvidence(t *testing.T) {
+	t.Log("[REQ:WS-P2-001]")
 	st, ctx := newTestStudio(t)
 	dir := t.TempDir()
 	writeFixture(t, dir, "index.html", `<!doctype html><html><body><h1>Quality</h1></body></html>`)
@@ -210,6 +213,7 @@ func TestQualityLedgerDerivesFromExactEvidence(t *testing.T) {
 }
 
 func TestDecisionSyncFromHubWritesBack(t *testing.T) {
+	t.Log("[REQ:WS-P2-004]")
 	st, ctx := newTestStudio(t)
 	dir := t.TempDir()
 	writeFixture(t, dir, "index.html", `<!doctype html><html><body><h1>Hub</h1></body></html>`)
@@ -219,15 +223,26 @@ func TestDecisionSyncFromHubWritesBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.db.ExecContext(ctx, `UPDATE decisions SET hub_ask='ask_123', hub_state='pending' WHERE id=?`, d.ID); err != nil {
-		t.Fatal(err)
-	}
 	binDir := t.TempDir()
-	script := "#!/bin/sh\ncat <<'JSON'\n{\"ask\":{\"id\":\"ask_123\",\"state\":\"answered\",\"answer\":\"approve\",\"answer_label\":\"Approve direction\",\"note\":\"Ship it\",\"answer_summary\":\"Answer: Approve direction (approve)\\nNote: Ship it\",\"answered_at\":\"2026-12-17T05:00:00Z\"}}\nJSON\n"
+	script := `#!/bin/sh
+set -eu
+if [ "$1 $2" = "conversations ask" ]; then
+  printf '%s\n' '{"ask":{"id":"ask_123"}}'
+  exit
+fi
+test "$1 $2" = "conversations get"
+` + "cat <<'JSON'\n{\"ask\":{\"id\":\"ask_123\",\"state\":\"answered\",\"answer\":\"approve\",\"answer_label\":\"Approve direction\",\"note\":\"Ship it\",\"answer_summary\":\"Answer: Approve direction (approve)\\nNote: Ship it\",\"answered_at\":\"2026-12-17T05:00:00Z\"}}\nJSON\n"
 	if err := os.WriteFile(filepath.Join(binDir, "notification-hub"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", binDir+":"+os.Getenv("PATH"))
+	if _, err := st.SendStoredDecision(ctx, d.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	delivered, err := st.GetDecision(ctx, d.ID)
+	if err != nil || delivered.HubAsk != "ask_123" || delivered.HubState != "pending" || delivered.SentAt == "" {
+		t.Fatal(delivered, err)
+	}
 	out, err := st.SyncDecisionFromHub(ctx, d.ID)
 	if err != nil {
 		t.Fatalf("SyncDecisionFromHub: %v", err)
@@ -246,6 +261,7 @@ func TestDecisionSyncFromHubWritesBack(t *testing.T) {
 }
 
 func TestDecisionSyncHandlesWaitingAndLabelAnswer(t *testing.T) {
+	t.Log("[REQ:WS-P2-004]")
 	st, ctx := newTestStudio(t)
 	dir := t.TempDir()
 	writeFixture(t, dir, "index.html", `<!doctype html><html><body><h1>Wait</h1></body></html>`)
@@ -287,6 +303,7 @@ func TestDecisionSyncHandlesWaitingAndLabelAnswer(t *testing.T) {
 }
 
 func TestAttachmentDownload(t *testing.T) {
+	t.Log("[REQ:WS-P0-005] [REQ:WS-P2-004]")
 	st, ctx := newTestStudio(t)
 	dir := t.TempDir()
 	writeFixture(t, dir, "index.html", `<!doctype html><html><body><h1>Attach</h1></body></html>`)
@@ -308,6 +325,7 @@ func TestAttachmentDownload(t *testing.T) {
 }
 
 func TestParseLighthouseReport(t *testing.T) {
+	t.Log("[REQ:WS-P0-004]")
 	raw := []byte(`{"categories":{"performance":{"score":0.87},"accessibility":{"score":0.96},"best-practices":{"score":1},"seo":{"score":0.9}}}`)
 	scores, err := parseLighthouseReport(raw)
 	if err != nil {
@@ -322,6 +340,7 @@ func TestParseLighthouseReport(t *testing.T) {
 }
 
 func TestEnrichLighthouseRunsOnlyRealCLI(t *testing.T) {
+	t.Log("[REQ:WS-P2-002]")
 	binDir := t.TempDir()
 	script := `#!/bin/sh
 out=""
@@ -364,6 +383,7 @@ JSON
 }
 
 func TestFeedbackEntryThreadAndOptionalVerdict(t *testing.T) {
+	t.Log("[REQ:WS-P0-005] [REQ:WS-P1-005]")
 	st, ctx := newTestStudio(t)
 	dir := t.TempDir()
 	writeFixture(t, dir, "index.html", `<!doctype html><html><body><h1>Thread</h1></body></html>`)
@@ -466,5 +486,56 @@ func TestLegacyFeedbackBackfill(t *testing.T) {
 	v3, _, _ := st3.GetVersionByID(ctx, v.ID)
 	if len(v3.Feedback.Entries) != 1 {
 		t.Fatalf("backfill duplicated entries: %d", len(v3.Feedback.Entries))
+	}
+}
+
+func TestDryRunLeavesDraftAmendable(t *testing.T) {
+	st, ctx := newTestStudio(t)
+	work, err := st.CreateWork(ctx, CreateWorkInput{Title: "Draft options", ProjectID: "general"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	writeFixture(t, dir, "index.html", "<h1>Option A</h1>")
+	v, err := st.AddVersion(ctx, AddVersionInput{WorkID: work.ID, Path: dir, Label: "v1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.Getenv("WS_VERIFY_HUB_DRY_RUN") != "1" {
+		bin := t.TempDir()
+		script := `#!/bin/sh
+set -eu
+test "$1 $2" = "conversations ask"
+shift 2
+dry=0
+while [ "$#" -gt 0 ]; do
+ case "$1" in
+ --dry-run) dry=1;;
+ --packet) packet=$2;;
+ --explainer) page=$2;;
+ --recommend) key=$2;;
+ esac
+ shift
+done
+test "$dry" = 1 && test -s "$packet" && test -s "$page" && test "$key" = approve
+`
+		if err = os.WriteFile(filepath.Join(bin, "notification-hub"), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("PATH", bin)
+	}
+	d, err := st.CreateDecision(ctx, DecisionInput{WorkID: work.ID, VersionLabel: v.Label, Question: "Should the planner open on Today?", Recommendation: "Open on Today to show the next event immediately.", Send: true, DryRun: true})
+	if err != nil || d.Status != "dry-run" || d.HubAsk != "" || d.ID != "" || len(d.Options) == 0 {
+		t.Fatal(d, err)
+	}
+	if _, order, err := st.listDecisions(ctx); err != nil || len(order) != 0 {
+		t.Fatal(order, err)
+	}
+	if dirs, err := filepath.Glob(filepath.Join(st.dataDir, ".decision-preview-*")); err != nil || len(dirs) > 0 {
+		t.Fatal(dirs, err)
+	}
+	writeFixture(t, dir, "index.html", "<h1>Option B</h1>")
+	if _, err = st.ReplaceVersion(ctx, ReplaceVersionInput{WorkID: work.ID, Label: "v1", Path: dir}); err != nil {
+		t.Fatal(err)
 	}
 }

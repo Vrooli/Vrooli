@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
+
+	"github.com/vrooli/api-core/storage"
 )
 
 // The agent-facing work inbox. One folder per piece of UX work holds its source files and an optional
@@ -22,21 +24,27 @@ import (
 var cliImageExts = map[string]bool{".png": true, ".jpg": true, ".jpeg": true, ".webp": true, ".gif": true, ".avif": true}
 
 type workConfig struct {
-	Title    string `json:"title"`
-	Project  string `json:"project"`
-	Target   string `json:"target"`
-	Artifact string `json:"artifact"`
-	Scope    string `json:"scope"`
-	Entry    string `json:"entry"`
-	Label    string `json:"label"`
-	Notes    string `json:"notes"`
+	WorkID   string            `json:"workId,omitempty"`
+	Sync     *bool             `json:"sync,omitempty"`
+	Title    string            `json:"title"`
+	Project  string            `json:"project"`
+	Target   string            `json:"target"`
+	Artifact string            `json:"artifact"`
+	Scope    string            `json:"scope"`
+	Entry    string            `json:"entry"`
+	Label    string            `json:"label"`
+	Versions map[string]string `json:"versions,omitempty"`
+	Revises  string            `json:"revises,omitempty"`
+	Notes    string            `json:"notes"`
 }
 
 type worksIndexEntry struct {
-	WorkID string `json:"workId"`
-	Label  string `json:"label"`
-	Hash   string `json:"hash"`
-	Entry  string `json:"entry,omitempty"`
+	Parts   map[string]partState `json:"parts,omitempty"`
+	Primary string               `json:"primary,omitempty"`
+	WorkID  string               `json:"workId"`
+	Label   string               `json:"label"`
+	Hash    string               `json:"hash"`
+	Entry   string               `json:"entry,omitempty"`
 }
 
 type worksIndex struct {
@@ -47,24 +55,59 @@ func worksHome(root string) (string, error) {
 	if strings.TrimSpace(root) != "" {
 		return filepath.Abs(root)
 	}
-	home := strings.TrimSpace(os.Getenv("VROOLI_RUNTIME_HOME"))
-	if home == "" {
-		h, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
+	// Use the same variant-aware data directory as the API, even when
+	// invoked from another scenario with an inherited SCENARIO_DATA_DIR.
+	dbPath, err := storage.SQLitePath(storage.SQLiteConfig{Scenario: "web-studio", RootOverride: strings.TrimSpace(os.Getenv("VROOLI_RUNTIME_HOME")), EnvGet: func(key string) string {
+		if key == "SCENARIO_DATA_DIR" {
+			return ""
 		}
-		home = filepath.Join(h, ".vrooli")
+		return os.Getenv(key)
+	}})
+	if err != nil {
+		return "", err
 	}
-	return filepath.Join(home, "data", "vrooli", "web-studio", "works"), nil
+	return filepath.Join(filepath.Dir(dbPath), "works"), nil
+}
+
+// Lock the stable directory inode, since each index write replaces the file.
+// Hold through read, API writes and checkpoint so concurrent processes cannot
+// publish the same change or lose another folder's checkpoint.
+func lockInbox(root string) (func(), error) {
+	f, err := os.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	for {
+		err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX)
+		if !errors.Is(err, syscall.EINTR) {
+			break
+		}
+	}
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	return func() { _ = f.Close() }, nil
 }
 
 func loadWorksIndex(root string) (*worksIndex, error) {
 	idx := &worksIndex{Works: map[string]worksIndexEntry{}}
 	raw, err := os.ReadFile(filepath.Join(root, ".index.json"))
-	if err != nil {
+	if os.IsNotExist(err) {
 		return idx, nil
 	}
-	if json.Unmarshal(raw, idx) == nil && idx.Works == nil {
+	if err != nil {
+		return nil, err
+	}
+	if err = json.Unmarshal(raw, idx); err != nil {
+		return nil, err
+	}
+	for id := range idx.Works {
+		if !folderID(id) {
+			return nil, fmt.Errorf("invalid indexed folder %q", id)
+		}
+	}
+	if idx.Works == nil {
 		idx.Works = map[string]worksIndexEntry{}
 	}
 	return idx, nil
@@ -78,6 +121,11 @@ func reconcileWorksIndex(workID string, removeSource bool) []string {
 	if err != nil {
 		return nil
 	}
+	unlock, err := lockInbox(root)
+	if err != nil {
+		return nil
+	}
+	defer unlock()
 	idx, err := loadWorksIndex(root)
 	if err != nil {
 		return nil
@@ -92,7 +140,7 @@ func reconcileWorksIndex(workID string, removeSource bool) []string {
 		changed = true
 		dir := filepath.Join(root, folder)
 		if removeSource {
-			if err := os.RemoveAll(dir); err == nil {
+			if err := storage.RemoveTree(dir); err == nil {
 				notes = append(notes, "removed source folder "+dir)
 			}
 		} else {
@@ -110,7 +158,7 @@ func saveWorksIndex(root string, idx *worksIndex) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(root, ".index.json"), append(raw, '\n'), 0o644)
+	return storage.WriteFileAtomic(filepath.Join(root, ".index.json"), raw, 0o600)
 }
 
 // resolveEntry mirrors the server's entry detection: an explicit entry, else index.html, else the first
@@ -144,7 +192,10 @@ func resolveEntry(dir, explicit string) (entry, media string, err error) {
 	if entry == "" {
 		return "", "", errors.New("no HTML entry or image in " + dir)
 	}
-	if _, e := os.Stat(filepath.Join(dir, filepath.FromSlash(entry))); e != nil {
+	if !filepath.IsLocal(entry) || strings.HasPrefix(filepath.Clean(entry), ".studio/") {
+		return "", "", errors.New("entry must be inside the work")
+	}
+	if st, e := os.Stat(filepath.Join(dir, filepath.FromSlash(entry))); e != nil || !st.Mode().IsRegular() {
 		return "", "", fmt.Errorf("entry %s not found under %s", entry, dir)
 	}
 	if cliImageExts[strings.ToLower(filepath.Ext(entry))] {
@@ -162,6 +213,9 @@ func hashDir(dir string) (string, error) {
 	err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
+		}
+		if !d.IsDir() && !d.Type().IsRegular() {
+			return fmt.Errorf("unsupported source file %s", p)
 		}
 		name := d.Name()
 		if d.IsDir() {
@@ -196,14 +250,19 @@ func hashDir(dir string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-func readWorkConfig(dir string) workConfig {
+func readWorkConfig(dir string) (workConfig, error) {
 	var cfg workConfig
 	raw, err := os.ReadFile(filepath.Join(dir, "work.json"))
-	if err != nil {
-		return cfg
+	if os.IsNotExist(err) {
+		return cfg, nil
 	}
-	_ = json.Unmarshal(raw, &cfg)
-	return cfg
+	if err != nil {
+		return cfg, err
+	}
+	if err = json.Unmarshal(raw, &cfg); err != nil {
+		return cfg, fmt.Errorf("work.json: %w", err)
+	}
+	return cfg, nil
 }
 
 func worksSlug(value string) string {
@@ -222,63 +281,16 @@ func worksSlug(value string) string {
 	return strings.Trim(b.String(), "-")
 }
 
-// syncOne snapshots one work folder as a new exact version if its content changed since the last sync.
-func syncOne(root, id string, idx *worksIndex, dryRun bool) (map[string]any, error) {
-	dir := filepath.Join(root, id)
-	info, err := os.Stat(dir)
-	if err != nil || !info.IsDir() {
-		return nil, fmt.Errorf("work folder %s not found", dir)
-	}
-	cfg := readWorkConfig(dir)
-	entry, media, err := resolveEntry(dir, cfg.Entry)
-	if err != nil {
-		return nil, err
-	}
-	hash, err := hashDir(dir)
-	if err != nil {
-		return nil, err
-	}
-	prev := idx.Works[id]
-	row := map[string]any{"work": id, "entry": entry, "media": media, "hash": hash, "workId": prev.WorkID, "label": prev.Label}
-	// A change in the declared entry (work.json "entry", or adding/removing index.html) is a change even
-	// when the file bytes are identical — it is a new presentation of the same source.
-	if prev.WorkID != "" && prev.Hash == hash && prev.Entry == entry {
-		row["result"] = "unchanged"
-		return row, nil
-	}
-	if dryRun {
-		row["result"] = "would-sync"
-		return row, nil
-	}
-	title := strings.TrimSpace(cfg.Title)
-	if title == "" {
-		title = strings.ReplaceAll(id, "-", " ")
-	}
-	body := map[string]any{
-		"path": dir, "entry": entry, "work": prev.WorkID, "label": cfg.Label, "notes": cfg.Notes,
-		"title": title, "project": cfg.Project, "target": cfg.Target, "artifact": cfg.Artifact, "scope": cfg.Scope,
-		"author": "works sync",
-	}
-	var out struct {
-		Work    map[string]any `json:"work"`
-		Version map[string]any `json:"version"`
-	}
-	if err := doReq(http.MethodPost, "/api/v1/works/open", body, &out); err != nil {
-		return nil, err
-	}
-	workID, _ := out.Work["id"].(string)
-	label, _ := out.Version["label"].(string)
-	idx.Works[id] = worksIndexEntry{WorkID: workID, Label: label, Hash: hash, Entry: entry}
-	row["result"] = "synced"
-	row["workId"] = workID
-	row["label"] = label
-	row["sourceHash"] = out.Version["sourceHash"]
-	return row, nil
-}
-
 func worksSync(root string, only []string, dryRun, asJSON bool) error {
-	if err := os.MkdirAll(root, 0o755); err != nil {
+	if err := storage.EnsureDirectory(root, 0o700); err != nil {
 		return err
+	}
+	if !dryRun {
+		unlock, err := lockInbox(root)
+		if err != nil {
+			return err
+		}
+		defer unlock()
 	}
 	idx, err := loadWorksIndex(root)
 	if err != nil {
@@ -299,9 +311,11 @@ func worksSync(root string, only []string, dryRun, asJSON bool) error {
 	sort.Strings(ids)
 	var rows []map[string]any
 	changed := 0
+	var failures []error
 	for _, id := range ids {
 		row, err := syncOne(root, id, idx, dryRun)
 		if err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", id, err))
 			rows = append(rows, map[string]any{"work": id, "result": "error", "error": err.Error()})
 			continue
 		}
@@ -310,20 +324,15 @@ func worksSync(root string, only []string, dryRun, asJSON bool) error {
 		}
 		rows = append(rows, row)
 	}
-	if !dryRun && changed > 0 {
-		if err := saveWorksIndex(root, idx); err != nil {
-			return err
-		}
-	}
 	if asJSON {
 		printJSON(map[string]any{"root": root, "synced": changed, "works": rows})
-		return nil
+		return errors.Join(failures...)
 	}
 	for _, row := range rows {
 		fmt.Printf("%-28v %-12v %v %v\n", row["work"], row["result"], row["entry"], fmtOr(row["label"], ""))
 	}
 	fmt.Printf("%d synced of %d work folder(s) under %s\n", changed, len(ids), root)
-	return nil
+	return errors.Join(failures...)
 }
 
 func fmtOr(v any, fallback string) string {
@@ -359,9 +368,16 @@ func copyTree(src, dst string) error {
 		}
 		break
 	}
+	return copySnapshotTree(src, dst)
+}
+
+func copySnapshotTree(src, dst string) error {
 	return filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
+		}
+		if !d.IsDir() && !d.Type().IsRegular() {
+			return fmt.Errorf("unsupported source file %s", p)
 		}
 		name := d.Name()
 		if name == "__MACOSX" || name == ".DS_Store" || name == "Thumbs.db" || strings.HasPrefix(name, "._") {
@@ -376,16 +392,16 @@ func copyTree(src, dst string) error {
 		}
 		target := filepath.Join(dst, rel)
 		if d.IsDir() {
-			return os.MkdirAll(target, 0o755)
+			return storage.EnsureDirectory(target, 0o700)
 		}
 		data, err := os.ReadFile(p)
 		if err != nil {
 			return err
 		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		if err := storage.EnsureDirectory(filepath.Dir(target), 0o700); err != nil {
 			return err
 		}
-		return os.WriteFile(target, data, 0o644)
+		return storage.WriteFileAtomic(target, data, 0o600)
 	})
 }
 
@@ -407,28 +423,53 @@ func worksSubmit(root, src, id, title, project string, force bool) error {
 	if id == "" {
 		return errors.New("could not derive a work id; pass --work")
 	}
+	if !folderID(id) {
+		return errors.New("expected a single folder name")
+	}
+	unlock, err := lockInbox(root)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	dst := filepath.Join(root, id)
+	if rel, e := filepath.Rel(abs, dst); e == nil && filepath.IsLocal(rel) {
+		return errors.New("cannot submit into source folder")
+	}
 	if ents, err := os.ReadDir(dst); err == nil && len(ents) > 0 {
 		if !force {
 			return fmt.Errorf("work %s already has files; pass --force to merge the submitted folder over it", id)
 		}
 	}
-	if err := os.MkdirAll(dst, 0o755); err != nil {
+	if err := storage.EnsureDirectory(dst, 0o700); err != nil {
 		return err
 	}
 	if err := copyTree(abs, dst); err != nil {
 		return err
 	}
-	cfg := readWorkConfig(dst)
-	if strings.TrimSpace(title) != "" {
-		cfg.Title = title
-	}
-	if strings.TrimSpace(project) != "" {
-		cfg.Project = project
-	}
-	if strings.TrimSpace(cfg.Title) != "" || strings.TrimSpace(cfg.Project) != "" {
-		raw, _ := json.MarshalIndent(cfg, "", "  ")
-		_ = os.WriteFile(filepath.Join(dst, "work.json"), append(raw, '\n'), 0o644)
+	if title != "" || project != "" {
+		path := filepath.Join(dst, "work.json")
+		cfg := map[string]any{}
+		raw, err := os.ReadFile(path)
+		if err == nil {
+			if err = json.Unmarshal(raw, &cfg); err != nil || cfg == nil {
+				return errors.New("expected an object in work.json")
+			}
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+		if title != "" {
+			cfg["title"] = title
+		}
+		if project != "" {
+			cfg["project"] = project
+		}
+		raw, err = json.MarshalIndent(cfg, "", "  ")
+		if err != nil {
+			return err
+		}
+		if err = storage.WriteFileAtomic(path, append(raw, '\n'), 0o600); err != nil {
+			return err
+		}
 	}
 	fmt.Printf("submitted %s -> %s\n", abs, dst)
 	idx, err := loadWorksIndex(root)
@@ -438,9 +479,6 @@ func worksSubmit(root, src, id, title, project string, force bool) error {
 	row, err := syncOne(root, id, idx, false)
 	if err != nil {
 		return err
-	}
-	if row["result"] == "synced" {
-		_ = saveWorksIndex(root, idx)
 	}
 	fmt.Printf("work %s: %v (%v)\n", id, row["result"], row["entry"])
 	return nil
@@ -462,11 +500,11 @@ func cmdWorksSync(args []string) error {
 		return err
 	}
 	if !*watch {
-		return worksSync(home, nil, *dryRun, *asJSON)
+		return worksSync(home, fs.Args(), *dryRun, *asJSON)
 	}
 	fmt.Printf("watching %s every %ds (ctrl-c to stop)\n", home, *interval)
 	for {
-		if err := worksSync(home, nil, *dryRun, *asJSON); err != nil {
+		if err := worksSync(home, fs.Args(), *dryRun, *asJSON); err != nil {
 			fmt.Fprintln(os.Stderr, "sync:", err)
 		}
 		time.Sleep(time.Duration(*interval) * time.Second)
@@ -491,7 +529,7 @@ func cmdWorksSubmit(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(home, 0o755); err != nil {
+	if err := storage.EnsureDirectory(home, 0o700); err != nil {
 		return err
 	}
 	return worksSubmit(home, fs.Arg(0), *work, *title, *project, *force)

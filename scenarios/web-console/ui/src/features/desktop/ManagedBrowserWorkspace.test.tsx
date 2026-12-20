@@ -667,11 +667,9 @@ it.each(["managed", "user_attached"])("identifies the current browser by its ver
   const shared = mode === "user_attached";
   const name = shared ? strings.workspaceTargetHeader.sharedChrome : strings.workspaceTargetHeader.agentBrowser;
   const selector = await screen.findByRole("button", { name });
-  if (shared) {
-    const header = screen.getByRole("banner");
-    expect(within(header).getByRole("textbox")).toBeVisible();
-    expect(header.querySelector(".wc-address-pill")).toContainElement(selector);
-  }
+  const header = screen.getByRole("banner");
+  expect(within(header).getByRole("textbox")).toBeVisible();
+  expect(header.querySelector(".wc-address-pill")).toContainElement(selector);
   await userEvent.setup().click(selector);
   expect((await screen.findByRole("menuitem", { name })).querySelector('[aria-current="true"]')).toBeVisible();
   expect(screen.getByRole("menuitem", { name: strings.workspaceTargetHeader.browserSettings })).toBeVisible();

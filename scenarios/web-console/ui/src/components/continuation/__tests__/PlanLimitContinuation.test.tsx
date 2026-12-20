@@ -54,10 +54,23 @@ async function openSheet() {
 }
 
 const onRestarted = vi.fn();
+const signIn = vi.fn();
+vi.mock("../../../stores/authStore", () => ({
+  useAuthStore: (select: (state: { signIn: () => Promise<null> }) => unknown) => select({ signIn: () => { signIn(); return Promise.resolve(null); } }),
+}));
+let onThisMachine = true;
+vi.mock("../../../lib/auth", () => ({ canStartMachineSignIn: () => onThisMachine }));
+const machineConnect = vi.fn();
+vi.mock("../../../api/machineConnect", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../../api/machineConnect")>(),
+  machineConnect: (...args: unknown[]) => machineConnect(...args) as unknown,
+}));
 
 describe("plan-limit continuation sheet", () => {
   beforeEach(() => {
-    for (const mock of [getCodingBackup, removeCodingBackup, getContinuationOffer, continueSession, startFunding, onRestarted]) mock.mockReset();
+    for (const mock of [getCodingBackup, removeCodingBackup, getContinuationOffer, continueSession, startFunding, onRestarted, signIn, machineConnect]) mock.mockReset();
+    onThisMachine = true;
+    sessionStorage.clear();
     getCodingBackup.mockResolvedValue(limited);
   });
   afterEach(() => { vi.restoreAllMocks(); });
@@ -132,10 +145,50 @@ describe("plan-limit continuation sheet", () => {
     await waitFor(() => { expect(onRestarted).toHaveBeenCalledWith("s3"); });
   });
 
-  it("asks for sign-in instead of showing a balance it cannot know", async () => {
+  it("leads a signed-out user with a purchase and keeps sign-in one smaller tap away", async () => {
     getContinuationOffer.mockResolvedValue(offer({ routes: [creditsRoute("signed_out"), route({})], credits: terms({ state: "signed_out", account: undefined, balance: { known: false, credits: 0, display: 0 } }) }));
     await openSheet();
-    expect((await screen.findByTestId("coding-backup-primary")).textContent).toContain("Sign in to continue");
+    const primary = await screen.findByTestId("coding-backup-primary");
+    expect(primary.textContent).toContain("Buy $25 credits & continue");
+    expect(screen.queryByText(/Balance after/)).toBeNull();
+    expect(screen.queryByText(/6,420/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Amount in USD"), { target: { value: "40" } });
+    fireEvent.blur(screen.getByLabelText("Amount in USD"));
+    fireEvent.click(screen.getByTestId("coding-backup-primary"));
+    await waitFor(() => { expect(signIn).toHaveBeenCalledTimes(1); });
+    expect(JSON.parse(sessionStorage.getItem("web-console.continuation.intent") ?? "{}")).toMatchObject({ session_id: "s1", purpose: "buy", amount_cents: 4000, currency: "USD" });
+    expect(screen.getByRole("button", { name: "I have an account · Sign in" })).toBeTruthy();
+  });
+
+  it("connects a remote device by approval in a Vrooli tab without leaving the workspace", async () => {
+    onThisMachine = false;
+    const signedOut = offer({ routes: [creditsRoute("signed_out"), route({})], credits: terms({ state: "signed_out", account: undefined, balance: { known: false, credits: 0, display: 0 } }) });
+    getContinuationOffer.mockResolvedValue(signedOut);
+    const url = "https://vrooli.example/auth/hosted#AbCd12_-" + "x".repeat(35);
+    machineConnect.mockResolvedValueOnce({ status: "pending", reference: "AbCd12_-", approvalUrl: url, expiresAt: Date.now() + 300_000, pollAfterMs: 5000 });
+    const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
+    vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    await openSheet();
+    fireEvent.click(await screen.findByTestId("coding-backup-primary"));
+    await waitFor(() => { expect(tab.location.href).toBe(url); });
+    expect(machineConnect).toHaveBeenCalledWith("s1", "begin");
+    expect(signIn).not.toHaveBeenCalled();
+    expect(await screen.findByText("AbCd12_-")).toBeTruthy();
+    expect(screen.getByTestId("coding-backup-primary").textContent).toContain("Waiting for approval");
+    // Approval lands: the sheet reloads the offer and offers the purchase.
+    machineConnect.mockResolvedValue({ status: "connected" });
+    getContinuationOffer.mockResolvedValue(offer({ routes: [creditsRoute("low"), route({})], credits: terms({ state: "low", balance: { known: true, credits: 0, display: 0 } }) }));
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect((await screen.findByTestId("coding-backup-primary", {}, { timeout: 3000 })).textContent).toMatch(/Pay \$25 & continue|Waiting/);
+    await waitFor(() => { expect(screen.getByTestId("coding-backup-primary").textContent).toContain("Pay $25 & continue"); });
+  });
+
+  it("returns from sign-in to the same sheet with the amount the user picked", async () => {
+    sessionStorage.setItem("web-console.continuation.intent", JSON.stringify({ session_id: "s1", purpose: "buy", amount_cents: 4000, currency: "USD", at: Date.now() }));
+    getContinuationOffer.mockResolvedValue(offer({ routes: [creditsRoute("low"), route({})], credits: terms({ state: "low", balance: { known: true, credits: 0, display: 0 } }) }));
+    render(<PlanLimitContinuation sessionId="s1" onRestarted={onRestarted} />);
+    expect((await screen.findByTestId("coding-backup-primary")).textContent).toContain("Pay $40 & continue");
+    await waitFor(() => { expect(sessionStorage.getItem("web-console.continuation.intent")).toBeNull(); });
   });
 
   it("keeps the session open as a quiet action when nothing else is eligible", async () => {

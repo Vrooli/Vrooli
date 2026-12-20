@@ -19,11 +19,12 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/authn"
+	browserextension "github.com/vrooli/vrooli/packages/browserextension-go"
 	"web-console/internal/dbx"
 )
 
 const chromeHostsPath = "/api/v1/browser/hosts"
-const chromeExtensionOrigin = "chrome-extension://offokopcpedbcbhcpgfclbhgnibkjeem"
+const chromeExtensionOrigin = "chrome-extension://" + browserextension.DeviceControlExtensionID
 
 // Only the extension's receipt digest survives restart. A registration routes
 // requests, never grants browser access. Device Control and Agent Manager still issue and
@@ -40,6 +41,95 @@ type chromeRequest struct {
 	Destination string `json:"destination"`
 	Pending     bool   `json:"pending,omitempty"`
 }
+type chromeHostExtension struct {
+	Version      string   `json:"version,omitempty"`
+	Protocols    []string `json:"protocols,omitempty"`
+	Capabilities []string `json:"capabilities,omitempty"`
+}
+type chromeReloadCommand struct {
+	hostID   string
+	accepted bool
+	finished bool
+	result   chromeReloadResult
+	notify   chan struct{}
+}
+type chromeReloadResult struct {
+	status        string
+	reason        string
+	extension     chromeHostExtension
+	compatibility browserextension.CompatibilityAssessment
+}
+
+const defaultChromeReloadTimeout = 15 * time.Second
+
+var chromeExtensionRequirement = browserextension.CompatibilityRequirement{
+	ProtocolVersions:     []string{browserextension.ProtocolVersion1},
+	RequiredCapabilities: []string{"host-poll"},
+}
+
+func newChromeCommandID() (string, error) {
+	var value [16]byte
+	if _, err := rand.Read(value[:]); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(value[:]), nil
+}
+
+func validChromeTokenList(values []string) ([]string, bool) {
+	if len(values) > 64 {
+		return nil, false
+	}
+	out := make([]string, 0, len(values))
+	for _, raw := range values {
+		value := strings.TrimSpace(raw)
+		if value == "" || len(value) > 64 {
+			return nil, false
+		}
+		for _, char := range value {
+			if (char < 'a' || char > 'z') && (char < '0' || char > '9') && char != '-' && char != '_' && char != '.' {
+				return nil, false
+			}
+		}
+		out = append(out, value)
+	}
+	return out, true
+}
+
+func normalizeChromeHostExtension(version string, protocols, capabilities []string) (chromeHostExtension, bool) {
+	version = strings.TrimSpace(version)
+	if len(version) > 32 {
+		return chromeHostExtension{}, false
+	}
+	normalizedProtocols, ok := validChromeTokenList(protocols)
+	if !ok {
+		return chromeHostExtension{}, false
+	}
+	normalizedCapabilities, ok := validChromeTokenList(capabilities)
+	if !ok {
+		return chromeHostExtension{}, false
+	}
+	return chromeHostExtension{Version: version, Protocols: normalizedProtocols, Capabilities: normalizedCapabilities}, true
+}
+
+func (meta chromeHostExtension) reported() bool {
+	return meta.Version != "" || len(meta.Protocols) > 0 || len(meta.Capabilities) > 0
+}
+
+func assessChromeExtension(meta chromeHostExtension) browserextension.CompatibilityAssessment {
+	if meta.Version == "" {
+		// Early protocol-v1 copies did not report host metadata. They still
+		// share protocol 1 and must not be flagged as incompatible.
+		return browserextension.CompatibilityAssessment{Status: browserextension.CompatibilityCompatible}
+	}
+	assessment, err := browserextension.Assess(chromeExtensionRequirement, browserextension.InstalledExtension{
+		Version: meta.Version, ProtocolVersions: meta.Protocols, Capabilities: meta.Capabilities,
+	})
+	if err != nil {
+		return browserextension.CompatibilityAssessment{Status: browserextension.CompatibilityUpdateRequired, Reason: "extension reported invalid compatibility metadata"}
+	}
+	return assessment
+}
+
 type chromeOffer struct {
 	owner   string
 	expires time.Time
@@ -61,6 +151,9 @@ type chromeHosts struct {
 	returns        map[string]chromeReturn
 	pending        map[string]chromePending
 	hub            *ConversationHub
+	hosts          map[string]chromeHostExtension
+	reloads        map[string]*chromeReloadCommand
+	reloadTimeout  time.Duration
 }
 
 func newChromeHosts(db dbx.Handle) *chromeHosts {
@@ -68,7 +161,8 @@ func newChromeHosts(db dbx.Handle) *chromeHosts {
 		db: db, offers: make(map[string]chromeOffer),
 		listeners: make(map[string]chan chromeRequest), agentListeners: make(map[string]chan chromeRequest),
 		ready: make(map[string]string), launching: make(map[string]bool), access: make(map[string]chromeAccess), returns: make(map[string]chromeReturn),
-		pending: make(map[string]chromePending),
+		pending: make(map[string]chromePending), hosts: make(map[string]chromeHostExtension), reloads: make(map[string]*chromeReloadCommand),
+		reloadTimeout: defaultChromeReloadTimeout,
 	}
 }
 func chromeDigest(value string) string {
@@ -138,7 +232,7 @@ func (h *chromeHosts) offer(r *http.Request, expires time.Time) (string, string)
 }
 
 func (h *chromeHosts) mount(router *mux.Router, resolver *webConsoleBrowserPaneReceiptResolver) {
-	for _, path := range []string{"", "/request", "/forget", "/offer"} {
+	for _, path := range []string{"", "/request", "/forget", "/offer", "/reload"} {
 		method := http.MethodPost
 		if path == "" {
 			method = http.MethodGet
@@ -146,10 +240,11 @@ func (h *chromeHosts) mount(router *mux.Router, resolver *webConsoleBrowserPaneR
 		router.HandleFunc(chromeHostsPath+path, h.console(resolver)).Methods(method)
 	}
 	router.HandleFunc(chromeHostsPath+"/agent", h.agent(resolver)).Methods(http.MethodPost)
+	router.HandleFunc(chromeHostsPath+"/agent", h.agentStatus(resolver)).Methods(http.MethodGet)
 	router.HandleFunc(chromeHostsPath+"/return", h.collectReturn(resolver)).Methods(http.MethodPost)
 	router.HandleFunc(chromeHostsPath+"/access", h.conversationAccess(resolver)).Methods(http.MethodPost)
 	router.HandleFunc(chromeHostsPath+"/pending", h.console(resolver)).Methods(http.MethodGet)
-	for _, path := range []string{"/register", "/poll", "/unregister", "/ready", "/pending"} {
+	for _, path := range []string{"/register", "/poll", "/unregister", "/ready", "/pending", "/ack"} {
 		router.HandleFunc(chromeHostsPath+path, h.extension).Methods(http.MethodPost)
 	}
 }
@@ -210,6 +305,41 @@ func (h *chromeHosts) console(resolver *webConsoleBrowserPaneReceiptResolver) ht
 		}
 		if r.URL.Path == chromeHostsPath+"/forget" {
 			h.remove(w, r, id)
+			return
+		}
+		if r.URL.Path == chromeHostsPath+"/reload" {
+			if strings.TrimSpace(body.Session) != "" || strings.TrimSpace(body.Destination) != "" {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			// Reload is an explicit owner command with an acknowledgement and
+			// a reconnect receipt. It carries no tab, session or pairing authority.
+			requestID, err := newChromeCommandID()
+			if err != nil {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			command := &chromeReloadCommand{hostID: id, notify: make(chan struct{}, 1)}
+			h.mu.Lock()
+			listener := h.listeners[id]
+			if listener == nil {
+				h.mu.Unlock()
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusConflict)
+				_ = json.NewEncoder(w).Encode(map[string]any{"code": "host_offline", "status": "offline", "message": "Chrome is not connected right now."})
+				return
+			}
+			h.reloads[requestID] = command
+			select {
+			case listener <- chromeRequest{RequestID: requestID, Destination: "reload-extension"}:
+				h.mu.Unlock()
+			default:
+				delete(h.reloads, requestID)
+				h.mu.Unlock()
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			h.waitForReload(w, r, requestID, command)
 			return
 		}
 		if strings.TrimSpace(body.Session) == "" || (body.Destination != "new-tab" && body.Destination != "existing" && body.Destination != "google-cloud" && body.Destination != "agent-tab") {
@@ -286,6 +416,70 @@ func (h *chromeHosts) console(resolver *webConsoleBrowserPaneReceiptResolver) ht
 	}
 }
 
+func (h *chromeHosts) waitForReload(w http.ResponseWriter, r *http.Request, requestID string, command *chromeReloadCommand) {
+	timeout := h.reloadTimeout
+	if timeout <= 0 {
+		timeout = defaultChromeReloadTimeout
+	}
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	for {
+		h.mu.Lock()
+		finished, accepted, result := command.finished, command.accepted, command.result
+		h.mu.Unlock()
+		if finished {
+			switch result.status {
+			case "reloaded":
+				writeNoStoreJSON(w, http.StatusOK, map[string]any{
+					"status": "reloaded", "extension_version": result.extension.Version,
+					"protocol_versions": result.extension.Protocols, "capabilities": result.extension.Capabilities,
+					"compatibility": assessChromeExtension(result.extension),
+				})
+			case "refused":
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusConflict)
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"code": "host_busy", "status": "refused", "reason": result.reason,
+					"message": "Chrome is sharing, recording or has a pending request. Finish it before reloading.",
+				})
+			default:
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusConflict)
+				_ = json.NewEncoder(w).Encode(map[string]any{"code": "host_offline", "status": "offline", "message": "Chrome disconnected before completing the reload."})
+			}
+			return
+		}
+		select {
+		case <-command.notify:
+		case <-timer.C:
+			h.mu.Lock()
+			finished = command.finished
+			accepted = command.accepted
+			result = command.result
+			if !finished {
+				delete(h.reloads, requestID)
+			}
+			h.mu.Unlock()
+			if finished {
+				continue
+			}
+			if accepted {
+				writeNoStoreJSON(w, http.StatusAccepted, map[string]any{"status": "reconnecting"})
+			} else {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusGatewayTimeout)
+				_ = json.NewEncoder(w).Encode(map[string]any{"code": "extension_timeout", "status": "failed", "message": "Chrome did not acknowledge the reload."})
+			}
+			return
+		case <-r.Context().Done():
+			h.mu.Lock()
+			delete(h.reloads, requestID)
+			h.mu.Unlock()
+			return
+		}
+	}
+}
+
 func (h *chromeHosts) list(w http.ResponseWriter, r *http.Request, owner string) {
 	rows, err := h.db.QueryContext(r.Context(), "SELECT id FROM chrome_hosts WHERE owner_key=? ORDER BY registered_at DESC,id", owner)
 	if err != nil {
@@ -307,8 +501,16 @@ func (h *chromeHosts) list(w http.ResponseWriter, r *http.Request, owner string)
 		h.mu.Lock()
 		online := h.listeners[id] != nil
 		agentTabs := h.agentListeners[id] != nil
+		meta, hasMeta := h.hosts[id]
 		h.mu.Unlock()
-		hosts = append(hosts, map[string]any{"id": id, "label": "Chrome · " + hostname, "online": online, "agent_tabs": agentTabs})
+		entry := map[string]any{"id": id, "label": "Chrome · " + hostname, "online": online, "agent_tabs": agentTabs}
+		if hasMeta {
+			entry["extension_version"] = meta.Version
+			entry["protocol_versions"] = meta.Protocols
+			entry["capabilities"] = meta.Capabilities
+			entry["compatibility"] = assessChromeExtension(meta)
+		}
+		hosts = append(hosts, entry)
 	}
 	if rows.Err() != nil {
 		w.WriteHeader(503)
@@ -358,6 +560,21 @@ func (h *chromeHosts) remove(w http.ResponseWriter, r *http.Request, id string) 
 		}
 	}
 	delete(h.agentListeners, id)
+	delete(h.hosts, id)
+	for requestID, command := range h.reloads {
+		if command.hostID != id {
+			continue
+		}
+		if !command.finished {
+			command.finished = true
+			command.result = chromeReloadResult{status: "offline"}
+			select {
+			case command.notify <- struct{}{}:
+			default:
+			}
+		}
+		delete(h.reloads, requestID)
+	}
 	if ch := h.listeners[id]; ch != nil {
 		delete(h.listeners, id)
 		close(ch)
@@ -412,16 +629,27 @@ func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Token     string `json:"token"`
-		AgentTabs bool   `json:"agent_tabs"`
-		SessionID string `json:"session_id"`
-		RequestID string `json:"request_id"`
+		Token            string   `json:"token"`
+		AgentTabs        bool     `json:"agent_tabs"`
+		SessionID        string   `json:"session_id"`
+		RequestID        string   `json:"request_id"`
+		ExtensionVersion string   `json:"extension_version"`
+		ProtocolVersions []string `json:"protocol_versions"`
+		Capabilities     []string `json:"capabilities"`
+		Outcome          string   `json:"outcome"`
+		Reason           string   `json:"reason"`
+		ReloadRequestID  string   `json:"reload_request_id"`
 	}
 	if !decodeChromeBody(w, r, &body) {
 		return
 	}
 	if len(body.Token) != 64 {
 		w.WriteHeader(403)
+		return
+	}
+	meta, validMeta := normalizeChromeHostExtension(body.ExtensionVersion, body.ProtocolVersions, body.Capabilities)
+	if !validMeta {
+		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 	h.mu.Lock()
@@ -443,6 +671,37 @@ func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == chromeHostsPath+"/unregister" {
 		h.mu.Unlock()
 		h.remove(w, r, id)
+		return
+	}
+	if meta.reported() {
+		h.hosts[id] = meta
+	}
+	if r.URL.Path == chromeHostsPath+"/ack" {
+		if body.RequestID == "" || len(body.RequestID) > 128 || len(body.Reason) > 64 ||
+			(body.Outcome != "accepted" && body.Outcome != "refused") {
+			h.mu.Unlock()
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		command := h.reloads[body.RequestID]
+		if command == nil || command.hostID != id {
+			h.mu.Unlock()
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if body.Outcome == "refused" {
+			command.finished = true
+			command.result = chromeReloadResult{status: "refused", reason: strings.TrimSpace(body.Reason)}
+			delete(h.reloads, body.RequestID)
+		} else {
+			command.accepted = true
+		}
+		select {
+		case command.notify <- struct{}{}:
+		default:
+		}
+		h.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	if register {
@@ -480,6 +739,27 @@ func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
 		}
 		h.ready[id] = body.SessionID
 		w.WriteHeader(204)
+		return
+	}
+	if body.ReloadRequestID != "" {
+		if len(body.ReloadRequestID) > 128 {
+			h.mu.Unlock()
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if command := h.reloads[body.ReloadRequestID]; command != nil && command.hostID == id {
+			command.finished = true
+			command.result = chromeReloadResult{status: "reloaded", extension: h.hosts[id]}
+			delete(h.reloads, body.ReloadRequestID)
+			select {
+			case command.notify <- struct{}{}:
+			default:
+			}
+		}
+		// The reload marker is a one-shot reconnect receipt. Answer at once so
+		// the extension clears it and opens a fresh long poll.
+		h.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	if h.listeners[id] != nil {

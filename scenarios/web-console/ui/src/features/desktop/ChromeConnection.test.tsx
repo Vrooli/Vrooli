@@ -529,3 +529,57 @@ it("offers a private download and complete setup guidance when a folder picker i
   expect(authenticatedRestFetch).not.toHaveBeenCalled();
   download.mockRestore();
 });
+
+it("offers the Chrome Web Store install action and detects installation automatically", async () => {
+  vi.stubGlobal("chrome", undefined);
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+    path: "/workspace/extension",
+    install_mode: "store",
+    store_url: "https://chromewebstore.google.com/detail/vrooli/example",
+  })));
+  render(<ChromeConnection sessionId="session" onConnected={vi.fn()} disabled={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "chromeConnection.connect" }));
+  const store = await screen.findByRole("link", { name: "chromeConnection.install" });
+  expect(store).toHaveAttribute("href", "https://chromewebstore.google.com/detail/vrooli/example");
+  expect(screen.getByText("chromeConnection.storeHint")).toBeVisible();
+  expect(screen.queryByText("chrome://extensions")).toBeNull();
+});
+
+it("asks an online registered Chrome host to reload its extension", async () => {
+  vi.stubGlobal("location", new URL("https://console.example.org/devices"));
+  vi.mocked(authenticatedRestFetch)
+    .mockResolvedValueOnce(Response.json({ hosts: [{ id: "work", label: "Work", online: true, extension_version: "1.6.3" }] }))
+    .mockResolvedValueOnce(Response.json({
+      status: "reloaded", extension_version: "1.6.4", protocol_versions: ["1"],
+      capabilities: ["host-poll"], compatibility: { status: "compatible" },
+    }));
+  vi.stubGlobal("chrome", undefined);
+  render(<ChromeConnection sessionId="session" onConnected={vi.fn()} disabled={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "chromeConnection.connect" }));
+  const reload = await screen.findByRole("button", { name: "chromeConnection.reloadExtension" });
+  expect(screen.getByText(/v1\.6\.3/)).toBeVisible();
+  fireEvent.click(reload);
+  await waitFor(() => {
+    expect(authenticatedRestFetch).toHaveBeenLastCalledWith("/api/v1/browser/hosts/reload", expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ host_id: "work" }),
+    }));
+  });
+  expect(await screen.findByText("chromeConnection.reloaded")).toBeVisible();
+});
+
+it("reports a busy refusal and an unconfirmed reload without claiming success", async () => {
+  vi.stubGlobal("location", new URL("https://console.example.org/devices"));
+  vi.mocked(authenticatedRestFetch)
+    .mockResolvedValueOnce(Response.json({ hosts: [{ id: "work", label: "Work", online: true }] }))
+    .mockResolvedValueOnce(Response.json({ code: "host_busy", status: "refused" }, { status: 409 }))
+    .mockResolvedValueOnce(Response.json({ status: "reconnecting" }, { status: 202 }));
+  vi.stubGlobal("chrome", undefined);
+  render(<ChromeConnection sessionId="session" onConnected={vi.fn()} disabled={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "chromeConnection.connect" }));
+  fireEvent.click(await screen.findByRole("button", { name: "chromeConnection.reloadExtension" }));
+  expect(await screen.findByText("chromeConnection.reloadBusy")).toBeVisible();
+  fireEvent.click(await screen.findByRole("button", { name: "chromeConnection.reloadExtension" }));
+  expect(await screen.findByText("chromeConnection.reconnecting")).toBeVisible();
+  expect(screen.queryByText("chromeConnection.reloaded")).toBeNull();
+});

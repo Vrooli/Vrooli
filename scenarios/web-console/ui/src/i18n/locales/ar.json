@@ -2898,7 +2898,15 @@
     "handoff": "تسليم",
     "agentPromptNew": "علامة تبويب Chrome جاهزة في مجموعة Vrooli. اتصل بها باستخدام:\nvrooli browser open --backend chrome",
     "agentPromptExisting": "شاركت علامة تبويب Chrome. اتصل بها باستخدام:\nvrooli browser open --backend chrome",
-    "agentTabsCardHint": "فعّل «السماح للوكلاء بفتح علامات تبويب خاصة بهم» في إضافة Vrooli Device Control لاستخدام علامات التبويب المُدارة في هذا المتصفح."
+    "agentTabsCardHint": "فعّل «السماح للوكلاء بفتح علامات تبويب خاصة بهم» في إضافة Vrooli Device Control لاستخدام علامات التبويب المُدارة في هذا المتصفح.",
+    "storeHint": "أضِف الإضافة مرة واحدة من متجر Chrome. ستبقيها Chrome محدّثة تلقائيًا.",
+    "storeUpdate": "يحدّث متجر Chrome هذه الإضافة تلقائيًا. أعد التحقق بعد اكتمال التحديث.",
+    "reloadExtension": "إعادة تحميل الإضافة",
+    "reloadingExtension": "جارٍ إعادة تحميل الإضافة…",
+    "reloaded": "تمت إعادة تحميل الإضافة.",
+    "reloadBusy": "يقوم Chrome بمشاركة علامة تبويب أو تسجيل أو لديه طلب معلّق. أكمل ذلك قبل إعادة تحميل الإضافة.",
+    "reconnecting": "تم طلب إعادة التحميل. في انتظار إعادة اتصال Chrome…",
+    "updateRequired": "تُبلغ هذه الإضافة عن عقد غير متوافق. أعد تحميلها أو حدّثها قبل الاعتماد على مشاركة المتصفح."
   },
   "workspaceTargetPicker": {
     "chrome": "Google Chrome",

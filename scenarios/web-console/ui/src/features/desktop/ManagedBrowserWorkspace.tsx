@@ -1392,7 +1392,7 @@ export function ManagedBrowserWorkspace({
             { label: t(strings.workspaceTargetPicker.add.newBrowser), icon: "add", invoke: () => createBrowser() },
             { label: t(strings.workspaceTargetHeader.browserSettings), icon: "settings", invoke: configureBrowser },
           ]}
-          navigation={runBrowser?.mode === "user-attached"
+          navigation={runBrowser
             ? <div ref={setAddressSlot} className="flex min-w-0 flex-1" />
             : showBrowserNavigation ? browserNavigation : undefined}
           keyboard={canUseKeyboard && <IconButton type="button" size="sm" surface="ghost" aria-label={keyboardLabel}

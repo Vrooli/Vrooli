@@ -10,6 +10,7 @@ import (
 // Two versions that share a folder but declare different entry points must hash differently, so a
 // folder holding direction A and direction B is two distinct exact-version snapshots.
 func TestHashDirIsEntrySensitive(t *testing.T) {
+	t.Log("[REQ:WS-P0-001]")
 	dir := t.TempDir()
 	writeFixture(t, dir, "a.html", `<h1>A</h1>`)
 	writeFixture(t, dir, "b.html", `<h1>B</h1>`)
@@ -37,6 +38,7 @@ func TestHashDirIsEntrySensitive(t *testing.T) {
 // A stale work id (work deleted) must recover to the existing work with the same title instead of
 // failing or spawning a duplicate.
 func TestOpenWorkRecoversByTitle(t *testing.T) {
+	t.Log("[REQ:WS-P0-001]")
 	st, _ := newTestStudio(t)
 	dir := t.TempDir()
 	writeFixture(t, dir, "index.html", `<h1>One</h1>`)
@@ -70,7 +72,7 @@ func TestOpenWorkRecoversByTitle(t *testing.T) {
 
 	// Exactly one work must exist.
 	var count int
-	if err := st.db.QueryRow(`SELECT COUNT(*) FROM works`).Scan(&count); err != nil {
+	if err := st.db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM works`).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
 	if count != 1 {

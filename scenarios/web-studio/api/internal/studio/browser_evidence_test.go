@@ -20,7 +20,9 @@ func (f *fixturePeer) Capture(ctx context.Context, req *connect.Request[capture.
 	}
 	return connect.NewResponse(&capture.CaptureResponse{ExecutionId: req.Msg.Label, Artifacts: []*capture.CaptureArtifact{{Type: capture.CaptureType_CAPTURE_TYPE_SCREENSHOT, Reference: "screenshot:1", Path: "/private/location"}}}), nil
 }
+
 func TestPreviewEvidenceRecoversAndUsesThisProcess(t *testing.T) {
+	t.Log("[REQ:WS-P0-004] [REQ:WS-P2-002]")
 	t.Setenv("API_PORT", "18010")
 	preview, err := previewURL("version-1", "a b.html")
 	if err != nil || preview != "http://127.0.0.1:18010/preview/version-1/a%20b.html" {

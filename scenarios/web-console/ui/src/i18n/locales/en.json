@@ -668,7 +668,7 @@
       "newSecret": "Enter the matching secret when changing the client ID.",
       "refreshRequired": "Google did not grant ongoing access. Choose the permissions again and continue to review consent.",
       "retrySetup": "Retry setup",
-      "setupPrompt": "Help me connect Gmail in Vrooli Web Console. First check that I am signed in as the workspace owner (Settings → Account → Sign in); if not, guide me through sign-in and wait for me to use Take control. Ask what I need and suggest the fewest permissions. Guide me through Connect Gmail and Google Cloud using the redirect URI below. Prefer Google Chrome in a new controlled tab when available; otherwise start in an isolated browser. If you need a signed-in tab, request it here. Wait for me to choose {{approve}} in chat and Share this tab in Chrome. Before sign-in or consent, remind me to choose {{viewBrowser}} and then {{takeControl}}. Pause while I sign in, enter secrets directly in the app and review permissions. Continue only after I choose {{releaseControl}}. Never ask me to paste secrets, codes or tokens into chat. Verify the connection status without opening my email.",
+      "setupPrompt": "Help me connect Gmail in Vrooli Web Console. Open Settings → Integrations and choose Connect Gmail. If the setup page says a verified owner is required, check that I am signed in as the workspace owner in the hosted console, or that this computer is connected to my Vrooli account in the local app; guide me through that first and pause while I use Take control. Ask what I need and suggest the fewest permissions. Guide me through Google Cloud setup using the redirect URI shown in the app. Prefer Google Chrome in a new controlled tab when available; otherwise start in an isolated browser. If you need a signed-in tab, request it here. Wait for me to choose {{approve}} in chat and Share this tab in Chrome. Before sign-in or consent, remind me to choose {{viewBrowser}} and then {{takeControl}}. Pause while I sign in, enter secrets directly in the app and review permissions. Continue only after I choose {{releaseControl}}. Never ask me to paste secrets, codes or tokens into chat. Verify the connection status without opening my email.",
       "close": "Close setup",
       "identityError": "Sign in with the verified owner account before managing Google connections.",
       "signInAccount": "Sign in in Account settings",
@@ -2890,7 +2890,15 @@
     "handoff": "Hand off",
     "agentPromptNew": "A Chrome tab is ready in the Vrooli group. Connect to it with:\nvrooli browser open --backend chrome",
     "agentPromptExisting": "I shared a Chrome tab. Connect to it with:\nvrooli browser open --backend chrome",
-    "agentTabsCardHint": "Turn on “Allow agents to open their own tabs” in the Vrooli Device Control extension to use controlled tabs on this browser."
+    "agentTabsCardHint": "Turn on “Allow agents to open their own tabs” in the Vrooli Device Control extension to use controlled tabs on this browser.",
+    "storeHint": "Add the extension once from the Chrome Web Store. Chrome keeps it updated automatically.",
+    "storeUpdate": "Chrome Web Store keeps this extension updated automatically. Check again after the update finishes.",
+    "reloadExtension": "Reload extension",
+    "reloadingExtension": "Reloading extension…",
+    "reloaded": "Extension reloaded.",
+    "reloadBusy": "Chrome is sharing, recording or has a pending request. Finish it before reloading the extension.",
+    "reconnecting": "Reload requested. Waiting for Chrome to reconnect…",
+    "updateRequired": "This browser extension reports an incompatible contract. Reload or update it before relying on browser sharing."
   },
   "workspaceTargetPicker": {
     "chrome": "Google Chrome",

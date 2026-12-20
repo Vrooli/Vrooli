@@ -55,34 +55,24 @@ web-studio decisions sync <decision-id>
 
 Seeded works come from real assets already in this checkout/workspace (one **Vrooli Business Suite — redesign** work — the audit's `proposed/` landing plus its app chapter pages, shared pricing component and hero studies as versions of the single redesign — and the Web Studio proposal mockup). They are registered from `api/internal/studio/seed.json`; paths that do not exist are skipped, and seeding is idempotent by title.
 
-## The work inbox (frictionless ingest)
+## Managed proposals
 
-Agents and the operator create UX work by dropping a folder into Web Studio's own store, then syncing — no hand-written API calls. A work is one redesign (its pages, components and studies are versions of that one work); the folder is the single home for the work's source. Ask the studio for the folder instead of guessing the path:
+Start with `web-studio works list`. Use `--archived` for retired designs and `--all` for the complete inventory. Each work opens its declared presentation. Continue with `web-studio works resume <work-id> --json` to get the active folder. Choose a starting point with `web-studio templates` and follow [managed folders](docs/managed-folders.md) for imports, custom entries and independent page histories. [The schema](docs/work.schema.json) describes the optional manifest.
 
-```bash
-web-studio init "Personal Planner redesign" --project "Personal Planner" --target personal-planner
-# -> created work folder <runtime-home>/data/vrooli/web-studio/works/personal-planner-redesign
+```sh
+web-studio init "Planner redesign" --project Planner --template review-shell --json
+# Use the returned path as $folder. Prepare the brief and grounding outside the preview.
+web-studio inputs compose "$folder" presentation --brief brief.md --grounding proposal.json --agent Codex
+# Use the printed prompt and edit the presentation in the folder.
+web-studio works sync planner-redesign --dry-run --json
+web-studio works sync planner-redesign
+web-studio capture planner-redesign presentation
+web-studio brief planner-redesign presentation
 ```
 
-```
-<runtime-home>/data/vrooli/web-studio/works/<work-id>/
-  work.json      # optional: title, project, target, artifact, scope, entry, label, notes
-  index.html     # the presentation entry point (or the first .html, or the first image)
-  …assets…
-```
+The Input tab distinguishes a direct import from a recorded prompt. Only include reviewable text. The .studio directory stays outside preview files, but its inputs are visible via the API. The system page shows actual prompt blocks and evidence coverage for active works. The Quality page identifies matching open findings across active works by title, facet and owner. Confirm the cause before applying a shared change. See [revision feedback](docs/REVISION-FEEDBACK.md) for carrying evidence forward.
 
-```bash
-web-studio works submit ~/Downloads/landing-export --title "Pricing page redesign" --project "Growth"
-web-studio works sync            # snapshot every changed folder as a new exact version (idempotent by content)
-web-studio works sync --watch    # poll and sync on drop, so edits go live without a manual step
-web-studio works sync --dry-run  # report what would change
-web-studio versions update <work-id> <label> <path>   # amend an unreviewed version in place (not a v1.1)
-web-studio works primary <work-id> <label>            # declare the work's entry point / card visual
-web-studio work open <path> --capture                 # snapshot then capture (thumbnail + measured evidence)
-web-studio versions add <work-id> <path> --capture
-```
-
-`init` scaffolds a folder with `work.json` and an entry `index.html` from a bundled template; the entry point is the presentation page (the page that presents the options), not necessarily the artifact. Four templates ship: `presentation` (default; a page of option cards), `review-shell` (a top-bar version/state switcher + a "what changed" sidebar + a stage, with `data-ws-region` markers), `before-after` (a draggable wipe slider between today and the proposal) and `gallery` (one component across many states). When a version's entry declares `data-ws-region`, the review rail gains a **What changed** tab that renders the marked non-stage layers from the version's own HTML, overriding only the `--ws-*` color/typography tokens. `works sync` resolves the entry (`work.json` `entry`, else `index.html`, else the first HTML, else the first image), snapshots the folder as one exact version through the same store the UI reads, and records the mapping in `works/.index.json`. An unchanged folder is never re-snapshotted, so one work folder hosts every version instead of the whole tree being copied per version. `works submit` normalizes a submitted export first: it descends a single wrapper directory and drops `__MACOSX`, `.DS_Store` and `._*` noise. `versions update` re-snapshots an existing version under the same label while it has no verdict and no bound decision; a reviewed version is immutable. Versions order by semantic version (`v4.1` above `v4`). A work can be **archived** (`works archive`, hidden from the default grid, sidebar, reviews and quality, record kept) or permanently **deleted** (`works delete --yes`); the Works page is a flat card grid with an `Archived` filter. The `works` folder is a declared storage entry (`data` class, never auto-pruned).
+Each named snapshot can be amended until reviewed. `versions update` is available for a direct amendment. Reviewed work stays available under its original label. Use `works archive` to retire a design while retaining evidence.
 
 ## API surface
 

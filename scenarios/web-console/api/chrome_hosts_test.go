@@ -110,9 +110,10 @@ func TestChromeHosts(t *testing.T) {
 	run(hostConsoleRequest("other", "/request", request), 404)
 	run(hostConsoleRequest("owner", "/request", request), 409)
 	run(hostConsoleRequest("owner", "/request", strings.Replace(request, "google-cloud", "https://example.com", 1)), 400)
-	poll := func() chan *httptest.ResponseRecorder {
+	poll := func(fields string) chan *httptest.ResponseRecorder {
 		ch := make(chan *httptest.ResponseRecorder, 1)
 		req := hostExtensionRequest("/poll", token)
+		req.Body = io.NopCloser(strings.NewReader(fmt.Sprintf(`{"token":%q%s}`, token, fields)))
 		ctx, cancel := context.WithTimeout(req.Context(), 3*time.Second)
 		t.Cleanup(cancel)
 		go func() { w := httptest.NewRecorder(); router.ServeHTTP(w, req.WithContext(ctx)); ch <- w }()
@@ -128,7 +129,12 @@ func TestChromeHosts(t *testing.T) {
 		t.Fatal("listener unavailable")
 		return nil
 	}
-	result := poll()
+	metadata := `,"extension_version":"1.6.3","protocol_versions":["1"],"capabilities":["host-poll","selected-tab-control"]`
+	result := poll(metadata)
+	inventory := run(hostConsoleRequest("owner", "", ""), 200)
+	if !strings.Contains(inventory, `"extension_version":"1.6.3"`) || !strings.Contains(inventory, `"status":"compatible"`) {
+		t.Fatal("host metadata missing from inventory", inventory)
+	}
 	run(hostConsoleRequest("owner", "/request", strings.Replace(request, `"wc"`, `"other"`, 1)), 403)
 	optin := httptest.NewRecorder()
 	router.ServeHTTP(optin, hostConsoleRequest("owner", "/request", strings.Replace(request, "google-cloud", "agent-tab", 1)))
@@ -143,7 +149,77 @@ func TestChromeHosts(t *testing.T) {
 	if delivered.Code != 200 || !strings.Contains(delivered.Body.String(), "fixture-private") || !strings.Contains(delivered.Body.String(), "google-cloud") {
 		t.Fatal("request not delivered")
 	}
-	result = poll()
+	reload := fmt.Sprintf(`{"host_id":%q}`, id)
+	run(hostConsoleRequest("other", "/reload", reload), 404)
+	run(hostConsoleRequest("owner", "/reload", fmt.Sprintf(`{"host_id":%q,"web_console_session_id":"wc"}`, id)), 400)
+	startReload := func() chan *httptest.ResponseRecorder {
+		ch := make(chan *httptest.ResponseRecorder, 1)
+		req := hostConsoleRequest("owner", "/reload", reload)
+		go func() { w := httptest.NewRecorder(); router.ServeHTTP(w, req); ch <- w }()
+		return ch
+	}
+	ack := func(requestID, outcome, reason string) *httptest.ResponseRecorder {
+		req := hostExtensionRequest("/ack", token)
+		req.Body = io.NopCloser(strings.NewReader(fmt.Sprintf(`{"token":%q,"request_id":%q,"outcome":%q,"reason":%q}`, token, requestID, outcome, reason)))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		return w
+	}
+
+	// An explicit busy refusal must come back as a refusal, not success.
+	result = poll("")
+	reloadReply := startReload()
+	reloaded := <-result
+	var deliveredReload struct {
+		RequestID   string `json:"request_id"`
+		Destination string `json:"destination"`
+	}
+	if reloaded.Code != 200 || json.Unmarshal(reloaded.Body.Bytes(), &deliveredReload) != nil ||
+		deliveredReload.RequestID == "" || deliveredReload.Destination != "reload-extension" || deliveredReload.RequestID == "extension-reload" {
+		t.Fatal("reload request not delivered", reloaded.Code, reloaded.Body.String())
+	}
+	if reply := ack(deliveredReload.RequestID, "refused", "busy"); reply.Code != 204 {
+		t.Fatal("reload refusal was not acknowledged", reply.Code)
+	}
+	if reply := <-reloadReply; reply.Code != http.StatusConflict || !strings.Contains(reply.Body.String(), "host_busy") {
+		t.Fatal("reload refusal was reported as success", reply.Code, reply.Body.String())
+	}
+
+	// Accepted reload completes only when the new extension version reconnects.
+	result = poll("")
+	reloadReply = startReload()
+	reloaded = <-result
+	if reloaded.Code != 200 || json.Unmarshal(reloaded.Body.Bytes(), &deliveredReload) != nil || deliveredReload.Destination != "reload-extension" {
+		t.Fatal("second reload request not delivered", reloaded.Code, reloaded.Body.String())
+	}
+	if reply := ack(deliveredReload.RequestID, "accepted", ""); reply.Code != 204 {
+		t.Fatal("reload acceptance was not acknowledged", reply.Code)
+	}
+	reconnect := hostExtensionRequest("/poll", token)
+	reconnect.Body = io.NopCloser(strings.NewReader(fmt.Sprintf(
+		`{"token":%q,"reload_request_id":%q,"extension_version":"1.6.4","protocol_versions":["1"],"capabilities":["host-poll","selected-tab-control"]}`,
+		token, deliveredReload.RequestID)))
+	run(reconnect, 204)
+	if reply := <-reloadReply; reply.Code != 200 || !strings.Contains(reply.Body.String(), `"status":"reloaded"`) || !strings.Contains(reply.Body.String(), `"extension_version":"1.6.4"`) {
+		t.Fatal("reload did not wait for reconnected metadata", reply.Code, reply.Body.String())
+	}
+
+	// Acceptance without a reconnect receipt is not success.
+	h.reloadTimeout = 30 * time.Millisecond
+	result = poll("")
+	reloadReply = startReload()
+	reloaded = <-result
+	if reloaded.Code != 200 || json.Unmarshal(reloaded.Body.Bytes(), &deliveredReload) != nil || deliveredReload.Destination != "reload-extension" {
+		t.Fatal("timeout reload request not delivered", reloaded.Code, reloaded.Body.String())
+	}
+	if reply := ack(deliveredReload.RequestID, "accepted", ""); reply.Code != 204 {
+		t.Fatal("timeout reload acceptance not acknowledged", reply.Code)
+	}
+	if reply := <-reloadReply; reply.Code != http.StatusAccepted || !strings.Contains(reply.Body.String(), `"status":"reconnecting"`) {
+		t.Fatal("unconfirmed reload was reported as success", reply.Code, reply.Body.String())
+	}
+	h.reloadTimeout = defaultChromeReloadTimeout
+	result = poll("")
 	forget := fmt.Sprintf(`{"host_id":%q}`, id)
 	run(hostConsoleRequest("other", "/forget", forget), 404)
 	run(hostConsoleRequest("owner", "/forget", forget), 204)
@@ -506,5 +582,28 @@ func TestChromeAgentLaunch(t *testing.T) {
 	call(hostExtensionRequest("/unregister", token))
 	if launch("signed", "{}").Code != 409 {
 		t.Fatal("reuse after revoke")
+	}
+}
+
+func TestChromeHostCompatibilityAssessment(t *testing.T) {
+	legacy := assessChromeExtension(chromeHostExtension{})
+	if legacy.Status != "compatible" {
+		t.Fatalf("legacy protocol-v1 host was flagged: %#v", legacy)
+	}
+	compatible := assessChromeExtension(chromeHostExtension{
+		Version: "1.6.3", Protocols: []string{"1"}, Capabilities: []string{"host-poll"},
+	})
+	if compatible.Status != "compatible" {
+		t.Fatalf("compatible metadata was flagged: %#v", compatible)
+	}
+	required := []chromeHostExtension{
+		{Version: "1.6.3", Protocols: []string{"2"}, Capabilities: []string{"host-poll"}},
+		{Version: "1.6.3", Protocols: []string{"1"}, Capabilities: []string{"selected-tab-control"}},
+		{Version: "not-a-version", Protocols: []string{"1"}, Capabilities: []string{"host-poll"}},
+	}
+	for _, metadata := range required {
+		if assessment := assessChromeExtension(metadata); assessment.Status != "update_required" {
+			t.Fatalf("metadata %#v was not flagged for update: %#v", metadata, assessment)
+		}
 	}
 }

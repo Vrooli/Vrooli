@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { completeWebAuthCallback, getAccessToken, signOut as signOutAuth, startSignIn } from "../lib/auth";
+import { completeWebAuthCallback, getAccessToken, signOut as signOutAuth, startSignIn, type SignInPurpose } from "../lib/auth";
 import { logActionFailure, type ErrorInfo } from "../lib/errors";
 import { deleteSubscriptionSession } from "../api/monetization";
 
@@ -8,7 +8,8 @@ interface AuthState {
   loading: boolean;
   error: ErrorInfo | null;
   initialize: () => Promise<void>;
-  signIn: () => Promise<ErrorInfo | null>;
+  /** `purpose` tells the account site why the person is signing in. */
+  signIn: (purpose?: SignInPurpose) => Promise<ErrorInfo | null>;
   signOut: () => Promise<ErrorInfo | null>;
 }
 
@@ -41,10 +42,10 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ loading: false, error: logActionFailure("auth.initialize", error) });
     }
   },
-  signIn: async () => {
+  signIn: async (purpose?: SignInPurpose) => {
     set({ loading: true, error: null });
     try {
-      await startSignIn();
+      await startSignIn(purpose ? { purpose } : {});
       set({ loading: false });
       return null;
     } catch (error) {

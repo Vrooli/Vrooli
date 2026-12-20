@@ -4,13 +4,24 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
-	"path/filepath"
+	"strings"
 
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/cli-core/cliutil"
+	browserextension "github.com/vrooli/vrooli/packages/browserextension-go"
 )
 
 const chromeExtensionPath = "/api/v1/browser/chrome-extension"
+
+func chromeExtensionInstall() browserextension.InstallStatus {
+	repoRoot := cliutil.ResolveRepoRoot()
+	executable, _ := os.Executable()
+	candidates := browserextension.DeviceControlInstallCandidates(repoRoot, executable)
+	if envDir := strings.TrimSpace(os.Getenv("VROOLI_DEVICE_CONTROL_EXTENSION_DIR")); envDir != "" {
+		candidates = append([]string{envDir}, candidates...)
+	}
+	return browserextension.BuildInstallStatus(candidates, os.Getenv("VROOLI_DEVICE_CONTROL_EXTENSION_STORE_URL"))
+}
 
 func chromeExtensionHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -19,12 +30,15 @@ func chromeExtensionHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Local workspace required", http.StatusForbidden)
 		return
 	}
-	dir := filepath.Join(cliutil.ResolveRepoRoot(), "scenarios", "device-control", "extension")
-	manifest, err := os.Stat(filepath.Join(dir, "manifest.json"))
-	if !filepath.IsAbs(dir) || err != nil || !manifest.Mode().IsRegular() {
+	status := chromeExtensionInstall()
+	if !status.Available {
 		http.Error(w, "Chrome extension unavailable", http.StatusNotFound)
 		return
 	}
+	response := struct {
+		browserextension.InstallStatus
+		Path string `json:"path,omitempty"`
+	}{InstallStatus: status, Path: status.Folder}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"path": dir})
+	json.NewEncoder(w).Encode(response)
 }

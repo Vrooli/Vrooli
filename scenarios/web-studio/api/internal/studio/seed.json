@@ -43,21 +43,29 @@
    "projectId": "web-studio",
    "artifact": "html",
    "scope": "full",
-   "label": "v2",
+   "label": "v5",
    "notes": "Interactive Web Studio workspace proposal mockup (canonical design reference).",
-   "path": "{{home}}/.vrooli/work/web-studio/mockups/v2",
-   "entry": "index.html"
+   "path": "{{home}}/.vrooli/work/web-studio/mockups/v5",
+   "entry": "index.html",
+   "extraVersions": [
+    {
+     "label": "v2",
+     "notes": "Interactive Web Studio workspace proposal mockup (canonical design reference).",
+     "path": "{{home}}/.vrooli/work/web-studio/mockups/v2",
+     "entry": "index.html"
+    }
+   ]
   },
   {
    "title": "Vrooli Business Suite — redesign",
    "target": "landing-page-business-suite",
    "projectId": "vrooli-business-suite",
    "artifact": "html",
-   "scope": "page set",
-   "label": "v4",
-   "notes": "One redesign: the suite landing plus its app chapter pages, shared pricing component and hero studies. Main entry is the presentation page (suite-rive-v4.html).",
+   "scope": "pageset",
+   "label": "v4-gallery",
+   "notes": "Presentation gallery for the suite, app chapters, static and animated proposals.",
    "path": "{{repo}}/artifacts/landing-page-business-suite-audit-20261214/proposed",
-   "entry": "suite-rive-v4.html",
+   "entry": "index.html",
    "concept": {
     "brief": [
      [
@@ -140,6 +148,12 @@
    },
    "extraVersions": [
     {
+     "label": "v4",
+     "notes": "Animated suite landing page.",
+     "path": "{{repo}}/artifacts/landing-page-business-suite-audit-20261214/proposed",
+     "entry": "suite-rive-v4.html"
+    },
+    {
      "label": "v4-static",
      "notes": "Same v4 layout without the Rive runtime layer, kept as the payload and motion baseline.",
      "path": "{{repo}}/artifacts/landing-page-business-suite-audit-20261214/proposed",
@@ -182,11 +196,19 @@
    "target": "infrastructure-ux",
    "projectId": "infra-ux-proposals",
    "artifact": "html",
-   "scope": "page set",
-   "label": "v1-ct-index",
-   "notes": "Coverage and triage redesign options for infrastructure observability.",
-   "path": "{{home}}/.vrooli/work/web-studio/mockups/coverage-and-triage",
-   "entry": "index.html"
+   "scope": "pageset",
+   "label": "v2-ct-index-r2",
+   "notes": "Infrastructure Manager and System Monitor options with updated embedded previews.",
+   "path": "{{home}}/.vrooli/work/web-studio/mockups/infra-observability",
+   "entry": "index.html",
+   "extraVersions": [
+    {
+     "label": "v1-ct-index",
+     "notes": "Coverage and triage redesign options for infrastructure observability.",
+     "path": "{{home}}/.vrooli/work/web-studio/mockups/coverage-and-triage",
+     "entry": "index.html"
+    }
+   ]
   },
   {
    "title": "Personal Planner — redesign",
@@ -215,7 +237,7 @@
    "target": "web-console-account",
    "projectId": "account-experience",
    "artifact": "html",
-   "scope": "page set",
+   "scope": "pageset",
    "label": "v1",
    "notes": "Account, sign-in, error and plans previews; two directions with available and returning states.",
    "path": "{{home}}/.vrooli/work/account-experience/mockups",
@@ -236,37 +258,47 @@
    ]
   },
   {
-   "title": "Device Control — living hero",
+   "title": "Device Control — motion redesign",
    "target": "device-control",
    "projectId": "device-control",
    "artifact": "html",
-   "scope": "one-off",
-   "label": "v1",
-   "notes": "Direction A: living hero motion study.",
-   "path": "{{home}}/.vrooli/work/device-control-motion/mockups",
-   "entry": "start-a-living-hero.html"
-  },
-  {
-   "title": "Device Control — playable hero",
-   "target": "device-control",
-   "projectId": "device-control",
-   "artifact": "html",
-   "scope": "one-off",
-   "label": "v1",
+   "scope": "pageset",
+   "label": "playable-hero",
    "notes": "Direction B: playable hero motion study.",
    "path": "{{home}}/.vrooli/work/device-control-motion/mockups",
-   "entry": "start-b-playable-hero.html"
-  },
-  {
-   "title": "Device Control — today (baseline)",
-   "target": "device-control",
-   "projectId": "device-control",
-   "artifact": "html",
-   "scope": "page set",
-   "label": "v1",
-   "notes": "Today: the running Device Control app, captured before the hero redesign.",
-   "path": "{{home}}/.vrooli/work/device-control-motion/cap-home/page",
-   "entry": "desktop-light.html"
+   "entry": "start-b-playable-hero.html",
+   "extraVersions": [
+    {
+     "label": "living-hero",
+     "notes": "Direction A: living hero motion study.",
+     "path": "{{home}}/.vrooli/work/device-control-motion/mockups",
+     "entry": "start-a-living-hero.html"
+    },
+    {
+     "label": "baseline-start",
+     "notes": "Today: the running Device Control app, captured before the hero redesign.",
+     "path": "{{home}}/.vrooli/work/device-control-motion/cap-home/page",
+     "entry": "desktop-light.html"
+    },
+    {
+     "label": "baseline-example",
+     "notes": "Example page before the redesign.",
+     "path": "{{home}}/.vrooli/work/device-control-motion/cap-example/page",
+     "entry": "desktop-light.html"
+    },
+    {
+     "label": "example-you-first",
+     "notes": "Try an action and see it replay.",
+     "path": "{{home}}/.vrooli/work/device-control-motion/mockups",
+     "entry": "example-a-you-first.html"
+    },
+    {
+     "label": "example-watch-first",
+     "notes": "Watch the tour before trying the example.",
+     "path": "{{home}}/.vrooli/work/device-control-motion/mockups",
+     "entry": "example-b-watch-first.html"
+    }
+   ]
   }
  ]
 }

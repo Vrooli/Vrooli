@@ -3,7 +3,6 @@ package studio
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -297,5 +296,3 @@ func (s *Studio) DeleteAttachment(ctx context.Context, versionID, attachmentID s
 	_, err = s.db.ExecContext(ctx, `UPDATE feedback SET attachments_json=? WHERE version_id=?`, string(attsJSON), versionID)
 	return err
 }
-
-var errNoFeedbackEntry = errors.New("feedback entry not found")

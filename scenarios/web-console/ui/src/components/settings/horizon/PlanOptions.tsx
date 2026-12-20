@@ -152,7 +152,7 @@ export function PlanOptions({
                 label: id === "month" ? "Monthly" : "Yearly",
               }))}
               active={selected}
-              onChange={(id) => setChoice(id === "year" ? "year" : "month")}
+              onChange={(id) => { setChoice(id === "year" ? "year" : "month"); }}
             />
           )}
           {app.length ? (

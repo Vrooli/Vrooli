@@ -34,6 +34,7 @@ func writeFixture(t *testing.T, dir, name, content string) string {
 }
 
 func TestWorkVersionReviewLifecycle(t *testing.T) {
+	t.Log("[REQ:WS-P0-001] [REQ:WS-P0-002] [REQ:WS-P0-003] [REQ:WS-P0-005]")
 	st, ctx := newTestStudio(t)
 	dir := t.TempDir()
 	writeFixture(t, dir, "index.html", `<!doctype html><html><head><title>Test Landing</title><style>body{font-family:sans-serif}</style></head><body><h1>Ship the thing</h1><p>Illustrative pricing placeholder.</p><script>console.log("ok")</script></body></html>`)
@@ -144,6 +145,7 @@ func TestWorkVersionReviewLifecycle(t *testing.T) {
 }
 
 func TestDecisionAnswerWritesBack(t *testing.T) {
+	t.Log("[REQ:WS-P0-007]")
 	st, ctx := newTestStudio(t)
 	dir := t.TempDir()
 	writeFixture(t, dir, "index.html", `<!doctype html><html><body><h1>Hello</h1></body></html>`)
@@ -182,6 +184,7 @@ func TestDecisionAnswerWritesBack(t *testing.T) {
 }
 
 func TestImageVersionEvidence(t *testing.T) {
+	t.Log("[REQ:WS-P0-002] [REQ:WS-P0-003]")
 	st, ctx := newTestStudio(t)
 	p := writeFixture(t, t.TempDir(), "shot.png", "")
 	// 1x1 transparent PNG

@@ -8,6 +8,7 @@ import (
 )
 
 func TestDetectRegionsReadsMarkersInOrder(t *testing.T) {
+	t.Log("[REQ:WS-P1-008]")
 	dir := t.TempDir()
 	p := writeFixture(t, dir, "index.html", `<html><body>
     <header data-ws-region="topbar">bar</header>
@@ -50,6 +51,7 @@ func TestSplitRegionsRoundTrip(t *testing.T) {
 }
 
 func TestAddVersionStoresRegions(t *testing.T) {
+	t.Log("[REQ:WS-P1-008]")
 	st, ctx := newTestStudio(t)
 	dir := t.TempDir()
 	writeFixture(t, dir, "index.html", `<html><body>

@@ -1,0 +1,127 @@
+{
+  "_metadata": {
+    "last_validated_at": "2026-12-20T00:51:26-05:00",
+    "module_name": "Learning",
+    "priority": "P2"
+  },
+  "requirements": [
+    {
+      "id": "WS-P2-001",
+      "title": "Skill trust derived from exact-version evidence",
+      "status": "complete",
+      "prd_ref": "OT-P2-001",
+      "criticality": "P2",
+      "description": "Quality ledger derives skills from findings/traces, trusts only recorded verdicts, computes transparent severity penalties, uses actual facet labels and links fix queue to exact findings.",
+      "tags": [
+        "quality",
+        "skills",
+        "evidence"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/studio/studio_p2_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/studio/patterns_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "WS-P2-002",
+      "title": "Capture adapter chain with Lighthouse and Device Control evidence",
+      "status": "complete",
+      "prd_ref": "OT-P2-002",
+      "criticality": "P2",
+      "description": "Capture reports adapter capability, appends real Lighthouse scores when CLI exists, records optional Device Control execution evidence, and keeps embedded Playwright measured capture authoritative.",
+      "tags": [
+        "capture",
+        "lighthouse",
+        "bas"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/studio/browser_evidence_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/studio/studio_p2_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "WS-P2-003",
+      "title": "Archive and asset upload for exact versions",
+      "status": "complete",
+      "prd_ref": "OT-P2-003",
+      "criticality": "P2",
+      "description": "Zip archives, single HTML files and images upload via API, CLI and UI with safe extraction limits and exact snapshot hashing.",
+      "tags": [
+        "upload",
+        "versions",
+        "archive"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/studio/studio_p2_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "WS-P2-004",
+      "title": "Notification Hub answer sync and review artifacts",
+      "status": "complete",
+      "prd_ref": "OT-P2-004",
+      "criticality": "P2",
+      "description": "Decisions sync Hub answers into exact-version feedback; attachments download; new-tab HTML previews stay sandboxed.",
+      "tags": [
+        "decisions",
+        "notification-hub",
+        "preview"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/studio/studio_p2_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "WS-P2-005",
+      "title": "Revision feedback",
+      "status": "complete",
+      "prd_ref": "OT-P2-005",
+      "criticality": "P2",
+      "description": "A revision brief identifies the reviewed source and its feedback. Recheck inherited findings on the new version, preserve historical reviews and keep sibling options independent.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/studio/learning_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "cli/compose_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

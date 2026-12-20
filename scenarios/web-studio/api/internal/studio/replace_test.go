@@ -3,11 +3,14 @@ package studio
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func TestReplaceVersionAmendsUnreviewedAndRefusesReviewed(t *testing.T) {
+	t.Log("[REQ:WS-P1-007]")
 	st, ctx := newTestStudio(t)
 	dir := t.TempDir()
 	writeFixture(t, dir, "index.html", `<!doctype html><html><body><h1>Alpha</h1></body></html>`)
@@ -64,5 +67,30 @@ func TestReplaceVersionAmendsUnreviewedAndRefusesReviewed(t *testing.T) {
 	res.ServeHTTP(w, r)
 	if w.Code < 400 {
 		t.Fatalf("replace of a reviewed version should be refused, got %d", w.Code)
+	}
+}
+
+func TestSnapshotOmitsManagedInputs(t *testing.T) {
+	t.Log("[REQ:WS-P0-001]")
+	dir := t.TempDir()
+	writeFixture(t, dir, "index.html", "prototype")
+	before, _, _, _, err := hashDir(dir, "index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.MkdirAll(filepath.Join(dir, ".studio", "inputs"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, dir, ".studio/inputs/v1.json", "private")
+	after, _, _, _, err := hashDir(dir, "index.html")
+	if err != nil || after != before {
+		t.Fatalf("private inputs changed snapshot hash: %v", err)
+	}
+	dest := t.TempDir()
+	if err = copyDir(dir, dest); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = os.Stat(filepath.Join(dest, ".studio")); !os.IsNotExist(err) {
+		t.Fatalf("private inputs in preview: %v", err)
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -38,6 +39,8 @@ func run(args []string) error {
 		return cmdSimpleGet("/api/v1/overview", args[1:])
 	case "projects":
 		return cmdProjects(args[1:])
+	case "templates":
+		return cmdTemplates(args[1:])
 	case "init":
 		return cmdInit(args[1:])
 	case "works":
@@ -52,6 +55,8 @@ func run(args []string) error {
 		return cmdMetrics(args[1:])
 	case "compare":
 		return cmdCompare(args[1:])
+	case "brief":
+		return cmdBrief(args[1:])
 	case "inputs":
 		return cmdInputs(args[1:])
 	case "findings":
@@ -80,10 +85,12 @@ Usage:
   web-studio health [--json]
   web-studio overview [--json]
   web-studio projects list | create --name <name> [--description <text>]
+  web-studio templates [--json]
   web-studio init <title> [--project <name>] [--id <slug>] [--target <target>] [--scope <key>] [--template presentation|review-shell|before-after|gallery]
-  web-studio works list [--json] | create --title <title> [--project <id|name>] [--target <target>]
+  web-studio works list [--archived|--all] [--json] | create --title <title> [--project <id|name>] [--target <target>]
                      [--artifact html|component|image] [--scope full|page|pageset|component|componentset|oneoff]
-  web-studio works sync [--root <dir>] [--dry-run] [--watch] [--interval 5] [--json]
+  web-studio works resume <work-id> [--json]
+  web-studio works sync [folder-id ...] [--root <dir>] [--dry-run] [--watch] [--interval 5] [--json]
   web-studio works submit <folder> [--work <id>] [--title <title>] [--project <name>] [--force]
   web-studio works archive <work-id> | unarchive <work-id> | delete <work-id> --yes [--keep-source]
   web-studio works primary <work-id> <version-label>
@@ -96,7 +103,9 @@ Usage:
   web-studio versions list <work-id>
   web-studio capture <work-id> <label> | <work-id>--<label> [--json]
   web-studio metrics <work-id> [--format table|json]
-  web-studio compare <work-id> --base <label> --compare <label> [--json]
+  web-studio compare <work-id> [--base <label>] [--compare <label>] [--json]
+  web-studio brief <work-id> [<label>] [--json]
+  web-studio inputs compose <folder> <label> --brief FILE [--direction FILE] [--grounding FILE] [--references FILE] [--kit FILE] [--skills LIST] [--agent NAME] [--posture adaptive] [--from work|work--label]
   web-studio inputs show <work-id> <label> [--json]
   web-studio inputs record <work-id> <label> --file trace.json
   web-studio findings list <work-id> <label> [--json]
@@ -414,8 +423,12 @@ func cmdWorks(args []string) error {
 		return errors.New("usage: web-studio works list|create")
 	}
 	switch args[0] {
+	case "resume":
+		return cmdResume(args[1:])
 	case "list":
 		fs := newFS("works list")
+		archived := fs.Bool("archived", false, "Show archived works")
+		all := fs.Bool("all", false, "Include archived works")
 		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
 		asJSON := fs.Bool("json", false, "JSON output")
 		if err := parseArgs(fs, args[1:]); err != nil {
@@ -427,6 +440,16 @@ func cmdWorks(args []string) error {
 		}
 		if err := doReq(http.MethodGet, "/api/v1/works", nil, &out); err != nil {
 			return err
+		}
+		if !*all {
+			visible := out.Works[:0]
+			for _, w := range out.Works {
+				if (w["archived"] == true) == *archived {
+					visible = append(visible, w)
+				}
+			}
+			out.Works = visible
+			out.Total = len(visible)
 		}
 		if *asJSON {
 			printJSON(out)
@@ -903,12 +926,16 @@ func cmdCompare(args []string) error {
 // ---------- inputs / findings / feedback ----------
 
 func cmdInputs(args []string) error {
+	if len(args) > 0 && args[0] == "compose" {
+		return composeInputs(args[1:])
+	}
 	if len(args) == 0 {
 		return errors.New("usage: web-studio inputs show|record")
 	}
 	switch args[0] {
 	case "show":
 		fs := newFS("inputs show")
+		fs.Bool("json", true, "JSON output")
 		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
 		if err := parseArgs(fs, args[1:]); err != nil {
 			return err
@@ -1081,8 +1108,10 @@ func cmdFeedback(args []string) error {
 		for _, pair := range strings.Split(*scores, ",") {
 			kv := strings.SplitN(strings.TrimSpace(pair), "=", 2)
 			if len(kv) == 2 {
-				var n int
-				fmt.Sscanf(strings.TrimSpace(kv[1]), "%d", &n)
+				n, err := strconv.Atoi(strings.TrimSpace(kv[1]))
+				if err != nil {
+					return fmt.Errorf("invalid rating %q", pair)
+				}
 				ratings[kv[0]] = n
 			}
 		}
@@ -1156,7 +1185,7 @@ func cmdDecisions(args []string) error {
 		if err := doReq(http.MethodPost, "/api/v1/decisions", body, &out); err != nil {
 			return err
 		}
-		if *asJSON {
+		if *asJSON || *dryRun {
 			printJSON(out)
 			return nil
 		}

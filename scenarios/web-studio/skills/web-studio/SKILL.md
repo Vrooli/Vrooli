@@ -12,37 +12,29 @@ metadata:
 
 Web Studio is the owner of design works, exact versions, capture evidence, findings, feedback and operator decision records. Production sites/catalogs stay with their scenarios; notification delivery stays with Notification Hub; UX decision presentation follows the experience-engineering `present-ux-decisions` contract.
 
-## One work = one folder (start here)
+## Start or continue one design
 
-A work is **one redesign**, not one page: the business-suite redesign, the personal-planner redesign, a single component study. It lives in **one managed folder** under the studio's works home. Don't hand-write API calls or guess the location — ask for the folder:
+Run `web-studio works list` first. One work collects a whole proposal, including related routes, components, states and alternatives. Use `--archived` to find older work. For an existing proposal use `web-studio works resume <work-id> --json`. It returns the active folder and restores legacy presentations without adding versions. Only initialize a new folder if you need one.
 
-```bash
-web-studio init "Personal Planner redesign" --project "Personal Planner" --target personal-planner
-# -> created work folder <runtime-home>/data/vrooli/web-studio/works/personal-planner-redesign
+1. Choose a template with `web-studio templates`. Run `web-studio init "Planner redesign" --project Planner --target personal-planner --template review-shell --json`. Use the returned path as `$folder` and folder ID as `$id`. To join an existing work from a new folder, set `workId` and a fresh `label` in work.json.
+2. For an existing target, inspect its current design with `design-proposal`. Respect the requested degree of change. Default to continuity. For a new product record audience, constraints and references. For a revision read `web-studio brief <work> <parent>`, add `--from <work>--<parent>` below and set `revises` in work.json to that parent. Leave independent alternatives unlinked.
+3. Assemble the brief before designing. Use the actual label (init defaults to presentation). Put private source notes outside preview assets. Only include text appropriate for studio reviewers. The command prints the prompt to use and saves it under .studio/inputs. Include the actual skills used, design direction and evidence, with optional --kit and --references files.
+
+```sh
+web-studio inputs compose "$folder" presentation --brief brief.md --grounding proposal.json --direction direction.md --skills design-proposal,creative-pairs --agent Codex
 ```
 
-`init` writes a `work.json` and an `index.html` presentation entry page. Then just drop your real files in that folder and sync:
+4. Edit index.html, the page the card opens. It can present options or run the design itself. Link self-contained versions/<label>/index.html folders or map `versions` from labels to paths in work.json. Compose inputs for each independently generated label. Use `web-studio works sync "$id" --dry-run --json`, then `web-studio works sync "$id"` or `--watch`. Capture the presentation and reviewable HTML options. Repeat sync amends changed named snapshots until human feedback, decisions or reviewed findings freeze them. Publish the next revision under a fresh label. Unlabeled single entries auto-number.
+5. Check `web-studio brief <work> <label>` and `web-studio quality`. Reproduce recurring issues across the linked examples. Correct the responsible page, skill or template and recheck a new build. Only an observed pass closes an inherited check automatically. Review manual findings separately. Never invent an operator verdict or backfill an unknown generation prompt.
 
-```bash
-# edit index.html and add your files (pages, components, screenshots) in the same folder
-web-studio works sync        # snapshots each changed folder as a new exact version
-web-studio works sync --watch
-```
+See [managed folders](../../docs/managed-folders.md) and [revision feedback](../../docs/REVISION-FEEDBACK.md).
 
-- **The entry point is the presentation page, not the artifact.** For a full interactive design, `index.html` is a page that presents the options and links out to them. For screenshots, components or mockups, put the comparison itself on that page. The `presentation` template `init` writes is the starting point; edit its cards.
-- **Config is optional and small.** `work.json` may set as much or as little as you want — `title`, `project`, `target`, `artifact`, `scope`, `entry`, `label`, `notes`. Anything you omit is best-guessed: entry = `index.html`, else the first HTML, else the first image; project defaults to the first project.
-- **A folder holds every version.** Re-sync after edits and the changed folder becomes the next exact version — never a `v1.1`. To fix a version nobody has reviewed yet, amend it in place instead of inventing a point release:
-  ```bash
-  web-studio versions update <work-id> <label> <path> --notes "fix: ..."
-  ```
-  Once a version has an operator verdict or a bound decision it is immutable evidence; add a new version instead.
-- **Versions order by semantic version**, so `v4.1` sits above `v4`, and `v3.1` above `v3`. Name labels accordingly.
 - **Templates set up the entry page for you.** `init` picks a starting entry page with `--template`; the four cover the common ways a design/redesign is presented:
   - `presentation` (default) — a page of option cards; the entry point is what the work card shows.
   - `review-shell` — a full HTML shell with a **top bar** (version/state switcher), a **sidebar** ("what changed") and a **stage**, for a design with several versions/states to switch between in one place.
   - `before-after` — one change as "today" vs "the proposal" with a draggable wipe slider.
   - `gallery` — one component/system across many states/variants side by side.
-  The shell marks its layers with `data-ws-region="topbar|sidebar|stage"`; Web Studio renders your HTML exactly as written and only overrides colors/typography to fit its theme — it never re-implements your chrome, so no format is imposed.
+  The shell marks its layers with `data-ws-region="topbar|sidebar|stage"`; Web Studio renders your HTML exactly as written and only overrides colors/typography to fit its theme — the preview owns state. The rail forwards clicks and form changes. Canvas, custom gestures and shadow DOM remain in the preview.
 - **Make your shell theme-adaptive (optional but recommended).** Drive every color and the font through the `--ws-*` custom properties (`--ws-bg`, `--ws-surface`, `--ws-surface-muted`, `--ws-line`, `--ws-ink`, `--ws-muted`, `--ws-accent`, `--ws-accent-soft`, `--ws-font`, `--ws-radius`). When a version's entry declares `data-ws-region`, Web Studio adds a **What changed** tab to the review rail and renders your marked layers there (the `sidebar`, plus `topbar`/`nav`), overriding only those tokens to match its theme. Hard-code your own palette instead if you want the shell to keep its exact look; the canvas preview always renders your HTML as-is.
 
 ## Archive and delete
@@ -66,7 +58,7 @@ web-studio work open <path> --capture                   # snapshot, then capture
 web-studio versions add <work-id> <path> --capture
 ```
 
-The entry point defaults to the highest semantic version; `works primary` overrides it. Capturing is optional and heavier (it runs the browser adapter), so capture deliberately rather than on every version.
+Named sync pins the presentation. Without a declared entry Web Studio falls back to semantic order. Capturing is optional and heavier (it runs the browser adapter), so capture deliberately rather than on every version.
 
 ## Ground every proposal first (required)
 
@@ -78,7 +70,7 @@ A proposal with no capture grounding is incomplete, not merely low-scored. Recor
 grounding so the Inputs tab can prove what was captured and obeyed:
 
 ```bash
-web-studio inputs record <work> <label> --file proposal.json
+web-studio inputs compose "$folder" presentation --brief brief.md --grounding proposal.json
 ```
 
 Self-assess with `tools/assessment` before a human looks; the maker never scores its own
@@ -129,10 +121,10 @@ linked to a 404. Read the numbers programmatically instead:
    ```bash
    web-studio decisions request <work> <label> --template ux-redesign \
      --question "..." --recommendation "..." --rationale "..." --packet work/<id>/BRIEF.md --send --dry-run
-   web-studio decisions send <id>
+   web-studio decisions send <id> --dry-run
    web-studio decisions sync <id>
    ```
-   Always dry-run first. A decision binds exact versions and a compare baseline, composes an explainer + packet, and stores the Hub ask id when delivered. `decisions sync` reads the exact ask with `notification-hub conversations get --json`; an answered ask maps key/label to an option, stores note/summary, and writes verdict/status back to the version's feedback. Do not add push/expiry logic here; that is Notification Hub's job.
+   A dry run validates the packet without creating a decision or sending a message. To save a local decision repeat the request without --send or --dry-run. Only send when authorized. A decision binds exact versions and a compare baseline, composes an explainer + packet, and stores the Hub ask id when delivered. `decisions sync` reads the exact ask with `notification-hub conversations get --json`; an answered ask maps key/label to an option, stores note/summary, and writes verdict/status back to the version's feedback. Do not add push/expiry logic here; that is Notification Hub's job.
 6. **Quality and improvement**
    `web-studio quality` derives skills only from exact-version findings and recorded input traces (`skills` entries or a skills block). Trust appears only after an operator verdict on an attributed version; open findings reduce trust by severity; the fix queue links each open finding back to its work/version.
 

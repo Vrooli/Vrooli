@@ -23,8 +23,8 @@
   overrides these (and only these) to match its own theme, so your shell adapts without you re-implementing
   anything. Hard-code your own palette instead if you want the shell to keep its exact look.
 
-  Replace the placeholder stage content with your real versions (link files in this folder, e.g. v2.html),
-  and wire the buttons to switch them. Keep this file named index.html.
+  Replace each stage article with your own HTML or an iframe pointing to versions/v1/index.html.
+  The same switcher works standalone and in Studio. The docked layout is optional.
 -->
 <style>
   :root {
@@ -58,7 +58,23 @@
   .chg small { color: var(--ws-muted); }
   .stage { min-width: 0; min-height: 0; background: var(--ws-surface-muted); }
   .stage iframe { width: 100%; height: 100%; border: 0; background: #fff; }
-  .stage .placeholder { display: grid; place-items: center; height: 100%; color: var(--ws-muted); }
+  .topbar { flex-wrap: wrap; gap: 8px; }
+  .brand { overflow-wrap: anywhere; }
+  .stage { overflow: auto; }
+  .stage article { padding: clamp(18px, 7vw, 76px); height: 100%; }
+  .stage h1 { font-size: clamp(26px, 5vw, 56px); line-height: 1.04; letter-spacing: -.045em; margin: 12px 0 30px; }
+  .stage small { color: var(--ws-muted); }
+  .task { display: flex; align-items: center; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--ws-line); }
+  .task time { margin-left: auto; color: var(--ws-muted); }
+  .task input { accent-color: var(--ws-accent); width: 18px; height: 18px; }
+  .task:has(:checked) { text-decoration: line-through; color: var(--ws-muted); }
+  .priority { background: var(--ws-accent-soft); padding: 18px; border: none; border-radius: var(--ws-radius); }
+  @media (max-width: 640px) {
+    .body { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+    .sidebar { grid-row: 2; max-height: 30vh; border-top: 1px solid var(--ws-line); }
+  }
+  html[data-ws-docked] .body { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+  html[data-ws-docked] .sidebar { display: none; }
 </style>
 </head>
 <body>
@@ -66,32 +82,50 @@
     <header class="topbar" data-ws-region="topbar">
       <span class="brand">__WORK_TITLE__</span>
       <span class="spacer"></span>
-      <div class="vswitch" role="group" aria-label="Switch version">
-        <button type="button" aria-pressed="true" data-version="v1">v1</button>
-        <button type="button" aria-pressed="false" data-version="v2">v2</button>
+      <div class="vswitch" role="group" aria-label="Switch design">
+        <button type="button" aria-pressed="false" data-version="v1">v1 · List</button>
+        <button type="button" aria-pressed="true" data-version="v2">v2 · Focus</button>
       </div>
     </header>
     <div class="body">
       <aside class="sidebar" data-ws-region="sidebar">
         <h2>What changed</h2>
-        <div class="chg"><b>v2 — current</b><small>Describe the change in one line.</small></div>
-        <div class="chg"><b>v1 — baseline</b><small>What the first version established.</small></div>
+        <div class="chg" data-view="v1" hidden><b>One chronological list</b><p>All three tasks carry equal weight. How quickly can you find the next deadline?</p></div>
+        <div class="chg" data-view="v2"><b>Next deadline first</b><p>The first task gets its own space. The rest of the day stays visible below it.</p></div>
+        <small aria-live="polite">0 of 3 complete</small>
       </aside>
       <main class="stage" data-ws-region="stage">
-        <!-- Point this at the version being reviewed, e.g. src="v2.html". -->
-        <div class="placeholder">Set the stage to the selected version's file.</div>
+        <article data-view="v1" hidden>
+          <small>Tuesday, 9 June</small><h1>Today</h1>
+          <label class="task"><input type="checkbox">Send proofs<time>10:00</time></label>
+          <label class="task"><input type="checkbox">Review type<time>13:00</time></label>
+          <label class="task"><input type="checkbox">Book press<time>16:00</time></label>
+        </article>
+        <article data-view="v2">
+          <small>Tuesday, 9 June</small><h1>Up next</h1>
+          <label class="task priority"><input type="checkbox">Send proofs<time>10:00</time></label>
+          <h2>Later today</h2>
+          <label class="task"><input type="checkbox">Review type<time>13:00</time></label>
+          <label class="task"><input type="checkbox">Book press<time>16:00</time></label>
+        </article>
       </main>
     </div>
   </div>
   <script>
-    // Minimal switcher: wire the top-bar buttons to the stage. Replace with your own logic.
-    document.querySelectorAll('.vswitch button').forEach((b) => {
-      b.addEventListener('click', () => {
-        document.querySelectorAll('.vswitch button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-        var f = document.querySelector('.stage iframe');
-        if (f) f.src = b.dataset.version + '.html';
+    function progress() {
+      const tasks = document.querySelectorAll('.stage article:not([hidden]) input');
+      document.querySelector('.sidebar small').textContent = tasks.length
+        ? Array.from(tasks).filter(task => task.checked).length + ' of ' + tasks.length + ' complete' : '';
+    }
+    document.querySelector('.stage').addEventListener('change', progress);
+    document.querySelectorAll('[data-version]').forEach(button => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('[data-version]').forEach(item => item.setAttribute('aria-pressed', item === button));
+        document.querySelectorAll('[data-view]').forEach(item => item.hidden = item.dataset.view !== button.dataset.version);
+        progress();
       });
     });
+    progress();
   </script>
 </body>
 </html>

@@ -8,7 +8,9 @@ web-studio capture lpbs-landing v4
 web-studio metrics lpbs-landing
 ```
 
-Open a new design folder or image, or upload an archive/file:
+For a design or redesign, follow [managed folders](managed-folders.md) and [revision feedback](REVISION-FEEDBACK.md). Run `web-studio templates` to choose a starting point. Use `web-studio inputs compose` before generating each design to retain its source text. Record only reviewable material.
+
+For a direct import, open a folder or image, or upload an archive.
 
 ```bash
 web-studio work open /path/to/folder --title "Landing concept" --project "Design work" --entry index.html --label v1
@@ -21,7 +23,7 @@ Or drop work into the inbox and let Web Studio resolve it:
 ```bash
 # one folder per work under ~/.vrooli/data/vrooli/web-studio/works/<work-id>/
 web-studio works submit ~/Downloads/landing-export --title "Pricing page redesign" --project "Growth"
-web-studio works sync              # snapshot every changed folder as one exact version (idempotent by content)
+web-studio works sync              # amend changed drafts and register new labels
 web-studio works sync --watch      # keep syncing on drop so edits go live without a manual step
 ```
 

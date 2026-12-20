@@ -1,12 +1,11 @@
 import { AccountEntry, AccountSurface } from "./horizon/AccountSurface";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { canStartMachineSignIn } from "../../lib/auth";
-import { HostedAccount } from "./HostedAccount";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import PlanComparison from "./PlanComparison";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, KeyRound, ShieldCheck } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { Alert } from "@vrooli/react-component-library/Alert/1";
 import { BoundedMeter } from "@vrooli/react-component-library/BoundedMeter/1";
 import { ButtonGroup } from "@vrooli/react-component-library/ButtonGroup/1";
@@ -16,6 +15,8 @@ import { InputGroup } from "@vrooli/react-component-library/InputGroup/1";
 import { PasswordInput } from "@vrooli/react-component-library/PasswordInput/2";
 import { MonetizationAccountPanel, type PlanTier } from "@vrooli/react-component-library/MonetizationAccount/2";
 import BusinessAccountUsageCard from "./BusinessAccountUsageCard";
+import { AccountScene } from "./AccountScene";
+import { useAccountConnect } from "../continuation/useAccountConnect";
 import {
   getSubscriptionSession,
   getSubscriptionSummary,
@@ -79,25 +80,16 @@ function accountErrorMessage(operation: string, error: unknown, fallback: string
 export default function AccountSection() {
   const pane = useWorkspaceStore(state => state.panes.find(item => item.sessionId === state.activePane));
   if (canStartMachineSignIn() || window.location.protocol !== "https:" || distributionPolicy.channel !== "web") return <MachineAccount />;
+  // Away from this computer (a phone on the tunnel) the person connects it by
+  // approving on Vrooli; the approval is bound to a live workspace they own.
   if (!pane) return <>
-    <Alert tone="info" title="No active terminal" description="Open a live terminal to check whether this installation supports account sign-in." />
+    <Alert tone="info" title="Open a terminal to connect this computer" description="Connecting from another device is tied to a live workspace you own. Open one, then come back here." />
     <MachineAccount />
   </>;
-  return <HostedAccount key={pane.sessionId} workspace={pane.sessionId} name={pane.name}
-    plans={distributionPolicy.billing === "web" ? <HostedPlans /> : undefined}>
-    <MachineAccount />
-  </HostedAccount>;
+  return <MachineAccount key={pane.sessionId} workspace={pane.sessionId} />;
 }
 
-function HostedPlans() {
-  const [open, setOpen] = useState(false);
-  return <>
-    <Button variant="secondary" onClick={() => setOpen(true)}>Compare plans</Button>
-    {open && <PlanComparison onClose={() => setOpen(false)} />}
-  </>;
-}
-
-function MachineAccount() {
+function MachineAccount({ workspace }: { workspace?: string }) {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<SubscriptionSessionStatus>({ configured: false });
   const [summary, setSummary] = useState<SubscriptionSummary>({ configured: false });
@@ -110,7 +102,8 @@ function MachineAccount() {
   const [busy, setBusy] = useState<string | null>(null);
   const auth = useAuthStore();
   const configured = status.configured;
-  const interactive = canStartMachineSignIn();
+  const remote = !canStartMachineSignIn() && Boolean(workspace);
+  const interactive = canStartMachineSignIn() || remote;
   const canImport = interactive && !configured && status.canImportMachineToken === true;
   const credits = useMemo(() => creditSnapshot(summary.credits), [summary.credits]);
   const plan = (summary.plan_tier as PlanTier | undefined) ?? "free";
@@ -140,7 +133,27 @@ function MachineAccount() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.initialize]);
 
+  const connect = useAccountConnect(workspace ?? "", () => { void refresh(); }, { remember: false });
+  const approving = connect.state.phase === "approving" ? connect.state : null;
+  // The server owns an unfinished approval: a reload or a second tab picks it up.
+  const resumeConnect = connect.resume;
+  useEffect(() => { if (remote) resumeConnect(); }, [remote, resumeConnect]);
+  // Keep keyboard focus in the entry while the control the person used
+  // unmounts (sign-in becomes the pending approval and back). Focus that has
+  // moved elsewhere in the meantime is left alone.
+  const entry = useRef<HTMLDivElement>(null);
+  const holdFocus = () => {
+    const group = entry.current;
+    if (group?.contains(document.activeElement)) group.focus({ preventScroll: true });
+  };
+  useLayoutEffect(() => {
+    const group = entry.current;
+    if (!group || document.activeElement !== group || connect.state.phase === "leaving") return;
+    const next = approving ? group.querySelector<HTMLElement>("[data-testid=account-connect-reopen]") : group.querySelector<HTMLElement>("button:enabled");
+    next?.focus();
+  }, [approving, connect.state.phase]);
   const signIn = async () => {
+    if (remote) { holdFocus(); connect.start({ purpose: "sign_in" }); return; }
     setToken(null);
     setBusy("sign-in");
     setAccountError("");
@@ -214,31 +227,30 @@ function MachineAccount() {
       <Alert tone="danger" title="Account authentication issue" description={formatAuthError(auth.error)} />
     </div>
   );
+  // Controlled so closing the disclosure always discards a half-typed token.
+  const adminToken = canImport ? <details className="account-more" data-testid="account-admin-token" open={token !== null}>
+    <summary onClick={(event) => {
+      event.preventDefault();
+      setImportFailed(false);
+      setToken(token === null ? "" : null);
+    }}>Connect with an administrator token instead</summary>
+    {token !== null && <div className="space-y-3 py-3">
+      <PasswordInput testId="account-refresh-token" value={token} onValueChange={setToken}
+        label="Device-scoped refresh token" revealable={false} autoComplete="off"
+        description="Other users of this machine may be able to use the subscription credits." />
+      {importFailed && <p role="alert">Could not connect this machine. Check local access and ask your administrator for a valid device token.</p>}
+      <Button variant="secondary" disabled={!!busy || !token.trim()} onClick={() => void connectMachine()}>Connect machine</Button>
+    </div>}
+  </details> : null;
   const tools = <>
       {webBilling && comparing && <PlanComparison onClose={() => { setComparing(false); }} />}
-      {canImport && (
-        <div>
-          <Button aria-expanded={token !== null} disabled={!!busy} onClick={() => {
-            setImportFailed(false);
-            setToken(token === null ? "" : null);
-          }}>Connect with an administrator-provided token</Button>
-          {token !== null && (
-            <div className="space-y-3 py-3">
-              <PasswordInput testId="account-refresh-token" value={token} onValueChange={setToken}
-                label="Device-scoped refresh token" revealable={false} autoComplete="off"
-                description="Other users of this machine may be able to use the subscription credits." />
-              {importFailed && <p role="alert">Could not connect this machine. Check local access and ask your administrator for a valid device token.</p>}
-              <Button disabled={!!busy || !token.trim()} onClick={() => void connectMachine()}>Connect machine</Button>
-            </div>
-          )}
-        </div>
-      )}
       {configured && authIssue}
       {credits.balance !== null && credits.limit !== null && credits.limit > 0 && <BoundedMeter label="AI credits" value={credits.balance} min={0} max={credits.limit} valueText={`${formatNumber(credits.balance)} remaining`} description="Credits are used only when Vrooli provides the inference service. Local Ollama and your own key stay outside this balance." tone={credits.balance / credits.limit < 0.1 ? "warning" : "success"} testId="account-credits-meter" />}
-      <BusinessAccountUsageCard enabled={configured} />
+      {configured && <BusinessAccountUsageCard enabled />}
 
-      <Card data-testid="account-free-access-card"><CardHeader className="p-5"><CardTitle as="h3" className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-wc-accent" aria-hidden="true" />Always available without an account</CardTitle><CardDescription className="mt-1">An account adds convenience; it never takes away the local-first experience.</CardDescription></CardHeader><CardContent className="grid gap-3 p-5 pt-0 sm:grid-cols-2">{["Full terminal workspace", "Local Ollama generation", "Your own OpenRouter key", "Local voice features", "Your own connected machines"].map((item) => <div key={item} className="flex items-center gap-2 text-sm text-wc-text-secondary"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-400/10 text-emerald-300"><Check className="h-3 w-3" aria-hidden="true" /></span>{item}</div>)}</CardContent></Card>
 
+      <details className="account-more">
+      <summary data-testid="account-key-disclosure">Use your own OpenRouter key</summary>
       <Card data-testid="account-key-card">
         <CardHeader className="p-5"><CardTitle as="h3" className="flex items-center gap-2"><KeyRound className="h-4 w-4 text-wc-accent" aria-hidden="true" />Bring your own OpenRouter key</CardTitle><CardDescription className="mt-1">Your key is tried before the Vrooli subscription and is stored by the credential authority—not in browser storage.</CardDescription></CardHeader>
         <CardContent className="space-y-4 p-5 pt-0">
@@ -260,34 +272,42 @@ function MachineAccount() {
           <Alert tone="info" title="How requests are resolved" description="Local Ollama → your OpenRouter key → Vrooli subscription. Only the final source uses subscription credits." />
         </CardContent>
       </Card>
+      </details>
 
       {message && <div role="status"><Alert tone="info" title="Account update" description={message} /></div>}
   </>;
 
   if (!configured) {
-    return <div className="space-y-4">
-      <AccountEntry busy={!!busy}
+    return <div className="space-y-4 outline-none" ref={entry} tabIndex={-1}>
+      <AccountEntry busy={!!busy || connect.state.phase === "leaving"}
+        art={<AccountScene connected={false} label="This machine works on its own; a Vrooli account adds credits for when a coding plan runs out" />}
         description={interactive
-          ? "Use your AI credits in Web Console. Others on this machine may also use those credits."
-          : "Manage your subscription on Vrooli. To share AI credits on this machine, connect from the desktop app or a supported local address."}
-        onSignIn={interactive ? () => void signIn() : undefined}
-        onManage={webBilling ? () => openAccountPage("/account") : undefined}
-        onCompare={webBilling ? () => setComparing(true) : undefined}>
+          ? "Terminals, local models and your own keys always work here. A free Vrooli account adds AI credits for when a coding plan runs out. Anyone using this machine can use them, within the caps you set."
+          : "Terminals, local models and your own keys always work here. To use Vrooli AI credits on this machine, connect from the desktop app or a local address."}
+        onSignIn={interactive && !approving ? () => void signIn() : undefined}
+        onCompare={webBilling ? () => { setComparing(true); } : undefined}
+        more={adminToken}>
         {authIssue}
         {accountError && <p role="alert">{accountError}</p>}
+        {approving && <div role="status" data-testid="account-connect-pending" className="account-pending">
+          <p>Approve this computer in the Vrooli tab — check it shows <code>{approving.reference}</code>. New here? The same steps create your account.</p>
+          <p className="account-links">
+            <button type="button" data-testid="account-connect-reopen" className="account-text-link" onClick={() => { window.open(approving.url, "_blank", "noopener"); }}>Open the approval again</button>
+            <span aria-hidden="true">·</span>
+            <button type="button" className="account-text-link" onClick={() => { holdFocus(); connect.cancel(); }}>Cancel</button>
+          </p>
+        </div>}
+        {connect.state.phase === "failed" && <p role="alert" data-testid="account-connect-error">{connect.state.message}</p>}
         {!webBilling && !store && <span>Subscription changes are unavailable in this edition.</span>}
         {!webBilling && store && <a href={store.url} target="_blank" rel="noopener noreferrer">Manage subscriptions with {store.name}</a>}
       </AccountEntry>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-wc-text-secondary">
-        <span>Local workspace features stay available without an account.</span>
-        {!interactive && <Button variant="ghost" disabled={!!busy} onClick={() => void refresh()}>Refresh machine status</Button>}
-      </div>
+      {!interactive && <Button variant="ghost" disabled={!!busy} onClick={() => void refresh()}>Refresh machine status</Button>}
       {tools}
     </div>;
   }
 
   return <div className="space-y-4">
-    <AccountSurface title="Your account" compact>
+    <AccountSurface title="Your account" compact art={<AccountScene connected fill={credits.balance !== null && credits.limit ? credits.balance / credits.limit : 0.7} label="Your Vrooli account is connected and its credits are available on this machine" />}>
     <MonetizationAccountPanel
       configured={configured}
       plan={plan}

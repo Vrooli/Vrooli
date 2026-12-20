@@ -1,4 +1,9 @@
-"""Load built UI components on the two Go TLS fixtures. Only their API routes leave the browsers."""
+"""Connect this computer from a phone-sized browser on the tunnel.
+
+Loads the real launcher and account page (AccountSection) on the Web Console
+TLS fixture and the real LPBS sign-in and consent on the LPBS TLS fixture.
+Only their API routes leave the browsers.
+"""
 import json
 import os
 from contextlib import contextmanager
@@ -19,6 +24,7 @@ assert console.startswith("https://127.0.0.1:") and issuer.startswith("https://l
 
 
 catalog_reads = []
+connect_actions = []
 
 
 def serve(route):
@@ -28,9 +34,15 @@ def serve(route):
     if not folder:
         return route.abort()
     if origin == console and url.path == "/api/v1/auth/hosted/account":
+        # The tunnel authenticates the owner; no machine bearer rides along.
         assert not route.request.headers.get("authorization")
         assert not route.request.all_headers().get("cookie")
         assert route.request.method == "POST" and not url.query
+        body = route.request.post_data_json
+        assert body["scope"] == "account:connect" and body["workspace"] == str(workspace)
+        connect_actions.append(body["action"])
+        return route.continue_()
+    if origin == console and (url.path.startswith("/api/v1/auth/subscription/") or url.path.startswith("/api/v1/business-account")):
         return route.continue_()
     if origin == console:
         rpc = url.path.rsplit("/", 1)[-1]
@@ -80,7 +92,10 @@ def capture(page, name):
     for width in [320, 390]:
         page.set_viewport_size({"width": width, "height": 844})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (name, width)
-        assert page.evaluate("Array.from(document.querySelectorAll('button, a[target=_blank]')).filter(el => el.getClientRects().length).every(el => el.offsetHeight >= 44)"), name
+        small = page.evaluate("""Array.from(document.querySelectorAll('button, a[target=_blank]'))
+            .filter(el => el.checkVisibility() && el.offsetHeight < 44)
+            .map(el => [el.textContent.trim().slice(0, 40) || el.getAttribute('aria-label'), el.offsetHeight, el.className])""")
+        assert not small, (name, width, small)
     if folder := os.getenv("HOSTED_BROWSER_EVIDENCE"):
         Path(folder).mkdir(exist_ok=True, parents=True)
         page.screenshot(path=Path(folder) / f"{name}.png", full_page=True, animations="disabled")
@@ -136,6 +151,18 @@ def open_console(driver):
     return app
 
 
+def phone_page(app):
+    """A console page that answers (pointer: coarse) like a phone does.
+
+    Persistent Chromium profiles ignore has_touch for pointer media, and the
+    component library sizes its touch targets from that media query."""
+    page = app.new_page()
+    if browser_type.name == "chromium":
+        app.new_cdp_session(page).send("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 5})
+    assert page.evaluate("matchMedia('(pointer: coarse)').matches")
+    return page
+
+
 with sync_playwright() as driver:
     browser_type, executable = browser_config(driver)
     virtual_passkeys = browser_type.name == "chromium"
@@ -149,7 +176,7 @@ with sync_playwright() as driver:
     context.route("**/*", serve)
     context.on("page", lambda page: page.on("pageerror", lambda error: print(error.name, str(error)[:160])))
     app = open_console(driver)
-    page = app.new_page()
+    page = phone_page(app)
     page.goto(console + "/?launcher")
     page.get_by_test_id("launcher-open-project").click()
     page.get_by_role("button", name="/work/gallery").click()
@@ -165,29 +192,32 @@ with sync_playwright() as driver:
     assert page.get_by_test_id("launcher-model-picker-search").input_value() == "atlas"
     assert page.get_by_test_id("model-effort").input_value() == "high"
     page.get_by_role("button", name="Vrooli plans", exact=True).click()
-    signin = page.get_by_role("button", name="Sign in to Vrooli")
-    signin.press("Enter")
-    approval_link = page.get_by_role("link", name="Continue in browser")
-    approval_link.wait_for()
-    assert approval_link.evaluate("link => document.activeElement === link")
-    ref = page.locator("code").inner_text()
-    capture(page, "pending")
-    # Exercise the real link and hand its URL to an independent system browser.
-    # Only the system browser should run the approval app.
+    signin = page.get_by_role("button", name="Sign in or create account")
+    signin.wait_for()
+    capture(page, "signed-out")
+    # Hand the approval tab's URL to an independent system browser. Only the
+    # system browser runs the approval app.
     app.route(issuer + "/auth/hosted*", lambda route: route.fulfill(
         content_type="text/html", body="<title>Opening browser</title>"))
+    signin.focus()
     with app.expect_page() as opened:
-        page.get_by_role("link", name="Continue in browser").click()
+        signin.press("Enter")
     handoff = opened.value
     handoff.wait_for_load_state()
+    pending = page.get_by_test_id("account-connect-pending")
+    pending.wait_for()
+    ref = pending.locator("code").inner_text()
+    assert page.get_by_test_id("account-connect-reopen").evaluate("el => document.activeElement === el")
     assert handoff.title() == "Opening browser"
-    assert handoff.evaluate("window.opener === null && document.referrer === ''")
-    approval = context.new_page()
+    assert handoff.evaluate("window.opener === null")
     handoff_url = handoff.url
+    assert handoff_url.startswith(issuer + "/auth/hosted#" + ref), handoff_url
+    capture(page, "pending")
+    approval = context.new_page()
     approval.goto(handoff_url)
     handoff.close()
-    # Kill the initiating browser before approval. The system browser has no
-    # reference to the app window and cannot send it a completion event.
+    # Kill the initiating browser before approval. Only the server can learn
+    # the outcome; the app never receives a completion event.
     app.close()
     if virtual_passkeys:
         cdp = context.new_cdp_session(approval)
@@ -233,38 +263,14 @@ with sync_playwright() as driver:
         assert cookies["__Secure-refresh_token"]["path"] == "/api/v1/auth"
         return cookies
 
-    session_cookies()
-    if virtual_passkeys:
-        save = approval.get_by_test_id("save-passkey-button")
-        save.wait_for()
-        capture(approval, "offer")
-        def ceremony(method, button):
-            with approval.expect_response(lambda response: response.url.endswith(".PasskeyService/" + method)) as result:
-                button.click()
-            assert result.value.ok, (method, result.value.status)
-            return result.value
-
-        ceremony("FinishRegistration", save)
-        assert approval.locator("code").inner_text() == ref
-        assert len(cdp.send("WebAuthn.getCredentials", authenticator)["credentials"]) == 1
-        context.clear_cookies()
-        with approval.expect_response(lambda response: response.url.endswith(".PasskeyService/FinishAuthentication")) as finished:
-            approval.reload()
-        result = finished.value
-        assert result.ok, result.status
-        assert result.headers.get("cache-control") == "no-store"
-        assert result.json()["authenticated"]
-        assert approval.locator("code").inner_text() == ref
-    else:
-        # WebKit may offer platform enrollment. Continue without a virtual
-        # authenticator and prove the email session alone carries consent.
-        dismiss = approval.get_by_role("button", name="Not now", exact=True)
-        dismiss.or_(approval.locator("code")).first.wait_for()
-        if dismiss.is_visible():
-            dismiss.click()
-        assert approval.locator("code").inner_text() == ref
+    # Signing in returns straight to the approval: no passkey offer between.
+    allow = approval.get_by_role("button", name="Allow Aquila to use credits")
+    allow.wait_for()
+    assert approval.get_by_role("button", name="Not now", exact=True).count() == 0
+    assert approval.get_by_test_id("save-passkey-button").count() == 0
+    reference = approval.locator(".hosted-destination code").first
+    assert reference.inner_text() == ref
     cookies = session_cookies()
-    assert approval.locator("code").inner_text() == ref
     context.clear_cookies(name="__Host-access_token")
     approval.route(issuer + "/api/v1/auth/refresh", lambda route: route.fulfill(
         status=503, json={"error_type": "server_error", "message": "Temporary outage"}), times=1)
@@ -280,15 +286,39 @@ with sync_playwright() as driver:
     assert not {"access_token", "refresh_token"} & rotation.value.json().keys()
     current = {c["name"]: c for c in context.cookies(issuer + "/api/v1/auth/me")}
     assert current["__Secure-refresh_token"]["value"] != cookies["__Secure-refresh_token"]["value"]
-    assert approval.locator("code").inner_text() == ref
+    assert reference.inner_text() == ref
     assert approval.evaluate("window.opener === null && document.referrer === ''")
+    text = approval.locator("#root").inner_text()
+    for phrase in ("use the AI credits", "within the spending caps you set", "disconnect it at any time",
+                   "If someone sent you this link, decline it"):
+        assert phrase in text, phrase
     capture(approval, "consent")
-    with measure("approve_read_only"):
-        approval.get_by_role("button", name="Allow read-only access").click()
-        approval.get_by_text("Access approved", exact=True).first.wait_for()
-        assert approval.locator("code").inner_text() == ref
+    with measure("approve_connect"):
+        allow.click()
+        approval.get_by_text("Computer connected", exact=True).first.wait_for()
+        approval.get_by_text("Return to Aquila. It finishes connecting on its own.").wait_for()
+    approval.goto(issuer + "/account/security")
+    approval.get_by_role("heading", name="Active sessions").wait_for()
     if virtual_passkeys:
-        approval.goto(issuer + "/account/security")
+        # Enrol from Account security, then prove a passkey alone signs in.
+        def ceremony(method, button):
+            with approval.expect_response(lambda response: response.url.endswith(".PasskeyService/" + method)) as result:
+                button.click()
+            assert result.value.ok, (method, result.value.status)
+            return result.value
+
+        ceremony("FinishRegistration", approval.get_by_role("button", name="Add a passkey"))
+        approval.get_by_text("Passkey added.", exact=True).wait_for()
+        assert len(cdp.send("WebAuthn.getCredentials", authenticator)["credentials"]) == 1
+        context.clear_cookies()
+        with approval.expect_response(lambda response: response.url.endswith(".PasskeyService/FinishAuthentication")) as finished:
+            approval.goto(issuer + "/auth/login?next=%2Faccount%2Fsecurity")
+        result = finished.value
+        assert result.ok, result.status
+        assert result.headers.get("cache-control") == "no-store"
+        assert result.json()["authenticated"]
+        approval.get_by_role("heading", name="Active sessions").wait_for()
+        current = session_cookies()
         saved = approval.get_by_role("list", name="Saved passkeys").get_by_role("listitem")
         saved.first.wait_for()
         approval.get_by_role("button", name="Verify identity").click()
@@ -365,16 +395,21 @@ with sync_playwright() as driver:
             disconnect.wait_for()
     approval.get_by_role("list", name="Active sessions").get_by_role("listitem").first.wait_for()
     assert not disconnect.count()
-    with measure("cold_start_to_credits"):
+    with measure("cold_start_to_connected"):
+        # A fresh app process learns the outcome from the server alone.
         app = open_console(driver)
-        page = app.new_page()
+        page = phone_page(app)
         page.goto(console)
         assert page.url == console + "/" and not app.cookies()
-        balance = page.get_by_text("9,007,199,254,740.993 credits", exact=False)
-        balance.wait_for()
-    assert page.locator("code").inner_text() == ref
+        page.get_by_role("heading", name="Your account").wait_for()
+    assert page.get_by_role("button", name="Sign in or create account").count() == 0
     assert "buyer@example.invalid" not in page.locator("body").inner_text()
     capture(page, "connected")
+    # Redeeming the approval created the machine's own session on the account.
+    approval.goto(issuer + "/account/security")
+    approval.get_by_role("heading", name="Active sessions").wait_for()
+    approval.get_by_text("Connected computer", exact=True).wait_for()
+    capture(approval, "security-connected-computer")
     previous = len(catalog_reads)
     with measure("return_to_model"):
         page.get_by_role("button", name="Back to models").click()
@@ -388,6 +423,7 @@ with sync_playwright() as driver:
             .filter(([key]) => key.startsWith('web-console:action-failure:v1:'))
             .map(([,value]) => JSON.parse(value).report.operation)""")
         page.get_by_text("No per-use charge.", exact=True).wait_for()
+        page.wait_for_function("[...document.querySelectorAll('button')].some(b => b.textContent.startsWith('Use model') && !b.disabled && !b.getAttribute('aria-busy'))")
     capture(page, "return-model")
     page.get_by_role("button", name="Use model", exact=True).click()
     assert "gallery" in page.get_by_test_id("launcher-open-project").inner_text()
@@ -396,54 +432,53 @@ with sync_playwright() as driver:
     assert not page.evaluate("document.body.dataset.launchRequested")
     app.close()
     app = open_console(driver)
-    page = app.new_page()
+    page = phone_page(app)
     page.goto(console)
     assert not app.cookies()
     assert page.evaluate("sessionStorage.length === 0")
-    assert page.url == console + "/"
-    page.get_by_text("9,007,199,254,740.993 credits", exact=False).wait_for()
-    # Disconnect from the second tab. The original tab must reconcile without
-    # a reload or focus event and must drop the previous owner's balance.
-    assert page.locator("code").inner_text() == ref
-    sibling = app.new_page()
-    sibling.goto(console)
-    sibling.get_by_text("9,007,199,254,740.993 credits", exact=False).wait_for()
+    page.get_by_role("heading", name="Your account").wait_for()
     with measure("disconnect"):
-        sibling.get_by_role("button", name="Disconnect").click()
-        sibling.get_by_role("button", name="Sign in to Vrooli").wait_for()
-        page.get_by_role("button", name="Sign in to Vrooli").wait_for()
-        assert page.get_by_text("9,007,199,254,740.993 credits", exact=False).count() == 0
-        assert page.get_by_text(ref, exact=True).count() == 0
+        page.get_by_role("button", name="Sign out").click()
+        page.get_by_role("button", name="Sign in or create account").wait_for()
     app.close()
     app = open_console(driver)
-    page = app.new_page()
+    page = phone_page(app)
     page.goto(console)
-    page.get_by_role("button", name="Sign in to Vrooli").wait_for()
+    page.get_by_role("button", name="Sign in or create account").wait_for()
     assert page.evaluate("sessionStorage.length === 0")
     saved_preferences = page.evaluate("Object.fromEntries(Object.entries(localStorage))")
     after = saved_preferences.copy()
     assert after.pop("wc-launcher-model-choice:local:claude") == '["ollama","atlas"]'
     assert after.pop('wc-launcher-model-choice:local:claude:tuning:["ollama","atlas"]') == '{"contextLimit":null,"effort":"high"}'
     assert before == after, [key for key in before.keys() | after.keys() if before.get(key) != after.get(key)]
-    # The server owns unfinished sign-in, even after the app process exits.
-    page.get_by_role("button", name="Sign in to Vrooli").click()
-    pending = page.get_by_role("link", name="Continue in browser").get_attribute("href")
-    assert pending and pending != handoff_url
+    # The server owns an unfinished approval, even after the app process exits.
+    app.route(issuer + "/auth/hosted*", lambda route: route.fulfill(
+        content_type="text/html", body="<title>Opening browser</title>"))
+    with app.expect_page() as opened:
+        page.get_by_role("button", name="Sign in or create account").click()
+    opened.value.wait_for_load_state()
+    page.get_by_test_id("account-connect-pending").wait_for()
+    second_ref = page.get_by_test_id("account-connect-pending").locator("code").inner_text()
+    assert second_ref != ref
     app.close()
     app = open_console(driver)
-    page = app.new_page()
+    page = phone_page(app)
     page.goto(console)
-    assert page.get_by_role("link", name="Continue in browser").get_attribute("href") == pending
+    reopened = page.get_by_test_id("account-connect-pending")
+    reopened.wait_for()
+    assert reopened.locator("code").inner_text() == second_ref
     assert page.url == console + "/" and not app.cookies()
     assert page.evaluate("sessionStorage.length === 0")
     assert page.evaluate("Object.fromEntries(Object.entries(localStorage))") == saved_preferences
     capture(page, "pending-reopened")
-    page.get_by_role("button", name="Cancel sign-in").press("Enter")
-    restored = page.get_by_role("button", name="Sign in to Vrooli")
+    page.get_by_role("button", name="Cancel", exact=True).focus()
+    page.get_by_role("button", name="Cancel", exact=True).press("Enter")
+    restored = page.get_by_role("button", name="Sign in or create account")
     restored.wait_for()
-    assert restored.evaluate("button => document.activeElement === button")
+    page.wait_for_function("document.activeElement && document.activeElement.textContent.includes('Sign in or create account')")
     page.reload()
-    page.get_by_role("button", name="Sign in to Vrooli").wait_for()
+    page.get_by_role("button", name="Sign in or create account").wait_for()
+    assert page.get_by_test_id("account-connect-pending").count() == 0
     page.goto(console + "/?launcher")
     page.get_by_test_id("launcher-open-sources").wait_for()
     assert "gallery" in page.get_by_test_id("launcher-open-project").inner_text()
@@ -473,8 +508,8 @@ with sync_playwright() as driver:
     me = context.request.get(issuer + "/api/v1/auth/me")
     assert me.status == 200 and me.json()["user"]["email"] == "buyer@example.invalid"
     if virtual_passkeys:
-        # The old browser session survived disconnect. A fresh sign-in using
-        # only the removed credential must fail and keep email available.
+        # The website session survived the machine sign-out. A fresh sign-in
+        # using only the removed credential must fail and keep email available.
         context.clear_cookies()
         with approval.expect_response(lambda response: response.url.endswith(".PasskeyService/FinishAuthentication")) as rejected:
             approval.goto(issuer + "/auth/login")
@@ -488,3 +523,8 @@ with sync_playwright() as driver:
         capture(approval, "removed")
     app.close()
     browser.close()
+# Each mount resumes first (the server owns any open approval); exactly two
+# approvals begin, and the second ends in a cancel, not a stale poll.
+assert connect_actions[0] == "resume" and connect_actions.count("begin") == 2, connect_actions
+assert "cancel" in connect_actions[connect_actions.index("begin", connect_actions.index("begin") + 1):], connect_actions
+print("connect journey passed", stages)

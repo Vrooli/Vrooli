@@ -189,3 +189,4 @@
 .pl-skeleton { display: grid; gap: 12px; }
 .pl-skeleton > div { border-radius: var(--radius-panel); background: color-mix(in srgb, var(--pl-text2) 8%, transparent); animation: pl-pulse 1.6s ease-in-out infinite; }
 .pl-sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pl-code { font-family: var(--font-mono, ui-monospace, monospace); letter-spacing: .08em; font-weight: 600; color: var(--color-foreground); }

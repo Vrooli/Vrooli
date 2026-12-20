@@ -41,10 +41,7 @@
           <a class="nav-item" href="#/works" data-nav="works">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
             <span>All works</span>
-          </a>
-          <a class="nav-item" href="#/reviews" data-nav="reviews">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="m8 12.2 2.6 2.6L16.2 9"/></svg>
-            <span>Reviews</span><span class="nav-badge" id="review-count">2</span>
+            <span class="nav-badge" id="review-count" title="Needs answer" hidden></span>
           </a>
           <a class="nav-item" href="#/system" data-nav="system">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.4"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>
@@ -97,6 +94,7 @@
   <div class="modal-root" id="modal-root" hidden></div>
   <div class="toast-root" id="toast-root" aria-live="polite" aria-atomic="true"></div>
   <script src="preview-doc.js"></script>
-  <script src="app.js"></script>
+  <script src="review-shell.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

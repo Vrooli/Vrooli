@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { canStartMachineSignIn, completeWebAuthCallback, getAccessToken, getWebAccessToken, signOut, startSignIn } from "./auth";
+import { canStartMachineSignIn, completeWebAuthCallback, getAccessToken, getWebAccessToken, signOut, SIGN_IN_CLIENT_ID, startSignIn, takeCompletedSignInPurpose } from "./auth";
 
 const { authRequest } = vi.hoisted(() => ({ authRequest: vi.fn() }));
 vi.mock("@vrooli/react-component-library/AuthClient/1", () => ({
@@ -59,6 +59,8 @@ it("keeps workspace navigation local and restores it after a clean PKCE callback
   expect(destination.origin).toBe("http://127.0.0.1:15000");
   expect(destination.pathname).toBe("/auth/login");
   expect(destination.searchParams.get("app")).toBe("Aquila");
+  expect(destination.searchParams.get("client")).toBe(SIGN_IN_CLIENT_ID);
+  expect(destination.searchParams.has("purpose")).toBe(false);
   expect(destination.searchParams.get("redirect_uri")).toBe(callback);
   expect(destination.searchParams.get("code_challenge_method")).toBe("S256");
   expect(destination.searchParams.get("code_challenge")).toBeTruthy();
@@ -74,6 +76,44 @@ it("keeps workspace navigation local and restores it after a clean PKCE callback
   await expect(completeWebAuthCallback()).resolves.toBe(true);
   expect(replaceState).toHaveBeenCalledWith({}, "WC", "/app?workspace=current&session=s1&model=m1");
   expect(sessionStorage.getItem("vrooli.web.auth-return")).toBeNull();
+});
+
+it("carries a sign-in purpose to the account site and hands it back once after the callback", async () => {
+  const assign = vi.fn();
+  vi.stubGlobal("window", { location: { href: "http://127.0.0.1:3210/app?session=s1", assign } });
+  vi.stubGlobal("crypto", {
+    randomUUID: () => "state-2",
+    getRandomValues: (bytes: Uint8Array) => bytes.fill(7),
+    subtle: { digest: vi.fn().mockResolvedValue(new Uint8Array(32).fill(9).buffer) },
+  });
+  authRequest.mockResolvedValueOnce({ authorization_url: "http://127.0.0.1:15000/auth/login" });
+
+  await startSignIn({ purpose: "credits" });
+
+  const destination = new URL(String(assign.mock.calls[0]?.[0]));
+  expect(destination.searchParams.get("client")).toBe("web-console");
+  expect(destination.searchParams.get("purpose")).toBe("credits");
+  // The redirect URI is compared exactly at exchange time; the purpose never rides on it.
+  expect(destination.searchParams.get("redirect_uri")).toBe("http://127.0.0.1:3210/app");
+  stubCallbackWindow("?code=one-use&state=state-2");
+  authRequest.mockResolvedValueOnce({ access_token: "at", expires_at: "2099-01-01T00:00:00Z" });
+  await expect(completeWebAuthCallback()).resolves.toBe(true);
+  expect(takeCompletedSignInPurpose()).toBe("credits");
+  expect(takeCompletedSignInPurpose()).toBeNull();
+});
+
+it("drops a purpose the account site does not know", async () => {
+  const assign = vi.fn();
+  vi.stubGlobal("window", { location: { href: "http://127.0.0.1:3210/app", assign } });
+  vi.stubGlobal("crypto", {
+    randomUUID: () => "state-3",
+    getRandomValues: (bytes: Uint8Array) => bytes.fill(7),
+    subtle: { digest: vi.fn().mockResolvedValue(new Uint8Array(32).fill(9).buffer) },
+  });
+  authRequest.mockResolvedValueOnce({ authorization_url: "http://127.0.0.1:15000/auth/login" });
+  await startSignIn({ purpose: "javascript:alert(1)" as never });
+  expect(new URL(String(assign.mock.calls[0]?.[0])).searchParams.has("purpose")).toBe(false);
+  expect(sessionStorage.getItem("vrooli.web.auth-purpose")).toBeNull();
 });
 
 it("refuses a hosted callback that LPBS cannot redeem as a loopback app", async () => {

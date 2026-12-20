@@ -116,7 +116,7 @@ func workspaceOrigin(r *http.Request, port string, bindConversation bool) bool {
 	}
 	switch path {
 	case "/api/v1/desktop/{nodeID}/", "/api/v1/desktop-bridge/":
-	case chromeHostsPath, chromeHostsPath + "/access", chromeHostsPath + "/offer", chromeHostsPath + "/request", chromeHostsPath + "/forget", chromeHostsPath + "/pending", chromeExtensionPath, workspaceConversationTargetPath, "/api/v1/browser/stream", "/api/v1/browser/pane/sessions", "/api/v1/browser/pane/pair", "/api/v1/browser/pane/return":
+	case chromeHostsPath, chromeHostsPath + "/access", chromeHostsPath + "/offer", chromeHostsPath + "/request", chromeHostsPath + "/forget", chromeHostsPath + "/reload", chromeHostsPath + "/pending", chromeExtensionPath, workspaceConversationTargetPath, "/api/v1/browser/stream", "/api/v1/browser/pane/sessions", "/api/v1/browser/pane/pair", "/api/v1/browser/pane/return":
 	case "/" + sessionsconnect.SessionsServiceName + "/":
 		// Connect mounts the entire service under one mux prefix. Restrict the
 		// proxy identity to exactly the two stable-create owner procedures.

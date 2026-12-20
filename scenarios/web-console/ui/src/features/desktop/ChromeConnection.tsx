@@ -11,7 +11,7 @@ import { sessionPath, withSidePane } from "../../lib/workspaceRoutes";
 import { ChromeArt } from "../../../../../device-control/extension-client/ChromeArt";
 import { ChromeAgentPrompt, ChromeAgentTabs, ChromeChooser, ChromeInstall, ChromeShare, ChromeTimer } from "../../../../../device-control/extension-client/ChromeGuide";
 import { bundledVersion, needsUpdate, checkChromeRequest, detectBridge } from "../../../../../device-control/extension-client/bridge";
-import { chromeHosts, chromePending, type ChromeHost, offerChromeRegistration, prepareBridge } from "./chromeBridge";
+import { chromeHosts, chromePending, reloadChromeHost, type ChromeHost, offerChromeRegistration, prepareBridge } from "./chromeBridge";
 import { useHandoffRequestStore } from "../../stores/useHandoffRequestStore";
 import { discoverRunBrowser } from "./RunBrowserTarget";
 import type { BrowserPaneSession } from "./BrowserPane";
@@ -65,6 +65,7 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
   const host = hostChoices.find(item => item.id === selected) ?? hostChoices.find(item => item.online) ?? hostChoices[0];
   const [confirmForget, setConfirmForget] = useState(false);
   const [pending, setPending] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const [stage, setStage] = useState<Stage>("idle");
   const [existingIssue, setExistingIssue] = useState<"inactive" | "failed" | "unavailable">("failed");
   const [remoteAction, setRemoteAction] = useState<"existing" | "new-tab" | "google-cloud" | "agent-tab">();
@@ -74,6 +75,7 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
   const autoIntent = useRef<ChromeIntent>();
   const [update, setUpdate] = useState(false);
   const [folder, setFolder] = useState<string>();
+  const [storeUrl, setStoreUrl] = useState<string>();
   const [copied, setCopied] = useState<string>();
   const [localUrl, setLocalUrl] = useState<string>();
   const [until, setUntil] = useState(0);
@@ -179,6 +181,45 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
     void check();
     return () => { stopped = true; window.clearTimeout(timer); };
   }, [stage, sessionId, pendingAction, disabled, until]);
+  const reloadHost = async () => {
+    if (!host || pending || reloading) return;
+    const attempt = new AbortController();
+    controller.current = attempt;
+    setReloading(true);
+    try {
+      const response = await reloadChromeHost(attempt.signal, host.id);
+      const result = await response.json().catch(() => ({})) as Record<string, unknown>;
+      if (attempt.signal.aborted) return;
+      if (response.ok) {
+        if (result.status === "reloaded") {
+          const version = typeof result.extension_version === "string" ? result.extension_version : undefined;
+          const compatibility = result.compatibility && typeof result.compatibility === "object"
+            ? result.compatibility as ChromeHost["compatibility"] : undefined;
+          setHosts(items => items.map(item => item.id === host.id ? {
+            ...item, ...(version ? { extension_version: version } : {}),
+            ...(Array.isArray(result.protocol_versions) ? { protocol_versions: result.protocol_versions as string[] } : {}),
+            ...(Array.isArray(result.capabilities) ? { capabilities: result.capabilities as string[] } : {}),
+            ...(compatibility ? { compatibility } : {}),
+          } : item));
+          setRemoteStatus("reloaded");
+        } else {
+          // A queued or reconnecting reload is not success until Chrome reports
+          // the reloaded extension back over its host poll.
+          setRemoteStatus("reconnecting");
+        }
+        return;
+      }
+      if (response.status === 409) {
+        setRemoteStatus(result.code === "host_busy" ? "reloadBusy" : "offline");
+        return;
+      }
+      setRemoteStatus("failed");
+    } catch {
+      if (!attempt.signal.aborted) setRemoteStatus("failed");
+    } finally {
+      if (!attempt.signal.aborted) setReloading(false);
+    }
+  };
   const start = useCallback(async (reuseTab = false, installed?: Awaited<ReturnType<typeof detectBridge>>) => {
     controller.current?.abort();
     const attempt = new AbortController();
@@ -190,6 +231,7 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
     setStage("checking");
     setUpdate(false);
     setFolder(undefined);
+    setStoreUrl(undefined);
     setCopied(undefined);
     setPending(false);
     setPendingAction(undefined);
@@ -270,8 +312,12 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
         // Path discovery must never delay pairing with a compatible extension.
         const lookup = authenticatedLocalFetch("/api/v1/browser/chrome-extension", {
           signal, cache: "no-store", redirect: "error", mode: "same-origin",
-        }).then(async response => response.ok ? (await response.json() as Record<string, unknown>).path : undefined)
-          .then(path => { if (!signal.aborted && typeof path === "string") setFolder(path); })
+        }).then(async response => response.ok ? (await response.json() as Record<string, unknown>) : undefined)
+          .then(info => {
+            if (signal.aborted || !info) return;
+            if (typeof info.path === "string") setFolder(info.path);
+            if (typeof info.store_url === "string") setStoreUrl(info.store_url);
+          })
           .catch(() => undefined);
         if (!bridge) {
           await lookup;
@@ -499,6 +545,7 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
     <ChromeInstall
       t={t}
       folder={folder}
+      storeUrl={storeUrl}
       disabled={disabled}
       copy={copyText}
       check={stage === "install" ? checkExtension : undefined}
@@ -523,7 +570,7 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
   const renderConnect = () => {
     const restricted = inventoryRestricted || remoteStatus === "owner";
     const offline = Boolean(host && !host.online);
-    const problem = ["hostsFailed", "busy", "failed", "expired", "lookupFailed", "inactive", "browserUnavailable"].includes(remoteStatus);
+    const problem = ["hostsFailed", "busy", "failed", "expired", "lookupFailed", "inactive", "browserUnavailable", "reloadBusy"].includes(remoteStatus);
     const status = remoteStatus !== "remote" && host ? remoteStatus : undefined;
     const cardsDisabled = disabled || pending || offline || restricted;
 
@@ -683,20 +730,27 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
                 setRemoteStatus("remote");
               }}>
               {hostChoices.map(item => <option key={item.id} value={item.id}>
-                {item.label} · {t(item.online ? "online" : "offline")}
+                {item.label}{item.extension_version ? ` · v${item.extension_version}` : ""} · {t(item.online ? "online" : "offline")}
               </option>)}
             </select>
           </label>
         ) : (
           <div className="flex items-center gap-2 text-xs text-wc-text-secondary">
             <span className={`size-2 shrink-0 rounded-full ${host.online ? "bg-wc-success" : "bg-wc-text-muted"}`} aria-hidden="true" />
-            <span>{t(host.online ? "online" : "offline")} · {host.label}</span>
+            <span>{t(host.online ? "online" : "offline")} · {host.label}{host.extension_version ? ` · v${host.extension_version}` : ""}</span>
           </div>
         )}
+        {host.compatibility?.status === "update_required" && <p role="alert" className="m-0 max-w-xl text-sm leading-6 text-wc-text-secondary">
+          {t("updateRequired")}
+        </p>}
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="secondary" size="sm" disabled={disabled || pending}
             onClick={() => void start(true)}>
             {t("refresh")}
+          </Button>
+          <Button type="button" variant="secondary" size="sm" disabled={disabled || pending || offline || reloading}
+            onClick={() => void reloadHost()}>
+            {t(reloading ? "reloadingExtension" : "reloadExtension")}
           </Button>
           {confirmForget ? <>
             <Button type="button" size="sm" variant="secondary" disabled={disabled}
@@ -846,11 +900,14 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
                 setRemoteStatus("remote");
               }}>
               {hosts.map(item => <option key={item.id} value={item.id}>
-                {item.label} · {t(item.online ? "online" : "offline")}
+                {item.label}{item.extension_version ? ` · v${item.extension_version}` : ""} · {t(item.online ? "online" : "offline")}
               </option>)}
             </select>
           </label>
           {!host.online && <p>{t("offlineHint")}</p>}
+          {host.compatibility?.status === "update_required" && <p role="alert" className="m-0">
+            {t("updateRequired")}
+          </p>}
           {confirmForget && <p>{t("forgetHint")}</p>}
           <div className="flex flex-wrap gap-2">
             {confirmForget ? <>
@@ -862,6 +919,8 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, disabled, 
                 onClick={() => void hostAction(forGoogle ? "google-cloud" : "new-tab")}>{t(forGoogle ? "requestGoogle" : "requestNew")}</Button>
               <Button type="button" size="sm" variant="secondary" disabled={disabled || pending || !host.online}
                 onClick={() => void hostAction("existing")}>{t("existing")}</Button>
+              <Button type="button" size="sm" variant="secondary" disabled={disabled || pending || !host.online || reloading}
+                onClick={() => void reloadHost()}>{t(reloading ? "reloadingExtension" : "reloadExtension")}</Button>
               <Button type="button" size="sm" variant="ghost" disabled={disabled || pending}
                 onClick={() => { setConfirmForget(true); }}>{t("forget")}</Button>
             </>}

@@ -448,6 +448,113 @@ func (s *Server) subscriptionSessionModule() *monetization.SessionModule {
 	return module
 }
 
+// subscriptionMachine is this machine's LPBS customer session. Loopback
+// sign-in and hosted approval (account:connect) both install it here; only
+// the credential authority ever holds its refresh token.
+type subscriptionMachine struct{ s *Server }
+
+// SignedIn is true only when the stored session still refreshes. A revoked or
+// expired session counts as signed out so the person can connect again.
+func (m subscriptionMachine) SignedIn(ctx context.Context) (bool, error) {
+	if m.s == nil || m.s.subscriptionResolver == nil {
+		return false, credentialclient.ErrCredentialAuthorityUnavailable
+	}
+	_, err := m.s.subscriptionResolver.Resolve(ctx)
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, credentialclient.ErrCredentialAbsent), errors.Is(err, credentialclient.ErrSubscriptionUnauthorized):
+		return false, nil
+	}
+	return false, err
+}
+
+// Connect stores an approved refresh token and rotates it once, which proves
+// the grant before the machine reports itself signed in. It never replaces a
+// working session.
+func (m subscriptionMachine) Connect(ctx context.Context, refreshToken string) error {
+	if m.s == nil || m.s.subscriptionResolver == nil {
+		return credentialclient.ErrCredentialAuthorityUnavailable
+	}
+	module := m.s.subscriptionSessionModule()
+	err := module.Connect(ctx, refreshToken)
+	if errors.Is(err, monetization.ErrSessionConfigured) {
+		if on, statusErr := m.SignedIn(ctx); statusErr != nil || on {
+			return err
+		}
+		if err := module.Remove(ctx); err != nil {
+			return err
+		}
+		err = module.Connect(ctx, refreshToken)
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := m.s.subscriptionResolver.Resolve(ctx); err != nil {
+		if errors.Is(err, credentialclient.ErrSubscriptionUnauthorized) {
+			_ = module.Remove(ctx)
+		}
+		return err
+	}
+	return nil
+}
+
+func (m subscriptionMachine) SignOut(ctx context.Context) error { return m.s.signOutSubscription(ctx) }
+
+// signOutSubscription disconnects this machine from the customer account. It
+// first revokes the session at LPBS, so a copied refresh token stops working,
+// then removes the local credential and every grant derived from it.
+func (s *Server) signOutSubscription(ctx context.Context) error {
+	s.revokeSubscriptionSession(ctx)
+	if err := s.subscriptionSessionModule().Remove(ctx); err != nil {
+		return err
+	}
+	s.backupGrant(ctx, "codex")
+	s.backupGrant(ctx, "opencode")
+	activePaidCodingSessions.Clear()
+	s.clearCodingBackups()
+	return nil
+}
+
+func (s *Server) subscriptionSignOutHandler(w http.ResponseWriter, r *http.Request) {
+	if !webConsoleSameOrigin(w, r) {
+		return
+	}
+	if err := s.signOutSubscription(r.Context()); err != nil {
+		writeRequestCatalogFailure(w, r, "auth.subscription_session.remove", "upstream_failed", "Subscription session could not be removed", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// revokeSubscriptionSession is best effort: an unreachable issuer must not
+// prevent a local sign-out. The session then lapses at its own expiry or can
+// be revoked from LPBS Account security.
+func (s *Server) revokeSubscriptionSession(ctx context.Context) {
+	if s == nil || s.subscriptionResolver == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	base := strings.TrimRight(strings.TrimSpace(s.subscriptionResolver.LPBSBaseURL), "/")
+	access, err := s.subscriptionResolver.ResolveAt(ctx, base)
+	if err != nil || strings.TrimSpace(access.AccessToken) == "" {
+		return
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/api/v1/auth/logout", nil)
+	if err != nil {
+		return
+	}
+	request.Header.Set("Authorization", "Bearer "+access.AccessToken)
+	client := http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if s.subscriptionResolver.HTTPClient != nil {
+		client.Transport = s.subscriptionResolver.HTTPClient.Transport
+	}
+	if response, err := client.Do(request); err == nil {
+		_ = response.Body.Close()
+	}
+}
+
 // subscriptionAuthorizationURL gives the browser the same LPBS issuer that
 // the server-side code exchange uses. This prevents hosted/local issuer drift.
 func (s *Server) subscriptionAuthorizationURL(w http.ResponseWriter, r *http.Request) {

@@ -77,6 +77,15 @@
         }
       },
       {
+        "id": "open-key-disclosure",
+        "action": {
+          "type": "ACTION_TYPE_CLICK",
+          "click": {
+            "selector": "@selector/settings.openRouterKeyDisclosure"
+          }
+        }
+      },
+      {
         "id": "assert-key-input",
         "action": {
           "type": "ACTION_TYPE_ASSERT",
@@ -127,6 +136,12 @@
       {
         "id": "e4",
         "source": "assert-account",
+        "target": "open-key-disclosure",
+        "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
+      },
+      {
+        "id": "edge-open-key-disclosure-assert-key-input",
+        "source": "open-key-disclosure",
         "target": "assert-key-input",
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       },

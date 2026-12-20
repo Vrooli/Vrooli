@@ -102,7 +102,7 @@ func TestQualifiedPaidCodingChoiceIsApplicationOwnedAndFixed(t *testing.T) {
 			if choice.ContextWindowTokens != 0 || choice.ContextWindowSource != "" || len(choice.ContextLimitTokens) != 0 {
 				t.Fatalf("an authority window without a reader provenance must remain unknown: %+v", choice)
 			}
-			if choice.RouteKind != modelselection.RouteKindVrooliCredit || choice.ApplicableLimit.Kind != modelselection.LimitKindSelectableCredits || choice.ApplicableLimit.MaxValue != 10000 || choice.ApplicableLimit.DefaultValue != 5000 || !slices.Equal(choice.ApplicableLimit.Options, []int64{1000, 5000, 10000}) {
+			if choice.RouteKind != modelselection.RouteKindVrooliCredit || choice.ApplicableLimit.Kind != modelselection.LimitKindSelectableCredits || choice.ApplicableLimit.MaxValue != 25_000_000 || choice.ApplicableLimit.DefaultValue != 5_000_000 || !slices.Equal(choice.ApplicableLimit.Options, []int64{2_000_000, 5_000_000, 10_000_000, 25_000_000}) || choice.ApplicableLimit.DisplayMultiplier != 0.001 {
 				t.Fatalf("LPBS route and enforced cap options must be explicit: %+v", choice)
 			}
 			return

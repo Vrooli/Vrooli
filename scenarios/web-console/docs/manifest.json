@@ -1256,6 +1256,7 @@
           "completion": "optional",
           "internal": true
         },
+        {"path": "mockups/plan-limit-recovery-20261218/README.md", "docType": "design-mockups", "title": "Plan-limit recovery and dusk illustrations", "description": "Approved plan-limit continuation mockup, production notes and illustration decisions", "audience": ["developers", "agents"], "maturity": "active", "completion": "optional", "internal": true},
         {"path": "mockups/browser-device-workspace-20261127/BRIEF.md", "docType": "design-mockups", "title": "Browser & devices design handoff", "description": "Design reference for Browser & devices design handoff", "audience": ["developers", "agents"], "maturity": "active", "completion": "optional", "internal": true},
         {"path": "mockups/browser-device-workspace-20261127/CAPTURE.md", "docType": "design-mockups", "title": "Current Aquila Browser view", "description": "Design reference for Current Aquila Browser view", "audience": ["developers", "agents"], "maturity": "active", "completion": "optional", "internal": true},
         {"path": "mockups/browser-device-workspace-20261127/integration/CURRENT.md", "docType": "design-mockups", "title": "Aquila shell and provider integration", "description": "Design reference for Aquila shell and provider integration", "audience": ["developers", "agents"], "maturity": "active", "completion": "optional", "internal": true},

@@ -137,6 +137,88 @@ func (h *chromeHosts) chromeTarget(ctx context.Context, owner string, sessions [
 	return
 }
 
+// agentStatus lets the CLI prefer the user's Chrome tab without creating a
+// pending share prompt or opening a tab during the availability check.
+func (h *chromeHosts) agentStatus(resolver *webConsoleBrowserPaneReceiptResolver) http.HandlerFunc {
+	return func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		unavailable := func(reason string) {
+			writeNoStoreJSON(w, http.StatusOK, map[string]any{"available": false, "reason": reason})
+		}
+		token := req.Header.Get("X-Agent-Identity-Token")
+		if resolver == nil || token == "" || len(req.Header.Values("X-Agent-Identity-Token")) != 1 || req.Header.Get("Origin") != "" || req.Header.Get("Cookie") != "" || req.Header.Get("Authorization") != "" {
+			failJSON(w, http.StatusForbidden, "chrome_identity_required")
+			return
+		}
+		ctx, cancel := context.WithTimeout(req.Context(), 10*time.Second)
+		defer cancel()
+		run, err := resolver.chromeRun(ctx, token)
+		if err != nil {
+			failJSON(w, http.StatusForbidden, "chrome_identity_required")
+			return
+		}
+		sessions, owner, err := resolver.chromeSessions(ctx, run)
+		if err != nil {
+			failJSON(w, http.StatusForbidden, "chrome_identity_required")
+			return
+		}
+		for _, session := range sessions {
+			if session.Controller {
+				unavailable("chrome_busy")
+				return
+			}
+		}
+		success := func(session string, reused bool) {
+			payload := map[string]any{"available": true, "mode": "user_attached", "reused": reused}
+			if session != "" {
+				payload["session_id"] = session
+			}
+			writeNoStoreJSON(w, http.StatusOK, payload)
+		}
+		if tab, waiting := h.approvedTab(run, owner, sessions); tab != "" {
+			success(tab, true)
+			return
+		} else if waiting {
+			unavailable("chrome_opt_in_required")
+			return
+		}
+		if len(sessions) == 1 && sessions[0].UserSelected && sessions[0].Mode == "user_attached" &&
+			sessions[0].CanControl && validBrowserSessionSelector(sessions[0].SessionID) {
+			success(sessions[0].SessionID, true)
+			return
+		}
+		h.mu.Lock()
+		reminder := h.returns[run.Session]
+		h.mu.Unlock()
+		selected := reminder.owner == owner && reminder.run == run.ID && reminder.until.After(time.Now())
+		if selected && (reminder.available || reminder.pairingUntil.After(time.Now())) {
+			unavailable("chrome_opt_in_required")
+			return
+		}
+		host, session, problem := h.chromeTarget(ctx, owner, sessions)
+		if selected && session == "" && host != "" && problem == "" {
+			problem = "chrome_opt_in_required"
+		}
+		if session != "" {
+			success(session, true)
+			return
+		}
+		if problem != "" {
+			unavailable(problem)
+			return
+		}
+		if host != "" {
+			success("", false)
+			return
+		}
+		unavailable("chrome_offline")
+	}
+}
+
+func failJSON(w http.ResponseWriter, status int, code string) {
+	writeNoStoreJSON(w, status, map[string]string{"error": code})
+}
+
 func (h *chromeHosts) agent(resolver *webConsoleBrowserPaneReceiptResolver) http.HandlerFunc {
 	return func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -149,7 +231,7 @@ func (h *chromeHosts) agent(resolver *webConsoleBrowserPaneReceiptResolver) http
 		if !decodeChromeBody(w, req, &struct{}{}) {
 			return
 		}
-		ctx, cancel := context.WithTimeout(req.Context(), 25*time.Second)
+		ctx, cancel := context.WithTimeout(req.Context(), 35*time.Second)
 		defer cancel()
 		run, err := resolver.chromeRun(ctx, token)
 		if err != nil {

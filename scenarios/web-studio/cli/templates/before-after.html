@@ -1,81 +1,97 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
 <title>__WORK_TITLE__</title>
-<!--
-  Web Studio before/after template.
-
-  Use this when one change is best understood as "today" beside "the proposal". It shows a single
-  draggable slider that wipes between a before layer and an after layer. Point the two <img> tags at
-  screenshots in this folder (e.g. shots/today.png and shots/proposal.png); both should be the same
-  size. If you would rather compare live HTML, replace each <img> with an <iframe src="...">.
-
-  Theme tokens: colors and the font come from the --ws-* custom properties, so Web Studio can override
-  only those to fit its theme. Hard-code your own palette if you want the page to keep its exact look.
-
-  Keep this file named index.html so Web Studio finds it automatically.
--->
+<!-- Replace each section's contents with matching views, such as
+     <img src="shots/today.webp" alt="Jobs sorted by arrival time">.
+     For screenshots set .stage aspect-ratio to the source width / height.
+     Both layers always occupy the same grid cell. The proposed layer is on the left. -->
 <style>
-  :root {
-    --ws-bg: #f6f7f9;
-    --ws-surface: #ffffff;
-    --ws-line: #e3e6ec;
-    --ws-ink: #0b1220;
-    --ws-muted: #5b6676;
-    --ws-accent: #2c46e0;
-    --ws-font: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --ws-radius: 12px;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--ws-bg); color: var(--ws-ink); font: 15px/1.55 var(--ws-font); }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 40px 24px 64px; }
-  .eyebrow { font: 600 11px/1 ui-monospace, Menlo, monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--ws-muted); }
-  h1 { font-size: 28px; letter-spacing: -.02em; margin: 10px 0 6px; }
-  .sub { color: var(--ws-muted); margin: 0 0 24px; max-width: 66ch; }
-  .stage { position: relative; border: 1px solid var(--ws-line); border-radius: var(--ws-radius); overflow: hidden; background: var(--ws-surface); aspect-ratio: 16/10; }
-  .stage img, .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: 0; }
-  /* The "after" layer is clipped by --wipe (0–100%); the handle sits on the seam. */
-  .after { clip-path: inset(0 0 0 var(--wipe, 50%)); }
-  .label { position: absolute; top: 12px; z-index: 3; font: 600 11px/1 ui-monospace, Menlo, monospace; letter-spacing: .05em; text-transform: uppercase; color: #fff; background: rgba(11, 18, 32, .72); border-radius: 99px; padding: 6px 10px; }
-  .label.before { left: 12px; }
-  .label.after { right: 12px; }
-  .seam { position: absolute; top: 0; bottom: 0; left: var(--wipe, 50%); width: 2px; background: var(--ws-accent); z-index: 2; }
-  .handle { position: absolute; top: 50%; left: var(--wipe, 50%); width: 34px; height: 34px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--ws-accent); border: 3px solid #fff; box-shadow: 0 3px 10px rgba(11,18,32,.3); z-index: 4; display: grid; place-items: center; color: #fff; pointer-events: none; }
-  input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; z-index: 5; }
-  .cap { margin-top: 14px; color: var(--ws-muted); font-size: 12.5px; }
+* { box-sizing: border-box }
+body { margin: 0; background: #10181d; color: #e8f1f0; font: 16px/1.5 system-ui,sans-serif }
+main { width: min(1020px,92%); margin: clamp(24px,5vw,64px) auto }
+.kicker, small, output { font: 600 12px/1.5 monospace; text-transform: uppercase; letter-spacing: .07em }
+.kicker { color: #abf3cb }
+h1 { font-size: clamp(32px,5vw,56px); line-height: 1.08; letter-spacing: -.05em; margin: 12px 0; overflow-wrap: anywhere }
+p { margin: 0; max-width: 64ch; color: #c1ced2 }
+nav { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 26px 0 14px }
+button { font: 600 14px system-ui; padding: 0 14px; min-height: 46px; color: inherit; background: #202e36; border: 1px solid #4b5c62; border-radius: 7px; cursor: pointer }
+button:hover { border-color: #a7f6c7 }
+button[aria-pressed=true] { color: #102922; background: #a7f6c7 }
+output { margin-left: auto }
+.stage { display: grid; position: relative; isolation: isolate; overflow: hidden; border-radius: 12px; --wipe: 50% }
+section { grid-area: 1/1; background: #f2f3f6; color: #1c2931; min-width: 0 }
+section img, section iframe { display: block; width: 100%; height: 100%; object-fit: contain; border: 0 }
+.proposed { background: #ebf4ef; clip-path: inset(0 calc(100% - var(--wipe)) 0 0) }
+section:first-child small { display: block; text-align: right }
+.sheet { padding: clamp(14px,3vw,42px) }
+h2 { font-size: clamp(19px,3vw,28px); letter-spacing: -.04em; margin: 0 0 16px }
+.row { background: white; margin: 6px 0; padding: 16px; display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; border-radius: 6px; align-items: baseline }
+.row span { font-size: 14px; color: #59646a }
+.row strong { font-size: 14px; grid-row: span 2; align-self: center; font-weight: 500 }
+.urgent { box-shadow: inset 5px 0 #d0511e; background: #fff2de }
+.urgent strong { color: #963007; font-weight: 700 }
+input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y }
+.stage:focus-within, button:focus-visible { outline: 3px solid #a7f6c7; outline-offset: 4px }
+.seam { position: absolute; top: 0; bottom: 0; left: var(--wipe); width: 3px; background: #0d533c; transform: translateX(-50%); pointer-events: none }
+.seam::before { content: "↔"; position: absolute; top: 50%; transform: translate(-50%,-50%); width: 44px; text-align: center; font: 24px/44px system-ui; border-radius: 50%; color: white; background: #0d533c }
+.hint { margin-top: 14px; font-size: 14px }
+@media(max-width:540px) { .row { padding: 14px 10px; font-size: 14px; gap: 4px } .row strong, .row span { font-size: 12px } button { padding: 0 10px } output { width: 100% } }
+@media(prefers-reduced-motion:no-preference) { button { transition: background .15s } }
 </style>
 </head>
 <body>
-  <div class="wrap">
-    <p class="eyebrow">Before / after</p>
-    <h1>__WORK_TITLE__</h1>
-    <p class="sub">Drag the handle to wipe between today and the proposal. Replace the two <span style="font-family:ui-monospace,monospace">&lt;img&gt;</span> sources with your own shots (or live <span style="font-family:ui-monospace,monospace">&lt;iframe&gt;</span>s) of the same size.</p>
-
-    <div class="stage" id="stage" style="--wipe:50%">
-      <span class="label before">Today</span>
-      <span class="label after">Proposal</span>
-      <!-- BEFORE layer -->
-      <img class="before" alt="Current design" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='1000'%3E%3Crect width='1600' height='1000' fill='%23dfe4ec'/%3E%3Ctext x='800' y='500' text-anchor='middle' font-size='40' fill='%23838f a4' font-family='sans-serif'%3EToday (replace me)%3C/text%3E%3C/svg%3E" />
-      <!-- AFTER layer -->
-      <img class="after" alt="Proposed design" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='1000'%3E%3Crect width='1600' height='1000' fill='%23ffffff'/%3E%3Ctext x='800' y='500' text-anchor='middle' font-size='40' fill='%232c46e0' font-family='sans-serif'%3EProposal (replace me)%3C/text%3E%3C/svg%3E" />
-      <span class="seam"></span>
-      <span class="handle" aria-hidden="true">⇔</span>
-      <input type="range" min="0" max="100" value="50" aria-label="Wipe between before and after" />
+<main>
+<div class="kicker">Before / After</div>
+<h1>__WORK_TITLE__</h1>
+<p>Which print job could miss pickup? Slide across the queue to see how a warning and a specific reason change the handoff.</p>
+<nav aria-label="Comparison view">
+  <button data-value="0">Today</button>
+  <button data-value="50">Split</button>
+  <button data-value="100">Proposal</button>
+  <output for="wipe"></output>
+</nav>
+<div class="stage">
+  <section aria-label="Today">
+    <div class="sheet">
+      <small>Today</small>
+      <h2>Print queue</h2>
+      <div class="row"><b>Tickets</b><strong>Printing</strong><span>200 copies · 16:00</span></div>
+      <div class="row"><b>Floor plan</b><strong>Ready</strong><span>30 copies · 15:00</span></div>
+      <div class="row"><b>Fair poster</b><strong>On hold</strong><span>80 copies · 11:00</span></div>
     </div>
-    <p class="cap" id="cap">Showing 50% proposal</p>
-  </div>
-  <script>
-    (function () {
-      var stage = document.getElementById('stage');
-      var range = stage.querySelector('input[type="range"]');
-      var cap = document.getElementById('cap');
-      range.addEventListener('input', function () {
-        stage.style.setProperty('--wipe', range.value + '%');
-        cap.textContent = 'Showing ' + range.value + '% proposal';
-      });
-    })();
-  </script>
+  </section>
+  <section class="proposed" aria-label="Proposal">
+    <div class="sheet">
+      <small style="display:block">Proposal</small>
+      <h2>Print queue</h2>
+      <div class="row"><b>Tickets</b><strong>Printing</strong><span>200 copies · 16:00</span></div>
+      <div class="row"><b>Floor plan</b><strong>Ready</strong><span>30 copies · 15:00</span></div>
+      <div class="row urgent"><b>Fair poster</b><strong>Missing font</strong><span>80 copies · 11:00</span></div>
+    </div>
+  </section>
+  <div class="seam" aria-hidden="true"></div>
+  <input id="wipe" type="range" min="0" max="100" value="50" aria-label="Proposal visible">
+</div>
+<p class="hint">Drag the divider or use the arrow keys. The proposal is on the left.</p>
+</main>
+<script>
+const range = document.querySelector('#wipe');
+const buttons = document.querySelectorAll('[data-value]');
+function show(value) {
+  range.value = value;
+  range.parentElement.style.setProperty('--wipe', value + '%');
+  document.querySelector('.seam').hidden = value === '0' || value === '100';
+  document.querySelector('output').textContent = value + '% proposal';
+  range.setAttribute('aria-valuetext', value + '% proposal');
+  buttons.forEach(button => button.setAttribute('aria-pressed', button.dataset.value === value));
+}
+buttons.forEach(button => button.onclick = () => show(button.dataset.value));
+range.oninput = () => show(range.value);
+show(range.value);
+</script>
 </body>
 </html>

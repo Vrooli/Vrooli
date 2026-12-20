@@ -8,7 +8,8 @@
 
 SCENARIO_NAME := $(notdir $(CURDIR))
 
--include ../../mk/scenario.mk
+SCENARIO_CUSTOM_TARGETS := build
+include ../../mk/scenario.mk
 
 help: ## Show this help message
 	@printf "Web Studio scenario entrypoints\n\n"
@@ -42,24 +43,10 @@ build: ## Build API and UI artifacts
 	@cd api && GOWORK=off go build -o web-studio-api .
 	@cd ui && pnpm run build
 
-fmt: fmt-go ## Format Go code
+fmt: fmt-go fmt-ui ## Format all code
 	@:
 
-fmt-go: ## Format Go code
-	@cd api && gofmt -w .
-	@cd cli && gofmt -w .
-
-fmt-ui: ## Check UI JavaScript syntax
-	@node --check ui/src/app.js
-
 lint: lint-go lint-ui ## Lint all code
-
-lint-go: ## Vet Go code
-	@cd api && GOWORK=off go vet ./...
-	@cd cli && GOWORK=off go vet ./...
-
-lint-ui: ## Check UI JavaScript syntax
-	@node --check ui/src/app.js
 
 check: fmt lint test ## Run full quality gates
 

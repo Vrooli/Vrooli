@@ -718,8 +718,8 @@
       "selector": "[data-testid=\"account-overview-card\"]"
     },
     "settings.accountLocalAccess": {
-      "testId": "account-free-access-card",
-      "selector": "[data-testid=\"account-free-access-card\"]"
+      "testId": "account-overview-card",
+      "selector": "[data-testid=\"account-overview-card\"]"
     },
     "settings.accountPendingSync": {
       "testId": "account-pending-sync",
@@ -728,6 +728,10 @@
     "settings.openRouterKeyInput": {
       "testId": "openrouter-key-input",
       "selector": "[data-testid=\"openrouter-key-input\"]"
+    },
+    "settings.openRouterKeyDisclosure": {
+      "testId": "account-key-disclosure",
+      "selector": "[data-testid=\"account-key-disclosure\"]"
     },
     "settings.openRouterKeySave": {
       "testId": "openrouter-key-save",
@@ -1946,6 +1950,6 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "4ba7c6e08561842f4aa454706db525e4e49bb2ba4e38c4c42882e969ce755998",
-    "ui/src/consts/selectors.ts": "c6e28058cbc9c219deead9f225b42a8f9f489054433f72421797c7dc1224afd7"
+    "ui/src/consts/selectors.ts": "b9971f58848bfe9df2386aa86daa26c9b2d26cff9c1f0402a55eeaafebbdff34"
   }
 }

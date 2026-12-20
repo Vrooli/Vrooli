@@ -1,70 +1,89 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>__WORK_TITLE__</title>
-<!--
-  Web Studio work entry point (presentation page).
-
-  This page is the ENTRY POINT of a work: it is what Web Studio opens and shows on the work's card.
-  It is not the artifact itself — it is the page that presents the options ("here is version A,
-  here is version B"). For a full interactive design, link out to it. For screenshots, components or
-  mockups, put the comparison right here.
-
-  Replace the example cards below with your real versions/options and link each one to its file in this
-  same folder (for example href="v2.html" or href="shots/hero-v2.png"). Keep this file named index.html
-  so Web Studio finds it automatically; if you rename it, set "entry" in work.json.
-
-  Theme tokens: colors and the font come from the --ws-* custom properties, so Web Studio can override
-  only those to fit its theme. Hard-code your own palette if you want the page to keep its exact look.
--->
+<!-- Edit the review question and each article. Its first button opens a larger view.
+     For a full prototype, replace the button with <a href="versions/v1/index.html">…</a>.
+     Use a real relative path inside this folder. Remove the dialog and script if unused. -->
 <style>
-  :root {
-    --ws-bg: #f6f7f9;
-    --ws-surface: #ffffff;
-    --ws-line: #e3e6ec;
-    --ws-ink: #0b1220;
-    --ws-muted: #5b6676;
-    --ws-accent: #2c46e0;
-    --ws-accent-soft: #edf0ff;
-    --ws-font: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --ws-radius: 12px;
-  }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--ws-bg); color:var(--ws-ink); font:15px/1.55 var(--ws-font); }
-  .wrap { max-width:1080px; margin:0 auto; padding:44px 24px 72px; }
-  .eyebrow { font:600 11px/1 ui-monospace,Menlo,monospace; letter-spacing:.16em; text-transform:uppercase; color:var(--ws-muted); }
-  h1 { font-size:30px; letter-spacing:-.02em; margin:10px 0 6px; }
-  .sub { color:var(--ws-muted); margin:0 0 26px; max-width:66ch; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; }
-  .card { display:flex; flex-direction:column; background:var(--ws-surface); border:1px solid var(--ws-line); border-radius:var(--ws-radius); overflow:hidden; text-decoration:none; color:inherit; transition:transform .18s cubic-bezier(.2,0,0,1), box-shadow .18s; }
-  .card:hover { transform:translateY(-2px); box-shadow:0 12px 28px -12px rgba(11,18,32,.24); }
-  .card .thumb { aspect-ratio:16/10; background:color-mix(in srgb, var(--ws-line) 45%, var(--ws-surface)); display:grid; place-items:center; color:var(--ws-muted); font-size:13px; }
-  .card .body { padding:14px 16px 16px; }
-  .card b { font-size:15px; }
-  .card p { margin:4px 0 0; color:var(--ws-muted); font-size:12.5px; }
-  .tag { display:inline-block; margin-top:10px; font:600 10.5px/1 ui-monospace,Menlo,monospace; letter-spacing:.05em; text-transform:uppercase; color:var(--ws-accent); background:var(--ws-accent-soft); border-radius:99px; padding:4px 8px; }
+* { box-sizing: border-box }
+body { margin: 0; background: #faf8f1; color: #242722; font: 16px/1.5 system-ui,sans-serif }
+main { width: min(1160px,91%); margin: clamp(24px,5vw,68px) auto }
+header, footer, .bar { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 12px }
+header { font: bold 12px monospace; text-transform: uppercase; letter-spacing: .1em; padding-bottom: 16px; border-bottom: 1px solid }
+header span:first-child::before { content: "✳"; font-size: 24px; vertical-align: middle; margin-right: 10px }
+h1 { font: normal clamp(38px,6vw,82px)/1.04 Georgia,serif; letter-spacing: -.055em; margin: .55em 0 .24em; overflow-wrap: anywhere }
+p { margin: 0; color: #505549; max-width: 64ch }
+.grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,390px),1fr)); gap: 32px; margin: 36px 0 }
+article { min-width: 0 }
+h2 { font-size: 21px; letter-spacing: -.03em; margin: 16px 0 4px }
+button, a { cursor: pointer; min-height: 46px; font: inherit; color: inherit; background: none; border: 0; padding: 0 }
+:focus-visible { outline: 3px solid #054acc; outline-offset: 4px }
+.open { display: block; width: 100%; position: relative; text-align: left }
+.open::after { content: "↗"; position: absolute; top: 12px; right: 12px; background: #faf8f1; color: #171915; border-radius: 50%; width: 40px; text-align: center; font: 24px/40px system-ui }
+.open:hover::after { color: white; background: #242722 }
+.art { display: block; container-type: inline-size; aspect-ratio: 1.6; overflow: hidden; position: relative; isolation: isolate; color: #261d20 }
+.art img { width: 100%; height: 100%; object-fit: contain }
+.art b, .art small { position: absolute; left: 7%; bottom: 8%; font: bold 3cqw/1 monospace; letter-spacing: .03em }
+.art b { top: 9%; bottom: auto; font: 900 15cqw/.82 Arial,sans-serif; letter-spacing: -.09em }
+.edition { background: #ff7044 }
+.edition::before { content: ""; position: absolute; inset: -12% -16% -16% 30%; border-radius: 50%; background: repeating-radial-gradient(ellipse,#271f24 0 1.6cqw,transparent 1.7cqw 3.2cqw); transform: rotate(40deg); z-index: -1 }
+.edition b { color: #fff6cb; text-shadow: .28cqw .28cqw #261d20 }
+.edition small { background: #ff7044; padding: 1cqw }
+.date { background: #243bc1; color: #ecf8c2 }
+.date b { font: normal 29cqw/.8 Georgia,serif; letter-spacing: -.08em }
+.date::before { content: ""; position: absolute; width: 50%; aspect-ratio: 1; background: repeating-conic-gradient(#c6ee98 0deg 7deg, transparent 7deg 14deg); right: 4%; bottom: -10%; border-radius: 50% }
+.date small { line-height: 1.45 }
+footer { border-top: 1px solid #babcb2; padding-top: 16px }
+footer b { font-size: 14px }
+dialog { width: min(94%,900px); max-height: 94dvh; background: #faf8f1; padding: 16px; border: none }
+dialog::backdrop { background: #151613d9 }
+.bar { margin-bottom: 12px }
+.bar h2 { margin: 0 }
+.bar button { padding: 0 14px; border: 1px solid }
+@media(prefers-reduced-motion:no-preference) { .open::after { transition: background .18s, color .18s } }
 </style>
 </head>
 <body>
-  <div class="wrap">
-    <p class="eyebrow">Design proposal</p>
-    <h1>__WORK_TITLE__</h1>
-    <p class="sub">Present the options here. Link each card to its file in this folder. Web Studio opens this page as the work's entry point and shows the same set as versions.</p>
-
-    <div class="grid">
-      <!-- Example option. Duplicate this block per version/option and point href at the real file. -->
-      <a class="card" href="#">
-        <div class="thumb">Preview</div>
-        <div class="body">
-          <b>Option A</b>
-          <p>One-line description of this direction.</p>
-          <span class="tag">v1</span>
-        </div>
-      </a>
-      <!-- /Example option -->
-    </div>
-  </div>
+<main>
+<header><span>Print direction</span><span>Two directions</span></header>
+<h1>__WORK_TITLE__</h1>
+<p>Which poster would help a passerby remember when to visit the print fair? Open each design at a larger size before choosing.</p>
+<div class="grid">
+  <article>
+    <button class="open" aria-label="Enlarge the name-first poster">
+      <span class="art edition"><b>Print<br>Fair</b><small>18 MAY &nbsp; / &nbsp; PIER 6</small></span>
+    </button>
+    <h2>A &nbsp; Lead with the name</h2>
+    <p>The fair reads from across the street. Visitors have to get closer for the date and location.</p>
+  </article>
+  <article>
+    <button class="open" aria-label="Enlarge the date-first poster">
+      <span class="art date"><b>18</b><small>MAY &nbsp; / &nbsp; PIER 6<br>PRINT FAIR</small></span>
+    </button>
+    <h2>B &nbsp; Lead with the date</h2>
+    <p>The day fills half the sheet. The smaller type groups the month, location and event name together.</p>
+  </article>
+</div>
+<footer><b>Recommendation</b><p>Try B at the station. Check whether someone walking past can recall both the day and the month.</p></footer>
+</main>
+<dialog aria-labelledby="name">
+  <div class="bar"><h2 id="name"></h2><button id="close">Close ×</button></div>
+  <div id="stage"></div>
+</dialog>
+<script>
+const dialog = document.querySelector('dialog');
+document.querySelectorAll('button.open').forEach(button => {
+  button.onclick = () => {
+    document.querySelector('#name').textContent = button.closest('article').querySelector('h2').textContent;
+    document.querySelector('#stage').replaceChildren(button.firstElementChild.cloneNode(true));
+    dialog.showModal();
+  };
+});
+document.querySelector('#close').onclick = () => dialog.close();
+</script>
 </body>
 </html>

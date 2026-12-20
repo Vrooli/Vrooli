@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/vrooli/api-core/storage"
 )
 
 // lighthouseScores is the only data Web Studio accepts from Lighthouse:
@@ -23,7 +25,7 @@ type lighthouseScores struct {
 }
 
 func runLighthouseCLI(ctx context.Context, bin, url, device, outDir string) (lighthouseScores, error) {
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
+	if err := storage.EnsureDirectory(outDir, 0o700); err != nil {
 		return lighthouseScores{}, err
 	}
 	reportPath := filepath.Join(outDir, "lighthouse-"+device+".json")

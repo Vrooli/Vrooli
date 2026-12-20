@@ -2868,7 +2868,15 @@
     "handoff": "ハンドオフ",
     "agentPromptNew": "Vrooli グループに Chrome タブを用意しました。次のコマンドで接続してください:\nvrooli browser open --backend chrome",
     "agentPromptExisting": "Chrome タブを共有しました。次のコマンドで接続してください:\nvrooli browser open --backend chrome",
-    "agentTabsCardHint": "このブラウザーで管理タブを使うには、Vrooli Device Control 拡張機能で「エージェントが独自のタブを開くことを許可する」をオンにします。"
+    "agentTabsCardHint": "このブラウザーで管理タブを使うには、Vrooli Device Control 拡張機能で「エージェントが独自のタブを開くことを許可する」をオンにします。",
+    "storeHint": "Chrome ウェブストアから拡張機能を一度追加してください。以降は Chrome が自動的に更新します。",
+    "storeUpdate": "Chrome ウェブストアがこの拡張機能を自動的に更新します。更新が終わったら再確認してください。",
+    "reloadExtension": "拡張機能を再読み込み",
+    "reloadingExtension": "拡張機能を再読み込み中…",
+    "reloaded": "拡張機能を再読み込みしました。",
+    "reloadBusy": "Chrome はタブ共有、録画、または保留中のリクエストを処理中です。完了してから拡張機能を再読み込みしてください。",
+    "reconnecting": "再読み込みを要求しました。Chrome の再接続を待っています…",
+    "updateRequired": "このブラウザー拡張機能は非互換の契約を報告しています。ブラウザー共有を使用する前に再読み込みまたは更新してください。"
   },
   "workspaceTargetPicker": {
     "chrome": "Google Chrome",

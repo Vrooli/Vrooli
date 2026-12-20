@@ -613,7 +613,9 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     const motion = input.type === "wheel" || (input.type === "pointer" && input.phase === "move");
     const flush = motion ? frame?.flushMotion : undefined;
     const editing = input.type === "key" && isRepeatableBrowserKey(input.key);
-    if ((motion || editing || input.type === "text" || (input.type === "navigate" || input.type === "history")) && frame?.inputSource && !flush?.aborted) {
+    const navigation = input.type === "navigate" || input.type === "history";
+    const expectsReceipt = input.type === "text" || (navigation && (Boolean(frame?.inputSource) || session?.mode !== "user-attached"));
+    if ((motion || editing || expectsReceipt) && !flush?.aborted) {
       receipt = new Promise((resolve, reject) => {
         const release = () => settle();
         const settle = (message?: string) => {
@@ -625,7 +627,9 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
         };
         const timer = motion || editing
           ? window.setTimeout(() => settle(), editing ? 500 : 80)
-          : window.setTimeout(() => settle((input.type === "navigate" || input.type === "history") ? "Chrome did not confirm navigation. Check the shared tab before trying again." : "The browser did not confirm the text. Check before sending again."), textReceiptTimeoutMs);
+          : window.setTimeout(() => settle(navigation
+            ? (session?.mode === "user-attached" ? "Chrome did not confirm navigation. Check the shared tab before trying again." : "The browser did not confirm navigation. Check the page before trying again.")
+            : "The browser did not confirm the text. Check before sending again."), textReceiptTimeoutMs);
         pendingInput.current = { id: inputID, settle };
         flush?.addEventListener("abort", release, { once: true });
       });

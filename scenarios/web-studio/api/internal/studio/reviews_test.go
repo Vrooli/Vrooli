@@ -5,6 +5,7 @@ import (
 )
 
 func TestUnifiedReviewsFoldDecisionsIntoVersions(t *testing.T) {
+	t.Log("[REQ:WS-P1-006]")
 	st, ctx := newTestStudio(t)
 	dir := t.TempDir()
 	writeFixture(t, dir, "index.html", `<!doctype html><html><body><h1>Review stream</h1></body></html>`)
@@ -84,6 +85,7 @@ func TestUnifiedReviewsFoldDecisionsIntoVersions(t *testing.T) {
 }
 
 func TestAnswerDecisionWithReviewEntry(t *testing.T) {
+	t.Log("[REQ:WS-P0-007]")
 	st, ctx := newTestStudio(t)
 	dir := t.TempDir()
 	writeFixture(t, dir, "index.html", `<!doctype html><html><body><h1>Decision entry</h1></body></html>`)

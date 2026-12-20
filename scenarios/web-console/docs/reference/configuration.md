@@ -45,6 +45,13 @@ keeps the short-lived federation registry in memory and preserves reconnect
 sequence state while it is running. A future Bridge-owned lease/session
 contract is required before remote restart recovery can be promised.
 
+### Chrome extension installation
+
+| Variable | Purpose |
+|----------|---------|
+| `VROOLI_DEVICE_CONTROL_EXTENSION_DIR` | Optional explicit local Device Control extension source directory used by the Chrome connection descriptor. |
+| `VROOLI_DEVICE_CONTROL_EXTENSION_STORE_URL` | Optional HTTPS Chrome Web Store listing URL. The connection surface offers Store install/update and still detects an already-installed extension through its handshake. Invalid values are ignored. |
+
 ### Session & Memory
 
 | Variable | Default | Range | Impact |

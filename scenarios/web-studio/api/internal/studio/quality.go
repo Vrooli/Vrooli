@@ -37,16 +37,17 @@ var verdictPoints = map[string]float64{
 }
 
 type findingRow struct {
-	VersionID string
-	ID        string
-	Severity  string
-	Facet     string
-	Skill     string
-	State     string
-	Title     string
-	WorkID    string
-	Label     string
-	WorkTitle string
+	CarriedFrom string
+	VersionID   string
+	ID          string
+	Severity    string
+	Facet       string
+	Skill       string
+	State       string
+	Title       string
+	WorkID      string
+	Label       string
+	WorkTitle   string
 }
 
 type qualityVersion struct {
@@ -107,7 +108,13 @@ func (s *Studio) qualityLedger(ctx context.Context) (QualityLedger, error) {
 	facetTotals := map[string]int{}
 	facetOpen := map[string]int{}
 	fixQueue := []FixQueueItem{}
+	// Keep historical skill attribution for recorded reviews.
 	for _, f := range findings {
+		if ev := ensure(f.Skill); ev != nil {
+			ev.Versions[f.VersionID] = true
+		}
+	}
+	for _, f := range currentFindings(findings) {
 		open := f.State != "resolved" && f.State != "dismissed"
 		facet := f.Facet
 		if facet == "" {
@@ -118,7 +125,6 @@ func (s *Studio) qualityLedger(ctx context.Context) (QualityLedger, error) {
 			facetOpen[facet]++
 		}
 		if ev := ensure(f.Skill); ev != nil {
-			ev.Versions[f.VersionID] = true
 			ev.Facets[facet] = true
 			ev.Total++
 			if open {
@@ -139,6 +145,9 @@ func (s *Studio) qualityLedger(ctx context.Context) (QualityLedger, error) {
 		}
 	}
 	for versionID, names := range traceSkills {
+		if _, active := versions[versionID]; !active {
+			continue
+		}
 		for _, name := range names {
 			if ev := ensure(name); ev != nil {
 				ev.Versions[versionID] = true
@@ -175,7 +184,13 @@ func (s *Studio) qualityLedger(ctx context.Context) (QualityLedger, error) {
 		if trusted {
 			mean := verdictSum / float64(reviews)
 			penalty := 0.0
+			// Keep historical skill attribution for recorded reviews.
 			for _, f := range findings {
+				if ev := ensure(f.Skill); ev != nil {
+					ev.Versions[f.VersionID] = true
+				}
+			}
+			for _, f := range currentFindings(findings) {
 				if f.Skill != ev.Name || f.State == "resolved" || f.State == "dismissed" {
 					continue
 				}
@@ -223,7 +238,7 @@ func (s *Studio) qualityLedger(ctx context.Context) (QualityLedger, error) {
 	if len(fixQueue) > 12 {
 		fixQueue = fixQueue[:12]
 	}
-	return QualityLedger{Skills: ledgerSkills, Facets: facets, FixQueue: fixQueue}, nil
+	return QualityLedger{Patterns: recurring(findings, ""), Skills: ledgerSkills, Facets: facets, FixQueue: fixQueue}, nil
 }
 
 func (s *Studio) qualityVersions(ctx context.Context) (map[string]qualityVersion, error) {
@@ -246,7 +261,7 @@ func (s *Studio) qualityVersions(ctx context.Context) (map[string]qualityVersion
 }
 
 func (s *Studio) qualityFindings(ctx context.Context) ([]findingRow, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT f.version_id, f.id, COALESCE(f.severity,'medium'), COALESCE(f.facet,'Craft'), COALESCE(f.skill,''), COALESCE(f.state,'open'), COALESCE(f.title,''), v.work_id, v.label, w.title FROM findings f JOIN versions v ON v.id=f.version_id JOIN works w ON w.id=v.work_id ORDER BY CASE f.severity WHEN 'blocker' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, f.seq, f.id`)
+	rows, err := s.db.QueryContext(ctx, `SELECT f.version_id, f.id, COALESCE(f.severity,'medium'), COALESCE(f.facet,'Craft'), COALESCE(f.skill,''), COALESCE(f.state,'open'), COALESCE(f.title,''), v.work_id, v.label, w.title, COALESCE(f.carried_from,'') FROM findings f JOIN versions v ON v.id=f.version_id JOIN works w ON w.id=v.work_id WHERE COALESCE(w.archived,0)=0 ORDER BY CASE f.severity WHEN 'blocker' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, f.seq, f.id, v.id`)
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +269,7 @@ func (s *Studio) qualityFindings(ctx context.Context) ([]findingRow, error) {
 	var out []findingRow
 	for rows.Next() {
 		var f findingRow
-		if err := rows.Scan(&f.VersionID, &f.ID, &f.Severity, &f.Facet, &f.Skill, &f.State, &f.Title, &f.WorkID, &f.Label, &f.WorkTitle); err != nil {
+		if err := rows.Scan(&f.VersionID, &f.ID, &f.Severity, &f.Facet, &f.Skill, &f.State, &f.Title, &f.WorkID, &f.Label, &f.WorkTitle, &f.CarriedFrom); err != nil {
 			return nil, err
 		}
 		out = append(out, f)

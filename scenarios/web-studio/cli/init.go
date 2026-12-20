@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/vrooli/api-core/storage"
 )
 
 // templateNames lists the bundled entry templates in a stable, human-readable order.
@@ -53,7 +55,7 @@ func cmdInit(args []string) error {
 	project := fs.String("project", "", "Project id or name")
 	target := fs.String("target", "", "Target scenario or app")
 	scope := fs.String("scope", "page set", "Scope (full|page|page set|component|component set|one-off)")
-	template := fs.String("template", "presentation", "Entry template")
+	template := fs.String("template", "presentation", "Entry template ("+templateNames()+")")
 	force := fs.Bool("force", false, "Write into a non-empty folder")
 	asJSON := fs.Bool("json", false, "JSON output")
 	if err := parseArgs(fs, args); err != nil {
@@ -75,35 +77,58 @@ func cmdInit(args []string) error {
 	if slug == "" {
 		slug = worksSlug(title)
 	}
-	if slug == "" {
+	if !folderID(slug) {
 		return errors.New("could not derive a work id; pass --id")
 	}
 	dir := filepath.Join(home, slug)
 	if ents, err := os.ReadDir(dir); err == nil && len(ents) > 0 && !*force {
 		return fmt.Errorf("%s already has files; pass --force to add the scaffold anyway", dir)
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := storage.EnsureDirectory(dir, 0o700); err != nil {
 		return err
 	}
 	cfg := workConfig{
 		Title: title, Project: strings.TrimSpace(*project), Target: strings.TrimSpace(*target),
-		Artifact: "html", Scope: strings.TrimSpace(*scope), Entry: "index.html",
+		Artifact: "html", Scope: strings.TrimSpace(*scope), Entry: "index.html", Label: "presentation",
 	}
 	raw, _ := json.MarshalIndent(cfg, "", "  ")
-	if err := os.WriteFile(filepath.Join(dir, "work.json"), append(raw, '\n'), 0o644); err != nil {
+	if err := storage.WriteFileAtomic(filepath.Join(dir, "work.json"), append(raw, '\n'), 0o600); err != nil {
 		return err
 	}
 	page := strings.ReplaceAll(tmpl, "__WORK_TITLE__", html.EscapeString(title))
-	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte(page), 0o644); err != nil {
+	if err := storage.WriteFileAtomic(filepath.Join(dir, "index.html"), []byte(page), 0o600); err != nil {
 		return err
 	}
 	if *asJSON {
-		printJSON(map[string]any{"work": slug, "path": dir, "title": title, "entry": "index.html"})
+		printJSON(map[string]any{"work": slug, "path": dir, "title": title, "entry": "index.html", "label": cfg.Label, "template": *template})
 		return nil
 	}
 	fmt.Printf("created work folder %s\n", dir)
 	fmt.Printf("  work.json    title, project, entry (edit to add target/scope/notes)\n")
 	fmt.Printf("  index.html   entry page (%s template; edit it, link your files)\n", *template)
-	fmt.Printf("next: drop your files in %s, then run `web-studio works sync`\n", dir)
+	fmt.Printf("next: compose inputs for presentation, edit your files, then run `web-studio works sync %s`\n", slug)
+	return nil
+}
+
+func cmdTemplates(args []string) error {
+	fs := newFS("templates")
+	asJSON := fs.Bool("json", false, "JSON output")
+	if err := parseArgs(fs, args); err != nil {
+		return err
+	}
+	options := map[string]string{
+		"presentation": "Present independent directions and link to their full prototypes.",
+		"review-shell": "Switch live app states and show contextual HTML notes alongside the preview.",
+		"before-after": "Compare two aligned views of the same page or component.",
+		"gallery":      "Inspect a set of screenshots, variants or component states together.",
+	}
+	if *asJSON {
+		printJSON(options)
+		return nil
+	}
+	for _, name := range strings.Split(templateNames(), ", ") {
+		fmt.Printf("%-14s %s\n", name, options[name])
+	}
+	fmt.Println("Start with web-studio init <title> --template <name> --json")
 	return nil
 }

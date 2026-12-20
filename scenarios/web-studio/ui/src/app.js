@@ -1,3 +1,5 @@
+import { studioUrl } from './interop.js';
+import { primaryVersion, quickVersions, traceFor, tracePromptText } from './work-model.js';
 /* Web Studio — operational design workspace UI. Reads and writes the Web Studio API. */
 (function () {
   'use strict';
@@ -106,7 +108,7 @@
   /* ---------- API client ---------- */
   const api = {
     async request(path, opts = {}) {
-      const res = await fetch(path, {
+      const res = await fetch(studioUrl(path), {
         headers: opts.body && !(opts.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {},
         ...opts,
         body: opts.body && !(opts.body instanceof FormData) ? JSON.stringify(opts.body) : opts.body
@@ -131,6 +133,13 @@
   async function loadOverview() {
     const data = await api.get('/api/v1/overview');
     works = data.works || {};
+    for (const work of Object.values(works)) {
+      if (work.thumb) work.thumb = studioUrl(work.thumb);
+      for (const version of work.versions || []) {
+        if (version.preview) version.preview = studioUrl(version.preview);
+        if (version.thumb) version.thumb = studioUrl(version.thumb);
+      }
+    }
     projects = data.projects || {};
     projectOrder = data.projectOrder || [];
     workOrder = data.workOrder || [];
@@ -161,7 +170,7 @@
     compareWorkId: null, compareA: null, compareB: null,
     capture: { running: false, workId: null, versionLabel: null, step: 0, timer: null },
     modal: null, palette: { open: false, query: '', index: 0 },
-    posture: 'adaptive', exportText: '', collapsedProjects: {}, inputBlock: null,
+    exportText: '', collapsedProjects: {}, inputBlock: null,
     drawTool: 'select', markupColor: '#ff5757',
     feedbackDraft: { body: '', verdict: '', decisionChoice: '', ratings: {}, markups: [], attachments: [], draftShape: null, ratingOpen: false, verdictOpen: false, highlightMarkup: null },
     railWidth: (() => { const s = Number(store.get('web-studio.rail.width.v2')); return s > 0 ? s : null; })(),
@@ -177,41 +186,24 @@
     if (!w) return null;
     return w.versions.find(v => v.label === label) || w.versions[0] || null;
   }
-  function latestVersion(w) { return w ? w.versions[0] || null : null; }
-  // The work's declared entry point (its presentation/main version), else the newest version.
-  function primaryVersion(w) {
-    if (!w) return null;
-    if (w.primaryLabel) {
-      const v = w.versions.find(x => x.label === w.primaryLabel);
-      if (v) return v;
-    }
-    return w.versions[0] || null;
-  }
-  // Where a work opens from the grid/sidebar: straight to its declared entry version (the actual design),
-  // falling back to the work overview only when there is no version to show. The work overview stays
-  // reachable from the version breadcrumb.
   function workEntryHref(w) {
     const v = primaryVersion(w);
     return v ? `#/work/${esc(w.id)}/${esc(v.label)}` : `#/work/${esc(w.id)}`;
   }
-  function workRecency(w) {
-    const v = latestVersion(w);
-    return String((v && v.date) || (w && w.updated) || '');
-  }
   function sortWorks(ids) {
     const arr = [...ids];
     if (state.librarySort === 'name') arr.sort((a, b) => String(works[a].title || '').localeCompare(String(works[b].title || '')));
-    else if (state.librarySort === 'status') arr.sort((a, b) => workStatus(works[a]).label.localeCompare(workStatus(works[b]).label) || workRecency(works[b]).localeCompare(workRecency(works[a])));
-    else arr.sort((a, b) => workRecency(works[b]).localeCompare(workRecency(works[a])));
+    else if (state.librarySort === 'status') arr.sort((a, b) => workStatus(works[a]).label.localeCompare(workStatus(works[b]).label));
+    // The API orders by update time. Relative display dates cannot be sorted as strings.
     return arr;
   }
   function workStatus(w) {
     if (w && w.archived) return { key: 'archived', label: 'Archived', chip: 'chip-muted' };
-    const v = latestVersion(w);
+    const v = primaryVersion(w);
     if (!v) return { key: 'draft', label: 'Draft', chip: 'chip-muted' };
     if (v.status === 'in_review') return { key: 'in_review', label: 'In review', chip: 'chip-info' };
     if (v.status === 'draft') return { key: 'draft', label: 'Draft', chip: 'chip-muted' };
-    if (v.feedback && v.feedback.recorded) {
+    if (v.feedback && v.feedback.recorded && v.feedback.verdict) {
       if (v.feedback.verdict === 'Approve') return { key: 'approved', label: 'Approved', chip: 'chip-success' };
       if (v.feedback.verdict === 'Needs work') return { key: 'needs_work', label: 'Needs work', chip: 'chip-warning' };
       return { key: 'promising', label: 'Promising', chip: 'chip-info' };
@@ -229,24 +221,8 @@
     return '<span class="chip chip-muted"><span class="dot"></span>Reviewed</span>';
   }
   function openFindings(v) { return (v.findings || []).filter(f => f.state !== 'resolved' && f.state !== 'dismissed'); }
-  function findingsSummary(v) {
-    const open = openFindings(v);
-    if (!open.length) return 'No open findings';
-    const counts = { blocker: 0, high: 0, medium: 0, low: 0 };
-    open.forEach(f => { counts[f.severity] = (counts[f.severity] || 0) + 1; });
-    const parts = [];
-    if (counts.blocker) parts.push(`${counts.blocker} blocker${counts.blocker > 1 ? 's' : ''}`);
-    if (counts.high) parts.push(`${counts.high} high`);
-    if (!parts.length) parts.push(`${open.length} open`);
-    return parts.join(' · ');
-  }
   function sortedVersionsAsc(w) {
     return [...w.versions].sort((a, b) => parseInt(a.label.replace(/\D/g, ''), 10) - parseInt(b.label.replace(/\D/g, ''), 10));
-  }
-  function previousVersion(w, v) {
-    const asc = sortedVersionsAsc(w);
-    const i = asc.findIndex(x => x.label === v.label);
-    return i > 0 ? asc[i - 1] : null;
   }
   function decisionForVersion(w, v) {
     if (!w || !v) return null;
@@ -264,7 +240,6 @@
     if (r.decisionId && decisions[r.decisionId]) return decisions[r.decisionId];
     return decisionForVersion(getWork(r.workId), reviewVersion(r));
   }
-  function isDecisionVersion(w, v) { return Boolean(decisionForVersion(w, v)); }
   function reviewCounts() {
     let needs = 0, queued = 0, decided = 0;
     reviewsList.forEach(r => {
@@ -383,23 +358,11 @@
     return JSON.stringify({
       work: w.id, version: v.label, verdict: f.verdict, scores: f.scores,
       notes: f.notes || '(none)', markups, attachments, entries,
-      open_findings: open, posture: state.posture, recorded: f.recorded
+      open_findings: open, posture: v.trace?.agent === 'web-studio import' ? undefined : v.trace?.posture, recorded: f.recorded
     }, null, 2);
   }
 
-  function traceFor(w, v) {
-    if (!w || !v) return null;
-    if (v.trace) {
-      const t = v.trace;
-      const blocks = Array.isArray(t.blocks) ? t.blocks : [];
-      return { ...t, contextLimit: Number(t.contextLimit) || 12000, blocks, total: blocks.reduce((n, b) => n + (Number(b.tokens) || 0), 0) };
-    }
-    return null;
-  }
   const INPUT_KIND_LABEL = { policy: 'Studio policy', brief: 'Brief', direction: 'Direction', skills: 'Skills', facts: 'Grounding', refs: 'References', kit: 'Design kit', feedback: 'Feedback', config: 'Config' };
-  function tracePromptText(trace) {
-    return trace.blocks.map((b, i) => `### ${i + 1}. ${b.title} — ${b.source} (${b.tokens} tokens)\n${b.prompt}`).join('\n\n');
-  }
 
   /* ---------- theme ---------- */
   const mqDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -408,6 +371,8 @@
     const resolved = state.theme === 'system' ? (mqDark && mqDark.matches ? 'dark' : 'light') : state.theme;
     document.documentElement.dataset.theme = resolved;
     document.documentElement.style.colorScheme = resolved;
+    const shellFrame = document.querySelector("#detailBody iframe.shell-frame");
+    if (shellFrame) WebStudioShell.mount(document.querySelector("#previewFrame").dataset.preview, shellOverrideCss());
     $$('.theme-btn').forEach(b => {
       const on = b.dataset.themeValue === state.theme;
       b.classList.toggle('active', on);
@@ -527,87 +492,6 @@
   }
 
   /* ---------- charts ---------- */
-  function trendChart(asc, v) {
-    const metric = state.metricChart || 'perf';
-    const configs = {
-      perf: {
-        title: 'Lighthouse performance', sub: 'Desktop and mobile · higher is better',
-        min: 0, max: 100, ticks: [0, 25, 50, 75, 100], unit: '', format: x => Math.round(x),
-        series: [
-          { key: 'desktop', label: 'Desktop', get: x => x.metrics && x.metrics.desktop.perf != null ? x.metrics.desktop.perf : null },
-          { key: 'mobile', label: 'Mobile', get: x => x.metrics && x.metrics.mobile.perf != null ? x.metrics.mobile.perf : null }
-        ]
-      },
-      lcp: {
-        title: 'Largest Contentful Paint', sub: 'Desktop and mobile seconds · lower is better',
-        min: 0, max: 5, ticks: [0, 1, 2, 3, 4, 5], unit: 's', format: x => x.toFixed(1),
-        series: [
-          { key: 'desktop', label: 'Desktop', get: x => x.metrics ? x.metrics.desktop.lcp : null },
-          { key: 'mobile', label: 'Mobile', get: x => x.metrics ? x.metrics.mobile.lcp : null }
-        ]
-      },
-      js: {
-        title: 'JavaScript bundle', sub: 'Shipped KiB · lower is better',
-        min: 0, max: 1000, ticks: [0, 250, 500, 750, 1000], unit: '', format: x => Math.round(x),
-        series: [
-          { key: 'bundle', label: 'JS bundle', get: x => x.metrics ? x.metrics.jsKb : null }
-        ]
-      }
-    };
-    const conf = configs[metric] || configs.perf;
-    const W = 560, H = 226, L = 40, R = 18, T = 18, B = 30;
-    const iw = W - L - R, ih = H - T - B;
-    const n = asc.length;
-    const xAt = i => n <= 1 ? L + iw / 2 : L + (i / (n - 1)) * iw;
-    const yAt = val => T + (1 - (val - conf.min) / (conf.max - conf.min)) * ih;
-    let grid = '';
-    conf.ticks.forEach(t => {
-      const y = yAt(t);
-      grid += `<line class="grid-line" x1="${L}" y1="${y}" x2="${W - R}" y2="${y}"/>`;
-      grid += `<text class="axis-label" x="${L - 8}" y="${y + 3}" text-anchor="end">${conf.format(t)}${conf.unit}</text>`;
-    });
-    let xlabels = '';
-    asc.forEach((x, i) => {
-      const cur = x.label === v.label;
-      xlabels += `<text class="axis-label ${cur ? 'axis-current' : ''}" x="${xAt(i)}" y="${H - 9}" text-anchor="middle">${esc(x.label)}</text>`;
-    });
-    const curIdx = asc.findIndex(x => x.label === v.label);
-    let guide = '';
-    if (curIdx >= 0) {
-      const gx = xAt(curIdx);
-      guide = `<line class="current-guide" x1="${gx}" y1="${T}" x2="${gx}" y2="${H - B}"/>`;
-    }
-    let lines = '', dots = '', tags = '';
-    conf.series.forEach(sr => {
-      const vals = asc.map(sr.get);
-      const pts = vals.map((val, i) => val == null ? null : [xAt(i), yAt(val)]);
-      const valid = pts.filter(Boolean);
-      if (!valid.length) return;
-      const path = valid.map((pt, i) => `${i ? 'L' : 'M'}${pt[0].toFixed(1)} ${pt[1].toFixed(1)}`).join(' ');
-      lines += `<path class="line-${sr.key}" d="${path}"/>`;
-      pts.forEach((pt, i) => {
-        if (!pt) return;
-        const x = asc[i];
-        const cur = x.label === v.label;
-        dots += `<circle class="dot-${sr.key}${cur ? ' dot-current' : ''}" cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="${cur ? 4.5 : 3.1}"><title>${esc(x.label)} · ${esc(sr.label)} · ${conf.format(vals[i])}${conf.unit}</title></circle>`;
-        if (cur) {
-          const off = conf.series.length > 1 ? (sr.key === 'desktop' ? -11 : 17) : -11;
-          tags += `<text class="value-tag" x="${pt[0].toFixed(1)}" y="${(pt[1] + off).toFixed(1)}" text-anchor="middle">${conf.format(vals[i])}${conf.unit}</text>`;
-        }
-      });
-    });
-    const legend = conf.series.map(sr => `<span><i class="${sr.key}"></i>${esc(sr.label)}</span>`).join('');
-    const desc = asc.filter(x => x.metrics).map(x => `${x.label}: ${conf.series.map(sr => `${sr.label} ${conf.format(sr.get(x))}${conf.unit}`).join(', ')}`).join('; ');
-    return `<div class="chart-card chart-wide">
-      <div class="chart-head">
-        <div><div class="chart-title">${esc(conf.title)}</div><div class="chart-sub">${esc(conf.sub)}</div></div>
-        <div class="legend">${legend}</div>
-      </div>
-      <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(conf.title)} across versions. ${esc(desc)}">
-        ${grid}${guide}${lines}${dots}${tags}${xlabels}
-      </svg>
-    </div>`;
-  }
 
   /* ---------- shared snippets ---------- */
   function breadcrumb(items) {
@@ -620,11 +504,6 @@
   function workStatusChip(w) {
     const s = workStatus(w);
     return `<span class="chip ${s.chip}"><span class="dot"></span>${esc(s.label)}</span>`;
-  }
-  function checkIcon(status) {
-    if (status === 'pass') return `<span class="check-ico">${icon('check')}</span>`;
-    if (status === 'warn') return `<span class="check-ico warn">${icon('alert')}</span>`;
-    return `<span class="check-ico bad">${icon('xCircle')}</span>`;
   }
   const SEV_LABEL = { blocker: 'Blocker', high: 'High', medium: 'Medium', low: 'Low' };
   const SEV_ORDER = { blocker: 0, high: 1, medium: 2, low: 3 };
@@ -675,35 +554,26 @@
     const letters = words.slice(0, 2).map(w => w[0]).join('').toUpperCase();
     return letters || '·';
   }
-  function imageEvidenceBlock(v) {
-    const dims = (v.imageDims || 'asset').replace(/ × /g, '×');
-    return `<span class="perf-line"><span class="perf-k">Image</span><b class="perf-v">${esc(dims)}</b></span><span class="perf-line"><span class="perf-k">Review</span><span class="cell-sub">Still asset</span></span>`;
-  }
-  function workRow(w) {
-    const latest = primaryVersion(w);
+  function workCard(w, pending = []) {
+    const primary = primaryVersion(w);
     const st = workStatus(w);
-    const mainPage = latest && latest.entry ? latest.entry : '';
-    const thumb = w.thumb
-      ? `<img src="${esc(w.thumb)}" alt="" loading="lazy" />`
-      : `<span class="wc-thumb-empty" aria-hidden="true">${icon('layout')}<span class="wc-mono">${esc(titleInitials(w.title))}</span></span>`;
-    const search = `${w.title} ${w.target} ${w.kind} ${workScope(w)} ${w.formatLabel || ''} ${st.label} ${mainPage} ${projectOf(w).name}`.toLowerCase();
-    const findings = latest ? findingsSummaryHtml(latest) : '<span class="cell-empty">—</span>';
-    const evidence = latest ? (latest.metrics ? perfBlock(latest.metrics) : (isImageVersion(latest) ? imageEvidenceBlock(latest) : '<span class="cell-empty">Not captured</span>')) : '<span class="cell-empty">Not captured</span>';
-    return `<a class="work-card" href="${workEntryHref(w)}" data-kind="${esc(filterKind(w))}" data-status="${esc(st.key)}" data-project="${esc(w.projectId)}" data-archived="${w.archived ? '1' : '0'}" data-search="${esc(search)}">
-      <div class="wc-cover">${thumb}<span class="wc-status">${workStatusChip(w)}</span></div>
+    const mainPage = primary && primary.entry ? primary.entry : '';
+    const cover = primary?.thumb || w.thumb;
+    const thumb = cover
+      ? `<img src="${esc(cover)}" alt="" loading="lazy" />`
+      : `<span class="wc-thumb-empty" aria-hidden="true"><span class="wc-mono">${esc(titleInitials(w.title))}</span></span>`;
+    const search = `${w.title} ${w.target || ''} ${w.kind || ''} ${w.versions.map(v => v.label).join(' ')} ${workScope(w)} ${w.formatLabel || ''} ${st.label} ${mainPage} ${projectOf(w).name}`.toLowerCase();
+    return `<article class="work-card" data-pending="${pending.length}" data-kind="${esc(filterKind(w))}" data-status="${esc(st.key)}" data-project="${esc(w.projectId)}" data-archived="${w.archived ? '1' : '0'}" data-search="${esc(search)}">
+      <a class="wc-open" href="${workEntryHref(w)}"><div class="wc-cover">${thumb}</div>
       <div class="wc-body">
-        <div class="w-title-line"><span class="w-title">${esc(w.title)}</span><span class="format-chip fmt-${esc(workFormat(w))}">${esc(w.formatLabel || 'HTML')}</span></div>
-        <div class="w-sub"><span class="w-project">${esc(projectOf(w).name)}</span><span class="dot-sep">·</span><span class="mono">${esc(w.target)}</span><span class="dot-sep">·</span><span>${esc(workScope(w))}</span></div>
+        <span class="w-title">${esc(w.title)}</span>
         <div class="wc-foot">
-          <span class="wc-version">${latest ? `<span class="v-label">${esc(latest.label)}</span><span class="cell-sub">${w.versions.length} ${w.versions.length === 1 ? 'version' : 'versions'}</span>` : '<span class="cell-empty">No versions</span>'}</span>
-          <span class="wc-chevron" aria-hidden="true">${icon('chevronRight')}</span>
+          <span class="wc-version">${primary ? `<span class="v-label">${esc(primary.label)}</span><span>${w.versions.length} version${w.versions.length === 1 ? '' : 's'}</span>` : 'No versions'}</span>
+          ${workStatusChip(w)}
         </div>
-        <div class="wc-evidence">
-          <span class="wc-evidence-perf">${evidence}</span>
-          <span class="wc-evidence-findings">${findings}</span>
-        </div>
-      </div>
-    </a>`;
+      </div></a>
+      ${pending.map(r => `<a class="wc-ask" href="#/work/${esc(w.id)}/${esc(r.versionLabel)}">Needs answer · ${esc(r.versionLabel)} ${icon('chevronRight')}</a>`).join('')}
+    </article>`;
   }
   function applyLibraryFilters() {
     const q = state.libraryQuery.trim().toLowerCase();
@@ -721,9 +591,10 @@
         ok = archived;
       } else if (archived) {
         ok = false;
+      } else if (f === 'needs') {
+        ok = Number(row.dataset.pending) > 0;
       } else if (f !== 'all') {
-        const statusFilters = ['in_review', 'needs_work', 'approved', 'draft', 'promising', 'reviewed'];
-        ok = statusFilters.includes(f) ? status === f : kind === f;
+        ok = status === f || kind === f;
       }
       if (ok && p !== 'all') ok = proj === p;
       if (ok && q) ok = search.includes(q);
@@ -733,27 +604,48 @@
     const empty = $('#libraryEmpty');
     if (empty) empty.hidden = visible > 0;
     const count = $('#libraryCount');
-    if (count) count.textContent = `${visible} of ${workOrder.length} works`;
+    if (count) {
+      const total = workOrder.filter(id => Boolean(works[id].archived) === (f === 'archived')).length;
+      count.textContent = `${visible} of ${total} ${f === 'archived' ? 'archived' : 'active'} works`;
+    }
+  }
+  function workViews() {
+    const needs = reviewCounts().needs;
+    return `<nav class="tabs work-views" aria-label="Works view">
+      <a class="tab-btn ${state.route === 'works' ? 'active' : ''}" href="#/works" ${state.route === 'works' ? 'aria-current="page"' : ''}>Gallery</a>
+      <a class="tab-btn ${state.route === 'reviews' ? 'active' : ''}" href="#/reviews" ${state.route === 'reviews' ? 'aria-current="page"' : ''}>Reviews <span class="tab-count">${reviewsList.length}</span></a>
+      ${needs ? `<a class="work-needs" href="#/reviews/needs">${needs} need${needs === 1 ? 's' : ''} an answer ${icon('chevronRight')}</a>` : ''}
+    </nav>`;
   }
   function viewLibrary() {
-    const totalVersions = workOrder.reduce((n, id) => n + works[id].versions.length, 0);
-    const filters = [['all', 'All'], ['html', 'HTML'], ['image', 'Images'], ['component', 'Components'], ['in_review', 'In review'], ['needs_work', 'Needs work'], ['approved', 'Approved'], ['archived', 'Archived']];
-    const rows = sortWorks(workOrder).map(id => workRow(works[id])).join('');
+    const filters = [
+      ['all', 'All works'], ['needs', 'Needs answer'], ['in_review', 'In review'],
+      ['needs_work', 'Needs work'], ['approved', 'Approved'], ['promising', 'Promising'],
+      ['draft', 'Draft'], ['reviewed', 'Reviewed'], ['html', 'HTML'], ['image', 'Images'],
+      ['component', 'Components'], ['archived', 'Archived']
+    ];
+    const pending = new Map();
+    for (const review of reviewsList) {
+      if (review.state !== 'needs_answer') continue;
+      if (!pending.has(review.workId)) pending.set(review.workId, []);
+      pending.get(review.workId).push(review);
+    }
+    const rows = sortWorks(workOrder).map(id => workCard(works[id], pending.get(id))).join('');
     return `<div class="page works-page">
       <header class="page-head">
         <div class="page-head-main">
           <h1 class="page-title">Works</h1>
-          <p class="page-sub">${workOrder.length} ${workOrder.length === 1 ? 'redesign' : 'redesigns'} · ${totalVersions} versions across ${projectOrder.length} ${projectOrder.length === 1 ? 'area' : 'areas'}. Landing pages, app pages, components, one-offs and screenshot-only image studies all run through the same version, evidence, input and review loop.</p>
         </div>
         <div class="page-actions">
           <button class="btn btn-sm" type="button" data-action="new-project">${icon('folder')} New project</button>
           <button class="btn btn-primary" type="button" data-action="new-work">${icon('plus')} New work</button>
         </div>
       </header>
+      ${workViews()}
       <div class="page-toolbar">
-        <div class="seg" role="group" aria-label="Filter works">
-          ${filters.map(([id, label]) => `<button type="button" class="${state.libraryFilter === id ? 'active' : ''}" data-action="set-library-filter" data-filter="${id}">${label}</button>`).join('')}
-        </div>
+        <label class="sort-field"><span class="sort-label">Show</span>
+          <select id="libraryFilter">${filters.map(([id,label]) => `<option value="${id}"${state.libraryFilter === id ? ' selected' : ''}>${label}</option>`).join('')}</select>
+        </label>
         <label class="search-field" aria-label="Filter works">
           ${icon('search')}
           <input id="librarySearch" type="search" placeholder="Filter by name, target or project…" value="${esc(state.libraryQuery)}" autocomplete="off" />
@@ -775,13 +667,13 @@
         </label>
       </div>
       <div class="works-grid works-grid-all" id="worksGrid">${rows}</div>
-      <div class="empty-state hidden" id="libraryEmpty">
+      <div class="empty-state" hidden id="libraryEmpty">
         ${icon('search')}
         <b>No works match these filters</b>
-        <p>Clear the search or switch the filter to see all ${workOrder.length} works.</p>
+        <p>Clear the search or switch the filter to see more works.</p>
         <button class="btn btn-sm" type="button" data-action="clear-library-filters">Clear filters</button>
       </div>
-      <p class="page-foot-note"><span id="libraryCount">${workOrder.length} of ${workOrder.length} works</span><span class="foot-sep">·</span><span>Local Web Studio API · ${esc((serverInfo.capture && serverInfo.capture.engine) || 'capture ready')}</span></p>
+      <p class="page-foot-note"><span id="libraryCount" aria-live="polite"></span></p>
     </div>`;
   }
 
@@ -796,7 +688,7 @@
       <div class="v-body">
         <div class="v-title-line">
           <span class="v-label">${esc(v.label)}</span>
-          ${isPrimary ? '<span class="chip chip-primary">Entry</span>' : (index === 0 ? '<span class="chip chip-muted">Newest</span>' : '')}
+          ${isPrimary ? '<span class="chip chip-primary">Entry</span>' : (v.revises ? `<span class="chip chip-muted">Revises ${esc(v.revises)}</span>` : '')}
           ${versionStatusChip(v)}
         </div>
         <div class="v-notes">${esc(v.notes)}</div>
@@ -816,7 +708,7 @@
         body = `<div class="empty-state" style="margin-top:14px">${icon('layout')}<b>No versions yet</b><p>Register an HTML entry or an image asset to get a preview, review findings and a version workspace.</p><button class="btn btn-primary btn-sm" type="button" data-action="new-version" data-work="${esc(w.id)}">${icon('plus')} New version</button></div>`;
       } else {
         body = `<div class="list-bar">
-            <span class="list-count">${w.versions.length} ${w.versions.length === 1 ? 'version' : 'versions'} · newest first</span>
+            <span class="list-count">${w.versions.length} ${w.versions.length === 1 ? 'version' : 'versions'} · by version label</span>
             ${w.versions.length > 1 ? `<a class="link-action" href="#/work/${esc(w.id)}/compare">Compare versions ${icon('compare')}</a>` : ''}
           </div>
           <div class="versions-list">
@@ -871,8 +763,8 @@
               </div>
             </section>
             <section class="section">
-              <div class="section-title">Guidance posture</div>
-              <p class="posture-desc"><b>${esc(state.posture)}</b> — skills, kits and templates are a launchpad, not a ceiling. Departures are recorded on the version that makes them.</p>
+              <div class="section-title">Design posture</div>
+              <p class="posture-desc">${esc(latest?.trace?.agent === 'web-studio import' ? 'Unknown for an imported snapshot' : latest?.trace?.posture || 'No posture recorded')}</p>
             </section>
           </div>
         </div>`;
@@ -928,155 +820,6 @@
       </div>` : ''}
     </div>`;
   }
-  function findingsTab(w, v) {
-    const all = (v.findings || []).filter(f => f.state !== 'dismissed');
-    const open = all.filter(f => f.state !== 'resolved');
-    const resolved = all.filter(f => f.state === 'resolved');
-    const filter = state.findingFilter;
-    const pool = filter === 'open' ? open : filter === 'resolved' ? resolved : [...open, ...resolved].sort((a, b) => {
-      const sa = a.state === 'resolved' ? 99 : SEV_ORDER[a.severity];
-      const sb = b.state === 'resolved' ? 99 : SEV_ORDER[b.severity];
-      return sa - sb;
-    });
-    let empty = '';
-    if (!pool.length) {
-      const showingResolved = filter === 'resolved';
-      const title = filter === 'open' ? 'No open findings' : showingResolved ? 'No resolved findings' : 'No findings yet';
-      const desc = filter === 'open'
-        ? (resolved.length ? 'Every finding on this version is resolved.' : 'Capture or review this version to add findings.')
-        : showingResolved ? 'Resolved findings will appear here once fixed.' : 'Add the first finding to start the review.';
-      empty = `<div class="finding-empty">${icon(filter === 'open' ? 'checkCircle' : 'file')}<b>${title}</b><p>${desc}</p>${filter === 'open' && resolved.length ? `<button class="btn btn-sm" type="button" data-action="set-finding-filter" data-filter="resolved">Show resolved (${resolved.length})</button>` : ''}</div>`;
-    }
-    return `<div class="detail-toolbar">
-      <div class="seg" role="group" aria-label="Filter findings">
-        <button type="button" class="${filter === 'open' ? 'active' : ''}" data-action="set-finding-filter" data-filter="open">Open <span class="seg-count">${open.length}</span></button>
-        <button type="button" class="${filter === 'resolved' ? 'active' : ''}" data-action="set-finding-filter" data-filter="resolved">Resolved <span class="seg-count">${resolved.length}</span></button>
-        <button type="button" class="${filter === 'all' ? 'active' : ''}" data-action="set-finding-filter" data-filter="all">All <span class="seg-count">${all.length}</span></button>
-      </div>
-      <button class="btn btn-sm" type="button" data-action="add-finding" data-work="${esc(w.id)}" data-version="${esc(v.label)}">${icon('plus')} Add finding</button>
-    </div>
-    ${pool.length ? `<div class="finding-list">${pool.map(f => findingItem(f, state.findingOpen === f.id)).join('')}</div>` : empty}`;
-  }
-  function lhScoreBlock(device, meta, prev, prevLabel) {
-    const cur = meta[device] || {};
-    const p = prev ? prev[device] : null;
-    const cells = [
-      ['Performance', 'perf'],
-      ['Accessibility', 'a11y'],
-      ['Best practices', 'bp'],
-      ['SEO', 'seo']
-    ].map(([label, key]) => {
-      const val = cur[key];
-      if (val == null) {
-        return `<div class="lh-score"><div class="lh-label">${label}</div><div class="lh-value">—</div><div class="lh-delta">Lighthouse CLI unavailable</div></div>`;
-      }
-      const cls = val >= 90 ? 'good' : val >= 50 ? 'mid' : 'low';
-      let delta = '<div class="lh-delta">First capture</div>';
-      if (p && p[key] != null) {
-        const d = val - p[key];
-        if (d === 0) delta = `<div class="lh-delta">same as ${esc(prevLabel)}</div>`;
-        else delta = `<div class="lh-delta ${d > 0 ? 'delta-up' : 'delta-down'}">${d > 0 ? '+' : ''}${d} vs ${esc(prevLabel)}</div>`;
-      }
-      return `<div class="lh-score ${cls}"><div class="lh-label">${label}</div><div class="lh-value">${val}</div>${delta}</div>`;
-    }).join('');
-    const title = device === 'desktop' ? 'Desktop · 1440×960' : 'Mobile · 390×844';
-    const lhAvail = meta.lighthouse && meta.lighthouse.available;
-    return `<div class="lh-block"><div class="lh-block-head"><span>${title}</span><span class="mono">${lhAvail ? 'Lighthouse' : 'Lighthouse unavailable'}</span></div><div class="lh-scores">${cells}</div></div>`;
-  }
-  function metricsTab(w, v) {
-    if (isImageVersion(v)) {
-      return `<div class="image-evidence">
-        <div class="image-evidence-card">
-          <span class="ie-icon" aria-hidden="true">${icon('image')}</span>
-          <h3>Image asset evidence</h3>
-          <p>${esc(v.label)} is a noninteractive image (${esc(v.imageDims || 'source asset')}). Browser capture — Lighthouse and DOM checks — does not apply. Findings, feedback markups, Inputs provenance and operator decisions still bind to this exact version asset.</p>
-          <div class="ie-grid">
-            <div><span>Asset</span><b class="mono">${esc(v.preview || '—')}</b></div>
-            <div><span>Dimensions</span><b>${esc(v.imageDims || '—')}</b></div>
-            <div><span>Browser capture</span><b>Not applicable</b></div>
-            <div><span>Reviewable</span><b>Findings · markups · decisions</b></div>
-          </div>
-          <div class="ie-actions">
-            <button class="btn btn-sm" type="button" data-action="new-version" data-work="${esc(w.id)}">${icon('plus')} New image version</button>
-            <button class="btn btn-sm" type="button" data-action="new-decision" data-work="${esc(w.id)}" data-version="${esc(v.label)}">${icon('spark')} Request decision</button>
-          </div>
-        </div>
-      </div>`;
-    }
-    if (!v.metrics) {
-      return `<div class="metrics-empty">
-        <div class="metrics-empty-visual">${proofLens()}</div>
-        <div class="metrics-empty-copy">
-          <h3>Capture evidence for ${esc(v.label)}</h3>
-          <p>One run binds measured Web Vitals, payload budgets, geometry/content checks and a screenshot to this exact version snapshot.</p>
-          <ul class="capture-list">
-            <li>${icon('check')} Desktop, mobile and narrow viewports in headless Chromium</li>
-            <li>${icon('check')} LCP, FCP, CLS, long tasks, JS/CSS/font/image bytes</li>
-            <li>${icon('check')} Overflow, tap targets, placeholder copy, reduced-motion, assets</li>
-          </ul>
-          <button class="btn btn-primary" type="button" data-action="run-capture" data-work="${esc(w.id)}" data-version="${esc(v.label)}" ${state.capture.running ? 'disabled' : ''}>${icon('capture')}<span data-capture-label>${state.capture.running ? 'Capturing…' : 'Run capture'}</span></button>
-        </div>
-      </div>`;
-    }
-    const prev = previousVersion(w, v);
-    const prevLabel = prev ? prev.label : '';
-    const asc = sortedVersionsAsc(w);
-    const m = v.metrics;
-    const checks = checksFor(v);
-    const budgets = budgetsFor(v);
-    const runningHere = state.capture.running && state.capture.workId === w.id && state.capture.versionLabel === v.label;
-    const trendRows = asc.map(x => {
-      if (!x.metrics) return '';
-      const xm = x.metrics;
-      const cur = x.label === v.label;
-      return `<tr class="${cur ? 'current' : ''}">
-        <td><a href="#/work/${esc(w.id)}/${esc(x.label)}">${esc(x.label)}</a></td>
-        <td>${xm.desktop.perf != null ? xm.desktop.perf : '—'}</td><td>${xm.mobile.perf != null ? xm.mobile.perf : '—'}</td>
-        <td>${Number(xm.desktop.lcp).toFixed(1)}s</td><td>${Number(xm.mobile.lcp).toFixed(1)}s</td>
-        <td>${Math.round(Number(xm.jsKb) || 0)}</td>
-      </tr>`;
-    }).join('');
-    const lhCombined = `<div class="core-metrics">
-      <div class="core-metric"><div class="cm-label">LCP · desktop</div><div class="cm-value">${m.desktop.lcp.toFixed(1)}s</div><div class="cm-status ${m.desktop.lcp <= 2.5 ? '' : 'watch'}"><span class="dot"></span>${m.desktop.lcp <= 2.5 ? 'Good' : 'Watch'}</div></div>
-      <div class="core-metric"><div class="cm-label">LCP · mobile</div><div class="cm-value">${m.mobile.lcp.toFixed(1)}s</div><div class="cm-status ${m.mobile.lcp <= 2.5 ? '' : 'watch'}"><span class="dot"></span>${m.mobile.lcp <= 2.5 ? 'Good' : 'Watch'}</div></div>
-      <div class="core-metric"><div class="cm-label">CLS</div><div class="cm-value">${m.desktop.cls.toFixed(2)}</div><div class="cm-status ${m.desktop.cls <= 0.1 ? '' : 'watch'}"><span class="dot"></span>${m.desktop.cls <= 0.1 ? 'Good' : 'Watch'}</div></div>
-      <div class="core-metric"><div class="cm-label">JS bundle</div><div class="cm-value">${m.jsKb} KiB</div><div class="cm-status ${m.jsKb > 250 ? 'bad' : m.jsKb > 200 ? 'watch' : ''}"><span class="dot"></span>${m.jsKb > 250 ? 'Over budget' : m.jsKb > 200 ? 'Watch' : 'Good'}</div></div>
-      <div class="core-metric"><div class="cm-label">Page weight</div><div class="cm-value">${(m.weightKb / 1024).toFixed(1)} MB</div><div class="cm-status ${m.weightKb > 2560 ? 'watch' : ''}"><span class="dot"></span>${m.weightKb > 2560 ? 'Watch' : 'Good'}</div></div>
-    </div>`;
-    const checksHtml = checks.length ? checks.map(c => `<div class="check-item">${checkIcon(c.status)}<span class="check-label">${esc(c.label)}</span><span class="check-note">${esc(c.note)}</span></div>`).join('') : `<div class="check-item"><span class="check-label">No checks recorded</span></div>`;
-    const budgetsHtml = budgets.map(b => `<div class="budget-row">
-      <div class="budget-top"><span>${esc(b.label)}</span><span class="mono">${esc(b.value)}</span></div>
-      <div class="budget-track"><span class="budget-fill ${b.status === 'bad' ? 'bad' : b.status === 'warn' ? 'warn' : ''}" style="width:${b.pct}%"></span></div>
-    </div>`).join('');
-    const metricOpts = [['lcp', 'LCP'], ['js', 'JS bundle'], ['perf', 'Lighthouse perf']];
-    return `<div class="capture-summary">
-        <div class="cs-left">
-          <span class="cs-left-icon" aria-hidden="true">${icon('capture')}</span>
-          <div class="cs-left-text"><b>Last capture${v.capture ? ' · ' + esc(v.capture.ranAt) : ''}</b><small>${esc(v.capture ? v.capture.viewports : '1440×900 · 390×844')}</small></div>
-        </div>
-        <span class="cs-hash">hash ${esc((v.capture && v.capture.hash) || (v.sourceHash || '').slice(0, 8))}</span>
-      </div>
-      ${m.lighthouse && m.lighthouse.available ? `<div class="lh-grid">${lhScoreBlock('desktop', m, prev ? prev.metrics : null, prevLabel)}${lhScoreBlock('mobile', m, prev ? prev.metrics : null, prevLabel)}</div>` : `<p class="page-foot-note" style="margin:0 0 12px">${icon('spark')} ${esc((m.lighthouse && m.lighthouse.reason) || 'Lighthouse scores unavailable; measured Web Vitals below are from the browser capture.')}</p>`}
-      ${lhCombined}
-      <div class="section-head trends-head">
-        <div><h3>Metrics across versions</h3><p>Plotted per exact version of ${esc(w.title)}</p></div>
-        <div class="seg" role="group" aria-label="Metric to plot">
-          ${metricOpts.map(([id, label]) => `<button type="button" class="${state.metricChart === id ? 'active' : ''}" data-action="set-metric-chart" data-metric="${id}" aria-pressed="${state.metricChart === id}">${label}</button>`).join('')}
-        </div>
-      </div>
-      ${trendChart(asc, v)}
-      <div class="trend-table-wrap">
-        <table class="trend-table">
-          <caption class="sr-only">Metrics by version for ${esc(w.title)}</caption>
-          <thead><tr><th>Version</th><th>Perf D</th><th>Perf M</th><th>LCP D</th><th>LCP M</th><th>JS KiB</th></tr></thead>
-          <tbody>${trendRows}</tbody>
-        </table>
-      </div>
-      <div class="checks-budgets">
-        <div><div class="section-head"><h3>Checks</h3><p>Latest capture</p></div><div class="check-list">${checksHtml}</div></div>
-        <div><div class="section-head"><h3>Budgets</h3><p>Against policy</p></div><div class="budget-list">${budgetsHtml}</div></div>
-      </div>`;
-  }
   function inputsTab(w, v) {
     const trace = traceFor(w, v);
     if (!trace) {
@@ -1089,22 +832,22 @@
     return `<div class="inputs-wrap">
       <div class="inputs-head">
         <div>
-          <h3>What the agent saw</h3>
-          <p>Context stack assembled for ${esc(w.title)} ${esc(v.label)}. Select any block to inspect its prompt excerpt, source and the findings it may explain.</p>
+          <h3>${trace.imported ? 'Import record' : 'Design inputs'}</h3>
+          <p>${trace.imported ? 'This records the snapshot only. The original design prompt is unknown.' : 'Select a source to inspect the recorded text and linked findings.'}</p>
         </div>
-        <button class="btn btn-sm" type="button" data-action="copy-prompt">${icon('copy')} Copy prompt</button>
+        <button class="btn btn-sm" type="button" data-action="copy-prompt">${icon('copy')} ${trace.prompt ? 'Copy prompt' : 'Copy record'}</button>
       </div>
       <div class="run-meta">
-        <div class="run-meta-item"><span class="rm-k">Run</span><span class="rm-v mono">${esc(trace.runId)}</span></div>
-        <div class="run-meta-item"><span class="rm-k">Agent</span><span class="rm-v">${esc(trace.agent)}</span></div>
-        <div class="run-meta-item"><span class="rm-k">Posture</span><span class="rm-v">${esc(trace.posture)}</span></div>
-        <div class="run-meta-item"><span class="rm-k">Seed</span><span class="rm-v mono">${esc(trace.seed)}</span></div>
+        <div class="run-meta-item"><span class="rm-k">Run</span><span class="rm-v mono">${esc(trace.runId || '—')}</span></div>
+        <div class="run-meta-item"><span class="rm-k">Agent</span><span class="rm-v">${esc(trace.agent || '—')}</span></div>
+        <div class="run-meta-item"><span class="rm-k">Posture</span><span class="rm-v">${esc(trace.imported ? '—' : trace.posture || '—')}</span></div>
+        <div class="run-meta-item"><span class="rm-k">Seed</span><span class="rm-v mono">${esc(trace.seed || '—')}</span></div>
         <div class="run-meta-item"><span class="rm-k">Derived from</span><span class="rm-v mono">${trace.derivedFrom ? esc(trace.derivedFrom) : '—'}</span></div>
-        <div class="run-meta-item"><span class="rm-k">Context</span><span class="rm-v mono">${total.toLocaleString()} / ${trace.contextLimit.toLocaleString()} tok</span></div>
+        <div class="run-meta-item"><span class="rm-k">Context</span><span class="rm-v mono">≈ ${total.toLocaleString()} tokens</span></div>
       </div>
       <div class="context-card">
         <div class="context-card-head">
-          <div><b>Context stack</b><span>${blocks.length} blocks · ${total.toLocaleString()} tokens</span></div>
+          <div><b>Context stack</b><span>${blocks.length} blocks · ≈ ${total.toLocaleString()} tokens</span></div>
           <span class="context-hint">Click a segment or row</span>
         </div>
         <div class="context-bar" role="group" aria-label="Context composition by block">
@@ -1128,11 +871,10 @@
           <span class="token-chip">${active.tokens.toLocaleString()} tokens</span>
         </div>
         <div class="inspector-section">
-          <div class="is-k">How it contributed</div>
-          <p>${esc(active.contribution)}</p>
+          <div class="is-k">Source</div><p>${esc(active.contribution || active.source)}</p>
         </div>
         <div class="inspector-section">
-          <div class="is-k">Prompt excerpt</div>
+          <div class="is-k">Recorded text</div>
           <pre class="prompt-pre">${esc(active.prompt)}</pre>
         </div>
         ${linked.length ? `<div class="inspector-section">
@@ -1144,7 +886,7 @@
       </div>
       <div class="inputs-secondary">
         <div class="inputs-subcard">
-          <div class="section-head"><h3>Lineage</h3><p>${trace.derivedFrom ? `Derived from ${esc(trace.derivedFrom)}` : 'First run'}</p></div>
+          <div class="section-head"><h3>Lineage</h3><p>${trace.derivedFrom ? `Derived from ${esc(trace.derivedFrom)}` : 'No parent recorded'}</p></div>
           <ul class="lineage-list">
             ${(trace.changes || []).map(ch => `<li>${esc(ch)}</li>`).join('')}
           </ul>
@@ -1165,7 +907,6 @@
     return `${(v / (1024 * 1024)).toFixed(1)} MB`;
   }
   const MARKUP_COLORS = [['#ff5757', 'Red'], ['#ffb224', 'Amber'], ['#4f8dff', 'Blue'], ['#e8fbff', 'White']];
-  const RATING_LABELS = Object.fromEntries(FEEDBACK_DIMS);
   const clamp01 = n => Math.max(0, Math.min(1, Number(n) || 0));
   function normalizeMarkup(m) {
     if (!m || typeof m !== 'object') return null;
@@ -1427,7 +1168,7 @@
       : '';
     const atts = (entry.attachments || []).map(a => {
       if (a.kind === 'link') return `<a class="attach-chip" href="${esc(a.url || '#')}" target="_blank" rel="noopener"><span class="attach-dot"></span>${esc(a.name || 'link')}</a>`;
-      const href = `/api/v1/versions/${encodeURIComponent(versionIdFor(w, v))}/attachments/${encodeURIComponent(a.id || '')}`;
+      const href = studioUrl(`/api/v1/versions/${encodeURIComponent(versionIdFor(w, v))}/attachments/${encodeURIComponent(a.id || '')}`);
       return `<a class="attach-chip" href="${href}" target="_blank" rel="noopener"><span class="attach-dot"></span>${esc(a.name || 'file')}<small>${esc(formatBytes(a.size || 0))}</small></a>`;
     }).join('');
     return `<article class="feed-entry" data-entry-id="${esc(entry.id)}">
@@ -1946,11 +1687,9 @@
   function shellTab(w, v) {
     const regions = shellRegions(v);
     return `<div class="shell-tab">
-      <p class="shell-note">These layers are the version's own HTML, rendered as written. Web Studio overrides only colors and typography to match its theme; it does not re-implement your chrome.</p>
       ${regions.map(r => {
         const h = r === 'topbar' || r === 'nav' ? 132 : 380;
         return `<section class="shell-region" data-region="${esc(r)}">
-          <header class="shell-region-head"><span class="mono">${esc(r)}</span><span>${esc(SHELL_REGION_LABEL[r] || r)}</span></header>
           <div class="shell-region-body"><iframe class="shell-frame" data-shell-region="${esc(r)}" sandbox="allow-scripts" referrerpolicy="no-referrer" style="height:${h}px" title="${esc(`${w.title} ${v.label} ${r} layer`)}"></iframe></div>
         </section>`;
       }).join('')}
@@ -2100,11 +1839,12 @@
           </div>
           <div class="vhead-controls">
             <div class="version-switch" role="group" aria-label="Versions">
-              ${w.versions.map(x => `<a class="version-thumb ${x.label === v.label ? 'active' : ''}" href="#/work/${esc(w.id)}/${esc(x.label)}" ${x.label === v.label ? 'aria-current="page"' : ''} title="${esc(x.label)} · ${esc(x.notes)}">
+              ${quickVersions(w,v).map(x => `<a class="version-thumb ${x.label === v.label ? 'active' : ''}" href="#/work/${esc(w.id)}/${esc(x.label)}" ${x.label === v.label ? 'aria-current="page"' : ''} title="${esc(x.label)} · ${esc(x.notes)}">
                 <span class="vt-image">${x.thumb ? `<img src="${esc(x.thumb)}" alt="" loading="lazy" />` : `<span class="vt-placeholder">${icon('layout')}</span>`}</span>
                 <span class="vt-label">${esc(x.label)}</span>
               </a>`).join('')}
             </div>
+            ${w.versions.length > 5 ? `<button type="button" class="btn btn-sm" data-action="find-version">${icon('search')} All ${w.versions.length} versions</button>` : ''}
             ${detailTabsHtml(w, v)}
           </div>
         </div>
@@ -2162,7 +1902,7 @@
       if (hasCanvas) ensureRive().then(mountRiveNow);
     }
     setupPreviewCanvas();
-    if (state.versionTab === 'shell') mountShellRegions();
+    if (hasShell(v)) WebStudioShell.mount(v.preview, shellOverrideCss());
     if (state.versionTab === 'feedback' || state.versionTab === 'decision') setupFeedbackTools();
     $$('#detailBody video, .preview-empty video').forEach(vid => {
       if (prefersReducedMotion()) { try { vid.pause(); } catch (_) {} }
@@ -2197,8 +1937,12 @@
     };
     try {
       const html = await fetchPreviewHtml(path, force);
-      frame.onload = finish;
-      frame.srcdoc = previewDocumentHtml(html, path);
+      const liveShell = frame.id === 'previewFrame' && hasShell(getVersion(getWork(state.workId), state.versionLabel));
+      frame.onload = () => {
+        finish();
+        if (liveShell && frame.isConnected) WebStudioShell.reconnect();
+      };
+      frame.srcdoc = previewDocumentHtml(liveShell ? WebStudioShell.inject(html) : html, path);
       setTimeout(finish, 3200);
     } catch (error) {
       console.warn('[preview] failed to load', path, error);
@@ -2223,8 +1967,7 @@
     const list = (v && v.regions) || [];
     return list.filter(r => r && r !== 'stage');
   }
-  function hasShell(v) { return shellRegions(v).length > 0; }
-  const SHELL_REGION_LABEL = { sidebar: 'What changed', topbar: 'Top bar', nav: 'Navigation', footer: 'Footer', stage: 'Stage' };
+  function hasShell(v) { return Boolean(v?.preview && shellRegions(v).length); }
   function shellOverrideCss() {
     const cs = getComputedStyle(document.documentElement);
     const read = (name, fallback) => (cs.getPropertyValue(name) || '').trim() || fallback;
@@ -2243,49 +1986,8 @@
     const vars = Object.entries(map).map(([k, val]) => `${k}:${val};`).join('');
     // Carry Web Studio's own web font into the sandbox so the typography override is faithful even
     // though @font-face declared in the parent document does not cross into an iframe.
-    const font = `@font-face{font-family:"Inter";src:url('${location.origin}/fonts/InterVariable.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap;}`;
+    const font = `@font-face{font-family:"Inter";src:url('${new URL('fonts/InterVariable.woff2', document.baseURI).href}') format('woff2');font-weight:100 900;font-style:normal;font-display:swap;}`;
     return `${font}:root{${vars}}html,body{background:var(--ws-bg);color:var(--ws-ink);font-family:var(--ws-font);margin:0;}`;
-  }
-  function parseShellRegions(html) {
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    const styles = Array.from(doc.querySelectorAll('style, link[rel="stylesheet"]')).map(el => el.outerHTML).join('\n');
-    const regions = {};
-    doc.querySelectorAll('[data-ws-region]').forEach(el => {
-      const name = (el.getAttribute('data-ws-region') || '').trim().toLowerCase();
-      if (name && !regions[name]) regions[name] = el.outerHTML;
-    });
-    return { styles, regions };
-  }
-  async function mountShellRegions() {
-    const frames = $$('#detailBody iframe.shell-frame');
-    if (!frames.length) return;
-    const w = getWork(state.workId);
-    const v = getVersion(w, state.versionLabel);
-    if (!w || !v || !v.preview) return;
-    let parsed;
-    try {
-      parsed = parseShellRegions(await fetchPreviewHtml(v.preview));
-    } catch (error) {
-      console.warn('[shell] failed to load', v.preview, error);
-      frames.forEach(frame => { frame.replaceWith(shellRegionEmpty('Region could not be loaded')); });
-      return;
-    }
-    const override = `<style>${shellOverrideCss()}</style>`;
-    frames.forEach(frame => {
-      const name = frame.dataset.shellRegion;
-      const region = parsed.regions[name];
-      if (!region) { frame.replaceWith(shellRegionEmpty(`No <span class="mono">data-ws-region="${esc(name)}"</span> layer found`)); return; }
-      // Report the body's CONTENT height (not scrollHeight, which never drops below the current
-      // viewport height and so can never shrink the frame).
-      const runtime = `<script>(function(){function measure(){var el=document.body.firstElementChild;if(el){var r=el.getBoundingClientRect();if(r.height>0)return Math.ceil(r.height);}return Math.ceil(document.body.getBoundingClientRect().height);}function post(){try{parent.postMessage({wsRegion:${JSON.stringify(name)},height:measure()},'*');}catch(e){}}window.addEventListener('load',post);if(window.ResizeObserver){try{new ResizeObserver(post).observe(document.body);}catch(e){}}setTimeout(post,80);setTimeout(post,400);})();</script>`;
-      frame.srcdoc = previewDocumentHtml(`${parsed.styles}\n${override}\n${runtime}\n${region}`, v.preview);
-    });
-  }
-  function shellRegionEmpty(msg) {
-    const div = document.createElement('div');
-    div.className = 'shell-region-empty';
-    div.innerHTML = msg;
-    return div;
   }
 
   /* ---------- Preview interactions ---------- */
@@ -2316,11 +2018,6 @@
       applyPreviewRailWidthLive();
       renderCanvasOverlay();
     }
-  }
-  function setPreviewLoading(loading) {
-    const el = $('#previewLoader');
-    if (!el) return;
-    el.classList.toggle('active', Boolean(loading));
   }
   function setupResize() {
     const handle = $('#resizeHandle');
@@ -2394,13 +2091,13 @@
   }
 
   /* ---------- Compare page ---------- */
-  const COMPARE_ROWS = [];
   function compareDefaults(w) {
     const labels = w.versions.map(v => v.label);
     if (state.compareWorkId !== w.id || !labels.includes(state.compareA) || !labels.includes(state.compareB)) {
       state.compareWorkId = w.id;
-      state.compareB = labels[0] || null;
-      state.compareA = labels[1] || labels[0] || null;
+      const entry = primaryVersion(w);
+      state.compareB = entry?.label || null;
+      state.compareA = entry?.revises || labels.find(l => l !== state.compareB) || state.compareB;
     }
   }
   function compareDeltasHtml(w, a, b) {
@@ -2446,7 +2143,7 @@
     compareDefaults(w);
     const a = getVersion(w, state.compareA);
     const b = getVersion(w, state.compareB);
-    const opts = (sel) => w.versions.map(v => `<option value="${esc(v.label)}" ${sel === v.label ? 'selected' : ''}>${esc(v.label)}${v.label === w.versions[0].label ? ' (latest)' : ''}</option>`).join('');
+    const opts = (sel) => w.versions.map(v => `<option value="${esc(v.label)}" ${sel === v.label ? 'selected' : ''}>${esc(v.label)}${v === primaryVersion(w) ? ' (entry)' : ''}</option>`).join('');
     return `<div class="compare-page">
       <header class="compare-head">
         <div class="compare-top">
@@ -2537,7 +2234,6 @@
         <div><span>Compare</span><b>${d.compareLabel ? 'vs ' + esc(d.compareLabel) : 'single version'}</b></div>
       </div>`;
     }
-    const ev = v;
     if (isImageVersion(v)) {
       return `<div class="rf-evidence">
         <div><span>Asset</span><b>${esc(v.imageDims || 'image')}</b></div>
@@ -2592,7 +2288,6 @@
     const v = reviewVersion(r);
     if (!w || !v) return `<div class="rf-empty">${icon('layout')}<b>Review unavailable</b><p>This exact version is missing from the store.</p></div>`;
     const d = reviewDecision(r);
-    const t = d ? decisionTemplate(d.template) : null;
     const answered = d && d.status === 'answered';
     const latest = v.feedback && v.feedback.entries && v.feedback.entries.length ? v.feedback.entries[v.feedback.entries.length - 1] : null;
     const actions = d
@@ -2631,12 +2326,16 @@
         ${body}
       </div>`;
   }
-  function mountReviewFocusPreview() {
+  // Narrow layouts open the exact version directly instead of mounting a hidden preview.
+  const reviewListOnly = window.matchMedia('(max-width: 1024px)');
+  function renderReviewFocus() {
+    const focus = $('#reviewFocus');
+    if (!focus) return;
+    focus.innerHTML = reviewListOnly.matches ? '' : renderReviewFocusHtml();
     const frame = $('#reviewFocusFrame');
-    if (!frame || frame.dataset.previewLoaded === '1') return;
-    frame.dataset.previewLoaded = '1';
-    mountPreviewFrame(frame, frame.dataset.preview);
+    if (frame) mountPreviewFrame(frame, frame.dataset.preview);
   }
+  reviewListOnly.addEventListener('change', renderReviewFocus);
   function refreshReviewStream() {
     const visible = filteredReviews();
     if (!visible.some(r => r.id === state.reviewSelectedId)) {
@@ -2644,11 +2343,9 @@
     }
     const list = $('#reviewList');
     if (list) list.innerHTML = renderReviewRowsHtml();
-    const focus = $('#reviewFocus');
-    if (focus) focus.innerHTML = renderReviewFocusHtml();
     const count = $('#reviewListCount');
     if (count) count.textContent = `${visible.length} shown`;
-    mountReviewFocusPreview();
+    renderReviewFocus();
   }
   function viewReviews() {
     const c = reviewCounts();
@@ -2660,13 +2357,13 @@
     return `<div class="page review-page">
       <header class="page-head">
         <div class="page-head-main">
-          <h1 class="page-title">Reviews</h1>
-          <p class="page-sub">Decisions and reviews are one stream: every exact version waiting for a look, with or without a packaged ask. A decision is a review with an ask — answers write back to the version's feedback and status.</p>
+          <h1 class="page-title">Works</h1>
         </div>
         <div class="page-actions">
           <button class="btn btn-primary" type="button" data-action="new-decision">${icon('spark')} Request decision</button>
         </div>
       </header>
+      ${workViews()}
       <div class="page-toolbar">
         <div class="seg" role="group" aria-label="Filter reviews">
           ${defs.map(([key, label]) => `<button type="button" class="${state.reviewFilter === key ? 'active' : ''}" data-action="set-review-filter" data-filter="${key}">${label} <span class="seg-count">${c[key]}</span></button>`).join('')}
@@ -2676,21 +2373,13 @@
           <input id="reviewSearch" type="search" placeholder="Filter by work, ask or target…" value="${esc(state.reviewQuery)}" autocomplete="off" />
         </label>
       </div>
-      <div class="review-attention" aria-label="Review summary">
-        <span class="att-item att-warn"><span class="dot"></span><b>${c.needs}</b> need your answer</span>
-        <span class="dot-sep">·</span>
-        <span class="att-item att-info"><span class="dot"></span><b>${c.queued}</b> in review</span>
-        <span class="dot-sep">·</span>
-        <span class="att-item att-ok"><span class="dot"></span><b>${c.decided}</b> decided</span>
-        <span class="att-end"><span class="dc-hub">Web Studio owns the exact record · Hub handoff optional</span></span>
-      </div>
       <div class="review-desk">
         <section class="review-list" aria-label="Review stream">
           <div class="review-list-head"><span>Unified review stream</span><span id="reviewListCount">${visible.length} shown</span></div>
           <div id="reviewList">${renderReviewRowsHtml()}</div>
           <div class="review-list-foot">Rows are reviews on exact versions. Asking for a decision attaches the ask to the review — it never leaves this stream.</div>
         </section>
-        <aside class="review-focus" id="reviewFocus" aria-label="Selected review">${renderReviewFocusHtml()}</aside>
+        <aside class="review-focus" id="reviewFocus" aria-label="Selected review"></aside>
       </div>
       <p class="page-foot-note"><span>${reviewsList.length} ${reviewsList.length === 1 ? 'review' : 'reviews'} · owned by Web Studio</span><span class="foot-sep">·</span><span>Answers write back to exact-version feedback and status · Hub handoff optional</span></p>
     </div>`;
@@ -2699,11 +2388,11 @@
   /* ---------- Quality ---------- */
   function viewQuality() {
     const q = state.quality || { skills: [], facets: [], fixQueue: [] };
-    const postureDesc = state.posture === 'strict'
-      ? 'Hard invariants enforced; departures require a recorded review.'
-      : state.posture === 'adaptive'
-        ? 'Strong defaults; the agent may go beyond them with recorded reasons.'
-        : 'Open exploration; capture evidence and operator review carry the weight.';
+    const patterns = (q.patterns || []).map(p => `<details class="sys-source">
+      <summary>${esc(p.title)} · ${p.examples.length} works</summary>
+      <small>${esc(p.facet)} · ${esc(p.skill || 'No owner assigned')}</small>
+      ${p.examples.map(ex=>`<a class="fix-item" href="#/work/${esc(ex.workId)}/${esc(ex.label)}">${esc(works[ex.workId]?.title || ex.workId)} · ${esc(ex.label)}</a>`).join('')}
+    </details>`).join('') || '<p class="empty-state">No matching open findings across different works.</p>';
     const maxFacet = Math.max(1, ...(q.facets || []).map(f => f.count || 0));
     const skillsHtml = (q.skills || []).map(sk => {
       const trusted = Boolean(sk.trusted);
@@ -2728,22 +2417,18 @@
       <header class="page-head">
         <div class="page-head-main">
           <h1 class="page-title">Quality</h1>
-          <p class="page-sub">Guidance posture and what recorded findings and reviews say about the skills applied. Trust appears only after measured evidence and an operator verdict.</p>
+          <p class="page-sub">See which issues repeat across projects and which skills have recorded verdicts.</p>
         </div>
       </header>
       <div class="quality-grid">
         <div>
           <section class="section" style="margin-top:0">
-            <div class="section-title">Guidance posture</div>
-            <div class="surface-card posture-card">
-              <div class="seg" role="group" aria-label="Guidance posture">
-                ${['strict', 'adaptive', 'open'].map(pp => `<button type="button" class="${state.posture === pp ? 'active' : ''}" data-action="set-posture" data-posture="${pp}" aria-pressed="${state.posture === pp}">${pp[0].toUpperCase() + pp.slice(1)}</button>`).join('')}
-              </div>
-              <p class="posture-desc">${postureDesc} Skills, kits and templates are a launchpad, never a ceiling; departures are recorded on the exact version.</p>
-            </div>
+            <div class="section-title">Repeated findings <small>one example per active work</small></div>
+            <div class="surface-card fix-card-list">${patterns}</div>
+            <p class="page-foot-note">Compare the examples before changing a shared skill or template. Related briefs include these matches. Inherited copies do not count again.</p>
           </section>
           <section class="section">
-            <div class="section-title">Skill ledger <small>derived from exact-version findings + recorded verdicts</small></div>
+            <div class="section-title">Skill ledger <small>current findings and recorded verdicts</small></div>
             <div class="ledger">
               <div class="ledger-head"><span>Skill</span><span>Trust</span><span>Evidence</span><span>Recurring signal</span></div>
               ${skillsHtml}
@@ -2756,7 +2441,7 @@
             <div class="surface-card facet-card">${facetsHtml}</div>
           </section>
           <section class="section">
-            <div class="section-title">Fix queue <small>highest severity open findings</small></div>
+            <div class="section-title">Fix queue <small>highest severity open findings by revision branch</small></div>
             <div class="surface-card fix-card-list">${fixesHtml}</div>
           </section>
         </div>
@@ -2766,31 +2451,33 @@
   }
 
   /* ---------- How it works ---------- */
-  const SYS_STAGES = [
-    { key: 'compose', n: '01', title: 'Compose the ask', line: 'A research skill and its template assemble the exact context stack the agent receives — policy, brief, direction, skills, real grounding, references and the design kit.', owner: 'design-proposal skill · prompt-manager', status: 'gap', ev: 'No version here has a recorded generation trace yet, so the assembled prompt cannot be replayed or attributed.' },
-    { key: 'ground', n: '02', title: 'Ground on the target', line: 'Before proposing, capture the target\'s real current state and reuse its real style. RCL and device-control stay knobs, not defaults.', owner: 'design-proposal config · web-studio skill', status: 'proven', ev: 'Grounding is a required rule, not a preference: a proposal with no capture is incomplete, not merely low-scored.' },
-    { key: 'snapshot', n: '03', title: 'Snapshot exactly', line: 'The produced folder or image is hashed and copied into an immutable version; previews read only that snapshot.', owner: 'web-studio', status: 'proven', ev: 'Snapshot, hash and traversal-confined preview are covered by the API test suite.' },
-    { key: 'capture', n: '04', title: 'Measure it', line: 'Headless Chromium records Web Vitals, payload, overflow, tap targets, copy and metadata, and screenshots on the exact version.', owner: 'capture adapters (Playwright · Lighthouse · Device Control)', status: 'partial', ev: 'Measurement is real and honest about gaps, but a failing check does not yet raise a finding, so a fresh version can land with nothing actionable.' },
-    { key: 'review', n: '05', title: 'Review it', line: 'Findings, a chat-style feedback thread, drawings, ratings and an optional verdict, all bound to one exact version.', owner: 'web-studio', status: 'proven', ev: 'Append-only entries with markups, attachments and ratings are implemented and reviewed in the operator loop.' },
-    { key: 'decide', n: '06', title: 'Decide', line: 'A review with a packaged ask (explainer + packet). An answer writes back to the exact version\'s feedback and status; Hub handoff is optional.', owner: 'web-studio × Notification Hub × experience-engineering', status: 'proven', ev: 'Decision record, dry-run send and Hub answer sync exist; delivery stays owned by Notification Hub.' },
-    { key: 'climb', n: '07', title: 'Climb', line: 'Assessment turns the records into one number per build and a worklist routed to the owner to change — a skill, a token, a component or the engine — then rebuilds.', owner: 'web-studio-improve · tools/assessment', status: 'partial', ev: 'The scoreboard exists, but findings do not carry forward across versions and there is no recurring-pattern model, so a fix is not yet verified on the next version.' }
-  ];
-  const SYS_STACK = [
-    ['policy', 'Studio policy', 'Posture and hard invariants the build must respect.'],
-    ['brief', 'Brief', 'The problem, the audience and the one job the page has to do.'],
-    ['direction', 'Direction', 'The chosen style thesis: palette, type, motion and reference system.'],
-    ['skills', 'Skills', 'The design guidance applied — the owners a fix would route to.'],
-    ['facts', 'Grounding', 'The captured real state of the target the proposal must obey.'],
-    ['refs', 'References', 'Real assets and precedents pulled from the target or library.'],
-    ['kit', 'Design kit', 'Shared components and tokens instead of one-off styling.'],
-    ['feedback', 'Feedback & config', 'Prior reviews, verdicts and knobs carried into the next build.']
-  ];
-  const SYS_MATURITY = [
-    ['proven', 'Exact versions, sandboxed preview, measured capture, unified review, decisions with write-back', 'Implemented and exercised on real works; covered by the API test suite.'],
-    ['partial', 'Capture evidence → findings, and the climb loop', 'Measurement and a scoreboard exist; checks do not auto-raise findings and fixes are not yet re-verified on the next version.'],
-    ['gap', 'Generation provenance and a learning loop', 'Inputs are optional and none are recorded here; there is no root-cause model that clusters a recurring failure and writes a lesson back to its owning skill.'],
-    ['boundary', 'Delivery and production', 'Push, expiry and receipts stay with Notification Hub; production sites, catalogs and Stripe stay with their scenarios.']
-  ];
+  function systemEvidence() {
+    const active = workOrder.filter(id => !works[id].archived);
+    const records = active.flatMap(id => works[id].versions.map(v => ({ w: works[id], v, t: traceFor(works[id], v) })));
+    const generated = records.filter(({t}) => t && !t.imported && t.prompt.trim());
+    const count = test => records.filter(test).length;
+    const findings = records.flatMap(({v}) => v.findings || []);
+    const carried = findings.filter(f => f.carriedFrom);
+    const captured = count(({v}) => v.capture?.ranAt);
+    const reviewed = count(({v}) => v.feedback?.recorded || v.feedback?.entries?.length);
+    const stages = [
+      ['Compose', generated.length, 'prompts', 'Combine the brief, design constraints and sources with web-studio inputs compose.'],
+      ['Ground', count(({t}) => t && !t.imported && t.blocks.some(b => b.kind === 'facts' && b.prompt.trim())), 'with grounding', 'Document the current experience and what should change or stay familiar.'],
+      ['Snapshot', count(({v}) => v.sourceHash), 'with source hash', 'Sync the managed folder. The presentation opens first and each option can have its own history.'],
+      ['Measure', captured, 'captures', 'Capture a browser preview. Failed checks become findings. Static images need visual review.'],
+      ['Review', reviewed, 'with feedback', 'Record comments, drawings and ratings on the exact version.'],
+      ['Decide', count(({w,v}) => decisionForVersion(w,v)?.answer), 'with answers', 'Ask for an operator choice when the next step depends on it.'],
+      ['Revise', count(({v}) => v.revises), 'linked revisions', 'Use web-studio brief to bring review evidence into the next prompt. Recheck inherited findings.']
+    ];
+    return {active, records, generated, stages, carried, findings};
+  }
+  function systemTrace(record) {
+    if (!record) return '<p class="sys-compose-note">No assembled prompts recorded. Run web-studio inputs compose before designing, then sync the folder.</p>';
+    const {w,v,t} = record;
+    return `<div class="sys-blocks">${t.blocks.map((b,i) => `<details class="sys-source"><summary><span class="mono">${i+1}</span> ${esc(b.title)}</summary><small>${esc(b.source)}</small><pre>${esc(b.prompt)}</pre></details>`).join('')}</div>
+      <details class="sys-source"><summary>Assembled prompt</summary><pre>${esc(t.prompt)}</pre></details>
+      <a class="btn btn-sm" href="#/work/${esc(w.id)}/${esc(v.label)}/input">Inspect version inputs ${icon('arrowRight')}</a>`;
+  }
   const SYS_OWNERS = [
     ['Projects · works · exact versions · findings · feedback · inputs · decisions', 'web-studio'],
     ['Ask delivery, device pushes, expiry, receipts, answer transport', 'notification-hub'],
@@ -2798,35 +2485,32 @@
     ['Capture evidence (browser checks, screenshots, optional Lighthouse)', 'capture adapters; performance-health / Device Control own fleet audits'],
     ['Production pages, catalog, Stripe', 'target scenarios (LPBS, system-monitor, prompt-manager, web-console)']
   ];
+  document.addEventListener('change', e => {
+    if (e.target.id === 'sys-version') document.getElementById('sys-trace').innerHTML = systemTrace(systemEvidence().generated[e.target.value]);
+  });
   function viewSystem() {
     const q = state.quality || { skills: [], facets: [], fixQueue: [] };
     const cap = (serverInfo.capture && serverInfo.capture.adapters) || {};
-    const totalVersions = workOrder.reduce((n, id) => n + ((works[id] && works[id].versions.length) || 0), 0);
     const trusted = (q.skills || []).filter(s => s.trusted).length;
     const rc = reviewCounts();
-    const pill = st => `<span class="sys-pill sys-${esc(st.key)}"><span class="dot"></span>${esc(st.status)}</span>`;
-    const stages = SYS_STAGES.map(st => `<article class="sys-stage" data-stage="${esc(st.key)}">
-      <div class="sys-stage-top"><span class="sys-num">${esc(st.n)}</span>${pill(st)}</div>
-      <h3>${esc(st.title)}</h3>
-      <p>${esc(st.line)}</p>
-      <div class="sys-stage-foot"><span class="sys-owner">${esc(st.owner)}</span></div>
-      <div class="sys-evidence">${icon('spark')}<span>${esc(st.ev)}</span></div>
-    </article>`).join('');
-    const stack = SYS_STACK.map(([kind, title, line]) => `<div class="sys-block">
-      <span class="cr-kind kind-${esc(kind)}" aria-hidden="true"></span>
-      <div><b>${esc(title)}</b><p>${esc(line)}</p></div>
-    </div>`).join('');
-    const maturity = SYS_MATURITY.map(([kind, title, ev]) => `<div class="sys-mrow sys-${esc(kind)}">
-      <span class="sys-mtag">${esc(kind)}</span>
-      <div><b>${esc(title)}</b><p>${esc(ev)}</p></div>
-    </div>`).join('');
+    const {active, records, generated, stages: steps, carried, findings} = systemEvidence();
+    const totalVersions = records.length;
+    const stages = steps.map(([name,n,unit,description],i) => `<article class="sys-stage">
+      <div class="sys-stage-top"><span class="sys-num">0${i+1}</span><span>${n} ${unit}</span></div>
+      <h3>${name}</h3><p>${description}</p>
+      <meter min="0" max="${totalVersions || 1}" value="${n}" aria-label="${esc(unit)}"></meter></article>`).join('');
+    const maturity = [
+      ['Prompt coverage', generated.length, totalVersions, `${records.filter(r => r.t?.imported).length} versions have import metadata only. A recorded prompt documents the request. Execution still needs review.`],
+      ['Capture findings', findings.filter(f=>f.checkKey && f.state === 'resolved').length, findings.filter(f=>f.checkKey).length, 'Resolved findings from automated checks. Earlier captures may predate automatic findings.'],
+      ['Follow-through', carried.filter(f=>f.state === 'resolved').length, carried.length, 'Inherited findings marked resolved on a later version. Review subjective fixes by hand.']
+    ].map(([title,n,total,ev]) => `<div class="sys-mrow sys-${!total ? 'boundary' : n===total ? 'proven' : n ? 'partial' : 'gap'}"><span class="sys-mtag">${total ? n+' / '+total : 'No data'}</span><div><b>${title}</b><p>${ev}</p></div></div>`).join('');
     const owners = SYS_OWNERS.map(([concern, owner]) => `<div class="sys-own-row"><span>${esc(concern)}</span><span class="mono">${esc(owner)}</span></div>`).join('');
     const adapters = Object.entries(cap).map(([name, a]) => `<span class="chip ${a.available ? 'chip-success' : 'chip-muted'}" title="${esc(a.reason || a.role || '')}"><span class="dot"></span>${esc(name.replace(/_/g, ' '))}${a.available ? '' : ' · off'}</span>`).join('') || '<span class="cell-empty">Adapter capability not reported.</span>';
     return `<div class="page system-page">
       <header class="page-head">
         <div class="page-head-main">
           <h1 class="page-title">How Web Studio works</h1>
-          <p class="page-sub">A design version is not a picture in a folder; it is a claim with its inputs, its measured evidence and a recorded verdict. That is what lets it be reviewed, compared and improved instead of guessed at. Every kind of work — a full app redesign, one page, a component or a screenshot study — runs the same loop; only what produced the version changes.</p>
+          <p class="page-sub">Follow a proposal from its original brief to the next revision. Counts show which steps have evidence across the catalog. Some steps are optional.</p>
         </div>
         <div class="page-actions">
           <a class="btn btn-sm" href="#/quality">${icon('quality')} Quality ledger</a>
@@ -2835,9 +2519,9 @@
       </header>
 
       <section class="sys-stats" aria-label="Live state">
-        <div class="sys-stat"><b>${workOrder.length}</b><span>works</span></div>
+        <div class="sys-stat"><b>${active.length}</b><span>active works</span></div>
         <div class="sys-stat"><b>${totalVersions}</b><span>exact versions</span></div>
-        <div class="sys-stat"><b>${rc.all}</b><span>reviews</span><small>${rc.needs} awaiting an answer</small></div>
+        <div class="sys-stat"><b>${rc.all}</b><span>review items</span><small>${rc.needs} awaiting an answer</small></div>
         <div class="sys-stat"><b>${trusted}</b><span>trusted skills</span><small>of ${(q.skills || []).length} attributed</small></div>
       </section>
 
@@ -2847,19 +2531,15 @@
       </section>
 
       <section class="section">
-        <div class="section-title">What the agent receives <small>one assembled context stack, in this order</small></div>
+        <div class="section-title">Recorded prompts <small>inspect the sources in assembly order</small></div>
         <div class="surface-card sys-compose">
-          <div class="sys-compose-head">
-            <div><b>The context stack</b><span>The same schema the version's <em>Input</em> tab renders. A version keeps its stack so a reviewer can see what the agent saw and where a fix belongs.</span></div>
-          </div>
-          <div class="sys-blocks">${stack}</div>
-          <p class="sys-compose-note">${icon('alert')} No generation trace is recorded for any version here yet. Until one is, the assembled prompt cannot be replayed, and a change cannot be attributed to a skill, a rule or a config. Recording the stack is the single highest-value gap to close.</p>
+          ${generated.length ? `<select id="sys-version" aria-label="Recorded prompt">${generated.map(({w,v},i)=>`<option value="${i}">${esc(w.title)} · ${esc(v.label)}</option>`).join('')}</select>` : ''}
+          <div id="sys-trace">${systemTrace(generated[0])}</div>
         </div>
       </section>
-
       <div class="sys-two">
         <section class="section" style="margin-top:0">
-          <div class="section-title">Where it stands <small>our assessment, each line naming its evidence</small></div>
+          <div class="section-title">Where it stands <small>recorded evidence</small></div>
           <div class="surface-card sys-maturity">${maturity}</div>
         </section>
         <section class="section" style="margin-top:0">
@@ -2869,7 +2549,7 @@
           <div class="surface-card sys-adapters">${adapters}</div>
         </section>
       </div>
-      <p class="page-foot-note"><span>The labels above are our assessment of the mechanism, drawn from the scenario's own records and rules — not a live score.</span></p>
+      <p class="page-foot-note"><span>Coverage measures record keeping. The quality ledger connects verdicts and findings to the skills credited on each version.</span></p>
     </div>`;
   }
 
@@ -2877,26 +2557,20 @@
   function renderSideWorks() {
     const root = $('#side-works');
     if (!root) return;
-    root.innerHTML = projectOrder.map(pid => {
-      const p = projects[pid];
-      const ws = workOrder.filter(id => (works[id].projectId || projectOrder[0]) === pid && !works[id].archived);
-      const rows = ws.map(id => {
-        const w = works[id];
-        const st = workStatus(w);
-        const entry = primaryVersion(w);
-        const active = state.workId === w.id && (state.route === 'work' || state.route === 'version' || state.route === 'compare');
-        return `<a class="side-work ${active ? 'active' : ''}" href="${workEntryHref(w)}" ${active ? 'aria-current="page"' : ''}>
-          <span class="dot ${esc(st.key)}"></span><span class="name">${esc(w.title)}</span><span class="ver">${entry ? esc(entry.label) : '—'}</span>
-        </a>`;
-      }).join('');
-      return `<div class="side-project-label">${esc(p.name)}</div>${rows || '<div class="side-project-empty">No works yet</div>'}`;
+    root.innerHTML = sortWorks(workOrder.filter(id => !works[id].archived)).map(id => {
+      const w = works[id];
+      const st = workStatus(w);
+      const active = state.workId === w.id && (state.route === 'work' || state.route === 'version' || state.route === 'compare');
+      return `<a title="${esc(w.title)}" class="side-work ${active ? 'active' : ''}" href="${workEntryHref(w)}" ${active ? 'aria-current="page"' : ''}>
+        <span class="dot ${esc(st.key)}"></span><span class="name">${esc(w.title)}</span>
+      </a>`;
     }).join('');
     const rc = reviewCounts();
     const badge = $('#review-count');
     if (badge) { badge.textContent = String(rc.needs); badge.hidden = rc.needs === 0; }
   }
   function updateNavState() {
-    const routeNav = state.route === 'works' ? 'works' : state.route === 'reviews' ? 'reviews' : state.route === 'quality' ? 'quality' : state.route === 'system' ? 'system' : '';
+    const routeNav = ['works', 'reviews'].includes(state.route) ? 'works' : state.route === 'quality' ? 'quality' : state.route === 'system' ? 'system' : '';
     $$('.nav-item').forEach(a => {
       const on = a.dataset.nav === routeNav;
       a.classList.toggle('active', on);
@@ -2940,9 +2614,10 @@
       } else {
         state.route = 'work';
       }
-    } else if (parts[0] === 'reviews') {
+    } else if (parts[0] === 'reviews' || parts[0] === 'ratings') {
       state.route = 'reviews';
       const f = parts[1];
+      if (f === 'needs') state.reviewQuery = '';
       state.reviewFilter = ['all', 'needs', 'queued', 'decided'].includes(f) ? f : 'all';
     } else if (parts[0] === 'review-queue') {
       state.route = 'reviews';
@@ -2974,6 +2649,7 @@
       if (entered || !allowed.includes(state.versionTab)) {
         state.versionTab = decision ? 'decision' : image ? 'feedback' : 'results';
       }
+      if (parts[3] === 'input') state.versionTab = 'input';
     } else if (state.route === 'reviews') {
       state.findingOpen = null;
     }
@@ -3037,17 +2713,12 @@
     updateCaptureButtons();
     if (state.route === 'works') {
       applyLibraryFilters();
-      const input = $('#librarySearch');
-      if (input) {
-        input.addEventListener('input', () => { state.libraryQuery = input.value; applyLibraryFilters(); });
-      }
-      const proj = $('#libraryProject');
-      if (proj) {
-        proj.addEventListener('change', () => { state.libraryProject = proj.value; applyLibraryFilters(); });
+      for (const key of ['libraryProject', 'libraryFilter']) {
+        $('#' + key).addEventListener('change', e => { state[key] = e.target.value; applyLibraryFilters(); });
       }
     }
     if (state.route === 'reviews') {
-      mountReviewFocusPreview();
+      renderReviewFocus();
     }
     if (state.route === 'compare') {
       mountComparePreviews();
@@ -3103,7 +2774,7 @@
         <p class="form-error hidden" id="modalError" role="alert"></p>`);
     } else if (m.type === 'new-version') {
       const w = getWork(m.workId);
-      const nextLabel = w && w.versions.length ? `v${Math.max(...w.versions.map(v => parseInt(v.label.replace(/\D/g, ''), 10) || 0)) + 1}` : 'v1';
+      const nextLabel = w && w.versions.length ? `v${Math.max(...w.versions.map(v => Number(/^v?(\d+)(?:\.|$)/i.exec(v.label)?.[1]) || 0)) + 1}` : 'v1';
       const isImageWork = w && workFormat(w) === 'image';
       modalRoot.innerHTML = modalShell(`New version · ${esc(w ? w.title : '')}`, isImageWork ? 'Each image version is an exact still asset with its own findings, inputs, markups and decisions.' : 'Each version is an exact snapshot with its own preview, capture metrics, findings and feedback.', `
         <div class="form-row">
@@ -3231,7 +2902,8 @@
     const el = $('#modalError');
     if (el) { el.textContent = msg; el.classList.remove('hidden'); }
   }
-  function openPalette() {
+  function openPalette(workId = null) {
+    state.palette.workId = workId;
     state.palette.open = true; state.palette.query = ''; state.palette.index = 0; state.modal = null;
     renderPalette();
   }
@@ -3251,11 +2923,12 @@
     ];
     workOrder.forEach(id => {
       const w = works[id];
-      items.push({ group: 'Works', icon: 'folder', title: w.title, sub: w.target, hash: '#/work/' + id });
-      w.versions.slice().reverse().forEach(v => {
+      if (state.palette.workId ? id !== state.palette.workId : w.archived) return;
+      items.push({ group: 'Works', icon: 'folder', title: w.title, sub: w.target, hash: workEntryHref(w) });
+      w.versions.forEach(v => {
         items.push({
-          group: 'Versions', icon: 'layout', title: `${w.title} ${v.label}`,
-          sub: v.status === 'in_review' ? 'In review' : 'Open', hash: `#/work/${id}/${v.label}`,
+          group: 'Versions', icon: 'layout', title: state.palette.workId ? v.label : `${w.title} ${v.label}`,
+          sub: v === primaryVersion(w) ? 'Entry' : v.revises ? 'Revises ' + v.revises : v.notes || v.entry, hash: `#/work/${id}/${v.label}`,
           keywords: `${w.title} ${w.target} ${w.kind} ${w.formatLabel || ''} ${v.label} ${v.notes} metrics captures lighthouse performance findings feedback preview review decision`
         });
       });
@@ -3263,9 +2936,10 @@
     items.push({ group: 'Actions', icon: 'spark', title: 'Request decision', sub: 'Notification Hub', action: 'new-decision' });
     items.push({ group: 'Actions', icon: 'plus', title: 'New work', sub: 'Register', action: 'new-work' });
     items.push({ group: 'Actions', icon: 'moon', title: 'Toggle light / dark theme', sub: 'Appearance', action: 'toggle-theme' });
-    if (!q) return items;
+    const choices = state.palette.workId ? items.filter(item => item.group === 'Versions') : items;
+    if (!q) return choices;
     const tokens = q.split(/\s+/).filter(Boolean);
-    return items.filter(it => {
+    return choices.filter(it => {
       const hay = `${it.title} ${it.sub} ${it.group} ${it.keywords || ''}`.toLowerCase();
       return tokens.every(tok => hay.includes(tok));
     });
@@ -3282,7 +2956,7 @@
     modalRoot.hidden = false;
     modalRoot.innerHTML = `<div class="modal-backdrop" data-action="close-palette"></div>
       <div class="palette" role="dialog" aria-modal="true" aria-label="Search and jump">
-        <div class="palette-input">${icon('search')}<input id="paletteInput" type="text" placeholder="Search works, versions and actions…" value="${esc(state.palette.query)}" autocomplete="off" aria-label="Search" /><kbd>esc</kbd></div>
+        <div class="palette-input">${icon('search')}<input id="paletteInput" type="text" placeholder="${state.palette.workId ? 'Find a label or change…' : 'Search works, versions and actions…'}" value="${esc(state.palette.query)}" autocomplete="off" aria-label="Search" /><kbd>esc</kbd></div>
         <div class="palette-list" id="paletteList">${html || '<div class="palette-empty">No matches.</div>'}</div>
       </div>`;
     const inp = $('#paletteInput');
@@ -3306,10 +2980,11 @@
   }
 
   /* ---------- actions ---------- */
-  async function handleAction(action, el, e) {
+  async function handleAction(action, el) {
     switch (action) {
       case 'open-sidebar': document.body.classList.add('sidebar-open'); break;
       case 'close-sidebar': document.body.classList.remove('sidebar-open'); break;
+      case 'find-version': openPalette(state.workId); break;
       case 'open-palette': openPalette(); break;
       case 'close-palette': closePalette(); break;
       case 'close-modal': closeModal(); break;
@@ -3441,14 +3116,8 @@
         break;
       }
       case 'add-finding': openModal({ type: 'add-finding', workId: el.dataset.work, versionLabel: el.dataset.version }); break;
-      case 'set-library-filter': {
-        state.libraryFilter = el.dataset.filter;
-        $$('.page-toolbar .seg button').forEach(b => b.classList.toggle('active', b === el));
-        applyLibraryFilters();
-        break;
-      }
       case 'clear-library-filters': {
-        state.libraryFilter = 'all'; state.libraryQuery = '';
+        state.libraryFilter = 'all'; state.libraryQuery = ''; state.libraryProject = 'all';
         render();
         break;
       }
@@ -3472,13 +3141,11 @@
         const w = r ? getWork(r.workId) : null;
         const v = r ? reviewVersion(r) : null;
         if (!r || !w || !v) break;
-        if (window.innerWidth <= 1024) { navigate(`#/work/${w.id}/${v.label}`); break; }
+        if (reviewListOnly.matches) { navigate(`#/work/${w.id}/${v.label}`); break; }
         state.reviewSelectedId = r.id;
         const list = $('#reviewList');
         if (list) list.innerHTML = renderReviewRowsHtml();
-        const focus = $('#reviewFocus');
-        if (focus) focus.innerHTML = renderReviewFocusHtml();
-        mountReviewFocusPreview();
+        renderReviewFocus();
         break;
       }
       case 'set-version-tab': {
@@ -3506,7 +3173,7 @@
         if (!trace) break;
         const text = tracePromptText(trace);
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(() => toast('Assembled prompt copied')).catch(() => toast('Clipboard unavailable — inspect blocks individually'));
+          navigator.clipboard.writeText(text).then(() => toast('Copied')).catch(() => toast('Clipboard unavailable — inspect blocks individually'));
         } else toast('Clipboard unavailable — inspect blocks individually');
         break;
       }
@@ -3898,7 +3565,6 @@
         render();
         break;
       }
-      case 'set-posture': state.posture = el.dataset.posture; render(); toast(`Guidance posture: ${state.posture}`); break;
       case 'palette-pick': runPaletteItem(Number(el.dataset.index)); break;
       default: break;
     }
@@ -4044,16 +3710,6 @@
         e.preventDefault(); openModal({ type: 'new-work' });
       }
     }
-  });
-  // Review-shell region iframes report their content height so the rail sizes them to fit.
-  window.addEventListener('message', (e) => {
-    const d = e && e.data;
-    if (!d || typeof d !== 'object' || typeof d.wsRegion !== 'string' || typeof d.height !== 'number') return;
-    $$('#detailBody iframe.shell-frame').forEach((frame) => {
-      if (frame.dataset.shellRegion === d.wsRegion) {
-        frame.style.height = Math.min(720, Math.max(80, Math.round(d.height))) + 'px';
-      }
-    });
   });
   window.addEventListener('resize', onWindowResize);
   if (mqDark) {

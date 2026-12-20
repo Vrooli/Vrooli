@@ -3,6 +3,7 @@ package main
 import "testing"
 
 func TestParseVersionRef(t *testing.T) {
+	t.Log("[REQ:WS-P1-001]")
 	cases := []struct {
 		args        []string
 		work, label string
@@ -26,6 +27,7 @@ func TestParseVersionRef(t *testing.T) {
 }
 
 func TestArtifactLabels(t *testing.T) {
+	t.Log("[REQ:WS-P0-002]")
 	fk, fl, sk, sl := artifactLabels("component", "")
 	if fk != "html" || fl != "HTML component" || sk != "component" || sl != "Component" {
 		t.Fatalf("component labels = %q %q %q %q", fk, fl, sk, sl)

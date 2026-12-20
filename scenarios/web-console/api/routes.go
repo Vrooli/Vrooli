@@ -100,20 +100,7 @@ func (s *Server) setupRoutes() *sessionsH.Adapter {
 		s.router.HandleFunc("/api/v1/auth/subscription/access-token", s.subscriptionAccessTokenHandler).Methods(http.MethodGet)
 		s.router.HandleFunc("/api/v1/auth/subscription/session", machineImport(session.Provision)).Methods(http.MethodPost)
 		s.router.HandleFunc("/api/v1/auth/subscription/session", machineStatus(session.Status)).Methods(http.MethodGet)
-		s.router.HandleFunc("/api/v1/auth/subscription/session", func(w http.ResponseWriter, r *http.Request) {
-			if !webConsoleSameOrigin(w, r) {
-				return
-			}
-			if err := session.Remove(r.Context()); err != nil {
-				writeRequestCatalogFailure(w, r, "auth.subscription_session.remove", "upstream_failed", "Subscription session could not be removed", err)
-				return
-			}
-			s.backupGrant(r.Context(), "codex")
-			s.backupGrant(r.Context(), "opencode")
-			activePaidCodingSessions.Clear()
-			s.clearCodingBackups()
-			w.WriteHeader(http.StatusNoContent)
-		}).Methods(http.MethodDelete)
+		s.router.HandleFunc("/api/v1/auth/subscription/session", s.subscriptionSignOutHandler).Methods(http.MethodDelete)
 		s.router.HandleFunc("/api/v1/auth/subscription/summary", s.subscriptionSummaryHandler).Methods(http.MethodGet)
 		s.router.HandleFunc("/api/v1/auth/subscription/plans", s.subscriptionPlansHandler).Methods(http.MethodGet)
 		s.router.HandleFunc("/api/v1/business-accounts", s.businessAccountsHandler).Methods(http.MethodGet)

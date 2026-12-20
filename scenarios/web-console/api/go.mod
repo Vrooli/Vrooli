@@ -17,6 +17,7 @@ require (
 	github.com/vrooli/envkit-go v0.0.0
 	github.com/vrooli/platform-go v0.0.0
 	github.com/vrooli/vrooli v3.2.0+incompatible
+	github.com/vrooli/vrooli/packages/browserextension-go v0.0.0
 	github.com/vrooli/vrooli/packages/capability-registry-go v0.0.0
 	github.com/vrooli/vrooli/packages/capabilityprobe v0.0.0
 	github.com/vrooli/vrooli/packages/proto v0.0.0
@@ -78,6 +79,8 @@ replace github.com/vrooli/cli-core => ../../../packages/cli-core
 replace github.com/vrooli/repo-contract-go => ../../../packages/repo-contract-go
 
 replace github.com/vrooli/vrooli => ../../..
+
+replace github.com/vrooli/vrooli/packages/browserextension-go => ../../../packages/browserextension-go
 
 replace github.com/vrooli/vrooli/packages/capability-registry-go => ../../../packages/capability-registry-go
 

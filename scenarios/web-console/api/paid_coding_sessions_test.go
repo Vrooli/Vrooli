@@ -16,7 +16,11 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliutil"
+	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
+	lpbsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/landing_page_business_suite_v1connect"
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/shared"
 	credentialclient "github.com/vrooli/vrooli/packages/credentialclient-go"
 	sessionsH "web-console/handlers/sessions"
 	"web-console/internal/sessionstore"
@@ -24,7 +28,12 @@ import (
 
 func paidCodingAuthorityFixture(t *testing.T) *Server {
 	t.Helper()
+	pricingPath, pricing := lpbsconnect.NewPricingServiceHandler(fixturePricing{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, pricingPath) {
+			pricing.ServeHTTP(w, r)
+			return
+		}
 		if r.Method == "DELETE" {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -52,6 +61,16 @@ func paidCodingAuthorityFixture(t *testing.T) *Server {
 	}))
 	t.Cleanup(server.Close)
 	return &Server{subscriptionResolver: &credentialclient.ConsumerSessionResolver{Credentials: &businessAccountCredentialFixture{}, LPBSBaseURL: server.URL, HTTPClient: server.Client()}}
+}
+
+// fixturePricing serves the LPBS public catalog in production units: one
+// million raw credits per dollar, shown as one thousand display credits.
+type fixturePricing struct {
+	lpbsconnect.UnimplementedPricingServiceHandler
+}
+
+func (fixturePricing) GetPricing(context.Context, *connect.Request[lpbsv1.GetPricingRequest]) (*connect.Response[lpbsv1.GetPricingResponse], error) {
+	return connect.NewResponse(&lpbsv1.GetPricingResponse{Pricing: &shared.PricingOverview{Bundle: testBundle}}), nil
 }
 
 func TestPaidCodingSessionCredentialIsSessionBoundAndRevocable(t *testing.T) {
@@ -312,6 +331,12 @@ func TestCodingBackupSessionLifecycleMatrix(t *testing.T) {
 				creates := 0
 				s.desktopCreateSession = func(ctx context.Context, in sessionsH.CreateInput) (sessionsH.Session, error) {
 					creates++
+					// The real create path takes this lock to re-check consent; a
+					// caller still holding it deadlocks every paid continuation.
+					if !s.codingBackupOperations.TryLock() {
+						t.Fatal("continuation launched while holding codingBackupOperations")
+					}
+					s.codingBackupOperations.Unlock()
 					launch := ctx.Value(codingBackupContextKey{}).(codingBackupLaunch)
 					if event == "switch_back" {
 						if !launch.Subscription || launch.Grant != nil || in.BusinessAccountID != "" || in.AgentLaunch.Provider != "" || in.AgentLaunch.Model != "" {

@@ -154,7 +154,7 @@
     if (entry && entry.input) {
       try { entry.input.value = Boolean(active); } catch (_) {}
     }
-    if (canvas) canvas.dataset.active = Boolean(active) ? 'true' : 'false';
+    if (canvas) canvas.dataset.active = active ? 'true' : 'false';
     syncPlayback();
   };
   window.__riveReady = true;

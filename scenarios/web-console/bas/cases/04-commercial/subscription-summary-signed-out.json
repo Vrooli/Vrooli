@@ -102,7 +102,7 @@
             "timeout_ms": 10000,
             "mode": "ASSERTION_MODE_TEXT_CONTAINS",
             "expected": {
-              "string_value": "Local Ollama generation"
+              "string_value": "local models"
             }
           }
         }

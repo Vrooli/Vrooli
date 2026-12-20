@@ -1,3 +1,4 @@
+import { build } from "vite";
 import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,4 +18,13 @@ if (!existsSync(source)) {
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 cpSync(source, dist, { recursive: true });
+await build({
+  configFile: false,
+  publicDir: false,
+  build: {
+    outDir: dist,
+    emptyOutDir: false,
+    lib: { entry: join(source, "app.js"), formats: ["es"], fileName: () => "app.js" },
+  },
+});
 console.log(`Staged ui/src into ${dist}`);

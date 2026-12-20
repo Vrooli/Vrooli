@@ -6,6 +6,7 @@ import (
 )
 
 func TestNewestVersionFirstSemanticOrder(t *testing.T) {
+	t.Log("[REQ:WS-P1-007]")
 	cases := []struct {
 		name   string
 		labels []string
@@ -47,5 +48,22 @@ func TestNewestVersionFirstSemanticOrder(t *testing.T) {
 				t.Fatalf("order = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestRecentWorksUseUpdateTime(t *testing.T) {
+	t.Log("[REQ:WS-P1-009]")
+	s, ctx := newTestStudio(t)
+	for _, name := range []string{"first", "second", "third"} {
+		if _, err := s.CreateWork(ctx, CreateWorkInput{Title: name, ProjectID: "general"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE works SET updated_at=CASE id WHEN 'second' THEN '2026-11-01T12:00:00Z' ELSE '2026-09-01T12:00:00Z' END`); err != nil {
+		t.Fatal(err)
+	}
+	ids, _, err := s.loadWorks(ctx)
+	if err != nil || len(ids) != 3 || ids[0] != "second" || ids[1] != "third" {
+		t.Fatal(ids, err)
 	}
 }

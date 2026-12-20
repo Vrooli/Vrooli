@@ -3,6 +3,20 @@
   "version": "1.0.0",
   "storage": {
     "entries": {
+      "retention": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "state",
+        "format": "json",
+        "subpath": "retention/enforcement-receipt.json",
+        "regenerable": true,
+        "sensitive": false,
+        "rationale": "Storage retention enforcement replaces its latest receipt in Web Studio state.",
+        "budget": {
+          "max_bytes": "1MiB",
+          "rationale": "The receipt measured 144 bytes on 2026-12-20. Allow room for additional retention rules."
+        }
+      },
       "works": {
         "rung": "owned",
         "kind": "dir",

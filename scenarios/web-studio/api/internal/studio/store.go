@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -16,8 +17,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
+
+	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/filerouting"
 
 	"github.com/vrooli/api-core/storage"
 	_ "modernc.org/sqlite"
@@ -26,9 +29,9 @@ import (
 var ErrNotFound = errors.New("not found")
 
 type Studio struct {
-	db      *sql.DB
+	db      *database.RoutedDB
 	dataDir string
-	mu      sync.Mutex
+	roots   *filerouting.RoutedRoots
 	capture *CaptureService
 }
 
@@ -61,19 +64,28 @@ func newStudio(ctx context.Context, rootOverride string) (*Studio, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
+	if err := storage.EnsureDirectory(filepath.Dir(dbPath), 0o700); err != nil {
 		return nil, err
 	}
 	dsn, err := storage.SQLiteDSN(cfg)
 	if err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", dsn)
+	resolver, err := storage.NewResolver(storage.ResolverConfig{EnvGet: cfg.EnvGet})
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(1)
-	s := &Studio{db: db, dataDir: filepath.Dir(dbPath)}
+	paths, err := resolver.Resolve(storage.Options{ScenarioID: filepath.Base(filepath.Dir(dbPath)), RootOverride: rootOverride})
+	if err != nil {
+		return nil, err
+	}
+	paths.DataDir = filepath.Dir(dbPath)
+	db, err := database.Open(ctx, database.Config{Driver: database.DriverSQLite, DSN: dsn, MaxOpenConns: 1, MaxIdleConns: 1})
+	if err != nil {
+		return nil, err
+	}
+	db.SetTestPoolInitializer(func(ctx context.Context, pool *sql.DB) error { return database.EnsureSchemas(ctx, pool, studioSchema) })
+	s := &Studio{db: db, dataDir: paths.DataDir, roots: filerouting.New(paths)}
 	s.capture = newCaptureService(s)
 	if err := s.initSchema(ctx); err != nil {
 		db.Close()
@@ -89,40 +101,13 @@ func (s *Studio) Close() error {
 	return s.db.Close()
 }
 
+//go:embed schema.sql
+var schemaSQL string
+
+var studioSchema = database.SchemaProviderFunc(func() string { return schemaSQL })
+
 func (s *Studio) initSchema(ctx context.Context) error {
-	stmts := []string{
-		`CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, created_at TEXT NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS works (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, title TEXT NOT NULL, target TEXT, kind TEXT, format_key TEXT, format_label TEXT, scope_key TEXT, scope_label TEXT, concept_json TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS versions (id TEXT PRIMARY KEY, work_id TEXT NOT NULL, label TEXT NOT NULL, media TEXT NOT NULL DEFAULT 'html', status TEXT NOT NULL DEFAULT 'in_review', notes TEXT, author TEXT, date_label TEXT, source_path TEXT, source_hash TEXT, entry_path TEXT, source_dir TEXT, image_dims TEXT, regions TEXT, created_at TEXT NOT NULL, UNIQUE(work_id,label))`,
-		`CREATE TABLE IF NOT EXISTS captures (id INTEGER PRIMARY KEY AUTOINCREMENT, version_id TEXT NOT NULL, captured_at TEXT NOT NULL, engine TEXT, payload_json TEXT NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS findings (version_id TEXT NOT NULL, id TEXT NOT NULL, seq INTEGER NOT NULL DEFAULT 0, severity TEXT, facet TEXT, title TEXT, detail TEXT, evidence TEXT, fix TEXT, skill TEXT, state TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL, resolved_at TEXT, PRIMARY KEY(version_id,id))`,
-		`CREATE TABLE IF NOT EXISTS feedback (version_id TEXT PRIMARY KEY, verdict TEXT, scores_json TEXT, notes TEXT, recorded INTEGER NOT NULL DEFAULT 0, recorded_at TEXT, markups_json TEXT, attachments_json TEXT)`,
-		`CREATE TABLE IF NOT EXISTS feedback_entries (id TEXT PRIMARY KEY, version_id TEXT NOT NULL, author TEXT, role TEXT, initials TEXT, body TEXT, verdict TEXT, ratings_json TEXT, markups_json TEXT, attachments_json TEXT, created_at TEXT NOT NULL)`,
-		`CREATE INDEX IF NOT EXISTS idx_feedback_entries_version ON feedback_entries(version_id, created_at)`,
-		`CREATE TABLE IF NOT EXISTS inputs (version_id TEXT PRIMARY KEY, payload_json TEXT NOT NULL, recorded_at TEXT NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS decisions (id TEXT PRIMARY KEY, work_id TEXT NOT NULL, version_label TEXT NOT NULL, compare_label TEXT, template TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting', hub_ask TEXT, sent_at TEXT, packet TEXT, fidelity TEXT, question TEXT NOT NULL, recommendation TEXT NOT NULL, rationale TEXT, approve_effect TEXT, options_json TEXT NOT NULL, answer TEXT, answered_at TEXT, created_at TEXT NOT NULL)`,
-	}
-	for _, stmt := range stmts {
-		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
-			return fmt.Errorf("schema: %w", err)
-		}
-	}
-	if err := s.ensureColumns(ctx, "decisions", map[string]string{
-		"hub_state":      "TEXT",
-		"answer_note":    "TEXT",
-		"answer_summary": "TEXT",
-	}); err != nil {
-		return err
-	}
-	if err := s.ensureColumns(ctx, "works", map[string]string{
-		"primary_label": "TEXT",
-		"archived":      "INTEGER NOT NULL DEFAULT 0",
-	}); err != nil {
-		return err
-	}
-	if err := s.ensureColumns(ctx, "versions", map[string]string{
-		"regions": "TEXT",
-	}); err != nil {
+	if err := database.EnsureSchemas(ctx, s.db, studioSchema); err != nil {
 		return err
 	}
 	if err := s.backfillFeedbackEntries(ctx); err != nil {
@@ -160,39 +145,6 @@ func (s *Studio) backfillRegions(ctx context.Context) error {
 		regions := detectRegions(filepath.Join(s.versionSnapshotDir(r.id), filepath.FromSlash(r.entry)))
 		if _, err := s.db.ExecContext(ctx, `UPDATE versions SET regions=? WHERE id=?`, strings.Join(regions, ","), r.id); err != nil {
 			return err
-		}
-	}
-	return nil
-}
-
-func (s *Studio) ensureColumns(ctx context.Context, table string, columns map[string]string) error {
-	rows, err := s.db.QueryContext(ctx, `PRAGMA table_info(`+table+`)`)
-	if err != nil {
-		return fmt.Errorf("schema columns %s: %w", table, err)
-	}
-	existing := map[string]bool{}
-	for rows.Next() {
-		var cid int
-		var name, kind string
-		var notnull int
-		var dflt sql.NullString
-		var pk int
-		if err := rows.Scan(&cid, &name, &kind, &notnull, &dflt, &pk); err != nil {
-			rows.Close()
-			return err
-		}
-		existing[name] = true
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	for name, kind := range columns {
-		if existing[name] {
-			continue
-		}
-		if _, err := s.db.ExecContext(ctx, `ALTER TABLE `+table+` ADD COLUMN `+name+` `+kind); err != nil {
-			return fmt.Errorf("schema add %s.%s: %w", table, name, err)
 		}
 	}
 	return nil
@@ -239,7 +191,7 @@ func humanAgo(iso string) string {
 	return t.Format("Jan 2")
 }
 
-func nextID(ctx context.Context, db *sql.DB, table, base string) (string, error) {
+func nextID(ctx context.Context, db *database.RoutedDB, table, base string) (string, error) {
 	id := slugify(base)
 	for n := 2; ; n++ {
 		var exists int
@@ -419,9 +371,9 @@ func (s *Studio) DeleteWork(ctx context.Context, id string) error {
 		return err
 	}
 	for _, v := range versions {
-		_ = os.RemoveAll(filepath.Join(s.dataDir, "versions", v.ID))
-		_ = os.RemoveAll(filepath.Join(s.dataDir, "captures", v.ID))
-		_ = os.RemoveAll(filepath.Join(s.dataDir, "attachments", v.ID))
+		_ = storage.RemoveTree(filepath.Join(s.dataDir, "versions", v.ID))
+		_ = storage.RemoveTree(filepath.Join(s.dataDir, "captures", v.ID))
+		_ = storage.RemoveTree(filepath.Join(s.dataDir, "attachments", v.ID))
 	}
 	return nil
 }
@@ -546,7 +498,7 @@ func (s *Studio) GetWork(ctx context.Context, id string) (Work, error) {
 }
 
 func (s *Studio) listVersions(ctx context.Context, workID string) ([]Version, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id,label,media,status,COALESCE(notes,''),COALESCE(author,''),COALESCE(date_label,''),COALESCE(source_hash,''),COALESCE(entry_path,''),COALESCE(image_dims,''),COALESCE(regions,''),created_at FROM versions WHERE work_id=?`, workID)
+	rows, err := s.db.QueryContext(ctx, `SELECT id,label,media,status,COALESCE(notes,''),COALESCE(author,''),COALESCE(date_label,''),COALESCE(source_hash,''),COALESCE(entry_path,''),COALESCE(image_dims,''),COALESCE(regions,''),COALESCE(revises,''),created_at FROM versions WHERE work_id=?`, workID)
 	if err != nil {
 		return nil, err
 	}
@@ -558,7 +510,7 @@ func (s *Studio) listVersions(ctx context.Context, workID string) ([]Version, er
 	for rows.Next() {
 		var v Version
 		var created, regions string
-		if err := rows.Scan(&v.ID, &v.Label, &v.Media, &v.Status, &v.Notes, &v.Author, &v.Date, &v.SourceHash, &v.Entry, &v.ImageDims, &regions, &created); err != nil {
+		if err := rows.Scan(&v.ID, &v.Label, &v.Media, &v.Status, &v.Notes, &v.Author, &v.Date, &v.SourceHash, &v.Entry, &v.ImageDims, &regions, &v.Revises, &created); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -578,7 +530,7 @@ func (s *Studio) listVersions(ctx context.Context, workID string) ([]Version, er
 		v.Preview = "/preview/" + v.ID + "/" + escapedPath(v.Entry)
 		if v.Media == "image" {
 			v.Thumb = v.Preview
-		} else if s.thumbnailPath(v.ID) != "" {
+		} else if s.thumbnailPath(ctx, v.ID) != "" {
 			v.Thumb = "/api/v1/versions/" + v.ID + "/thumbnail"
 		}
 		if err := s.populateVersion(ctx, &v); err != nil {
@@ -620,14 +572,14 @@ func (s *Studio) GetVersionByID(ctx context.Context, id string) (Version, string
 
 func (s *Studio) populateVersion(ctx context.Context, v *Version) error {
 	// findings
-	rows, err := s.db.QueryContext(ctx, `SELECT id,COALESCE(severity,'medium'),COALESCE(facet,''),COALESCE(state,'open'),COALESCE(skill,''),COALESCE(title,''),COALESCE(detail,''),COALESCE(evidence,''),COALESCE(fix,'') FROM findings WHERE version_id=? ORDER BY seq, id`, v.ID)
+	rows, err := s.db.QueryContext(ctx, `SELECT id,COALESCE(severity,'medium'),COALESCE(facet,''),COALESCE(state,'open'),COALESCE(skill,''),COALESCE(title,''),COALESCE(detail,''),COALESCE(evidence,''),COALESCE(fix,''),COALESCE(carried_from,''),COALESCE(check_key,'') FROM findings WHERE version_id=? ORDER BY seq, id`, v.ID)
 	if err != nil {
 		return err
 	}
 	findings := []Finding{}
 	for rows.Next() {
 		var f Finding
-		if err := rows.Scan(&f.ID, &f.Severity, &f.Facet, &f.State, &f.Skill, &f.Title, &f.Detail, &f.Evidence, &f.Fix); err != nil {
+		if err := rows.Scan(&f.ID, &f.Severity, &f.Facet, &f.State, &f.Skill, &f.Title, &f.Detail, &f.Evidence, &f.Fix, &f.CarriedFrom, &f.CheckKey); err != nil {
 			rows.Close()
 			return err
 		}
@@ -729,7 +681,7 @@ func shortHash(h string) string {
 }
 
 func (s *Studio) loadWorks(ctx context.Context) ([]string, map[string]Work, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id FROM works ORDER BY rowid`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM works ORDER BY updated_at DESC, rowid DESC`)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -918,7 +870,7 @@ func hashDir(root, entry string) (string, int, int64, []string, error) {
 		}
 		if d.IsDir() {
 			name := d.Name()
-			if name == ".git" || name == "node_modules" || name == "__pycache__" || name == ".cache" || name == ".next" {
+			if name == ".studio" || name == ".git" || name == "node_modules" || name == "__pycache__" || name == ".cache" || name == ".next" {
 				return filepath.SkipDir
 			}
 			return nil
@@ -967,12 +919,12 @@ func copyDir(src, dst string) error {
 		}
 		if d.IsDir() {
 			name := d.Name()
-			if name == ".git" || name == "node_modules" || name == "__pycache__" || name == ".cache" || name == ".next" {
+			if name == ".studio" || name == ".git" || name == "node_modules" || name == "__pycache__" || name == ".cache" || name == ".next" {
 				if rel != "." {
 					return filepath.SkipDir
 				}
 			}
-			return os.MkdirAll(filepath.Join(dst, rel), 0o755)
+			return storage.EnsureDirectory(filepath.Join(dst, rel), 0o700)
 		}
 		if d.Type()&os.ModeSymlink != 0 {
 			return nil
@@ -983,10 +935,10 @@ func copyDir(src, dst string) error {
 		}
 		defer in.Close()
 		outPath := filepath.Join(dst, rel)
-		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+		if err := storage.EnsureDirectory(filepath.Dir(outPath), 0o700); err != nil {
 			return err
 		}
-		out, err := os.Create(outPath)
+		out, err := storage.OpenFile(outPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 		if err != nil {
 			return err
 		}
@@ -1001,6 +953,7 @@ func copyDir(src, dst string) error {
 var imageExts = map[string]bool{".png": true, ".jpg": true, ".jpeg": true, ".webp": true, ".gif": true, ".avif": true, ".svg": true}
 
 type AddVersionInput struct {
+	Revises   string
 	WorkID    string
 	Path      string
 	Entry     string
@@ -1138,6 +1091,10 @@ func (s *Studio) AddVersion(ctx context.Context, in AddVersionInput) (Version, e
 			label = "v" + label
 		}
 	}
+	base, err := revisionBase(w, label, strings.TrimSpace(in.Revises))
+	if err != nil {
+		return Version{}, err
+	}
 	var dup int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM versions WHERE work_id=? AND label=?`, in.WorkID, label).Scan(&dup); err != nil {
 		return Version{}, err
@@ -1151,7 +1108,7 @@ func (s *Studio) AddVersion(ctx context.Context, in AddVersionInput) (Version, e
 	}
 	versionID := in.WorkID + "--" + label
 	dest := filepath.Join(s.dataDir, "versions", versionID)
-	if err := os.RemoveAll(dest); err != nil {
+	if err := storage.RemoveTree(dest); err != nil {
 		return Version{}, err
 	}
 	if err := copyDir(root, dest); err != nil {
@@ -1182,13 +1139,24 @@ func (s *Studio) AddVersion(ctx context.Context, in AddVersionInput) (Version, e
 	if media == "html" {
 		regions = strings.Join(detectRegions(filepath.Join(dest, filepath.FromSlash(entry))), ",")
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO versions (id,work_id,label,media,status,notes,author,date_label,source_path,source_hash,entry_path,source_dir,image_dims,regions,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		versionID, in.WorkID, label, media, status, notes, author, dateLabel(now), absPath, hash, entry, root, imageDims, regions, now.Format(time.RFC3339)); err != nil {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Version{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO versions (id,work_id,label,media,status,notes,author,date_label,source_path,source_hash,entry_path,source_dir,image_dims,regions,revises,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		versionID, in.WorkID, label, media, status, notes, author, dateLabel(now), absPath, hash, entry, root, imageDims, regions, base, now.Format(time.RFC3339)); err != nil {
 		return Version{}, err
 	}
 	// default feedback
-	if _, err := s.db.ExecContext(ctx, `INSERT OR REPLACE INTO feedback (version_id,verdict,scores_json,notes,recorded,recorded_at,markups_json,attachments_json) VALUES (?,?,?,?,0,'','[]','[]')`,
+	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO feedback (version_id,verdict,scores_json,notes,recorded,recorded_at,markups_json,attachments_json) VALUES (?,?,?,?,0,'','[]','[]')`,
 		versionID, "Needs work", `{"clarity":6,"art":8,"motion":6,"craft":8,"conversion":5}`, ""); err != nil {
+		return Version{}, err
+	}
+	if err := carryOpen(ctx, tx, in.WorkID, base, versionID); err != nil {
+		return Version{}, err
+	}
+	if err := tx.Commit(); err != nil {
 		return Version{}, err
 	}
 	// default provenance trace from the actual import
@@ -1232,16 +1200,8 @@ func (s *Studio) ReplaceVersion(ctx context.Context, in ReplaceVersionInput) (Ve
 	if err != nil {
 		return Version{}, err
 	}
-	var recorded int
-	if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(recorded,0) FROM feedback WHERE version_id=?`, versionID).Scan(&recorded); err != nil && !errors.Is(err, sql.ErrNoRows) {
+	if err := s.checkAmendable(ctx, workID, existing); err != nil {
 		return Version{}, err
-	}
-	var bound int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM decisions WHERE work_id=? AND (version_label=? OR compare_label=?)`, workID, label, label).Scan(&bound); err != nil {
-		return Version{}, err
-	}
-	if recorded == 1 || bound > 0 {
-		return Version{}, fmt.Errorf("version %s is reviewed (a verdict or bound decision exists); add a new version instead of replacing it", label)
 	}
 	root, entry, media, err := resolveSource(in.Path, in.Entry, in.Media)
 	if err != nil {
@@ -1253,17 +1213,31 @@ func (s *Studio) ReplaceVersion(ctx context.Context, in ReplaceVersionInput) (Ve
 		return Version{}, err
 	}
 	dest := filepath.Join(s.dataDir, "versions", versionID)
-	if err := os.RemoveAll(dest); err != nil {
+	// Stage on the destination filesystem. A failed copy must leave the existing preview intact.
+	stage, err := storage.CreateTempDir(filepath.Dir(dest), ".amend-*")
+	if err != nil {
 		return Version{}, err
 	}
-	if err := copyDir(root, dest); err != nil {
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = storage.RemoveTree(stage)
+		}
+	}()
+	next, previous := filepath.Join(stage, "next"), filepath.Join(stage, "previous")
+	if err = copyDir(root, next); err != nil {
 		return Version{}, err
 	}
-	imageDims := existing.ImageDims
+	stagedHash, _, _, _, err := hashDir(next, entry)
+	if err != nil {
+		return Version{}, err
+	}
+	if stagedHash != hash {
+		return Version{}, fmt.Errorf("source changed during amendment, retry sync")
+	}
+	var imageDims string
 	if media == "image" {
-		imageDims = s.imageDimensions(filepath.Join(dest, filepath.FromSlash(entry)))
-	} else {
-		imageDims = ""
+		imageDims = s.imageDimensions(filepath.Join(next, filepath.FromSlash(entry)))
 	}
 	notes := strings.TrimSpace(in.Notes)
 	if notes == "" {
@@ -1271,17 +1245,41 @@ func (s *Studio) ReplaceVersion(ctx context.Context, in ReplaceVersionInput) (Ve
 	}
 	regions := ""
 	if media == "html" {
-		regions = strings.Join(detectRegions(filepath.Join(dest, filepath.FromSlash(entry))), ",")
+		regions = strings.Join(detectRegions(filepath.Join(next, filepath.FromSlash(entry))), ",")
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE versions SET media=?, status='in_review', notes=?, source_path=?, source_hash=?, entry_path=?, source_dir=?, image_dims=?, regions=? WHERE id=?`,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Version{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `UPDATE versions SET media=?, status='in_review', notes=?, source_path=?, source_hash=?, entry_path=?, source_dir=?, image_dims=?, regions=? WHERE id=?`,
 		media, notes, absPath, hash, entry, root, imageDims, regions, versionID); err != nil {
 		return Version{}, err
 	}
-	// stale evidence: a capture described the old bytes, so drop it rather than mislabel it.
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM captures WHERE version_id=?`, versionID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE findings SET state='open',resolved_at=NULL,evidence='Amended snapshot · recheck required' WHERE version_id=? AND check_key IS NOT NULL`, versionID); err != nil {
 		return Version{}, err
 	}
-	_ = os.RemoveAll(filepath.Join(s.dataDir, "captures", versionID))
+	// stale evidence: a capture described the old bytes, so drop it rather than mislabel it.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM captures WHERE version_id=?`, versionID); err != nil {
+		return Version{}, err
+	}
+	if err = storage.RenameFile(dest, previous); err != nil {
+		return Version{}, err
+	}
+	if err = storage.RenameFile(next, dest); err == nil {
+		err = tx.Commit()
+		if err != nil {
+			_ = storage.RenameFile(dest, next)
+		}
+	}
+	if err != nil {
+		if restore := storage.RenameFile(previous, dest); restore != nil {
+			cleanup = false
+			return Version{}, fmt.Errorf("amendment failed: %w, previous snapshot at %s: %v", err, previous, restore)
+		}
+		return Version{}, err
+	}
+	_ = storage.RemoveTree(filepath.Join(s.dataDir, "captures", versionID))
 	trace := s.buildImportTrace(ctx, w, label, root, entry, media, hash, fileCount, totalBytes, notes, imageDims)
 	if err := s.SaveInputs(ctx, versionID, trace); err != nil {
 		return Version{}, err
@@ -1309,23 +1307,33 @@ func (s *Studio) buildImportTrace(ctx context.Context, w Work, label, root, entr
 	provenance := fmt.Sprintf("Source: %s\nEntry: %s\nMedia: %s\nFiles: %d\nSnapshot bytes: %d\nSHA-256: %s\nDetected stack: %s\nTop-level files: %s",
 		root, entry, media, files, bytes, hash, stack, strings.Join(fileList, ", "))
 	blocks := []map[string]any{
-		{"id": "policy", "kind": "policy", "title": "Studio instructions & guardrails", "source": "web-studio/policy/studio.md", "tokens": 210,
+		{
+			"id": "policy", "kind": "policy", "title": "Studio instructions & guardrails", "source": "web-studio/policy/studio.md", "tokens": 210,
 			"contribution": "Review invariants applied to imported design work; no generation prompt was replayed for a direct import.",
 			"prompt":       "Bind every finding, capture, markup and decision to one exact version snapshot. Never invent proof, metrics or Lighthouse scores. Missing capture evidence is reported as unavailable, not as a zero score.",
-			"linked":       []string{}},
-		{"id": "source", "kind": "facts", "title": "Imported source manifest", "source": root, "tokens": int(bytes/4096) + 120,
+			"linked":       []string{},
+		},
+		{
+			"id": "source", "kind": "facts", "title": "Imported source manifest", "source": root, "tokens": int(bytes/4096) + 120,
 			"contribution": "The exact source tree that was hashed and copied into this version snapshot.",
-			"prompt":       provenance, "linked": []string{}},
-		{"id": "brief", "kind": "brief", "title": "Version notes", "source": "version notes", "tokens": 40,
+			"prompt":       provenance, "linked": []string{},
+		},
+		{
+			"id": "brief", "kind": "brief", "title": "Version notes", "source": "version notes", "tokens": 40,
 			"contribution": "What changed in this snapshot as recorded at registration time.",
-			"prompt":       notes, "linked": []string{}},
+			"prompt":       notes, "linked": []string{},
+		},
 	}
 	if dims != "" {
-		blocks = append(blocks, map[string]any{"id": "config", "kind": "config", "title": "Asset configuration", "source": "asset metadata", "tokens": 30,
-			"contribution": "Noninteractive image asset; browser capture does not apply.", "prompt": "Media: image\nDimensions: " + dims, "linked": []string{}})
+		blocks = append(blocks, map[string]any{
+			"id": "config", "kind": "config", "title": "Asset configuration", "source": "asset metadata", "tokens": 30,
+			"contribution": "Noninteractive image asset; browser capture does not apply.", "prompt": "Media: image\nDimensions: " + dims, "linked": []string{},
+		})
 	} else {
-		blocks = append(blocks, map[string]any{"id": "config", "kind": "config", "title": "Import configuration", "source": "web-studio import", "tokens": 30,
-			"contribution": "Capture and review defaults for this snapshot.", "prompt": "Capture viewports: 1440×900, 390×844, 320×568\nGuidance posture: adaptive", "linked": []string{}})
+		blocks = append(blocks, map[string]any{
+			"id": "config", "kind": "config", "title": "Import configuration", "source": "web-studio import", "tokens": 30,
+			"contribution": "Capture and review defaults for this snapshot.", "prompt": "Capture viewports: 1440×900, 390×844, 320×568\nGuidance posture: adaptive", "linked": []string{},
+		})
 	}
 	if len(w.Concept) > 0 {
 		var c struct {
@@ -1341,11 +1349,14 @@ func (s *Studio) buildImportTrace(ctx context.Context, w Work, label, root, entr
 					lines = append(lines, b[0]+": "+b[1])
 				}
 			}
-			blocks = append(blocks, map[string]any{"id": "brief-doc", "kind": "brief", "title": "Recorded work brief", "source": "works/" + w.ID + "/concept", "tokens": 160,
-				"contribution": "Brief recorded on the work before this snapshot was reviewed.", "prompt": strings.Join(lines, "\n"), "linked": []string{}})
+			blocks = append(blocks, map[string]any{
+				"id": "brief-doc", "kind": "brief", "title": "Recorded work brief", "source": "works/" + w.ID + "/concept", "tokens": 160,
+				"contribution": "Brief recorded on the work before this snapshot was reviewed.", "prompt": strings.Join(lines, "\n"), "linked": []string{},
+			})
 		}
 	}
 	return map[string]any{
+		"kind": "import", "sourceHash": hash,
 		"runId":        "import-" + shortHash(hash),
 		"generatedAt":  dateLabel(time.Now()),
 		"agent":        "web-studio import",
@@ -1359,6 +1370,27 @@ func (s *Studio) buildImportTrace(ctx context.Context, w Work, label, root, entr
 	}
 }
 
+func (s *Studio) checkAmendable(ctx context.Context, workID string, existing Version) error {
+	versionID, label := existing.ID, existing.Label
+	var recorded int
+	if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(recorded,0) FROM feedback WHERE version_id=?`, versionID).Scan(&recorded); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	var bound int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM decisions WHERE work_id=? AND (version_label=? OR compare_label=?)`, workID, label, label).Scan(&bound); err != nil {
+		return err
+	}
+	for _, f := range existing.Findings {
+		if (f.CheckKey == "" && f.CarriedFrom == "") || f.State != "open" && (f.CheckKey == "" || f.State == "dismissed") {
+			return fmt.Errorf("version %s has reviewed findings; add a new version", label)
+		}
+	}
+	if recorded == 1 || bound > 0 || len(existing.Feedback.Entries) > 0 {
+		return fmt.Errorf("version %s is reviewed (a verdict or bound decision exists); add a new version instead of replacing it", label)
+	}
+	return nil
+}
+
 func (s *Studio) SaveInputs(ctx context.Context, versionID string, trace map[string]any) error {
 	raw, err := json.Marshal(trace)
 	if err != nil {
@@ -1369,6 +1401,9 @@ func (s *Studio) SaveInputs(ctx context.Context, versionID string, trace map[str
 }
 
 func (s *Studio) AddFinding(ctx context.Context, versionID string, f Finding) (Finding, error) {
+	if strings.HasPrefix(f.ID, "check-") || f.CheckKey != "" || f.CarriedFrom != "" {
+		return Finding{}, fmt.Errorf("reserved finding metadata")
+	}
 	if f.Severity == "" {
 		f.Severity = "medium"
 	}
@@ -1410,9 +1445,13 @@ func (s *Studio) UpdateFindingState(ctx context.Context, versionID, id, state st
 	if n == 0 {
 		return Finding{}, ErrNotFound
 	}
+	return s.finding(ctx, versionID, id)
+}
+
+func (s *Studio) finding(ctx context.Context, versionID, id string) (Finding, error) {
 	var f Finding
-	err = s.db.QueryRowContext(ctx, `SELECT id,COALESCE(severity,'medium'),COALESCE(facet,''),COALESCE(state,'open'),COALESCE(skill,''),COALESCE(title,''),COALESCE(detail,''),COALESCE(evidence,''),COALESCE(fix,'') FROM findings WHERE version_id=? AND id=?`, versionID, id).
-		Scan(&f.ID, &f.Severity, &f.Facet, &f.State, &f.Skill, &f.Title, &f.Detail, &f.Evidence, &f.Fix)
+	err := s.db.QueryRowContext(ctx, `SELECT id,COALESCE(severity,'medium'),COALESCE(facet,''),COALESCE(state,'open'),COALESCE(skill,''),COALESCE(title,''),COALESCE(detail,''),COALESCE(evidence,''),COALESCE(fix,''),COALESCE(carried_from,''),COALESCE(check_key,'') FROM findings WHERE version_id=? AND id=?`, versionID, id).
+		Scan(&f.ID, &f.Severity, &f.Facet, &f.State, &f.Skill, &f.Title, &f.Detail, &f.Evidence, &f.Fix, &f.CarriedFrom, &f.CheckKey)
 	return f, err
 }
 
@@ -1474,7 +1513,7 @@ func (s *Studio) UploadAttachment(ctx context.Context, versionID, name string, d
 		return nil, err
 	}
 	dir := filepath.Join(s.dataDir, "attachments", versionID)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := storage.EnsureDirectory(dir, 0o700); err != nil {
 		return nil, err
 	}
 	base := filepath.Base(strings.TrimSpace(name))
@@ -1484,7 +1523,7 @@ func (s *Studio) UploadAttachment(ctx context.Context, versionID, name string, d
 	safe := slugify(strings.TrimSuffix(base, filepath.Ext(base))) + filepath.Ext(base)
 	id := fmt.Sprintf("att_%d", time.Now().UnixNano())
 	path := filepath.Join(dir, id+"-"+safe)
-	if err := os.WriteFile(path, data, 0o644); err != nil {
+	if err := storage.WriteFileAtomic(path, data, 0o600); err != nil {
 		return nil, err
 	}
 	return map[string]any{"id": id, "kind": "file", "name": base, "size": len(data), "stored": id + "-" + safe}, nil
@@ -1616,25 +1655,7 @@ func (s *Studio) CreateDecision(ctx context.Context, in DecisionInput) (Decision
 		in.Fidelity = "captured"
 	}
 	if in.CompareLabel == "" {
-		// Prefer the closest lower numeric version; if the work only has a
-		// sibling variant at the same number (for example v4-static), compare
-		// against that baseline.
-		for _, v := range w.Versions {
-			if v.Label == target.Label {
-				continue
-			}
-			if versionNum(v.Label) < versionNum(target.Label) && (in.CompareLabel == "" || versionNum(v.Label) > versionNum(in.CompareLabel)) {
-				in.CompareLabel = v.Label
-			}
-		}
-		if in.CompareLabel == "" {
-			for _, v := range w.Versions {
-				if v.Label != target.Label {
-					in.CompareLabel = v.Label
-					break
-				}
-			}
-		}
+		in.CompareLabel = comparisonBase(w, target.Label)
 	}
 	if in.Packet == "" {
 		in.Packet = fmt.Sprintf("work/%s/%s/BRIEF.md", w.ID, target.Label)
@@ -1655,20 +1676,16 @@ func (s *Studio) CreateDecision(ctx context.Context, in DecisionInput) (Decision
 	id := fmt.Sprintf("dec_%d", time.Now().UnixNano())
 	options, _ := json.Marshal(in.Options)
 	status := "waiting"
-	sentAt := "just now"
-	hubAsk := ""
-	hubState := ""
-	if in.Send {
+	sentAt, hubAsk, hubState := "", "", ""
+	if in.Send || in.DryRun {
 		askID, sendErr := s.sendToHub(ctx, in, w, *target, id)
 		if sendErr != nil {
 			return Decision{}, sendErr
 		}
 		if in.DryRun {
-			hubAsk = "dry-run"
-		} else {
-			hubAsk = askID
-			hubState = "pending"
+			return Decision{Status: "dry-run", WorkID: w.ID, VersionLabel: target.Label, CompareLabel: in.CompareLabel, Question: in.Question, Recommendation: in.Recommendation, Rationale: in.Rationale, Options: in.Options, Template: in.Template, Fidelity: in.Fidelity, ApproveEffect: in.ApproveEffect}, nil
 		}
+		hubAsk, hubState, sentAt = askID, "pending", time.Now().UTC().Format("Jan 2 · 15:04")
 	}
 	_, err = s.db.ExecContext(ctx, `INSERT INTO decisions (id,work_id,version_label,compare_label,template,status,hub_ask,hub_state,sent_at,packet,fidelity,question,recommendation,rationale,approve_effect,options_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		id, in.WorkID, in.VersionLabel, in.CompareLabel, in.Template, status, hubAsk, hubState, sentAt, in.Packet, in.Fidelity, in.Question, in.Recommendation, in.Rationale, in.ApproveEffect, string(options), nowISO())
@@ -1678,11 +1695,101 @@ func (s *Studio) CreateDecision(ctx context.Context, in DecisionInput) (Decision
 	return s.GetDecision(ctx, id)
 }
 
-func versionNum(label string) int {
-	n, _ := strconv.Atoi(regexp.MustCompile(`\d+`).FindString(label))
-	return n
+// Only a declared or semantic predecessor represents a revision. For an
+// unlinked option, a sibling can still be used for side-by-side comparison.
+func comparisonBase(w Work, label string) string {
+	sibling := ""
+	for _, v := range w.Versions {
+		if v.Label == label {
+			if v.Revises != "" {
+				return v.Revises
+			}
+		} else if sibling == "" {
+			sibling = v.Label
+		}
+	}
+	if prior, _ := revisionBase(w, label, ""); prior != "" {
+		return prior
+	}
+	return sibling
 }
 
 func (s *Studio) AnswerDecision(ctx context.Context, id, answer string) (Decision, error) {
 	return s.answerDecision(ctx, id, answer, answerMeta{})
+}
+
+type workPatch struct {
+	Title        *string         `json:"title"`
+	Target       *string         `json:"target"`
+	Concept      json.RawMessage `json:"concept"`
+	ProjectID    *string         `json:"projectId"`
+	FormatLabel  *string         `json:"formatLabel"`
+	ScopeLabel   *string         `json:"scopeLabel"`
+	PrimaryLabel *string         `json:"primaryLabel"`
+	Archived     *bool           `json:"archived"`
+}
+
+func (s *Studio) versionEntry(ctx context.Context, id string) (string, string, error) {
+	var media, entry string
+	err := s.db.QueryRowContext(ctx, `SELECT media, COALESCE(entry_path,'') FROM versions WHERE id=?`, id).Scan(&media, &entry)
+	return media, entry, err
+}
+
+func (s *Studio) workIDs(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM works ORDER BY updated_at DESC, rowid DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+func (s *Studio) workByTitle(ctx context.Context, title string) (string, error) {
+	var id string
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM works WHERE lower(trim(title))=lower(trim(?)) LIMIT 1`, title).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return id, err
+}
+
+func (s *Studio) patchWork(ctx context.Context, id string, in workPatch) (Work, error) {
+	for _, v := range []*string{in.Title, in.Target, in.PrimaryLabel} {
+		if v != nil {
+			*v = strings.TrimSpace(*v)
+		}
+	}
+	var concept *string
+	if len(in.Concept) > 0 && string(in.Concept) != "null" {
+		c := string(in.Concept)
+		concept = &c
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE works SET title=COALESCE(?,title),target=COALESCE(?,target),
+concept_json=COALESCE(?,concept_json), project_id=COALESCE(?,project_id),
+format_label=COALESCE(?,format_label),scope_label=COALESCE(?,scope_label),
+primary_label=COALESCE(?,primary_label), archived=COALESCE(?,archived),updated_at=? WHERE id=?`,
+		in.Title, in.Target, concept, in.ProjectID, in.FormatLabel, in.ScopeLabel, in.PrimaryLabel, in.Archived, nowISO(), id)
+	if err != nil {
+		return Work{}, err
+	}
+	return s.GetWork(ctx, id)
+}
+
+func (s *Studio) updateFindingDetails(ctx context.Context, id, fid, detail, fix, severity string) (Finding, error) {
+	res, err := s.db.ExecContext(ctx, `UPDATE findings SET detail=COALESCE(NULLIF(?,''),detail), fix=COALESCE(NULLIF(?,''),fix), severity=COALESCE(NULLIF(?,''),severity) WHERE version_id=? AND id=?`, detail, fix, severity, id, fid)
+	if err != nil {
+		return Finding{}, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return Finding{}, ErrNotFound
+	}
+	return s.finding(ctx, id, fid)
 }

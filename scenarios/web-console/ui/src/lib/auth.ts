@@ -6,6 +6,26 @@ const AUTH_STATE_KEY = "vrooli.web.auth-state";
 const AUTH_VERIFIER_KEY = "vrooli.web.auth-verifier";
 const AUTH_RETURN_KEY = "vrooli.web.auth-return";
 const AUTH_REDIRECT_KEY = "vrooli.web.auth-redirect";
+const AUTH_PURPOSE_KEY = "vrooli.web.auth-purpose";
+
+/**
+ * Web Console's registered client id at the Vrooli account site. The sign-in
+ * page keys its Aquila presentation off this id, never off the display name.
+ */
+export const SIGN_IN_CLIENT_ID = "web-console";
+
+/**
+ * Why the person is signing in. A presentation hint only: the account site
+ * changes its headline, never its security checks. After the callback,
+ * `takeCompletedSignInPurpose()` returns it once so the caller can resume.
+ */
+export type SignInPurpose = "credits";
+const SIGN_IN_PURPOSES: readonly string[] = ["credits"] satisfies SignInPurpose[];
+let completedSignInPurpose: SignInPurpose | null = null;
+
+function signInPurpose(value: unknown): SignInPurpose | null {
+  return typeof value === "string" && SIGN_IN_PURPOSES.includes(value) ? value as SignInPurpose : null;
+}
 // A signed-out workspace makes many sequential requests while it opens.
 // Recheck periodically for a sign-in in another tab. Callbacks bypass this.
 const SIGNED_OUT_RECHECK_MS = 15_000;
@@ -117,6 +137,7 @@ function clearPendingSignIn(): void {
   sessionStorage.removeItem(AUTH_VERIFIER_KEY);
   sessionStorage.removeItem(AUTH_REDIRECT_KEY);
   sessionStorage.removeItem(AUTH_RETURN_KEY);
+  sessionStorage.removeItem(AUTH_PURPOSE_KEY);
 }
 
 async function completeWebAuthCallbackOnce(): Promise<boolean> {
@@ -131,6 +152,7 @@ async function completeWebAuthCallbackOnce(): Promise<boolean> {
   const verifier = sessionStorage.getItem(AUTH_VERIFIER_KEY);
   const redirectURI = sessionStorage.getItem(AUTH_REDIRECT_KEY);
   const localQuery = sessionStorage.getItem(AUTH_RETURN_KEY);
+  const purpose = signInPurpose(sessionStorage.getItem(AUTH_PURPOSE_KEY));
   clearPendingSignIn();
   params.delete("code");
   params.delete("state");
@@ -158,7 +180,15 @@ async function completeWebAuthCallbackOnce(): Promise<boolean> {
     throw new Error("Authentication callback was incomplete or expired");
   }
   cacheWebAccessToken(accessToken, expiresAt);
+  completedSignInPurpose = purpose;
   return true;
+}
+
+/** The purpose of the browser sign-in that just completed, returned once. */
+export function takeCompletedSignInPurpose(): SignInPurpose | null {
+  const purpose = completedSignInPurpose;
+  completedSignInPurpose = null;
+  return purpose;
 }
 
 export function completeWebAuthCallback(): Promise<boolean> {
@@ -198,8 +228,10 @@ export function canStartMachineSignIn(): boolean {
   return Boolean(window.desktop?.auth) || isLoopbackCallback(new URL(window.location.href));
 }
 
-export async function startSignIn(): Promise<void> {
+export async function startSignIn(options: { purpose?: SignInPurpose } = {}): Promise<void> {
   const generation = ++signInGeneration;
+  const purpose = signInPurpose(options.purpose);
+  completedSignInPurpose = null;
   clearPendingSignIn();
   if (window.desktop?.auth) {
     const result = await window.desktop.auth.signIn();
@@ -229,8 +261,13 @@ export async function startSignIn(): Promise<void> {
   sessionStorage.setItem(AUTH_VERIFIER_KEY, verifier);
   sessionStorage.setItem(AUTH_REDIRECT_KEY, redirectURI);
   sessionStorage.setItem(AUTH_RETURN_KEY, localQuery);
+  if (purpose) sessionStorage.setItem(AUTH_PURPOSE_KEY, purpose);
   authURL.searchParams.set("redirect_uri", redirectURI);
+  // `client` selects the registered presentation; `app` stays for account
+  // sites that predate the registry and only show it as text.
+  authURL.searchParams.set("client", SIGN_IN_CLIENT_ID);
   authURL.searchParams.set("app", "Aquila");
+  if (purpose) authURL.searchParams.set("purpose", purpose);
   authURL.searchParams.set("state", state);
   authURL.searchParams.set("code_challenge", challenge);
   authURL.searchParams.set("code_challenge_method", "S256");
