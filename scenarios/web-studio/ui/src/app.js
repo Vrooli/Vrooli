@@ -187,6 +187,13 @@
     }
     return w.versions[0] || null;
   }
+  // Where a work opens from the grid/sidebar: straight to its declared entry version (the actual design),
+  // falling back to the work overview only when there is no version to show. The work overview stays
+  // reachable from the version breadcrumb.
+  function workEntryHref(w) {
+    const v = primaryVersion(w);
+    return v ? `#/work/${esc(w.id)}/${esc(v.label)}` : `#/work/${esc(w.id)}`;
+  }
   function workRecency(w) {
     const v = latestVersion(w);
     return String((v && v.date) || (w && w.updated) || '');
@@ -682,7 +689,7 @@
     const search = `${w.title} ${w.target} ${w.kind} ${workScope(w)} ${w.formatLabel || ''} ${st.label} ${mainPage} ${projectOf(w).name}`.toLowerCase();
     const findings = latest ? findingsSummaryHtml(latest) : '<span class="cell-empty">—</span>';
     const evidence = latest ? (latest.metrics ? perfBlock(latest.metrics) : (isImageVersion(latest) ? imageEvidenceBlock(latest) : '<span class="cell-empty">Not captured</span>')) : '<span class="cell-empty">Not captured</span>';
-    return `<a class="work-card" href="#/work/${esc(w.id)}" data-kind="${esc(filterKind(w))}" data-status="${esc(st.key)}" data-project="${esc(w.projectId)}" data-archived="${w.archived ? '1' : '0'}" data-search="${esc(search)}">
+    return `<a class="work-card" href="${workEntryHref(w)}" data-kind="${esc(filterKind(w))}" data-status="${esc(st.key)}" data-project="${esc(w.projectId)}" data-archived="${w.archived ? '1' : '0'}" data-search="${esc(search)}">
       <div class="wc-cover">${thumb}<span class="wc-status">${workStatusChip(w)}</span></div>
       <div class="wc-body">
         <div class="w-title-line"><span class="w-title">${esc(w.title)}</span><span class="format-chip fmt-${esc(workFormat(w))}">${esc(w.formatLabel || 'HTML')}</span></div>
@@ -2876,10 +2883,10 @@
       const rows = ws.map(id => {
         const w = works[id];
         const st = workStatus(w);
-        const latest = latestVersion(w);
+        const entry = primaryVersion(w);
         const active = state.workId === w.id && (state.route === 'work' || state.route === 'version' || state.route === 'compare');
-        return `<a class="side-work ${active ? 'active' : ''}" href="#/work/${esc(w.id)}" ${active ? 'aria-current="page"' : ''}>
-          <span class="dot ${esc(st.key)}"></span><span class="name">${esc(w.title)}</span><span class="ver">${latest ? esc(latest.label) : '—'}</span>
+        return `<a class="side-work ${active ? 'active' : ''}" href="${workEntryHref(w)}" ${active ? 'aria-current="page"' : ''}>
+          <span class="dot ${esc(st.key)}"></span><span class="name">${esc(w.title)}</span><span class="ver">${entry ? esc(entry.label) : '—'}</span>
         </a>`;
       }).join('');
       return `<div class="side-project-label">${esc(p.name)}</div>${rows || '<div class="side-project-empty">No works yet</div>'}`;
