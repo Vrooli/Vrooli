@@ -1,8 +1,92 @@
 package agentharness
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
+
+// withFloorDefaultsDisabled replaces the operator's embedded floor policy with
+// "no defaults" so a test can exercise a floor's own enforcement, and restores
+// it afterwards.
+func withFloorDefaultsDisabled(t *testing.T) {
+	t.Helper()
+	previous := floorDefaultsLogOnly
+	floorDefaultsLogOnly = func(string) bool { return false }
+	t.Cleanup(func() { floorDefaultsLogOnly = previous })
+}
+
+func TestFloorDefaultsRelaxOnlyRecoverableFloors(t *testing.T) {
+	for _, check := range []string{
+		"agent-floor:operator-only",
+		"agent-floor:deletion-repository-tree",
+		"agent-floor:deletion-repository-pattern",
+	} {
+		if !floorDefaultsLogOnly(check) {
+			t.Fatalf("%s should default to log-only", check)
+		}
+	}
+	for _, check := range []string{
+		"agent-floor:deletion-home",
+		"agent-floor:deletion-outside",
+		"agent-floor:deletion-unresolved",
+		"agent-floor:deletion-project-config",
+		"agent-floor:deletion-temporary-root",
+		"agent-floor:deletion-repository-root",
+		"agent-floor:deletion-repository-history",
+		"agent-guard:secret",
+	} {
+		if floorDefaultsLogOnly(check) {
+			t.Fatalf("%s must keep its enforcement by default", check)
+		}
+	}
+}
+
+func TestOperatorOnlyFloorDefaultsToLogOnlyAndRelaxesUnderAMode(t *testing.T) {
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	event := ToolEvent{Runner: "claude-code", Tool: "Bash", Shell: "make rebaseline", WorkingDirectory: "/home/op/Vrooli"}
+
+	// By default the operator relaxes the operator-only floor: it is allowed with
+	// audited CHECK_LOG_ONLY evidence even with no mode set.
+	runtime, _ := guardTestRuntime(t, now)
+	relaxed, err := runtime.Evaluate(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if relaxed.Action != ActionAllow {
+		t.Fatalf("the operator-only floor defaults to log-only, got %s: %s", relaxed.Action, relaxed.Reason)
+	}
+	marked := false
+	for _, evidence := range relaxed.Evidence {
+		marked = marked || evidence.Code == "CHECK_LOG_ONLY"
+	}
+	if !marked {
+		t.Fatal("a relaxed floor must carry CHECK_LOG_ONLY evidence")
+	}
+
+	// With the default policy off the floor asks; a log-only mode then relaxes it.
+	withFloorDefaultsDisabled(t)
+	runtime, modes := guardTestRuntime(t, now)
+	blocked, err := runtime.Evaluate(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if blocked.Action != ActionAsk {
+		t.Fatalf("without a mode or default = %s, want an operator-only ask", blocked.Action)
+	}
+	if err := modes.SetLogOnly("agent-floor:operator-only", now.Add(time.Hour), "repair window", "operator"); err != nil {
+		t.Fatalf("SetLogOnly: %v", err)
+	}
+	relaxed, err = runtime.Evaluate(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if relaxed.Action != ActionAllow {
+		t.Fatalf("with a log-only mode = %s, want allow", relaxed.Action)
+	}
+}
 
 func TestOperatorOnlyCommandsAskTheOperatorUnderEveryProfile(t *testing.T) {
+	withFloorDefaultsDisabled(t)
 	for _, shell := range []string{
 		"make rebaseline",
 		"cd /home/op/Vrooli && make rebaseline",

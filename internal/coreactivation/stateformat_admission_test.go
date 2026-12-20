@@ -90,6 +90,7 @@ func TestRollbackImagesCompatibilityDoesNotRequireTheIdentityDigest(t *testing.T
 // Equal identity digests cannot override a manifest that says the rollback
 // image cannot read the candidate's writes.
 func TestRollbackImagesCompatibilityIgnoresIdentityWhenManifestsDisagree(t *testing.T) {
+	t.Setenv(RequireStateContractCompatEnv, "1")
 	priorImage, candidateImage := "prior", "candidate"
 	additive := additiveRegistry(t, 16)
 	breaking := registryStore(t, 17, []stateformat.Version{17}, map[stateformat.Version]string{17: strings.Repeat("c", 64)})
@@ -106,6 +107,7 @@ func TestRollbackImagesCompatibilityIgnoresIdentityWhenManifestsDisagree(t *test
 // reinterpretation, even when both images claim the same version.
 func TestRollbackImagesCompatibilityRefusesRewrittenSharedSchema(t *testing.T) {
 	priorImage, candidateImage := "prior", "candidate"
+	t.Setenv(RequireStateContractCompatEnv, "1")
 	prior := additiveRegistry(t, 16)
 	candidate := additiveRegistry(t, 16)
 	candidate.Schemas[16] = strings.Repeat("f", 64)
@@ -116,6 +118,23 @@ func TestRollbackImagesCompatibilityRefusesRewrittenSharedSchema(t *testing.T) {
 	err := QualifyRollbackImages(context.Background(), rollbackIdentity(), rollbackIdentity(), priorImage, candidateImage)
 	if !errors.Is(err, ErrStateContractChanged) || !strings.Contains(err.Error(), "schema digest changed") {
 		t.Fatalf("a rewritten shared schema was admitted: %v", err)
+	}
+}
+
+// By default the contract-change gate is off: a rewritten shared schema does
+// not block an install. Setting VROOLI_REQUIRE_STATE_CONTRACT_COMPAT requires it.
+func TestRollbackImagesCompatibilityAdmitsARewrittenSchemaByDefault(t *testing.T) {
+	t.Setenv(RequireStateContractCompatEnv, "")
+	priorImage, candidateImage := "prior", "candidate"
+	prior := additiveRegistry(t, 16)
+	candidate := additiveRegistry(t, 16)
+	candidate.Schemas[16] = strings.Repeat("f", 64)
+	stubStateFormats(t, map[string]stateformat.Manifest{
+		priorImage:     sealedManifest(t, prior),
+		candidateImage: sealedManifest(t, candidate),
+	}, nil)
+	if err := QualifyRollbackImages(context.Background(), rollbackIdentity(), rollbackIdentity(), priorImage, candidateImage); err != nil {
+		t.Fatalf("by default a rewritten schema must not block: %v", err)
 	}
 }
 

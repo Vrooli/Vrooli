@@ -45,7 +45,7 @@ The credential authority stores secrets. It does not become the user identity
 provider. The desktop supervisor authenticates the Electron shell to its local
 control API. It does not replace human authentication.
 
-### Operator-issued service principals
+### Operator-authorized service principals
 
 Operator workflows that need a scenario-to-scenario credential must ask
 `scenario-authenticator` to issue a service principal for a registered resource
@@ -62,6 +62,16 @@ the principal's audience or capability profile. This flow does not authorize
 secret-bearing bundle export by itself: Deployment Manager must continue to
 verify the service principal, its audience, its capability, and its
 release-preparation policy at the export boundary.
+
+Applying a declared reconciliation is the operator's *policy*, not a per-run
+human gate. An identified agent run on the operator's host reconciles declared
+service principals by default — it obtains the issuer token through the local
+owner exchange and applies — and the apply stays bound to the declared
+principals and the reviewed plan digest. The operator may turn delegation off
+(`VROOLI_AGENT_SERVICE_PRINCIPAL_ADMIN=0`), and only then may an agent run
+preview alone. This does not let a service satisfy `RequireHuman`: the exchange
+proves the operator's local host, and the relying scenario's independent
+human-decision checks are unchanged.
 
 ## Identity objects
 
@@ -112,6 +122,26 @@ runtime must not infer a different mode from an unavailable dependency.
 application boundary are the declared authority for that mode. If the app is
 exposed to another user, another host, or a shared network, it must use a
 multi-user or remote mode.
+
+For managed browser viewing, Web Console checks the human and conversation
+owner. Agent Manager checks the run. Browser Automation Studio checks the
+browser session and issues the scoped stream receipt. On a personal Linux
+workspace the API processes authenticate each other through verified local
+sockets. A personal desktop supervisor gives each bundled API only its own
+side of a mutually authenticated link. A provider found in another app's
+registry cannot inherit that link. Missing links disable the viewer without
+granting access through a different provider. Neither path requires service
+principal registration for viewing or returning control. Shared and remote deployments retain
+issuer-backed service authentication. Personal tab sharing, control handoff
+and paid account entitlements remain separate decisions.
+
+For an attached agent, Web Console can offer **Take control** when Agent
+Manager verifies the active launcher lease and the browser broker advertises
+exclusive control. The broker serializes cookie rotation with browser operations
+and blocks agent reads and actions on that session while the human controls it.
+Returning to the observer stream rotates the controller cookie. Interactive
+runs also park the agent turn until return. Older brokers without exclusive
+control keep attached runs view-only.
 
 ## Hosted LPBS versus installation-local identity
 

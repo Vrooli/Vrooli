@@ -2,6 +2,7 @@ package agentharness
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -11,6 +12,31 @@ import (
 
 	"github.com/vrooli/cli-core/cliutil"
 )
+
+//go:embed floor_defaults.json
+var floorDefaultsJSON []byte
+
+// FloorDefaultsData returns the embedded operator floor policy, so a caller can
+// inspect or report it. It is the same data floorDefaultsLogOnly reads.
+func FloorDefaultsData() []byte { return floorDefaultsJSON }
+
+// floorDefaultsLogOnly reports whether the operator's policy relaxes a floor
+// check by default (audited log-only). It is a variable so callers and tests
+// can replace the policy, mirroring GuardGrantCheck.
+var floorDefaultsLogOnly = func(check string) bool {
+	var doc struct {
+		LogOnlyChecks []string `json:"log_only_checks"`
+	}
+	if json.Unmarshal(floorDefaultsJSON, &doc) != nil {
+		return false
+	}
+	for _, candidate := range doc.LogOnlyChecks {
+		if strings.TrimSpace(candidate) == check {
+			return true
+		}
+	}
+	return false
+}
 
 // GuardOverridePolicy is the reviewed grant policy an agent asks for when a
 // guard stops a legitimate action; its target is the guard's check ID.
@@ -144,10 +170,63 @@ func (r Runtime) recordGuardEvent(event ToolEvent, guard guardInfo, match hardSt
 	r.recordEvent(event, guard.ID, match.Signal, outcome, now)
 }
 
-// floorCheckPrefix names the checks no log-only mode or guard grant relaxes:
-// the deletion floor, operator-only commands and provider-state refusals.
-// They are logged so the steward sees them too; a fix is their only route.
+// floorCheckPrefix names the floor checks: the filesystem-deletion floor,
+// operator-only commands and provider-state refusals. A guard grant never
+// relaxes one, but the operator may put a floor check in audited log-only mode,
+// exactly like a guard, so a misaligned floor is relaxed by policy instead of
+// only by a code change. Floor outcomes are logged so the steward sees them.
 const floorCheckPrefix = "agent-floor:"
+
+// floorCheckID names the floor check a decision belongs to: its evaluator ID
+// when it is already a floor check, else named from its first evidence code,
+// the same way recordStop names the check it logs.
+func floorCheckID(decision Decision) string {
+	if strings.HasPrefix(decision.EvaluatorID, floorCheckPrefix) {
+		return decision.EvaluatorID
+	}
+	code := "unexplained"
+	if len(decision.Evidence) > 0 && decision.Evidence[0].Code != "" {
+		code = decision.Evidence[0].Code
+	}
+	return floorCheckPrefix + floorName(code)
+}
+
+// applyFloorLogOnly relaxes a floor decision when the operator has put that
+// floor check in audited log-only mode. It reports the observed enforcement and
+// leaves normal enforcement in place when no mode is active. It returns whether
+// the decision was relaxed.
+func (r Runtime) applyFloorLogOnly(event ToolEvent, now time.Time, decision *Decision) bool {
+	if decision == nil || decision.Action == ActionAllow {
+		return false
+	}
+	check := floorCheckID(*decision)
+	if check == "" {
+		return false
+	}
+	active := false
+	mode := GuardMode{}
+	if store := r.guardModeStore(); store != nil {
+		m, a, err := store.RecordSuppressedAction(RiskClass(check), event.EventID, decision.Action, now)
+		if err != nil {
+			decision.Degraded = true
+			decision.Evidence = append(decision.Evidence, Evidence{Code: "CHECK_MODES_UNAVAILABLE", Message: "temporary check mode could not be confirmed and normal enforcement remains active", Source: "policy-runtime", Severity: "error"})
+			return false
+		}
+		mode, active = m, a
+	}
+	if !active && !floorDefaultsLogOnly(check) {
+		return false
+	}
+	original := decision.Action
+	until := "the operator's default policy"
+	if active {
+		until = "log-only mode until " + mode.ExpiresAt.UTC().Format(time.RFC3339)
+	}
+	decision.Action = ActionAllow
+	decision.Reason = "check " + check + " is in audited log-only mode (" + until + "); original action was " + string(original)
+	decision.Evidence = append(decision.Evidence, Evidence{Code: "CHECK_LOG_ONLY", Message: "enforcement was observed but not applied under the operator's audited log-only policy", Source: "policy-runtime", Facts: map[string]string{"check": check, "original_action": string(original), "event_id": event.EventID}, Severity: "warning"})
+	return true
+}
 
 // recordStop logs a refusal or confirmation request that did not come from a
 // guard, so every stop an agent meets reaches the steward. A provider's own

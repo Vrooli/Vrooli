@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/vrooli/cli-core/cliapp"
+	"scenario-authenticator/cli/internal/operatortoken"
 	"scenario-authenticator/cli/internal/principalsync"
 	"scenario-authenticator/cli/internal/testutil"
 )
@@ -148,19 +149,33 @@ func TestApplyWritesRestartsOnceAndIssues(t *testing.T) {
 	}
 }
 
-func TestAnAgentRunMayShowTheDryRunButNeverApply(t *testing.T) {
+func TestAnAgentRunAppliesByDefaultAndRefusesWhenDelegationIsOff(t *testing.T) {
 	root := repo(t)
 	t.Setenv("VROOLI_AGENT_IDENTITY_TOKEN", "run-token")
+
+	// Delegation off: an agent's --apply is refused, in plain words that name the
+	// policy switch and the command.
+	t.Setenv(operatortoken.AgentAdminEnv, "0")
 	h, issuer, life := host()
 	if out, err := run(t, h, "--root", root); err != nil {
 		t.Fatalf("a dry run is read-only and is how an agent shows the operator the diff: %v\n%s", err, out)
 	}
-	_, err := run(t, h, "--root", root, "--apply")
-	if err == nil || !strings.Contains(err.Error(), "operator's decision") || !strings.Contains(err.Error(), "service-principals sync --apply") {
-		t.Fatalf("apply inside an agent run must be refused in plain words: %v", err)
+	if _, err := run(t, h, "--root", root, "--apply"); err == nil || !strings.Contains(err.Error(), operatortoken.AgentAdminEnv) || !strings.Contains(err.Error(), "service-principals sync") {
+		t.Fatalf("apply inside an agent run with delegation off must be refused in plain words: %v", err)
 	}
 	if life.restarts != 0 || len(issuer.issued) != 0 {
-		t.Fatal("nothing may happen")
+		t.Fatal("nothing may happen with delegation off")
+	}
+
+	// Default delegation: the agent applies — it writes, restarts once and issues
+	// the declared credential, with no operator in the loop.
+	t.Setenv(operatortoken.AgentAdminEnv, "")
+	h, issuer, life = host()
+	if out, err := run(t, h, "--root", root, "--apply"); err != nil {
+		t.Fatalf("a delegated agent run may apply: %v\n%s", err, out)
+	}
+	if life.restarts != 1 || len(issuer.issued) == 0 {
+		t.Fatalf("delegated apply must write, restart once and issue: restarts=%d issued=%v", life.restarts, issuer.issued)
 	}
 }
 
@@ -179,5 +194,32 @@ func TestRotateAndIssuerFlagsReachTheEngine(t *testing.T) {
 	}
 	if err := json.Unmarshal(config, &manifest); err != nil || !strings.Contains(manifest.Environment["VROOLI_AUTH_SERVICE_PRINCIPALS"], `"issuers":["someone"]`) {
 		t.Fatalf("--issuer must be the new principal's issuer: %v %s", err, manifest.Environment)
+	}
+}
+
+func TestADelegationOffAgentOnlyConfirmsConvergedState(t *testing.T) {
+	root := repo(t)
+	h, issuer, life := host()
+	if _, err := run(t, h, "--root", root, "--apply"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VROOLI_AGENT_IDENTITY_TOKEN", "run-token")
+	t.Setenv(operatortoken.AgentAdminEnv, "0")
+	h.store = store{"research-desk/web-console": true}
+	h.issuer = func(string) principalsync.Issuer { t.Fatal("a delegation-off agent constructed issuer"); return nil }
+	before, issued := life.restarts, len(issuer.issued)
+	out, err := run(t, h, "--root", root, "--apply")
+	if err != nil || !strings.Contains(out, "nothing to do") {
+		t.Fatalf("%v %s", err, out)
+	}
+	if _, err := run(t, h, "--root", root, "--apply", "--rotate", "research-desk"); err == nil {
+		t.Fatal("rotation accepted")
+	}
+	h.store = store{}
+	if _, err := run(t, h, "--root", root, "--apply"); err == nil {
+		t.Fatal("missing credential accepted")
+	}
+	if life.restarts != before || len(issuer.issued) != issued {
+		t.Fatal("agent changed state")
 	}
 }

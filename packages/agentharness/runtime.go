@@ -64,10 +64,14 @@ func (r Runtime) evaluate(event ToolEvent) (Decision, error) {
 		}
 	}
 	if reasons := operatorOnlyReasons(event, r.operatorEnv(event)); len(reasons) > 0 {
-		return operatorOnlyDecision(event, reasons), nil
+		decision := operatorOnlyDecision(event, reasons)
+		r.applyFloorLogOnly(event, now, &decision)
+		return decision, nil
 	}
 	if risk == RiskFilesystemRemoval {
-		return r.evaluateRemoval(event, now), nil
+		decision := r.evaluateRemoval(event, now)
+		r.applyFloorLogOnly(event, now, &decision)
+		return decision, nil
 	}
 	if r.Store == nil {
 		decision := fallbackDecision(profile, event, risk, "snapshot bundle store is not configured")

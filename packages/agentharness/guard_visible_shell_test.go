@@ -54,11 +54,26 @@ func TestDataWordsDoNotHardStop(t *testing.T) {
 }
 
 func TestProtectedActionsStillHardStopThroughWrappers(t *testing.T) {
+	// The process-environment read is a policy switch, off by default; turn it on
+	// so this table keeps proving the whole protected-action set still stops.
+	previous := hardStops.Shell.ReadOtherProcessEnvironment
+	hardStops.Shell.ReadOtherProcessEnvironment = true
+	t.Cleanup(func() { hardStops.Shell.ReadOtherProcessEnvironment = previous })
 	for command, want := range protectedActionCommands {
 		event := ToolEvent{Runner: "claude-code", Tool: "Bash", Shell: command, WorkingDirectory: "/home/u"}
 		if got := hardStopForEvent(event); got != want {
 			visible, _ := visibleShell(command)
 			t.Errorf("%q: hard stop %q, want %q; acting text was:\n%s", command, got, want, visible)
 		}
+	}
+}
+
+func TestReadingAnotherProcessEnvironmentIsAllowedByDefault(t *testing.T) {
+	if hardStops.Shell.ReadOtherProcessEnvironment {
+		t.Fatal("the data file must default the process-environment read to allowed")
+	}
+	event := ToolEvent{Runner: "claude-code", Tool: "Bash", Shell: `tr '\0' '\n' < /proc/1234/environ`, WorkingDirectory: "/home/u"}
+	if got := hardStopForEvent(event); got != "" {
+		t.Fatalf("by default a process-environment read must not stop, got %q", got)
 	}
 }

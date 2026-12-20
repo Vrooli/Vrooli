@@ -36,6 +36,7 @@ func TestWorkerFormatAgreementAcceptsACompatibleStaleWatchdog(t *testing.T) {
 }
 
 func TestWorkerFormatAgreementRefusesAnIncompatibleWatchdog(t *testing.T) {
+	t.Setenv(RequireStateContractCompatEnv, "1")
 	prior := workerManifest(t, "registry", 1, []stateformat.Version{1})
 	candidate := prior
 	candidate.Stores = []stateformat.Store{{Name: "registry", Write: 2, Reads: []stateformat.Version{2}, Schemas: map[stateformat.Version]string{2: mustDigest(t, "registry-v2")}}}

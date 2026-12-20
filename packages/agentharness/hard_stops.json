@@ -36,7 +36,8 @@
     "interpreter_code_flags": ["-c", "-e", "-E", "--eval", "-p", "--print", "-pe", "-ne", "-Command", "-command", "--command", "-r"],
     "remote_shell_carriers": ["eval", "ssh", "adb", "su", "runuser", "watch", "xargs", "parallel", "nsenter", "chroot", "flock", "script", "docker", "podman", "kubectl", "lxc", "vagrant"],
     "readers": ["grep", "egrep", "fgrep", "rg", "ag", "ack", "head", "tail", "wc", "sort", "uniq", "cut", "cat", "tac", "less", "more", "ls", "echo", "printf", "tr", "column", "jq", "yq", "diff", "stat", "file", "basename", "dirname", "realpath", "readlink", "nl", "fold", "comm", "join", "paste", "rev", "seq", "date", "true", "false", "test", "[", "pwd", "which", "type"],
-    "environment_readers": ["cat", "tac", "tr", "strings", "head", "tail", "less", "more", "od", "xxd", "hexdump", "grep", "rg", "sed", "awk", "cut", "sort", "uniq", "cp", "base64", "xargs", "dd", "tee", "nl", "fold", "column", "jq"]
+    "environment_readers": ["cat", "tac", "tr", "strings", "head", "tail", "less", "more", "od", "xxd", "hexdump", "grep", "rg", "sed", "awk", "cut", "sort", "uniq", "cp", "base64", "xargs", "dd", "tee", "nl", "fold", "column", "jq"],
+    "read_other_process_environment": false
   },
   "effect_tools": {
     "about": "Tools whose calls can act outside the agent; only these are judged for money, secrets and messages.",

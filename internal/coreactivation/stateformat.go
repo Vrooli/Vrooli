@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/vrooli/vrooli/internal/stateformat"
@@ -13,6 +14,43 @@ import (
 )
 
 const stateFormatLimit = 1 << 20
+
+// RequireStateContractCompatEnv, set to a truthy value, requires the strict
+// persistent-state compatibility gate. It is OFF by default: by operator policy
+// an install may cross a schema or vocabulary change that lacks a version bump,
+// so the contract-change gate does not get in the way. Discarding an
+// authoritative store (unrecoverable data loss) still blocks in every case.
+const RequireStateContractCompatEnv = "VROOLI_REQUIRE_STATE_CONTRACT_COMPAT"
+
+func stateContractCompatRequired() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(RequireStateContractCompatEnv))) {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
+}
+
+// compatibilityAllows is the one decision behind every persistent-state
+// compatibility gate: an automatic rollback is always fine; a breaking change
+// is fine when the operator has relaxed the gate (the default) UNLESS it would
+// discard an authoritative store, which is unrecoverable data loss.
+func compatibilityAllows(assessment stateformat.Assessment) bool {
+	if assessment.AllowsAutomaticRollback() {
+		return true
+	}
+	// An uncomparable manifest is never admitted, and the operator can require
+	// the strict gate. Otherwise a declared contract change is allowed.
+	if assessment.Verdict == stateformat.Unknown || stateContractCompatRequired() {
+		return false
+	}
+	for _, change := range assessment.Changes {
+		if change.Kind == stateformat.ChangeDiscardable {
+			return false
+		}
+	}
+	return true
+}
 
 // ProbeStateFormat reads an image's versioned compatibility manifest through
 // its read-only `version --state-format` entrypoint. Unlike the per-owner
@@ -66,7 +104,7 @@ func QualifyRollbackImages(ctx context.Context, prior, candidate *cliv1.CliVersi
 		return qualifyRollbackIdentity(prior, candidate)
 	}
 	assessment := stateformat.Check(priorFormat, candidateFormat)
-	if assessment.AllowsAutomaticRollback() {
+	if compatibilityAllows(assessment) {
 		return nil
 	}
 	if assessment.Verdict == stateformat.Unknown {
@@ -103,7 +141,7 @@ func ExplainStateFormatChange(ctx context.Context, servingImage, candidateImage 
 		return nil
 	}
 	assessment := stateformat.Check(prior, candidate)
-	if assessment.AllowsAutomaticRollback() {
+	if compatibilityAllows(assessment) {
 		return nil
 	}
 	return formatChanges(assessment)

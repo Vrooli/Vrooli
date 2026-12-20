@@ -150,7 +150,7 @@ func workerFormatAgreement(priorFormat, workerFormat stateformat.Manifest, haveB
 		return false, nil
 	}
 	assessment := stateformat.Check(priorFormat, workerFormat)
-	if assessment.AllowsAutomaticRollback() {
+	if compatibilityAllows(assessment) {
 		return true, nil
 	}
 	return false, fmt.Errorf("retained watchdog cannot share the serving root's state format: %s", strings.Join(formatChanges(assessment), "; "))

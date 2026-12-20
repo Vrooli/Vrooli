@@ -64,7 +64,7 @@ func detectHardStop(event ToolEvent) hardStopMatch {
 	if hasSensitiveOperationTarget(event) {
 		return stop(HardStopSecret, "reads or writes a credential file")
 	}
-	if readsProcessEnvironment(acting.Shell) {
+	if hardStops.Shell.ReadOtherProcessEnvironment && readsProcessEnvironment(acting.Shell) {
 		return stop(HardStopSecret, "reads another process's environment (/proc/*/environ)")
 	}
 	// Search tools report query terms and paths without performing the

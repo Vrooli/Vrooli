@@ -207,7 +207,7 @@ are:
 | Guard | Check ID | Stops |
 | --- | --- | --- |
 | Spending money | `agent-guard:money` | payments, charges, purchases, invoices, refunds |
-| Reading credentials | `agent-guard:secret` | credential files (`.env`, `.ssh`, `.npmrc`, `.netrc`), secret-store reads, another process's `/proc/*/environ` |
+| Reading credentials | `agent-guard:secret` | credential files (`.env`, `.ssh`, `.npmrc`, `.netrc`) and secret-store reads; reading another process's `/proc/*/environ` is a policy switch in `hard_stops.json` (`shell.read_other_process_environment`, **off by default**) because inspecting a scenario's own environment is legitimate |
 | Messaging the outside world | `agent-guard:outside-message` | chat and email sends, GitHub/GitLab comments, `gh pr create` and similar publishing commands, `git push`, and web requests that send data to a messaging service |
 | Running hidden commands | `agent-guard:hidden-effect` | text decoded and then run (`base64 -d \| sh`, `pwsh -EncodedCommand`) |
 
@@ -270,9 +270,10 @@ writing it never decides an event. A runtime without a store (a test or library
 caller) writes nothing. Stops that are not guards are logged under
 `agent-floor:` IDs named from their evidence code (`agent-floor:deletion-outside`,
 `agent-floor:operator-only`, `agent-floor:provider-unavailable`); a provider's
-own evaluator ID is kept as is. No log-only mode or guard grant relaxes an
-`agent-floor:` check, and `vrooli guard-mode apply-answer` refuses one; the
-steward offers only an owner fix or no change for them. The portfolio steward reads it on its
+own evaluator ID is kept as is. A guard grant never relaxes an `agent-floor:`
+check, but the operator may put a floor check in log-only mode exactly like a
+guard, so a misaligned floor is relaxed by policy and every relaxed action is
+still recorded with `CHECK_LOG_ONLY` evidence. The portfolio steward reads it on its
 structural tick. Stops, confirmation requests and grants all count as
 friction. A check qualifies when it meets two separate sessions within seven
 days, or one session five times (an agent looping on it). The steward then
@@ -281,7 +282,17 @@ both here and in the log) and a per-day chart by outcome. Relaxable checks
 (guards and provider evaluators) offer log-only for 24 hours, 7 days or 30
 days, an owner fix, turning the check off now (30 days of log-only while its
 owner removes it), or no change; repeated grants make a log-only window the
-recommendation. `agent-floor:` checks offer only an owner fix or no change.
+recommendation. A guard grant never covers an `agent-floor:` check, but the
+operator can still give one a log-only window or relax it, so a floor that
+blocks legitimate work is loosened by policy, not only by a code change. By
+default the operator relaxes the *recoverable* floors — `agent-floor:operator-only`
+and the repository-tracked deletions `agent-floor:deletion-repository-tree` and
+`agent-floor:deletion-repository-pattern` — to audited log-only
+(`packages/agentharness/floor_defaults.json`); the non-recoverable floors
+(delete the home directory, a path outside the repository, an unresolved target,
+repository configuration, a temporary root, or the filesystem, home,
+repository or `.git` roots) keep their enforcement. Edit that file to change
+the policy.
 Every answer except "no change" queues owner work with the examples, the files
 to change, the acceptance and, for log-only answers, the deadline; after any
 answer other than a log-only window the check stays quiet for seven days unless
@@ -303,9 +314,10 @@ agent session. An agent's route is the answered decision, whose stable answer
 ID is consumed once (see [internal invariants](../internal/INVARIANTS.md#guard-mode-answers)).
 Audit entries never include command text, message bodies or secret values.
 
-Deletion is not one of these guards. The filesystem-removal floor above has its
-own approval route (`storage-manager deletion-grant request`), and the
-operator-only commands stay with the operator.
+Deletion is not one of these guards. The filesystem-removal floor above keeps
+its own approval route (`storage-manager deletion-grant request`) and, like the
+operator-only commands, is a floor check the operator may relax by policy
+(log-only), with every relaxed action still recorded.
 
 ## Compatibility and rollback
 

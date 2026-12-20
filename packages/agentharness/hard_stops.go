@@ -43,6 +43,11 @@ type hardStopVocabulary struct {
 		RemoteShellCarriers  []string `json:"remote_shell_carriers"`
 		Readers              []string `json:"readers"`
 		EnvironmentReaders   []string `json:"environment_readers"`
+		// ReadOtherProcessEnvironment stops a command that reads another
+		// process's environment (/proc/<pid>/environ). It is false by default:
+		// an agent inspecting a scenario's configuration is legitimate, and the
+		// operator can turn it on where a leak matters.
+		ReadOtherProcessEnvironment bool `json:"read_other_process_environment"`
 	} `json:"shell"`
 	EffectTools struct {
 		About string   `json:"about"`

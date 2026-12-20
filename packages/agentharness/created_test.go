@@ -346,6 +346,7 @@ func TestSandboxResolverVouchesForRecordedAdditionsOnly(t *testing.T) {
 // switch turns it off, each allowance is audited, and the same command for a
 // path the session did not create is decided as before.
 func TestRuntimeLoosensForTheSessionsOwnFilesAndAuditsIt(t *testing.T) {
+	withFloorDefaultsDisabled(t)
 	f := newRemovalFixture(t)
 	made := filepath.Join(f.repo, "scenarios", "app", "scratch-out")
 	other := filepath.Join(f.repo, "scenarios", "app", "someone-elses")
@@ -446,6 +447,7 @@ func TestGitTrackedFailsClosedInsideAWorkTree(t *testing.T) {
 // nothing to say about it. Two sources agree, so the guard allows the removal;
 // birth time on its own does not.
 func TestHostCreationEvidenceEndToEnd(t *testing.T) {
+	withFloorDefaultsDisabled(t)
 	if _, ok := birthTime(t.TempDir()); !ok {
 		t.Skip("this file system does not record birth time")
 	}

@@ -91,18 +91,39 @@ type descriptorCompatibility struct {
 	} `json:"features"`
 }
 
+// catalogStoreVersion is the versioned compatibility of one catalog projection.
+// frozen holds the canonical digest of every older format the image still
+// declares; write is the projection's current format.
+type catalogStoreVersion struct {
+	write        stateformat.Version
+	additiveFrom stateformat.Version
+	frozen       map[stateformat.Version]string
+}
+
+// catalogAssetsV1SchemaDigest freezes the pre-change asset projection shape.
+const catalogAssetsV1SchemaDigest = "02c392a9d4046e74535270a0b580e645613aad804b750fd7957072504b55dd75"
+
+// agent-catalog-assets gained descriptor fields in the shared contract, so its
+// projection bumps to v2 and keeps the frozen v1 digest. The change is not
+// proven additive, so no additive_from claim is made. agent-catalogs-asset-policy
+// did not change: its projection stays v1.
+var (
+	catalogAssetsVersion = catalogStoreVersion{write: 2, frozen: map[stateformat.Version]string{1: catalogAssetsV1SchemaDigest}}
+	catalogPolicyVersion = catalogStoreVersion{write: 1}
+)
+
 // catalogAssetStateFormat describes one projection of the compiled harness
 // asset. The asset is embedded in the binary, so the digest comes from the bytes
 // this image actually carries; no file is read at runtime and no digest has to
 // be re-pinned by hand.
-func catalogAssetStateFormat(name string, project func(descriptorCompatibility) any) (stateformat.Store, error) {
-	return catalogStore(name, harness.Builtin().All(), project)
+func catalogAssetStateFormat(name string, version catalogStoreVersion, project func(descriptorCompatibility) any) (stateformat.Store, error) {
+	return catalogStore(name, harness.Builtin().All(), version, project)
 }
 
 // catalogStore is the seam the catalog tests use: the asset is embedded, so the
 // only way to prove that a projection separates stored layout from display
 // metadata is to hand it descriptors directly.
-func catalogStore(name string, descriptors []harness.Descriptor, project func(descriptorCompatibility) any) (stateformat.Store, error) {
+func catalogStore(name string, descriptors []harness.Descriptor, version catalogStoreVersion, project func(descriptorCompatibility) any) (stateformat.Store, error) {
 	// Order by the identity that names a harness, not by slice position, so the
 	// digest is stable when the asset is regenerated.
 	sort.Slice(descriptors, func(i, j int) bool {
@@ -130,19 +151,30 @@ func catalogStore(name string, descriptors []harness.Descriptor, project func(de
 	if err != nil {
 		return stateformat.Store{}, err
 	}
+	schemas := make(map[stateformat.Version]string, len(version.frozen)+1)
+	for v, d := range version.frozen {
+		schemas[v] = d
+	}
+	schemas[version.write] = digest
+	reads := make([]stateformat.Version, 0, len(schemas))
+	for v := range schemas {
+		reads = append(reads, v)
+	}
+	sort.Slice(reads, func(i, j int) bool { return reads[i] < reads[j] })
 	return stateformat.Store{
 		Name:         name,
-		Write:        1,
-		Reads:        []stateformat.Version{1},
-		Schemas:      map[stateformat.Version]string{1: digest},
+		Write:        version.write,
+		Reads:        reads,
+		AdditiveFrom: version.additiveFrom,
+		Schemas:      schemas,
 		ContractOnly: true,
 	}, nil
 }
 
 func catalogAssetsStateFormat() (stateformat.Store, error) {
-	return catalogAssetStateFormat("agent-catalog-assets", func(d descriptorCompatibility) any { return d })
+	return catalogAssetStateFormat("agent-catalog-assets", catalogAssetsVersion, func(d descriptorCompatibility) any { return d })
 }
 
 func catalogAssetPolicyStateFormat() (stateformat.Store, error) {
-	return catalogAssetStateFormat("agent-catalogs-asset-policy", func(d descriptorCompatibility) any { return d.HomeIsolation })
+	return catalogAssetStateFormat("agent-catalogs-asset-policy", catalogPolicyVersion, func(d descriptorCompatibility) any { return d.HomeIsolation })
 }

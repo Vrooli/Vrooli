@@ -44,9 +44,12 @@ const syncCommand = "scenario-authenticator service-principals sync"
 
 func (h *handlers) sync(ctx cliapp.RunContext) error {
 	apply := ctx.BoolFlag("apply")
-	if apply && operatortoken.InAgentRun() {
-		return fmt.Errorf("--apply changes who may act as a service and restarts scenario-authenticator, which is the operator's decision, not an agent run's; run the dry run (%s), show the operator what it would add, and let them run %s --apply", syncCommand, syncCommand)
-	}
+	// An identified agent run applies by default: reconciling declared service
+	// identities is the operator's policy, not a per-run human gate. The operator
+	// may turn delegation off (VROOLI_AGENT_SERVICE_PRINCIPAL_ADMIN=0), and only
+	// then is an agent's --apply a preview that never enters the mutating path.
+	verifyOnly := apply && operatortoken.InAgentRun() && !operatortoken.AgentAdminAllowed()
+	apply = apply && !verifyOnly
 	root := strings.TrimSpace(ctx.Flag("root"))
 	if root == "" {
 		root = cliutil.ResolveRepoRoot()
@@ -83,6 +86,14 @@ func (h *handlers) sync(ctx cliapp.RunContext) error {
 	report, err := principalsync.Run(context.Background(), deps, principalsync.Options{
 		Apply: apply, Rotate: ctx.FlagValues("rotate"), Only: ctx.FlagValues("only"), ExpectedPlanDigest: ctx.Flag("expected-plan-digest"),
 	})
+	if verifyOnly {
+		if err != nil {
+			return err
+		}
+		if report.Plan.Changed() || anyAction(report) {
+			return fmt.Errorf("service identity reconciliation needs changes or has unknown credential state and delegated administration is off (%s). Unset it, or preview with %s and apply with %s --apply", operatortoken.AgentAdminEnv, syncCommand, syncCommand)
+		}
+	}
 	if len(report.Principals) == 0 && err != nil {
 		return err
 	}

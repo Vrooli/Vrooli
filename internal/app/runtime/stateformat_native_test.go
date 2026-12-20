@@ -1,6 +1,7 @@
 package runtimeapp
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/vrooli/cli-core/agentcatalog/harness"
@@ -10,7 +11,7 @@ import (
 
 func catalogDigest(t *testing.T, descriptors []harness.Descriptor, project func(descriptorCompatibility) any) string {
 	t.Helper()
-	store, err := catalogStore("fixture", descriptors, project)
+	store, err := catalogStore("fixture", descriptors, catalogStoreVersion{write: 1}, project)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,5 +85,31 @@ func TestCatalogStoresAreContractOnly(t *testing.T) {
 		if err := stateformat.SortStores([]stateformat.Store{store}); err != nil {
 			t.Fatalf("%s is invalid: %v", name, err)
 		}
+	}
+}
+
+// The embedded asset changed its descriptor fields, so its projection must
+// declare a bumped format with the frozen prior digest. The policy projection
+// was untouched and stays at v1.
+func TestCatalogAssetProjectionVersions(t *testing.T) {
+	assets, err := catalogAssetsStateFormat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if assets.Write != 2 || !reflect.DeepEqual(assets.Reads, []stateformat.Version{1, 2}) {
+		t.Fatalf("agent-catalog-assets = v%d reads %v, want v2 reads [1 2]", assets.Write, assets.Reads)
+	}
+	if got := assets.Schemas[1]; got != catalogAssetsV1SchemaDigest {
+		t.Fatalf("agent-catalog-assets v1 digest = %s, want frozen %s", got, catalogAssetsV1SchemaDigest)
+	}
+	if assets.Schemas[2] == catalogAssetsV1SchemaDigest {
+		t.Fatal("agent-catalog-assets v2 digest equals the frozen v1 digest")
+	}
+	policy, err := catalogAssetPolicyStateFormat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if policy.Write != 1 || !reflect.DeepEqual(policy.Reads, []stateformat.Version{1}) {
+		t.Fatalf("agent-catalogs-asset-policy = v%d reads %v, want v1 reads [1]", policy.Write, policy.Reads)
 	}
 }
