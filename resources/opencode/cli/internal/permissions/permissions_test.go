@@ -424,6 +424,40 @@ func TestSaveProjectsConfiguredToolBeforePlugin(t *testing.T) {
 	}
 }
 
+// A broken policy runtime must not stop every bash call. Only an explicit ask
+// (10) or deny (20) blocks; the unavailable class (30) and internal errors do
+// not, so the agent keeps working when infra is down and the native permission
+// config still enforces the static denies.
+func TestPluginFailsOpenOnRunnerError(t *testing.T) {
+	dir := t.TempDir()
+	v1 := filepath.Join(dir, "plugins", "vrooli-policy.js")
+	v2 := filepath.Join(dir, "plugins", "vrooli-policy-v2.js")
+	for _, major := range []int{1, 2} {
+		a := &Adapter{SettingsPath: filepath.Join(dir, "opencode.json"), PluginPath: v1, PluginPathV2: v2, Major: major}
+		if err := a.Save(Policy{BashDeny: []string{"git stash *"}}, "test"); err != nil {
+			t.Fatal(err)
+		}
+		path := v1
+		if major == 2 {
+			path = v2
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(raw)
+		if strings.Contains(text, "exitCode !== 0") || strings.Contains(text, "could not evaluate") {
+			t.Fatalf("major %d plugin fails closed on a runner error: %s", major, text)
+		}
+		if !strings.Contains(text, "catch (error)") {
+			t.Fatalf("major %d plugin does not guard a spawn failure: %s", major, text)
+		}
+		if !strings.Contains(text, "exitCode === 10") || !strings.Contains(text, "exitCode === 20") {
+			t.Fatalf("major %d plugin does not block on ask/deny: %s", major, text)
+		}
+	}
+}
+
 func TestV1PluginReadsOutputArgsAndRemovesV2(t *testing.T) {
 	dir := t.TempDir()
 	v1 := filepath.Join(dir, "plugins", "vrooli-policy.js")

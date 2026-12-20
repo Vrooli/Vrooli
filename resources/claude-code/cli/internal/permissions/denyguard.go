@@ -189,7 +189,10 @@ func EvaluateGuard(event HookEvent, patterns []string, env GuardEnv) GuardDecisi
 	}
 	decision, err := env.Runtime.Evaluate(toolEvent)
 	if err != nil {
-		return denyGuard("the agent policy runtime could not evaluate the command: " + err.Error())
+		// A broken policy runtime must not stop every call. The native deny
+		// patterns already ran above, so continue with the reason recorded
+		// rather than denying the whole session.
+		return GuardDecision{Exit: GuardExitContinue, Reason: "the agent policy runtime could not evaluate the command: " + err.Error()}
 	}
 	switch decision.Action {
 	case agentharness.ActionDeny:

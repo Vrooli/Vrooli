@@ -384,13 +384,24 @@ export const VrooliPolicy = async () => ({
     // closes it; there is no Node-style "input" option. With stdin: "pipe" and
     // no writer the runner read an empty body, exited 1 with "hook input is
     // empty", and every bash call was refused.
-    const result = Bun.spawnSync([%q, "hook", "--runner", "opencode"], {
-      stdin: new TextEncoder().encode(JSON.stringify(event)),
-      stdout: "pipe",
-      stderr: "pipe"
-    });
-    if (result.exitCode !== 0) {
-      throw new Error("Vrooli policy runner denied or could not evaluate this tool call");
+    let result;
+    try {
+      result = Bun.spawnSync([%q, "hook", "--runner", "opencode"], {
+        stdin: new TextEncoder().encode(JSON.stringify(event)),
+        stdout: "pipe",
+        stderr: "pipe"
+      });
+    } catch (error) {
+      // The policy runtime is unavailable; allow the call. The native
+      // permission config still enforces the static denies.
+      return;
+    }
+    // Block only an explicit deny (20) or ask (10). Any other status — the
+    // unavailable class (30) or an internal error (1) — is a non-blocking hook
+    // failure: a broken policy runtime must not stop every bash call, and the
+    // native permission config still enforces the static denies.
+    if (result.exitCode === 10 || result.exitCode === 20) {
+      throw new Error("Vrooli policy denied this tool call");
     }
   }
 });
@@ -423,20 +434,28 @@ export default Plugin.define({
         occurred_at: new Date().toISOString()
       };
       if (event.sessionID) payload.context = { session_id: event.sessionID };
-      const result = Bun.spawnSync([runner, "hook", "--runner", "opencode"], {
-        stdin: new TextEncoder().encode(JSON.stringify(payload)),
-        stdout: "pipe",
-        stderr: "pipe"
-      });
+      let result;
+      try {
+        result = Bun.spawnSync([runner, "hook", "--runner", "opencode"], {
+          stdin: new TextEncoder().encode(JSON.stringify(payload)),
+          stdout: "pipe",
+          stderr: "pipe"
+        });
+      } catch (error) {
+        // The policy runtime is unavailable; allow the call. The native
+        // permission config still enforces the static denies.
+        return;
+      }
       if (result.exitCode === 10) {
         event.effect = "ask";
       } else if (result.exitCode === 20) {
         event.effect = "deny";
         event.message = "Vrooli policy denied this action";
-      } else if (result.exitCode !== 0) {
-        event.effect = "deny";
-        event.message = "Vrooli policy runner could not evaluate this action";
       }
+      // Any other status — the unavailable class (30) or an internal error (1) —
+      // is a non-blocking hook failure: leave the call to run so a broken policy
+      // runtime cannot stop every bash call. The native permission config still
+      // enforces the static denies.
     });
   }
 });
