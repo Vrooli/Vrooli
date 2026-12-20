@@ -34,13 +34,12 @@ export function MiniBar({ page }: { page: PageKey }) {
         type="button"
         className="ringw"
         aria-label={t(running ? s.pause : s.resume)}
-        style={{ border: 0, background: "none", padding: 0, cursor: "pointer" }}
         onClick={(e) => { e.stopPropagation(); void session.toggle(); }}
       >
         <Ring progress={figures.progress} size={40} stroke={3.5}><Icon name={running ? "pause" : "play"} /></Ring>
       </button>
       <div className="mt"><b>{focus.title}</b><small>{t(running ? s.barRunning : s.barPaused)}</small></div>
-      <span className="clock lclock" style={face.over ? { color: "var(--warning)" } : undefined}>{face.plus ? "+" : ""}{clock(face.seconds)}</span>
+      <span className={`clock lclock${face.over ? " over" : ""}`}>{face.plus ? "+" : ""}{clock(face.seconds)}</span>
       <button type="button" className="iconbtn sm" aria-label={t(s.openScope)} title={t(s.scopeTip)} onClick={(e) => { e.stopPropagation(); setFocusOpen(true); }}>
         <Icon name="expand" />
       </button>

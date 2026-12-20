@@ -70,6 +70,7 @@ type WorkspaceSnapshot struct {
 	Profile             *profile.Profile
 	IntakeEvents        []nutrition.IntakeEvent
 	CatalogRevisions    []catalog.Revision
+	Activities          []nutrition.Activity
 	MealIntakes         []nutrition.MealIntake
 	SupplementSchedules []supplement.Schedule
 	SupplementIntakes   []supplement.Intake
@@ -256,7 +257,7 @@ func Workspace(snapshot WorkspaceSnapshot) ([]byte, error) {
 		}
 		out.Records = append(out.Records, Record{Kind: "supplement_schedule", ID: id, Revision: current.Revision, Data: data})
 	}
-	if err := appendNutritionRecords(&out, snapshot.ID, snapshot.CatalogRevisions, snapshot.MealIntakes); err != nil {
+	if err := appendNutritionRecords(&out, snapshot.ID, snapshot.CatalogRevisions, snapshot.MealIntakes, snapshot.Activities); err != nil {
 		return nil, err
 	}
 	if err := appendStockRecords(&out, snapshot.ID, snapshot.Stock); err != nil {
@@ -299,13 +300,14 @@ func ImportWorkspace(data []byte) (Export, error) {
 	if declaredKinds["nutrition_target"] && containsString(envelope.Manifest.Omissions, "nutrition_targets") {
 		return Export{}, errors.New("workspace manifest both declares and omits nutrition targets")
 	}
-	allowed := map[string]bool{"workspace": true, "recipe": true, "recipe_revision": true, "plan": true, "shopping_state": true, "nutrition_target": true, "profile": true, "intake_event": true, catalogRecordKind: true, mealIntakeRecordKind: true, "supplement_schedule": true, "supplement_schedule_revision": true, supplementIntakeKind: true, stockEventKind: true, stockBatchKind: true, stockReceiptProposalKind: true, cookingSessionRecordKind: true}
+	allowed := map[string]bool{"workspace": true, "recipe": true, "recipe_revision": true, "plan": true, "shopping_state": true, "nutrition_target": true, "profile": true, "intake_event": true, catalogRecordKind: true, activityKind: true, mealIntakeRecordKind: true, "supplement_schedule": true, "supplement_schedule_revision": true, supplementIntakeKind: true, stockEventKind: true, stockBatchKind: true, stockReceiptProposalKind: true, cookingSessionRecordKind: true}
 	workspaceCount := 0
 	workspaceID := ""
 	shoppingCount := 0
 	profileCount := 0
 	intakeIDs := map[string]bool{}
 	intakeEvents := map[string]intakeEventRecord{}
+	activities := map[string]bool{}
 	mealIntakes := map[string]mealIntakeRecord{}
 	catalogRevisions := map[string]bool{}
 	targetRevisions := map[string]bool{}
@@ -385,6 +387,13 @@ func ImportWorkspace(data []byte) (Export, error) {
 					return Export{}, err
 				}
 			}
+		}
+		if record.Kind == activityKind {
+			var a nutrition.Activity
+			if json.Unmarshal(record.Data, &a) != nil || a.ID != record.ID || a.Validate() != nil || activities[a.ID] {
+				return Export{}, errors.New("invalid or duplicate activity")
+			}
+			activities[a.ID] = true
 		}
 		if record.Kind == mealIntakeRecordKind {
 			item, err := readMealIntakeRecord(record, workspaceID)

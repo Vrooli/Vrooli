@@ -1,16 +1,20 @@
 import { create } from "@bufbuild/protobuf";
 import { createClient } from "@connectrpc/connect";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { ReviewService, type ReminderDelivery } from "@vrooli/proto-types/personal-planner/v1/review/review_pb";
+import {
+  ReminderDeliveryState as ReminderDeliveryStatePb, ReminderGroup as ReminderGroupPb, ReminderTiming as ReminderTimingPb,
+  ReviewService, type ReminderSettingsView,
+} from "@vrooli/proto-types/personal-planner/v1/review/review_pb";
 import {
   AvailabilityExceptionSchema, AvailabilityWindowSchema, type AvailabilityWindow, type PlanningProfile,
 } from "@vrooli/proto-types/personal-planner/v1/workspace/workspace_pb";
 
 import { transport } from "../../api/client";
-import { fetchReminderPreferences, saveReminderPreferences, type ReminderPreferences } from "../../api/review";
 import { fetchAvailability, fetchPlanningProfile, replaceAvailability, updatePlanningProfile } from "../../api/workspace";
 import { changedDays, dayAt, weekFromSpans, type DaySpan, type WeekHours } from "../model/hours";
-import { isDeliveryKind, type DeliveryKind } from "../model/reminders";
+import type {
+  DeliveryState, ReminderCategory, ReminderChoice, ReminderGroup, ReminderSettings, RemindersView, ReminderTiming,
+} from "../model/reminders";
 import type { WorkKind } from "../model/items";
 import type { IsoDate } from "../model/time";
 import { isUnimplemented } from "./rpcErrors";
@@ -19,8 +23,8 @@ import { WORK_KINDS } from "./work";
 /**
  * Workspace preferences: the planning profile, working hours, estimate
  * padding and reminders. ISO weekdays (Monday = 1) become the editor's
- * Monday = 0 here and nowhere else. Today and Calendar reuse the profile,
- * hours and delivery hooks; calendar connections, sharing, your data and
+ * Monday = 0 here and nowhere else. Today and Calendar reuse the profile
+ * and hours hooks; calendar connections, sharing, your data and
  * service health live in their own modules so the first page does not load
  * them.
  */
@@ -28,8 +32,7 @@ import { WORK_KINDS } from "./work";
 export const settingsKeys = {
   profile: ["workspace", "profile"],
   availability: ["workspace", "availability"],
-  reminders: ["review", "reminder-preferences"],
-  delivery: ["review", "reminder-delivery"],
+  reminders: ["review", "reminder-settings"],
   padding: ["review", "estimate-padding"],
 } as const;
 
@@ -206,91 +209,83 @@ export function useSetEstimatePadding() {
 
 // ---------------------------------------------------------------- reminders
 
-export type Reminders = Omit<ReminderPreferences, "updatedAt">;
-
-export function useReminderPreferences() {
-  return useQuery({ queryKey: settingsKeys.reminders, queryFn: fetchReminderPreferences });
-}
-
-export function useSaveReminders() {
-  const client = useQueryClient();
-  return useMutation({
-    scope: { id: "reminder-preferences" },
-    mutationFn: async (patch: Partial<Reminders>) => {
-      const current = client.getQueryData<ReminderPreferences>(settingsKeys.reminders) ?? await fetchReminderPreferences();
-      return saveReminderPreferences({ enabled: current.enabled, quietStartMinutes: current.quietStartMinutes, quietEndMinutes: current.quietEndMinutes, leadMinutes: current.leadMinutes, ...patch });
-    },
-    onSuccess: (saved) => client.setQueryData(settingsKeys.reminders, saved),
-    onError: () => client.invalidateQueries({ queryKey: settingsKeys.reminders }),
-  });
-}
-
-const DELIVERY_STATES = ["in_app", "waiting", "accepted", "retrying", "unresolved", "setup_required", "authority_unavailable"] as const;
-export type DeliveryState = (typeof DELIVERY_STATES)[number];
-/**
- * Phone delivery through Notification Hub. `available` is false without a
- * linked owner. The weekly review weekday is Monday = 0 here; the wire's ISO
- * weekday (Monday = 1) is converted in this section only.
- */
-export type Delivery = {
-  kinds: DeliveryKind[];
-  reviewMinute: number;
-  transitionMinutes: number;
-  weeklyDay: number;
-  weeklyMinute: number;
-  available: boolean;
-  state: DeliveryState;
-  revision: bigint;
+const GROUP_OF: Record<ReminderGroupPb, ReminderGroup | undefined> = {
+  [ReminderGroupPb.UNSPECIFIED]: undefined, [ReminderGroupPb.CALENDAR]: "calendar", [ReminderGroupPb.WORK]: "work",
+  [ReminderGroupPb.APPS]: "apps", [ReminderGroupPb.GOALS]: "goals", [ReminderGroupPb.REVIEWS]: "reviews",
+  [ReminderGroupPb.FOCUS]: "focus", [ReminderGroupPb.MACHINE]: "machine",
 };
-export type DeliveryPatch = Partial<Pick<Delivery, "kinds" | "reviewMinute" | "weeklyDay" | "weeklyMinute">>;
+const TIMING_OF: Record<ReminderTimingPb, ReminderTiming | undefined> = {
+  [ReminderTimingPb.UNSPECIFIED]: undefined, [ReminderTimingPb.EVENT]: "event", [ReminderTimingPb.LEAD]: "lead",
+  [ReminderTimingPb.DAY]: "day", [ReminderTimingPb.DAILY]: "daily", [ReminderTimingPb.WEEKLY]: "weekly",
+};
+const DELIVERY_OF: Record<ReminderDeliveryStatePb, DeliveryState> = {
+  [ReminderDeliveryStatePb.UNSPECIFIED]: "notConfigured", [ReminderDeliveryStatePb.READY]: "ready",
+  [ReminderDeliveryStatePb.FAILING]: "failing", [ReminderDeliveryStatePb.SENDER_NOT_AUTHORIZED]: "senderNotAuthorized",
+  [ReminderDeliveryStatePb.NOT_CONFIGURED]: "notConfigured", [ReminderDeliveryStatePb.NOT_LINKED]: "notLinked",
+  [ReminderDeliveryStatePb.AUTHORITY_UNAVAILABLE]: "authorityUnavailable",
+};
 
-/** Before the first save the server reports Monday 09:00. */
-const DEFAULT_WEEKLY = { day: 0, minute: 540 } as const;
-
-function deliveryOf(d: ReminderDelivery): Delivery {
-  const s = d.settings;
+/** The wire's ISO weekday (Monday = 1) becomes Monday = 0 here and only here. */
+function remindersOf(view: ReminderSettingsView): RemindersView {
+  const s = view.settings;
+  const categories: ReminderCategory[] = [];
+  for (const c of view.categories) {
+    const group = GROUP_OF[c.group];
+    const timing = TIMING_OF[c.timing];
+    if (group && timing) categories.push({ key: c.key, group, timing, name: c.displayName, summary: c.description, workingHours: c.workingHours, leadChoices: [...c.leadChoices] });
+  }
+  const choices: Record<string, ReminderChoice> = {};
+  for (const c of s?.choices ?? []) {
+    choices[c.category] = { on: c.on, phone: c.phone, leadMinutes: c.leadMinutes, minute: c.minute, weekday: c.weekday ? c.weekday - 1 : 0 };
+  }
+  const accepted = view.delivery?.lastAcceptedAt ? new Date(view.delivery.lastAcceptedAt) : undefined;
   return {
-    kinds: (s?.kinds ?? []).filter(isDeliveryKind),
-    reviewMinute: s?.reviewMinute ?? 1080,
-    transitionMinutes: s?.transitionMinutes ?? 15,
-    weeklyDay: s?.weeklyReviewWeekday ? s.weeklyReviewWeekday - 1 : DEFAULT_WEEKLY.day,
-    weeklyMinute: s?.weeklyReviewWeekday ? s.weeklyReviewMinute : DEFAULT_WEEKLY.minute,
-    available: d.available,
-    state: DELIVERY_STATES.find((x) => x === d.status) ?? "in_app",
-    revision: d.revision,
+    settings: { enabled: s?.enabled ?? true, quietStartMinute: s?.quietStartMinute ?? 0, quietEndMinute: s?.quietEndMinute ?? 0, choices, mutedApps: [...(s?.mutedAppIds ?? [])] },
+    categories,
+    apps: view.apps.map((a) => ({ id: a.appId, name: a.displayName, on: a.on })),
+    delivery: { state: DELIVERY_OF[view.delivery?.state ?? ReminderDeliveryStatePb.UNSPECIFIED], lastAcceptedAt: accepted && !Number.isNaN(accepted.getTime()) ? accepted : undefined, phoneAllowed: view.delivery?.phoneAllowed ?? false },
+    revision: view.revision,
   };
 }
 
-async function readDelivery(): Promise<Delivery> {
-  const { delivery } = await reviewClient.getReminderDelivery({});
-  if (!delivery) throw new Error("The server returned no reminder delivery");
-  return deliveryOf(delivery);
+function wireSettings(settings: ReminderSettings, categories: readonly ReminderCategory[]) {
+  return {
+    enabled: settings.enabled, quietStartMinute: settings.quietStartMinute, quietEndMinute: settings.quietEndMinute, mutedAppIds: settings.mutedApps,
+    choices: categories.flatMap(({ key, timing }) => {
+      const c = settings.choices[key];
+      if (!c) return [];
+      return [{
+        category: key, on: c.on, phone: c.phone,
+        leadMinutes: timing === "lead" ? c.leadMinutes : 0,
+        minute: timing === "daily" || timing === "weekly" ? c.minute : 0,
+        weekday: timing === "weekly" ? c.weekday + 1 : 0,
+      }];
+    }),
+  };
 }
 
-/** Before the delivery service is deployed this query fails quietly and phone rows stay disabled. */
-export function useDelivery() {
-  return useQuery({ queryKey: settingsKeys.delivery, queryFn: readDelivery, retry: false });
+async function readReminders(): Promise<RemindersView> {
+  const { view } = await reviewClient.getReminderSettings({});
+  if (!view) throw new Error("The server returned no reminder settings");
+  return remindersOf(view);
 }
 
-export function useSaveDelivery() {
+export function useReminders() {
+  return useQuery({ queryKey: settingsKeys.reminders, queryFn: readReminders });
+}
+
+/** Saves the whole settings at the cached revision; a refusal reloads the server's copy. */
+export function useSaveReminders() {
   const client = useQueryClient();
   return useMutation({
-    scope: { id: "reminder-delivery" },
-    mutationFn: async (patch: DeliveryPatch) => {
-      const current = client.getQueryData<Delivery>(settingsKeys.delivery) ?? await readDelivery();
-      const next = { ...current, ...patch };
-      const { delivery } = await reviewClient.setReminderDelivery({
-        settings: {
-          kinds: next.kinds, reviewMinute: next.reviewMinute, transitionMinutes: next.transitionMinutes || 15,
-          weeklyReviewWeekday: next.weeklyDay + 1, weeklyReviewMinute: next.weeklyMinute,
-        },
-        expectedRevision: current.revision,
-      });
-      if (!delivery) throw new Error("The server returned no reminder delivery");
-      return deliveryOf(delivery);
+    scope: { id: "reminder-settings" },
+    mutationFn: async (edit: (settings: ReminderSettings) => ReminderSettings) => {
+      const current = client.getQueryData<RemindersView>(settingsKeys.reminders) ?? await readReminders();
+      const { view } = await reviewClient.setReminderSettings({ settings: wireSettings(edit(current.settings), current.categories), expectedRevision: current.revision });
+      if (!view) throw new Error("The server returned no reminder settings");
+      return remindersOf(view);
     },
-    onSuccess: (saved) => client.setQueryData(settingsKeys.delivery, saved),
-    // A stale revision or a refusal: show the server's copy again.
-    onError: () => client.invalidateQueries({ queryKey: settingsKeys.delivery }),
+    onSuccess: (saved) => client.setQueryData(settingsKeys.reminders, saved),
+    onError: () => client.invalidateQueries({ queryKey: settingsKeys.reminders }),
   });
 }

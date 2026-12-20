@@ -18,7 +18,8 @@ import { MealDeviationFeedback, SwapFeedback } from "./MealFeedback";
 import { MealPreferenceSettings } from "./MealPreferenceSettings";
 
 describe("Meal preferences", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("en");
     vi.resetAllMocks();
     recordMealPreference.mockResolvedValue({});
   });
@@ -67,7 +68,7 @@ describe("Meal preferences", () => {
     const panel = screen.getByRole("region", { name: i18n.t(copy.settingsTitle) });
     expect(await within(panel).findByText(i18n.t(copy.activeBored))).toBeVisible();
     expect(within(panel).getByText(i18n.t(copy.lessOften))).toBeVisible();
-    expect(within(panel).getByText(i18n.t(copy.backOn))).toBeVisible();
+    expect(within(panel).getByText(i18n.t(copy.backOn, { date: "Dec 3, 2026" }))).toBeVisible();
     expect(within(panel).getByText(i18n.t(copy.activeExcluded))).toBeVisible();
     await user.click(within(panel).getByRole("button", { name: i18n.t(copy.reset) }));
     expect(updateMealPreferences).not.toHaveBeenCalled();
@@ -106,7 +107,7 @@ describe("Meal preferences", () => {
     updateMealPreferences.mockResolvedValue({ cooldownDays: 14, meals: [] });
     renderWithProviders(<MealPreferenceSettings workspaceId="w1" />);
     expect(await screen.findByText(i18n.t(copy.effortReports, { count: 2 }))).toBeVisible();
-    expect(screen.getByText(i18n.t(copy.effortEffect))).toBeVisible();
+    expect(screen.getByText(i18n.t(copy.effortEffect, { date: "Dec 27, 2026" }))).toBeVisible();
     await user.click(screen.getByRole("button", { name: i18n.t(copy.reset) }));
     await user.click(screen.getByRole("button", { name: i18n.t(copy.confirmReset) }));
     expect(await screen.findByText(i18n.t(copy.empty))).toBeVisible();

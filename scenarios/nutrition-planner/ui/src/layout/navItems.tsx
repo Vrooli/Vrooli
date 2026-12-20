@@ -1,7 +1,7 @@
-import { CalendarDays, CookingPot, ListChecks, Settings, ShoppingBasket, Utensils } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { strings } from "../consts/strings";
+import { NoochIcon } from "../nooch/icons";
 
 /**
  * The scenario's navigation, as data. `AppShell` (the library's) renders this
@@ -14,6 +14,7 @@ import { strings } from "../consts/strings";
 export interface NavItem {
   /** Selector parameter; stable across locales. */
   key:
+    | "nutrition"
     | "settings"
     | "today"
     | "week"
@@ -31,12 +32,13 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
-  { key: "today", path: "/", end: true, labelKey: strings.layout.nav.today, icon: <CalendarDays aria-hidden="true" /> },
-  { key: "week", path: "/week", labelKey: strings.layout.nav.week, icon: <ListChecks aria-hidden="true" /> },
-  { key: "meals", path: "/meals", labelKey: strings.layout.nav.meals, icon: <Utensils aria-hidden="true" /> },
-  { key: "groceries", path: "/groceries", labelKey: strings.layout.nav.groceries, icon: <ShoppingBasket aria-hidden="true" /> },
-  { key: "kitchen", path: "/kitchen", labelKey: strings.layout.nav.kitchen, icon: <CookingPot aria-hidden="true" /> },
-  { key: "settings", path: "/settings", labelKey: strings.layout.nav.settings, icon: <Settings aria-hidden="true" /> },
+  { key: "today", path: "/", end: true, labelKey: strings.layout.nav.today, icon: <NoochIcon name="today" /> },
+  { key: "week", path: "/week", labelKey: strings.layout.nav.week, icon: <NoochIcon name="week" /> },
+  { key: "meals", path: "/meals", labelKey: strings.layout.nav.meals, icon: <NoochIcon name="meals" /> },
+  { key: "groceries", path: "/groceries", labelKey: strings.layout.nav.groceries, icon: <NoochIcon name="shop" /> },
+  { key: "kitchen", path: "/kitchen", labelKey: strings.layout.nav.kitchen, icon: <NoochIcon name="kitchen" /> },
+  { key: "nutrition", path: "/nutrition", labelKey: strings.layout.nav.nutrition, icon: <NoochIcon name="fuel" /> },
+  { key: "settings", path: "/settings", labelKey: strings.layout.nav.settings, icon: <NoochIcon name="settings" /> },
 ];
 
 /** True when `pathname` is inside this item's route (exact for the index route). */

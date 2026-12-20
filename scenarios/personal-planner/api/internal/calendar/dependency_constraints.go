@@ -5,8 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/vrooli/api-core/database"
 	"personal-planner/internal/workdeps"
+
+	"github.com/vrooli/api-core/database"
 )
 
 type ErrPlacementDependency struct{ Reason string }

@@ -77,6 +77,7 @@ export function MealPreferenceSettings({ workspaceId }: { workspaceId: string })
     }
   }
 
+  const slotPairs = preferences?.slotPairs ?? [];
   return (
     <section id="meal-preferences" className="meal-feedback-card" aria-labelledby="meal-preferences-heading">
       <header>
@@ -99,7 +100,7 @@ export function MealPreferenceSettings({ workspaceId }: { workspaceId: string })
           <div className="meal-slot-pairs">
             {["breakfast", "lunch", "dinner", "snack"].flatMap((suggestedSlot) => ["breakfast", "lunch", "dinner", "snack"]
               .filter((targetSlot) => targetSlot !== suggestedSlot).map((targetSlot) => {
-                const pair = preferences.slotPairs?.find((entry) => entry.suggestedSlot === suggestedSlot && entry.targetSlot === targetSlot);
+                const pair = slotPairs.find((entry) => entry.suggestedSlot === suggestedSlot && entry.targetSlot === targetSlot);
                 const id = `slot-pair-${suggestedSlot}-${targetSlot}`;
                 return <div className="meal-slot-pair" key={`${suggestedSlot}-${targetSlot}`}>
                   <label htmlFor={id}>{t(strings.mealPreferences.slotPair, { suggested: mealSlotLabel(t, suggestedSlot), target: mealSlotLabel(t, targetSlot) })}</label>

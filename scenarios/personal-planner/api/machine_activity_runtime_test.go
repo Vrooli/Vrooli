@@ -59,20 +59,11 @@ func TestMachineActivityIsLiveFYIThatNeverCounts(t *testing.T) {
 	root := sourceintakeH.Root
 	calendar := calconnect.NewCalendarServiceClient(server.Client(), server.URL)
 
-	// Capabilities list the live activity sources from the registry.
-	var capabilities []sourceintake.Capability
-	sourceCall(t, server, http.MethodGet, root+"/capabilities", owner, nil, http.StatusOK, &capabilities)
-	live := map[string]string{}
-	for _, capability := range capabilities {
-		if capability.Activity != nil {
-			require.True(t, capability.Live)
-			live[capability.ID] = capability.Activity.EventType
-		}
-	}
-	require.Equal(t, "image_tools.activity.v1", live[sourceintake.ImageToolsSource])
-	require.Contains(t, live, sourceintake.StorageManagerSource)
-	require.Equal(t, "agent_manager.activity.v1", live[sourceintake.AgentManagerSource])
-	sourceCall(t, server, http.MethodGet, root+"/capabilities", guest, nil, http.StatusOK, nil)
+	// The retired intent addresses say where apps go instead.
+	var retired map[string]string
+	restCall(t, server, http.MethodGet, root+"/capabilities", owner, nil, http.StatusGone, &retired)
+	require.Equal(t, "vrooli.personal_planner.v1.requests.TimeRequestService", retired["replacedBy"])
+	restCall(t, server, http.MethodPost, root+"/intents", owner, map[string]any{}, http.StatusGone, nil)
 
 	date := now.Format("2006-01-02")
 	day := func(token string) *calv1.ListTodayAllocationsResponse {
@@ -101,14 +92,14 @@ func TestMachineActivityIsLiveFYIThatNeverCounts(t *testing.T) {
 	}
 
 	// Unsigned or wrongly signed deliveries never reach a workspace.
-	envelope := activityEnvelope(t, "evt-1", sourceintake.ImageToolsSource, job(machineactivity.StateQueued, 1))
+	envelope := activityEnvelope(t, "evt-1", imageTools, job(machineactivity.StateQueued, 1))
 	require.Equal(t, http.StatusUnauthorized, postActivityEvent(t, server.URL, envelope, "sha256=00"))
 	// A registered source's signed event is applied in the owner's workspace.
 	var handled map[string]any
 	require.Equal(t, http.StatusOK, postActivityEvent(t, server.URL, envelope, sign(envelope), &handled))
 	require.Equal(t, true, handled["handled"], handled)
 	// A source Vrooli Events did not prove settles without being applied.
-	unproven := activityEnvelope(t, "evt-u", sourceintake.AgentManagerSource, machineactivity.Activity{SchemaVersion: 1, JobID: "run-9",
+	unproven := activityEnvelope(t, "evt-u", agentManager, machineactivity.Activity{SchemaVersion: 1, JobID: "run-9",
 		ObjectType: "agent_run", Title: "Forged batch", Facts: machineactivity.Facts{Category: machineactivity.CategoryAgentBatch,
 			State: machineactivity.StateQueued, PlannedStart: &plannedStart}, Sequence: 1, ObservedAt: now.Add(-time.Minute)})
 	unproven = bytes.Replace(unproven, []byte(`"publisher_verified":true`), []byte(`"publisher_verified":false`), 1)
@@ -126,7 +117,7 @@ func TestMachineActivityIsLiveFYIThatNeverCounts(t *testing.T) {
 		t.Helper()
 		var items []sourceintake.Activity
 		query := url.Values{"from": {from.Format(time.RFC3339)}, "to": {to.Format(time.RFC3339)}}
-		sourceCall(t, server, http.MethodGet, root+"/activity?"+query.Encode(), token, nil, http.StatusOK, &items)
+		restCall(t, server, http.MethodGet, root+"/activity?"+query.Encode(), token, nil, http.StatusOK, &items)
 		return items
 	}
 	items := list(owner)
@@ -137,33 +128,21 @@ func TestMachineActivityIsLiveFYIThatNeverCounts(t *testing.T) {
 	require.Empty(t, list(guest), "machine activity belongs only to the installation owner")
 
 	// The state follows the source; an older delivery never rewinds it.
-	running := activityEnvelope(t, "evt-2", sourceintake.ImageToolsSource, job(machineactivity.StateRunning, 2))
+	running := activityEnvelope(t, "evt-2", imageTools, job(machineactivity.StateRunning, 2))
 	require.Equal(t, http.StatusOK, postActivityEvent(t, server.URL, running, sign(running)))
 	require.Equal(t, http.StatusOK, postActivityEvent(t, server.URL, envelope, sign(envelope)))
 	items = list(owner)
 	require.Len(t, items, 1)
 	require.Equal(t, machineactivity.StateRunning, items[0].State)
 
-	// The owner can also record activity through the shared intake contract.
+	// Another app's finished job joins the lane.
 	backupStart := now.Add(-2 * time.Hour).Truncate(time.Second)
 	backupEnd := backupStart.Add(25 * time.Minute)
-	observed := now.Add(-time.Minute)
-	backup := sourceintake.Delivery{CommandKey: "backup-fixture", Intent: sourceintake.Intent{SchemaVersion: 1,
-		Source: sourceintake.Reference{AppID: sourceintake.StorageManagerSource, ObjectType: "storage_job", ObjectID: "nightly", SourceRevision: "r1", Sequence: 1},
-		Title:  "Nightly backup", Kind: sourceintake.KindActivity, Attention: "none", ObservedAt: &observed,
-		Activity: &machineactivity.Facts{Category: machineactivity.CategoryBackup, State: machineactivity.StateDone, Detail: "1.4 GB",
-			PlannedStart: &backupStart, ActualStart: &backupStart, ActualEnd: &backupEnd}}}
-	var recorded sourceintake.Entry
-	sourceCall(t, server, http.MethodPost, root+"/intents", owner, backup, http.StatusOK, &recorded)
-	require.Equal(t, sourceintake.ActivityState, recorded.State)
-	require.Empty(t, recorded.WorkItemID)
-	// Activity cannot be previewed or reserved.
-	sourceCall(t, server, http.MethodPost, root+"/intents/"+recorded.ID+"/preview", owner,
-		sourceintake.Placement{Date: date, Start: 600}, http.StatusNotFound, nil)
+	backup := activityEnvelope(t, "evt-b", storageManager, machineactivity.Activity{SchemaVersion: 1, JobID: "nightly", ObjectType: "storage_job",
+		Title: "Nightly backup", Facts: machineactivity.Facts{Category: machineactivity.CategoryBackup, State: machineactivity.StateDone, Detail: "1.4 GB",
+			PlannedStart: &backupStart, ActualStart: &backupStart, ActualEnd: &backupEnd}, OwnerRoute: "/", Sequence: 1, ObservedAt: now.Add(-time.Minute)})
+	require.Equal(t, http.StatusOK, postActivityEvent(t, server.URL, backup, sign(backup)))
 	require.Len(t, list(owner), 2)
-	var reviews []sourceintake.Entry
-	sourceCall(t, server, http.MethodGet, root+"/intents?source="+sourceintake.StorageManagerSource, owner, nil, http.StatusOK, &reviews)
-	require.Empty(t, reviews, "activity never appears as schedulable source work")
 
 	// "Tell me when it ends" is the owner's choice and survives source updates.
 	var watched sourceintake.Activity
@@ -172,10 +151,10 @@ func TestMachineActivityIsLiveFYIThatNeverCounts(t *testing.T) {
 	require.True(t, watched.NotifyWhenDone)
 	require.Equal(t, http.StatusNotFound, putJSON(t, server.URL+root+"/activity/"+items[0].ID+"/watch", guest,
 		sourceintake.ActivityWatch{NotifyWhenDone: true}, nil))
-	done := activityEnvelope(t, "evt-3", sourceintake.ImageToolsSource, job(machineactivity.StateDone, 3))
+	done := activityEnvelope(t, "evt-3", imageTools, job(machineactivity.StateDone, 3))
 	require.Equal(t, http.StatusOK, postActivityEvent(t, server.URL, done, sign(done)))
 	var finished sourceintake.Activity
-	sourceCall(t, server, http.MethodGet, root+"/activity/"+items[0].ID, owner, nil, http.StatusOK, &finished)
+	restCall(t, server, http.MethodGet, root+"/activity/"+items[0].ID, owner, nil, http.StatusOK, &finished)
 	require.Equal(t, machineactivity.StateDone, finished.State)
 	require.True(t, finished.NotifyWhenDone)
 	// The owner route opens in Image Tools when this host can resolve it.
@@ -187,6 +166,13 @@ func TestMachineActivityIsLiveFYIThatNeverCounts(t *testing.T) {
 	after := day(owner)
 	require.True(t, proto.Equal(before, after), "capacity changed:\nbefore %v\nafter  %v", before, after)
 }
+
+// The apps whose activity this test receives (internal/apps/apps.json).
+const (
+	imageTools     = "image-tools"
+	agentManager   = "agent-manager"
+	storageManager = "storage-manager"
+)
 
 func activityEnvelope(t *testing.T, eventID, source string, a machineactivity.Activity) []byte {
 	t.Helper()

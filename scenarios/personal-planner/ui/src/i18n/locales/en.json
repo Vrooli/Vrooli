@@ -459,22 +459,113 @@
         "padKind": "{{kind}} ×{{x}}"
       },
       "reminders": {
-        "lead": "Before a planned block starts",
-        "atStart": "At the start",
-        "closeDay": "“Close the day” nudge",
-        "weekly": "Weekly review nudge",
-        "machine": "When a machine job I follow finishes",
-        "machineHint": "Training runs, backups. Off by default.",
+        "enabled": "Reminders",
+        "enabledHint": "Turn off to pause every reminder.",
+        "delivery": "Phone delivery",
+        "state": {
+          "ready": "Reminders set to Phone reach your phone through Notification Hub.",
+          "readyAt": "Reminders set to Phone reach your phone through Notification Hub. Last one delivered {{when}}.",
+          "failing": "Notification Hub isn’t accepting reminders right now. Planner keeps trying; meanwhile they show in Planner while it’s open.",
+          "senderNotAuthorized": "Planner isn’t allowed to send through Notification Hub yet, so nothing reaches your phone. Reminders show in Planner while it’s open.",
+          "notConfigured": "This installation has no phone delivery set up. Reminders show in Planner while it’s open.",
+          "notLinked": "Phone reminders need this workspace linked to your Vrooli account. Reminders show in Planner while it’s open.",
+          "authorityUnavailable": "Planner can’t check its Notification Hub permission right now. Reminders show in Planner while it’s open."
+        },
+        "badge": {
+          "ready": "Working",
+          "failing": "Not delivering",
+          "off": "Off"
+        },
+        "groups": {
+          "calendar": "Calendar",
+          "work": "Work",
+          "apps": "Apps",
+          "goals": "Goals & milestones",
+          "reviews": "Reviews",
+          "focus": "Focus",
+          "machine": "Machine jobs",
+          "quiet": "Quiet hours"
+        },
+        "mode": {
+          "label": "Where to remind you: {{name}}",
+          "off": "Off",
+          "app": "In Planner",
+          "phone": "Phone"
+        },
+        "lead": "Remind me",
+        "leadBefore": "{{time}} before",
+        "atStart": "When it starts",
+        "workingHours": "Only during your working hours.",
+        "details": "Timing for {{name}}",
+        "appOn": "Reminders for {{name}}",
+        "appHint": "Time this app asked for.",
+        "noApps": "No app has asked for your time yet.",
         "quiet": "Quiet hours",
+        "quietHint": "Nothing is sent in this window. Reminders for the day wait until it ends.",
         "quietFrom": "Quiet from",
         "quietUntil": "Quiet until",
-        "phone": "Send to my phone",
-        "phoneHint": "Through Notification Hub.",
-        "phoneUnavailable": "Through Notification Hub, once this workspace is linked to your Vrooli account.",
         "saveFailed": "Not saved: {{message}}",
-        "weeklyOff": "Off",
-        "weeklyDay": "Weekly review day",
-        "weeklyTime": "Weekly review time"
+        "categories": {
+          "calendarEvents": {
+            "name": "Calendar events",
+            "summary": "Before an event that needs you starts."
+          },
+          "calendarConnection": {
+            "name": "Calendar connection",
+            "summary": "When a connected calendar needs you to sign in again."
+          },
+          "workBlocks": {
+            "name": "Planned work",
+            "summary": "Before a task or flexible block on your plan starts."
+          },
+          "portfolioActions": {
+            "name": "Portfolio actions",
+            "summary": "Each Portfolio action by name, before its planned time or on its day."
+          },
+          "workOverdue": {
+            "name": "Unfinished blocks",
+            "summary": "Once a day, when planned blocks ended without being finished."
+          },
+          "appTime": {
+            "name": "Time apps asked for",
+            "summary": "Before time another app asked for starts, such as meal prep."
+          },
+          "goalDates": {
+            "name": "Goals and milestones due",
+            "summary": "On the day a goal target or a milestone is due."
+          },
+          "planRisk": {
+            "name": "Plan at risk",
+            "summary": "When the forecast for your plan moves from on track to at risk."
+          },
+          "dailyReview": {
+            "name": "Close the day",
+            "summary": "At your chosen time, until the day is closed."
+          },
+          "weeklyReview": {
+            "name": "Weekly review",
+            "summary": "At your chosen time, until the week’s top three are chosen."
+          },
+          "lineReviews": {
+            "name": "Portfolio line reviews",
+            "summary": "On the day a Portfolio line is due for review."
+          },
+          "focusBoundary": {
+            "name": "Focus timer",
+            "summary": "When a focus or break period ends."
+          },
+          "wrapUp": {
+            "name": "Wrap up before an event",
+            "summary": "While you focus, before an event that needs you."
+          },
+          "activityFinished": {
+            "name": "Machine jobs finished",
+            "summary": "When a training run, backup or other job you follow finishes."
+          }
+        },
+        "leadFor": "When to remind you about {{name}}",
+        "dayFor": "Day for {{name}}",
+        "timeFor": "Time for {{name}}"
       },
       "calendars": {
         "intro": "Every source has a colour and a kind. <b>Needs me</b> takes your time and counts against the day. <b>Just so I know</b> shows in a thin lane and never counts. The calendar’s filter uses the same list.",
@@ -1539,6 +1630,10 @@
       "stale": "Portfolio last updated {{when}} — showing those items.",
       "staleUnknown": "Portfolio hasn’t updated lately — showing the last items it gave.",
       "unavailable": "Portfolio can’t be reached right now."
+    },
+    "reminderToast": {
+      "open": "Open",
+      "more": "(and {{count}} more)"
     }
   }
 }

@@ -1,6 +1,7 @@
-import { ArrowRight, Check, Info, Leaf } from "lucide-react";
+import { ArrowRight, Check, Info } from "lucide-react";
 import { useRef } from "react";
 import type { DependentSwapChoice, PlanDraft, PrepMeal, PrepSlot, previewSwap } from "../../api/planning";
+import { Plate } from "../../nooch/Plate";
 import { strings } from "../../consts/strings";
 import { getCurrentLocale, useTranslation } from "../../i18n";
 import { formatList, formatNumber } from "../../i18n/format";
@@ -37,7 +38,7 @@ function SwapMealCard({ meal, prep, title, name, workspaceId, proposed = false }
   const servingText = (count: string) => t(count === "1" ? copy.portionOne : copy.portionOther, { amount: count });
   return <article className={`week-swap-meal-card${proposed ? " is-proposed" : ""}`}>
     <span>{title}</span>
-    <MealMediaFrame workspaceId={workspaceId} recipeId={meal?.recipeId} recipeRevision={meal?.recipeRevision} className="week-swap-meal-art" label={name} fallbackText="" fallbackContent={<><Leaf aria-hidden="true" /><small>{t(strings.recipe.noPhoto)}</small></>} thumbnailOnly decorative />
+    <MealMediaFrame workspaceId={workspaceId} recipeId={meal?.recipeId} recipeRevision={meal?.recipeRevision} className="week-swap-meal-art" label={name} fallbackText="" fallbackContent={<><Plate seed={meal?.recipeId ?? name} name={name} className="week-swap-plate" /><small>{t(strings.recipe.noPhoto)}</small></>} thumbnailOnly decorative />
     <h3>{name}</h3>
     {prep?.batchYield && portions ? <p>{t(copy.batchAllocation, { yield: servingText(prep.batchYield), amount: portions, slot: mealSlotLabel(meal.slotName ?? "meal") })}</p>
       : portions && <p>{servingText(portions)}</p>}

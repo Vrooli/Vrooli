@@ -33,6 +33,7 @@ import (
 	integrationsH "personal-planner/handlers/integrations"
 	portabilityH "personal-planner/handlers/portability"
 	portfolioReadH "personal-planner/handlers/portfolioread"
+	requestsH "personal-planner/handlers/requests"
 	reviewH "personal-planner/handlers/review"
 	searchH "personal-planner/handlers/search"
 	sharingH "personal-planner/handlers/sharing"
@@ -49,6 +50,7 @@ import (
 	goalsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/goals"
 	inboxv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/inbox"
 	integrationsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/integrations"
+	requestsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/requests"
 	reviewv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/review"
 	sharingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/sharing"
 	workv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work"
@@ -72,6 +74,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, portabilityH.Endpoints...)
 	out = append(out, portfolioReadH.Endpoints...)
 	out = append(out, sourceintakeH.Endpoints...)
+	out = append(out, requestsH.Endpoints...)
 	out = append(out, reviewH.Endpoints...)
 	out = append(out, searchH.Endpoints...)
 	out = append(out, sharingH.Endpoints...)
@@ -110,6 +113,7 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "forecasts", File: forecastsv1.File_personal_planner_v1_forecasts_forecasts_proto},
 		{Module: "goals", File: goalsv1.File_personal_planner_v1_goals_goals_proto},
 		{Module: "integrations", File: integrationsv1.File_personal_planner_v1_integrations_integrations_proto},
+		{Module: "time-requests", File: requestsv1.File_personal_planner_v1_requests_requests_proto},
 		{Module: "review", File: reviewv1.File_personal_planner_v1_review_review_proto},
 		{Module: "sharing", File: sharingv1.File_personal_planner_v1_sharing_sharing_proto},
 		{Module: "inbox", File: inboxv1.File_personal_planner_v1_inbox_inbox_proto},
@@ -142,6 +146,7 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(portfolioReadH.Schema),
 		apidb.SchemaProviderFunc(portfolioread.Schema),
 		apidb.SchemaProviderFunc(sourceintakeH.Schema),
+		apidb.SchemaProviderFunc(requestsH.Schema),
 		apidb.SchemaProviderFunc(reviewH.Schema),
 		apidb.SchemaProviderFunc(sharingH.Schema),
 	}

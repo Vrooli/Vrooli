@@ -16,7 +16,7 @@ export function Popover({ pop, className, onClose, children }: { pop: PopoverSta
     return () => document.removeEventListener("pointerdown", onDown);
   }, [onClose]);
   return (
-    <div ref={ref} className={`glass strong pop${className ? ` ${className}` : ""}`} style={{ left: pop.x, top: pop.y }} role="menu">
+    <div ref={ref} className={`glass strong pop${className ? ` ${className}` : ""}`} style={{ left: pop.x, top: pop.y, ["--pop-y" as string]: `${pop.y}px` }} role="menu">
       {children}
     </div>
   );

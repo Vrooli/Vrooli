@@ -6,9 +6,11 @@ import (
 	"testing"
 	"time"
 
+	"personal-planner/internal/placement"
+	"personal-planner/internal/workdeps"
+
 	"github.com/vrooli/api-core/schedule"
 	_ "modernc.org/sqlite"
-	"personal-planner/internal/workdeps"
 )
 
 // [REQ:PLAN-P0-004] A workspace reserve reduces the available budget once.
@@ -362,7 +364,7 @@ func TestSQLiteListTodayUsesConfiguredAvailabilityAndProtectedException(t *testi
 }
 
 func TestIntervalUnionCountsOverlappingExceptionsOnce(t *testing.T) {
-	if got := intervalUnionMinutes([]capacityInterval{{start: 10, end: 30}, {start: 20, end: 40}, {start: 50, end: 60}}); got != 40 {
+	if got := placement.UnionMinutes([]capacityInterval{{Start: 10, End: 30}, {Start: 20, End: 40}, {Start: 50, End: 60}}); got != 40 {
 		t.Fatalf("union=%d", got)
 	}
 }

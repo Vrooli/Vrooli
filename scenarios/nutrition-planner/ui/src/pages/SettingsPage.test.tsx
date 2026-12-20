@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 
@@ -26,8 +27,9 @@ describe("Settings data health", () => {
 
   it("shows an empty actionable state", async () => {
     fetchDiagnostics.mockResolvedValue({ workspaceId: "w1", generatedAt: "", schemaVersion: 0, databaseOk: true, providers: [], imageGeneration: { capability: "unknown", reason: "service missing", permission: "off", dispatchAllowed: false, quoteAvailable: false }, findings: [] });
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<SettingsPage />, { routerEntries: ["/settings#data"] });
     await waitFor(() => expect(screen.getByText(strings.dataHealth.noFindings)).toBeInTheDocument());
+    await userEvent.click(screen.getByRole("link", { name: new RegExp(i18n.t(strings.pages.settings.photos)) }));
     expect(await screen.findByText(strings.artwork.off)).toBeInTheDocument();
     expect(screen.getByText(/readiness could not be checked/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: strings.artwork.getQuote })).toBeNull();
@@ -40,7 +42,7 @@ describe("Settings data health", () => {
     const provider = { name: "ai_gateway", state: "not_configured", reason: "manual fallback" };
     const findingLabel = `${finding.message} (${finding.count})`;
     fetchDiagnostics.mockResolvedValue({ workspaceId: "w1", generatedAt: "", schemaVersion: 0, databaseOk: true, providers: [provider], imageGeneration: { capability: "available", reason: "local capability available; quote unavailable", permission: "off", dispatchAllowed: false, quoteAvailable: false }, findings: [finding] });
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<SettingsPage />, { routerEntries: ["/settings#data"] });
     expect(await screen.findByText(findingLabel)).toBeInTheDocument();
     expect(screen.getByText(provider.name)).toBeInTheDocument();
     expect(screen.getByText(/not_configured/)).toBeInTheDocument();
@@ -48,7 +50,7 @@ describe("Settings data health", () => {
 
   it("reports data-health loading failures", async () => {
     fetchDiagnostics.mockRejectedValue(new Error("diagnostics unavailable"));
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<SettingsPage />, { routerEntries: ["/settings#data"] });
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("diagnostics unavailable"));
   });
 

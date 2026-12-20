@@ -204,3 +204,33 @@ func findCoverage(t *testing.T, c CoverageSlice, id string) CoverageNutrient {
 	t.Fatalf("nutrient %s missing from coverage", id)
 	return CoverageNutrient{}
 }
+
+// BenchmarkCoverageWeekWithHistory includes a year of intake history, ten entries per day.
+func BenchmarkCoverageWeekWithHistory(b *testing.B) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	for _, schema := range []string{Schema(), planning.Schema(), catalog.Schema(), recipe.Schema(), routine.Schema(), supplement.Schema()} {
+		if _, err := db.Exec(schema); err != nil {
+			b.Fatal(err)
+		}
+	}
+	if _, err := db.Exec(`WITH RECURSIVE seq(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM seq WHERE n<3649)
+ INSERT INTO nutrition_intake_events(workspace_id,event_id,event_date,nutrient_id,amount,unit,recorded_at)
+ SELECT 'w',n,date('2026-12-31','-'||(n/10)||' days'),'protein','1','g','2026-12-31T00:00:00Z' FROM seq`); err != nil {
+		b.Fatal(err)
+	}
+	clock := schedule.System()
+	s := CoverageService{Targets: NewSQLiteTargetRepository(db, clock), Intakes: NewSQLiteIntakeRepository(db, clock), MealIntakes: NewMealIntakeRepository(db), Routines: routine.NewSQLiteRepository(db, clock), Supplements: supplement.NewSQLiteRepository(db, clock)}
+	end := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	b.ReportAllocs()
+	for b.Loop() {
+		days, err := s.Analyze(b.Context(), "w", planning.Draft{}, end.AddDate(0, 0, -6), end, end)
+		if err != nil || len(days) != 7 {
+			b.Fatalf("week: %v", err)
+		}
+	}
+}

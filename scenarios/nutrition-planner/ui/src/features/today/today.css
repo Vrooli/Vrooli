@@ -1,0 +1,49 @@
+.nooch .today-page > .t-grid { margin-bottom: 0; }
+.nooch .today-page .hero-acts { width: calc(100% + 180px); flex-wrap: wrap; }
+.nooch .today-page .hero-acts .btn { padding-inline: 16px; font-size: 15.5px; }
+.nooch .today-page .hero-name { overflow-wrap: anywhere; }
+.nooch .today-page .hero-a { min-width: 0; background: transparent; }
+.nooch .today-page .hero-a img { height: 100%; width: 100%; object-fit: cover; }
+.nooch .today-page .ws-days { list-style: none; overflow-x: auto; grid-template-columns: repeat(7,minmax(92px,1fr)); }
+.nooch .today-page .ws-day { position: relative; height: 100%; }
+.nooch .today-page .ws-day .xs { font-weight: 700; }
+.nooch .today-page .t-grid > .col > :nth-child(1) { --i: 3; }
+.nooch .today-page .t-grid > .col > :nth-child(2) { --i: 4; }
+.nooch .today-page .t-grid > .col > :nth-child(3) { --i: 5; }
+.nooch .today-page .daylist { --i: 2; }
+.nooch.phone .today-page .hero-acts .btn { flex: 1; }
+.nooch.phone .today-page .hero-acts .btn.pri { flex: 1 1 100%; }
+.nooch .today-page { container-type: inline-size; }
+@container (max-width: 935px) {
+  .nooch .today-page > .t-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 585px) {
+  .nooch .today-page .hero { grid-template-columns: minmax(0, 1fr); min-block-size: 0; }
+  .nooch .today-page .hero-a { order: -1; height: 176px; }
+  .nooch .today-page .hero-t { padding: 6px 18px 18px; }
+}
+.nooch .app-page-frame > .today-page { animation: none; }
+.nooch .today-page .empty-hero { min-height: 0; }
+.nooch .today-page .empty-hero .hero-a { opacity: .9; }
+.nooch .today-page .empty-hero .art { --s: 240px; }
+.nooch .today-page .nooch-empty-note { max-width: 42ch; margin: 0; }
+.nooch .today-page .hero-name button { font: inherit; letter-spacing: inherit; text-align: start; }
+.nooch .today-page .hero-name button:hover { text-decoration: underline 3px; text-underline-offset: 5px; }
+@container (max-width: 1120px) {
+  .nooch:not(.phone) .today-page .hero { grid-template-columns: minmax(0,1fr) 232px; }
+  .nooch:not(.phone) .today-page .hero-name { font-size: 42px; }
+  .nooch:not(.phone) .today-page .hero-plate .art { --s: 232px; }
+  .nooch:not(.phone) .today-page .hero-mat { width: 290px; height: 290px; margin-top: -145px; right: -64px; }
+  .nooch:not(.phone) .today-page .hero-acts .btn { padding-inline: 13px; font-size: 15px; height: 48px; }
+}
+@container (max-width: 585px) {
+  .nooch .today-page .hero-acts { width: auto; }
+  .nooch .today-page .hero-acts .btn { white-space: normal; }
+  .nooch .today-page .empty-hero .art { --s: 200px; }
+  .nooch .today-page-heading { padding: 0; }
+  .nooch .today-page { gap: 12px; }
+}
+.nooch .today-page .fast-clock { display: grid; place-items: center; width: min(220px, 100%); font-size: 54px; }
+.nooch .fast-clock > * { grid-area: 1 / 1; }
+.nooch .fast-clock svg { width: 100%; fill: none; stroke-width: 14; stroke-linecap: round; transform: rotate(-90deg); }
+.nooch.phone .fast-clock { max-width: 166px; font-size: 42px; }

@@ -126,6 +126,7 @@ type IntakeRepository interface {
 	Append(context.Context, string, IntakeEvent) error
 	Record(context.Context, string, IntakeEvent) (IntakeEvent, error)
 	List(context.Context, string) ([]IntakeEvent, error)
+	ListRange(context.Context, string, string, string) ([]IntakeEvent, error)
 }
 
 // AggregateScope selects one contribution for each occurrence. In expected-day

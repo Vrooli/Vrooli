@@ -53,7 +53,16 @@
   },
   "meals": {
     "starterRecipe": "基本のレシピ",
-    "collectionTitle": "あなたの料理",
+    "planSummary": "保存した{{saved}}品のうち、今後7日間に{{count}}品を予定しています。",
+    "usuals": "いつもの料理",
+    "usualsHelp": "お気に入りと複数回予定した料理です。点は1日を表します。",
+    "weekCount": "今週{{count}}回",
+    "makeUsual": "お気に入りに追加",
+    "other": "その他の料理",
+    "groupCount": "{{count}}品",
+    "firstMeal": "最初の食事",
+    "favoriteHint": "下のハートを選ぶとお気に入りに追加できます。",
+    "collectionTitle": "食事",
     "exploreMeals": "料理を探す",
     "addMeal": "料理を追加",
     "savedMeals": "保存済みの料理",
@@ -61,9 +70,9 @@
     "loading": "読み込み中…",
     "loadingCollection": "コレクションを読み込み中…",
     "searchLabel": "保存済みの料理を検索",
-    "searchHint": "料理名・食材・メモで検索",
+    "searchHint": "料理や食材を検索",
     "filterLabel": "保存済みの料理を絞り込む",
-    "filterAll": "すべての料理",
+    "filterAll": "すべて",
     "filterDrafts": "下書き",
     "filterArchived": "アーカイブ",
     "draftStatus": "下書き",
@@ -637,9 +646,35 @@
     "navigationLabel": "メインナビゲーション",
     "mobileNavigationLabel": "モバイルナビゲーション",
     "skipToContent": "コンテンツへスキップ",
-    "openNavigation": "ナビゲーションを開く",
-    "closeNavigation": "ナビゲーションを閉じる",
+    "collapseRail": "サイドバーを折りたたむ",
+    "expandRail": "サイドバーを展開する",
+    "shop": "買い物",
+    "more": "その他",
+    "goTo": "移動先",
+    "prepWindow": "時間がある",
+    "movement": {
+      "cta": "ランニング、散歩、筋トレを記録",
+      "title": "運動",
+      "question": "どんな運動をしましたか？",
+      "hint": "7マイル走った · 自転車30分 · 480 cal",
+      "run": "4マイル走った",
+      "cycle": "自転車30分",
+      "strength": "筋トレ45分",
+      "yoga": "ヨガ20分",
+      "walk": "早歩き45分",
+      "swim": "水泳30分",
+      "help": "消費カロリーの入力は任意です。運動を記録しても食事の目標は変わりません。",
+      "log": "運動を記録",
+      "today": "今日の運動",
+      "remove": "{{name}}を削除",
+      "loadError": "今日の運動を読み込めませんでした。",
+      "deleteError": "運動を削除できませんでした。",
+      "invalid": "500文字以内で、カロリーは0〜999999.999の範囲で1つ入力してください。"
+    },
+    "captureHint": "記録・追加…「350 cal」「豆腐を切らした」",
+    "close": "閉じる",
     "nav": {
+      "nutrition": "栄養",
       "settings": "設定",
       "today": "今日",
       "week": "週間",
@@ -651,8 +686,35 @@
     "cachedReadNotice": "Nooch がサーバーに接続できませんでした。一部は前回読み込んだ値です。",
     "offlineNotice": "オフライン · 読み込み済みのデータを表示しています。この端末に変更を保存するには再接続してください。",
     "demo": "デモ",
-    "lightAppearance": "ライト表示に切り替える",
-    "eveningAppearance": "イブニング表示に切り替える"
+    "capture": {
+      "multiple": "ロットが複数あります。キッチンで選んでください。",
+      "failed": "保存できませんでした。接続を確認して再試行してください。",
+      "hint": "350 cal · banana, 100 cal · out of tofu",
+      "fast": "クイック入力",
+      "kcal": "{{amount}} kcal",
+      "planned": "今日の予定",
+      "ate": "{{name}}を食べた",
+      "examples": "入力例",
+      "help": "カロリー、予定の料理名、または在庫の変更を入力してください。",
+      "out": "{{item}}の在庫なし",
+      "add": "{{item}}を食品庫に追加",
+      "log": "記録",
+      "update": "在庫を更新"
+    },
+    "prep": {
+      "duration": "{{value}}分",
+      "title": "時間がある",
+      "question": "どれくらい時間がありますか？",
+      "loading": "今週の予定を読み込み中…",
+      "error": "予定を確認できませんでした。",
+      "retry": "再試行",
+      "empty": "今後7日間に調理時間のあるレシピはありません。",
+      "summary": "合計{{total}}分 · 作業{{active}}分",
+      "none": "時間を延ばすか別の料理を選んでください。",
+      "span": "{{start}}～{{end}}分",
+      "week": "今週を見る"
+    },
+    "shortcut": "⌘K"
   },
   "theme": {
     "switcherLabel": "テーマ",
@@ -667,13 +729,19 @@
       "title": "設定",
       "themeHeading": "外観",
       "localeHeading": "言語",
-      "description": "外観と言語、保存済みデータを設定します。",
       "preferences": "環境設定",
       "themeHint": "ライト、ダーク、またはシステムに従う。",
       "localeLoadError": "その言語を読み込めませんでした。再接続してページを読み込み直してください。",
       "localeHint": "このコンソールにのみ適用されます。",
       "workspaceHeading": "保存済みデータ",
-      "activeWorkspace": "この端末の保存済みデータ"
+      "activeWorkspace": "この端末の保存済みデータ",
+      "you": "あなた",
+      "planning": "計画",
+      "planner": "Personal Planner",
+      "photos": "写真",
+      "data": "データ",
+      "foodRules": "食事のルール",
+      "diet": "食事スタイル"
     }
   },
   "health": {
@@ -746,8 +814,9 @@
       "meal": "食事"
     },
     "day": {
-      "dateLabel": "今日 · {{date}}",
-      "heading": "今日の献立",
+      "emptyTitle": "今週の計画を立てましょう。",
+      "planWeek": "今週の計画を立てる",
+      "setupFirst": "先にいくつか質問に答える",
       "loading": "今日の献立を読み込み中…",
       "staleReview": "更新された今日の献立の確認",
       "staleHeading": "確認中に今日の献立が変更されました",
@@ -763,12 +832,10 @@
       "noChanges": "変更はありません。",
       "discardDraft": "この端末の下書きを破棄",
       "nextMeal": "次に予定している食事",
-      "mealTime": "{{day}} · {{slot}}",
       "readyWhenYouAre": "準備ができたら始めましょう",
       "openSlot": "空き枠",
       "openSlotLower": "空き枠",
       "chooseMeal": "今日の料理を選ぶ",
-      "nothingPlanned": "今日の予定はまだありません",
       "openSlotDescription": "この枠は自分で決められます。レシピは自動で選ばれていません。",
       "savedMealsAppear": "保存した料理はここに表示されます。空き枠は自由に使えます。",
       "leftoversFrom": "{{date}}の{{slot}}の取り分け",
@@ -783,8 +850,18 @@
       "save": "献立を保存して適用",
       "saved": "この献立をこの端末に保存しました。",
       "plannedMeal": "予定している食事",
-      "emptyDescription": "準備ができたら下書きを作りましょう。保存するまで献立は更新されません。",
-      "draftMeals": "今日の献立案を作る",
+      "emptyKicker": "はじめに",
+      "emptyDescription": "Nooch が一週間分をまとめて選び、あなたに合わせて量を整え、買い物リストを作ります。いつでも変更でき、どの変更も元に戻せます。",
+      "answer": {
+        "nothing": "まだ何も計画されていません。ワンタップで、あなたに合う食事で一週間を埋め、買い物リストを作ります。",
+        "remainingOne": "今日はあと 1 食",
+        "remainingMany": "今日はあと {{count}} 食",
+        "summary": "{{remaining}}{{landingText}}{{fitText}}。",
+        "landing": "、合計 {{kcal}} kcal になります",
+        "inside": "、目標範囲内です",
+        "short": "、目標範囲より約 {{kcal}} kcal 少なめです",
+        "over": "、目標範囲より約 {{kcal}} kcal 多めです"
+      },
       "noOtherSlots": "今日の保存済みの食事枠はほかにありません。",
       "intentionallyOpen": "空き枠として確保",
       "selected": "選択済み",
@@ -794,6 +871,25 @@
       "checkNutrients": "栄養素の根拠を確認中…",
       "nutrientsUnavailable": "栄養の充足状況を確認できません。",
       "retryNutrients": "栄養情報を再読み込み"
+    },
+    "fuel": {
+      "heading": "今日のここまで",
+      "targets": "目標",
+      "eatenOf": "{{goal}} kcal のうち摂取",
+      "landsAt": "計画では {{value}} kcal になります",
+      "keyEaten": "摂取",
+      "keyPlanned": "予定",
+      "keyUnknown": "詳細なしで記録",
+      "keyRange": "目標範囲",
+      "unknown": "数値のない食事があり、実際の合計はもっと高くなります。",
+      "micros": "ビタミンとミネラル：{{total}} のうち {{covered}} を達成",
+      "energy": "カロリー",
+      "protein": "たんぱく質",
+      "carbohydrate": "炭水化物",
+      "fat": "脂質",
+      "fiber": "食物繊維",
+      "rowOf": "{{goal}} g 中",
+      "rowUnit": "g"
     },
     "intake": {
       "recordedSingle": "食事記録済み · {{amount}} 食分",
@@ -807,7 +903,9 @@
       "logDifferent": "予定の {{amount}} と異なる量を記録",
       "eatenPortions": "食べた量",
       "stillPlanned": "残りの予定量",
-      "save": "食事量を保存"
+      "save": "食事量を保存",
+      "eatenAt": "食べた時刻",
+      "eatenAtValue": "{{time}}に食事"
     },
     "week": {
       "heading": "今週の献立",
@@ -822,7 +920,7 @@
     "supplements": {
       "heading": "定期サプリメント",
       "expectedToday": "今日の予定",
-      "explanation": "カタログと照合できた量は、確定した日付の「予定」に表示されます。スケジュールは摂取済みの記録ではありません。照合できない量や単位が合わない量は不明のままです。",
+      "explanation": "スケジュールはその量が見込まれることだけを示し、摂取したことは記録しません。照合できない量は不明のままです。",
       "checking": "確定したスケジュールを確認中…",
       "unavailable": "スケジュールを確認できないため、今日のサプリメント摂取予定は不明です。",
       "noSchedule": "今日に該当する確定済みのサプリメント予定はありません。",
@@ -900,7 +998,52 @@
     "manageGoals": "目標を管理",
     "ready": "今夜の準備",
     "checkIngredients": "材料を確認",
-    "openGroceries": "買い物リスト"
+    "openGroceries": "買い物リスト",
+    "board": {
+      "nextAt": "次 · {{slot}} {{time}}",
+      "next": "次 · {{slot}}",
+      "soon": "まもなく",
+      "inMinutes": "あと {{count}} 分",
+      "inTime": "あと {{time}}",
+      "today": "今日",
+      "addAte": "食べたものを追加",
+      "eaten": "食べた",
+      "planned": "予定",
+      "leftovers": "冷蔵庫の残り",
+      "fastOpen": "食べる時間帯",
+      "fasting": "断食中",
+      "buyWeek": "今週買うもの {{count}} 点",
+      "buyOne": "今週買うもの 1 点",
+      "buyNone": "今週買うものはありません",
+      "checkKitchen": "キッチンで {{count}} 点確認",
+      "moreItems": "ほか {{count}} 点",
+      "approximate": "約 {{cost}}",
+      "prepPrompt": "今週の食事の下ごしらえに使える時間を選択してください。",
+      "prepMealTime": "{{meal}} は {{elapsed}} かかります。",
+      "fastSettings": "断食の設定",
+      "fastUntil": "断食中 · {{time}}まで",
+      "fastRemaining": "あと{{time}}",
+      "fastProgress": "予定の{{total}}のうち{{elapsed}}が経過しました。最初の食事は{{meal}}です。",
+      "prepDuringFast": "今のうちに下ごしらえ",
+      "viewNext": "次の食事を見る",
+      "dayComplete": "今日はこれでおしまい。",
+      "allRecorded": "予定した食事はすべて記録済み",
+      "tomorrowMeal": "明日の最初の食事は{{meal}}です。",
+      "seeTomorrow": "明日を見る",
+      "addMore": "追加しますか？",
+      "fastOpenHelp": "{{time}} に終了。その後 {{hours}} 時間 {{open}} まで。",
+      "fastHelp": "これまで {{elapsed}}。{{open}} に食べます。",
+      "gotTime": "今、時間はありますか？",
+      "prepHelp": "作り置きは {{elapsed}}、{{count}} 食分です。",
+      "prep20": "20 分",
+      "prep45": "45 分",
+      "prep75": "1 時間以上",
+      "factKcal": "{{value}} kcal",
+      "factProtein": "たんぱく質 {{value}} g",
+      "factCarbs": "炭水化物 {{value}} g",
+      "factFat": "脂質 {{value}} g",
+      "reviewPlan": "この献立の栄養を確認"
+    }
   },
   "swapUndo": {
     "unresolved": "食事の選択が必要です",
@@ -964,8 +1107,8 @@
     "saving": "保存中…",
     "save": "今週のプランを保存",
     "loading": "今週のプランを読み込み中…",
-    "noSavedMealsHeading": "今週に保存された食事はありません",
-    "emptyHelp": "準備ができたら提案を作成し、残したい日付を保存してください。",
+    "noSavedMealsHeading": "まだ何も計画されていません",
+    "emptyHelp": "食事のルールとキッチンに合わせて、今後7日間の料理を選びます。",
     "planMyWeek": "今週の計画を立てる",
     "summary": "週間の概要",
     "assignedMeals": "<count>{{countText}}</count>件の食事を設定済み",
@@ -1177,7 +1320,14 @@
     "evidenceMeasured": "実測",
     "evidenceCalculated": "計算値",
     "evidenceEstimated": "推定",
-    "evidenceImported": "インポート済み"
+    "evidenceImported": "インポート済み",
+    "savedNutrition": {
+      "heading": "一週間の栄養",
+      "help": "日ごとの合計は保存済みのレシピ版から算出します。不明な栄養素や欠けている食材データは、詳細レビューでそのまま表示されます。",
+      "fullReview": "すべての栄養素を確認",
+      "attention": "{{amount}} 件の栄養目標に注意が必要です",
+      "onTarget": "設定した目標を満たしています"
+    }
   },
   "mealMove": {
     "title": "食事を移動",
@@ -1272,7 +1422,6 @@
   },
   "shoppingPlanChange": {
     "heading": "献立が変更されました",
-    "additionsSummary": "{{items}}を追加しました。",
     "addedItem": "{{label}}（+{{amount}} {{unit}}）",
     "changesSummary": "買い物の必要量が変わりました：{{items}}。",
     "increasedItem": "{{label}}が{{amount}} {{unit}}増えました（{{before}} → {{after}} {{unit}}）",
@@ -1285,8 +1434,7 @@
     "quantityItem": "{{label}} {{amount}} {{unit}}",
     "manual": "リストに残っている手入力の品目：{{items}}。",
     "review": "買い物の変更を確認",
-    "additions": "買い物の変更",
-    "quantity": "+{{amount}} {{unit}}"
+    "additions": "買い物の変更"
   },
   "purchaseRecovery": {
     "stockBefore": "リクエスト前のキッチン在庫",
@@ -1408,12 +1556,10 @@
   "groceries": {
     "pdfA4": "PDFをダウンロード（A4）",
     "pdfLetter": "PDFをダウンロード（USレター）",
-    "csv": "CSVをダウンロード",
     "csvAll": "全件のCSVをダウンロード",
     "exportError": "買い物リストを書き出せませんでした。",
     "heading": "買い物リスト",
     "weekScope": "{{from}}～{{to}} の週",
-    "selectionScope": "選んだ食事の分",
     "kitchen": "キッチン",
     "exporting": "書き出し中…",
     "export": "リストを書き出す",
@@ -1580,7 +1726,11 @@
     "prepareBatchError": "まとめ調理を記録できませんでした。",
     "consumeBatchError": "作り置きの取り分けを記録できませんでした。",
     "undoBatchError": "作り置きの取り分けを取り消せませんでした。",
-    "correctYieldError": "実測した出来上がり量を修正できませんでした。"
+    "correctYieldError": "実測した出来上がり量を修正できませんでした。",
+    "nutritionChecking": "今週の栄養を目標と照合しています…",
+    "nutritionNeedsReview": "7 日のうち {{count}} 日で栄養に注意が必要です。この買い物リストを頼りにする前に不足を確認してください。",
+    "nutritionUnavailable": "今週の栄養チェックを読み込めませんでした。買い物の前に献立を確認してください。",
+    "nutritionReview": "栄養を確認"
   },
   "household": {
     "prepAndPersonal": "この食事は{{amount}}人分を準備 · 自分の分は{{personal}}人分",
@@ -1635,7 +1785,6 @@
     "exploreMealFit": "調理できる食事を探す",
     "sections": "キッチンのセクション",
     "stockLead": "手持ちの食材 · 記録済みの在庫情報",
-    "selectedAppliances": "選択済み: {{items}}",
     "fullKitchenAssumed": "家電の制限なし · すべて使用可能と想定",
     "fullKitchenShort": "すべて使用可能と想定",
     "selectedEquipmentCount": "選択中: {{displayCount}}",
@@ -1794,7 +1943,8 @@
     "deviceSetup": "機器を登録する前に初期設定を完了してください。",
     "deviceNote": "機器と調理機能は別々に管理します。オーブンはコンロとは別に選択してください。",
     "batchCount": "{{count}} 件",
-    "servingUnit": "人分"
+    "servingUnit": "人分",
+    "applianceSelectionHelp": "以下から調理器具を選んでください。未選択の場合はすべて利用可能とみなします。"
   },
   "kitchenFood": {
     "everything": "制限なし",
@@ -1983,8 +2133,10 @@
     "mealLabels": {
       "breakfast": "朝食",
       "lunch": "昼食",
-      "dinner": "夕食"
-    }
+      "dinner": "夕食",
+      "snack": "間食"
+    },
+    "fullKitchenAssumed": "フルキッチンを想定"
   },
   "setupReady": {
     "choices": "設定内容",
@@ -2111,7 +2263,8 @@
       "scheduled": "予定の摂取量",
       "recorded": "記録済みの摂取量"
     },
-    "goals": "栄養目標",
+    "fortnight": "2週間のカロリー",
+    "rangeSummary": "過去7日間のうち{{days}}日はカロリーの目標範囲内でした。",
     "goalsDescription": "目標を設定し、栄養素の合計の根拠を確認できます。",
     "heightMissing": "エネルギーと脂質の目標はまだ設定されていません。",
     "heightMissingDescription": "設定で身長を入力すると、年齢・性別・体重・活動量から1日のエネルギー必要量を推定できます。",
@@ -2556,7 +2709,6 @@
     "sessionEstimate": "1日分をひとまとまりの調理として計算します。人や調理器具に空きがあれば、独立した作業を同時に進められます。所要時間は、その日の調理時間を合計したもので、日をまたぐ空き時間は含みません。まとめ調理の時間は、実際に調理する日に計上します。",
     "baselineEstimate": "個別調理の見積もりにも、同じ調理方法と分量を使います。どちらにも、調理や盛り付け1回あたり2分の片付けを含みます。まとめ調理では、取り分けとラベル付けに、取り置きする食事1件あたり1分を加えます。温め直しの時間は調理方法ごとの目安を使います。",
     "unknownWorkload": "レシピの作業時間を確認するまで、実作業時間と所要時間は不明です。",
-    "calendarUnavailable": "カレンダーに登録できません。Noochの調理計画には開始時刻が設定されません。",
     "dailyCoverage": "日ごとの時間と費用の情報",
     "missingTiming": "下ごしらえ・調理時間は不明です。このレシピに所要時間を追加してください。",
     "noMeals": "準備する食事はありません。",
@@ -2835,12 +2987,34 @@
     "openTransfer": "バックアップと復元を開く"
   },
   "mealCalendar": {
-    "reviewActivePrep": "Personal Planner で手を動かす準備時間を確認",
-    "reviewRemovedPrep": "Personal Planner で削除した準備予定を確認",
-    "scheduleCooking": "Personal Planner で調理を予定に追加",
-    "schedulePrep": "Personal Planner で下ごしらえを予定に追加",
     "scheduleMeal": "Personal Planner で食事の時間を確認",
-    "scheduleShopping": "Personal Planner でこの買い物を予定に追加"
+    "scheduleShopping": "Personal Planner でこの買い物を予定に追加",
+    "planner": {
+      "placed": "プランナーに登録済み：{{time}}",
+      "requested": "プランナーに時間をリクエストしました",
+      "waiting": "プランナーでの配置を待っています",
+      "unplaceable": "この食事の前に空き時間がありません",
+      "declined": "プランナーで見送りにしました",
+      "done": "プランナーで完了済み",
+      "unreachable": "プランナーに接続できません",
+      "unreachableWasPlaced": "プランナーに接続できません（前回の予定：{{time}}）",
+      "plannerReminds": "プランナーが通知します",
+      "appReminds": "{{time}}にNoochが通知します",
+      "remindersOff": "この通知は設定でオフになっています",
+      "connectionDown": "Personal Plannerに接続できないため、下ごしらえと調理の通知はNoochが送ります。",
+      "neverSynced": "Personal Plannerとまだ接続していないため、下ごしらえと調理の通知はNoochが送ります。",
+      "retry": "再試行",
+      "checking": "プランナーを確認中…",
+      "weekdays": "平日",
+      "weekends": "週末",
+      "window": {
+        "learned": "{{group}}はふだん{{start}}〜{{end}}（{{count}}件の記録より）",
+        "pooled": "ふだん{{start}}〜{{end}}（1週間の{{count}}件の記録より）",
+        "derived": "いつもの食事時間に間に合うよう{{start}}〜{{end}}を希望",
+        "default": "習慣を学ぶまでは{{start}}〜{{end}}を希望"
+      },
+      "refused": "プランナーがこの依頼を受け付けませんでした"
+    }
   },
   "planNutritionReview": {
     "region": "下書きの栄養目標",
@@ -2935,5 +3109,49 @@
     "unknownDonor": "{{meal}}のバッチ · 食数は未確認",
     "unknownCoverage": "取り分けられる量は未確認です。",
     "preview": "変更をプレビュー"
+  },
+  "mealReminders": {
+    "heading": "通知",
+    "description": "下ごしらえ・調理・食事のリマインダー。Personal Plannerが予定を持っているときはプランナーが、それ以外はNoochが通知します。",
+    "leadMinutes": "何分前",
+    "categories": {
+      "mealPrep": {
+        "label": "作り置き",
+        "hint": "まとめて下ごしらえする時間に"
+      },
+      "cooking": {
+        "label": "調理",
+        "hint": "食事の調理を始める時間に"
+      },
+      "meals": {
+        "label": "食事",
+        "hint": "いつもの時間に、予定した食事の前に"
+      }
+    },
+    "planner": {
+      "connected": "Personal Plannerに接続済み。プランナーが持つ予定はプランナーが通知します。",
+      "unreachable": "Personal Plannerに接続できないため、Noochがこれらの通知を送ります。",
+      "neverSynced": "Personal Plannerとまだ接続していないため、Noochがこれらの通知を送ります。"
+    },
+    "delivery": {
+      "ready": "最後の通知：{{time}}。",
+      "refused": "Notification HubがまだNoochの通知を受け付けていません（アプリ間の許可が保留中）。",
+      "unreachable": "Notification Hubに接続できません。通知は再試行されます。",
+      "notTried": "まだ通知は送られていません。"
+    },
+    "timezone": "時刻は{{zone}}で表示します。",
+    "usualTimes": "いつもの時間",
+    "loading": "通知設定を読み込み中…",
+    "loadError": "通知設定を読み込めませんでした。",
+    "saveError": "通知設定を保存できませんでした。",
+    "activities": {
+      "breakfast": "朝食",
+      "lunch": "昼食",
+      "snack": "間食",
+      "dinner": "夕食",
+      "eat": "食事",
+      "cook": "調理",
+      "prep": "作り置き"
+    }
   }
 }

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -21,9 +20,6 @@ import (
 	wsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/workspace"
 	wsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/workspace/workspace_v1connect"
 	"google.golang.org/protobuf/proto"
-
-	sourceintakeH "personal-planner/handlers/sourceintake"
-	"personal-planner/internal/sourceintake"
 )
 
 // [REQ:PLAN-P0-003] F02/T04 preserves accepted split state across production workspace restart.
@@ -186,24 +182,11 @@ func TestSignedScheduleConstraintsAcrossProposalModes(t *testing.T) {
 	require.Empty(t, undo.Msg.GetAllocations())
 	require.True(t, undo.Msg.GetReversePreview()[0].GetLocked())
 
-	minutes := 25
-	sourceRoot := sourceintakeH.Root + "/intents"
-	delivery := sourceintake.Delivery{CommandKey: "matrix-source", Intent: sourceintake.Intent{
-		SchemaVersion: 1, Source: sourceintake.Reference{AppID: sourceintake.AgentWorkSource, ObjectType: "run_review", ObjectID: "constraint-matrix", SourceRevision: "fixture-one", Sequence: 1},
-		Title: "Authoritative source review", Kind: "human_work", Attention: "exclusive",
-		Effort:      &sourceintake.Effort{Basis: "source", Remaining: sourceintake.Remaining{Central: &minutes}},
-		Timing:      &sourceintake.Timing{Zone: "UTC", PreferredDate: date, EligibleWindows: []sourceintake.Window{{Start: at(12, 0), End: at(12, 25)}}},
-		Constraints: &sourceintake.Constraints{Version: "fixture-one", ValidatedAt: now, ValidUntil: now.Add(48 * time.Hour), AllowedActions: []string{"reserve_review"}},
-	}}
-	var source sourceintake.Entry
-	sourceCall(t, server, http.MethodPost, sourceRoot, owner, delivery, http.StatusOK, &source)
-	path := sourceRoot + "/" + source.ID
-	var review sourceintake.Preview
-	sourceCall(t, server, http.MethodPost, path+"/preview", owner, sourceintake.Placement{Date: date, Start: 721}, http.StatusBadRequest, nil)
-	placement := sourceintake.Placement{Date: date, Start: 720}
-	sourceCall(t, server, http.MethodPost, path+"/preview", owner, placement, http.StatusOK, &review)
-	sourceCall(t, server, http.MethodPost, path+"/apply", owner, sourceintake.Apply{Placement: placement, CommandKey: "apply-source", Digest: review.Digest}, http.StatusOK, &source)
-	require.Equal(t, "scheduled", source.State)
+	// A block the owner placed by hand is as fixed as the others.
+	pinned, err := calendar.CreateAllocation(ctx, workspaceRequest(&calv1.CreateAllocationRequest{
+		WorkItemId: newWork("Hand-placed review", 25), LocalDate: date, StartMinutes: 720, DurationMinutes: 25, IdempotencyKey: "pinned-review",
+	}, owner))
+	require.NoError(t, err)
 
 	candidate := newWork("Place this around all constraints", 30)
 	one, err := calendar.PreviewAllocation(ctx, workspaceRequest(&calv1.PreviewAllocationRequest{WorkItemId: candidate, LocalDate: date, StartMinutes: 540, DurationMinutes: 30}, owner))
@@ -236,9 +219,7 @@ func TestSignedScheduleConstraintsAcrossProposalModes(t *testing.T) {
 	require.Len(t, acceptedDay.Msg.Allocations, 2)
 	require.Equal(t, a.Id, acceptedDay.Msg.Allocations[0].Id)
 	require.True(t, acceptedDay.Msg.Allocations[0].Locked)
-	require.Equal(t, source.AllocationID, acceptedDay.Msg.Allocations[1].Id)
-	_, err = calendar.PreviewSchedule(ctx, workspaceRequest(&calv1.PreviewScheduleRequest{LocalDate: date, StartMinutes: 540, WorkItemIds: []string{acceptedDay.Msg.Allocations[1].WorkItemId}}, owner))
-	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "native planner may not shift source work")
+	require.Equal(t, pinned.Msg.GetAllocation().GetId(), acceptedDay.Msg.Allocations[1].Id)
 	_, err = calendar.ApplyScheduleProposal(ctx, workspaceRequest(&calv1.ApplyScheduleProposalRequest{
 		ProposalId: batch.Msg.Proposal.Id, ExpectedRevision: batch.Msg.Proposal.BaseRevision, IdempotencyKey: "document-valid-preview",
 		SelectedWorkItemIds: []string{reserved},
@@ -264,7 +245,7 @@ func TestSignedScheduleConstraintsAcrossProposalModes(t *testing.T) {
 	move.ExpectedRevision, move.IdempotencyKey = unlocked.Msg.Allocations[0].Revision, "explicit-move-after-unlock"
 	_, err = calendar.ChangeAllocation(ctx, workspaceRequest(move, owner))
 	require.NoError(t, err)
-	t.Logf("single=%d, interactive=%d, async=%d; fixed/protected/locked/source blocked 09:00–12:25; lock denied mutation and direct undo until owner unlocked", one.Msg.Proposal.StartMinutes, batch.Msg.Proposal.Placements[0].StartMinutes, job.Proposal.Placements[0].StartMinutes)
+	t.Logf("single=%d, interactive=%d, async=%d; fixed/protected/locked/hand-placed blocked 09:00–12:25; lock denied mutation and direct undo until owner unlocked", one.Msg.Proposal.StartMinutes, batch.Msg.Proposal.Placements[0].StartMinutes, job.Proposal.Placements[0].StartMinutes)
 }
 
 // workEveryDay saves 09:00-18:00 on all seven days. Runtime tests that place

@@ -14,6 +14,17 @@ type MealIntake struct {
 	RecipeRevision    int64            `json:"recipeRevision"`
 	Quantity          decimalx.Decimal `json:"quantity"`
 	RemainingQuantity decimalx.Decimal `json:"remainingQuantity"`
+	// EatenMinute is the local minute after midnight the meal was eaten,
+	// or nil when unknown.
+	EatenMinute *int `json:"eatenMinute,omitempty"`
+}
+
+// storedMinute encodes an unknown eaten time as -1.
+func storedMinute(minute *int) int {
+	if minute == nil {
+		return -1
+	}
+	return *minute
 }
 
 var ErrMealIntakeStale = errors.New("the saved meal changed; refresh the plan before recording intake")
@@ -39,8 +50,8 @@ func (r MealIntakeRepository) SetReviewed(ctx context.Context, workspaceID strin
 		base = *expected
 	}
 	result, err := r.db.ExecContext(ctx, `
-		INSERT INTO nutrition_meal_intakes(workspace_id,event_date,slot_name,recipe_id,recipe_revision,quantity,remaining_quantity)
-		SELECT ?,?,?,?,?,?,? FROM plan_state AS p
+		INSERT INTO nutrition_meal_intakes(workspace_id,event_date,slot_name,recipe_id,recipe_revision,quantity,remaining_quantity,eaten_minute)
+		SELECT ?,?,?,?,?,?,?,? FROM plan_state AS p
 		JOIN plan_occurrences AS m ON m.workspace_id = p.workspace_id
 		LEFT JOIN nutrition_meal_intakes AS current ON current.workspace_id = m.workspace_id
 			AND current.event_date = m.date AND current.slot_name = m.slot_name
@@ -50,10 +61,11 @@ func (r MealIntakeRepository) SetReviewed(ctx context.Context, workspaceID strin
 				OR (current.recipe_id = ? AND current.recipe_revision = ?
 					AND current.quantity = ? AND current.remaining_quantity = ?))
 		ON CONFLICT(workspace_id,event_date,slot_name) DO UPDATE SET recipe_id=excluded.recipe_id,
-			recipe_revision=excluded.recipe_revision, quantity=excluded.quantity, remaining_quantity=excluded.remaining_quantity
+			recipe_revision=excluded.recipe_revision, quantity=excluded.quantity, remaining_quantity=excluded.remaining_quantity,
+			eaten_minute=CASE WHEN excluded.eaten_minute >= 0 THEN excluded.eaten_minute ELSE nutrition_meal_intakes.eaten_minute END
 		WHERE nutrition_meal_intakes.recipe_id=excluded.recipe_id
 			AND nutrition_meal_intakes.recipe_revision=excluded.recipe_revision`,
-		workspaceID, intake.Date, intake.SlotName, intake.RecipeID, intake.RecipeRevision, intake.Quantity.String(), intake.RemainingQuantity.String(),
+		workspaceID, intake.Date, intake.SlotName, intake.RecipeID, intake.RecipeRevision, intake.Quantity.String(), intake.RemainingQuantity.String(), storedMinute(intake.EatenMinute),
 		workspaceID, planRevision, intake.Date, intake.SlotName, intake.RecipeID, intake.RecipeRevision,
 		expected != nil, base.RecipeID, base.RecipeID, base.RecipeRevision, base.Quantity.String(), base.RemainingQuantity.String())
 	if err != nil {
@@ -96,7 +108,7 @@ func (r MealIntakeRepository) UndoReviewed(ctx context.Context, workspaceID stri
 }
 
 func (r MealIntakeRepository) List(ctx context.Context, workspaceID, from, to string) ([]MealIntake, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT event_date,slot_name,recipe_id,recipe_revision,quantity,remaining_quantity
+	rows, err := r.db.QueryContext(ctx, `SELECT event_date,slot_name,recipe_id,recipe_revision,quantity,remaining_quantity,eaten_minute
 		FROM nutrition_meal_intakes WHERE workspace_id=? AND event_date BETWEEN ? AND ? ORDER BY event_date,slot_name`, workspaceID, from, to)
 	if err != nil {
 		return nil, err
@@ -106,8 +118,12 @@ func (r MealIntakeRepository) List(ctx context.Context, workspaceID, from, to st
 	for rows.Next() {
 		var item MealIntake
 		var quantity, remaining string
-		if err := rows.Scan(&item.Date, &item.SlotName, &item.RecipeID, &item.RecipeRevision, &quantity, &remaining); err != nil {
+		var eaten int
+		if err := rows.Scan(&item.Date, &item.SlotName, &item.RecipeID, &item.RecipeRevision, &quantity, &remaining, &eaten); err != nil {
 			return nil, err
+		}
+		if eaten >= 0 {
+			item.EatenMinute = &eaten
 		}
 		item.Quantity, err = decimalx.Parse(quantity)
 		if err != nil {

@@ -12,6 +12,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/machineactivity"
+
+	"personal-planner/internal/apps"
 )
 
 // Machine activity is FYI: a source reports what the machine is doing and
@@ -45,7 +47,7 @@ type Activity struct {
 	machineactivity.Facts
 	OwnerRoute string `json:"ownerRoute,omitempty"`
 	// OpenURL is the absolute address of OwnerRoute in the source's app for
-	// the browser asking, or "" when it cannot be resolved (see OwnerLinks).
+	// the browser asking, or "" when it cannot be resolved (see apps.Links).
 	OpenURL    string    `json:"openUrl"`
 	ObservedAt time.Time `json:"observedAt"`
 	Sequence   int64     `json:"sequence"`
@@ -219,8 +221,8 @@ func readActivity(row interface{ Scan(...any) error }, now time.Time) (Activity,
 	if in.Removed || in.Activity == nil {
 		return item, ErrWithdrawn
 	}
-	if capability, ok := capabilityFor(item.Source); ok {
-		item.SourceName = capability.DisplayName
+	if app, ok := apps.Get(item.Source); ok {
+		item.SourceName = app.DisplayName
 	}
 	item.Title, item.Facts, item.OwnerRoute = in.Title, *in.Activity, in.OwnerRoute
 	if in.ObservedAt != nil {
@@ -290,7 +292,7 @@ func FinishedActivities(ctx context.Context, db database.SQLExecutor, now time.T
 	return out, rows.Err()
 }
 
-// ActivityDelivery maps one published observation onto the intake contract.
+// ActivityDelivery maps one published observation onto the stored envelope.
 // The event ID is the delivery key; the source sequence orders observations.
 func ActivityDelivery(source, eventID string, a machineactivity.Activity) (Delivery, error) {
 	if err := a.Validate(); err != nil {

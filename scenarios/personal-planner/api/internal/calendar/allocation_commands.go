@@ -20,6 +20,8 @@ type ChangeAllocationInput struct {
 	Split                        *AllocationSplit
 	Cancel                       bool
 	SetLocked                    *bool `json:",omitempty"`
+	// Unpin hands a timed block back to the planner (flexible work).
+	Unpin bool `json:",omitempty"`
 }
 
 type AllocationMove struct {
@@ -184,6 +186,17 @@ func (r *sqliteRepository) ChangeAllocation(ctx context.Context, in ChangeAlloca
 			return nil, err
 		}
 		switch {
+		case in.Unpin:
+			if source.Dated {
+				return nil, ErrInvalidAllocation{"unpin", "only a block with a time can be handed to the planner"}
+			}
+			if source.Flexible {
+				return []Allocation{source}, nil
+			}
+			if err := markFlexible(ctx, tx, source); err != nil {
+				return nil, err
+			}
+			source.Flexible = true
 		case in.SetLocked != nil:
 			if source.Locked == *in.SetLocked {
 				return []Allocation{source}, nil
@@ -211,6 +224,11 @@ func (r *sqliteRepository) ChangeAllocation(ctx context.Context, in ChangeAlloca
 			if err := r.validatePlacement(ctx, tx, source, source.ID); err != nil {
 				return nil, err
 			}
+			// The owner put it here: the placer no longer moves it.
+			if err := unmarkFlexible(ctx, tx, source.ID); err != nil {
+				return nil, err
+			}
+			source.Flexible = false
 			err = updateAllocation(ctx, tx, &source)
 		case in.Split != nil:
 			if !source.Dated || source.DurationMinutes < in.Split.DurationMinutes {
@@ -265,6 +283,9 @@ func (s *service) ChangeAllocation(ctx context.Context, in ChangeAllocationInput
 		actions++
 	}
 	if in.SetLocked != nil {
+		actions++
+	}
+	if in.Unpin {
 		actions++
 	}
 	if actions != 1 {

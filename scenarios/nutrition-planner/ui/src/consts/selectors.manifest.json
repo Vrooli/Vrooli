@@ -65,6 +65,10 @@
       "testId": "layout-shell-skip",
       "selector": "[data-testid=\"layout-shell-skip\"]"
     },
+    "layout.quickCapture": {
+      "testId": "layout-quick-capture",
+      "selector": "[data-testid=\"layout-quick-capture\"]"
+    },
     "settingsPage.themeSelect": {
       "testId": "page-settings-theme",
       "selector": "[data-testid=\"page-settings-theme\"]"
@@ -269,6 +273,10 @@
       "testId": "week-nutrition-summary",
       "selector": "[data-testid=\"week-nutrition-summary\"]"
     },
+    "today.fuelCard": {
+      "testId": "today-fuel-card",
+      "selector": "[data-testid=\"today-fuel-card\"]"
+    },
     "transfer.importInput": {
       "testId": "data-transfer-import-input",
       "selector": "[data-testid=\"data-transfer-import-input\"]"
@@ -280,6 +288,22 @@
     "errorBoundary.retryButton": {
       "testId": "error-boundary-retry",
       "selector": "[data-testid=\"error-boundary-retry\"]"
+    },
+    "mealTiming.blockStatus": {
+      "testId": "meal-timing-block-status",
+      "selector": "[data-testid=\"meal-timing-block-status\"]"
+    },
+    "mealTiming.connection": {
+      "testId": "meal-timing-planner-connection",
+      "selector": "[data-testid=\"meal-timing-planner-connection\"]"
+    },
+    "mealTiming.retry": {
+      "testId": "meal-timing-planner-retry",
+      "selector": "[data-testid=\"meal-timing-planner-retry\"]"
+    },
+    "mealTiming.settings": {
+      "testId": "settings-notifications",
+      "selector": "[data-testid=\"settings-notifications\"]"
     }
   },
   "dynamicSelectors": {
@@ -297,7 +321,8 @@
             "week",
             "groceries",
             "meals",
-            "kitchen"
+            "kitchen",
+            "nutrition"
           ]
         }
       ]
@@ -316,7 +341,8 @@
             "week",
             "groceries",
             "meals",
-            "kitchen"
+            "kitchen",
+            "nutrition"
           ]
         }
       ]
@@ -379,6 +405,6 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "97c46e3c7ad5ac83de413e1efdf26d26c26308f398e82e8dc4d360a05f4b3238",
-    "ui/src/consts/selectors.ts": "164b6628bfc0f50f957b9f138b6f1d556ba0b007fc0e64462740fbb27598edf9"
+    "ui/src/consts/selectors.ts": "45289dba06551f1fa5ed80dddf7bc5ed10f10bc75922451b39f4b69d68a14bf9"
   }
 }

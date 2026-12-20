@@ -63,10 +63,20 @@ ports, hostnames, tokens, or user identities.
   `.vrooli/service-principals.json`. Use Scenario Authenticator’s normal
   principal activation and credential authority to provision it. The
   canonical Planner owner binding and the configured Hub recipient must
-  agree. Enable individual reminder types in Planner under Settings →
-  Reminders. Channel permissions and delivery receipts are managed by
+  agree. Owners choose per category in Settings → Reminders (off, in
+  Planner, or phone, plus a lead time where one applies). The categories
+  come from one table in `api/internal/review/categories.go`, mirrored in
+  `.vrooli/notifications.json` so Notification Hub's catalog shows the same
+  names. Channel permissions and delivery receipts are managed by
   Notification Hub. Leaving the URL unset keeps the background dispatcher
   disabled.
+
+  Planner sends with the Hub's scoped send RPC under its own service
+  principal rather than publishing `*.notification.v1` events. The scoped
+  send asserts the recipient, carries a bounded expiry and returns an
+  acceptance id. Settings → Reminders needs that acceptance to show an
+  honest delivery state, and expiry keeps a late reminder from arriving
+  after the moment it was about. The event route has none of these.
 
   Preview the sender grant with `scenario-authenticator service-principals sync --only personal-planner-notification-hub`.
   Use `notification-hub recipients get` to check the Hub recipient and

@@ -141,7 +141,7 @@ func validRecord(table string, r record) bool {
 	case "reminder_preferences":
 		return r.text("id") == "workspace" && between(r.integer("enabled"), 0, 1) &&
 			between(r.integer("quiet_start_minutes"), 0, 1439) && between(r.integer("quiet_end_minutes"), 0, 1439) &&
-			between(r.integer("lead_minutes"), 0, 240)
+			between(r.integer("lead_minutes"), 0, 240) && review.ValidChoicesDocument(r.text("choices_json")) && r.integer("revision") >= 0
 	case "manual_actuals":
 		return strings.TrimSpace(r.text("title")) != "" && r.integer("reported_minutes") >= 0 && validCertainty(r.text("certainty"))
 	case "actual_corrections":

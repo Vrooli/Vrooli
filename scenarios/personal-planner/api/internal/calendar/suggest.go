@@ -3,6 +3,7 @@ package calendar
 import (
 	"context"
 	"fmt"
+	"personal-planner/internal/placement"
 	"strings"
 	"time"
 
@@ -247,12 +248,15 @@ func (d daySchedule) earliestSlot(date string, earliest int, demand slotDemand, 
 			earliest = max(earliest, (release.Hour()*60+release.Minute()+14)/15*15)
 		}
 	}
-	for _, gap := range d.freeIntervals(occupancy) {
-		start := max(gap.start, earliest)
-		if gap.end-start < occupancy {
-			continue
+	free := d.freeIntervals(occupancy)
+	start, ok := placement.FirstFit(free, earliest, occupancy)
+	if !ok {
+		return SuggestedSlot{}, false
+	}
+	for _, gap := range free {
+		if placement.Contains([]capacityInterval{gap}, start, start+occupancy) {
+			return d.describeSlot(date, start, gap, demand, due), true
 		}
-		return d.describeSlot(date, start, gap, demand, due), true
 	}
 	return SuggestedSlot{}, false
 }
@@ -264,14 +268,14 @@ func (d daySchedule) describeSlot(date string, start int, gap capacityInterval, 
 		slot.Reasons, slot.AnchorTitle = append(slot.Reasons, SlotAfterBlock), anchor
 	}
 	for _, window := range d.unprotected {
-		if window.start == start {
+		if window.Start == start {
 			slot.Reasons = append(slot.Reasons, SlotStartOfHours)
 		}
 	}
-	if start == gap.start && gap.end-start-occupancy < minFreeIntervalMinutes {
+	if start == gap.Start && gap.End-start-occupancy < minFreeIntervalMinutes {
 		slot.Reasons = append(slot.Reasons, SlotSnugFit)
 	}
-	if slot.FreeAfterMinutes*2 >= intervalUnionMinutes(d.availability) {
+	if slot.FreeAfterMinutes*2 >= placement.UnionMinutes(d.availability) {
 		slot.Reasons = append(slot.Reasons, SlotRoomyDay)
 	}
 	if due != "" && date <= due {

@@ -22,10 +22,14 @@ import (
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/eventbus"
+	"github.com/vrooli/api-core/eventpublisher"
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
+	"github.com/vrooli/api-core/timerequests"
+	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	_ "modernc.org/sqlite"
 
 	artworkH "nutrition-planner/handlers/artwork"
@@ -47,6 +51,7 @@ import (
 	recipeH "nutrition-planner/handlers/recipe"
 	routineH "nutrition-planner/handlers/routine"
 	supplementH "nutrition-planner/handlers/supplement"
+	timingH "nutrition-planner/handlers/timing"
 	workspaceH "nutrition-planner/handlers/workspace"
 	internalArtwork "nutrition-planner/internal/artwork"
 	internalCost "nutrition-planner/internal/cost"
@@ -56,12 +61,15 @@ import (
 	internalJobs "nutrition-planner/internal/jobs"
 	internalNutrition "nutrition-planner/internal/nutrition"
 	"nutrition-planner/internal/planeligibility"
+	"nutrition-planner/internal/plannerlink"
 	internalPlanning "nutrition-planner/internal/planning"
 	internalPortability "nutrition-planner/internal/portability"
 	internalProfile "nutrition-planner/internal/profile"
 	internalRecipe "nutrition-planner/internal/recipe"
+	"nutrition-planner/internal/reminders"
 	"nutrition-planner/internal/routedblob"
 	internalShopping "nutrition-planner/internal/shopping"
+	internalTiming "nutrition-planner/internal/timing"
 	internalWorkspace "nutrition-planner/internal/workspace"
 )
 
@@ -141,7 +149,7 @@ func main() {
 	}
 	profileService := internalProfile.NewService(internalProfile.NewSQLiteRepository(db, schedule.System()))
 	clock := schedule.System()
-	planRepo := internalPlanning.NewSQLiteHandoffRepository(db, clock)
+	planRepo := internalPlanning.NewSQLiteRepository(db, clock)
 	shoppingRepo := internalShopping.NewSQLiteRepository(db, clock)
 	costRepo := internalCost.NewSQLiteRepository(db)
 	planningHandler := planningH.NewConnectHandler(workspaceService, recipeService, profileService, planRepo, shoppingRepo, internalFeedback.NewSQLiteRepository(db, clock), log.Default(), internalShopping.Evidence{
@@ -154,6 +162,24 @@ func main() {
 		Recipes: recipeService, Intakes: coverageService.MealIntakes, Prepared: coverageService.PreparedIntakes,
 	})
 	planningHandler.WithSavedPlanReviews(planReviews).WithPlanFacts(db)
+	// Publish reminders as the "nutrition-planner-event-publisher" principal
+	// once the operator issues it; until then they go out unauthenticated
+	// and Settings shows whether vrooli-events accepted them.
+	eventbus.UsePublisherCredentials(func(ctx context.Context, source string) (string, error) {
+		return credentialauthority.ServiceCredential(eventpublisher.CredentialIdentity(source), eventpublisher.CredentialField)(ctx)
+	})
+	timingService := &timingH.Service{
+		Timing:    internalTiming.NewStore(db),
+		Links:     plannerlink.NewStore(db),
+		Syncer:    plannerlink.Syncer{Store: plannerlink.NewStore(db), Client: newPlannerClient()},
+		Reminders: reminders.NewStore(db),
+		Sender:    reminders.Sender{Store: reminders.NewStore(db), Publisher: eventbus.NewDiscoveredClient(context.Background())},
+		Plans:     planRepo,
+		Prep:      planningHandler.ProjectPreparation,
+		Intakes:   internalNutrition.NewMealIntakeRepository(db),
+		Clock:     clock,
+		BaseURL:   noticeBaseURL,
+	}
 	captureConfig := captureH.Config{
 		FoodDataAPIKey:   strings.TrimSpace(os.Getenv("NUTRITION_FDC_API_KEY")),
 		AIGatewayURL:     strings.TrimSpace(os.Getenv("AI_GATEWAY_URL")),
@@ -184,6 +210,7 @@ func main() {
 		eligibilityH.ModuleWithWorkspace(workspaceService, log.Default()),
 		jobHandler.ModuleWithWeekly(weeklyDrafts, clock),
 		planningHandler.ModuleWithCoverage(coverageService),
+		timingH.Module(timingService, workspaceService),
 	)
 
 	// Top-level mux mounts the API and the development-only routing service.
@@ -217,18 +244,53 @@ func main() {
 		}
 	}()
 
+	timingDone := make(chan struct{})
+	go func() {
+		defer close(timingDone)
+		timingService.Run(ctx, func(ctx context.Context) ([]string, error) {
+			owned, err := workspaceService.List(ctx, internalWorkspace.LocalOwnerSubject)
+			ids := make([]string, 0, len(owned))
+			for _, item := range owned {
+				ids = append(ids, item.ID)
+			}
+			return ids, err
+		})
+	}()
+
 	if err := apiserver.Run(apiserver.Config{
 		Handler: handler,
 		Cleanup: func(ctx context.Context) error {
 			stopWeekly()
-			select {
-			case <-weeklyDone:
-				return db.Close()
-			case <-ctx.Done():
-				return ctx.Err()
+			for _, done := range []chan struct{}{weeklyDone, timingDone} {
+				select {
+				case <-done:
+				case <-ctx.Done():
+					return ctx.Err()
+				}
 			}
+			return db.Close()
 		},
 	}); err != nil {
 		log.Fatalf("Server error: %v", err)
 	}
+}
+
+// newPlannerClient asks Personal Planner for time as the
+// "nutrition-planner-time-requests" service principal. The credential is read
+// on every call, so a grant issued while the app runs takes effect without a
+// restart; until then every call reports the planner unavailable and the app
+// reminds the person itself.
+func newPlannerClient() plannerlink.Client {
+	const app = "nutrition-planner"
+	return plannerlink.NewTimeRequests(app, credentialauthority.ServiceCredential(timerequests.CredentialIdentity(app), timerequests.CredentialField))
+}
+
+// noticeBaseURL resolves the person-facing Nooch URL for links in planner
+// blocks and reminders; "" when discovery cannot say.
+func noticeBaseURL(ctx context.Context) string {
+	base, err := discovery.ResolveExternalURLForNotice(ctx, "nutrition-planner")
+	if err != nil {
+		return ""
+	}
+	return base
 }

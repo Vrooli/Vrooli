@@ -13,7 +13,13 @@ const OperatorScheduleSource = "portfolio.operator-schedule"
 type ActionableEvent struct {
 	ID, Title, Action string
 	At                time.Time
-	// DateOnly is true when Portfolio gave a day but no time.
+	// TimeMeaning is Portfolio's statement about At: TimeAppointment (starts
+	// then) or TimeDueByDay (due on DueDate; the time is only a pencilled
+	// slot). Older producers' TimeUnspecified reads as due-by-day.
+	TimeMeaning string
+	// DueDate is At's day in the schedule's timezone (YYYY-MM-DD).
+	DueDate string
+	// DateOnly is true when At's time is not binding (every due-by-day event).
 	DateOnly        bool
 	Line, Milestone string
 	// From the matching owner-work item, when Portfolio published one.
@@ -35,10 +41,14 @@ var terminalStatuses = map[string]bool{
 // operator schedule source with a real operator action and a non-terminal
 // status, in feed order and without duplicates.
 func ActionableEvents(feed *ScheduleEnvelope) []ActionableEvent {
-	if feed == nil || !sourceAvailable(feed) {
+	if feed == nil || !ScheduleAvailable(feed) {
 		return nil
 	}
 	owner := ownerWorkByRef(feed.OwnerWork)
+	zone, err := time.LoadLocation(feed.Timezone)
+	if err != nil || feed.Timezone == "" {
+		zone = nil
+	}
 	var out []ActionableEvent
 	seen := map[string]bool{}
 	for _, raw := range feed.Events {
@@ -62,7 +72,16 @@ func ActionableEvents(feed *ScheduleEnvelope) []ActionableEvent {
 			continue
 		}
 		seen[event.ID] = true
-		item := ActionableEvent{ID: event.ID, Title: event.Title, Action: action, At: event.At, DateOnly: event.TimeMeaning == "unspecified"}
+		meaning := event.TimeMeaning
+		if meaning != TimeAppointment {
+			meaning = TimeDueByDay
+		}
+		local := event.At
+		if zone != nil {
+			local = event.At.In(zone)
+		}
+		item := ActionableEvent{ID: event.ID, Title: event.Title, Action: action, At: event.At, TimeMeaning: meaning,
+			DueDate: local.Format(time.DateOnly), DateOnly: meaning == TimeDueByDay}
 		if ref := event.PortfolioRef; ref != nil {
 			item.Line, item.Milestone = ref.Line, ref.Milestone
 			if work, ok := owner[ref.Line+"\x00"+ref.Milestone]; ok {
@@ -74,18 +93,16 @@ func ActionableEvents(feed *ScheduleEnvelope) []ActionableEvent {
 	return out
 }
 
-func sourceAvailable(feed *ScheduleEnvelope) bool {
-	for _, src := range feed.Sources {
-		if src.ID == OperatorScheduleSource && src.Availability == "available" {
-			return true
-		}
-	}
-	return false
-}
-
 type ownerWork struct {
 	effort     *int
 	route, app string
+}
+
+// ScheduleAvailable reports whether the feed's operator schedule was read.
+// Only then does a missing event mean Portfolio dropped it; an unreadable or
+// absent schedule says nothing about its events.
+func ScheduleAvailable(feed *ScheduleEnvelope) bool {
+	return feed != nil && sourceIsAvailable(feed, OperatorScheduleSource)
 }
 
 func ownerWorkByRef(raw json.RawMessage) map[string]ownerWork {

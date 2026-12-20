@@ -53,7 +53,18 @@
   },
   "meals": {
     "starterRecipe": "Starter recipe",
-    "collectionTitle": "Your meals",
+    "planSummary": "{{count}} of your {{saved}} saved meals are on the plan for the next seven days.",
+    "planSummary_one": "{{count}} of your {{saved}} saved meals is on the plan for the next seven days.",
+    "usuals": "Your usuals",
+    "usualsHelp": "Favorites and meals planned more than once. Each dot is a day.",
+    "weekCount": "{{count}}× this week",
+    "makeUsual": "Make a meal a favorite",
+    "other": "Other meals",
+    "groupCount": "{{count}} meals",
+    "groupCount_one": "{{count}} meal",
+    "firstMeal": "First meal",
+    "favoriteHint": "Select a heart below to save a favorite.",
+    "collectionTitle": "Meals",
     "exploreMeals": "Explore meals",
     "tools": "Meal tools",
     "recipeTools": "Actions for {{name}}",
@@ -63,9 +74,9 @@
     "loading": "Loading…",
     "loadingCollection": "Loading your collection…",
     "searchLabel": "Search saved meals",
-    "searchHint": "Search meals, ingredients, or notes",
+    "searchHint": "Search a meal or an ingredient",
     "filterLabel": "Filter saved meals",
-    "filterAll": "All meals",
+    "filterAll": "All",
     "filterDrafts": "Drafts",
     "filterArchived": "Archived",
     "draftStatus": "Draft",
@@ -637,9 +648,35 @@
     "navigationLabel": "Primary navigation",
     "mobileNavigationLabel": "Mobile navigation",
     "skipToContent": "Skip to content",
-    "openNavigation": "Open navigation",
-    "closeNavigation": "Close navigation",
+    "collapseRail": "Collapse the sidebar",
+    "expandRail": "Expand the sidebar",
+    "shop": "Shop",
+    "more": "More",
+    "goTo": "Go to",
+    "prepWindow": "I have time",
+    "movement": {
+      "cta": "Ran, walked or lifted? Log your activity",
+      "title": "Movement",
+      "question": "What did you do?",
+      "hint": "Ran 7 miles · 30 min cycle · 480 cal",
+      "run": "Ran 4 miles",
+      "cycle": "30 min cycle",
+      "strength": "45 min strength",
+      "yoga": "20 min yoga",
+      "walk": "45 min brisk walk",
+      "swim": "Swim 30 min",
+      "help": "Calories are optional. Logging movement leaves your food target unchanged.",
+      "log": "Log movement",
+      "today": "Today so far",
+      "remove": "Remove {{name}}",
+      "loadError": "Couldn’t load today’s movement.",
+      "deleteError": "Couldn’t remove this activity.",
+      "invalid": "Enter up to 500 characters and one calorie amount from 0 to 999999.999."
+    },
+    "captureHint": "Log or add anything… “350 cal”, “out of tofu”",
+    "close": "Close",
     "nav": {
+      "nutrition": "Nutrition",
       "settings": "Settings",
       "today": "Today",
       "week": "Week",
@@ -651,8 +688,35 @@
     "cachedReadNotice": "Nooch couldn’t reach the server. Some values are from the last successful load.",
     "offlineNotice": "Offline · Showing previously loaded data where available. Reconnect to save changes on this device.",
     "demo": "Demo",
-    "lightAppearance": "Switch to Light appearance",
-    "eveningAppearance": "Switch to Evening appearance"
+    "capture": {
+      "multiple": "There’s more than one lot. Choose the right one in Kitchen.",
+      "failed": "Couldn’t save this entry. Check your connection and try again.",
+      "hint": "350 cal · banana, 100 cal · out of tofu",
+      "fast": "Fastest",
+      "kcal": "{{amount}} kcal",
+      "planned": "Planned for today",
+      "ate": "I ate the {{name}}",
+      "examples": "It also understands",
+      "help": "Enter calories, a planned meal name, or a pantry update.",
+      "out": "Out of {{item}}",
+      "add": "Add {{item}} to the pantry",
+      "log": "Log it",
+      "update": "Update kitchen"
+    },
+    "prep": {
+      "duration": "{{value}} min",
+      "title": "I have time",
+      "question": "How long have you got?",
+      "loading": "Reading your week…",
+      "error": "Couldn’t check your plan.",
+      "retry": "Retry",
+      "empty": "No timed recipes to prepare in the next seven days.",
+      "summary": "{{total}} min total · {{active}} min hands-on",
+      "none": "Nothing selected fits yet. Try more time or include another recipe.",
+      "span": "{{start}}–{{end}} min",
+      "week": "View week"
+    },
+    "shortcut": "⌘K"
   },
   "theme": {
     "switcherLabel": "Theme",
@@ -667,13 +731,19 @@
       "title": "Settings",
       "themeHeading": "Appearance",
       "localeHeading": "Language",
-      "description": "Manage appearance, language, and your saved data.",
       "preferences": "Preferences",
       "themeHint": "Light, dark, or follow the system.",
       "localeLoadError": "Could not load that language. Reconnect and reload to try again.",
       "localeHint": "Applies to this console only.",
       "workspaceHeading": "Saved data",
-      "activeWorkspace": "Your saved data"
+      "activeWorkspace": "Your saved data",
+      "you": "You",
+      "planning": "Planning",
+      "planner": "Personal Planner",
+      "photos": "Photos",
+      "data": "Your data",
+      "foodRules": "Food rules",
+      "diet": "How you eat"
     }
   },
   "health": {
@@ -749,8 +819,9 @@
       "meal": "meal"
     },
     "day": {
-      "dateLabel": "Today · {{date}}",
-      "heading": "Your day",
+      "emptyTitle": "Let’s plan your week.",
+      "planWeek": "Plan my week",
+      "setupFirst": "Answer a few questions first",
       "loading": "Loading today’s plan…",
       "staleReview": "Stale day review",
       "staleHeading": "Today changed while you were reviewing",
@@ -766,12 +837,10 @@
       "noChanges": "No changes.",
       "discardDraft": "Discard local draft",
       "nextMeal": "Next planned meal",
-      "mealTime": "{{day}} · {{slot}}",
       "readyWhenYouAre": "Ready when you are",
       "openSlot": "Open slot",
       "openSlotLower": "open slot",
       "chooseMeal": "Choose a meal for today",
-      "nothingPlanned": "Nothing planned for today",
       "openSlotDescription": "This slot remains user-controlled; no recipe was inferred.",
       "savedMealsAppear": "Your saved meals will appear here. Open space stays yours to fill.",
       "leftoversFrom": "Leftovers from {{date}} · {{slot}}",
@@ -786,8 +855,18 @@
       "save": "Save/Apply plan",
       "saved": "This plan is saved on this device.",
       "plannedMeal": "Planned meal",
-      "emptyDescription": "Start a draft when you are ready; planning never writes until you save.",
-      "draftMeals": "Draft today’s meals",
+      "emptyKicker": "Getting started",
+      "emptyDescription": "Nooch will choose the whole week, size it to you and write your grocery list. You can change any of it, and undo any change.",
+      "answer": {
+        "nothing": "Nothing is planned yet. One press fills the week with meals that fit you, and writes the grocery list.",
+        "remainingOne": "One meal to go today",
+        "remainingMany": "{{count}} meals to go today",
+        "summary": "{{remaining}}{{landingText}}{{fitText}}.",
+        "landing": ", landing at {{kcal}} kcal",
+        "inside": ", inside your range",
+        "short": ", about {{kcal}} kcal short of your range",
+        "over": ", about {{kcal}} kcal over your range"
+      },
       "noOtherSlots": "No other saved meal slots today.",
       "intentionallyOpen": "Intentionally open",
       "selected": "Selected",
@@ -797,6 +876,25 @@
       "checkNutrients": "Checking nutrient evidence…",
       "nutrientsUnavailable": "Nutrition coverage is unavailable.",
       "retryNutrients": "Try loading nutrition again"
+    },
+    "fuel": {
+      "heading": "Today so far",
+      "targets": "Targets",
+      "eatenOf": "of {{goal}} kcal eaten",
+      "landsAt": "the plan lands at {{value}} kcal",
+      "keyEaten": "eaten",
+      "keyPlanned": "still planned",
+      "keyUnknown": "logged without detail",
+      "keyRange": "your range",
+      "unknown": "Some meals have no numbers yet, so the real total is higher.",
+      "micros": "Vitamins and minerals: {{covered}} of {{total}} covered",
+      "energy": "Calories",
+      "protein": "Protein",
+      "carbohydrate": "Carbs",
+      "fat": "Fat",
+      "fiber": "Fibre",
+      "rowOf": "of {{goal}} g",
+      "rowUnit": "g"
     },
     "intake": {
       "recordedSingle": "Recorded as eaten · {{amount}} portion",
@@ -810,7 +908,9 @@
       "logDifferent": "Log a different amount from {{amount}} planned",
       "eatenPortions": "Eaten portions",
       "stillPlanned": "Still planned",
-      "save": "Save portions"
+      "save": "Save portions",
+      "eatenAt": "Eaten at",
+      "eatenAtValue": "eaten {{time}}"
     },
     "week": {
       "heading": "Your week",
@@ -825,7 +925,7 @@
     "supplements": {
       "heading": "Fixed supplements",
       "expectedToday": "Expected today",
-      "explanation": "Mapped catalog amounts appear in Expected only on confirmed dates. A schedule does not record that a dose was taken; unmapped or incompatible amounts stay unknown.",
+      "explanation": "A schedule only says a dose is expected, never that you took it. Amounts with no match stay unknown.",
       "checking": "Checking confirmed schedules…",
       "unavailable": "Schedule status is unavailable; today’s supplement expectations are unknown.",
       "noSchedule": "No confirmed supplement schedule applies today.",
@@ -903,7 +1003,52 @@
     "manageGoals": "Manage goals",
     "ready": "Ready for tonight",
     "checkIngredients": "Check ingredients",
-    "openGroceries": "Open grocery list"
+    "openGroceries": "Open grocery list",
+    "board": {
+      "nextAt": "Next · {{slot}} at {{time}}",
+      "next": "Next · {{slot}}",
+      "soon": "now",
+      "inMinutes": "in {{count}} min",
+      "inTime": "in {{time}}",
+      "today": "Today",
+      "addAte": "Add something you ate",
+      "eaten": "Eaten",
+      "planned": "Planned",
+      "leftovers": "Leftovers, ready in your fridge",
+      "fastOpen": "Eating window is open",
+      "fasting": "Fasting",
+      "buyWeek": "{{count}} things to buy this week",
+      "buyOne": "1 thing to buy this week",
+      "buyNone": "Nothing to buy this week",
+      "checkKitchen": "{{count}} to check in your kitchen",
+      "moreItems": "and {{count}} more",
+      "approximate": "about {{cost}}",
+      "prepPrompt": "Choose how much time you have to prep this week’s meals.",
+      "prepMealTime": "{{meal}} takes {{elapsed}}.",
+      "fastSettings": "Fasting settings",
+      "fastUntil": "Fasting · ends {{time}}",
+      "fastRemaining": "{{time}} to go",
+      "fastProgress": "{{elapsed}} of {{total}} scheduled. Your first meal is {{meal}}.",
+      "prepDuringFast": "Use this time to prep",
+      "viewNext": "See my meal",
+      "dayComplete": "That is today done.",
+      "allRecorded": "All planned meals recorded",
+      "tomorrowMeal": "Tomorrow starts with {{meal}}.",
+      "seeTomorrow": "See tomorrow",
+      "addMore": "Something to add?",
+      "fastOpenHelp": "Closes at {{time}}. Then {{hours}} h until {{open}}.",
+      "fastHelp": "{{elapsed}} so far. You eat at {{open}}.",
+      "gotTime": "Got time now?",
+      "prepHelp": "Prep takes {{elapsed}} and covers {{count}} meals.",
+      "prep20": "20 min",
+      "prep45": "45 min",
+      "prep75": "1 h or more",
+      "factKcal": "{{value}} kcal",
+      "factProtein": "{{value}} g protein",
+      "factCarbs": "{{value}} g carbs",
+      "factFat": "{{value}} g fat",
+      "reviewPlan": "Review this plan’s nutrition"
+    }
   },
   "swapUndo": {
     "unresolved": "Meal needs a decision",
@@ -964,8 +1109,7 @@
       "help": "Daily totals come from the saved recipe revisions. Unknown nutrients and missing ingredient data stay visible in the full review.",
       "fullReview": "Review all nutrients",
       "attention": "{{amount}} nutrient targets need attention",
-      "onTarget": "Configured targets are met",
-      "missing": "Not estimated"
+      "onTarget": "Configured targets are met"
     },
     "draftWeek": "Draft week",
     "previousWeek": "Previous week",
@@ -976,8 +1120,8 @@
     "saving": "Saving…",
     "save": "Save week",
     "loading": "Loading this week…",
-    "noSavedMealsHeading": "No saved meals in this week",
-    "emptyHelp": "Draft suggestions when you are ready, then save the dates you want to keep.",
+    "noSavedMealsHeading": "Nothing planned yet",
+    "emptyHelp": "Choose meals for the next seven days using your food rules and kitchen.",
     "planMyWeek": "Plan my week",
     "summary": "Week summary",
     "assignedMeals": "<count>{{countText}}</count> meals assigned",
@@ -1287,7 +1431,6 @@
   },
   "shoppingPlanChange": {
     "heading": "Plan changed",
-    "additionsSummary": "Added {{items}}.",
     "addedItem": "{{label}} (+{{amount}} {{unit}})",
     "changesSummary": "Shopping needs changed: {{items}}.",
     "increasedItem": "{{label}} increased by {{amount}} {{unit}} ({{before}} → {{after}} {{unit}})",
@@ -1300,8 +1443,7 @@
     "quantityItem": "{{amount}} {{unit}} {{label}}",
     "manual": "Manual items kept on the list — {{items}}.",
     "review": "Review shopping changes",
-    "additions": "Shopping changes",
-    "quantity": "+{{amount}} {{unit}}"
+    "additions": "Shopping changes"
   },
   "purchaseRecovery": {
     "stockBefore": "Kitchen stock before the request",
@@ -1426,12 +1568,10 @@
   "groceries": {
     "pdfA4": "Download PDF (A4)",
     "pdfLetter": "Download PDF (US Letter)",
-    "csv": "Download CSV",
     "csvAll": "Download full CSV",
     "exportError": "Could not export the grocery list.",
     "heading": "Your groceries",
     "weekScope": "For the week {{from}} to {{to}}",
-    "selectionScope": "For your selected meals",
     "nutritionChecking": "Checking this week’s nutrition against your targets…",
     "nutritionNeedsReview": "Nutrition needs attention on {{count}} of 7 days. Review the gaps before relying on this grocery list.",
     "nutritionUnavailable": "This week’s nutrition check could not be loaded. Review the plan before shopping.",
@@ -2137,7 +2277,8 @@
       "scheduled": "Scheduled dose",
       "recorded": "Recorded intake"
     },
-    "goals": "Nutrition goals",
+    "fortnight": "Two weeks of calories",
+    "rangeSummary": "You landed inside your calorie range on {{days}} of the last 7 days.",
     "goalsDescription": "Set your own targets and review the evidence behind your nutrient totals.",
     "heightMissing": "Energy and fat targets are not set yet.",
     "heightMissingDescription": "Add your height in setup to estimate daily energy needs from your age, sex, weight, and activity level.",
@@ -2583,7 +2724,6 @@
     "sessionEstimate": "Each day is treated as one flexible prep session. Independent tasks can overlap while the cook or a device is free. Elapsed time adds the sessions and excludes the hours between them. Batch work counts on its source date.",
     "baselineEstimate": "The separate-cooking baseline uses the same recipe method and portions. Both estimates include 2 min of cleanup per cooking or assembly run. Batching adds 1 min per planned leftover meal to portion and label. Reheating uses the method’s serving estimate.",
     "unknownWorkload": "Active time and elapsed duration remain unknown until timed recipe estimates are verified.",
-    "calendarUnavailable": "Calendar scheduling is unavailable. Prep stays untimed in Nooch.",
     "dailyCoverage": "Daily time and cost coverage",
     "missingTiming": "Prep and cook time: unknown. Add timing to this recipe.",
     "noMeals": "No meals to prepare.",
@@ -2864,12 +3004,34 @@
     "openTransfer": "Open backup and restore"
   },
   "mealCalendar": {
-    "reviewActivePrep": "Review active prep in Personal Planner",
-    "reviewRemovedPrep": "Review removed prep in Personal Planner",
-    "scheduleCooking": "Schedule cooking in Personal Planner",
-    "schedulePrep": "Schedule prep in Personal Planner",
     "scheduleMeal": "Review meal time in Personal Planner",
-    "scheduleShopping": "Schedule this shopping trip in Personal Planner"
+    "scheduleShopping": "Schedule this shopping trip in Personal Planner",
+    "planner": {
+      "placed": "In your planner: {{time}}",
+      "requested": "Asked your planner for time",
+      "waiting": "Waiting for you to place it in your planner",
+      "unplaceable": "No free time fits before this meal",
+      "declined": "You turned this down in your planner",
+      "done": "Done in your planner",
+      "unreachable": "Planner not reachable",
+      "unreachableWasPlaced": "Planner not reachable (last placed {{time}})",
+      "plannerReminds": "your planner will remind you",
+      "appReminds": "I'll remind you myself at {{time}}",
+      "remindersOff": "reminders for this are off in Settings",
+      "connectionDown": "Personal Planner isn't reachable, so I'll remind you about prep and cooking myself.",
+      "neverSynced": "Not connected to Personal Planner yet, so I'll remind you about prep and cooking myself.",
+      "retry": "Try again",
+      "checking": "Checking your planner…",
+      "weekdays": "weekdays",
+      "weekends": "weekends",
+      "window": {
+        "learned": "Usually {{start}}–{{end}} on {{group}}, from {{count}} records",
+        "pooled": "Usually {{start}}–{{end}}, from {{count}} records across the week",
+        "derived": "Preferred {{start}}–{{end}}, so it's ready at your usual meal time",
+        "default": "Preferred {{start}}–{{end}} until I learn your routine"
+      },
+      "refused": "Your planner didn't accept this request"
+    }
   },
   "planNutritionReview": {
     "region": "Draft nutrition targets",
@@ -2964,5 +3126,49 @@
     "unknownDonor": "{{meal}} batch · Serving yield unverified",
     "unknownCoverage": "Available portions are unverified.",
     "preview": "Preview changes"
+  },
+  "mealReminders": {
+    "heading": "Notifications",
+    "description": "Reminders for prep, cooking and meals. When Personal Planner holds a block it sends the reminder; otherwise Nooch does.",
+    "leadMinutes": "Minutes before",
+    "categories": {
+      "mealPrep": {
+        "label": "Meal prep",
+        "hint": "When it's time to prep a batch"
+      },
+      "cooking": {
+        "label": "Cooking",
+        "hint": "When it's time to start cooking a meal"
+      },
+      "meals": {
+        "label": "Meals",
+        "hint": "Before a planned meal, at your usual time"
+      }
+    },
+    "planner": {
+      "connected": "Personal Planner is connected and reminds you about the blocks it holds.",
+      "unreachable": "Personal Planner isn't reachable, so Nooch sends these reminders itself.",
+      "neverSynced": "Not connected to Personal Planner yet, so Nooch sends these reminders itself."
+    },
+    "delivery": {
+      "ready": "Last reminder sent {{time}}.",
+      "refused": "Notification Hub isn't accepting Nooch's reminders yet; the cross-app permission is pending.",
+      "unreachable": "Notification Hub isn't reachable; reminders are retried.",
+      "notTried": "No reminders sent yet."
+    },
+    "timezone": "Times use {{zone}}.",
+    "usualTimes": "Your usual times",
+    "loading": "Loading reminder settings…",
+    "loadError": "Couldn't load reminder settings.",
+    "saveError": "Couldn't save reminder settings.",
+    "activities": {
+      "breakfast": "Breakfast",
+      "lunch": "Lunch",
+      "snack": "Snack",
+      "dinner": "Dinner",
+      "eat": "Eat",
+      "cook": "Cook",
+      "prep": "Prep"
+    }
   }
 }

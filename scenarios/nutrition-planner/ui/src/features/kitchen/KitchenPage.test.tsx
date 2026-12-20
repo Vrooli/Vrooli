@@ -143,7 +143,12 @@ describe("KitchenPage", () => {
     await waitFor(() => expect(screen.getByRole("heading", { name: t(kitchen.ingredients) })).toBeInTheDocument());
     const quantity = t(kitchen.quantityWithUnit, stock);
     expect(screen.getByText(quantity)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: t(kitchen.fridge) })).toBeInTheDocument();
+    const shelf = screen.getByRole("heading", { name: t(kitchen.fridge) });
+    expect(shelf).toHaveTextContent("1");
+    await userEvent.click(shelf);
+    expect(screen.getByText(quantity)).not.toBeVisible();
+    await userEvent.click(shelf);
+    expect(screen.getByText(quantity)).toBeVisible();
     expect(screen.getByText(t(kitchen.lastChecked, { date: t(kitchen.noCheck) }))).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: t(kitchen.freezer) }));
     expect(screen.getByText(t(kitchen.stockEmpty))).toBeInTheDocument();
@@ -281,6 +286,22 @@ describe("KitchenPage", () => {
       localStorage.clear();
     }
   });
+  it("quick-adds a named lot to the selected shelf without inventing a quantity", async () => {
+    renderWithProviders(<KitchenPage />);
+    await userEvent.click(await screen.findByRole("button", { name: t(kitchen.fridge) }));
+    const itemId = "Carrots";
+    const unknownSummary = `${t(kitchen.unknown)} · 1`;
+    await userEvent.type(screen.getByLabelText(t(kitchen.recordIngredient)), `${itemId}{Enter}`);
+    expect(await screen.findByText(itemId)).toBeVisible();
+    expect(recordInventoryEvent).toHaveBeenCalledWith(expect.objectContaining({
+      itemId, amountMode: "unknown", amount: "unknown", storage: "fridge", unit: "",
+    }));
+    expect(screen.getByText(unknownSummary)).toBeVisible();
+    await userEvent.type(screen.getByRole("searchbox"), "beans");
+    expect(screen.queryByText(itemId)).not.toBeInTheDocument();
+    expect(screen.getByText(unknownSummary)).toBeVisible();
+  });
+
   it("keeps inventory unknown when no evidence exists", async () => {
     getProfile.mockResolvedValue(undefined);
     renderWithProviders(<KitchenPage />);
@@ -545,7 +566,8 @@ describe("KitchenPage", () => {
     const { container } = renderWithProviders(<KitchenPage />);
     const start = await screen.findByRole("tab", { name: t(kitchen.onHand) });
     expect(document.documentElement).toHaveAttribute("dir", "rtl");
-    fireEvent.keyDown(start, { key: "ArrowLeft" });
+    start.focus();
+    await userEvent.keyboard("{ArrowLeft}");
     const equipment = screen.getByRole("tab", { name: t(kitchen.equipment) });
     expect(equipment).toHaveFocus();
     expect(equipment).toHaveAttribute("aria-selected", "true");

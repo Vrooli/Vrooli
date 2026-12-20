@@ -10,8 +10,9 @@ import { listFastOccurrences } from "../../api/fasting";
 import { getShoppingPreview, type DayPrepImpact, type PrepTiming, type PlanDraft, type PrepMeal, type PrepSlot, type PrepTask, type ShoppingActualSpend, type ShoppingLine } from "../../api/planning";
 import { isPlannedCookSession, leftoverReviewPath, prepRecipePath } from "../../lib/prepLinks";
 import { PreparationCostText } from "../cost/PreparationCostText";
-import { ScheduleMealLink } from "../calendar/ScheduleMealLink";
-import { prepHandoffURL, prepWithdrawalURL, useMealCalendarTarget } from "../calendar/mealCalendar";
+import { PlannerBlockStatus, PlannerConnectionNote } from "../calendar/PlannerBlockStatus";
+import { plannerBlockKey, useDeviceTimezoneSync, usePlannerBlocks, usePlannerSync } from "../calendar/plannerBlocks";
+import type { PlannerBlock } from "../../api/timing";
 import { mealSlotLabel, slotOrder, unresolvedMessage, userControlledSlotLabel } from "./weekCopy";
 import { weekMealId } from "./weekAllocations";
 
@@ -115,30 +116,28 @@ export function WeekPrep({ draft, dates, returnPath, pending, saved, workspaceId
   });
   const scheduled = timeline.flatMap(({ slots }) => slots).filter(({ occurrence }) => occurrence.recipeId);
   const known = scheduled.filter(({ meal }) => meal && !meal.unknown).length;
-  const handoff = saved && !pending ? draft.prepHandoff : undefined;
-  const withdrawn = handoff?.withdrawn ?? [];
-  const calendarEnabled = saved && !pending && (withdrawn.length > 0 || scheduled.some(({ meal }) => meal && meal.revision > 0 && !meal.leftoverFrom));
-  const calendar = useMealCalendarTarget(calendarEnabled);
-  const calendarURL = calendar.isSuccess ? calendar.data : undefined;
-  const handoffMeals = new Map(handoff?.meals.map((meal) => [sourceKey(meal.date, meal.slotName), meal]));
   const active = timeline.reduce((sum, { prep }) => sum + (prep?.activeMinutes ?? 0), 0);
   const elapsed = timeline.reduce((sum, { prep }) => sum + (prep?.elapsedMinutes ?? 0), 0);
   const separate = timeline.reduce((sum, { prep }) => sum + (prep?.separateActiveMinutes ?? 0), 0);
   const difference = separate - active;
   const fromDate = dates[0] ?? "";
   const toDate = dates[dates.length - 1] ?? "";
+  // Saved prep and cook blocks are requested from Personal Planner by the
+  // server; this view shows where they landed and who sends the reminder.
+  const plannerEnabled = saved && !pending && scheduled.some(({ meal }) => meal && meal.revision > 0 && !meal.leftoverFrom);
+  const planner = usePlannerBlocks(workspaceId, fromDate, toDate, plannerEnabled);
+  const plannerSync = usePlannerSync(workspaceId, fromDate, toDate);
+  useDeviceTimezoneSync(plannerEnabled ? workspaceId : "");
   const [batchResult, setBatchResult] = useState<{ workspaceId: string; batches: InventoryBatch[] }>();
   const [fasting, setFasting] = useState<Awaited<ReturnType<typeof listFastOccurrences>>["occurrences"]>([]);
-  const fastRange = dates.length ? `${dates[0]}|${dates[dates.length - 1]}` : "";
   useEffect(() => {
-    if (!fastRange || !workspaceId) { setFasting([]); return; }
+    if (!fromDate || !toDate || !workspaceId) { setFasting([]); return; }
     let active = true;
-    const [fromDate, toDate] = fastRange.split("|");
-    void listFastOccurrences(workspaceId, dateBefore(fromDate!, 2), toDate!).then((response) => {
+    void listFastOccurrences(workspaceId, dateBefore(fromDate, 2), toDate).then((response) => {
       if (active) setFasting(response.occurrences);
     }).catch(() => { if (active) setFasting([]); });
     return () => { active = false; };
-  }, [fastRange, workspaceId]);
+  }, [fromDate, toDate, workspaceId]);
   useEffect(() => {
     if (!saved || pending || !workspaceId) return;
     let active = true;
@@ -182,25 +181,16 @@ export function WeekPrep({ draft, dates, returnPath, pending, saved, workspaceId
               const sourceSlot = activeSource?.slotName ?? slot;
               const prepared = batches.filter((batch) => batch.recipeId === meal.recipeId && batch.recipeRevision === BigInt(meal.revision)
                 && batch.id.startsWith("cook-session:") && isPlannedCookSession(batch.id.slice("cook-session:".length), sourceDate, sourceSlot));
-              const activePrep = handoffMeals.get(sourceKey(date, meal.slotName));
-              const prepHandoffHref = handoff && activePrep && calendarURL ? prepHandoffURL(calendarURL, handoff, activePrep) : undefined;
               return <PrepMealRow key={meal.slotName} date={date} meal={meal} activeSource={activeSource} prepared={prepared}
-                locked={occurrence.locked} saved={saved && !pending} pending={pending} revision={draft.currentRevision}
-                workspaceId={workspaceId} returnPath={returnPath} calendarURL={calendarURL} onReuse={onReuse}
-                prepHandoffHref={prepHandoffHref}
+                locked={occurrence.locked} saved={saved && !pending} pending={pending}
+                workspaceId={workspaceId} returnPath={returnPath} onReuse={onReuse}
+                plannerBlock={planner.blocks.get(plannerBlockKey(date, meal.slotName))}
                 tasks={(prep.tasks ?? []).filter((task) => task.slotName === meal.slotName)}
                 overview={dates.length > 1} />;
             })}
             {gaps.map((item) => <p className="week-prep-unmeasured" key={JSON.stringify([item.slotName, item.code])}>
               {item.slotName && <strong>{mealSlotLabel(item.slotName)} · </strong>}{unresolvedMessage(item)}
             </p>)}
-            {withdrawn.filter((item) => item.date === date).map((item) => {
-              const href = calendarURL ? prepWithdrawalURL(calendarURL, item) : undefined;
-              return href && <p className="week-prep-unmeasured" key={item.objectId}>
-                <strong>{mealSlotLabel(item.slotName)} · </strong>
-                <a href={href} target="_blank" rel="noreferrer">{t(strings.mealCalendar.reviewRemovedPrep)}</a>
-              </p>;
-            })}
             {!slots.length && !gaps.length && <p>{t(copy.noMeals)}</p>}
           </div>
         </li>;
@@ -226,7 +216,7 @@ export function WeekPrep({ draft, dates, returnPath, pending, saved, workspaceId
         </> : <p>{t(copy.unknownWorkload)}</p>}
       </div>
       <PrepCosts workspaceId={workspaceId} revision={draft.currentRevision} saved={saved && !pending} fromDate={fromDate} toDate={toDate} />
-      {calendarEnabled && !calendar.isPending && !calendarURL && <p className="week-prep-calendar-note">{t(copy.calendarUnavailable)}</p>}
+      {plannerEnabled && <PlannerConnectionNote planner={planner.planner} onRetry={() => plannerSync.mutate()} retrying={plannerSync.isPending} />}
     </div>
   </section>;
 }
@@ -254,7 +244,7 @@ function PrepElapsed({ minutes }: { minutes: number }) {
   }} />;
 }
 
-function PrepMealRow({ date, meal, tasks, activeSource, prepared, locked, saved, pending, revision, workspaceId, returnPath, calendarURL, prepHandoffHref, onReuse, overview }: {
+function PrepMealRow({ date, meal, tasks, activeSource, prepared, locked, saved, pending, workspaceId, returnPath, plannerBlock, onReuse, overview }: {
   date: string;
   meal: PrepMeal;
   tasks: PrepTask[];
@@ -263,11 +253,9 @@ function PrepMealRow({ date, meal, tasks, activeSource, prepared, locked, saved,
   locked: boolean;
   saved: boolean;
   pending: boolean;
-  revision: bigint;
   workspaceId: string;
   returnPath: string;
-  calendarURL?: string;
-  prepHandoffHref?: string;
+  plannerBlock?: PlannerBlock;
   onReuse: (date: string, slot: string, source?: PrepSlot) => void;
   overview: boolean;
 }) {
@@ -341,12 +329,7 @@ function PrepMealRow({ date, meal, tasks, activeSource, prepared, locked, saved,
         })}</span>
       </li>)}</ol>
     </details>}
-    {saved && meal.revision > 0 && !activeSource && <ScheduleMealLink
-      calendarURL={calendarURL} workspaceId={workspaceId} date={date} slot={meal.slotName}
-      kind={meal.batchYield ? "prep" : "cook"} title={meal.recipeName} revision={revision}
-      recipeId={meal.recipeId} recipeRevision={meal.revision} methodId={meal.methodId}
-      minutes={minutes > 0 ? minutes : undefined} />}
-    {prepHandoffHref && <a href={prepHandoffHref} target="_blank" rel="noreferrer">{t(strings.mealCalendar.reviewActivePrep)}</a>}
+    {saved && meal.revision > 0 && !activeSource && <PlannerBlockStatus block={plannerBlock} />}
   </>;
   return <article id={mealId} tabIndex={-1} className="week-prep-meal">
     {overview ? <details className="week-prep-meal-overview">

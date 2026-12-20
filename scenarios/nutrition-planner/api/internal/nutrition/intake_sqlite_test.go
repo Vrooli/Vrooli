@@ -74,3 +74,38 @@ func TestSQLiteIntakeRepositoryUsesInjectedClock(t *testing.T) {
 		t.Fatalf("recorded at = %s, want %s", got, clock.now.UTC())
 	}
 }
+
+func TestIntakeRangeKeepsCorrectionsAndReflectsChanges(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(Schema()); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewSQLiteIntakeRepository(db)
+	ctx := t.Context()
+	record := func(ws, id, date, prior string) {
+		t.Helper()
+		if err := repo.Append(ctx, ws, IntakeEvent{ID: id, Date: date, CorrectionOf: prior, NutrientID: "protein", Amount: decimalx.KnownInt(2), Unit: "g"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record("home", "before", "2026-12-01", "")
+	record("home", "first", "2026-12-02", "")
+	record("home", "last", "2026-12-03", "")
+	record("home", "after", "2026-12-04", "")
+	record("other", "other", "2026-12-03", "")
+	check := func(first string) {
+		t.Helper()
+		events, err := repo.ListRange(ctx, "home", "2026-12-02", "2026-12-03")
+		active := currentIntakes(events)
+		if err != nil || len(active) != 2 || active[0].ID != first || active[1].ID != "last" {
+			t.Fatalf("active=%+v err=%v", active, err)
+		}
+	}
+	check("first")
+	record("home", "corrected", "2026-12-02", "first")
+	check("corrected")
+}

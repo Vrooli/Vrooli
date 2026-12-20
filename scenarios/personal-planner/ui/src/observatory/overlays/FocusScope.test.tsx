@@ -107,7 +107,7 @@ describe("focus", () => {
     rpc.getCurrentSession.mockResolvedValue({ hasSession: true, session: session({ activeSeconds: BigInt(97 * 60) }) });
     renderFocus();
     await waitFor(() => expect(document.querySelector(".minibar .clock")).toHaveTextContent("+7:00"));
-    expect(document.querySelector(".minibar .clock")?.getAttribute("style")).toContain("var(--warning)");
+    expect(document.querySelector(".minibar .clock")).toHaveClass("over");
   });
 
   it("counts up from zero when Settings says focus does not count down", async () => {

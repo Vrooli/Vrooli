@@ -29,12 +29,12 @@ func TestMachineActivityFeedItemsOpenInTheOwningApp(t *testing.T) {
 	clock := schedule.NewFake(now)
 	started := now.Add(-time.Hour)
 	for _, job := range []struct{ source, id, route string }{
-		{sourceintake.ImageToolsSource, "job-1", "/jobs/job-1"},
-		{sourceintake.StorageManagerSource, "cleanup-1", "/"},
+		{"image-tools", "job-1", "/jobs/job-1"},
+		{"storage-manager", "cleanup-1", "/"},
 	} {
 		delivery, err := sourceintake.ActivityDelivery(job.source, "evt-"+job.id, machineactivity.Activity{
 			SchemaVersion: machineactivity.SchemaVersion, JobID: job.id, ObjectType: map[string]string{
-				sourceintake.ImageToolsSource: "image_job", sourceintake.StorageManagerSource: "storage_job"}[job.source],
+				"image-tools": "image_job", "storage-manager": "storage_job"}[job.source],
 			Title: "Job " + job.id, OwnerRoute: job.route, Sequence: 1, ObservedAt: now,
 			Facts: machineactivity.Facts{Category: machineactivity.CategoryOther, State: machineactivity.StateRunning, ActualStart: &started},
 		})
@@ -45,7 +45,7 @@ func TestMachineActivityFeedItemsOpenInTheOwningApp(t *testing.T) {
 	var hosts []string
 	resolve := func(_ context.Context, scenario, host string) (string, error) {
 		hosts = append(hosts, host)
-		if scenario == sourceintake.ImageToolsSource {
+		if scenario == "image-tools" {
 			return "https://image-tools.example.net", nil
 		}
 		return "", errors.New("storage-manager is not installed")

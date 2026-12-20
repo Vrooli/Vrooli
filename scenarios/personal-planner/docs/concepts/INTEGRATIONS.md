@@ -97,15 +97,13 @@ no authority.
 
 ### Nooch (formerly Daily), Cadence, and agent work
 
-These scenarios consume Planner's scheduling contracts. Planner owns
-availability and reservations, while each source owns content, eligibility,
-and domain completion. The [source-intake workflow](../operations/SOURCE-INTAKE.md)
-accepts human review observations exported from Agent Manager task records.
-Nooch's saved meal plan can hand off active prep to the filtered Planner
-source view. The owner records the observed revision and explicitly reserves
-time through the same Calendar constraints used by native work.
-The separate Agent work fixture exercises passive run milestones. The full
-normalized contract design and remaining kinds are in plan §15.1–15.3.
+These scenarios ask for the owner's time through one contract,
+[Time Requests](../operations/TIME-REQUESTS.md): the app files a request with
+its own service token (api-core `timerequests`), Planner places it with the
+same placer and constraints as native work under the owner's per-app policy,
+and the app reads where it went. Each app owns its content and completion;
+Planner owns availability and placement. Apps are registered as data in
+`api/internal/apps/apps.json`.
 
 Where a consumer scenario is absent or lacks an API, ship the **exact
 contract + a fixture adapter** and keep that live-integration gate

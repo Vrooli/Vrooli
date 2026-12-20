@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "nutrition-planner",
   "generator": "v1.0.0",
-  "manifest_hash": "d081884bc11f4f3b52f4675c6d23eed803cbd39b98c5e4e07056438042a2213f",
+  "manifest_hash": "d119f5425d327fb55531eaa0302e6bc01ecccd74d3af082f266485c0e8ea9ce5",
   "commands": [
     {
       "path": "food review",

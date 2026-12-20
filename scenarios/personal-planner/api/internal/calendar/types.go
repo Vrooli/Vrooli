@@ -8,19 +8,22 @@ import (
 )
 
 type Allocation struct {
-	ID                 string    `json:"id"`
-	WorkItemID         string    `json:"workItemId"`
-	Title              string    `json:"title"`
-	SourceLabel        string    `json:"sourceLabel"`
-	LocalDate          string    `json:"localDate"`
-	State              string    `json:"state"`
-	CarriedFromID      string    `json:"carriedFromId,omitempty"`
-	StartMinutes       int       `json:"startMinutes"`
-	DurationMinutes    int       `json:"durationMinutes"`
-	SetupMinutes       int       `json:"setupMinutes"`
-	Dated              bool      `json:"dated"`
-	WorkCompleted      bool      `json:"workCompleted"`
-	Locked             bool      `json:"locked"`
+	ID              string `json:"id"`
+	WorkItemID      string `json:"workItemId"`
+	Title           string `json:"title"`
+	SourceLabel     string `json:"sourceLabel"`
+	LocalDate       string `json:"localDate"`
+	State           string `json:"state"`
+	CarriedFromID   string `json:"carriedFromId,omitempty"`
+	StartMinutes    int    `json:"startMinutes"`
+	DurationMinutes int    `json:"durationMinutes"`
+	SetupMinutes    int    `json:"setupMinutes"`
+	Dated           bool   `json:"dated"`
+	WorkCompleted   bool   `json:"workCompleted"`
+	Locked          bool   `json:"locked"`
+	// Flexible blocks were placed by the planner, which may move them; an
+	// owner move pins a block (internal/placement).
+	Flexible           bool      `json:"flexible,omitempty"`
 	Revision           int64     `json:"revision"`
 	ParentAllocationID string    `json:"parentAllocationId,omitempty"`
 	CreatedAt          time.Time `json:"createdAt"`

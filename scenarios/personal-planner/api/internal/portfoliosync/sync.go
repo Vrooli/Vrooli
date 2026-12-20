@@ -15,7 +15,6 @@ import (
 	"github.com/vrooli/api-core/schedule"
 
 	"personal-planner/internal/portfolioread"
-	"personal-planner/internal/sourceintake"
 	"personal-planner/internal/workspaceaccess"
 )
 
@@ -122,7 +121,7 @@ func (s *Sync) RefreshInBackground(ctx context.Context, db database.SQLTxExecuto
 
 // refresh reads Portfolio when the saved observation is at least due old and
 // saves what it saw, including a failed read. Only a storage failure is
-// returned: a failed Content Desk follow-up is retried on the next refresh.
+// returned; the read error goes to the OnRefresh hook.
 func (s *Sync) refresh(ctx context.Context, db database.SQLTxExecutor, due time.Duration) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -136,13 +135,9 @@ func (s *Sync) refresh(ctx context.Context, db database.SQLTxExecutor, due time.
 	readCtx, cancel := context.WithTimeout(ctx, readTimeout)
 	raw, readErr := s.reader.ReadSchedule(readCtx)
 	cancel()
-	_, err = sourceintake.ObservePortfolioSchedule(ctx, db, s.clock, raw, readErr)
-	var follow sourceintake.FollowError
-	if errors.As(err, &follow) {
-		err = nil
-	}
+	_, err = portfolioread.ObserveSchedule(ctx, db, s.clock.Now(), raw, readErr)
 	if s.onRefresh != nil {
-		s.onRefresh(errors.Join(readErr, follow.Err))
+		s.onRefresh(readErr)
 	}
 	return err
 }

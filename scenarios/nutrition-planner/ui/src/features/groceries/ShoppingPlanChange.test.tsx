@@ -21,12 +21,13 @@ describe("ShoppingPlanChange", () => {
     />);
 
     const region = screen.getByRole("region", { name: i18n.t(strings.shoppingPlanChange.heading) });
+    expect(within(region).getByText(/Shopping needs changed/)).not.toBeVisible();
+    await user.click(within(region).getByText(i18n.t(strings.shoppingPlanChange.review)));
     expect(within(region).getByText(/Shopping needs changed: Rice \(\+2 cups\)/)).toBeVisible();
     expect(within(region).getByText(/Confirmed purchase still recorded — 400 g Tofu/)).toBeVisible();
     expect(within(region).queryByText(/Milk/)).not.toBeInTheDocument();
     expect(within(region).getByText(/Manual items kept on the list — Tea/)).toBeVisible();
 
-    await user.click(within(region).getByText(i18n.t(strings.shoppingPlanChange.review)));
     expect(within(region).getByText(i18n.t(strings.shoppingPlanChange.changeDetail, { before: "0", after: "2", unit: "cups" }))).toBeVisible();
     expect(container.querySelector("details")).toHaveAttribute("open");
   });

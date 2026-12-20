@@ -164,6 +164,18 @@ func TestMethodsCanReferenceRecipeIngredientsAndEarlierOutputs(t *testing.T) {
 	}
 }
 
+// A non-draft create is a complete canonical revision. It must be ready so it
+// can be edited and used; labeling it draft made it impossible to publish,
+// because publishing is rejected once the revision is no longer zero.
+func TestCanonicalCreateIsReady(t *testing.T) {
+	ctx := context.Background()
+	s := NewService(repo(t))
+	item, err := s.Create(ctx, CreateInput{WorkspaceID: "w1", Name: "Peppermint cookies", CanonicalYield: "14", Ingredients: []Ingredient{{ID: "flour", Name: "Flour", Amount: "180", Unit: "g"}}})
+	if err != nil || item.Revision != 1 || item.Status != "ready" {
+		t.Fatalf("canonical create = %#v, %v", item, err)
+	}
+}
+
 func TestUnpublishedDraftBecomesFirstCanonicalRevision(t *testing.T) {
 	ctx := context.Background()
 	s := NewService(repo(t))

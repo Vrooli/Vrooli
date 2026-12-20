@@ -105,9 +105,7 @@
   font-weight: 600;
   text-decoration: underline;
 }
-.meal-card[data-recently-saved] {
-  border-color: var(--color-focus);
-}
+
 .capture-details .capture-ingredients {
   margin-block: .9rem .45rem;
   padding: 0;
@@ -476,26 +474,6 @@
   margin-block-end: .8rem;
   background: var(--color-surface-muted);
 }
-.meal-card[data-pending-draft] {
-  display: block;
-}
-.meal-card[data-pending-draft] h3 {
-  font-size: clamp(1.5rem, 3vw, 2rem);
-  overflow-wrap: anywhere;
-}
-.meal-card[data-pending-draft] .meal-card-meta {
-  justify-content: start;
-  margin-block-start: .5rem;
-}
-.meal-card[data-pending-draft] .meal-card-meta span:first-child {
-  padding: .2rem .5rem;
-  border-radius: .25rem;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-muted);
-  color: var(--color-foreground);
-  font-weight: 650;
-}
-.meal-card[data-pending-draft] .meal-card-actions button,
 .capture-notice-saved a {
   display: inline-flex;
   align-items: center;
@@ -507,9 +485,7 @@
   color: var(--color-primary-foreground);
   font-weight: 650;
 }
-.meal-card[data-pending-draft] .meal-card-actions button {
-  flex: 1;
-}
+
 .capture-notice-saved a {
   justify-self: start;
 }
@@ -546,9 +522,7 @@
   .capture-review-source {
     grid-area: 2 / 2 / 3 / 3;
   }
-  .meal-card[data-pending-draft][data-recently-saved] {
-    grid-column: span 2;
-  }
+
 }
 @media (max-width: 700px) {
   .meals-page[data-capture-selection="true"] .meals-heading {

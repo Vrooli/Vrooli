@@ -43,27 +43,6 @@ func NewHubSender(origin string, credential servicetoken.CredentialSource) (*Hub
 	}, nil
 }
 
-// noticePages is where tapping each notice kind opens the Planner.
-var noticePages = map[string]string{
-	"fixed": "/", "upcoming": "/", "risk": "/", "overdue": "/", "portfolio": "/",
-	"focus": "/?focus=1", "stop": "/?focus=1",
-	"goal":   "/goals",
-	"review": "/review", "weekly_review": "/review",
-	"connection":        "/settings/calendars",
-	"activity_finished": "/calendar",
-}
-
-// noticePage is the page a notice opens; a notice about one goal opens it.
-func noticePage(notice Notice) string {
-	if notice.Kind == "goal" && notice.Subject != "" {
-		return "/goals/" + url.PathEscape(notice.Subject)
-	}
-	if page, ok := noticePages[notice.Kind]; ok {
-		return page
-	}
-	return "/"
-}
-
 func (h *HubSender) Send(ctx context.Context, recipient string, notice Notice) (string, error) {
 	ctx = provenance.WithoutCallerIdentity(ctx)
 	auth, err := h.authorization(ctx)
@@ -74,13 +53,12 @@ func (h *HubSender) Send(ctx context.Context, recipient string, notice Notice) (
 	if err != nil {
 		return "", err
 	}
-	page := noticePage(notice)
 	client := notifications_v1connect.NewNotificationsServiceClient(h.client, strings.TrimRight(base, "/"))
 	request := connect.NewRequest(&v1.SendScopedRequest{
-		ExpectedRecipient: recipient, Category: notice.Kind, ExpiresAt: notice.ExpiresAt.UTC().Format(time.RFC3339Nano),
+		ExpectedRecipient: recipient, Category: notice.Category, ExpiresAt: notice.ExpiresAt.UTC().Format(time.RFC3339Nano),
 		Notice: &v1.SendRequest{
 			Title: notice.Title, Body: notice.Body, SensitivityLabel: "private", IdempotencyKey: notice.ID,
-			ContextUrl: h.origin + page,
+			ContextUrl: h.origin + notice.Page,
 		},
 	})
 	request.Header().Set("Authorization", auth)

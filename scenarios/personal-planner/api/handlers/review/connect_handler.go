@@ -16,7 +16,7 @@ type (
 		Learning   r.Learning
 		Estimates  r.Estimates
 		Priorities r.Priorities
-		Delivery   Delivery
+		Reminders  Reminders
 		Logger     *log.Logger
 	}
 	connectHandler struct{ deps Deps }

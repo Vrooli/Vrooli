@@ -17,6 +17,7 @@ import (
 )
 
 const catalogRecordKind = "catalog_revision"
+const activityKind = "activity"
 const mealIntakeRecordKind = "meal_intake"
 
 type mealIntakeRecord struct {
@@ -27,11 +28,33 @@ type mealIntakeRecord struct {
 	RecipeRevision int64  `json:"recipeRevision"`
 	Quantity       string `json:"quantity"`
 	Remaining      string `json:"remainingQuantity"`
+	EatenMinute    *int   `json:"eatenMinute,omitempty"`
 }
 
 func mealIntakeID(date, slot string) string { return date + "/" + slot }
 
-func appendNutritionRecords(out *Export, workspace string, revisions []catalog.Revision, meals []nutrition.MealIntake) error {
+// eatenOrUnknown stores an absent eaten time (older backups) as unknown.
+func eatenOrUnknown(minute *int) int {
+	if minute == nil {
+		return -1
+	}
+	return *minute
+}
+
+func appendNutritionRecords(out *Export, workspace string, revisions []catalog.Revision, meals []nutrition.MealIntake, activities []nutrition.Activity) error {
+	if activities != nil {
+		out.Manifest.RecordKinds = append(out.Manifest.RecordKinds, activityKind)
+		for _, a := range activities {
+			if err := a.Validate(); err != nil {
+				return err
+			}
+			data, err := json.Marshal(a)
+			if err != nil {
+				return err
+			}
+			out.Records = append(out.Records, Record{Kind: activityKind, ID: a.ID, Data: data})
+		}
+	}
 	if revisions != nil {
 		out.Manifest.RecordKinds = append(out.Manifest.RecordKinds, catalogRecordKind)
 	}
@@ -49,7 +72,7 @@ func appendNutritionRecords(out *Export, workspace string, revisions []catalog.R
 		out.Records = append(out.Records, Record{Kind: catalogRecordKind, ID: revision.ID, Revision: revision.Revision, Data: data})
 	}
 	for _, item := range meals {
-		row := mealIntakeRecord{workspace, item.Date, item.SlotName, item.RecipeID, item.RecipeRevision, item.Quantity.String(), item.RemainingQuantity.String()}
+		row := mealIntakeRecord{workspace, item.Date, item.SlotName, item.RecipeID, item.RecipeRevision, item.Quantity.String(), item.RemainingQuantity.String(), item.EatenMinute}
 		data, err := json.Marshal(row)
 		if err != nil {
 			return err
@@ -71,7 +94,8 @@ func readMealIntakeRecord(record Record, workspace string) (mealIntakeRecord, er
 	rCmp, rCmpErr := decimalx.Compare(remaining, decimalx.KnownInt(0))
 	if dateErr != nil || aErr != nil || rErr != nil || aCmpErr != nil || rCmpErr != nil || aCmp <= 0 || rCmp < 0 ||
 		item.WorkspaceID != workspace || item.RecipeRevision < 1 || strings.TrimSpace(item.RecipeID) == "" || strings.TrimSpace(item.SlotName) == "" ||
-		record.ID != mealIntakeID(item.Date, item.SlotName) || record.Revision != 0 {
+		record.ID != mealIntakeID(item.Date, item.SlotName) || record.Revision != 0 ||
+		item.EatenMinute != nil && (*item.EatenMinute < 0 || *item.EatenMinute >= 24*60) {
 		return item, errors.New("invalid recorded meal identity, date, recipe pin, or quantities")
 	}
 	item.Quantity, item.Remaining = amount.String(), remaining.String()
@@ -107,8 +131,8 @@ func replaceMealIntakes(ctx context.Context, tx *sql.Tx, workspace, sourceWorksp
 		if mapped := remap[item.RecipeID]; mapped != "" {
 			item.RecipeID = mapped
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO nutrition_meal_intakes(workspace_id,event_date,slot_name,recipe_id,recipe_revision,quantity,remaining_quantity) VALUES(?,?,?,?,?,?,?)`,
-			workspace, item.Date, item.SlotName, item.RecipeID, item.RecipeRevision, item.Quantity, item.Remaining); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO nutrition_meal_intakes(workspace_id,event_date,slot_name,recipe_id,recipe_revision,quantity,remaining_quantity,eaten_minute) VALUES(?,?,?,?,?,?,?,?)`,
+			workspace, item.Date, item.SlotName, item.RecipeID, item.RecipeRevision, item.Quantity, item.Remaining, eatenOrUnknown(item.EatenMinute)); err != nil {
 			return err
 		}
 	}

@@ -42,8 +42,9 @@ func (h *connectHandler) GetProfile(ctx context.Context, _ *connect.Request[v.Ge
 func (h *connectHandler) UpdateProfile(ctx context.Context, req *connect.Request[v.UpdateProfileRequest]) (*connect.Response[v.UpdateProfileResponse], error) {
 	p, err := h.deps.Service.Update(ctx, d.UpdateInput{
 		Timezone: req.Msg.Timezone, WeekStart: req.Msg.WeekStart,
-		ReserveMinutes:      int(req.Msg.ReserveMinutes),
-		FocusSessionMinutes: int(req.Msg.FocusSessionMinutes), ExpectedRevision: req.Msg.ExpectedRevision,
+		ReserveMinutes:         int(req.Msg.ReserveMinutes),
+		DefaultFlexibleMinutes: int(req.Msg.DefaultFlexibleMinutes),
+		FocusSessionMinutes:    int(req.Msg.FocusSessionMinutes), ExpectedRevision: req.Msg.ExpectedRevision,
 	})
 	if err != nil {
 		return nil, d.ToConnectError(err)
@@ -117,5 +118,6 @@ func profileToProto(p d.Profile) (*v.PlanningProfile, error) {
 	if err := errors.Join(capacityErr, reserveErr, focusErr); err != nil {
 		return nil, err
 	}
-	return &v.PlanningProfile{Id: p.ID, Timezone: p.Timezone, WeekStart: p.WeekStart, DailyCapacityMinutes: capacity, ReserveMinutes: reserve, FocusSessionMinutes: focus, Revision: p.Revision, UpdatedAt: timestamppb.New(p.UpdatedAt)}, nil
+	return &v.PlanningProfile{Id: p.ID, Timezone: p.Timezone, WeekStart: p.WeekStart, DailyCapacityMinutes: capacity, ReserveMinutes: reserve, FocusSessionMinutes: focus, Revision: p.Revision, UpdatedAt: timestamppb.New(p.UpdatedAt),
+		DefaultFlexibleMinutes: int32(p.DefaultFlexibleMinutes)}, nil
 }

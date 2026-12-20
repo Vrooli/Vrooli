@@ -21,7 +21,7 @@ func TestActionableEventsKeepOnlyOpenOwnerActions(t *testing.T) {
 			event("1", "Approve the brief", "", "unspecified"),
 			event("2", "No operator action for this slot.", "", "unspecified"),
 			event("3", "Review", "Completed", "unspecified"),
-			event("4", "Join the call", "draft; not scheduled or published", "exact"),
+			event("4", "Join the call", "draft; not scheduled or published", TimeAppointment),
 			agentOnly,
 		},
 		OwnerWork: json.RawMessage(`{"items":[{"sourceId":"content-desk","ownerRoute":"/content?draft=1","effort":{"state":"known","minutes":45},"portfolioRef":{"line":"O15","milestone":"M1"}},

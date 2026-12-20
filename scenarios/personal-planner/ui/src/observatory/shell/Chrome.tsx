@@ -123,8 +123,8 @@ export function Topbar() {
   if (device === "phone") {
     return (
       <header className="topbar">
-        <span className="brand" style={{ padding: 0, fontSize: 19 }}>
-          <img src={BRAND_ICON} alt="" style={{ width: 28, height: 28 }} />{t(strings.observatory.brand)}
+        <span className="brand">
+          <img src={BRAND_ICON} alt="" />{t(strings.observatory.brand)}
         </span>
         <span className="spacer" />
         <button type="button" className="iconbtn" aria-label={t(strings.observatory.topbar.search)} onClick={() => openPalette()}><Icon name="search" /></button>
@@ -175,15 +175,15 @@ export function YouSheet() {
   const go = (key: PageKey) => { setSheet(null); void navigate(PAGES[key].path); };
   const rows: ReadonlyArray<readonly [PageKey, string]> = [["review", t(strings.observatory.you.reviewHint)], ["settings", t(strings.observatory.you.settingsHint)]];
   return (
-    <div className="scrim" style={{ alignItems: "flex-end", padding: 0 }} onClick={(e) => { if (e.target === e.currentTarget) setSheet(null); }} role="presentation">
+    <div className="scrim bottom" onClick={(e) => { if (e.target === e.currentTarget) setSheet(null); }} role="presentation">
       <div className="glass strong sheet" role="dialog" aria-modal="true" aria-label={t(strings.observatory.topbar.you)}>
         <div className="grab" />
         {rows.map(([key, hint]) => (
-          <button type="button" key={key} className="set-row" style={{ width: "100%", background: "none", borderLeft: 0, borderRight: 0, borderBottom: 0, textAlign: "left" }} onClick={() => go(key)}>
+          <button type="button" key={key} className="set-row" onClick={() => go(key)}>
             <span className="lab">{navLabel(t as Translate, key)}<small>{hint}</small></span><Icon name="chev" size={16} />
           </button>
         ))}
-        <div className="row" style={{ marginTop: 12 }}>
+        <div className="row sky-row">
           <span className="muted">{t(strings.observatory.sky.label)}</span><span className="spacer" />
           <span className="mini-seg">
             {(["auto", "day", "night"] as const).map((mode) => (

@@ -59,9 +59,11 @@ func TestGeneratedReviewCommandsFillTheirRequests(t *testing.T) {
 			&v.SetEstimatePaddingRequest{Choices: []*v.EstimatePaddingChoice{{Kind: "errand", Enabled: true}, {Kind: "deep", DismissOffer: true}}, ExpectedRevision: 2}},
 		{[]string{"set-priorities", "--date=2026-12-14", `--items-json=[{"kind":"goal","id":"g1"}]`, "--revision=0"},
 			&v.SetWeeklyPrioritiesRequest{LocalDate: "2026-12-14", Items: []*v.WeeklyPriority{{Kind: "goal", Id: "g1"}}}},
-		{[]string{"set-reminder-delivery", `--settings-json={"kinds":["weekly_review"],"weeklyReviewWeekday":7,"weeklyReviewMinute":1080}`, "--revision=1"},
-			&v.SetReminderDeliveryRequest{Settings: &v.ReminderDeliverySettings{Kinds: []string{"weekly_review"}, WeeklyReviewWeekday: 7, WeeklyReviewMinute: 1080}, ExpectedRevision: 1}},
-		{[]string{"reminder-delivery"}, &v.GetReminderDeliveryRequest{}},
+		{[]string{"set-reminders", `--settings-json={"enabled":true,"choices":[{"category":"weekly-review","on":true,"weekday":7,"minute":1080}],"mutedAppIds":["nutrition-planner"]}`, "--revision=1"},
+			&v.SetReminderSettingsRequest{Settings: &v.ReminderSettings{Enabled: true, Choices: []*v.ReminderChoice{{Category: "weekly-review", On: true, Weekday: 7, Minute: 1080}},
+				MutedAppIds: []string{"nutrition-planner"}}, ExpectedRevision: 1}},
+		{[]string{"reminders"}, &v.GetReminderSettingsRequest{}},
+		{[]string{"due-reminders"}, &v.ListDueRemindersRequest{}},
 	} {
 		got := sent(tc.args[0], tc.args[1:]...)
 		require.True(t, proto.Equal(tc.want, got), "%s sent %v", tc.args[0], got)

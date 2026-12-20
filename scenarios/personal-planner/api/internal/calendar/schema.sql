@@ -263,3 +263,31 @@ CREATE TABLE IF NOT EXISTS calendar_source_settings (
   revision INTEGER NOT NULL CHECK(revision >= 1),
   updated_at TEXT NOT NULL
 );
+
+-- Flexible work (internal/placement). A block is flexible while its accepted
+-- allocation still sits exactly where the placer put it: an owner move pins
+-- it simply by leaving this row behind. UnpinAllocation writes the row anew.
+CREATE TABLE IF NOT EXISTS calendar_flexible_blocks (
+  allocation_id TEXT PRIMARY KEY,
+  work_item_id TEXT NOT NULL,
+  local_date TEXT NOT NULL,
+  start_minutes INTEGER NOT NULL,
+  duration_minutes INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_calendar_flexible_blocks_work ON calendar_flexible_blocks(work_item_id);
+-- How the placer last fared with each flexible work item: placed | late | unplaced.
+CREATE TABLE IF NOT EXISTS calendar_flexible_work (
+  work_item_id TEXT PRIMARY KEY,
+  outcome TEXT NOT NULL CHECK(outcome IN ('placed','late','unplaced')),
+  due_date TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL
+);
+-- The placer's own bookkeeping: whose workspace this is (background passes
+-- have no caller), what its inputs looked like and when it last ran.
+CREATE TABLE IF NOT EXISTS calendar_placement_state (
+  id TEXT PRIMARY KEY CHECK(id='default'),
+  owner_subject TEXT NOT NULL DEFAULT '',
+  fingerprint TEXT NOT NULL DEFAULT '',
+  placed_day TEXT NOT NULL DEFAULT '',
+  placed_at TEXT NOT NULL DEFAULT ''
+);

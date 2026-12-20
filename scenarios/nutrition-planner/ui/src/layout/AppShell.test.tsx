@@ -119,8 +119,8 @@ describe("Locale switching through the shell (real locales)", () => {
   it("switches to Japanese when 日本語 is selected", async () => {
     const user = userEvent.setup();
     renderShell("/settings");
-    await user.click(await screen.findByTestId(selectors.settingsPage.localeSelect));
-    await user.click(screen.getByRole("option", { name: "日本語" }));
+    await user.click(await screen.findByRole("link", { name: en.pages.settings.themeHeading }));
+    await user.selectOptions(await screen.findByTestId(selectors.settingsPage.localeSelect), screen.getByRole("option", { name: "日本語" }));
 
     await waitFor(() => {
       expect(screen.getAllByText(ja.layout.nav.today).length).toBeGreaterThan(0);
@@ -130,9 +130,8 @@ describe("Locale switching through the shell (real locales)", () => {
 
   it("flips <html dir> to rtl when an RTL locale (ar) is chosen", async () => {
     const user = userEvent.setup();
-    renderShell("/settings");
-    await user.click(await screen.findByTestId(selectors.settingsPage.localeSelect));
-    await user.click(screen.getByRole("option", { name: "العربية" }));
+    renderShell("/settings#appearance");
+    await user.selectOptions(await screen.findByTestId(selectors.settingsPage.localeSelect), screen.getByRole("option", { name: "العربية" }));
 
     await waitFor(() => {
       expect(document.documentElement.dir).toBe("rtl");

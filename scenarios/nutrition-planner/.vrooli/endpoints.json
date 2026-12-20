@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -534,6 +534,30 @@
       "summary": "Apply an approved receipt purchase proposal",
       "description": "",
       "category": "inventory"
+    },
+    {
+      "id": "nutrition_list_activities",
+      "path": "/vrooli.nutrition_planner.v1.nutrition.NutritionService/ListActivities",
+      "method": "POST",
+      "summary": "List activities for a day",
+      "description": "",
+      "category": "nutrition"
+    },
+    {
+      "id": "nutrition_record_activity",
+      "path": "/vrooli.nutrition_planner.v1.nutrition.NutritionService/RecordActivity",
+      "method": "POST",
+      "summary": "Record or update an activity",
+      "description": "",
+      "category": "nutrition"
+    },
+    {
+      "id": "nutrition_delete_activity",
+      "path": "/vrooli.nutrition_planner.v1.nutrition.NutritionService/DeleteActivity",
+      "method": "POST",
+      "summary": "Delete an activity",
+      "description": "",
+      "category": "nutrition"
     },
     {
       "id": "nutrition_list_targets",
@@ -1099,7 +1123,7 @@
       "id": "planning_meal_preferences_update",
       "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/UpdateMealPreferences",
       "method": "POST",
-      "summary": "Configure the rotation break or reset learned preferences",
+      "summary": "Configure meal rotation and Quick meals preferences",
       "description": "",
       "category": "feedback"
     },
@@ -1118,6 +1142,78 @@
       "summary": "Reverse a reviewed saved swap when affected evidence is unchanged",
       "description": "",
       "category": "planning"
+    },
+    {
+      "id": "fasting_list_schedules",
+      "path": "/vrooli.nutrition_planner.v1.fasting.FastingService/ListSchedules",
+      "method": "POST",
+      "summary": "List fasting schedules",
+      "description": "",
+      "category": "fasting"
+    },
+    {
+      "id": "fasting_create_schedule",
+      "path": "/vrooli.nutrition_planner.v1.fasting.FastingService/CreateSchedule",
+      "method": "POST",
+      "summary": "Create a fasting schedule",
+      "description": "",
+      "category": "fasting"
+    },
+    {
+      "id": "fasting_update_schedule",
+      "path": "/vrooli.nutrition_planner.v1.fasting.FastingService/UpdateSchedule",
+      "method": "POST",
+      "summary": "Update or pause a fasting schedule",
+      "description": "",
+      "category": "fasting"
+    },
+    {
+      "id": "fasting_list_occurrences",
+      "path": "/vrooli.nutrition_planner.v1.fasting.FastingService/ListOccurrences",
+      "method": "POST",
+      "summary": "Expand fasting schedules over a bounded date range",
+      "description": "",
+      "category": "fasting"
+    },
+    {
+      "id": "timing_get_meal_timing",
+      "path": "/vrooli.nutrition_planner.v1.timing.TimingService/GetMealTiming",
+      "method": "POST",
+      "summary": "Learned meal, cooking and prep time windows",
+      "description": "",
+      "category": "timing"
+    },
+    {
+      "id": "timing_list_planner_blocks",
+      "path": "/vrooli.nutrition_planner.v1.timing.TimingService/ListPlannerBlocks",
+      "method": "POST",
+      "summary": "Prep and cook blocks requested from Personal Planner and who reminds about each",
+      "description": "",
+      "category": "timing"
+    },
+    {
+      "id": "timing_sync_planner_blocks",
+      "path": "/vrooli.nutrition_planner.v1.timing.TimingService/SyncPlannerBlocks",
+      "method": "POST",
+      "summary": "Reconcile prep and cook blocks with Personal Planner now",
+      "description": "",
+      "category": "timing"
+    },
+    {
+      "id": "timing_get_reminder_settings",
+      "path": "/vrooli.nutrition_planner.v1.timing.TimingService/GetReminderSettings",
+      "method": "POST",
+      "summary": "Reminder categories, time zone and delivery state",
+      "description": "",
+      "category": "timing"
+    },
+    {
+      "id": "timing_update_reminder_settings",
+      "path": "/vrooli.nutrition_planner.v1.timing.TimingService/UpdateReminderSettings",
+      "method": "POST",
+      "summary": "Change reminder categories, lead times or time zone",
+      "description": "",
+      "category": "timing"
     }
   ]
 }

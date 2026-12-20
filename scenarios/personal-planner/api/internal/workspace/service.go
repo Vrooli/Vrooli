@@ -93,6 +93,9 @@ func (s *service) Update(ctx context.Context, in UpdateInput) (Profile, error) {
 	if in.FocusSessionMinutes < 5 || in.FocusSessionMinutes > 240 {
 		return Profile{}, ErrInvalidProfile{"focus_session_minutes", "must be between 5 and 240"}
 	}
+	if in.DefaultFlexibleMinutes != 0 && (in.DefaultFlexibleMinutes < 5 || in.DefaultFlexibleMinutes > 480) {
+		return Profile{}, ErrInvalidProfile{"default_flexible_minutes", "must be between 5 and 480"}
+	}
 	current, err := s.repo.Get(ctx)
 	if err != nil {
 		return Profile{}, err

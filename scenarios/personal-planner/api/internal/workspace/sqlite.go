@@ -38,7 +38,7 @@ func workspaceOwner(ctx context.Context) (string, error) {
 }
 
 func defaultPlanningProfile() Profile {
-	p := Profile{ID: profileID, Timezone: "UTC", WeekStart: "monday", ReserveMinutes: 60, FocusSessionMinutes: 45, Revision: 1}
+	p := Profile{ID: profileID, Timezone: "UTC", WeekStart: "monday", ReserveMinutes: 60, FocusSessionMinutes: 45, DefaultFlexibleMinutes: DefaultFlexibleMinutes, Revision: 1}
 	p.DailyCapacityMinutes = LongestDayMinutes(DefaultWeeklyHours(p.Timezone))
 	return p
 }
@@ -58,7 +58,19 @@ func readPlanningProfile(ctx context.Context, db database.SQLExecutor, owner str
 		return Profile{}, err
 	}
 	p.DailyCapacityMinutes = LongestDayMinutes(hours.Windows)
-	return p, nil
+	p.DefaultFlexibleMinutes, err = ReadDefaultFlexibleMinutes(ctx, db, owner)
+	return p, err
+}
+
+// ReadDefaultFlexibleMinutes is the owner's length for flexible work with no
+// estimate, DefaultFlexibleMinutes until they choose one.
+func ReadDefaultFlexibleMinutes(ctx context.Context, db database.SQLExecutor, owner string) (int, error) {
+	minutes := DefaultFlexibleMinutes
+	err := db.QueryRowContext(ctx, `SELECT minutes FROM actor_flexible_defaults WHERE owner_subject=? AND id='default'`, owner).Scan(&minutes)
+	if errors.Is(err, sql.ErrNoRows) {
+		return DefaultFlexibleMinutes, nil
+	}
+	return minutes, err
 }
 
 func readAvailabilityWindows(ctx context.Context, db database.SQLExecutor, owner string) ([]AvailabilityWindow, error) {
@@ -131,6 +143,12 @@ func (r *sqliteRepository) Update(ctx context.Context, in UpdateInput) (Profile,
 	}
 	if n != 1 {
 		return Profile{}, ErrRevisionConflict{}
+	}
+	if in.DefaultFlexibleMinutes != 0 {
+		if _, err := r.db.ExecContext(ctx, `INSERT INTO actor_flexible_defaults(owner_subject,id,minutes) VALUES(?,'default',?)
+			ON CONFLICT(owner_subject,id) DO UPDATE SET minutes=excluded.minutes`, owner, in.DefaultFlexibleMinutes); err != nil {
+			return Profile{}, err
+		}
 	}
 	return r.Get(ctx)
 }

@@ -14,8 +14,24 @@ import (
 	_ "modernc.org/sqlite"
 	"nutrition-planner/internal/profile"
 	"nutrition-planner/internal/recipe"
+	"nutrition-planner/internal/starter"
 	"nutrition-planner/internal/workspace"
 )
+
+// Preview the current catalog before adding test recipes. Catalog growth
+// must not obscure missing, duplicated, or misclassified fixture meals.
+func starterCounts(t *testing.T, ctx context.Context, h *connectHandler, candidate *v1.ApplyProfileRequest) *v1.PreviewProfileResponse {
+	t.Helper()
+	preview, err := h.PreviewProfile(ctx, connect.NewRequest(candidate))
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := preview.Msg
+	if got, want := int(counts.MatchingMeals+counts.ExcludedMeals+counts.NeedsReviewMeals), len(starter.Available(candidate.WorkspaceId, nil)); got != want {
+		t.Fatalf("preview counted %d starters, want %d", got, want)
+	}
+	return counts
+}
 
 func TestApplyProfileCountsRecipesByOneCompleteMethodAndStoredDeviceFunctions(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
@@ -37,6 +53,12 @@ func TestApplyProfileCountsRecipesByOneCompleteMethodAndStoredDeviceFunctions(t 
 		t.Fatal(err)
 	}
 	recipes := recipe.NewService(recipe.NewSQLiteRepository(db, clock))
+	h := NewConnectHandler(profile.NewService(profile.NewSQLiteRepository(db, clock)), workspaces, recipes, nil)
+	ctx = identity.WithPrincipal(ctx, identity.Principal{Subject: "owner", Verified: true})
+	candidate := &v1.ApplyProfileRequest{
+		WorkspaceId: ws.ID, Preset: "everything", Appliances: []string{"oven"}, ReplaceKitchenDevices: true, KitchenDevices: []*v1.KitchenDevice{{Id: "range-1", Type: "range", Count: 1, Capacity: "4 burners", Capabilities: []string{"oven"}}},
+	}
+	base := starterCounts(t, ctx, h, candidate)
 	if _, err := recipes.Create(ctx, recipe.CreateInput{WorkspaceID: ws.ID, Name: "Roast", RequiredAppliances: []string{"oven", "slow_cooker"}, Methods: []recipe.Method{
 		{ID: "slow-cook", Name: "Slow cook", PreparationMode: "cooking", RequiredAppliances: []string{"slow_cooker"}, RequiredDeviceFunctions: []string{"slow_cook"}},
 		{ID: "oven", Name: "Oven", PreparationMode: "cooking", RequiredAppliances: []string{"oven"}, RequiredDeviceFunctions: []string{"oven"}},
@@ -46,17 +68,12 @@ func TestApplyProfileCountsRecipesByOneCompleteMethodAndStoredDeviceFunctions(t 
 	if _, err := recipes.Create(ctx, recipe.CreateInput{WorkspaceID: ws.ID, Name: "Pressure", Methods: []recipe.Method{{ID: "pressure", Name: "Pressure", PreparationMode: "cooking", RequiredAppliances: []string{"pressure_cooker"}, RequiredDeviceFunctions: []string{"pressure_cook"}}}}); err != nil {
 		t.Fatal(err)
 	}
-	h := NewConnectHandler(profile.NewService(profile.NewSQLiteRepository(db, clock)), workspaces, recipes, nil)
-	ctx = identity.WithPrincipal(ctx, identity.Principal{Subject: "owner", Verified: true})
-	response, err := h.ApplyProfile(ctx, connect.NewRequest(&v1.ApplyProfileRequest{
-		WorkspaceId: ws.ID, Preset: "everything", Appliances: []string{"oven"}, ReplaceKitchenDevices: true, KitchenDevices: []*v1.KitchenDevice{{Id: "range-1", Type: "range", Count: 1, Capacity: "4 burners", Capabilities: []string{"oven"}}},
-	}))
+	response, err := h.ApplyProfile(ctx, connect.NewRequest(candidate))
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The bundled starter library and saved roast fit the oven profile;
-	// the pressure-only recipe is counted once as excluded.
-	if response.Msg.MatchingMeals != 8 || response.Msg.ExcludedMeals != 11 || response.Msg.NeedsReviewMeals != 0 {
+	// Roast has one viable method. Pressure has none.
+	if response.Msg.MatchingMeals != base.MatchingMeals+1 || response.Msg.ExcludedMeals != base.ExcludedMeals+1 || response.Msg.NeedsReviewMeals != base.NeedsReviewMeals {
 		t.Fatalf("method eligibility counts=%d matching, %d excluded, %d needs review", response.Msg.MatchingMeals, response.Msg.ExcludedMeals, response.Msg.NeedsReviewMeals)
 	}
 	if got := response.Msg.Profile.KitchenDevices; len(got) != 1 || got[0].Id != "range-1" || len(got[0].Capabilities) != 1 || got[0].Capabilities[0] != "oven" {
@@ -85,6 +102,17 @@ func TestApplyProfilePersistsNonDefaultDietaryRulesAndReportsHardExclusions(t *t
 		t.Fatal(err)
 	}
 	recipes := recipe.NewService(recipe.NewSQLiteRepository(db, clock))
+	h := NewConnectHandler(profile.NewService(profile.NewSQLiteRepository(db, clock)), workspaces, recipes, nil)
+	ctx = identity.WithPrincipal(ctx, identity.Principal{Subject: "owner", Verified: true})
+	initialRevision := int64(0)
+	candidate := &v1.ApplyProfileRequest{
+		WorkspaceId:      ws.ID,
+		Preset:           "vegetarian",
+		ExcludedGroups:   []string{"soy"},
+		Allergies:        []string{"peanut"},
+		ExpectedRevision: &initialRevision,
+	}
+	base := starterCounts(t, ctx, h, candidate)
 	for _, item := range []recipe.CreateInput{
 		{WorkspaceID: ws.ID, Name: "Meat meal", Groups: []string{"meat"}, AllergenEvidence: map[string]string{"peanut": "declared-absent-within-scope"}},
 		{WorkspaceID: ws.ID, Name: "Soy meal", Groups: []string{"soy"}, AllergenEvidence: map[string]string{"peanut": "declared-absent-within-scope"}},
@@ -95,16 +123,6 @@ func TestApplyProfilePersistsNonDefaultDietaryRulesAndReportsHardExclusions(t *t
 		if _, err := recipes.Create(ctx, item); err != nil {
 			t.Fatal(err)
 		}
-	}
-	h := NewConnectHandler(profile.NewService(profile.NewSQLiteRepository(db, clock)), workspaces, recipes, nil)
-	ctx = identity.WithPrincipal(ctx, identity.Principal{Subject: "owner", Verified: true})
-	initialRevision := int64(0)
-	candidate := &v1.ApplyProfileRequest{
-		WorkspaceId:      ws.ID,
-		Preset:           "vegetarian",
-		ExcludedGroups:   []string{"soy"},
-		Allergies:        []string{"peanut"},
-		ExpectedRevision: &initialRevision,
 	}
 	preview, err := h.PreviewProfile(ctx, connect.NewRequest(candidate))
 	if err != nil {
@@ -141,10 +159,8 @@ func TestApplyProfilePersistsNonDefaultDietaryRulesAndReportsHardExclusions(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The expanded starter library includes matches, hard exclusions, and
-	// meals that need decisive peanut evidence. Preview and apply must count
-	// each available recipe exactly once.
-	if response.Msg.MatchingMeals != 1 || response.Msg.ExcludedMeals != 15 || response.Msg.NeedsReviewMeals != 5 {
+	// Meat and soy are excluded. Only the reviewed lunch is eligible.
+	if response.Msg.MatchingMeals != base.MatchingMeals+1 || response.Msg.ExcludedMeals != base.ExcludedMeals+2 || response.Msg.NeedsReviewMeals != base.NeedsReviewMeals+1 {
 		t.Fatalf("counts=%d matching, %d excluded, %d need review", response.Msg.MatchingMeals, response.Msg.ExcludedMeals, response.Msg.NeedsReviewMeals)
 	}
 	if preview.Msg.MatchingMeals != response.Msg.MatchingMeals || preview.Msg.ExcludedMeals != response.Msg.ExcludedMeals || preview.Msg.NeedsReviewMeals != response.Msg.NeedsReviewMeals {

@@ -60,6 +60,20 @@ function purchaseRequestAt(index: number): PurchaseRequest {
 
 describe("GroceriesPage", () => {
   beforeEach(async () => { await i18n.changeLanguage("en"); localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); getShoppingPreview.mockReset(); getPlan.mockResolvedValue({ hasPlan: false }); getCoverage.mockResolvedValue([]); setShoppingChecked.mockResolvedValue(true); setShoppingHaveThis.mockResolvedValue(true); confirmShoppingPurchases.mockResolvedValue(undefined); listInventoryEvents.mockResolvedValue([]); listInventoryBatches.mockResolvedValue([]); listRecipes.mockResolvedValue([]); getProfile.mockResolvedValue(undefined); exportGroceriesCSV.mockResolvedValue({ filename: "daily-groceries.csv", content: "key,label\n", revision: 1n }); });
+  it("opens an unscoped list for today and the next six local dates", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 29, 22, 30));
+      getShoppingPreview.mockResolvedValue({ revision: 7n, lines: [] });
+      renderWithProviders(<GroceriesPage />);
+      await waitFor(() => expect(getShoppingPreview).toHaveBeenCalledWith({
+        workspaceId: "w1", expectedRevision: -1n, fromDate: "2026-12-29", toDate: "2027-01-04",
+      }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("adds a household item, shops in the saved aisle order, and records it on the receipt", async () => {
     const pantry = { key: "ingredient:rice", aisle: "pantry", label: "Rice", need: "300 g", stock: "unknown", missing: "300 g", packageCount: "unknown", price: "unknown", sourceRecipeIds: [], checked: false, haveThis: false };
     const initial = { revision: 1n, lines: [pantry], aisleOrder: ["pantry", "household", "other"], manualHistory: [] };
@@ -571,7 +585,7 @@ describe("GroceriesPage", () => {
       latestPurchaseReview: { reviewId, createdAt: "2026-10-11T10:00:00Z", recoveryAvailable: false, lines: [{ ...lines[0], amount: "40" }] },
     });
     renderWithProviders(<GroceriesPage />);
-    expect(await screen.findByRole("heading", { name: i18n.t("groceries.heading") })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: i18n.t(strings.layout.nav.groceries) })).toBeInTheDocument();
     await waitFor(() => expect(localStorage.getItem("nutrition-planner.groceries.pending-purchase:w1")).toBeNull());
     expect(screen.queryByRole("region", { name: "Purchase preview" })).not.toBeInTheDocument();
     expect(confirmShoppingPurchases).not.toHaveBeenCalled();
@@ -686,7 +700,7 @@ describe("GroceriesPage", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     renderWithProviders(<GroceriesPage />);
     await userEvent.click(await screen.findByText(i18n.t(strings.groceries.export)));
-    await userEvent.click(screen.getByRole("button", { name: i18n.t(strings.groceries.csv) }));
+    await userEvent.click(screen.getByRole("button", { name: i18n.t(strings.groceries.csvAll) }));
     expect(exportGroceriesCSV).toHaveBeenCalledWith({ workspaceId: "w1", expectedRevision: 1n });
     expect(createObjectURL).toHaveBeenCalled();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:test");

@@ -641,41 +641,32 @@ func (h *connectHandler) GetPlan(ctx context.Context, req *connect.Request[v1.Ge
 	if fromErr != nil || toErr != nil || to.Before(from) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("from_date and to_date must be valid ordered YYYY-MM-DD dates"))
 	}
-	ownerWorkspace, err := h.workspaces.Get(ctx, req.Msg.WorkspaceId, ownerSubject)
-	if err != nil {
+	if _, err := h.workspaces.Get(ctx, req.Msg.WorkspaceId, ownerSubject); err != nil {
 		return nil, planningWorkspaceError(err)
 	}
-	plan, err := h.plans.GetSnapshot(ctx, req.Msg.WorkspaceId, req.Msg.FromDate, req.Msg.ToDate)
+	revision, raw, err := h.plans.Get(ctx, req.Msg.WorkspaceId)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	revision, raw := plan.Revision, plan.Raw
+	reads := *h
+	reads.recipes = newRecipeReads(h.recipes)
 	draft := internal.Draft{Occurrences: []internal.Occurrence{}, Unresolved: []internal.Unresolved{}}
 	if raw != "" {
 		if err := json.Unmarshal([]byte(raw), &draft); err != nil {
 			return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("decode saved plan: %w", err))
 		}
-		if err := h.validatePlanWorkspaceReferences(ctx, req.Msg.WorkspaceId, raw); err != nil {
+		if err := reads.validatePlanWorkspaceReferences(ctx, req.Msg.WorkspaceId, draft); err != nil {
 			if errors.Is(err, errPlanRecipeReferenceUnavailable) {
 				return nil, connect.NewError(connect.CodeAborted, errors.New("saved plan references unavailable workspace recipes"))
 			}
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
 	}
-	items, kitchen, err := h.prepRecipes(ctx, req.Msg.WorkspaceId, draft.Occurrences, req.Msg.FromDate, req.Msg.ToDate)
+	items, kitchen, err := reads.prepRecipes(ctx, req.Msg.WorkspaceId, draft.Occurrences, req.Msg.FromDate, req.Msg.ToDate)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	prep := internal.BuildPrepWorkload(draft.Occurrences, items, kitchen.KitchenDevices, req.Msg.FromDate, req.Msg.ToDate)
-	handoff := savedPrepHandoff(ownerWorkspace, plan, kitchen, prep)
-	if handoff != nil {
-		// A restore can replace the saved plan and rebase the profile
-		// revision. Suppress the handoff if it crossed that boundary.
-		latestWorkspace, err := h.workspaces.Get(ctx, ownerWorkspace.ID, ownerSubject)
-		if err != nil || latestWorkspace.Revision != ownerWorkspace.Revision {
-			handoff = nil
-		}
-	}
 	draft.Occurrences = filterOccurrences(draft.Occurrences, req.Msg.FromDate, req.Msg.ToDate)
 	draft.Unresolved = filterUnresolved(draft.Unresolved, req.Msg.FromDate, req.Msg.ToDate)
 	var nutritionFit []nutrition.PlanDayFit
@@ -685,7 +676,7 @@ func (h *connectHandler) GetPlan(ctx context.Context, req *connect.Request[v1.Ge
 			return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("assess saved-plan nutrition: %w", err))
 		}
 	}
-	encoded, err := json.Marshal(draftWithPrep{Draft: draft, Prep: prep, PrepHandoff: handoff, NutritionFit: nutritionFit})
+	encoded, err := json.Marshal(draftWithPrep{Draft: draft, Prep: prep, NutritionFit: nutritionFit})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -1302,7 +1293,8 @@ func (h *connectHandler) GetShoppingPreview(ctx context.Context, req *connect.Re
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	lines, demand, recipes, err := shopping.ProjectDemand(ctx, h.recipes, req.Msg.WorkspaceId, demands[0], checked, fromDate, toDate, h.shoppingEvidence)
+	reads := newRecipeReads(h.recipes)
+	lines, demand, recipes, err := shopping.ProjectDemand(ctx, reads, req.Msg.WorkspaceId, demands[0], checked, fromDate, toDate, h.shoppingEvidence)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -1315,7 +1307,7 @@ func (h *connectHandler) GetShoppingPreview(ctx context.Context, req *connect.Re
 	out.Preparations = shoppingPreparationMessages(shopping.DemandPreparations(draft, demand, recipes))
 	if previous != nil {
 		priorDemand := shopping.ScopeDemand(demands[1], fromDate, toDate)
-		priorRecipes, err := shopping.LoadSelectedRecipes(ctx, h.recipes, req.Msg.WorkspaceId, priorDemand)
+		priorRecipes, err := shopping.LoadSelectedRecipes(ctx, reads, req.Msg.WorkspaceId, priorDemand)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
@@ -1661,11 +1653,7 @@ func validateDraftDates(draft internal.Draft) error {
 	return nil
 }
 
-func (h *connectHandler) validatePlanWorkspaceReferences(ctx context.Context, workspaceID, raw string) error {
-	var draft internal.Draft
-	if err := json.Unmarshal([]byte(raw), &draft); err != nil {
-		return err
-	}
+func (h *connectHandler) validatePlanWorkspaceReferences(ctx context.Context, workspaceID string, draft internal.Draft) error {
 	for _, occurrence := range draft.Occurrences {
 		if occurrence.RecipeID == "" {
 			continue

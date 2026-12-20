@@ -2,6 +2,7 @@ package calendar
 
 import (
 	"context"
+	"personal-planner/internal/placement"
 	"strings"
 	"time"
 
@@ -44,13 +45,13 @@ func (r *sqliteRepository) externalBusyOn(ctx context.Context, db database.SQLEx
 		if err := rows.Scan(&connectionID, &calendarID, &id, &occurrence, &title, &start, &duration); err != nil {
 			return externalBusyResult{}, err
 		}
-		interval := capacityInterval{start: start, end: start + duration}
+		interval := capacityInterval{Start: start, End: start + duration}
 		if !kinds.counts(ConnectedCalendarSourceID(connectionID, calendarID)) {
 			result.uncounted = append(result.uncounted, interval)
 			continue
 		}
 		result.intervals = append(result.intervals, interval)
-		result.holds = append(result.holds, DayHold{ID: "imported/" + id, Title: title, Kind: "imported", Start: interval.start, End: interval.end, AllDay: interval.start == 0 && interval.end == 1440})
+		result.holds = append(result.holds, DayHold{ID: "imported/" + id, Title: title, Kind: "imported", Start: interval.Start, End: interval.End, AllDay: interval.Start == 0 && interval.End == 1440})
 		// An occurrence has one slice per civil day it touches.
 		if occurrence == "" {
 			occurrence, _, _ = strings.Cut(id, "/")
@@ -61,7 +62,7 @@ func (r *sqliteRepository) externalBusyOn(ctx context.Context, db database.SQLEx
 		return externalBusyResult{}, err
 	}
 	result.events = len(eventIDs)
-	result.minutes = intervalUnionMinutes(append([]capacityInterval(nil), result.intervals...))
+	result.minutes = placement.UnionMinutes(append([]capacityInterval(nil), result.intervals...))
 	return result, nil
 }
 

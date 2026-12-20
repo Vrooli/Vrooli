@@ -13,6 +13,7 @@ import (
 	internal "nutrition-planner/internal/nutrition"
 	"nutrition-planner/internal/planning"
 	"nutrition-planner/internal/supplement"
+	"nutrition-planner/internal/timing"
 )
 
 func (h *connectHandler) GetCoverage(ctx context.Context, req *connect.Request[v1.GetCoverageRequest]) (*connect.Response[v1.GetCoverageResponse], error) {
@@ -104,6 +105,11 @@ func (h *connectHandler) SetMealIntake(ctx context.Context, req *connect.Request
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a saved plan revision, a positive eaten quantity, and an explicit remaining quantity at or above zero are required"))
 	}
 	row := internal.MealIntake{Date: m.Date, SlotName: m.SlotName, RecipeID: m.RecipeId, RecipeRevision: m.RecipeRevision, Quantity: quantity, RemainingQuantity: remaining}
+	eaten, err := eatenMinute(m)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	row.EatenMinute = eaten
 	if m.Undo {
 		var reviewedRevision int64
 		if m.ExpectedIntake != nil {
@@ -157,7 +163,36 @@ func parseMealQuantity(value string, zeroOK bool) (decimalx.Decimal, error) {
 }
 
 func mealIntakeToProto(item internal.MealIntake) *v1.MealIntake {
-	return &v1.MealIntake{SlotName: item.SlotName, RecipeId: item.RecipeID, RecipeRevision: item.RecipeRevision, Quantity: item.Quantity.String(), RemainingQuantity: item.RemainingQuantity.String()}
+	result := &v1.MealIntake{SlotName: item.SlotName, RecipeId: item.RecipeID, RecipeRevision: item.RecipeRevision, Quantity: item.Quantity.String(), RemainingQuantity: item.RemainingQuantity.String()}
+	if item.EatenMinute != nil {
+		minute := int32(*item.EatenMinute)
+		result.EatenMinute = &minute
+	}
+	return result
+}
+
+// eatenMinute resolves when the meal was eaten: the stated minute wins;
+// otherwise a log captured on the meal's day near its usual time stands for
+// it; anything else stays unknown so it never teaches a wrong time.
+func eatenMinute(m *v1.SetMealIntakeRequest) (*int, error) {
+	if m.EatenMinute != nil {
+		minute := int(*m.EatenMinute)
+		if !timing.ValidMinute(minute) {
+			return nil, errors.New("eaten_minute must be between 0 and 1439")
+		}
+		return &minute, nil
+	}
+	if strings.TrimSpace(m.LoggedAt) == "" {
+		return nil, nil
+	}
+	logged, err := time.Parse(time.RFC3339Nano, m.LoggedAt)
+	if err != nil {
+		return nil, errors.New("logged_at must be an RFC 3339 time with the device's UTC offset")
+	}
+	if minute, ok := timing.DefaultEatenMinute(m.SlotName, m.Date, logged); ok {
+		return &minute, nil
+	}
+	return nil, nil
 }
 
 func coverageToProto(item internal.CoverageSlice) *v1.CoverageSlice {

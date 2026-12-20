@@ -937,6 +937,58 @@
             "validated"
           ],
           "completion": "required"
+        },
+        {
+          "path": "operations/TIME-REQUESTS.md",
+          "docType": "operations-guide",
+          "title": "Time Requests",
+          "aliases": [
+            "time requests",
+            "app requests",
+            "app registry",
+            "request time from planner"
+          ],
+          "description": "How any app asks for the owner's time, how Planner places it, and the owner's per-app control",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "time-requests-contract",
+            "app-registry"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented",
+            "validated"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "operations/MACHINE-ACTIVITY.md",
+          "docType": "operations-guide",
+          "title": "Machine activity",
+          "aliases": [
+            "machine activity",
+            "fyi activity",
+            "open in app"
+          ],
+          "description": "How long-running jobs appear as FYI items and how open-in-app addresses resolve",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "machine-activity"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented",
+            "validated"
+          ],
+          "completion": "required"
         }
       ]
     },

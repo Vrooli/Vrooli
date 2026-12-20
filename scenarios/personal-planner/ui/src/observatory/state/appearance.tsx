@@ -53,6 +53,18 @@ function currentTimeZone(): string {
   }
 }
 
+/**
+ * Browser and phone chrome (status bar, Safari toolbar tint) take the top of
+ * the current sky. The colour is read from the stylesheet's `--sky-top`, so
+ * the theme tokens stay the one source; every theme-color meta gets it, since
+ * the media-scoped launch guesses would otherwise follow the device scheme.
+ */
+function paintBrowserChrome() {
+  const color = getComputedStyle(document.body).getPropertyValue("--sky-top").trim();
+  if (!color) return;
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) meta.content = color;
+}
+
 /** Runs a theme change inside a view transition when motion is allowed. */
 function withViewTransition(still: boolean, apply: () => void) {
   const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
@@ -81,6 +93,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.body.className = `${theme} ${device}${prefs.calm ? " calm" : ""}`;
+    paintBrowserChrome();
   }, [theme, device, prefs.calm]);
 
   const setSkyMode = useCallback((mode: SkyMode) => update({ sky: mode }), [update]);

@@ -41,6 +41,7 @@ import (
 	forecastsH "personal-planner/handlers/forecasts"
 	goalsH "personal-planner/handlers/goals"
 	reviewH "personal-planner/handlers/review"
+	reviewdomain "personal-planner/internal/review"
 	workH "personal-planner/handlers/work"
 	workspaceH "personal-planner/handlers/workspace"
 )
@@ -91,7 +92,7 @@ func TestPP9SyntheticWeekComposesPortfolioForecastCalendarFocusAndReview(t *test
 		focusH.Module(db, clock, logger).Mount(router)
 		forecastsH.Module(db, clock, logger).Mount(router)
 		goalsH.Module(db, clock, logger).Mount(router)
-		reviewH.Module(db, clock, logger, nil).Mount(router)
+		reviewH.Module(db, clock, logger, reviewdomain.Sources{}).Mount(router)
 		workH.Module(db, clock, logger).Mount(router)
 		workspaceH.Module(db, clock, logger).Mount(router)
 		httpServer = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {

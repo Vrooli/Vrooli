@@ -153,15 +153,34 @@ func TestGoalOutlookPromisesAndReviewOnProductionWorkspace(t *testing.T) {
 		Items: []*reviewv1.WeeklyPriority{{Kind: "work", Id: "missing"}}, ExpectedRevision: 1}, owner))
 	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 
-	// Reminder delivery: the weekly review nudge defaults to Monday 09:00.
-	delivery, err := review.GetReminderDelivery(ctx, workspaceRequest(&reviewv1.GetReminderDeliveryRequest{}, owner))
+	// Reminders: the weekly review defaults to Monday 09:00, in the app only.
+	reminders, err := review.GetReminderSettings(ctx, workspaceRequest(&reviewv1.GetReminderSettingsRequest{}, owner))
 	require.NoError(t, err)
-	require.EqualValues(t, 1, delivery.Msg.Delivery.Settings.WeeklyReviewWeekday)
-	require.EqualValues(t, 540, delivery.Msg.Delivery.Settings.WeeklyReviewMinute)
-	require.EqualValues(t, 0, delivery.Msg.Delivery.Revision)
-	require.False(t, delivery.Msg.Delivery.Available, "an unbound test workspace cannot opt into Hub delivery")
-	_, err = review.SetReminderDelivery(ctx, workspaceRequest(&reviewv1.SetReminderDeliveryRequest{Settings: delivery.Msg.Delivery.Settings}, owner))
-	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	view := reminders.Msg.View
+	require.EqualValues(t, 1, view.Revision, "revisions start at 1")
+	require.Len(t, view.Categories, len(view.Settings.Choices), "every category has a choice")
+	var weekly *reviewv1.ReminderChoice
+	for _, choice := range view.Settings.Choices {
+		if choice.Category == "weekly-review" {
+			weekly = choice
+		}
+	}
+	require.NotNil(t, weekly)
+	require.EqualValues(t, 1, weekly.Weekday)
+	require.EqualValues(t, 540, weekly.Minute)
+	require.False(t, weekly.Phone)
+	require.Equal(t, reviewv1.ReminderDeliveryState_REMINDER_DELIVERY_STATE_NOT_LINKED, view.Delivery.State, "an unbound test workspace has no recipient")
+	require.False(t, view.Delivery.PhoneAllowed)
+	weekly.Phone = true
+	_, err = review.SetReminderSettings(ctx, workspaceRequest(&reviewv1.SetReminderSettingsRequest{Settings: view.Settings}, owner))
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "phone delivery needs a linked owner")
+	weekly.Phone, weekly.Minute = false, 600
+	save := &reviewv1.SetReminderSettingsRequest{Settings: view.Settings, ExpectedRevision: view.Revision}
+	saved, err := review.SetReminderSettings(ctx, workspaceRequest(save, owner))
+	require.NoError(t, err)
+	require.EqualValues(t, 2, saved.Msg.View.Revision)
+	_, err = review.SetReminderSettings(ctx, workspaceRequest(save, owner))
+	require.Equal(t, connect.CodeAborted, connect.CodeOf(err), "a stale revision is refused")
 
 	finished, err := goals.CompleteGoal(ctx, workspaceRequest(&goalsv1.CompleteGoalRequest{Id: goal.Id, ExpectedRevision: moved.Msg.Goal.Revision, Lesson: "Short daily sessions worked."}, owner))
 	require.NoError(t, err)

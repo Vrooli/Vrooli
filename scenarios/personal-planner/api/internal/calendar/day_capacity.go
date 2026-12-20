@@ -3,6 +3,7 @@ package calendar
 import (
 	"context"
 	"fmt"
+	"personal-planner/internal/placement"
 	"time"
 )
 
@@ -101,8 +102,8 @@ func (d daySchedule) dayCapacity(date string) DayCapacity {
 // work, keeping gaps of at least minimum minutes.
 func (d daySchedule) freeIntervals(minimum int) []capacityInterval {
 	var out []capacityInterval
-	for _, gap := range subtractIntervals(d.windows, d.occupied) {
-		if gap.end-gap.start >= minimum {
+	for _, gap := range placement.Subtract(d.windows, d.occupied) {
+		if gap.End-gap.Start >= minimum {
 			out = append(out, gap)
 		}
 	}
@@ -111,8 +112,8 @@ func (d daySchedule) freeIntervals(minimum int) []capacityInterval {
 
 func minuteIntervals(items []capacityInterval) []MinuteInterval {
 	out := make([]MinuteInterval, 0, len(items))
-	for _, item := range mergeIntervals(items) {
-		out = append(out, MinuteInterval{item.start, item.end})
+	for _, item := range placement.Merge(items) {
+		out = append(out, MinuteInterval{item.Start, item.End})
 	}
 	return out
 }

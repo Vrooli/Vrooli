@@ -42,8 +42,10 @@ body.day{
   --src-train:#1f86ab; --src-backup:#6b7385; --src-deploy:#6d52c9;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%}
-body{background:#0c0b14;color:var(--fg);font:15px/1.45 var(--sans);font-variant-numeric:tabular-nums;overflow:hidden;-webkit-font-smoothing:antialiased}
+html,body{margin:0;height:100%;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+body{background:var(--sky-top,#07060f);color:var(--fg);font:15px/1.45 var(--sans);font-variant-numeric:tabular-nums;overflow:hidden;-webkit-font-smoothing:antialiased}
+/* Before the app picks day or night the page is the colour the browser chrome guessed (index.html theme-color), so launch never flashes the other sky. */
+@media (prefers-color-scheme:light){body{background:var(--sky-top,#a9c8e2)}}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 input,select,textarea{font:inherit;color:inherit}
 .serif{font-family:var(--serif);font-weight:400;letter-spacing:-.02em}
@@ -187,8 +189,12 @@ body.day .iseg .thumb{background:var(--raised)}
 .iseg button.on{color:var(--fg)}
 .iseg button:hover{color:var(--fg)}
 .iseg.text button{padding:0 14px}
+/* Fills its row (the calendar panel's lens). */
+.iseg.fill{width:100%;height:36px}
+.iseg.fill button{flex:1;height:28px}
 .tip{position:relative}
-.tip[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--fg);color:var(--bg);font-size:11.5px;font-weight:600;padding:4px 8px;border-radius:7px;z-index:30;pointer-events:none;animation:tipin .18s var(--out)}
+/* Tooltips are for pointers that can hover; on touch a tap leaves :hover stuck and the tip would sit over the page. */
+@media (hover:hover){.tip[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--fg);color:var(--bg);font-size:11.5px;font-weight:600;padding:4px 8px;border-radius:7px;z-index:30;pointer-events:none;animation:tipin .18s var(--out)}}
 @keyframes tipin{from{opacity:0;transform:translate(-50%,-3px)}}
 
 /* ---------- checkbox (animated) ---------- */
@@ -485,6 +491,9 @@ body.phone .group-h .label{white-space:nowrap;overflow:hidden;text-overflow:elli
 .focusbox .ringw{width:76px;height:76px}
 .steps2 .item{padding:7px 6px;grid-template-columns:auto 1fr}
 .steps2 .item .ti{font-size:14px}
+.item.add-step{cursor:text}
+.item.add-step .plus{width:22px;display:grid;place-items:center;color:var(--faint)}
+.step-in{border:0;background:none;outline:none;font-size:14px;min-width:0}
 .histl{position:relative;padding-left:18px;margin-top:8px;font-size:13px;color:var(--muted)}
 .histl::before{content:"";position:absolute;left:4px;top:6px;bottom:6px;width:1px;background:var(--border)}
 .histl div{position:relative;padding:3px 0}
@@ -600,6 +609,9 @@ details.rules[open] summary svg{transform:rotate(90deg)}
 .choice{display:flex;gap:6px;flex-wrap:wrap}
 .choice button{height:32px;border:1px solid var(--border);background:var(--surface);border-radius:20px;padding:0 13px;font-size:13px;transition:all .2s var(--out)}
 .choice button:hover{border-color:color-mix(in srgb,var(--fg) 30%,var(--border))}
+/* Quick answers inside a toast sentence. */
+.choice.inline{display:inline-flex;margin-inline-start:6px}
+.choice.inline button{height:26px}
 .choice button.on{background:var(--primary);color:var(--on-primary);border-color:var(--primary);box-shadow:0 4px 14px -6px var(--primary)}
 .stepbody{animation:stepin .45s var(--out)}
 @keyframes stepin{from{opacity:0;transform:translateX(16px)}}
@@ -617,6 +629,17 @@ textarea.note:focus{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(i
 .set-row:first-child{border-top:0}
 .set-row .lab{flex:1}
 .set-row .lab small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+/* Reminders pane (not in v4): category groups under a .label heading, a lead-time disclosure, nested app/lead rows. */
+.rem-group{margin-top:22px}
+.rem-group>.label{display:block;margin-bottom:2px}
+.set-row.rem-detail{padding:10px 0 10px 18px;border-top-style:dashed}
+.rem-row .btn.ghost svg{transition:transform .2s}
+.rem-row .btn.ghost[aria-expanded="true"] svg{transform:rotate(90deg)}
+[dir="rtl"] .rem-row .btn.ghost svg{transform:scaleX(-1)}
+[dir="rtl"] .rem-row .btn.ghost[aria-expanded="true"] svg{transform:rotate(90deg)}
+[dir="rtl"] .set-row.rem-detail{padding:10px 18px 10px 0}
+body.phone .set-row.rem-row{flex-wrap:wrap}
+body.phone .set-row.rem-row .lab{flex-basis:100%}
 .skyprev{width:160px;height:100px;border-radius:14px;border:2px solid var(--border);background-size:cover;background-position:30% 75%;position:relative;cursor:pointer;transition:transform .3s var(--out),border-color .2s,box-shadow .3s}
 .skyprev:hover{border-color:color-mix(in srgb,var(--fg) 30%,var(--border))}
 .skyprev.on{border-color:var(--primary);box-shadow:none}
@@ -696,7 +719,7 @@ select.field{max-width:240px;text-overflow:ellipsis}
 .minibar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 10px;border-radius:18px;width:min(560px,calc(100% - 40px));cursor:pointer;animation:mbin .6s var(--out);transition:box-shadow .3s,border-color .3s}
 .minibar:hover{border-color:color-mix(in srgb,var(--fg) 26%,var(--border))}
 @keyframes mbin{from{transform:translate(-50%,30px);opacity:0}}
-.minibar .ringw{width:40px;height:40px;flex:none}
+.minibar .ringw{width:40px;height:40px;flex:none;border:0;background:none;padding:0;cursor:pointer}
 .minibar .ringw .mid{font-size:0}
 .minibar .ringw .mid svg{width:13px;height:13px;color:var(--primary)}
 .minibar .mt{flex:1;min-width:0}
@@ -777,11 +800,14 @@ body.day .scrim{background:rgba(40,36,30,.25)}
 .focus .close{position:absolute;top:16px;right:16px;z-index:3;background:rgba(20,19,33,.7)!important;border-color:#555068!important;color:#f5eedf!important}
 .focus .side{position:absolute;left:22px;bottom:22px;width:290px;color:#d9d3e4;font-size:13px;z-index:3;padding:14px 16px;background:rgba(20,19,33,.72);border:1px solid #3c3850;border-radius:16px;backdrop-filter:blur(12px)}
 .focus .side .btn{background:transparent;border-color:#555068;color:#f5eedf}
+.focus .fhead{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#c0b9cb}
+.focus .fsub{color:#c0b9cb;font-size:13px;margin-top:6px}
 .toast{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:60;padding:10px 10px 10px 14px;display:flex;align-items:center;gap:12px;min-width:380px;max-width:calc(100% - 30px);border-radius:16px;animation:toastin .5s var(--spring)}
 @keyframes toastin{from{opacity:0;transform:translate(-50%,20px) scale(.95)}}
 .toast.out{animation:toastout .3s var(--ease) forwards}
 @keyframes toastout{to{opacity:0;transform:translate(-50%,12px) scale(.97)}}
 .toast .tring{width:22px;height:22px;flex:none}
+.toast .tbody{flex:1;min-width:0}
 .toast .tring circle{fill:none;stroke-width:2.5}
 .toast .tring .tv{stroke:var(--primary);stroke-dasharray:63;stroke-dashoffset:0;animation:tdrain var(--dur,5s) linear forwards;transform:rotate(-90deg);transform-origin:center}
 @keyframes tdrain{to{stroke-dashoffset:63}}
@@ -806,10 +832,10 @@ body.phone .focus .big{font-size:66px}
 body.phone .palette{width:100%;margin:0 10px}
 body.phone .pchips{padding-left:20px}
 body.phone .tries{grid-template-columns:1fr}
-body.phone .calpanel{width:auto;left:10px!important;right:10px}
+body.phone .calpanel{width:auto;left:10px!important;right:10px;max-height:calc(100% - var(--pop-y,0px) - 82px - env(safe-area-inset-bottom) - 10px)}
 body.phone .oat-acts{grid-template-columns:repeat(5,1fr);gap:5px}
 body.phone .oat-acts button{font-size:11px;padding:10px 2px 8px}
-body.phone .stack{height:340px}
+body.phone .stack{height:clamp(230px,calc(100dvh - 470px),340px)}
 body.phone .ocard .ot{font-size:26px}
 body.phone .L-cal{height:250px}
 body.phone .L-settings{width:100%;height:46%;top:0;bottom:auto;-webkit-mask-image:linear-gradient(#000 40%,transparent);mask-image:linear-gradient(#000 40%,transparent)}
@@ -850,12 +876,12 @@ body.calm *,body.calm *::before,body.calm *::after{animation-duration:.01ms!impo
 .rail.mini .nav{justify-content:center;padding:0;gap:0}
 .rail.mini .badge{position:absolute;top:4px;right:6px;min-width:16px;height:16px;padding:0 4px;font-size:10px;line-height:16px}
 .rail.mini .foot{display:none}
-.tip.tip-r[data-tip]:hover::after{top:50%;left:calc(100% + 10px);transform:translateY(-50%);animation:tipinr .18s var(--out)}
+@media (hover:hover){.tip.tip-r[data-tip]:hover::after{top:50%;left:calc(100% + 10px);transform:translateY(-50%);animation:tipinr .18s var(--out)}}
 @keyframes tipinr{from{opacity:0;transform:translate(-3px,-50%)}}
-.rail .railtog.tip[data-tip]:hover::after{top:50%;left:calc(100% + 8px);transform:translateY(-50%);animation:tipinr .18s var(--out)}
+@media (hover:hover){.rail .railtog.tip[data-tip]:hover::after{top:50%;left:calc(100% + 8px);transform:translateY(-50%);animation:tipinr .18s var(--out)}}
 /* sky segmented control in the top bar */
 .iseg.sky button{min-width:36px;padding:0 9px}
-.iseg.sky .tip[data-tip]:hover::after{left:auto;right:0;transform:none;animation:none}
+@media (hover:hover){.iseg.sky .tip[data-tip]:hover::after{left:auto;right:0;transform:none;animation:none}}
 
 /* ---------- round 3: pressable day-fit bar ---------- */
 .fitlegend .lg{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:3px 7px;margin:-3px -7px;border-radius:7px;color:var(--muted);font-size:12.5px;cursor:pointer;transition:background .15s,color .15s}
@@ -934,6 +960,20 @@ body.phone .L-constellation text{display:none}
 #root{position:fixed;inset:0}
 .cap-bar{text-align:left;font:inherit}
 .tabbar{padding-bottom:env(safe-area-inset-bottom);height:calc(82px + env(safe-area-inset-bottom))}
+/* Phone edges: the sky paints under the status bar and home indicator
+   (index.html asks iOS for a translucent status bar); content and every
+   floating layer step inside the safe area. */
+.app{padding-top:env(safe-area-inset-top)}
+.focus .close{top:calc(16px + env(safe-area-inset-top))}
+.focus .side{bottom:calc(22px + env(safe-area-inset-bottom))}
+.scrim{padding-top:calc(9vh + env(safe-area-inset-top))}
+/* Tab bar (82) + mini bar zone (92 + its 62) + 16 of air: the last row scrolls clear of both. */
+body.phone .content{padding-bottom:calc(172px + env(safe-area-inset-bottom))}
+body.phone .minibar{bottom:calc(92px + env(safe-area-inset-bottom))}
+body.phone .toast{bottom:calc(160px + env(safe-area-inset-bottom))}
+body.phone .drawer .db{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.sheet{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+body.phone .drawer{max-height:calc(100% - env(safe-area-inset-top) - 8px)}
 /* Workspace gate: shown before admission, centred over the sky. */
 .access-gate{align-items:center;justify-content:center;padding:16px}
 .access-card{position:relative;z-index:2;width:min(100%,400px);display:grid;gap:12px;justify-items:start;padding:26px}
@@ -948,3 +988,60 @@ body.phone .L-constellation text{display:none}
 .handoff-problem{color:var(--warning);font-size:14px;margin:12px 0 0}
 body.phone .handoff{padding:18px}
 body.phone .handoff .ot{font-size:24px}
+/* A web address inside an app's text (Portfolio actions, source notes). */
+.textlink{color:var(--primary);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--primary) 45%,transparent);text-underline-offset:2px;overflow-wrap:anywhere}
+.textlink:hover{text-decoration-color:var(--primary)}
+
+/* ---------- Phone polish (R5-phone) ----------
+   Touch size, tab bar, panels, capture and sheets at phone widths. Controls
+   drawn smaller than 44px keep their look and gain a centred 44px hit area
+   (--tap); controls with room are sized up. */
+body.phone{--tap:44px}
+/* iOS zooms the page into any field under 16px. */
+body.phone :where(input,select,textarea){font-size:16px}
+body.phone .pal-field input{font-size:19px}
+body.phone .iconbtn:not(.sm){width:var(--tap);height:var(--tap)}
+body.phone .btn:not(.sm):not(.lg){height:var(--tap)}
+body.phone .btn.sm{height:36px}
+body.phone .field{height:var(--tap)}
+body.phone .iseg{height:50px}
+body.phone .iseg button{height:var(--tap);min-width:var(--tap)}
+body.phone .mini-seg button{height:var(--tap);min-width:var(--tap)}
+body.phone .minibar .ringw{width:var(--tap);height:var(--tap)}
+body.phone :is(.iconbtn.sm,.btn.sm,.tbtn,.chk,.link,.sw-tog,.seg2,.fitlegend .lg,.pc .px,.pc .pv,.padd,.vchip,.kind,.srow .sw,.choice button,.dateonly button){position:relative}
+body.phone :is(.iconbtn.sm,.btn.sm,.tbtn,.chk,.link,.sw-tog,.seg2,.fitlegend .lg,.pc .px,.pc .pv,.padd,.vchip,.kind,.srow .sw,.choice button,.dateonly button)::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,var(--tap));height:max(100%,var(--tap));transform:translate(-50%,-50%)}
+/* Capture chips get room for a finger; the remove button's hit area stays inside its own chip row. */
+body.phone .pc,body.phone .padd{height:40px}
+body.phone .pc .px{width:32px;height:32px}
+/* Tab bar: each tab is the full height of the bar above the home indicator, and the bar is opaque enough that nothing reads through under the indicator. */
+.tabbar{background:color-mix(in srgb,var(--bg) 90%,transparent)}
+.tabbar button{height:64px}
+/* Keyboard hints mean nothing without a keyboard; the capture sentence is committed with the keyboard's own Return key. */
+body.phone .pfoot span:has(kbd),body.phone .pdest kbd{display:none}
+.pal-field input:placeholder-shown{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+/* Layers taller than the visible area (capture with the keyboard up) scroll instead of being cut. */
+body.phone .scrim{overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+body.phone .scrim.bottom{align-items:flex-end;padding:0}
+.sheet .set-row{width:100%;background:none;border-width:1px 0 0;text-align:left}
+.sheet .sky-row{margin-top:12px}
+body.phone .topbar .brand{padding:0;font-size:19px}
+body.phone .topbar .brand img{width:28px;height:28px}
+/* The goal timeline's end flag keeps its label inside the card. */
+body.phone .land{margin-right:44px}
+body.phone .lens{height:var(--tap)}
+body.phone .navpair{height:calc(var(--tap) + 2px)}
+body.phone .fbtn{min-height:var(--tap)}
+body.phone label.row{min-height:var(--tap)}
+body.phone input[type=checkbox],body.phone input[type=radio]{width:20px;height:20px}
+.field-row input[type=file]{min-width:0;max-width:100%}
+/* Quick successive taps (ticking several tasks) must not double-tap-zoom the page; scrolling and pinch stay.
+   Only tap targets are listed: drag surfaces (swipe card, sliders, hour handles) keep their own touch-action. */
+body.phone :is(button,a,label,select,.item,.wb,.minibar,.pres){touch-action:manipulation}
+/* Scrolling past either end of the page stays inside it (no pull-to-refresh, no chaining into the sky). */
+.content{overscroll-behavior-y:contain}
+/* Landscape on a notched phone: the notch sits beside the app, not over it. */
+.app{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+body.phone .step-in{padding:10px 0;margin:-10px 0}
+body.phone input[type=file]{min-height:var(--tap)}
+/* Action rows (a primary and a secondary button) wrap instead of running off a narrow screen. */
+body.phone .row:has(> .btn){flex-wrap:wrap}

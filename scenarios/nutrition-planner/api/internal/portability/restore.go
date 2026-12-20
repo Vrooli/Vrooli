@@ -82,6 +82,7 @@ type workspaceCheckpointState struct {
 	SupplementSchedules []supplement.Schedule    `json:"supplementSchedules"`
 	SupplementIntakes   []supplement.Intake      `json:"supplementIntakes"`
 	CatalogRevisions    []catalog.Revision       `json:"catalogRevisions"`
+	Activities          []nutrition.Activity     `json:"activities"`
 	MealIntakes         []nutrition.MealIntake   `json:"mealIntakes"`
 	Stock               *StockSnapshot           `json:"stock,omitempty"`
 	Cooking             *CookingSnapshot         `json:"cooking,omitempty"`
@@ -313,6 +314,24 @@ func (r *sqliteRestorer) ApplyReviewedWorkspace(ctx context.Context, workspaceID
 	if err := replaceIntakeEvents(ctx, tx, workspaceID, envelope, remap); err != nil {
 		return RestoreResult{}, err
 	}
+	if containsString(envelope.Manifest.RecordKinds, activityKind) {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM nutrition_activities WHERE workspace_id=?", workspaceID); err != nil {
+			return RestoreResult{}, err
+		}
+		store := nutrition.NewActivityStore(tx)
+		for _, record := range envelope.Records {
+			if record.Kind != activityKind {
+				continue
+			}
+			var a nutrition.Activity
+			if err := json.Unmarshal(record.Data, &a); err != nil {
+				return RestoreResult{}, err
+			}
+			if _, err := store.Record(ctx, workspaceID, a); err != nil {
+				return RestoreResult{}, err
+			}
+		}
+	}
 	if err := replaceMealIntakes(ctx, tx, workspaceID, sourceWorkspace, envelope, remap); err != nil {
 		return RestoreResult{}, err
 	}
@@ -442,6 +461,7 @@ func (snapshot workspaceCheckpointState) recordCounts() (map[string]int32, error
 		supplementIntakeKind:           len(snapshot.SupplementIntakes),
 		"catalog_revision":             len(snapshot.CatalogRevisions),
 		"meal_intake":                  len(snapshot.MealIntakes),
+		activityKind:                   len(snapshot.Activities),
 	} {
 		if err := setCount(kind, value); err != nil {
 			return nil, err
@@ -543,6 +563,12 @@ func (r *sqliteRestorer) snapshotWorkspace(ctx context.Context, tx *sql.Tx, work
 		SupplementIntakes: append([]supplement.Intake{}, previousSupplementIntakes...),
 		CatalogRevisions:  append([]catalog.Revision{}, previousCatalog...),
 		MealIntakes:       append([]nutrition.MealIntake{}, previousMealIntakes...),
+	}
+	if containsString(recordKinds, activityKind) {
+		checkpoint.Activities, err = nutrition.NewActivityStore(tx).All(ctx, workspaceID)
+		if err != nil {
+			return workspaceCheckpointState{}, err
+		}
 	}
 	if containsString(recordKinds, stockEventKind) {
 		checkpoint.Stock, err = readStockSnapshot(ctx, tx, workspaceID)
@@ -673,7 +699,7 @@ func (r *sqliteRestorer) RecoverReviewedCheckpoint(ctx context.Context, workspac
 		}
 		envelope.Records = append(envelope.Records, Record{Kind: "intake_event", ID: event.EventID, Data: data})
 	}
-	if err := appendNutritionRecords(&envelope, workspaceID, previous.CatalogRevisions, previous.MealIntakes); err != nil {
+	if err := appendNutritionRecords(&envelope, workspaceID, previous.CatalogRevisions, previous.MealIntakes, previous.Activities); err != nil {
 		return CheckpointRecoveryResult{}, err
 	}
 	if err := appendStockRecords(&envelope, workspaceID, previous.Stock); err != nil {

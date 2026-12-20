@@ -198,6 +198,9 @@ func (h *connectHandler) ChangeAllocation(ctx context.Context, req *connect.Requ
 		in.Split = &d.AllocationSplit{LocalDate: split.LocalDate, StartMinutes: int(split.StartMinutes), DurationMinutes: int(split.DurationMinutes), SetupMinutes: int(split.SetupMinutes)}
 	}
 	in.Cancel = req.Msg.GetCancel() != nil
+	if req.Msg.GetUnpin() != nil {
+		in.Unpin = true
+	}
 	if lock := req.Msg.GetSetLock(); lock != nil {
 		in.SetLocked = &lock.Locked
 	}

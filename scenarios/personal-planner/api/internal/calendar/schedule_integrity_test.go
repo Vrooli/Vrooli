@@ -10,10 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vrooli/api-core/schedule"
 	"personal-planner/internal/sessionpolicy"
 	"personal-planner/internal/workdeps"
 	"personal-planner/internal/workspace"
+
+	"github.com/vrooli/api-core/schedule"
 )
 
 const (

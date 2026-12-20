@@ -2,6 +2,7 @@ package calendar
 
 import (
 	"fmt"
+	"personal-planner/internal/placement"
 	"sort"
 	"time"
 )
@@ -38,7 +39,7 @@ func planWorkPolicy(horizon []proposalHorizonDay, item ProposedPlacement, reques
 		start = sessionReleaseStart(*day, start, release)
 		free := sessionWindows(*day, start)
 		for _, slot := range free {
-			longest = max(longest, slot.end-slot.start)
+			longest = max(longest, slot.End-slot.Start)
 		}
 		chunks, work := choosePolicyChunks(free, day.freeMinutes, remaining, minimum, rules, !rules.shortFinal && index+1 < len(horizon))
 		for _, chunk := range chunks {
@@ -76,14 +77,14 @@ func sessionReleaseStart(day proposalHorizonDay, start int, release time.Time) i
 }
 
 func sessionWindows(day proposalHorizonDay, start int) []capacityInterval {
-	return subtractIntervals(day.schedule.windows, append(append([]capacityInterval(nil), day.schedule.occupied...), capacityInterval{0, start}))
+	return placement.Subtract(day.schedule.windows, append(append([]capacityInterval(nil), day.schedule.occupied...), capacityInterval{Start: 0, End: start}))
 }
 
 func bookPolicyChunk(day *proposalHorizonDay, item ProposedPlacement, chunk capacityInterval, setup int) ProposedPlacement {
-	duration := chunk.end - chunk.start
-	item.State, item.LocalDate, item.StartMinutes = "feasible", day.date, chunk.start
+	duration := chunk.End - chunk.Start
+	item.State, item.LocalDate, item.StartMinutes = "feasible", day.date, chunk.Start
 	item.DurationMinutes, item.SetupMinutes = duration, setup
-	day.schedule.reserve(Allocation{StartMinutes: chunk.start, DurationMinutes: duration, SetupMinutes: setup})
+	day.schedule.reserve(Allocation{StartMinutes: chunk.Start, DurationMinutes: duration, SetupMinutes: setup})
 	day.freeMinutes -= duration + setup
 	return item
 }
@@ -111,12 +112,12 @@ func addShortFinal(free, chunks []capacityInterval, effort, budget, remaining in
 	}
 	earliest := 0
 	if len(chunks) > 0 {
-		earliest = chunks[len(chunks)-1].end + rules.setup
+		earliest = chunks[len(chunks)-1].End + rules.setup
 	}
 	for _, slot := range free {
-		start := max(earliest, slot.start)
-		if slot.end-start >= left+rules.setup {
-			return append(chunks, capacityInterval{start, start + left}), remaining
+		start := max(earliest, slot.Start)
+		if slot.End-start >= left+rules.setup {
+			return append(chunks, capacityInterval{Start: start, End: start + left}), remaining
 		}
 	}
 	return chunks, effort
@@ -128,12 +129,12 @@ func addShortFinal(free, chunks []capacityInterval, effort, budget, remaining in
 func sessionCandidates(free []capacityInterval, minimum, maximum, setup int) []capacityInterval {
 	var candidates []capacityInterval
 	for _, slot := range free {
-		for start := slot.start; slot.end-start >= minimum+setup && maximum >= minimum; {
-			work := min(maximum, slot.end-start-setup)
-			if tail := slot.end - start - work - setup; tail > 0 && tail < minimum+setup && work+tail >= 2*minimum+setup {
+		for start := slot.Start; slot.End-start >= minimum+setup && maximum >= minimum; {
+			work := min(maximum, slot.End-start-setup)
+			if tail := slot.End - start - work - setup; tail > 0 && tail < minimum+setup && work+tail >= 2*minimum+setup {
 				work -= minimum + setup - tail
 			}
-			candidates = append(candidates, capacityInterval{start, start + work + setup})
+			candidates = append(candidates, capacityInterval{Start: start, End: start + work + setup})
 			start += work + setup
 		}
 	}
@@ -146,7 +147,7 @@ func chooseDayChunks(candidates []capacityInterval, budget, remaining, minimum, 
 		return nil, 0
 	}
 	sort.SliceStable(candidates, func(i, j int) bool {
-		return candidates[i].end-candidates[i].start > candidates[j].end-candidates[j].start
+		return candidates[i].End-candidates[i].Start > candidates[j].End-candidates[j].Start
 	})
 	count, effort, supply := 0, 0, 0
 	for index, slot := range candidates {
@@ -154,7 +155,7 @@ func chooseDayChunks(candidates []capacityInterval, budget, remaining, minimum, 
 		if n > budget/(minimum+setup) || n > remaining/minimum {
 			break
 		}
-		supply += slot.end - slot.start - setup
+		supply += slot.End - slot.Start - setup
 		possible := min(supply, budget-n*setup, remaining)
 		if left := remaining - possible; laterDay && left > 0 && left < minimum && remaining-minimum >= n*minimum {
 			possible = remaining - minimum
@@ -167,11 +168,11 @@ func chooseDayChunks(candidates []capacityInterval, budget, remaining, minimum, 
 		}
 	}
 	chunks := candidates[:count]
-	sort.Slice(chunks, func(i, j int) bool { return chunks[i].start < chunks[j].start })
+	sort.Slice(chunks, func(i, j int) bool { return chunks[i].Start < chunks[j].Start })
 	extra := effort - count*minimum
 	for index, slot := range chunks {
-		topUp := min(extra, slot.end-slot.start-setup-minimum)
-		chunks[index].end = slot.start + minimum + topUp
+		topUp := min(extra, slot.End-slot.Start-setup-minimum)
+		chunks[index].End = slot.Start + minimum + topUp
 		extra -= topUp
 	}
 	return chunks, effort

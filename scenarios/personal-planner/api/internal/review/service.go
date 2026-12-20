@@ -89,21 +89,6 @@ type (
 		DriftBasis    int64  `json:"drift_basis_points"`
 		Label         string `json:"label"`
 	}
-	Reminder struct {
-		ID        string `json:"id"`
-		Kind      string `json:"kind"`
-		Title     string `json:"title"`
-		Body      string `json:"body"`
-		StartDate string `json:"start_date"`
-		StartMin  int64  `json:"start_minutes"`
-	}
-	ReminderPreferences struct {
-		Enabled           bool   `json:"enabled"`
-		QuietStartMinutes int64  `json:"quiet_start_minutes"`
-		QuietEndMinutes   int64  `json:"quiet_end_minutes"`
-		LeadMinutes       int64  `json:"lead_minutes"`
-		UpdatedAt         string `json:"updated_at"`
-	}
 	Service interface {
 		Daily(context.Context, string) (DailySummary, error)
 		Weekly(context.Context, string) (WeeklySummary, error)
@@ -115,9 +100,6 @@ type (
 		GoalVariances(context.Context) ([]GoalVariance, error)
 		TodaySignals(context.Context, string) (TodaySignals, error)
 		GoalDrifts(context.Context, string) ([]GoalDrift, error)
-		Reminders(context.Context, string) ([]Reminder, error)
-		ReminderPreferences(context.Context) (ReminderPreferences, error)
-		SaveReminderPreferences(context.Context, ReminderPreferences) (ReminderPreferences, error)
 	}
 	// GoalReader lists goals and their outlooks for the weekly review.
 	GoalReader interface {
@@ -214,31 +196,6 @@ func (s *service) AgentReadModel(ctx context.Context, period string) (AgentReadM
 		return AgentReadModel{}, err
 	}
 	return AgentReadModel{EstimationBias: calibration, GeneratedAt: s.clock.Now().UTC().Format(time.RFC3339Nano)}, nil
-}
-
-func (s *service) ReminderPreferences(ctx context.Context) (ReminderPreferences, error) {
-	var p ReminderPreferences
-	var enabled int64
-	err := s.db.QueryRowContext(ctx, `SELECT enabled,quiet_start_minutes,quiet_end_minutes,lead_minutes,updated_at FROM reminder_preferences WHERE id='workspace'`).Scan(&enabled, &p.QuietStartMinutes, &p.QuietEndMinutes, &p.LeadMinutes, &p.UpdatedAt)
-	if err != nil {
-		return ReminderPreferences{}, fmt.Errorf("read reminder preferences: %w", err)
-	}
-	p.Enabled = enabled != 0
-	return p, nil
-}
-
-func (s *service) SaveReminderPreferences(ctx context.Context, p ReminderPreferences) (ReminderPreferences, error) {
-	if p.QuietStartMinutes < 0 || p.QuietStartMinutes >= 1440 || p.QuietEndMinutes < 0 || p.QuietEndMinutes >= 1440 {
-		return ReminderPreferences{}, fmt.Errorf("quiet hours must be within a day")
-	}
-	if p.LeadMinutes < 0 || p.LeadMinutes > 240 {
-		return ReminderPreferences{}, fmt.Errorf("lead minutes must be between 0 and 240")
-	}
-	p.UpdatedAt = s.clock.Now().UTC().Format(time.RFC3339Nano)
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO reminder_preferences(id,enabled,quiet_start_minutes,quiet_end_minutes,lead_minutes,updated_at) VALUES ('workspace',?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled,quiet_start_minutes=excluded.quiet_start_minutes,quiet_end_minutes=excluded.quiet_end_minutes,lead_minutes=excluded.lead_minutes,updated_at=excluded.updated_at`, boolInt(p.Enabled), p.QuietStartMinutes, p.QuietEndMinutes, p.LeadMinutes, p.UpdatedAt); err != nil {
-		return ReminderPreferences{}, fmt.Errorf("save reminder preferences: %w", err)
-	}
-	return p, nil
 }
 
 func (s *service) Weekly(ctx context.Context, weekStartLocalDate string) (WeeklySummary, error) {
@@ -700,69 +657,6 @@ func (s *service) GoalDrifts(ctx context.Context, localDate string) ([]GoalDrift
 		out = append(out, item)
 	}
 	return out, rows.Err()
-}
-
-func (s *service) Reminders(ctx context.Context, localDate string) ([]Reminder, error) {
-	now := s.clock.Now()
-	localDate, err := s.validDate(localDate)
-	if err != nil {
-		return nil, err
-	}
-	prefs, err := s.ReminderPreferences(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !prefs.Enabled || inQuietHours(localMinute(now), prefs.QuietStartMinutes, prefs.QuietEndMinutes) {
-		return []Reminder{}, nil
-	}
-	rows, err := remindersAt(ctx, s.db, localDate, now, prefs.LeadMinutes)
-	if err == nil && localDate == now.Format(time.DateOnly) {
-		rows = append(rows, savedPortfolioReminders(ctx, s.db, now)...)
-	}
-	return rows, err
-}
-
-func remindersAt(ctx context.Context, db SQLExecutor, localDate string, now time.Time, lead int64) ([]Reminder, error) {
-	nowMinutes := localMinute(now)
-	out := []Reminder{}
-	rows, err := db.QueryContext(ctx, `
-		SELECT a.id,a.start_minutes,a.duration_minutes,w.title
-		FROM calendar_allocations a JOIN work_items w ON w.id=a.work_item_id
-		WHERE a.local_date=? AND a.start_minutes>=0 AND a.state='accepted' AND w.status NOT IN ('complete','cancelled','archived')
-		ORDER BY a.start_minutes`, localDate)
-	if err != nil {
-		return nil, fmt.Errorf("read work reminders: %w", err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, title string
-		var start, duration int64
-		if err := rows.Scan(&id, &start, &duration, &title); err != nil {
-			return nil, err
-		}
-		if start >= nowMinutes && start-nowMinutes <= lead {
-			out = append(out, Reminder{ID: "upcoming-" + id, Kind: "upcoming", Title: title, Body: fmt.Sprintf("Starts in %d minutes", start-nowMinutes), StartDate: localDate, StartMin: start})
-		}
-		if start+duration < nowMinutes {
-			out = append(out, Reminder{ID: "overdue-" + id, Kind: "overdue", Title: title, Body: "This accepted block is still open", StartDate: localDate, StartMin: start})
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	goalRows, err := db.QueryContext(ctx, `SELECT id,title FROM goals WHERE status='active' AND target_date=?`, localDate)
-	if err != nil {
-		return nil, fmt.Errorf("read goal reminders: %w", err)
-	}
-	defer goalRows.Close()
-	for goalRows.Next() {
-		var id, title string
-		if err := goalRows.Scan(&id, &title); err != nil {
-			return nil, err
-		}
-		out = append(out, Reminder{ID: "goal-" + id, Kind: "goal", Title: title, Body: "Target date is today", StartDate: localDate})
-	}
-	return out, goalRows.Err()
 }
 
 func localMinute(t time.Time) int64 { return int64(t.Hour()*60 + t.Minute()) }

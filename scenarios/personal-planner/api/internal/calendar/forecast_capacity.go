@@ -2,6 +2,7 @@ package calendar
 
 import (
 	"context"
+	"personal-planner/internal/placement"
 	"sort"
 	"time"
 
@@ -37,7 +38,7 @@ func ReadForecastDay(ctx context.Context, db database.SQLExecutor, clock schedul
 // a viewer's request principal.
 func ReadForecastDayForOwner(ctx context.Context, db database.SQLExecutor, clock schedule.Clock, owner, date string, draft *AvailabilityDraft) (ForecastDay, error) {
 	r := sqliteRepository{clock: clock}
-	day, err := r.buildDaySchedule(ctx, db, owner, date, "", draft)
+	day, err := r.buildDaySchedule(ctx, db, owner, date, "", draft, nil)
 	if err != nil {
 		return ForecastDay{}, err
 	}
@@ -52,10 +53,10 @@ func ReadForecastDayForOwner(ctx context.Context, db database.SQLExecutor, clock
 	taken := day.fixedBusy()
 	for _, allocation := range day.allocations {
 		start, end := allocation.StartMinutes, allocation.StartMinutes+allocation.DurationMinutes+allocation.SetupMinutes
-		feasible := allocation.Dated || start >= 0 && end <= 1440 && !overlapsAny(taken, start, end)
+		feasible := allocation.Dated || start >= 0 && end <= 1440 && !placement.Overlaps(taken, start, end)
 		result.Reservations = append(result.Reservations, ForecastReservation{Allocation: allocation, Feasible: feasible})
 		if feasible && !allocation.Dated {
-			taken = append(taken, capacityInterval{start, end})
+			taken = append(taken, capacityInterval{Start: start, End: end})
 		}
 	}
 	sort.SliceStable(result.Reservations, func(i, j int) bool { return !result.Reservations[i].Dated && result.Reservations[j].Dated })
@@ -63,11 +64,11 @@ func ReadForecastDayForOwner(ctx context.Context, db database.SQLExecutor, clock
 }
 
 func (d daySchedule) remaining(elapsed int) daySchedule {
-	elapsedWindow := []capacityInterval{{0, elapsed}}
+	elapsedWindow := []capacityInterval{{Start: 0, End: elapsed}}
 	remaining := d
-	remaining.availability = subtractIntervals(d.availability, elapsedWindow)
-	remaining.unprotected = subtractIntervals(d.unprotected, elapsedWindow)
-	remaining.windows = subtractIntervals(d.windows, elapsedWindow)
+	remaining.availability = placement.Subtract(d.availability, elapsedWindow)
+	remaining.unprotected = placement.Subtract(d.unprotected, elapsedWindow)
+	remaining.windows = placement.Subtract(d.windows, elapsedWindow)
 	remaining.allocations, remaining.occupied = nil, nil
 	remaining.timed, remaining.dated, remaining.elapsedOccupied = 0, 0, 0
 	for _, allocation := range d.allocations {

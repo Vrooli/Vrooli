@@ -742,6 +742,34 @@ func TestExecScheduleReaderUsesVersionedReadOnlyCommand(t *testing.T) {
 	}
 }
 
+func TestExecReaderFailureKeepsASanitizedStderrTail(t *testing.T) {
+	script := `printf 'Traceback (most recent call last):\n  early detail that scrolls away\n' >&2
+printf '  File "/home/someone/.vrooli/portfolio/steward/bin/steward.py", line 3002\n' >&2
+printf '    raise ValueError(message)\n' >&2
+printf 'ValueError: Portfolio schedule times must use America/New_York token=abc123\x1b[0m\n' >&2
+exit 3`
+	reader := ExecReader{"/bin/sh", "-c", script, "steward"}
+	_, err := reader.ReadSchedule(context.Background())
+	if err == nil {
+		t.Fatal("a failing Portfolio read returned no error")
+	}
+	msg := err.Error()
+	for _, want := range []string{"portfolio-schedule-projection failed", "exit status 3",
+		`File "~/.vrooli/portfolio/steward/bin/steward.py"`, "ValueError: Portfolio schedule times must use America/New_York", "token=[redacted]"} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("error %q lacks %q", msg, want)
+		}
+	}
+	for _, leaked := range []string{"abc123", "someone", "early detail", "\x1b"} {
+		if strings.Contains(msg, leaked) {
+			t.Fatalf("error %q leaks %q", msg, leaked)
+		}
+	}
+	if long := StderrTail(strings.Repeat("x", 2000)); len([]rune(long)) != stderrTailRunes+1 {
+		t.Fatalf("tail is not bounded: %d runes", len([]rune(long)))
+	}
+}
+
 type scheduleFixtureReader struct {
 	data          string
 	err           error

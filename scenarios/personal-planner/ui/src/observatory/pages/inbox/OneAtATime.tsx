@@ -13,6 +13,7 @@ import { useOverlays } from "../../state/overlays";
 import { Icon } from "../../ui/Icon";
 import { SourceChip } from "../../ui/bits";
 import { AnswerChips, DateChip, useDecisionLabel, useLeadText, whenOf, WhyText, Zero } from "./pieces";
+import { LinkedText } from "../../ui/LinkedText";
 
 const copy = strings.observatory.inbox;
 /** The card's fly-out animation before the next card takes its place (v4). */
@@ -234,7 +235,7 @@ function Card({ e, today, todayFree, cls, top, onDrag }: {
       </div>
       <div className="ot">{e.title}</div>
       <div className="muted" style={{ fontSize: 14 }}>
-        {lead}{e.estimate ? t(copy.stack.about, { d: dur(e.estimate) }) : ""}{when ? ` · ${when}` : ""}
+        <LinkedText text={lead} />{e.estimate ? t(copy.stack.about, { d: dur(e.estimate) }) : ""}{when ? ` · ${when}` : ""}
       </div>
       {suggestion ? (
         <div className="sugg">

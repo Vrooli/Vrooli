@@ -26,6 +26,7 @@ var (
 		d.FeedNativeEvent: v.CalendarFeedItemKind_CALENDAR_FEED_ITEM_KIND_NATIVE_EVENT, d.FeedImportedEvent: v.CalendarFeedItemKind_CALENDAR_FEED_ITEM_KIND_IMPORTED_EVENT,
 		d.FeedRoutine: v.CalendarFeedItemKind_CALENDAR_FEED_ITEM_KIND_ROUTINE, d.FeedAllocation: v.CalendarFeedItemKind_CALENDAR_FEED_ITEM_KIND_ALLOCATION,
 		d.FeedDateTag: v.CalendarFeedItemKind_CALENDAR_FEED_ITEM_KIND_DATE_TAG, d.FeedActivity: v.CalendarFeedItemKind_CALENDAR_FEED_ITEM_KIND_ACTIVITY,
+		d.FeedTimeRequest: v.CalendarFeedItemKind_CALENDAR_FEED_ITEM_KIND_TIME_REQUEST,
 	}
 	slotReasons = map[string]v.SlotReason{
 		d.SlotEarliestFit: v.SlotReason_SLOT_REASON_EARLIEST_FIT, d.SlotAfterBlock: v.SlotReason_SLOT_REASON_AFTER_BLOCK,
@@ -110,6 +111,7 @@ func (h *connectHandler) ListCalendarFeed(ctx context.Context, req *connect.Requ
 			EndLocalDate: item.EndDate, EndMinute: projection.number(item.EndMinute, "feed.end_minute"),
 			DateOnly: item.DateOnly, AnyTime: item.AnyTime, Counts: item.Counts, ReadOnly: item.ReadOnly, Completed: item.Completed,
 			RefId: item.RefID, WorkItemId: item.WorkItemID, Link: item.Link, OpenUrl: item.OpenURL, Status: item.Status, Revision: item.Revision,
+			Flexible: item.Flexible, DueLocalDate: item.DueDate, MissesDue: item.MissesDue,
 		})
 	}
 	return wireResponse(&projection, out)

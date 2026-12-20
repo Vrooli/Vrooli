@@ -46,9 +46,9 @@ export function useWorkActions() {
       toast(
         <>
           <Rich k={s.done} values={{ d: dur(w.estimate) }} />
-          <span className="choice" style={{ display: "inline-flex", marginInlineStart: 6 }}>
+          <span className="choice inline">
             {TOOK.map(([key, extra]) => (
-              <button type="button" key={key} style={{ height: 26 }} onClick={() => took(w, w.estimate + extra)}>{t(s.took[key])}</button>
+              <button type="button" key={key} onClick={() => took(w, w.estimate + extra)}>{t(s.took[key])}</button>
             ))}
           </span>
         </>,

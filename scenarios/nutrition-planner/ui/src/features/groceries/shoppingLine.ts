@@ -30,6 +30,25 @@ export function stillToPickUp(line: ShoppingLine) {
     !/^0(?:\.0+)?(?:\s|$)/.test(line.remainingToPickUp ?? "")));
 }
 
+export function isOutstanding(line: ShoppingLine) {
+  return !line.haveThis && (stillToPickUp(line)
+    || (!line.pickup && line.checked && Boolean(line.actualQuantity) && !line.manual && !isOnHand(line)));
+}
+
+export function outstandingCount(lines: readonly ShoppingLine[]) {
+  return lines.filter(isOutstanding).length;
+}
+
+export function checkoutEstimate(lines: ShoppingLine[]): string | undefined {
+  const amounts = lines.filter((line) => !isOnHand(line)).map((line) => /^(\d+)(?:\.(\d+))? ([A-Z]{3})$/.exec(line.checkoutTotal ?? ""));
+  const currency = amounts[0]?.[3];
+  if (!currency || amounts.some((amount) => amount?.[3] !== currency)) return;
+  const scale = amounts.reduce((max, amount) => Math.max(max, amount?.[2]?.length ?? 0), 0);
+  const scaled = amounts.reduce((sum, amount) => amount ? sum + BigInt(`${amount[1] ?? "0"}${(amount[2] ?? "").padEnd(scale, "0")}`) : sum, 0n);
+  const digits = scaled.toString().padStart(scale + 1, "0");
+  return `${scale > 0 ? `${digits.slice(0, -scale)}.${digits.slice(-scale)}` : digits} ${currency}`;
+}
+
 export function purchaseQuantityImpact(line: ShoppingLine, amount: string, unit: string) {
   if (line.manual) return;
   const planUnit = /^\d+(?:\.\d+)?\s+(.+)$/.exec(line.need)?.[1];

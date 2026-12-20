@@ -245,22 +245,22 @@ last-known context, but it cannot silently replace the last complete snapshot.
 
 Planner's cached Portfolio schedule boundary is tested with a synthetic incompatible source and transport error. Refresh responses expose `incompatible` or `unavailable`, retain the last-good rows, and preserve the accepted Planner baseline; the focused command and exact assertions are recorded in the [PP9 independent error-detection receipt](../../../../../.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/G10-INDEPENDENT-ERROR-DETECTION-20261211.md). These are isolated handler tests, not a live Portfolio outage or deployed source-identity qualification.
 
-## Daily Portfolio reminders
+## Portfolio reminders
 
-A linked owner gets the daily Portfolio reminder with **Send to my phone** in
-Settings → Reminders. The deployment needs a configured Portfolio reader and
-Notification Hub delivery. With reminders enabled and the sender ready, Planner
-checks the private workspace observation outside quiet hours, refreshing after
-15 minutes; no page needs to be open.
+Portfolio items remind by name, from the same category table as every other
+Planner reminder (Settings → Reminders):
 
-Planner groups current operator requests into one private reminder per local
-day. The notification opens Today and contains no project text. An available
-operator schedule can supply requests even when other sources are missing.
-Expired, future-dated, unavailable and incompatible observations cannot trigger
-a reminder. The v2 schedule currently marks times as unspecified, so the
-reminder uses the workspace date and does not imply a booked start. Agent-only
-slots, explicit terminal statuses and previous dates are excluded. Hub
-acceptance and device delivery are separate receipts.
+- **Portfolio actions:** each action once Planner has placed it, before its
+  planned start ("Portfolio: <action>"). An action that is not placed reminds
+  on its day during working hours.
+- **Goals and milestones due:** Portfolio milestones due today, alongside
+  Planner goals, during working hours.
+- **Portfolio line reviews:** each active line due for review today, during
+  working hours.
 
-An observation older than 15 minutes cannot create a reminder. The background
-worker reads the same schedule contract after opt-in.
+The background worker reads the saved private workspace observation. An
+observation older than 15 minutes, or one that is expired, unavailable or
+incompatible, creates no reminder. Agent-only slots, explicit terminal
+statuses and earlier dates are excluded. Notices carry item titles but never
+notes. Hub acceptance and device delivery are separate receipts. No page needs
+to be open.

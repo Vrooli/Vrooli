@@ -14,7 +14,6 @@ import (
 	"github.com/vrooli/api-core/schedule"
 	"personal-planner/internal/calendar"
 	"personal-planner/internal/goals"
-	"personal-planner/internal/sourceintake"
 	"personal-planner/internal/workdeps"
 )
 
@@ -164,7 +163,7 @@ func readDemand(ctx context.Context, tx *sql.Tx, now time.Time) ([]WorkDemand, e
 		return nil, err
 	}
 	if hasSourceWork {
-		reservations, err := sourceintake.CurrentReviewReservations(ctx, tx, now)
+		reservations, err := sourceReservations(ctx, tx)
 		if err != nil {
 			return nil, fmt.Errorf("read source reservations for forecast: %w", err)
 		}
@@ -175,6 +174,28 @@ func readDemand(ctx context.Context, tx *sql.Tx, now time.Time) ([]WorkDemand, e
 		}
 	}
 	return out, nil
+}
+
+// sourceReservations maps work held by a retired source reservation
+// (status source_managed) to its current booked block.
+func sourceReservations(ctx context.Context, tx *sql.Tx) (map[string]string, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT a.work_item_id,a.id FROM calendar_allocations a JOIN work_items w ON w.id=a.work_item_id
+		WHERE w.status='source_managed' AND a.state='accepted' ORDER BY a.local_date,a.start_minutes,a.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var work, allocation string
+		if err := rows.Scan(&work, &allocation); err != nil {
+			return nil, err
+		}
+		if _, seen := out[work]; !seen {
+			out[work] = allocation
+		}
+	}
+	return out, rows.Err()
 }
 
 func readCommitments(ctx context.Context, tx *sql.Tx) ([]CommitmentInput, error) {

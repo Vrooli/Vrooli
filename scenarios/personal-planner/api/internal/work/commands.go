@@ -436,6 +436,24 @@ func (s *Store) PlaceTx(ctx context.Context, tx *sql.Tx, id string, expected int
 	return s.finish(ctx, tx, id, commandReschedule, undo, CommandResult{Reservations: []Reservation{reservation}})
 }
 
+// PlaceAutomaticallyTx hands Someday or snoozed work back to the planner,
+// which places it in free time on its next pass.
+func (s *Store) PlaceAutomaticallyTx(ctx context.Context, tx *sql.Tx, id string, expected int64) (CommandResult, error) {
+	item, err := commandTarget(ctx, tx, id, expected)
+	if err != nil {
+		return CommandResult{}, err
+	}
+	if !item.active() {
+		return CommandResult{}, ErrNotApplicable
+	}
+	undo := reschedule{PreviousSnoozed: item.SnoozedUntil, PreviousDecision: item.Decision, PreviousGoal: item.GoalID}
+	if _, err := tx.ExecContext(ctx, `UPDATE work_items SET snoozed_until='',
+		triage_decision=CASE WHEN triage_decision='someday' THEN '' ELSE triage_decision END WHERE id=?`, id); err != nil {
+		return CommandResult{}, err
+	}
+	return s.finish(ctx, tx, id, commandReschedule, undo, CommandResult{})
+}
+
 // FileUnderGoalTx takes work out of the Inbox into a goal's backlog.
 func (s *Store) FileUnderGoalTx(ctx context.Context, tx *sql.Tx, id string, expected int64, goalID string) (CommandResult, error) {
 	if goalID == "" {

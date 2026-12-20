@@ -299,3 +299,31 @@ Final adversarial tightening: return-before-reconciliation and pool rebinding re
 ### Instruction conflict — plan execution — 2026-12-01
 
 The repository's `implementation-plan-execution` skill requires Plan Manager reads, execution logs, and boundary extensions. Nutrition Planner's active redesign plan §10 explicitly prohibits Plan Manager, and the operator's standing constraint repeats that prohibition. The more specific project authorization governs this work; no Plan Manager command was run. This is an unresolved skill/workflow conflict, not a product finding. Follow the active Nooch prohibition until its owner changes it.
+
+### RESOLVED 2026-12-20 — Assisted URL recipe import fails on ordinary recipe pages
+
+**Symptom:** Importing a recipe from a real page URL (for example `https://www.noracooks.com/chocolate-peppermint-cookies/`) failed first with `fetch_failed`, then, after the fetch succeeded, with `source_too_large`, so the assisted importer could not read the recipe.
+
+**Root cause:** Two independent defects. (1) `providers.URLFetcher.Fetch` sent no explicit `User-Agent`, so Go's default `Go-http-client/1.1` was rejected with a 403 by common bot protection (Cloudflare) and surfaced as `fetch_failed`. (2) `assistance.MaxRecipeFetchBytes` capped the page at 512 KiB, below the ~557 KiB that real theme markup, styles, and scripts add around a few kilobytes of JSON-LD recipe data.
+
+**Resolution:** The fetcher now sends a descriptive `User-Agent` and an `Accept` header covering the recipe media types, and the fetch ceiling matches the fetcher's own 2 MiB default while only the extracted recipe text (`MaxSourceBytes`, 24 KiB) is retained.
+
+**Verification:** `TestURLFetcherSendsDescriptiveRequestHeaders`, `TestURLFetcherValidatesRedirectsAndResponseSize`, and the assistance import tests pass; the Nora Cooks page imports to a review proposal (name, 12 ingredients, 6 instructions) in the running scenario.
+
+**Owner:** nutrition-planner.
+
+**Refs:** `api/internal/providers/urlfetch.go`, `api/internal/assistance/import_parse.go`, `api/internal/assistance/import_service.go`, requirement `AI-003`.
+
+### RESOLVED 2026-12-20 — A created recipe could be labeled draft yet never published
+
+**Symptom:** A recipe created through `RecipeService.CreateRecipe` without `save_draft` came back as `revision=1 status=draft`. It could be edited and planned, but its status stayed `draft` forever because publishing (`publish_draft`) is rejected once the revision is no longer zero. `nutrition-planner recipe create` produced this state.
+
+**Root cause:** `sqliteRepository.create` set `status=ready` only for curated sources and otherwise defaulted to `draft`, even though a non-draft create is a complete canonical revision (revision one).
+
+**Resolution:** A non-draft create now records `status=ready`, matching curated installs and the publish flow that reserves `draft` for revision-zero drafts. The CLI command description no longer calls the result a draft.
+
+**Verification:** `TestCanonicalCreateIsReady`, `TestUnpublishedDraftBecomesFirstCanonicalRevision`, and the recipe handler/CLI suites pass; the imported cookies recipe saves as `revision=1 status=ready`.
+
+**Owner:** nutrition-planner.
+
+**Refs:** `api/internal/recipe/sqlite.go`, `api/internal/recipe/recipe_test.go`, `cli/manifest.json`.

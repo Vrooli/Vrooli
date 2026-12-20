@@ -101,7 +101,7 @@ func serve(r *ActivityReceiver, body []byte, signature string) (int, map[string]
 }
 
 func TestActivityReceiverSettlesOrRetriesEachOutcome(t *testing.T) {
-	image := machineactivity.EventType(d.ImageToolsSource)
+	image := machineactivity.EventType("image-tools")
 	cases := []struct {
 		name      string
 		body      func(*testing.T) []byte
@@ -111,24 +111,24 @@ func TestActivityReceiverSettlesOrRetriesEachOutcome(t *testing.T) {
 		ignored   bool
 		stored    bool
 	}{
-		{"bad signature", func(t *testing.T) []byte { return envelope(t, d.ImageToolsSource, image, validPayload(t)) }, func([]byte) string { return "sha256=00" }, nil, http.StatusUnauthorized, false, false},
+		{"bad signature", func(t *testing.T) []byte { return envelope(t, "image-tools", image, validPayload(t)) }, func([]byte) string { return "sha256=00" }, nil, http.StatusUnauthorized, false, false},
 		{"unregistered source", func(t *testing.T) []byte { return envelope(t, "cadence", "cadence.activity.v1", validPayload(t)) }, signed, nil, http.StatusOK, true, false},
 		{"wrong event type", func(t *testing.T) []byte {
-			return envelope(t, d.ImageToolsSource, "image_tools.notification.v1", validPayload(t))
+			return envelope(t, "image-tools", "image_tools.notification.v1", validPayload(t))
 		}, signed, nil, http.StatusOK, true, false},
 		{"invalid observation", func(t *testing.T) []byte {
-			return envelope(t, d.ImageToolsSource, image, map[string]any{"schemaVersion": 1, "jobId": "x"})
+			return envelope(t, "image-tools", image, map[string]any{"schemaVersion": 1, "jobId": "x"})
 		}, signed, nil, http.StatusOK, true, false},
 		{"unproven agent-manager event is dropped", func(t *testing.T) []byte {
-			return deliveryBody(t, d.AgentManagerSource, machineactivity.EventType(d.AgentManagerSource), validAgentRun(t), false)
+			return deliveryBody(t, "agent-manager", machineactivity.EventType("agent-manager"), validAgentRun(t), false)
 		}, signed, nil, http.StatusOK, true, false},
-		{"unproven image-tools event is dropped", func(t *testing.T) []byte { return deliveryBody(t, d.ImageToolsSource, image, validPayload(t), false) }, signed, nil, http.StatusOK, true, false},
+		{"unproven image-tools event is dropped", func(t *testing.T) []byte { return deliveryBody(t, "image-tools", image, validPayload(t), false) }, signed, nil, http.StatusOK, true, false},
 		{"proven agent-manager event is stored", func(t *testing.T) []byte {
-			return envelope(t, d.AgentManagerSource, machineactivity.EventType(d.AgentManagerSource), validAgentRun(t))
+			return envelope(t, "agent-manager", machineactivity.EventType("agent-manager"), validAgentRun(t))
 		}, signed, nil, http.StatusOK, false, true},
-		{"owner never opened Planner", func(t *testing.T) []byte { return envelope(t, d.ImageToolsSource, image, validPayload(t)) }, signed, workspaceaccess.ErrWorkspaceMissing, http.StatusOK, true, true},
-		{"conflicting sequence", func(t *testing.T) []byte { return envelope(t, d.ImageToolsSource, image, validPayload(t)) }, signed, d.ErrConflict, http.StatusOK, true, true},
-		{"storage failure is retried", func(t *testing.T) []byte { return envelope(t, d.ImageToolsSource, image, validPayload(t)) }, signed, errors.New("disk full"), http.StatusInternalServerError, false, true},
+		{"owner never opened Planner", func(t *testing.T) []byte { return envelope(t, "image-tools", image, validPayload(t)) }, signed, workspaceaccess.ErrWorkspaceMissing, http.StatusOK, true, true},
+		{"conflicting sequence", func(t *testing.T) []byte { return envelope(t, "image-tools", image, validPayload(t)) }, signed, d.ErrConflict, http.StatusOK, true, true},
+		{"storage failure is retried", func(t *testing.T) []byte { return envelope(t, "image-tools", image, validPayload(t)) }, signed, errors.New("disk full"), http.StatusInternalServerError, false, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

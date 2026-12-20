@@ -118,6 +118,9 @@ export function CoverageNutrientRow({ item, displayMassUnit }: { item: CoveredNu
       <dd>
         <div className="coverage-value">
           <strong>{amountText(t, item.known, item.unit, displayMassUnit)}</strong>
+          {Number(item.targets[0]?.lower) > 0 && Number.isFinite(Number(item.known)) && (
+            <progress aria-hidden value={Number(item.known)} max={Number(item.targets[0]?.lower)} />
+          )}
           {item.known !== "unknown" && !item.complete && <span>{t(strings.nutritionPage.subtotal)}</span>}
         </div>
         {item.targets.map((target, index) => (
@@ -186,19 +189,22 @@ export function CoverageTable({
   coverage,
   displayMassUnit,
   omitNutrientId,
+  group,
 }: {
   coverage: Pick<CoverageSlice, "nutrients" | "unresolved" | "contributions"> & Partial<Pick<CoverageSlice, "supplementOverlaps">>;
   displayMassUnit?: NutritionMassUnit;
   omitNutrientId?: string;
+  group?: "essentials" | "other";
 }) {
   const { t } = useTranslation();
   const nutrients = coverage.nutrients.filter((item) => item.nutrientId !== omitNutrientId);
   const unresolved = [...new Set(coverage.unresolved)];
-  const primary = nutrients.filter((item) => essentials.includes(item.nutrientId) || item.targets.length > 0);
-  const secondary = nutrients.filter((item) => !primary.includes(item));
+  const primary = group ? nutrients.filter(item => essentials.includes(item.nutrientId) === (group === "essentials")) : nutrients.filter((item) => essentials.includes(item.nutrientId) || item.targets.length > 0);
+  const secondary = group ? [] : nutrients.filter((item) => !primary.includes(item));
   return (
     <div className="nutrition-coverage">
       {!!coverage.supplementOverlaps?.length && <SupplementOverlapReview overlaps={coverage.supplementOverlaps} />}
+      {group && !primary.length && <p>{t(strings.nutritionPage.coverageEmpty)}</p>}
       <dl className="coverage-grid">{primary.map((item) => <CoverageNutrientRow key={item.nutrientId} item={item} displayMassUnit={displayMassUnit} />)}</dl>
       {secondary.length > 0 && (
         <details className="coverage-expand">

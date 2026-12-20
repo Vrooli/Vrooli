@@ -130,9 +130,8 @@ func TestBoundWorkspaceRemindersRecoverDuringProviderOutage(t *testing.T) {
 		return db
 	}
 	db := open()
-	settings := review.DefaultDeliverySettings()
-	settings.Kinds = []string{"fixed"}
-	_, err = review.SaveDeliverySettings(ctx, db, owner, settings, 0)
+	_, err = review.SaveSettings(ctx, db, review.SettingsUpdate{Enabled: true, QuietStartMinutes: 22 * 60, QuietEndMinutes: 7 * 60,
+		Choices: map[string]review.Choice{review.CategoryCalendarEvents: {On: true, Phone: true, LeadMinutes: 60}}}, 1, owner)
 	require.NoError(t, err)
 
 	clock := schedule.NewFake(time.Date(2036, 12, 2, 11, 35, 0, 0, time.UTC))
@@ -165,9 +164,8 @@ func TestBoundWorkspaceRemindersRecoverDuringProviderOutage(t *testing.T) {
 	require.Len(t, before.Holds, 2)
 	require.Equal(t, "Native private calendar title", before.Holds[0].Title)
 	require.Equal(t, "imported", before.Holds[1].Kind)
-	// D1: the owner's own day view names their imported meetings. Notices are
-	// a separate path (calendar.FixedStarts carries ids and times only) and are
-	// checked below to carry no calendar titles.
+	// D1: the owner's own day view names their imported meetings; reminders
+	// name them too, and never carry notes.
 	require.Equal(t, "Imported private calendar title", before.Holds[1].Title)
 	adapter.outage = true
 	adapter.entered, adapter.release = make(chan struct{}), make(chan struct{})
@@ -198,16 +196,12 @@ func TestBoundWorkspaceRemindersRecoverDuringProviderOutage(t *testing.T) {
 	clock.Advance(5 * time.Minute)
 	require.NoError(t, worker.Dispatch(ctx, db, key))
 	require.Len(t, hub.calls, 1, "the native owner event can notify despite the outage")
-	require.Equal(t, "fixed", hub.calls[0].Kind)
-	// Notices can reach a lock screen: no calendar title, native or imported,
-	// appears in any notice the hub receives (D1 covers the owner's UI only).
-	for _, call := range hub.calls {
-		require.NotContains(t, call.Title+" "+call.Body, "private calendar title")
-	}
-	status, err := review.ReadDeliveryStatus(ctx, db, true)
+	require.Equal(t, review.CategoryCalendarEvents, hub.calls[0].Category)
+	require.Equal(t, "Native private calendar title starts at 07:40", hub.calls[0].Title)
+	ready := func() review.DeliverySetup { return review.DeliveryReady }
+	status, err := review.ReadDelivery(ctx, db, ready, true)
 	require.NoError(t, err)
-	require.Equal(t, "retrying", status.Status)
-	require.Empty(t, status.HubID)
+	require.Equal(t, review.DeliveryStateFailing, status.State)
 	_, err = db.ExecContext(ctx, "UPDATE reminder_delivery_jobs SET lease_until=?, lease_token='fixture-lost-worker'", clock.Now().Add(5*time.Minute).Unix())
 	require.NoError(t, err)
 
@@ -228,10 +222,10 @@ func TestBoundWorkspaceRemindersRecoverDuringProviderOutage(t *testing.T) {
 	require.NoError(t, worker.Dispatch(ctx, db, key))
 	require.Len(t, hub.calls, 2)
 	require.Equal(t, hub.calls[0], hub.calls[1], "recovery reuses the accepted notice and cutoff")
-	status, err = review.ReadDeliveryStatus(ctx, db, true)
+	status, err = review.ReadDelivery(ctx, db, ready, true)
 	require.NoError(t, err)
-	require.Equal(t, "accepted", status.Status)
-	require.Equal(t, "fixture-accepted", status.HubID)
+	require.Equal(t, review.DeliveryStateReady, status.State)
+	require.False(t, status.LastAcceptedAt.IsZero())
 	require.NoError(t, worker.Dispatch(ctx, db, key))
 	require.Len(t, hub.calls, 2, "terminal replay does not dispatch again")
 	t.Log("local quiet time held delivery until 07:00, the lost lease survived restart, and the worker replayed one unchanged acceptance")

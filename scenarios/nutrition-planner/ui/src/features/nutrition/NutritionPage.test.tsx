@@ -27,6 +27,7 @@ vi.mock("../../api/nutrition", () => ({ listTargets, createTarget, listIntakes, 
 vi.mock("../../api/catalog", () => ({ listCatalogRevisions }));
 vi.mock("../../api/supplement", async (getOriginal) => ({ ...await getOriginal<typeof import("../../api/supplement")>(), listSupplementSchedules, createSupplementSchedule, updateSupplementSchedule, listSupplementIntakes: vi.fn().mockResolvedValue([]) }));
 vi.mock("../../api/routine", () => ({ listRoutineTemplates, createRoutineTemplate, generateRoutineOccurrences }));
+vi.mock("../../api/profile", () => ({ getProfile: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("../../api/workspace", () => ({ ensureWorkspace: vi.fn().mockResolvedValue({ id: "w1" }) }));
 import { NutritionPage } from "./NutritionPage";
 
@@ -43,13 +44,13 @@ describe("NutritionPage", () => {
 
   it("offers pinned catalog revisions for evidence-backed supplement schedules", async () => {
     listCatalogRevisions.mockResolvedValue([create(CatalogRevisionSchema, { id: "vitamin-d", revision: 3n, name: "Vitamin D", productName: "D3 softgel", servingQuantity: "1", servingUnit: "capsule", nutrients: [create(NutrientValueSchema, { nutrientId: "vitamin_d", amount: "25", unit: "mcg", basis: "1", basisUnit: "capsule", evidence: "label" })] })]);
-    renderWithProviders(<NutritionPage />);
+    renderWithProviders(<NutritionPage />, { routerEntries: ["/nutrition#nutrition-supplements"] });
     const product = await screen.findByRole("combobox", { name: i18n.t(strings.nutritionPage.productRevision) });
     expect(within(product).getByRole("option", { name: "D3 softgel · revision 3 · Vitamin D" })).toHaveValue("catalog:vitamin-d:3");
   });
 
   it("keeps an empty account honest and saves only an entered target", async () => {
-    renderWithProviders(<NutritionPage />);
+    renderWithProviders(<NutritionPage />, { routerEntries: ["/nutrition#nutrition-targets"] });
     await waitFor(() => expect(screen.getByText(i18n.t(strings.nutritionPage.noTargets))).toBeInTheDocument());
     expect(screen.getByRole("button", { name: i18n.t(strings.nutritionPage.saveTarget) })).toBeDisabled();
     await userEvent.type(screen.getByLabelText(i18n.t(strings.nutritionPage.minimumInput, { nutrient: i18n.t(strings.nutritionPage.names.protein), unit: "g" })), "80");
@@ -68,7 +69,7 @@ describe("NutritionPage", () => {
       period: "local_day", scope: "expected_day", enforcement: "informational", provenance: "user_assertion",
       effectiveFrom: `${today}T00:00:00Z`, effectiveTo: "", active: true,
     });
-    renderWithProviders(<NutritionPage />);
+    renderWithProviders(<NutritionPage />, { routerEntries: ["/nutrition#nutrition-targets"] });
     await user.selectOptions(await screen.findByLabelText(i18n.t(strings.nutritionPage.nutrient)), "folate_equivalents");
     await user.selectOptions(screen.getByLabelText(i18n.t(strings.nutritionPage.applicableScope)), "expected");
     expect(screen.queryByLabelText(i18n.t(strings.nutritionPage.priority))).not.toBeInTheDocument();
@@ -94,6 +95,44 @@ describe("NutritionPage", () => {
     expect(screen.getByRole("button", { name: i18n.t(strings.nutritionPage.expected) })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await waitFor(() => expect(getCoverage).toHaveBeenCalledTimes(2));
+  });
+
+  it("shows the previous seven days, today and six planned days with one coverage request", async () => {
+    const days = Array.from({ length: 14 }, (_, index) => {
+      const date = new Date();
+      date.setDate(date.getDate() + index - 7);
+      const energy = { nutrientId: "energy_kcal", known: "2000", unit: "kcal", complete: true };
+      return create(DailyCoverageSchema, {
+        date: localDateString(date),
+        planned: { nutrients: [energy] },
+        recorded: { nutrients: [{ ...energy, targets: [{ status: index === 0 ? "fail" : "pass" }] }] },
+      });
+    });
+    getCoverage.mockResolvedValue(days);
+    renderWithProviders(<NutritionPage />);
+    expect(await screen.findByText(i18n.t(strings.nutritionPage.rangeSummary, { days: 6 }))).toBeVisible();
+    expect(screen.getAllByRole("button", { name: /2,000 kcal/ })).toHaveLength(14);
+    expect(getCoverage).toHaveBeenCalledWith(expect.objectContaining({
+      fromDate: days[0]?.date, toDate: days[13]?.date,
+    }));
+  });
+
+  it("selects earlier coverage without treating missing energy as zero", async () => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    getCoverage.mockResolvedValue([
+      create(DailyCoverageSchema, { date: localDateString(yesterday), planned: { nutrients: [
+        { nutrientId: "energy_kcal", known: "0", unit: "kcal", complete: true },
+        { nutrientId: "protein", known: "77", unit: "g", complete: true },
+      ] } }),
+      create(DailyCoverageSchema, { date: localDateString(), planned: {} }),
+    ]);
+    renderWithProviders(<NutritionPage />);
+    expect(await screen.findByRole("button", { name: /Unknown/i })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: /0 kcal/ }));
+    await userEvent.click(screen.getByText(i18n.t(strings.nutritionPage.dailyCoverage), { selector: "summary" }));
+    expect(screen.getByText(/^77 g$/, { selector: "strong" })).toBeVisible();
+    expect(getCoverage).toHaveBeenCalledTimes(1);
   });
 
   it("shows the three daily scopes independently and keeps zero distinct from an unknown amount", async () => {
@@ -130,7 +169,7 @@ describe("NutritionPage", () => {
   it("shows known subtotals and scope-specific target evidence", async () => {
     getCoverage.mockResolvedValue([{ planned: { nutrients: [{
       nutrientId: "protein", known: "41.5", unit: "g", complete: false,
-      unresolved: ["dinner: missing ingredient evidence"], sources: [], targets: [{ lower: "80", upper: "unknown", status: "unknown", reason: "partial" }],
+      unresolved: ["dinner: missing ingredient evidence"], sources: [], targets: [{ provenance: "user_assertion", lower: "80", upper: "unknown", status: "unknown", reason: "partial" }],
     }], contributions: [], unresolved: [] } }]);
     renderWithProviders(<NutritionPage />);
     expect(await screen.findByText(/^41\.5 g$/)).toBeInTheDocument();
@@ -218,7 +257,7 @@ describe("NutritionPage", () => {
     const today = localDateString();
     createSupplementSchedule.mockResolvedValue({ id: "s1", revision: 1n, productRevisionId: "omega-1", dose: "1", doseUnit: "capsule", localTimes: [], weekdays: [0, 1, 2, 3, 4, 5, 6], startDate: "2026-09-18", endDate: "", paused: false, confirmed: true, createdAt: "" });
     updateSupplementSchedule.mockResolvedValue({ id: "s1", revision: 2n, productRevisionId: "omega-1", dose: "1", doseUnit: "capsule", localTimes: [], weekdays: [0, 1, 2, 3, 4, 5, 6], startDate: "2026-09-18", endDate: "", paused: true, confirmed: true, createdAt: "" });
-    renderWithProviders(<NutritionPage />);
+    renderWithProviders(<NutritionPage />, { routerEntries: ["/nutrition#nutrition-supplements"] });
     await waitFor(() => expect(screen.getByRole("button", { name: i18n.t(strings.nutritionPage.saveSchedule) })).toBeInTheDocument());
     await userEvent.selectOptions(screen.getByLabelText(i18n.t(strings.nutritionPage.productRevision)), "manual");
     await userEvent.type(screen.getByLabelText(i18n.t(strings.nutritionPage.productReference)), "omega-1");
@@ -241,7 +280,7 @@ describe("NutritionPage", () => {
   it("creates an open routine slot and previews generated occurrences", async () => {
     createRoutineTemplate.mockResolvedValue({ id: "r1", revision: 1n, slotName: "breakfast", recipeId: "", quantity: "1", weekdays: [0, 1, 2, 3, 4, 5, 6], startDate: "2026-09-18", endDate: "", mode: "open", active: true });
     generateRoutineOccurrences.mockResolvedValue([{ date: "2026-09-18", slotName: "breakfast", recipeId: "", quantity: "1", templateId: "r1", templateRevision: 1n, mode: "open" }]);
-    renderWithProviders(<NutritionPage />);
+    renderWithProviders(<NutritionPage />, { routerEntries: ["/nutrition#nutrition-targets"] });
     await waitFor(() => expect(screen.getByRole("button", { name: i18n.t(strings.nutritionPage.saveRoutine) })).toBeInTheDocument());
     await userEvent.click(screen.getByRole("button", { name: i18n.t(strings.nutritionPage.saveRoutine) }));
     await waitFor(() => expect(screen.getByRole("list", { name: i18n.t(strings.nutritionPage.routines) })).toHaveTextContent(i18n.t(strings.nutritionPage.openSlot)));
@@ -250,7 +289,7 @@ describe("NutritionPage", () => {
   });
   it("surfaces routine preview failures without claiming a result", async () => {
     generateRoutineOccurrences.mockRejectedValue(new Error("preview unavailable"));
-    renderWithProviders(<NutritionPage />);
+    renderWithProviders(<NutritionPage />, { routerEntries: ["/nutrition#nutrition-targets"] });
     await waitFor(() => expect(screen.getByRole("button", { name: i18n.t(strings.nutritionPage.previewToday) })).toBeInTheDocument());
     await userEvent.click(screen.getByRole("button", { name: i18n.t(strings.nutritionPage.previewToday) }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("preview unavailable"));
@@ -258,7 +297,7 @@ describe("NutritionPage", () => {
   });
   it("surfaces routine save failures without adding a phantom slot", async () => {
     createRoutineTemplate.mockRejectedValue(new Error("save unavailable"));
-    renderWithProviders(<NutritionPage />);
+    renderWithProviders(<NutritionPage />, { routerEntries: ["/nutrition#nutrition-targets"] });
     await waitFor(() => expect(screen.getByRole("button", { name: i18n.t(strings.nutritionPage.saveRoutine) })).toBeInTheDocument());
     await userEvent.click(screen.getByRole("button", { name: i18n.t(strings.nutritionPage.saveRoutine) }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("save unavailable"));
@@ -266,7 +305,7 @@ describe("NutritionPage", () => {
   });
   it("saves a fixed routine slot when a recipe is supplied", async () => {
     createRoutineTemplate.mockResolvedValue({ id: "r2", revision: 1n, slotName: "dinner", recipeId: "recipe-1", quantity: "2", weekdays: [0, 1, 2, 3, 4, 5, 6], startDate: "2026-09-18", endDate: "", mode: "fixed", active: true });
-    renderWithProviders(<NutritionPage />);
+    renderWithProviders(<NutritionPage />, { routerEntries: ["/nutrition#nutrition-targets"] });
     await waitFor(() => expect(screen.getByRole("button", { name: i18n.t(strings.nutritionPage.saveRoutine) })).toBeInTheDocument());
     await userEvent.clear(screen.getByLabelText(i18n.t(strings.nutritionPage.mealSlot)));
     await userEvent.type(screen.getByLabelText(i18n.t(strings.nutritionPage.mealSlot)), "dinner");

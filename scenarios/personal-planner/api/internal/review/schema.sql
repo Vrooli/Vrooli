@@ -43,17 +43,26 @@ CREATE TABLE IF NOT EXISTS weekly_priorities (
 -- Calibration is derived on read; the former write-on-read cache is gone.
 DROP TABLE IF EXISTS estimation_bias;
 
+-- Reminder settings (internal/review/settings.go): pause switch, quiet hours
+-- and choices_json, one choice per category of the category table plus muted
+-- apps. lead_minutes predates categories; it is kept only so older backups
+-- import, and nothing reads it.
 CREATE TABLE IF NOT EXISTS reminder_preferences (
   id TEXT PRIMARY KEY,
   enabled INTEGER NOT NULL DEFAULT 1,
   quiet_start_minutes INTEGER NOT NULL DEFAULT 1320,
   quiet_end_minutes INTEGER NOT NULL DEFAULT 420,
   lead_minutes INTEGER NOT NULL DEFAULT 60,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  choices_json TEXT NOT NULL DEFAULT '',
+  revision INTEGER NOT NULL DEFAULT 1
 );
 INSERT OR IGNORE INTO reminder_preferences(id, updated_at) VALUES ('workspace', datetime('now'));
 
--- Delivery scope is opt-in on a live workspace and never part of a portable export.
+-- The phone recipient: the verified linked owner who last saved reminder
+-- settings. Live-workspace scope only, never part of a portable export.
+-- kinds_json and the review/transition columns are the former per-kind
+-- delivery list, read once to carry an old opt-in into category choices.
 CREATE TABLE IF NOT EXISTS reminder_delivery_settings (
   id TEXT PRIMARY KEY CHECK(id='workspace'),
   recipient TEXT NOT NULL,
@@ -76,7 +85,9 @@ CREATE TABLE IF NOT EXISTS reminder_delivery_jobs (
   lease_token TEXT NOT NULL DEFAULT '',
   state TEXT NOT NULL DEFAULT 'pending',
   last_error TEXT NOT NULL DEFAULT '',
-  hub_id TEXT NOT NULL DEFAULT ''
+  hub_id TEXT NOT NULL DEFAULT '',
+  -- Unix seconds the Hub accepted the notice; 0 until then.
+  accepted_at INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS reminder_delivery_expiry ON reminder_delivery_jobs(expires_at);
 

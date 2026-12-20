@@ -20,16 +20,24 @@ type Profile struct {
 	DailyCapacityMinutes int
 	ReserveMinutes       int
 	FocusSessionMinutes  int
-	Revision             int64
-	UpdatedAt            time.Time
+	// DefaultFlexibleMinutes is the length the planner gives flexible work
+	// that has no estimate.
+	DefaultFlexibleMinutes int
+	Revision               int64
+	UpdatedAt              time.Time
 }
+
+// DefaultFlexibleMinutes applies until the owner chooses another length.
+const DefaultFlexibleMinutes = 30
 
 type UpdateInput struct {
 	Timezone            string
 	WeekStart           string
 	ReserveMinutes      int
 	FocusSessionMinutes int
-	ExpectedRevision    int64
+	// DefaultFlexibleMinutes 0 keeps the current length.
+	DefaultFlexibleMinutes int
+	ExpectedRevision       int64
 }
 
 type ErrInvalidProfile struct{ Field, Reason string }

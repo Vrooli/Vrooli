@@ -316,10 +316,10 @@ retention update [`DATA.md`](DATA.md); for temporal behavior update
 
 | Area | Maturity | Evidence | Remaining Work |
 |---|---|---|---|
-| Domains and contracts | Implemented | Proto services and Go domains for work, inbox, calendar, capacity, goals, commitments, forecasts, focus, review, estimates, source intake, integrations, sharing, portability, workspace and access (`api/internal`, `api/handlers`). | Live Google OAuth connect stays credential-owned (decision D10). |
+| Domains and contracts | Implemented | Proto services and Go domains for work, inbox, calendar, capacity, goals, commitments, forecasts, focus, review, estimates, time requests and placement, machine activity, integrations, sharing, portability, workspace and access (`api/internal`, `api/handlers`). | Live Google OAuth connect stays credential-owned (decision D10). |
 | UI | Implemented | The v4 Observatory (`ui/src/observatory`): five destinations plus Settings, drawers, capture, focus; the old UI is deleted. | Physical TV acceptance; RTL review of charts. |
 | CLI | Implemented | Command groups in `cli/domains` for each domain. | Keep parity as UI verbs land. |
-| Sync | Implemented | Nutrition Planner events and handoffs, source intake with a composed Inbox, Portfolio projection, machine activity over Vrooli Events, server-resolved open URLs. | Agent Manager activity publisher wiring; source-proof enforcement once the bus stamps it. |
+| Sync | Implemented | Nutrition Planner events, app time requests placed automatically (owner policy per app), Portfolio projection, machine activity over Vrooli Events, server-resolved open URLs. | Agent Manager activity publisher wiring; source-proof enforcement once the bus stamps it. |
 | Docs | Active | Registered in `docs/manifest.json`. | Keep current with each change. |
 
 ## Intentional Deviations

@@ -18,8 +18,11 @@ generated Connect contracts (`packages/proto`), lifecycle wiring
   focus, search and what-if are modes over a page.
 - A server that owns every figure: day capacity and free intervals, slot
   suggestions, goal forecasts, estimate ratios, the composed Inbox, undo tokens.
-- Sync with other apps: Nutrition Planner meal blocks and prep requests, app
-  requests through source intake, Portfolio changes, machine activity from
+- Automatic placement: flexible work (the owner's own, app time requests,
+  Portfolio actions and operator time) is placed into free time by one
+  server-owned placer; the owner's hand moves pin a block.
+- Sync with other apps: Nutrition Planner meal blocks, app time requests
+  through one Time Requests contract, Portfolio changes, machine activity from
   Vrooli Events, connected Google calendars, and server-resolved "open in app"
   links.
 - A private workspace opened through Vrooli Desktop or the managed network
@@ -99,7 +102,8 @@ a comprehensive suite for a documentation-only change.
 | Run the scenario | [`docs/QUICKSTART.md`](docs/QUICKSTART.md) |
 | Architecture and domains | [`docs/concepts/ARCHITECTURE.md`](docs/concepts/ARCHITECTURE.md), [`docs/concepts/DOMAINS.md`](docs/concepts/DOMAINS.md) |
 | Workflows, data, integrations | [`docs/concepts/FLOWS.md`](docs/concepts/FLOWS.md), [`docs/concepts/DATA.md`](docs/concepts/DATA.md), [`docs/concepts/INTEGRATIONS.md`](docs/concepts/INTEGRATIONS.md) |
-| App requests, machine activity, open URLs | [`docs/operations/SOURCE-INTAKE.md`](docs/operations/SOURCE-INTAKE.md) |
+| App time requests and the app registry | [`docs/operations/TIME-REQUESTS.md`](docs/operations/TIME-REQUESTS.md) |
+| Machine activity, open URLs | [`docs/operations/MACHINE-ACTIVITY.md`](docs/operations/MACHINE-ACTIVITY.md) |
 | Nutrition Planner events | [`docs/nutrition-event-contract.md`](docs/nutrition-event-contract.md) |
 | Portfolio | [`docs/operations/PORTFOLIO.md`](docs/operations/PORTFOLIO.md) |
 | Monetization and launch | [`docs/business/MONETIZATION.md`](docs/business/MONETIZATION.md), [`docs/business/GO-TO-MARKET.md`](docs/business/GO-TO-MARKET.md) |

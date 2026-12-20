@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { LinkedText } from "../../ui/LinkedText";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
 import { dayShort, dur, monthDay } from "../../model/format";
@@ -116,7 +117,7 @@ export function InboxRow({ e, index, today, leaving, onDecide }: {
               {when ? <span className="chip ok"><Icon name="clock" size={11} /> {when}</span> : null}
               {e.estimate && !when ? <span className="chip">{dur(e.estimate)}</span> : null}
               {e.line ? <span className="chip">{e.line}</span> : null}
-              {note ? <span className="faint" style={{ fontSize: 12, alignSelf: "center" }}>{note}</span> : null}
+              {note ? <span className="faint" style={{ fontSize: 12, alignSelf: "center" }}><LinkedText text={note} /></span> : null}
             </div>
           </div>
           <span className="tm" />

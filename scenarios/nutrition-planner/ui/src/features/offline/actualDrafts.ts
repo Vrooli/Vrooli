@@ -40,6 +40,10 @@ export type PortionDraft = PortionState & {
   planRevision: string;
   previous: PortionState | null;
   undo: boolean;
+  /** When the person logged it (device offset), so an offline log keeps its eaten time. */
+  loggedAt?: string;
+  /** A stated local minute after midnight the meal was eaten. */
+  eatenMinute?: number;
 } & LocalReceipt;
 
 export type ActualDraft = StockDraft | PortionDraft;

@@ -1,10 +1,8 @@
--- The owner's durable decision on an Inbox item Planner does not own: a
--- source request, Content Desk owner work, a Portfolio action or booked
--- source time under review. Work items keep their own decision.
--- decision: someday | dropped | converted (became the Planner work item) |
--- kept (the owner keeps booked time as it is).
--- basis names the version of the item a decision answers ('' for any); a
--- decision on an older version no longer hides the item.
+-- Legacy: the owner's decisions on Inbox items earlier versions listed
+-- (source requests, Content Desk owner work, Portfolio actions, booked
+-- source time under review). Nothing writes it now; the time requests that
+-- replaced those items adopt a decision and delete it (internal/requests).
+-- decision: someday | dropped | converted | kept.
 CREATE TABLE IF NOT EXISTS inbox_decisions (
   item_kind TEXT NOT NULL,
   item_id TEXT NOT NULL,
@@ -25,17 +23,15 @@ CREATE TABLE IF NOT EXISTS inbox_triage_records (
   action TEXT NOT NULL,
   work_item_id TEXT NOT NULL DEFAULT '',
   work_undo_token TEXT NOT NULL DEFAULT '',
+  -- Legacy columns of retired source bookings and Inbox decisions; unused.
   allocation_id TEXT NOT NULL DEFAULT '',
   allocation_revision INTEGER NOT NULL DEFAULT 0,
-  -- The command wrote inbox_decisions; undo restores previous_decision
-  -- (empty: the item had no decision and returns to the Inbox).
   decision_set INTEGER NOT NULL DEFAULT 0,
   previous_decision TEXT NOT NULL DEFAULT '',
-  -- What the command left; undo is refused once a later decision replaced it.
   decision_after TEXT NOT NULL DEFAULT '',
   response_json TEXT NOT NULL,
-  -- The rest of the inverse: the decision basis, a source booking to restore,
-  -- a calendar move, a Portfolio acceptance or a Planner estimate (JSON).
+  -- The rest of the inverse (JSON): a time request answer, a calendar move
+  -- or a Portfolio acceptance.
   inverse_json TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   undone_at TEXT NOT NULL DEFAULT ''

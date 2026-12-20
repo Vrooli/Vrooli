@@ -103,3 +103,12 @@ CREATE TABLE IF NOT EXISTS actor_weekly_hours_state (
   set_at INTEGER NOT NULL,
   PRIMARY KEY (owner_subject, id)
 );
+
+-- The length the planner gives flexible work with no estimate (Settings >
+-- Planning). Absent means DefaultFlexibleMinutes.
+CREATE TABLE IF NOT EXISTS actor_flexible_defaults (
+  owner_subject TEXT NOT NULL,
+  id TEXT NOT NULL CHECK(id='default'),
+  minutes INTEGER NOT NULL CHECK(minutes BETWEEN 5 AND 480),
+  PRIMARY KEY(owner_subject, id)
+);

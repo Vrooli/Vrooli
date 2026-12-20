@@ -149,12 +149,11 @@ func (r *ActivityReceiver) apply(ctx context.Context, envelope activityEnvelope)
 }
 
 func activitySource(source, eventType string) (string, bool) {
-	for _, capability := range d.ActivitySources() {
-		if capability.ID == source && capability.Activity.EventType == eventType {
-			return source, true
-		}
+	published, ok := d.ActivityEventType(source)
+	if !ok || published != eventType {
+		return "", false
 	}
-	return "", false
+	return source, true
 }
 
 // eventKey is a bounded delivery key for the bus event.

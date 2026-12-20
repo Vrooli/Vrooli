@@ -2,8 +2,8 @@ import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getProxyInfo } from "@vrooli/api-base";
 import { ArtworkAppearance, ArtworkKind } from "@vrooli/proto-types/nutrition-planner/v1/artwork/artwork_pb";
-import { Leaf } from "lucide-react";
 import { activeArtworkKey, artworkImageUrl, listActiveArtwork } from "../../api/artwork";
+import { Plate } from "../../nooch/Plate";
 import { useTheme } from "../../theme/themeContext";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -81,7 +81,7 @@ export function MealMediaFrame({ workspaceId = "", recipeId, recipeRevision, lab
       alt=""
       style={selected || !record ? undefined : { objectPosition: `${record.crop.focalPoint.x * 100}% ${record.crop.focalPoint.y * 100}%` }}
       onError={() => setFailedSources((previous) => new Set([...previous, source]))}
-    /> : fallbackContent ?? <><Leaf aria-hidden="true" />{!decorative && <span>{fallbackText}</span>}</>}
+    /> : fallbackContent ?? <><Plate seed={recipeId || label} name={label} className="meal-media-plate" />{!decorative && <span className="meal-media-fallback">{fallbackText}</span>}</>}
     {showImage && caption && !compactDecorativeThumbnail && <span className="meal-media-caption">{caption}</span>}
     {showImage && attribution && !compactDecorativeThumbnail && <span className="meal-media-credit">
       <a href={attribution.sourceUrl} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>{attribution.creator}</a>

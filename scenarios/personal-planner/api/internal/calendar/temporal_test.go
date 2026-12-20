@@ -1,6 +1,7 @@
 package calendar
 
 import (
+	"personal-planner/internal/placement"
 	"testing"
 	"time"
 
@@ -36,22 +37,22 @@ func TestNativeEventsReserveElapsedTimeOnCivilGrid(t *testing.T) {
 			require.Equal(t, SourcePlannerTasks, hold.source)
 			holds = append(holds, hold.DayHold)
 		}
-		require.Equal(t, spans, mergeIntervals(dayHoldIntervals(holds)))
+		require.Equal(t, spans, placement.Merge(dayHoldIntervals(holds)))
 	}
-	check("2026-11-01", ny, []capacityInterval{{60, 120}})
-	check("2026-03-08", ny, []capacityInterval{{105, 120}, {180, 225}})
-	require.False(t, overlapsAny([]capacityInterval{{180, 195}}, 195, 225))
+	check("2026-11-01", ny, []capacityInterval{{Start: 60, End: 120}})
+	check("2026-03-08", ny, []capacityInterval{{Start: 105, End: 120}, {Start: 180, End: 225}})
+	require.False(t, placement.Overlaps([]capacityInterval{{Start: 180, End: 195}}, 195, 225))
 	for _, zone := range []string{"Pacific/Honolulu", "Pacific/Kiritimati"} {
 		location, err := time.LoadLocation(zone)
 		require.NoError(t, err)
-		check("2026-11-08", location, []capacityInterval{{0, 1440}})
+		check("2026-11-08", location, []capacityInterval{{Start: 0, End: 1440}})
 		busy, err := nativeBusy(owner, db, "f12-owner", "2026-11-09", location)
 		require.NoError(t, err)
 		require.Empty(t, busy)
 	}
 	farWest, err := time.LoadLocation("Etc/GMT+12")
 	require.NoError(t, err)
-	check("2026-11-10", farWest, []capacityInterval{{1335, 1350}})
+	check("2026-11-10", farWest, []capacityInterval{{Start: 1335, End: 1350}})
 }
 
 func TestNativeRoutineResolvesDSTAndKeepsOccurrenceIdentity(t *testing.T) {
@@ -97,10 +98,10 @@ func TestNativeRoutineResolvesDSTAndKeepsOccurrenceIdentity(t *testing.T) {
 	require.NoError(t, err)
 	utc, err := repository.routineBusyOn(ctx, db, "2026-11-01", time.UTC)
 	require.NoError(t, err)
-	require.Contains(t, dayHoldIntervals(utc), capacityInterval{930, 950})
+	require.Contains(t, dayHoldIntervals(utc), capacityInterval{Start: 930, End: 950})
 	titled := map[string]capacityInterval{}
 	for _, hold := range utc {
-		titled[hold.Title] = capacityInterval{hold.Start, hold.End}
+		titled[hold.Title] = capacityInterval{Start: hold.Start, End: hold.End}
 	}
-	require.Equal(t, capacityInterval{930, 950}, titled["Tokyo evening"])
+	require.Equal(t, capacityInterval{Start: 930, End: 950}, titled["Tokyo evening"])
 }

@@ -2,13 +2,14 @@ package calendar
 
 import (
 	"fmt"
+	"personal-planner/internal/placement"
 	"sort"
 )
 
 func dayHoldIntervals(holds []DayHold) []capacityInterval {
 	intervals := make([]capacityInterval, 0, len(holds))
 	for _, hold := range holds {
-		intervals = append(intervals, capacityInterval{hold.Start, hold.End})
+		intervals = append(intervals, capacityInterval{Start: hold.Start, End: hold.End})
 	}
 	return intervals
 }
@@ -21,10 +22,10 @@ func (day daySchedule) holds() []DayHold {
 	const maxNamedHolds = 96
 	var holds []DayHold
 	addMerged := func(kind string, raw []capacityInterval) {
-		for _, span := range mergeIntervals(raw) {
+		for _, span := range placement.Merge(raw) {
 			holds = append(holds, DayHold{
-				ID: fmt.Sprintf("%s/%d/%d", kind, span.start, span.end), Kind: kind,
-				Start: span.start, End: span.end, AllDay: span.start == 0 && span.end == 1440,
+				ID: fmt.Sprintf("%s/%d/%d", kind, span.Start, span.End), Kind: kind,
+				Start: span.Start, End: span.End, AllDay: span.Start == 0 && span.End == 1440,
 			})
 		}
 	}
@@ -34,7 +35,7 @@ func (day daySchedule) holds() []DayHold {
 	} else {
 		holds = append(holds, named...)
 	}
-	addMerged("protected", subtractIntervals(day.availability, day.unprotected))
+	addMerged("protected", placement.Subtract(day.availability, day.unprotected))
 	sort.SliceStable(holds, func(i, j int) bool {
 		if holds[i].Start != holds[j].Start {
 			return holds[i].Start < holds[j].Start

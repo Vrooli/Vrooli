@@ -18,7 +18,7 @@ import (
 	"personal-planner/internal/inbox"
 	"personal-planner/internal/modules"
 	"personal-planner/internal/portfolioread"
-	"personal-planner/internal/sourceintake"
+	"personal-planner/internal/requests"
 	"personal-planner/internal/work"
 )
 
@@ -30,7 +30,7 @@ type fixture struct {
 	db       *sql.DB
 	ctx      context.Context
 	work     *work.Store
-	sources  *sourceintake.Store
+	requests *requests.Store
 	promises commitments.Service
 	calendar calendar.Service
 	inbox    *inbox.Service
@@ -63,10 +63,10 @@ func newFixture(t *testing.T) *fixture {
 		Source: identity.SourceScenarioAuthenticator, Issuer: "scenario-authenticator",
 	})}
 	f.work = work.NewStore(db, clock, work.StoreOptions{})
-	f.sources = sourceintake.NewStore(db, clock)
+	f.requests = requests.NewStore(db, clock, nil)
 	f.promises = commitments.NewService(commitments.NewSQLiteRepository(db, clock), existingWork{db}, portfolioread.NewStore(db))
 	f.calendar = calendar.NewService(calendar.NewSQLiteRepository(db, clock))
-	f.inbox = inbox.NewService(db, clock, inbox.Deps{Work: f.work, Sources: f.sources, Promises: f.promises, Moves: f.calendar})
+	f.inbox = inbox.NewService(db, clock, inbox.Deps{Work: f.work, Requests: f.requests, Promises: f.promises, Moves: f.calendar})
 	return f
 }
 
@@ -78,7 +78,7 @@ func (f *fixture) triage(t *testing.T, ref inbox.Ref, action inbox.Action, edit 
 	if edit != nil {
 		edit(&in)
 	}
-	result, err := f.inbox.Triage(f.ctx, "", in)
+	result, err := f.inbox.Triage(f.ctx, in)
 	require.NoError(t, err)
 	require.NotEmpty(t, result.UndoToken)
 	return result
@@ -102,20 +102,14 @@ func (f *fixture) captured(t *testing.T, title string) inbox.Ref {
 	return inbox.Ref{Kind: inbox.KindWork, ID: result.Item.ID}
 }
 
-func (f *fixture) sourceRequest(t *testing.T, objectID string) inbox.Ref {
+// request files an app's request that waits for the owner's answer.
+func (f *fixture) request(t *testing.T, externalID string) inbox.Ref {
 	t.Helper()
-	minutes := 25
-	tomorrow := now.AddDate(0, 0, 1)
-	entry, err := f.sources.Deliver(f.ctx, sourceintake.Delivery{CommandKey: "deliver-" + objectID, Intent: sourceintake.Intent{
-		SchemaVersion: 1, Title: "Review " + objectID, Kind: "human_work", Attention: "exclusive",
-		Source: sourceintake.Reference{AppID: sourceintake.AgentWorkSource, ObjectType: "run_review", ObjectID: objectID, SourceRevision: "r1", Sequence: 1},
-		Effort: &sourceintake.Effort{Basis: "source", Remaining: sourceintake.Remaining{Central: &minutes}},
-		Timing: &sourceintake.Timing{Zone: "UTC", PreferredDate: tomorrow.Format(time.DateOnly), EligibleWindows: []sourceintake.Window{
-			{Start: tomorrow.Add(9 * time.Hour), End: tomorrow.Add(13 * time.Hour)}}},
-		Constraints: &sourceintake.Constraints{Version: "c1", ValidatedAt: now, ValidUntil: now.Add(48 * time.Hour), AllowedActions: []string{"reserve_review"}},
-	}})
+	view, err := f.requests.Upsert(f.ctx, "agent-manager", requests.Input{ExternalID: externalID, SourceRevision: "r1",
+		Title: "Review " + externalID, Kind: "run_review", OpenRoute: "/runs/" + externalID, DueDate: "2026-12-21"})
 	require.NoError(t, err)
-	return inbox.Ref{Kind: inbox.KindSourceRequest, ID: entry.ID}
+	require.Equal(t, requests.StateWaiting, view.State)
+	return inbox.Ref{Kind: inbox.KindSourceRequest, ID: view.ID}
 }
 
 func (f *fixture) portfolio(t *testing.T, events string) {
@@ -128,47 +122,42 @@ func (f *fixture) portfolio(t *testing.T, events string) {
 	require.NoError(t, err)
 }
 
-const portfolioEvents = `[{"id":"evt-1","title":"Approve the offer brief","at":"2026-12-17T00:00:00Z","timeMeaning":"unspecified",
-	"operator_action":"Approve one offer-page brief","source":{"id":"portfolio.operator-schedule"},"portfolioRef":{"line":"SEO","milestone":"M2"}},
-	{"id":"evt-2","title":"Agent slot","at":"2026-12-18T00:00:00Z","timeMeaning":"unspecified",
-	"operator_action":"No operator action for this slot","source":{"id":"portfolio.operator-schedule"}}]`
+const portfolioEvents = `[{"id":"evt-1","title":"Approve the offer brief","at":"2026-12-21T00:00:00Z","timeMeaning":"unspecified",
+	"operator_action":"Approve one offer-page brief","source":{"id":"portfolio.operator-schedule"},"portfolioRef":{"line":"SEO","milestone":"M2"}}]`
 
-func TestListUnionsWorkSourceRequestsAndPortfolioActions(t *testing.T) {
+func TestListUnionsUnplacedWorkAndWaitingRequests(t *testing.T) {
 	f := newFixture(t)
 	work := f.captured(t, "Call the bank")
-	request := f.sourceRequest(t, "run-1")
 	f.portfolio(t, portfolioEvents)
-
 	list, err := f.inbox.List(f.ctx, inbox.ViewInbox)
 	require.NoError(t, err)
 	require.Equal(t, portfolioread.SyncCurrent, list.Portfolio.State)
-	require.Len(t, list.Items, 3)
-	byKind := map[inbox.ItemKind]inbox.Item{}
-	for _, item := range list.Items {
-		byKind[item.Ref.Kind] = item
-	}
-	require.Equal(t, work, byKind[inbox.KindWork].Ref)
-	require.Equal(t, inbox.SourcePlanner, list.Items[0].SourceID, "Planner work leads the queue")
-	require.Equal(t, inbox.PlaceActions, byKind[inbox.KindWork].Allowed)
+	require.Equal(t, []inbox.Ref{work}, f.refs(t, inbox.ViewInbox), "work the planner has not placed yet waits here")
+	require.Equal(t, inbox.PlaceActions, list.Items[0].Allowed)
 
-	source := byKind[inbox.KindSourceRequest]
-	require.Equal(t, request, source.Ref)
-	require.Equal(t, "Agent work (fixture)", source.SourceLabel)
-	require.Equal(t, 25, *source.EstimateMinutes)
-	require.NotContains(t, source.Allowed, inbox.ActionGoal, "source work has no goal until it is Planner work")
-
-	action := byKind[inbox.KindPortfolioAction]
-	require.Equal(t, "evt-1", action.Ref.ID)
-	require.Equal(t, "Approve one offer-page brief", action.Note)
-	require.Equal(t, "SEO", action.PortfolioLine)
-	require.Equal(t, "M2", action.PortfolioMilestone)
-	require.Equal(t, "2026-12-17", action.Date)
-	require.True(t, action.Late)
-	require.Nil(t, action.StartMinutes)
+	// A placement pass (here the request's) places the owner's work and
+	// Portfolio's action; only the request that asks first stays.
+	request := f.request(t, "run-1")
+	list, err = f.inbox.List(f.ctx, inbox.ViewInbox)
+	require.NoError(t, err)
+	require.Len(t, list.Items, 1, "placed work is on the calendar, not in the Inbox: %+v", list.Items)
+	waiting := list.Items[0]
+	require.Equal(t, request, waiting.Ref)
+	require.Equal(t, "Agent Manager", waiting.SourceLabel)
+	require.Equal(t, "Run review", waiting.Line, "the kind reads as its registered label")
+	require.Equal(t, 30, *waiting.EstimateMinutes, "the kind's length")
+	require.Equal(t, "2026-12-21", waiting.DueDate)
+	require.Equal(t, inbox.RequestActions, waiting.Allowed)
+	// The row names the app that owns its route, so the handler can resolve it.
+	require.Equal(t, "agent-manager", waiting.OwnerApp)
+	require.Equal(t, "/runs/run-1", waiting.OwnerRoute)
 
 	count, err := f.inbox.Count(f.ctx)
 	require.NoError(t, err)
-	require.Equal(t, 3, count)
+	require.Equal(t, 1, count)
+	placed, err := f.work.Get(f.ctx, work.ID)
+	require.NoError(t, err)
+	require.Equal(t, "planned", string(placed.Triage))
 }
 
 func TestWorkTriageGoalSomedayDropAndUndo(t *testing.T) {
@@ -184,97 +173,98 @@ func TestWorkTriageGoalSomedayDropAndUndo(t *testing.T) {
 	item, err := f.work.Get(f.ctx, ref.ID)
 	require.NoError(t, err)
 	require.Equal(t, "goal-1", item.GoalID)
-	back, err := f.inbox.Undo(f.ctx, "", filed.UndoToken)
+	back, err := f.inbox.Undo(f.ctx, filed.UndoToken)
 	require.NoError(t, err)
 	require.Equal(t, ref, back)
 	require.Equal(t, []inbox.Ref{ref}, f.refs(t, inbox.ViewInbox))
 	item, err = f.work.Get(f.ctx, ref.ID)
 	require.NoError(t, err)
 	require.Empty(t, item.GoalID)
-	_, err = f.inbox.Undo(f.ctx, "", filed.UndoToken)
+	_, err = f.inbox.Undo(f.ctx, filed.UndoToken)
 	require.ErrorIs(t, err, inbox.ErrUndoUnavailable)
 
 	someday := f.triage(t, ref, inbox.ActionSomeday, nil)
 	require.Empty(t, f.refs(t, inbox.ViewInbox))
 	require.Equal(t, []inbox.Ref{ref}, f.refs(t, inbox.ViewSomeday))
-	_, err = f.inbox.Undo(f.ctx, "", someday.UndoToken)
+	_, err = f.inbox.Undo(f.ctx, someday.UndoToken)
 	require.NoError(t, err)
 
 	dropped := f.triage(t, ref, inbox.ActionDrop, nil)
 	require.Empty(t, f.refs(t, inbox.ViewInbox))
 	require.Empty(t, f.refs(t, inbox.ViewSomeday))
-	_, err = f.inbox.Undo(f.ctx, "", dropped.UndoToken)
+	_, err = f.inbox.Undo(f.ctx, dropped.UndoToken)
 	require.NoError(t, err)
 	item, err = f.work.Get(f.ctx, ref.ID)
 	require.NoError(t, err)
 	require.Equal(t, work.StatusOpen, item.Status)
 }
 
+// Someday work goes back to the planner with Place, and undo puts it off again.
+func TestSomedayWorkReturnsToThePlanner(t *testing.T) {
+	f := newFixture(t)
+	ref := f.captured(t, "Sort the garage")
+	f.triage(t, ref, inbox.ActionSomeday, nil)
+	list, err := f.inbox.List(f.ctx, inbox.ViewSomeday)
+	require.NoError(t, err)
+	require.Equal(t, inbox.SomedayActions, list.Items[0].Allowed)
+
+	placed := f.triage(t, ref, inbox.ActionPlace, nil)
+	require.Empty(t, f.refs(t, inbox.ViewSomeday))
+	item, err := f.work.Get(f.ctx, ref.ID)
+	require.NoError(t, err)
+	require.NotEqual(t, work.DecisionSomeday, item.Decision)
+	_, err = f.inbox.Undo(f.ctx, placed.UndoToken)
+	require.NoError(t, err)
+	require.Equal(t, []inbox.Ref{ref}, f.refs(t, inbox.ViewSomeday))
+}
+
 func TestTriageIsIdempotentPerKey(t *testing.T) {
 	f := newFixture(t)
 	ref := f.captured(t, "Errand")
 	in := inbox.TriageInput{Ref: ref, Action: inbox.ActionSomeday, IdempotencyKey: "same"}
-	first, err := f.inbox.Triage(f.ctx, "", in)
+	first, err := f.inbox.Triage(f.ctx, in)
 	require.NoError(t, err)
-	again, err := f.inbox.Triage(f.ctx, "", in)
+	again, err := f.inbox.Triage(f.ctx, in)
 	require.NoError(t, err)
 	require.Equal(t, first, again)
 	in.Action = inbox.ActionDrop
-	_, err = f.inbox.Triage(f.ctx, "", in)
+	_, err = f.inbox.Triage(f.ctx, in)
 	require.ErrorIs(t, err, inbox.ErrKeyConflict)
-	_, err = f.inbox.Triage(f.ctx, "", inbox.TriageInput{Ref: ref, Action: inbox.ActionSchedule, IdempotencyKey: "k"})
+	_, err = f.inbox.Triage(f.ctx, inbox.TriageInput{Ref: ref, Action: inbox.ActionSchedule, IdempotencyKey: "k"})
 	require.ErrorAs(t, err, new(inbox.ErrInvalid), "schedule needs a day")
 }
 
-func TestSourceRequestDecisionsAreDurableAndUndoable(t *testing.T) {
+func TestRequestAnswersAreDurableAndUndoable(t *testing.T) {
 	f := newFixture(t)
-	ref := f.sourceRequest(t, "run-2")
-	_, err := f.inbox.Triage(f.ctx, "", inbox.TriageInput{Ref: ref, Action: inbox.ActionGoal, GoalID: "g", IdempotencyKey: "goal"})
+	ref := f.request(t, "run-2")
+	_, err := f.inbox.Triage(f.ctx, inbox.TriageInput{Ref: ref, Action: inbox.ActionGoal, GoalID: "g", IdempotencyKey: "goal"})
 	require.ErrorIs(t, err, inbox.ErrNotAllowed)
 
-	someday := f.triage(t, ref, inbox.ActionSomeday, nil)
+	// Yes: the planner places it as the owner's flexible work.
+	placed := f.triage(t, ref, inbox.ActionPlace, nil)
+	require.NotEmpty(t, placed.WorkItemID)
 	require.Empty(t, f.refs(t, inbox.ViewInbox))
-	require.Equal(t, []inbox.Ref{ref}, f.refs(t, inbox.ViewSomeday))
-	// A Someday item can still be dropped from the Someday view.
+	view, err := f.requests.GetByID(f.ctx, ref.ID)
+	require.NoError(t, err)
+	require.Equal(t, requests.StatePlaced, view.State)
+	_, err = f.inbox.Triage(f.ctx, inbox.TriageInput{Ref: ref, Action: inbox.ActionDrop, IdempotencyKey: "late-drop"})
+	require.ErrorIs(t, err, inbox.ErrNotFound, "an answered request is no longer waiting")
+
+	// Undo asks again and lets the work go.
+	_, err = f.inbox.Undo(f.ctx, placed.UndoToken)
+	require.NoError(t, err)
+	require.Equal(t, []inbox.Ref{ref}, f.refs(t, inbox.ViewInbox))
+	item, err := f.work.Get(f.ctx, placed.WorkItemID)
+	require.NoError(t, err)
+	require.Equal(t, work.StatusCancelled, item.Status)
+
+	// No: declined until undone.
 	dropped := f.triage(t, ref, inbox.ActionDrop, nil)
-	require.Empty(t, f.refs(t, inbox.ViewSomeday))
-	_, err = f.inbox.Triage(f.ctx, "", inbox.TriageInput{Ref: ref, Action: inbox.ActionSomeday, IdempotencyKey: "again"})
-	require.ErrorIs(t, err, inbox.ErrNotFound, "a declined request stays declined")
-
-	_, err = f.inbox.Undo(f.ctx, "", dropped.UndoToken)
+	require.Empty(t, f.refs(t, inbox.ViewInbox))
+	view, err = f.requests.GetByID(f.ctx, ref.ID)
 	require.NoError(t, err)
-	require.Empty(t, f.refs(t, inbox.ViewInbox), "undoing the drop does not undo the earlier Someday")
-	_, err = f.inbox.Undo(f.ctx, "", someday.UndoToken)
+	require.Equal(t, requests.StateDeclined, view.State)
+	_, err = f.inbox.Undo(f.ctx, dropped.UndoToken)
 	require.NoError(t, err)
 	require.Equal(t, []inbox.Ref{ref}, f.refs(t, inbox.ViewInbox))
-}
-
-func TestPortfolioActionBecomesPlannerWorkUnderAGoalAndUndoRemovesIt(t *testing.T) {
-	f := newFixture(t)
-	f.portfolio(t, portfolioEvents)
-	_, err := f.db.ExecContext(f.ctx, `INSERT INTO goals(id,title,status,progress_method,created_at,updated_at,revision) VALUES('goal-1','Goal','active','milestones',0,0,1)`)
-	require.NoError(t, err)
-	_, err = f.db.ExecContext(f.ctx, `INSERT INTO goal_owners(goal_id,owner_subject) VALUES('goal-1',?)`, ownerSubject)
-	require.NoError(t, err)
-	ref := inbox.Ref{Kind: inbox.KindPortfolioAction, ID: "evt-1"}
-
-	result := f.triage(t, ref, inbox.ActionGoal, func(in *inbox.TriageInput) { in.GoalID = "goal-1" })
-	require.NotEmpty(t, result.WorkItemID)
-	created, err := f.work.Get(f.ctx, result.WorkItemID)
-	require.NoError(t, err)
-	require.Equal(t, "Approve the offer brief", created.Title)
-	require.Equal(t, "portfolio:evt-1", created.OriginRef)
-	require.Equal(t, "Portfolio · SEO", created.SourceLabel)
-	require.Equal(t, 30, created.RemainingMinutes, "Portfolio published no effort")
-	require.Equal(t, work.TriagePlanned, created.Triage)
-	require.Empty(t, f.refs(t, inbox.ViewInbox), "the Portfolio row is converted, not duplicated")
-
-	_, err = f.inbox.Undo(f.ctx, "", result.UndoToken)
-	require.NoError(t, err)
-	_, err = f.work.Get(f.ctx, result.WorkItemID)
-	require.ErrorAs(t, err, new(work.ErrWorkItemNotFound))
-	require.Equal(t, []inbox.Ref{ref}, f.refs(t, inbox.ViewInbox))
-
-	_, err = f.inbox.Triage(f.ctx, "", inbox.TriageInput{Ref: inbox.Ref{Kind: inbox.KindPortfolioAction, ID: "evt-2"}, Action: inbox.ActionDrop, IdempotencyKey: "agent"})
-	require.ErrorIs(t, err, inbox.ErrNotFound, "agent-only slots are not owner actions")
 }

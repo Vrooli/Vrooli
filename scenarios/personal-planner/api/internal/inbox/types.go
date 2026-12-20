@@ -1,10 +1,11 @@
 // Package inbox is the read model and triage command over everything that
-// needs the owner's decision: work captured without a day, requests from every
-// registered source app, Content Desk owner work, actionable Portfolio rows,
-// booked source time whose request changed, and Portfolio changes to accepted
-// plans. Items are composed here with the decisions they allow; clients only
-// render them. It owns only the owner's decisions on records it does not own;
-// work decisions live on work.
+// needs the owner's decision: work the planner could not place (or the owner
+// put off), app time requests that asked first, and Portfolio changes to
+// accepted plans. Work without a time, Portfolio actions and app requests
+// that place automatically never wait here: the planner places them
+// (internal/placement). Items are composed here with the decisions they
+// allow; clients only render them. Work decisions live on work, request
+// decisions on the request.
 package inbox
 
 import (
@@ -20,22 +21,17 @@ import (
 type ItemKind string
 
 const (
-	KindWork            ItemKind = "work"
-	KindSourceRequest   ItemKind = "source_request"
-	KindPortfolioAction ItemKind = "portfolio_action"
-	// KindOwnerWork is open Content Desk owner work Planner has not taken in
-	// yet; the id is Content Desk's work id.
-	KindOwnerWork ItemKind = "owner_work"
-	// KindReservationReview is held source time whose request changed after
-	// the owner booked it; the id is the source intent id.
-	KindReservationReview ItemKind = "reservation_review"
+	KindWork ItemKind = "work"
+	// KindSourceRequest is an app's time request waiting for the owner's yes
+	// or no; the id is the request id.
+	KindSourceRequest ItemKind = "source_request"
 	// KindPortfolioChange is Portfolio moving or withdrawing something the
 	// owner's plan follows; the id is the Portfolio ref.
 	KindPortfolioChange ItemKind = "portfolio_change"
 )
 
 // AllKinds lists every item kind.
-var AllKinds = []ItemKind{KindWork, KindSourceRequest, KindPortfolioAction, KindOwnerWork, KindReservationReview, KindPortfolioChange}
+var AllKinds = []ItemKind{KindWork, KindSourceRequest, KindPortfolioChange}
 
 type Ref struct {
 	Kind ItemKind `json:"kind"`
@@ -50,8 +46,9 @@ const (
 	ActionGoal     Action = "goal"
 	ActionSomeday  Action = "someday"
 	ActionDrop     Action = "drop"
-	// ActionEstimate records how long a request of unknown length takes.
-	ActionEstimate Action = "estimate"
+	// ActionPlace lets the planner place it: yes to a request that asked
+	// first, or Someday work handed back.
+	ActionPlace Action = "place"
 	// ActionKeep keeps the owner's booked time or promised dates as they are.
 	ActionKeep Action = "keep"
 	// ActionRelease frees held time, or stops following withdrawn Portfolio work.
@@ -63,11 +60,17 @@ const (
 )
 
 // AllActions is every decision, in the order the Inbox offers them.
-var AllActions = []Action{ActionToday, ActionSchedule, ActionGoal, ActionSomeday, ActionDrop,
-	ActionEstimate, ActionKeep, ActionRelease, ActionAccept, ActionMove}
+var AllActions = []Action{ActionPlace, ActionToday, ActionSchedule, ActionGoal, ActionSomeday, ActionDrop,
+	ActionKeep, ActionRelease, ActionAccept, ActionMove}
 
-// PlaceActions are the decisions on captured work and Portfolio actions.
+// PlaceActions are the decisions on work waiting in the Inbox.
 var PlaceActions = []Action{ActionToday, ActionSchedule, ActionGoal, ActionSomeday, ActionDrop}
+
+// SomedayActions are the decisions on work put off to Someday.
+var SomedayActions = []Action{ActionPlace, ActionToday, ActionSchedule, ActionGoal, ActionDrop}
+
+// RequestActions are the owner's answers to an app's request.
+var RequestActions = []Action{ActionPlace, ActionDrop}
 
 type View string
 
@@ -76,7 +79,7 @@ const (
 	ViewSomeday View = "someday"
 )
 
-// Source ids for items that are not registered source requests.
+// Source ids for items that are not app requests.
 const (
 	SourcePlanner   = "planner"
 	SourcePortfolio = calendar.PortfolioApp
@@ -106,26 +109,8 @@ type Item struct {
 	GoalID, DueDate    string
 	SourceState        string
 	Allowed            []Action
-	// Review is set on reservation reviews.
-	Review *ReservationReview
 	// Change is set on Portfolio changes.
 	Change *PortfolioChange
-}
-
-// Why booked source time needs a look.
-const (
-	ReviewChanged   = "changed"
-	ReviewWithdrawn = "withdrawn"
-	ReviewExpired   = "expired"
-)
-
-// ReservationReview is the time the owner holds for a source request that
-// changed after it was booked.
-type ReservationReview struct {
-	Reason                string
-	LocalDate             string
-	StartMinutes, Minutes int
-	AllocationRevision    int64
 }
 
 // PortfolioChange is Portfolio's newer fact about a ref the owner's plan
@@ -189,8 +174,6 @@ type TriageInput struct {
 	StartMinutes *int
 	// GOAL.
 	GoalID string
-	// Portfolio actions without a published estimate, and ESTIMATE.
-	EstimateMinutes *int
 	// MOVE: the previewed proposal and the schedule revision it was made at.
 	ProposalID               string
 	ExpectedScheduleRevision int64
@@ -213,22 +196,23 @@ func (e ErrInvalid) Error() string { return e.Field + ": " + e.Reason }
 var (
 	ErrNotFound        = errors.New("this inbox item is no longer waiting for a decision")
 	ErrNotAllowed      = errors.New("this decision does not apply to this item")
-	ErrNoFreeTime      = errors.New("there is no free time left on that day for this request")
 	ErrKeyConflict     = errors.New("the idempotency key is already bound to a different triage")
 	ErrUndoUnavailable = errors.New("this decision can no longer be undone")
 )
 
-// decisionsByKind are the decisions the Inbox stores for each kind it does
-// not own (work keeps its own decision).
-var decisionsByKind = map[ItemKind][]string{
-	KindSourceRequest:     {string(ActionSomeday), decisionDropped},
-	KindOwnerWork:         {string(ActionSomeday), decisionDropped},
-	KindPortfolioAction:   {string(ActionSomeday), decisionDropped, decisionConverted},
-	KindReservationReview: {decisionKept},
+// legacyDecisions are the decisions earlier versions of the Inbox stored on
+// items it no longer lists (Portfolio actions, Content Desk owner work, app
+// requests, booked-time reviews). Workspace imports still carry them; the
+// time requests that replaced those items adopt them (internal/requests).
+var legacyDecisions = map[ItemKind][]string{
+	"source_request":     {"someday", "dropped"},
+	"owner_work":         {"someday", "dropped"},
+	"portfolio_action":   {"someday", "dropped", "converted"},
+	"reservation_review": {"kept"},
 }
 
 // ValidDecision reports whether a stored decision is one the Inbox writes
 // for that kind of item; restores check it.
 func ValidDecision(kind, decision string) bool {
-	return slices.Contains(decisionsByKind[ItemKind(kind)], decision)
+	return slices.Contains(legacyDecisions[ItemKind(kind)], decision)
 }

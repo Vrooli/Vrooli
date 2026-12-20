@@ -46,6 +46,9 @@ type ScheduleEnvelope struct {
 	Contract     string              `json:"contract,omitempty"`
 	Producer     string              `json:"producer,omitempty"`
 	Version      int                 `json:"version"`
+	// MinorVersion 1 adds per-event timeMeaning and the plannable
+	// Milestones, Reviews and Recurring sections (see plan.go).
+	MinorVersion int                 `json:"minorVersion,omitempty"`
 	Revision     string              `json:"revision,omitempty"`
 	ObservedAt   time.Time           `json:"observedAt,omitempty"`
 	FreshUntil   time.Time           `json:"freshUntil,omitempty"`
@@ -57,6 +60,9 @@ type ScheduleEnvelope struct {
 	Sources      []ScheduleSource    `json:"sources,omitempty"`
 	Rejections   []ScheduleRejection `json:"rejections,omitempty"`
 	OwnerWork    json.RawMessage     `json:"ownerWork,omitempty"`
+	Milestones   []json.RawMessage   `json:"milestones,omitempty"`
+	Reviews      []json.RawMessage   `json:"reviews,omitempty"`
+	Recurring    []json.RawMessage   `json:"recurring,omitempty"`
 }
 
 type ScheduleObservation struct {
@@ -317,10 +323,16 @@ func sameOwnerWorkRevision(a, b json.RawMessage) bool {
 }
 
 func sameScheduleContent(a, b ScheduleEnvelope) bool {
-	left, _ := json.Marshal(struct {
+	return bytes.Equal(canonicalJSON(scheduleContent(a)), canonicalJSON(scheduleContent(b)))
+}
+
+// scheduleContent is every field the producer's schedule revision covers.
+func scheduleContent(feed ScheduleEnvelope) []byte {
+	raw, _ := json.Marshal(struct {
 		Contract     string                  `json:"contract"`
 		Producer     string                  `json:"producer"`
 		Version      int                     `json:"version"`
+		MinorVersion int                     `json:"minorVersion"`
 		Availability string                  `json:"availability"`
 		Completeness string                  `json:"completeness"`
 		Timezone     string                  `json:"timezone"`
@@ -328,20 +340,12 @@ func sameScheduleContent(a, b ScheduleEnvelope) bool {
 		Roadmap      []json.RawMessage       `json:"roadmap"`
 		Sources      []scheduleSourceContent `json:"sources"`
 		Rejections   []ScheduleRejection     `json:"rejections"`
-	}{a.Contract, a.Producer, a.Version, a.Availability, a.Completeness, a.Timezone, a.Events, a.Roadmap, stableScheduleSources(a.Sources), a.Rejections})
-	right, _ := json.Marshal(struct {
-		Contract     string                  `json:"contract"`
-		Producer     string                  `json:"producer"`
-		Version      int                     `json:"version"`
-		Availability string                  `json:"availability"`
-		Completeness string                  `json:"completeness"`
-		Timezone     string                  `json:"timezone"`
-		Events       []json.RawMessage       `json:"events"`
-		Roadmap      []json.RawMessage       `json:"roadmap"`
-		Sources      []scheduleSourceContent `json:"sources"`
-		Rejections   []ScheduleRejection     `json:"rejections"`
-	}{b.Contract, b.Producer, b.Version, b.Availability, b.Completeness, b.Timezone, b.Events, b.Roadmap, stableScheduleSources(b.Sources), b.Rejections})
-	return bytes.Equal(canonicalJSON(left), canonicalJSON(right))
+		Milestones   []json.RawMessage       `json:"milestones"`
+		Reviews      []json.RawMessage       `json:"reviews"`
+		Recurring    []json.RawMessage       `json:"recurring"`
+	}{feed.Contract, feed.Producer, feed.Version, feed.MinorVersion, feed.Availability, feed.Completeness, feed.Timezone,
+		feed.Events, feed.Roadmap, stableScheduleSources(feed.Sources), feed.Rejections, feed.Milestones, feed.Reviews, feed.Recurring})
+	return raw
 }
 
 // The portfolio.schedule v2 revision covers this outer projection, including
@@ -413,4 +417,16 @@ func (s *ScheduleStore) saveObservation(ctx context.Context, observation Schedul
 	_, err = s.db.ExecContext(ctx, `INSERT INTO portfolio_schedule_state(id,observation_json) VALUES(1,?)
 		ON CONFLICT(id) DO UPDATE SET observation_json=excluded.observation_json`, string(raw))
 	return err
+}
+
+// ObserveSchedule records one read of Portfolio's schedule: the bytes, or
+// readErr when the read failed. The reader's error is already bounded and
+// sanitized (ExecReader keeps only a redacted stderr tail), so the saved
+// reason is diagnosable without a host shell.
+func ObserveSchedule(ctx context.Context, db database.SQLExecutor, now time.Time, raw []byte, readErr error) (ScheduleView, error) {
+	store := NewScheduleStore(db)
+	if readErr != nil {
+		return store.MarkUnavailable(ctx, now, "Portfolio schedule could not be read: "+readErr.Error())
+	}
+	return store.Observe(ctx, raw, now)
 }

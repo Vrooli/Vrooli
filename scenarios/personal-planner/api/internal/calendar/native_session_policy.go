@@ -6,8 +6,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/vrooli/api-core/database"
 	"personal-planner/internal/sessionpolicy"
+
+	"github.com/vrooli/api-core/database"
 )
 
 type sessionRules struct {
@@ -26,11 +27,6 @@ func (e ErrStaleSessionPolicy) Error() string {
 }
 
 func nativeSessionPolicy(ctx context.Context, db database.SQLExecutor, workID string) (sessionpolicy.State, error) {
-	// Registered source adapters supply their verified slot constraints through
-	// the source command. They cannot acquire or inherit native item rules.
-	if mayScheduleSource(ctx) {
-		return sessionpolicy.State{}, nil
-	}
 	return sessionpolicy.Read(ctx, db, workID)
 }
 

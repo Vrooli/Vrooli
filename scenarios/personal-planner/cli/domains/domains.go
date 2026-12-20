@@ -11,7 +11,7 @@ import (
 	"personal-planner/cli/domains/portability"
 	"personal-planner/cli/domains/review"
 	"personal-planner/cli/domains/sharing"
-	"personal-planner/cli/domains/sourceintake"
+	"personal-planner/cli/domains/timerequests"
 	"personal-planner/cli/domains/work"
 	"personal-planner/cli/domains/workspace"
 
@@ -109,9 +109,9 @@ func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.Subco
 		return nil, err
 	}
 	groups = append(groups, sharingGroup)
-	sourceGroup, err := sourceintake.Register(core, manifest)
+	requestsGroup, err := timerequests.Register(core, manifest)
 	if err != nil {
 		return nil, err
 	}
-	return append(groups, sourceGroup), nil
+	return append(groups, requestsGroup), nil
 }

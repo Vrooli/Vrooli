@@ -97,7 +97,18 @@ func (r *intakeSQLiteRepository) Record(ctx context.Context, workspaceID string,
 }
 
 func (r *intakeSQLiteRepository) List(ctx context.Context, workspaceID string) ([]IntakeEvent, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT event_id,event_date,recipe_id,recipe_revision,nutrient_id,amount,unit,reason,correction_of,recorded_at FROM nutrition_intake_events WHERE workspace_id=? ORDER BY event_date,recorded_at,event_id`, workspaceID)
+	return r.ListRange(ctx, workspaceID, "", "")
+}
+
+// ListRange includes corrections, which must share the original event date.
+func (r *intakeSQLiteRepository) ListRange(ctx context.Context, workspaceID, from, to string) ([]IntakeEvent, error) {
+	query := `SELECT event_id,event_date,recipe_id,recipe_revision,nutrient_id,amount,unit,reason,correction_of,recorded_at FROM nutrition_intake_events WHERE workspace_id=?`
+	args := []any{workspaceID}
+	if from != "" || to != "" {
+		query += " AND event_date BETWEEN ? AND ?"
+		args = append(args, from, to)
+	}
+	rows, err := r.db.QueryContext(ctx, query+" ORDER BY event_date,recorded_at,event_id", args...)
 	if err != nil {
 		return nil, err
 	}

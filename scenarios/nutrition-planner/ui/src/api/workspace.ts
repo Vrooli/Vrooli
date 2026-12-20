@@ -9,7 +9,16 @@ async function listWorkspaces(options?: ReadOptions): Promise<Workspace[]> {
   return (await (options?.fresh ? freshClient : client).listWorkspaces({})).workspaces;
 }
 
-export async function ensureWorkspace(options?: ReadOptions): Promise<Workspace> {
+// The shell and the active route mount together. Share only concurrent reads,
+// so a restore or workspace change is always visible on the next navigation.
+let pending: Promise<Workspace> | undefined;
+export function ensureWorkspace(options?: ReadOptions): Promise<Workspace> {
+  if (options?.fresh) return resolveWorkspace(options);
+  pending ??= resolveWorkspace().finally(() => { pending = undefined; });
+  return pending;
+}
+
+async function resolveWorkspace(options?: ReadOptions): Promise<Workspace> {
   const workspaces = await listWorkspaces(options);
   // The local API exposes only the personal dataset in ordinary use. Test
   // fixtures may expose a seeded example dataset, which remains isolated to

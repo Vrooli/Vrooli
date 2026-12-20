@@ -6,11 +6,14 @@ import { CollectionPage } from "@vrooli/react-component-library/CollectionPage/1
 import { Container } from "@vrooli/react-component-library/Container/1";
 import { SearchInput } from "@vrooli/react-component-library/SearchInput/1";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@vrooli/react-component-library/Menu/2";
-import { ScrollArea } from "@vrooli/react-component-library/ScrollArea/1";
-import { Ellipsis } from "lucide-react";
+import { mealTime, mealTimes, recipeTimes, useMealWeek } from "./mealWeek";
+import { FavoriteMeals } from "./FavoriteMeals";
+import "./plates.css";
+import { Ellipsis, Heart } from "lucide-react";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { createRecipe, listRecipes, setRecipeArchived, updateRecipe } from "../../api/recipes";
+import { createRecipe, listRecipes, setRecipeFavorite, setRecipeArchived, updateRecipe } from "../../api/recipes";
+import { Plate } from "../../nooch/Plate";
 import { ensureWorkspace } from "../../api/workspace";
 import { exportRecipePDF } from "../../api/portability";
 import { reviewRoutine, type RoutineCaptureReview } from "./routineCapture";
@@ -31,6 +34,10 @@ import "./capture.css";
 
 const mealFilters = [
   ["all", strings.meals.filterAll],
+  ["breakfast", strings.meals.firstMeal],
+  ["lunch", strings.setupWizard.mealLabels.lunch],
+  ["snack", strings.setupWizard.mealLabels.snack],
+  ["dinner", strings.setupWizard.mealLabels.dinner],
   ["drafts", strings.meals.filterDrafts],
   ["favorites", strings.explore.filter.favorites],
   ["archived", strings.meals.filterArchived],
@@ -195,17 +202,58 @@ export function MealsPage() {
     draftSaveKey.current = undefined;
   }, [name, notes, sourceUrl, ingredients, methods, canonicalYield, editingRecipe, assistedSource, failedExtractionSource, importedSource]);
 
+  const week = useMealWeek(workspaceId);
+  const [pickingFavorite, setPickingFavorite] = useState(false);
+  const pickerHint = useRef<HTMLParagraphElement>(null);
+  const times = useMemo(() => new Map(recipes.map((recipe) =>
+    [recipe.id, recipeTimes(recipe, week.schedule?.get(recipe.id))])), [recipes, week.schedule]);
   const filteredRecipes = useMemo(() => {
+    const slot = mealTime(statusFilter);
     const needle = query.trim().toLocaleLowerCase();
     return recipes.filter((recipe) => {
       const matchesQuery = !needle || [recipe.name, recipe.notes, recipe.originalText, recipe.sourceUrl,
         ...recipe.ingredients.map((ingredient) => ingredient.name), ...recipe.groups]
         .some((value) => value.toLocaleLowerCase().includes(needle));
       const matchesStatus = statusFilter === "archived" ? recipe.archived : !recipe.archived && (
-        statusFilter === "all" || (statusFilter === "favorites" ? recipe.favorite : !recipe.status || recipe.status === "draft"));
+        slot ? times.get(recipe.id)?.has(slot) : statusFilter === "all" || (statusFilter === "favorites" ? recipe.favorite : !recipe.status || recipe.status === "draft"));
       return matchesQuery && matchesStatus;
     });
-  }, [recipes, query, statusFilter]);
+  }, [recipes, query, statusFilter, times]);
+
+  const activeRecipes = recipes.filter((recipe) => !recipe.archived);
+  const plannedCount = activeRecipes.filter((recipe) => week.schedule?.has(recipe.id)).length;
+  const showUsuals = !query && statusFilter === "all" && activeRecipes.some((recipe) => recipe.revision > 0n);
+  const usuals = activeRecipes.filter((recipe) => recipe.revision > 0n &&
+    (recipe.favorite || (week.schedule?.get(recipe.id)?.count ?? 0) > 1));
+  const groups = [...mealTimes, "other" as const].map((slot) => ({
+    slot,
+    recipes: filteredRecipes.filter((recipe) => {
+      const preferred = mealTime(statusFilter) ?? times.get(recipe.id)?.values().next().value ?? "other";
+      return preferred === slot;
+    }),
+  })).filter((group) => group.recipes.length);
+  const canFavorite = activeRecipes.some((recipe) => recipe.revision > 0n && !recipe.favorite);
+  function startPickingFavorite() {
+    setPickingFavorite(true);
+    requestAnimationFrame(() => pickerHint.current?.focus());
+  }
+
+  const [favoriteBusy, setFavoriteBusy] = useState("");
+  const [favoriteError, setFavoriteError] = useState(false);
+
+  async function changeFavorite(recipe: Recipe) {
+    setFavoriteBusy(recipe.id);
+    setFavoriteError(false);
+    try {
+      const favorite = await setRecipeFavorite(workspaceId, recipe.id, !recipe.favorite);
+      setRecipes((items) => items.map((item) => item.id === recipe.id ? { ...item, favorite } : item));
+      if (favorite) setPickingFavorite(false);
+    } catch {
+      setFavoriteError(true);
+    } finally {
+      setFavoriteBusy("");
+    }
+  }
 
   async function changeArchive(recipe: Recipe) {
     setChangingArchiveId(recipe.id);
@@ -239,7 +287,7 @@ export function MealsPage() {
   }, [t]);
 
   useEffect(() => {
-    if (!workspaceId) return;
+    if (!workspaceId || (!focusedCapture && !composing)) return;
     const request = new AbortController();
     void getCaptureCapabilities(workspaceId, request.signal).then((status) => {
       if (!request.signal.aborted) setCapabilities({
@@ -254,7 +302,7 @@ export function MealsPage() {
       ]);
     }).catch(() => {});
     return () => request.abort();
-  }, [workspaceId]);
+  }, [workspaceId, focusedCapture, composing]);
 
   function clearDraft() {
     setEditingRecipe(undefined);
@@ -494,7 +542,11 @@ export function MealsPage() {
     <section aria-labelledby={focusedCapture || capturingRoutine ? undefined : "meals-heading"} className="meals-page" data-capture-selection={Boolean(savedRecipe)}>
     {!focusedCapture && !capturingRoutine && <CollectionPage regions={{
       header: <header className="meals-heading">
-      <h1 id="meals-heading" ref={collectionHeading} tabIndex={-1}>{t(strings.meals.collectionTitle)}</h1>
+      <div><h1 id="meals-heading" ref={collectionHeading} tabIndex={-1}>{t(strings.meals.collectionTitle)}</h1>
+        {activeRecipes.length > 0 && <p className="meals-summary" aria-live="polite">{week.schedule
+          ? t(strings.meals.planSummary, { count: plannedCount, saved: activeRecipes.length })
+          : t(strings.meals.savedCount, { shown: filteredRecipes.length, saved: recipes.length })}</p>}
+      </div>
       <div className="meals-collection-actions">
         <Menu>
           <MenuTrigger aria-label={t(strings.meals.tools)}><Ellipsis aria-hidden="true" /></MenuTrigger>
@@ -504,17 +556,20 @@ export function MealsPage() {
             <MenuItem onSelect={() => { collectionScrollBeforeRoutine.current = collectionHeading.current?.closest("main")?.scrollTop; const next = new URLSearchParams(collectionParams); next.set("routine", "1"); void navigate({ pathname, search: `?${next}` }); }}>{t(strings.meals.routineTitle)}</MenuItem>
           </MenuContent>
         </Menu>
-        <Link to={captureRoute} className="meals-add-link">{t(strings.meals.addMeal)} <span aria-hidden="true">＋</span></Link>
+        <Link to={captureRoute} className="meals-add-link"><span aria-hidden="true">＋</span>{t(strings.meals.addMeal)}</Link>
       </div>
     </header>,
-      filters: <div className="meals-tools">
+      filters: <>
+        {showUsuals && <FavoriteMeals recipes={usuals} {...week} context={recipeContext}
+          onPick={canFavorite ? startPickingFavorite : undefined} />}
+        <div className="meals-tools">
         <SearchInput className="meals-search" id="meal-search" appearance="toolbar" shape="rounded" aria-label={t(strings.meals.searchLabel)} value={query} onValueChange={(value) => updateCollectionParameter("q", value)} placeholder={t(strings.meals.searchHint)} />
-        <ScrollArea className="meals-filters" role="group" aria-label={t(strings.meals.filterLabel)} tabIndex={0}>
+        <div className="meals-filters" role="group" aria-label={t(strings.meals.filterLabel)}>
           {mealFilters.map(([value, label]) => <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => updateCollectionParameter("status", value === "all" ? "" : value)}>{t(label)}</button>)}
-        </ScrollArea>
-      </div>,
-      collection: <section className="meals-collection" aria-labelledby="saved-meals-heading">
-      <div className="meals-collection-heading">
+        </div>
+      </div></>,
+      collection: <section className="meals-collection" data-picking={pickingFavorite && canFavorite} aria-labelledby="saved-meals-heading">
+      <div className={query || statusFilter !== "all" ? "meals-collection-heading" : "sr-only"}>
         <h2 id="saved-meals-heading" className="sr-only">{t(strings.meals.savedMeals)}</h2>
         <span className="meals-count" aria-live="polite">{state === "loading" ? t(strings.meals.loading) : t(strings.meals.savedCount, { shown: filteredRecipes.length, saved: recipes.length })}</span>
       </div>
@@ -535,28 +590,43 @@ export function MealsPage() {
       {archiveNotice && <p role="status" className="capture-notice">{archiveNotice}</p>}
       {state !== "loading" && state !== "error" && recipes.length === 0 && <div className="meals-empty"><span aria-hidden="true" className="meals-empty-mark">＋</span><h3>{t(strings.meals.emptyTitle)}</h3><p>{t(strings.meals.emptyHelp)}</p><Link to={captureRoute}>{t(strings.meals.captureFirst)}</Link></div>}
       {state !== "loading" && recipes.length > 0 && filteredRecipes.length === 0 && <p role="status" className="meals-empty">{query ? t(strings.meals.noQueryResults, { query }) : t(strings.meals.noFilterResults)}</p>}
-      <ul className="meals-grid">{filteredRecipes.map((recipe) => <li key={recipe.id} className="meal-card" data-recently-saved={savedRecipe?.id === recipe.id || undefined} data-pending-draft={recipe.revision === 0n || undefined}>
-        {recipe.revision > 0n && <MealMediaFrame workspaceId={workspaceId} className="meal-card-art" recipeId={recipe.id} recipeRevision={Number(recipe.revision)}
+      {favoriteError && <p role="alert">{t(strings.explore.favoriteFailed)}</p>}
+      {pickingFavorite && canFavorite && <p className="favorite-hint" ref={pickerHint} tabIndex={-1}>
+        {t(strings.meals.favoriteHint)} <button type="button" onClick={() => setPickingFavorite(false)}>{t(strings.actions.cancel)}</button>
+      </p>}
+      {groups.map(({ slot, recipes: items }) => <div className="meal-time-group" key={slot}>
+        <h2 id={`meal-group-${slot}`}>{slot === "other" ? t(strings.meals.other) : slot === "breakfast"
+          ? t(strings.meals.firstMeal) : mealSlotLabel(t, slot, true)}
+          <small>{t(strings.meals.groupCount, { count: items.length })}</small>
+        </h2>
+        <ul className="meals-grid" aria-labelledby={`meal-group-${slot}`}>{items.map((recipe) => <li key={recipe.id} className="plate-tile" data-recently-saved={savedRecipe?.id === recipe.id || undefined} data-pending-draft={recipe.revision === 0n || undefined}>
+        {recipe.revision === 0n ? <Plate lazy seed={recipe.id} name={recipe.name} ingredients={recipe.ingredients} /> : <MealMediaFrame workspaceId={workspaceId} className="plate-photo" recipeId={recipe.id} recipeRevision={Number(recipe.revision)}
           label={recipe.name} fallbackText={t(strings.artwork.missingPhoto)} thumbnailOnly decorative showThumbnailAttribution
-          fallbackContent={<><span>{recipe.name.trim().charAt(0).toLocaleUpperCase()}</span><i /><small>{t(strings.artwork.missingPhoto)}</small></>} />}
-        <div className="meal-card-body">
+          fallbackContent={<Plate lazy seed={recipe.id} name={recipe.name} ingredients={recipe.ingredients} />} />}
+        <div className="plate-info">
           <h3 ref={savedRecipe?.id === recipe.id ? savedCardHeading : undefined} tabIndex={savedRecipe?.id === recipe.id ? -1 : undefined}>{recipe.name}</h3>
-          <div className="meal-card-meta"><span>{recipeStatus(t, recipe)}</span>{recipe.revision > 0n && <span>{t(strings.recipe.revision, { revision: recipe.revision.toString() })}</span>}{recipe.sourceType === "starter" && <span>{t(strings.meals.starterRecipe)}</span>}</div>
-          <p className="meal-card-summary">{recipe.revision > 0n
+          <div className="plate-status"><span>{recipeStatus(t, recipe)}</span>{recipe.revision > 0n && <span>{t(strings.recipe.revision, { revision: recipe.revision.toString() })}</span>}{recipe.sourceType === "starter" && <span>{t(strings.meals.starterRecipe)}</span>}</div>
+          <p className={recipe.revision ? "sr-only" : "draft-summary"}>{recipe.revision > 0n
             ? recipe.notes || recipe.originalText || t(strings.recipe.noNotes)
             : [
               !recipe.canonicalYield && t(strings.capture.yieldUnknown),
               recipe.ingredients.some((item) => !item.amount) && t(strings.capture.ingredientAmountsUnknown),
               recipe.originalText && t(strings.capture.sourceRetained),
             ].filter(Boolean).join(" · ") || recipe.notes || t(strings.recipe.noNotes)}</p>
-          <div className="meal-card-facts" aria-label={t(strings.meals.recipeDetails)}>
+          <div className="plate-facts" aria-label={t(strings.meals.recipeDetails)}>
             <span>{recipe.ingredients.length ? t(strings.meals.ingredientCount, { amount: recipe.ingredients.length }) : t(strings.meals.noIngredients)}</span>
             {recipe.canonicalYield && <span>{t(strings.meals.yieldAmount, { amount: [recipe.canonicalYield, recipe.servingUnit].filter(Boolean).join(" ") })}</span>}
             {recipe.groups.slice(0, 2).map((group) => <span key={group}>{group}</span>)}
           </div>
-          {recipe.sourceUrl && <p className="meal-card-source">{t(strings.meals.sourceSaved)} <span aria-hidden="true">↗</span></p>}
-          <div className="meal-card-actions">
-            {recipe.revision > 0n && <Link to={`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision.toString()}${recipeContext}`}>{t(strings.meals.openRecipe)} <span aria-hidden="true">→</span></Link>}
+          {recipe.sourceUrl && <p className="sr-only">{t(strings.meals.sourceSaved)} <span aria-hidden="true">↗</span></p>}
+          {recipe.revision === 0n && !recipe.archived && <button type="button" className="plate-open"
+            aria-label={t(strings.meals.editRecipe, { name: recipe.name })} onClick={() => openEditor(recipe)} />}
+          {recipe.revision > 0n && <Link className="plate-open" aria-label={t(strings.meals.openRecipe)} to={`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision.toString()}${recipeContext}`} />}
+          <div className="plate-actions">
+            {recipe.revision > 0n && !recipe.archived && <button type="button" aria-label={t(strings.explore.favorite)} aria-pressed={recipe.favorite}
+              disabled={Boolean(favoriteBusy)} onClick={() => void changeFavorite(recipe)}>
+              <Heart size={16} fill={recipe.favorite ? "currentColor" : "none"} />
+            </button>}
             <Menu>
               <MenuTrigger aria-label={t(strings.meals.recipeTools, { name: recipe.name })}><Ellipsis aria-hidden="true" /></MenuTrigger>
               <MenuContent>
@@ -569,7 +639,7 @@ export function MealsPage() {
             </Menu>
           </div>
         </div>
-      </li>)}</ul>
+      </li>)}</ul></div>)}
     </section>,
     }} />}
 

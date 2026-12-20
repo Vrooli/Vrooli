@@ -72,7 +72,7 @@ func TestF01RemainingTodayFollowsRemainingHours(t *testing.T) {
 
 func TestRemainingOccupancyClipsInProgressSetup(t *testing.T) {
 	day := daySchedule{
-		configuredReserve: 60, windows: []capacityInterval{{540, 900}},
+		configuredReserve: 60, windows: []capacityInterval{{Start: 540, End: 900}},
 		allocations: []Allocation{{StartMinutes: 600, SetupMinutes: 10, DurationMinutes: 30}},
 	}
 	remaining := day.remaining(605)
@@ -97,7 +97,7 @@ func TestDayHoursFollowTheDefaultWeekUntilTheOwnerSavesHours(t *testing.T) {
 		require.NoError(t, err)
 		return day.availability
 	}
-	require.Equal(t, []capacityInterval{{540, 1080}}, hours("2026-11-30"), "Monday: default 09:00-18:00")
+	require.Equal(t, []capacityInterval{{Start: 540, End: 1080}}, hours("2026-11-30"), "Monday: default 09:00-18:00")
 	require.Empty(t, hours("2026-12-05"), "Saturday: off by default")
 
 	_, err = db.Exec(`INSERT INTO actor_weekly_hours_state(owner_subject,id,set_at) VALUES('owner','default',1)`)

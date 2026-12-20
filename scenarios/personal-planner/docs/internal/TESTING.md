@@ -152,9 +152,10 @@ Keep execution receipts with their owning plan.
 | Outcome | Producer / test | Boundary |
 |---|---|---|
 | Work commands, steps, history, undo | `api/internal/work/*_test.go`, `api/work_commands_runtime_test.go` | Work |
-| Composed Inbox and triage with undo | `api/internal/inbox`, `api/inbox_runtime_test.go` | Inbox ↔ Work, source intake, Portfolio |
-| App requests and handoffs | `api/source_intake_runtime_test.go`, `api/source_intake_meal_prep_test.go`, `api/source_intake_contentdesk_restart_test.go` | Source intake |
-| Machine activity (FYI) | `api/machine_activity_runtime_test.go`, `api/internal/sourceintake` | Vrooli Events ↔ source intake ↔ calendar feed |
+| Composed Inbox and triage with undo | `api/internal/inbox`, `api/inbox_runtime_test.go` | Inbox ↔ Work, time requests, Portfolio |
+| Automatic placement | `api/internal/placement` (core table tests), `api/internal/requests/store_test.go`, `api/time_requests_runtime_test.go` | Placer ↔ calendar ↔ work |
+| App time requests | `api/time_requests_runtime_test.go`, `api/internal/requests`, `packages/api-core/timerequests` | Apps ↔ Time Requests ↔ owner workspace |
+| Machine activity (FYI) | `api/machine_activity_runtime_test.go`, `api/internal/sourceintake` | Vrooli Events ↔ activity ↔ calendar feed |
 | F01 / T03 interval-aware capacity | `api/capacity_runtime_test.go`, `api/internal/calendar/capacity_today_test.go` | Calendar day projection |
 | F02 / T04 conserved demand | `api/internal/calendar/schedule_integrity_test.go`, `api/schedule_runtime_test.go` | Calendar allocations with Work effort |
 | F03 / T05 fragmentation and setup | `api/internal/calendar/schedule_chunks_test.go` | Calendar preview and acceptance |

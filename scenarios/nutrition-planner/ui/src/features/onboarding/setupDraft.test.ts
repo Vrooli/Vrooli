@@ -10,6 +10,17 @@ describe("setupDraft equipment IDs", () => {
     expect(readSetup().answers.preset).toBe("vegan");
   });
 
+  it("preserves saved nutrition details when an older draft only changes meal slots", () => {
+    const saved = {
+      personalNutritionProfile: { ageYears: 45, sex: "female", heightCm: 163, weightKg: 66, activityLevel: "low_active" },
+      setupDraft: { step: 3, mealSlots: ["dinner"] },
+    };
+    const profile = create(ProfileSchema, { draftJson: JSON.stringify(saved) });
+    expect(readSetup(profile).answers).toMatchObject({
+      mealSlots: ["dinner"], ageYears: "45", energySex: "female", heightCm: "163", weightKg: "66", activityLevel: "low_active",
+    });
+  });
+
   it("normalizes saved aliases before setup displays or reapplies equipment", () => {
     const profile = create(ProfileSchema, {
       appliances: ["stove"],

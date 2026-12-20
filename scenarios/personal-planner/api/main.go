@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	repocontract "github.com/vrooli/repo-contract-go"
 
@@ -53,6 +54,7 @@ import (
 	integrationsH "personal-planner/handlers/integrations"
 	portabilityH "personal-planner/handlers/portability"
 	portfolioReadH "personal-planner/handlers/portfolioread"
+	requestsH "personal-planner/handlers/requests"
 	reviewH "personal-planner/handlers/review"
 	searchH "personal-planner/handlers/search"
 	sharingH "personal-planner/handlers/sharing"
@@ -108,7 +110,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("file storage configuration failed: %v", err)
 	}
-	handler, cleanup, err := plannerRuntimeWithPortfolio(context.Background(), workspaceaccess.WorkspaceDirectory(legacyPath), primaryFileRoots, log.Default(), portfolio,
+	handler, cleanup, err := plannerRuntimeWithOptions(context.Background(), workspaceaccess.WorkspaceDirectory(legacyPath), primaryFileRoots, log.Default(),
+		runtimeOptions{Portfolio: portfolio, Placement: true},
 		accessH.ModuleForMode(workspaceaccess.OwnerKey, mode))
 	if err != nil {
 		log.Fatalf("workspace runtime failed: %v", err)
@@ -149,6 +152,8 @@ func plannerServerConfiguration(mode string, authConfig authn.Config, handler ht
 		out.Handler = workspaceaccess.LocalWorkspace(authConfig.OwnerBindings,
 			workspaceaccess.OwnerUIAvailability(authConfig.OwnerBindings, exempt, handler))
 	}
+	// Apps' time requests carry their own service token in every mode.
+	out.Handler = appCallsBypass(handler, out.Handler, timeRequestVerifier(os.Getenv))
 	return out
 }
 
@@ -232,10 +237,21 @@ func plannerAccessConfiguration(getenv func(string) string) (string, authn.Confi
 }
 
 func plannerRuntime(ctx context.Context, root string, primaryFileRoots storage.Paths, logger *log.Logger, sessionModules ...module.Module) (http.Handler, func() error, error) {
-	return plannerRuntimeWithPortfolio(ctx, root, primaryFileRoots, logger, plannerPortfolio{}, sessionModules...)
+	return plannerRuntimeWithOptions(ctx, root, primaryFileRoots, logger, runtimeOptions{}, sessionModules...)
 }
 
-func plannerRuntimeWithPortfolio(ctx context.Context, root string, primaryFileRoots storage.Paths, logger *log.Logger, portfolio plannerPortfolio, sessionModules ...module.Module) (http.Handler, func() error, error) {
+// runtimeOptions are the installation facts and background work a runtime
+// starts with. An embedded runtime (plannerRuntime) has neither.
+type runtimeOptions struct {
+	Portfolio plannerPortfolio
+	// Placement starts the background placer; PlacementTick paces it
+	// (0: autoplace's default).
+	Placement     bool
+	PlacementTick time.Duration
+}
+
+func plannerRuntimeWithOptions(ctx context.Context, root string, primaryFileRoots storage.Paths, logger *log.Logger, options runtimeOptions, sessionModules ...module.Module) (http.Handler, func() error, error) {
+	portfolio := options.Portfolio
 	if err := workspaceaccess.PrepareRoot(root); err != nil {
 		return nil, nil, err
 	}
@@ -258,6 +274,8 @@ func plannerRuntimeWithPortfolio(ctx context.Context, root string, primaryFileRo
 	if noticeSender != nil {
 		noticeSetup = plannerNoticeSetup(credentialauthority.Default)
 	}
+	reminderSources := plannerReminderSources(noticeSetup)
+	reminds := timeRequestReminds(noticeSetup)
 	googleCalendar := integrationsH.LoadGoogleCalendar(os.Getenv)
 	portfolioSync := portfoliosync.New(portfolio.Reader, clock, portfoliosync.OwnedBy(portfolio.OwnerKey))
 	var portfolioReader portfolioReadH.Reader
@@ -272,7 +290,8 @@ func plannerRuntimeWithPortfolio(ctx context.Context, root string, primaryFileRo
 			focusH.Module(workspaceDB, clock, logger), calendarH.Module(workspaceDB, clock, logger, previews, portfolioSync),
 			commitmentsH.Module(workspaceDB, clock, logger), forecastsH.Module(workspaceDB, clock, logger),
 			goalsH.Module(workspaceDB, clock, logger), integrationsH.Module(workspaceDB, clock, logger, googleCalendar),
-			reviewH.Module(workspaceDB, clock, logger, noticeSetup), workH.Module(workspaceDB, clock, logger), inboxH.Module(workspaceDB, clock, logger, portfolioSync),
+			reviewH.Module(workspaceDB, clock, logger, reminderSources), workH.Module(workspaceDB, clock, logger), inboxH.Module(workspaceDB, clock, logger, portfolioSync, reminds),
+			requestsH.Module(workspaceDB, clock, logger, reminds),
 			workspaceH.Module(workspaceDB, clock, logger), portabilityH.Module(workspaceDB, clock, transfers), portfolioReadH.Module(workspaceDB, clock, portfolioReader), sourceintakeH.Module(workspaceDB, clock), sharingH.OwnerModule(workspaceDB, clock, logger),
 			searchH.Module(workspaceDB, clock, logger),
 		).Handler()
@@ -294,10 +313,15 @@ func plannerRuntimeWithPortfolio(ctx context.Context, root string, primaryFileRo
 	if err != nil {
 		logger.Print("Planner background schedule previews unavailable")
 	}
-	stopReminders := startPlannerReminders(ctx, private, clock, noticeSender, noticeSetup, logger)
+	stopReminders := startPlannerReminders(ctx, private, clock, noticeSender, reminderSources, logger)
 	stopPortfolioSync := startPortfolioSync(ctx, private, portfolioSync, portfolio.OwnerKey, logger)
 	stopCalendarRefresh := startCalendarRefresh(ctx, private, clock, logger, googleCalendar)
 	activityEvents, stopMachineActivity := startMachineActivity(ctx, private, clock, logger, os.Getenv, resolveEventsWebhookSecret(os.Getenv))
+	stopPlacement := func() {}
+	if options.Placement {
+		stopPlacement = startFlexiblePlacement(ctx, private, clock, reminds, logger, options.PlacementTick)
+	}
+	workspaces := routeTimeRequestApps(private, private, portfolio.OwnerKey, clock, reminds, logger)
 
 	// The routing control plane is host-local. It accepts SQL storage leases
 	// from Test Genie directly, never through a browser or the UI proxy.
@@ -315,11 +339,12 @@ func plannerRuntimeWithPortfolio(ctx context.Context, root string, primaryFileRo
 				activityEvents.ServeHTTP(w, r)
 				return
 			}
-			private.ServeHTTP(w, r)
+			workspaces.ServeHTTP(w, r)
 		}
 	})
 	rootMux.ServeMux.Handle("/", workspaceaccess.BrowserBoundary(routing.PinnedTestModeMiddleware(workspaceaccess.TestWorkspace(db, app))))
 	return middleware.NewSecurityHeadersMiddleware()(rootMux), func() error {
+		stopPlacement()
 		stopMachineActivity()
 		stopCalendarRefresh()
 		stopReminders()

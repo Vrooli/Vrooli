@@ -13,12 +13,13 @@ type Preview = Awaited<ReturnType<typeof getShoppingPreview>>;
 type QueueError = "" | typeof copy.queueError | typeof copy.queueStorageError | typeof copy.pickupError;
 type Conflict = { entry: QueuedShoppingCheck; current?: ShoppingLine; revision: bigint };
 
-export function useShoppingChecks({ workspaceId, fromDate, toDate, applyCheck, applyPreview }: CheckScope & {
+export function useShoppingChecks({ workspaceId, fromDate, toDate, linkedWeek, applyCheck, applyPreview }: CheckScope & {
+  linkedWeek: boolean;
   applyCheck: (key: string, checked: boolean) => void;
   applyPreview: (preview: Preview) => void;
 }) {
   const online = useOnline();
-  const scope = useMemo(() => ({ workspaceId, fromDate, toDate }), [workspaceId, fromDate, toDate]);
+  const scope = useMemo(() => linkedWeek ? { workspaceId, fromDate, toDate } : { workspaceId }, [workspaceId, fromDate, toDate, linkedWeek]);
   const storageKey = shoppingCheckKey(scope);
   const activeScope = useRef(storageKey);
   activeScope.current = storageKey;
@@ -50,7 +51,7 @@ export function useShoppingChecks({ workspaceId, fromDate, toDate, applyCheck, a
     const blocked: Conflict[] = [];
     const isCurrent = () => activeScope.current === storageKey && isOnline();
     const refresh = async () => {
-      const preview = await getShoppingPreview({ ...scope, expectedRevision: -1n }, { fresh: true });
+      const preview = await getShoppingPreview({ workspaceId, fromDate, toDate, expectedRevision: -1n }, { fresh: true });
       if (isCurrent()) applyPreview(preview);
       return preview;
     };
@@ -112,7 +113,7 @@ export function useShoppingChecks({ workspaceId, fromDate, toDate, applyCheck, a
     } finally {
       syncing.current.delete(storageKey);
     }
-  }, [applyCheck, applyPreview, scope, storageKey, workspaceId, write]);
+  }, [applyCheck, applyPreview, fromDate, toDate, scope, storageKey, workspaceId, write]);
 
   useEffect(() => {
     setQueued(workspaceId ? readShoppingChecks(scope) : new Map());

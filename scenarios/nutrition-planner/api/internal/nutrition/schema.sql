@@ -39,5 +39,16 @@ CREATE TABLE IF NOT EXISTS nutrition_meal_intakes (
   recipe_revision INTEGER NOT NULL,
   quantity TEXT NOT NULL,
   remaining_quantity TEXT NOT NULL,
+  eaten_minute INTEGER NOT NULL DEFAULT -1,
   PRIMARY KEY(workspace_id, event_date, slot_name)
 );
+
+CREATE TABLE IF NOT EXISTS nutrition_activities (
+  workspace_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  event_date TEXT NOT NULL,
+  description TEXT NOT NULL,
+  energy_kcal TEXT,
+  PRIMARY KEY(workspace_id, id)
+);
+CREATE INDEX IF NOT EXISTS nutrition_activities_date ON nutrition_activities(workspace_id, event_date);

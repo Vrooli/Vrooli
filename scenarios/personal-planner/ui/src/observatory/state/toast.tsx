@@ -51,7 +51,7 @@ function ToastView({ toast, leaving, onClose }: { toast: ToastSpec | null; leavi
           <circle className="tt" cx="12" cy="12" r="10" />
           <circle className="tv" cx="12" cy="12" r="10" style={{ ["--dur" as string]: `${toast.ms}ms` }} />
         </svg>
-        <div style={{ flex: 1, minWidth: 0 }}>{toast.content}</div>
+        <div className="tbody">{toast.content}</div>
         {toast.undo ? (
           <button type="button" className="btn sm" onClick={() => { const undo = toast.undo; onClose(); undo?.(); }}>
             <Icon name="undo" size={13} />{t(strings.observatory.common.undo)}

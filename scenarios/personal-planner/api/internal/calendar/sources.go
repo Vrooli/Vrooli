@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"maps"
+	"personal-planner/internal/apps"
 	"slices"
 	"strings"
 	"time"
@@ -45,21 +47,19 @@ func ConnectedCalendarSourceID(connectionID, calendarID string) string {
 // a colour until the palette is exhausted.
 var sourceColorPalette = []string{"tasks", "routine", "work", "personal", "family", "portfolio", "nooch", "health", "content", "agent", "train", "backup", "deploy"}
 
-// preferredSourceColors names the token an app or Planner source starts
-// with. Other sources take the next unused palette token.
-var preferredSourceColors = map[string]string{
-	SourcePlannerTasks: "tasks", SourcePlannerRoutines: "routine",
-	AppSourceID("portfolio"): "portfolio", AppSourceID(NutritionPlannerApp): "nooch",
-	AppSourceID("content-desk"): "content", AppSourceID("agent-manager"): "agent",
-	MachineSourceID("agent-manager"): "agent", MachineSourceID("image-tools"): "train",
-	MachineSourceID("storage-manager"): "backup",
-}
+// plannerSourceColors names the token Planner's own sources start with.
+// Apps start with the colour token in the app registry (internal/apps);
+// other sources take the next unused palette token.
+var plannerSourceColors = map[string]string{SourcePlannerTasks: "tasks", SourcePlannerRoutines: "routine"}
 
 func SourceColorTokens() []string { return slices.Clone(sourceColorPalette) }
 
 // AppSource is a registered app that can put items on the calendar.
 type AppSource struct {
 	ID, Name string
+	// ColorToken and ActivityColorToken are the registry's starting colours
+	// for the app's work row and machine row.
+	ColorToken, ActivityColorToken string
 	// Work apps send items for the owner to do (an app source, default me).
 	// Activity apps report machine work (a machine source, always FYI). An
 	// app may do both and then appears in both groups.
@@ -231,14 +231,17 @@ func listSources(ctx context.Context, db database.SQLExecutor, apps []AppSource)
 			ConnectionID: c.connectionID, SyncStatus: c.status, LastSyncAt: c.lastSync,
 		})
 	}
+	preferred := maps.Clone(plannerSourceColors)
 	for _, app := range apps {
 		if app.Work {
 			sources = append(sources, CalendarSource{ID: AppSourceID(app.ID), Group: SourceGroupApp, Name: app.Name, Kind: SourceKindMe, ReadOnly: true})
+			preferred[AppSourceID(app.ID)] = app.ColorToken
 		}
 	}
 	for _, app := range apps {
 		if app.Activity {
 			sources = append(sources, CalendarSource{ID: MachineSourceID(app.ID), Group: SourceGroupMachine, Name: app.Name, Kind: SourceKindFYI, ReadOnly: true, Locked: true})
+			preferred[MachineSourceID(app.ID)] = app.ActivityColorToken
 		}
 	}
 	used := map[string]bool{}
@@ -254,8 +257,8 @@ func listSources(ctx context.Context, db database.SQLExecutor, apps []AppSource)
 			}
 		}
 		if s.ColorToken == "" {
-			if preferred, ok := preferredSourceColors[s.ID]; ok && !used[preferred] {
-				s.ColorToken = preferred
+			if token := preferred[s.ID]; token != "" && !used[token] {
+				s.ColorToken = token
 			}
 		}
 		if s.ColorToken != "" {
@@ -353,10 +356,9 @@ func validateSourceUpdate(in UpdateSourceInput) error {
 // source: its actions reach the Inbox, Today and the calendar.
 const PortfolioApp = "portfolio"
 
-// WorkSourceIDs names the source row each work item belongs to: the app
-// whose request created it, else the app its origin reference names
-// ("portfolio:<event>"), else Planner's own tasks row. The feed, Work and
-// Today all use this one rule.
+// WorkSourceIDs names the source row each work item belongs to: the
+// registered app its origin reference names ("<app>:<record>", internal/apps),
+// else Planner's own tasks row. The feed, Work and Today all use this one rule.
 func WorkSourceIDs(ctx context.Context, db database.SQLExecutor, workIDs []string) (map[string]string, error) {
 	out := make(map[string]string, len(workIDs))
 	for _, id := range workIDs {
@@ -370,27 +372,7 @@ func WorkSourceIDs(ctx context.Context, db database.SQLExecutor, workIDs []strin
 		ids = append(ids, id)
 	}
 	in := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
-	// Origins first, so a request's own app wins below.
-	err := scanWorkApps(ctx, db, out, `SELECT id,origin_ref FROM work_items WHERE origin_ref<>'' AND id IN (`+in+`)`, ids, originApp)
-	if err != nil {
-		return nil, err
-	}
-	err = scanWorkApps(ctx, db, out, `SELECT work_item_id,source_id FROM scheduling_source_intents WHERE work_item_id IN (`+in+`)`, ids, func(app string) string { return app })
-	return out, err
-}
-
-// originApps are the apps whose items become Planner work with an origin
-// reference ("<app>:<item>") instead of a source request.
-var originApps = []string{PortfolioApp}
-
-// originApp is the listed app an origin reference names, else "": an
-// unknown prefix never names a source that does not exist.
-func originApp(ref string) string {
-	app, _, found := strings.Cut(ref, ":")
-	if !found || !slices.Contains(originApps, app) {
-		return ""
-	}
-	return app
+	return out, scanWorkApps(ctx, db, out, `SELECT id,origin_ref FROM work_items WHERE origin_ref<>'' AND id IN (`+in+`)`, ids, apps.OriginApp)
 }
 
 // scanWorkApps sets each row's app source. Stores that predate the table or

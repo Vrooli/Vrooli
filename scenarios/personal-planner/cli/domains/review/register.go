@@ -13,8 +13,8 @@ import (
 // descriptor-driven bindings, keeping manifest flags and proto fields coupled.
 var (
 	generatedMethods = []string{"CloseDay", "ListEstimateRatios", "GetEstimatePadding", "SetEstimatePadding",
-		"GetWeeklyPriorities", "SetWeeklyPriorities", "GetReminderDelivery", "SetReminderDelivery"}
-	readMethods = map[string]bool{"ListEstimateRatios": true, "GetEstimatePadding": true, "GetWeeklyPriorities": true, "GetReminderDelivery": true}
+		"GetWeeklyPriorities", "SetWeeklyPriorities", "GetReminderSettings", "SetReminderSettings", "ListDueReminders"}
+	readMethods = map[string]bool{"ListEstimateRatios": true, "GetEstimatePadding": true, "GetWeeklyPriorities": true, "GetReminderSettings": true, "ListDueReminders": true}
 )
 
 const GroupName = "review"

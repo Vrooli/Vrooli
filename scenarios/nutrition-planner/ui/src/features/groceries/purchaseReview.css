@@ -220,7 +220,7 @@
 }
 
 @media (max-width: 767px) {
-  .nooch-shell[data-rcl-app-shell] [data-rcl-app-shell-main]:has(.purchase-review) {
+  .nooch-shell .app-page-frame:has(.purchase-review) {
     padding-block-end: 0;
   }
 

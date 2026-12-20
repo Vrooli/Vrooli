@@ -1,0 +1,16 @@
+{
+  "principals": [
+    {
+      "name": "nutrition-planner-time-requests",
+      "resource": "personal-planner-time-requests",
+      "audience": "scenario-authenticator:personal-planner-time-requests",
+      "scopes": ["personal-planner:time-requests"]
+    },
+    {
+      "name": "nutrition-planner-event-publisher",
+      "resource": "vrooli-events",
+      "audience": "scenario-authenticator:vrooli-events",
+      "scopes": ["vrooli-events:publish"]
+    }
+  ]
+}

@@ -17,7 +17,6 @@ import (
 type draftWithPrep struct {
 	internal.Draft
 	Prep         internal.PrepWorkload  `json:"prep"`
-	PrepHandoff  *prepHandoffSnapshot   `json:"prepHandoff,omitempty"`
 	NutritionFit []nutrition.PlanDayFit `json:"nutritionFit,omitempty"`
 }
 

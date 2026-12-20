@@ -9,6 +9,7 @@ import { dayChipOf, decisionsOf, isAnswer, needsEstimate, suggestTriage, TRIAGE,
 import { wallMinute } from "../model/nutritionHandoff";
 import { hm, type IsoDate } from "../model/time";
 import { useDecisionLabel, useLeadText, whenOf, WhyText } from "../pages/inbox/pieces";
+import { LinkedText } from "../ui/LinkedText";
 import { useOverlays } from "../state/overlays";
 import { useToast } from "../state/toast";
 import { SourceChip } from "../ui/bits";
@@ -48,10 +49,10 @@ export function InboxDrawer({ id, closing }: { id: string; closing: boolean }) {
   return (
     <Drawer label={t(copy.title)} closing={closing} onClose={closeDrawer} head={<SourceChip color={e.source.color} label={e.source.name} />}>
       <div className="dt">{e.title}</div>
-      <div className="muted">{leadOf(e, today)}</div>
+      <div className="muted"><LinkedText text={leadOf(e, today)} /></div>
       {/* An app's note says what finishing means (or the Portfolio action); your own note is already the lead. */}
-      {!e.mine && e.note ? <div className="faint" style={{ fontSize: 13.5, marginTop: 4 }}>{e.note}</div> : null}
-      {e.change?.reason ? <div className="faint" style={{ fontSize: 13.5, marginTop: 4 }}>{t(copy.change.said, { name: e.source.name, reason: e.change.reason })}</div> : null}
+      {!e.mine && e.note ? <div className="faint" style={{ fontSize: 13.5, marginTop: 4 }}><LinkedText text={e.note} /></div> : null}
+      {e.change?.reason ? <div className="faint" style={{ fontSize: 13.5, marginTop: 4 }}><LinkedText text={t(copy.change.said, { name: e.source.name, reason: e.change.reason })} /></div> : null}
       {e.change?.baselineAccepted ? <div className="faint" style={{ fontSize: 13.5, marginTop: 4 }}>{t(copy.change.baseline, { name: e.source.name })}</div> : null}
       {s ? (
         <div className="focusbox" style={{ gridTemplateColumns: "1fr", borderColor: "color-mix(in srgb,var(--success) 35%,var(--border))", background: "color-mix(in srgb,var(--success) 7%,transparent)" }}>

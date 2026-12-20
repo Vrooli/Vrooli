@@ -61,6 +61,26 @@ func TestURLFetcherRejectsPrivateAndCredentialedDestinations(t *testing.T) {
 	}
 }
 
+// [REQ:AI-003] The importer must not present Go's default user agent: common
+// bot-protection services reject it and return a 403 that surfaces as
+// fetch_failed.
+func TestURLFetcherSendsDescriptiveRequestHeaders(t *testing.T) {
+	var got http.Header
+	client := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		got = req.Header.Clone()
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader("<html></html>")), Request: req}, nil
+	})}
+	if _, err := newURLFetcher(client, testLookup, 1024, 2, time.Second).Fetch(context.Background(), "https://example.test/recipe"); err != nil {
+		t.Fatalf("fetch err=%v", err)
+	}
+	if ua := got.Get("User-Agent"); ua != requestUserAgent || ua == "" || strings.HasPrefix(ua, "Go-http-client") {
+		t.Fatalf("request must carry the descriptive user agent, got %q", ua)
+	}
+	if accept := got.Get("Accept"); accept != requestAccept {
+		t.Fatalf("request Accept header = %q, want %q", accept, requestAccept)
+	}
+}
+
 // [REQ:AI-003] Redirects are revalidated and response size is bounded.
 func TestURLFetcherValidatesRedirectsAndResponseSize(t *testing.T) {
 	client := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {

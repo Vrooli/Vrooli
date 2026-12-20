@@ -62,10 +62,10 @@ function FocusScope({ focus, session, closing }: { focus: FocusView; session: Fo
         </svg>
       </div>
       <div className="inner" style={box}>
-        <div style={{ fontSize: 12, letterSpacing: ".16em", textTransform: "uppercase", color: "#c0b9cb" }}>{head}</div>
+        <div className="fhead">{head}</div>
         <div className="ft">{focus.title}</div>
         <div className={`big lclock${over ? " over" : ""}`}>{face.plus ? "+" : ""}{clock(face.seconds)}</div>
-        <div style={{ color: "#c0b9cb", fontSize: 13, marginTop: 6 }}>{t(s.soFar, { m: Math.round(elapsed / 60) })}{tail ? ` · ${tail}` : ""}</div>
+        <div className="fsub">{t(s.soFar, { m: Math.round(elapsed / 60) })}{tail ? ` · ${tail}` : ""}</div>
         <div className="ctl">
           <button type="button" className="btn primary lg" onClick={() => void session.toggle()}>
             <Icon name={running ? "pause" : "play"} size={16} />{t(running ? s.pause : s.resume)}

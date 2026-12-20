@@ -3,12 +3,12 @@
 package portfolioread
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"mime"
 	"net/http"
 	"os/exec"
@@ -25,7 +25,6 @@ import (
 	"personal-planner/internal/httpx"
 	"personal-planner/internal/module"
 	d "personal-planner/internal/portfolioread"
-	"personal-planner/internal/sourceintake"
 	"personal-planner/internal/workspaceaccess"
 )
 
@@ -72,24 +71,91 @@ func (r ExecReader) Read(ctx context.Context, line string) ([]byte, error) {
 	if len(r) == 0 || strings.TrimSpace(line) == "" {
 		return nil, errors.New("Portfolio reader is not configured")
 	}
-	args := append(append([]string{}, r[1:]...), "portfolio-projection", "--line", line)
-	cmd := exec.CommandContext(ctx, r[0], args...)
-	stdout, err := cmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("Portfolio read command failed: %w", err)
-	}
-	if len(stdout) > 1<<20 {
-		return nil, errors.New("Portfolio projection exceeds the 1 MiB limit")
-	}
-	return stdout, nil
+	return r.run(ctx, "portfolio-projection", "--line", line)
 }
 
 func (r ExecReader) ReadSchedule(ctx context.Context) ([]byte, error) {
 	if len(r) == 0 {
 		return nil, errors.New("Portfolio reader is not configured")
 	}
-	args := append(append([]string{}, r[1:]...), "portfolio-schedule-projection")
-	return exec.CommandContext(ctx, r[0], args...).Output()
+	return r.run(ctx, "portfolio-schedule-projection")
+}
+
+// maxProjectionBytes bounds one Portfolio read.
+const maxProjectionBytes = 1 << 20
+
+// run invokes one read verb. A failure keeps a sanitized tail of Portfolio's
+// stderr so the saved "unavailable" reason says why the read failed.
+func (r ExecReader) run(ctx context.Context, verb ...string) ([]byte, error) {
+	args := append(append([]string{}, r[1:]...), verb...)
+	cmd := exec.CommandContext(ctx, r[0], args...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &limitedTail{buf: &stderr, max: 8 << 10}
+	stdout, err := cmd.Output()
+	if err != nil {
+		if tail := StderrTail(stderr.String()); tail != "" {
+			return nil, fmt.Errorf("Portfolio %s failed: %w: %s", verb[0], err, tail)
+		}
+		return nil, fmt.Errorf("Portfolio %s failed: %w", verb[0], err)
+	}
+	if len(stdout) > maxProjectionBytes {
+		return nil, fmt.Errorf("Portfolio %s output exceeds the 1 MiB limit", verb[0])
+	}
+	return stdout, nil
+}
+
+// limitedTail keeps only the last max bytes written to it.
+type limitedTail struct {
+	buf *bytes.Buffer
+	max int
+}
+
+func (t *limitedTail) Write(p []byte) (int, error) {
+	t.buf.Write(p)
+	if over := t.buf.Len() - t.max; over > 0 {
+		t.buf.Next(over)
+	}
+	return len(p), nil
+}
+
+var (
+	stderrSecret = regexp.MustCompile(`(?i)\b(token|secret|password|passwd|api[_-]?key|authorization|bearer)\b(["']?\s*[:=]\s*|\s+)\S+`)
+	stderrHome   = regexp.MustCompile(`/home/[^/\s]+|/Users/[^/\s]+|/root\b`)
+	stderrSpace  = regexp.MustCompile(`\s+`)
+)
+
+// stderrTailLines and stderrTailRunes bound the diagnostic Planner keeps.
+const (
+	stderrTailLines = 3
+	stderrTailRunes = 400
+)
+
+// StderrTail is the last few non-empty stderr lines with control characters
+// removed, home directories shortened to "~" and credential-like values
+// redacted, bounded to stderrTailRunes.
+func StderrTail(stderr string) string {
+	var lines []string
+	for _, line := range strings.Split(stderr, "\n") {
+		line = strings.Map(func(r rune) rune {
+			if r < 0x20 || r == 0x7f {
+				return ' '
+			}
+			return r
+		}, line)
+		if line = strings.TrimSpace(stderrSpace.ReplaceAllString(line, " ")); line != "" {
+			lines = append(lines, line)
+		}
+	}
+	if len(lines) > stderrTailLines {
+		lines = lines[len(lines)-stderrTailLines:]
+	}
+	tail := strings.Join(lines, " | ")
+	tail = stderrSecret.ReplaceAllString(tail, "$1=[redacted]")
+	tail = stderrHome.ReplaceAllString(tail, "~")
+	if runes := []rune(tail); len(runes) > stderrTailRunes {
+		tail = "…" + string(runes[len(runes)-stderrTailRunes:])
+	}
+	return tail
 }
 
 func cachedSchedule(store *d.ScheduleStore, clock schedule.Clock) http.HandlerFunc {
@@ -117,14 +183,8 @@ func refreshSchedule(db database.SQLTxExecutor, reader ScheduleReader, store *d.
 		ctx, cancel := context.WithTimeout(req.Context(), 15*time.Second)
 		defer cancel()
 		data, readErr := reader.ReadSchedule(ctx)
-		view, err := sourceintake.ObservePortfolioSchedule(req.Context(), db, clock, data, readErr)
-		var follow sourceintake.FollowError
-		switch {
-		case errors.As(err, &follow):
-			// The observation is saved; the next refresh retries the
-			// follow-up (deliveries are idempotent per revision).
-			log.Printf("portfolio-read: %v", err)
-		case err != nil:
+		view, err := d.ObserveSchedule(req.Context(), db, clock.Now(), data, readErr)
+		if err != nil {
 			httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, "Planner could not persist the Portfolio schedule observation")
 			return
 		}

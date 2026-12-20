@@ -10,7 +10,11 @@ import (
 	"github.com/vrooli/api-core/machineactivity"
 	"github.com/vrooli/api-core/schedule"
 	_ "modernc.org/sqlite"
+
+	"personal-planner/internal/apps"
 )
+
+const imageTools = "image-tools"
 
 var activityNow = time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
 
@@ -51,50 +55,33 @@ func observation(state machineactivity.State, sequence int64) machineactivity.Ac
 
 func deliverObservation(t *testing.T, s *Store, a machineactivity.Activity) (Entry, error) {
 	t.Helper()
-	delivery, err := ActivityDelivery(ImageToolsSource, "evt-"+string(a.State), a)
+	delivery, err := ActivityDelivery(imageTools, "evt-"+string(a.State), a)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return s.Deliver(context.Background(), delivery)
 }
 
-func TestActivityIsRegisteredAsLiveFYISources(t *testing.T) {
-	sources := ActivitySources()
-	if len(sources) == 0 {
-		t.Fatal("no activity sources are registered")
-	}
-	for _, capability := range sources {
-		if !capability.Live || capability.Activity.EventType != machineactivity.EventType(capability.ID) {
-			t.Fatalf("%s: live=%v event=%q", capability.ID, capability.Live, capability.Activity.EventType)
+func TestEveryActivityAppPublishesItsOwnEventType(t *testing.T) {
+	for _, app := range apps.All() {
+		eventType, ok := ActivityEventType(app.ID)
+		if ok != (app.Activity != nil) || ok && eventType != machineactivity.EventType(app.ID) {
+			t.Fatalf("%s: event type %q, %v", app.ID, eventType, ok)
 		}
-		for _, objectType := range capability.Activity.ObjectTypes {
-			if !isActivity(Reference{AppID: capability.ID, ObjectType: objectType}) {
-				t.Fatalf("%s/%s is not routed as activity", capability.ID, objectType)
-			}
-		}
-	}
-	// A reservable object type is never treated as activity.
-	if isActivity(Reference{AppID: AgentManagerSource, ObjectType: "run_review"}) || isActivity(Reference{AppID: ImageToolsSource, ObjectType: "run_review"}) {
-		t.Fatal("review work became FYI")
 	}
 }
 
 func TestActivityValidationKeepsFYIOutOfScheduling(t *testing.T) {
-	valid, err := ActivityDelivery(ImageToolsSource, "evt-1", observation(machineactivity.StateQueued, 1))
+	valid, err := ActivityDelivery(imageTools, "evt-1", observation(machineactivity.StateQueued, 1))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := ValidateDelivery(valid, activityNow); err != nil {
 		t.Fatal(err)
 	}
-	minutes := 30
 	cases := map[string]func(*Delivery){
-		"human kind":        func(d *Delivery) { d.Intent.Kind = KindHumanWork },
+		"human kind":        func(d *Delivery) { d.Intent.Kind = "human_work" },
 		"attention":         func(d *Delivery) { d.Intent.Attention = "exclusive" },
-		"effort":            func(d *Delivery) { d.Intent.Effort = &Effort{Basis: "source", Remaining: Remaining{Central: &minutes}} },
-		"timing":            func(d *Delivery) { d.Intent.Timing = &Timing{Zone: "UTC"} },
-		"constraints":       func(d *Delivery) { d.Intent.Constraints = &Constraints{Version: "v1"} },
-		"occurrence":        func(d *Delivery) { d.Intent.Source.OccurrenceKey = "again" },
 		"future":            func(d *Delivery) { d.Intent.ObservedAt = minutesFrom(activityNow, 10) },
 		"facts":             func(d *Delivery) { d.Intent.Activity = nil },
 		"bad facts":         func(d *Delivery) { d.Intent.Activity.State = "paused" },
@@ -113,9 +100,9 @@ func TestActivityValidationKeepsFYIOutOfScheduling(t *testing.T) {
 			t.Fatalf("%s: err = %v", name, err)
 		}
 	}
-	// Human work may not smuggle activity facts.
+	// Work an app asks the owner for is never activity.
 	human := valid
-	human.Intent.Source = Reference{AppID: AgentManagerSource, ObjectType: "run_review", ObjectID: "r", SourceRevision: "r1", Sequence: 1}
+	human.Intent.Source = Reference{AppID: "agent-manager", ObjectType: "run_review", ObjectID: "r", SourceRevision: "r1", Sequence: 1}
 	var invalid Invalid
 	if err := ValidateDelivery(human, activityNow); !errors.As(err, &invalid) {
 		t.Fatalf("activity facts on review work: %v", err)
@@ -129,7 +116,7 @@ func TestActivityDeliveryFollowsTheSourceSequence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if queued.State != ActivityState || queued.WorkItemID != "" || queued.AllocationID != "" {
+	if queued.State != ActivityState {
 		t.Fatalf("queued entry = %+v", queued)
 	}
 	// Replays are no-ops; a different payload at the same sequence conflicts.
@@ -152,12 +139,10 @@ func TestActivityDeliveryFollowsTheSourceSequence(t *testing.T) {
 	if err != nil || done.Intent.Activity.State != machineactivity.StateDone {
 		t.Fatalf("done = %+v, %v", done, err)
 	}
-	// Activity never becomes a scheduling intent, Work item or allocation.
-	for _, table := range []string{"scheduling_source_intents", "scheduling_source_deliveries"} {
-		var n int
-		if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table).Scan(&n); err != nil || n != 0 {
-			t.Fatalf("%s rows = %d, %v", table, n, err)
-		}
+	// One job is one row, whatever its history.
+	var n int
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM source_activity").Scan(&n); err != nil || n != 1 {
+		t.Fatalf("source_activity rows = %d, %v", n, err)
 	}
 }
 
@@ -210,7 +195,7 @@ func TestActivityReadWindowWatchAndFinishedHook(t *testing.T) {
 
 	// A tombstone hides the job; retention later deletes it.
 	tombstone := Delivery{CommandKey: "evt-gone", Intent: Intent{SchemaVersion: 1, Removed: true,
-		Source: Reference{AppID: ImageToolsSource, ObjectType: "image_job", ObjectID: "job-7", SourceRevision: "seq-3", Sequence: 3}}}
+		Source: Reference{AppID: imageTools, ObjectType: "image_job", ObjectID: "job-7", SourceRevision: "seq-3", Sequence: 3}}}
 	if _, err := s.Deliver(ctx, tombstone); err != nil {
 		t.Fatal(err)
 	}

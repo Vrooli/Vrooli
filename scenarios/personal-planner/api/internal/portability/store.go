@@ -154,7 +154,7 @@ func (s *Store) restoreReader(ctx context.Context, owner string, raw io.ReadSeek
 func emptyWorkspace(ctx context.Context, tx *sql.Tx) (bool, error) {
 	// An existing grant could expose newly restored records with matching IDs.
 	// The destination must be empty of grants as well as portable facts.
-	tables := []string{"provider_connections", "imported_events", "provider_calendar_events", "workspace_restore_receipts", "scheduling_source_intents", "planning_profiles", "availability_rules", "availability_exceptions", "share_grants"}
+	tables := []string{"provider_connections", "imported_events", "provider_calendar_events", "workspace_restore_receipts", "time_requests", "planning_profiles", "availability_rules", "availability_exceptions", "share_grants"}
 	for _, table := range catalog {
 		if table.name != "calendar_schedule_state" && table.name != "actor_planning_profiles" && table.name != "reminder_preferences" {
 			tables = append(tables, table.name)

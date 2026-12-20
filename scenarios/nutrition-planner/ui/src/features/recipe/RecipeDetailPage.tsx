@@ -325,7 +325,7 @@ function RecipeDetail() {
   const more = shiftYield(displayYield, 1);
   const back = <Link to={returnPath} className="recipe-back"><ArrowLeft size={16} aria-hidden /> {backLabel}</Link>;
   const revisionLabel = <p className="recipe-revision">{pinned.sourceType === "starter" ? t(strings.meals.starterRecipe) : t(strings.recipe.kind)} · {t(strings.recipe.revision, { revision: pinned.revision.toString() })}{pinned.archived && <> · {t(strings.meals.archivedStatus)}</>}</p>;
-  const media = <MealMediaFrame workspaceId={workspaceId} className="recipe-hero-media" recipeId={pinned.id} recipeRevision={Number(pinned.revision)} label={pinned.name} fallbackText={t(strings.recipe.noPhoto)} showOnlyWhenAvailable />;
+  const media = <MealMediaFrame workspaceId={workspaceId} className="recipe-hero-media" recipeId={pinned.id} recipeRevision={Number(pinned.revision)} label={pinned.name} fallbackText={t(strings.recipe.noPhoto)} decorative showOnlyWhenAvailable={mapView} />;
   const weekPath = "/week?" + new URLSearchParams({ workspace: workspaceId, ...(hasPlannedSource ? { date: sourceDate, start: sourceDate, view: "time-cost", range: "day" } : {}) }).toString();
   function reviewScale() {
     if (planBusy) return;

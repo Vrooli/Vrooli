@@ -12,6 +12,7 @@ import (
 	"github.com/vrooli/api-core/schedule"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 
+	"personal-planner/internal/apps"
 	"personal-planner/internal/focus"
 	"personal-planner/internal/review"
 	"personal-planner/internal/sourceintake"
@@ -50,13 +51,31 @@ func plannerNoticeSetup(open func() (*credentialauthority.Authority, error)) fun
 	}
 }
 
-func startPlannerReminders(parent context.Context, workspaces *workspaceaccess.Store, clock schedule.Clock, sender *review.HubSender, setup func() review.DeliverySetup, logger *log.Logger) func() {
+// plannerReminderSources are the readers reminders need from domains the
+// review package cannot import. setup is nil when the sender is off.
+func plannerReminderSources(setup func() review.DeliverySetup) review.Sources {
+	return review.Sources{Setup: setup, ReadFocus: plannerFocusPhase, FinishedActivities: plannerFinishedActivities, Apps: plannerApps}
+}
+
+// plannerApps are the registered apps that ask for the owner's time.
+// Portfolio is read, not asking, and has its own reminder categories.
+func plannerApps() []review.App {
+	var out []review.App
+	for _, app := range apps.All() {
+		if app.AcceptsRequests() {
+			out = append(out, review.App{ID: app.ID, Name: app.DisplayName})
+		}
+	}
+	return out
+}
+
+func startPlannerReminders(parent context.Context, workspaces *workspaceaccess.Store, clock schedule.Clock, sender *review.HubSender, sources review.Sources, logger *log.Logger) func() {
 	if sender == nil {
 		return func() {}
 	}
 	ctx, cancel := context.WithCancel(parent)
 	done := make(chan struct{})
-	dispatcher := review.Dispatcher{Clock: clock, Hub: sender, Setup: setup, ReadFocus: plannerFocusPhase, FinishedActivities: plannerFinishedActivities}
+	dispatcher := review.Dispatcher{Clock: clock, Hub: sender, Sources: sources}
 	go func() {
 		defer close(done)
 		ticker := time.NewTicker(20 * time.Second)
@@ -99,7 +118,7 @@ func plannerFinishedActivities(ctx context.Context, db database.SQLExecutor, now
 	}
 	out := make([]review.FinishedActivity, 0, len(finished))
 	for _, activity := range finished {
-		out = append(out, review.FinishedActivity{ID: activity.ID, State: string(activity.State), EndedAt: activity.EndedAt})
+		out = append(out, review.FinishedActivity{ID: activity.ID, Title: activity.Title, State: string(activity.State), EndedAt: activity.EndedAt})
 	}
 	return out, nil
 }

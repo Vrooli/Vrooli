@@ -1,12 +1,13 @@
 package calendar
 
 import (
-	"connectrpc.com/connect"
 	"context"
 	"database/sql"
 	"slices"
 	"testing"
 	"time"
+
+	"connectrpc.com/connect"
 
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/schedule"

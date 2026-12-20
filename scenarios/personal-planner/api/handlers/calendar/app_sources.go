@@ -2,117 +2,97 @@ package calendar
 
 import (
 	"context"
-	"encoding/json"
-	"slices"
+	"fmt"
 	"strings"
 	"time"
 
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/schedule"
 
+	"personal-planner/internal/apps"
 	d "personal-planner/internal/calendar"
 	"personal-planner/internal/portfolioread"
+	"personal-planner/internal/requests"
 	"personal-planner/internal/sourceintake"
 )
 
 // The composition root joins the calendar to the boundaries it shows but
-// does not own: registered apps (source intake) and Portfolio's schedule.
+// does not own: registered apps (internal/apps), their time requests that do
+// not need the owner, Portfolio's day markers and machine activity.
 // Everything contributed here is information; none of it counts.
 
-// portfolioName is Portfolio's owner-facing source name.
-const portfolioName = "Portfolio"
-
-// appRegistry lists registered intake apps plus Portfolio. Portfolio is
-// always listed: its actions reach the Inbox, Today and the calendar whether
-// or not a schedule has been read yet. Fixture sources never appear.
+// appRegistry lists the registered apps (internal/apps/apps.json): an app
+// that requests time has a work row, an app that reports machine activity a
+// machine row. Portfolio is listed like any other app.
 func appRegistry() d.AppRegistry {
 	return func(context.Context) ([]d.AppSource, error) {
-		var apps []d.AppSource
-		for _, capability := range sourceintake.Capabilities() {
-			if capability.ID == sourceintake.AgentWorkSource {
-				continue
+		var out []d.AppSource
+		for _, app := range apps.All() {
+			source := d.AppSource{ID: app.ID, Name: app.DisplayName, ColorToken: app.ColorToken, Work: app.RequestsTime(), Activity: app.Activity != nil}
+			if app.Activity != nil {
+				source.ActivityColorToken = app.Activity.ColorToken
 			}
-			apps = append(apps, d.AppSource{
-				ID: capability.ID, Name: capability.DisplayName,
-				Work:     slices.Contains(capability.SupportedKinds, sourceintake.KindHumanWork),
-				Activity: capability.Activity != nil,
-			})
+			out = append(out, source)
 		}
-		return append(apps, d.AppSource{ID: d.PortfolioApp, Name: portfolioName, Work: true}), nil
+		return out, nil
 	}
 }
 
-// feedContributors takes the app resolver that turns owner routes into the
+// feedContributors takes the app resolver that turns app routes into the
 // absolute addresses feed items carry as OpenURL.
-func feedContributors(db *database.RoutedDB, clock schedule.Clock, resolve sourceintake.URLResolver) []d.FeedContributor {
-	intake := sourceintake.NewStore(db, clock)
+func feedContributors(db *database.RoutedDB, clock schedule.Clock, resolve apps.URLResolver) []d.FeedContributor {
 	return []d.FeedContributor{
-		intakeDateTags(intake, resolve),
-		portfolioDateTags(db, clock),
+		requestsBeside(db, resolve),
+		portfolioMarkers(db, clock),
 		machineActivity(db, clock, resolve),
 	}
 }
 
-// intakeDateTags shows app work that names a day but has not been placed:
-// a preferred date, else the date it is wanted by.
-func intakeDateTags(intake *sourceintake.Store, resolve sourceintake.URLResolver) d.FeedContributor {
+// requestsBeside shows where the planner placed requests that do not need
+// the owner (a delivery window, a machine's slot): timed, never counted.
+func requestsBeside(db database.SQLExecutor, resolve apps.URLResolver) d.FeedContributor {
 	return func(ctx context.Context, start, end string, _ *time.Location) ([]d.FeedItem, error) {
-		links := sourceintake.NewOwnerLinks(ctx, resolve)
-		var items []d.FeedItem
-		for _, capability := range sourceintake.Capabilities() {
-			if capability.ID == sourceintake.AgentWorkSource || !slices.Contains(capability.SupportedKinds, sourceintake.KindHumanWork) {
-				continue
-			}
-			entries, err := intake.List(ctx, capability.ID)
-			if err != nil {
-				return nil, err
-			}
-			for _, entry := range entries {
-				timing := entry.Intent.Timing
-				if entry.State != "pending" && entry.State != "ready" || timing == nil || len(timing.EligibleWindows) > 0 {
-					continue
-				}
-				date, status := timing.PreferredDate, "preferred"
-				if date == "" {
-					date, status = timing.WantedByDate, "wanted_by"
-				}
-				if date == "" || date < start || date > end {
-					continue
-				}
-				item := dateTag("intake:"+entry.ID, d.AppSourceID(capability.ID), entry.Intent.Title, date, status, entry.ID, entry.Intent.OwnerRoute)
-				item.OpenURL = links.OpenURL(capability.ID, entry.Intent.OwnerRoute)
-				items = append(items, item)
-			}
+		placed, err := requests.PlacedBeside(ctx, db, start, end)
+		if err != nil {
+			return nil, err
+		}
+		links := apps.NewLinks(ctx, resolve)
+		items := make([]d.FeedItem, 0, len(placed))
+		for _, p := range placed {
+			finish := p.Block.StartMinute + p.Block.Minutes
+			items = append(items, d.FeedItem{
+				ID: fmt.Sprintf("request:%s:%s:%d", p.RequestID, p.Block.LocalDate, p.Block.StartMinute), Kind: d.FeedTimeRequest,
+				SourceID: d.AppSourceID(p.AppID), Title: p.Title, StartDate: p.Block.LocalDate, StartMinute: p.Block.StartMinute,
+				EndDate: p.Block.LocalDate, EndMinute: finish, ReadOnly: true, RefID: p.RequestID, Link: p.OpenRoute,
+				OpenURL: links.OpenURL(p.AppID, p.OpenRoute), Flexible: true, DueDate: p.DueDate, MissesDue: p.Late,
+			})
 		}
 		return items, nil
 	}
 }
 
-// portfolioDateTags shows the dated events of the Portfolio schedule the
-// Inbox shows too (the latest valid observation, else the last complete one).
-// An event's day is read in its own offset, so a date-only promise never
-// shifts across the workspace's midnight.
-func portfolioDateTags(db database.SQLExecutor, clock schedule.Clock) d.FeedContributor {
+// portfolioMarkers shows Portfolio's true day markers: milestone dates and
+// line review days. Owner actions are not markers: they are flexible work
+// the planner places (internal/requests), and events that ask nothing of
+// the owner never reach the calendar.
+func portfolioMarkers(db database.SQLExecutor, clock schedule.Clock) d.FeedContributor {
 	return func(ctx context.Context, start, end string, _ *time.Location) ([]d.FeedItem, error) {
 		view, err := portfolioread.NewScheduleStore(db).CurrentAt(ctx, clock.Now())
-		shown := view.Shown()
-		if err != nil || shown == nil {
+		if err != nil {
 			return nil, err
 		}
+		plan := view.Plan()
+		source := d.AppSourceID(d.PortfolioApp)
 		var items []d.FeedItem
-		for _, raw := range shown.Events {
-			var event struct {
-				ID, Title, Status string
-				At                time.Time
+		for _, m := range plan.Milestones {
+			if m.Date >= start && m.Date <= end {
+				items = append(items, dateTag("portfolio:milestone:"+m.Ref, source, m.LineTitle+" · "+m.Title, m.Date, m.DateSource, m.Ref, ""))
 			}
-			if json.Unmarshal(raw, &event) != nil || event.ID == "" || event.At.IsZero() {
-				continue
+		}
+		for _, r := range plan.Reviews {
+			if r.Date >= start && r.Date <= end {
+				items = append(items, dateTag("portfolio:review:"+r.Line, source, "Review "+r.LineTitle, r.Date, "review", r.Line, ""))
 			}
-			date := event.At.Format(time.DateOnly)
-			if date < start || date > end {
-				continue
-			}
-			items = append(items, dateTag("portfolio:"+event.ID, d.AppSourceID(d.PortfolioApp), event.Title, date, strings.TrimSpace(event.Status), event.ID, ""))
 		}
 		return items, nil
 	}
@@ -128,7 +108,7 @@ func dateTag(id, source, title, date, status, ref, link string) d.FeedItem {
 }
 
 // machineActivity shows what the machine is doing in the FYI lane.
-func machineActivity(db database.SQLExecutor, clock schedule.Clock, resolve sourceintake.URLResolver) d.FeedContributor {
+func machineActivity(db database.SQLExecutor, clock schedule.Clock, resolve apps.URLResolver) d.FeedContributor {
 	return func(ctx context.Context, start, end string, location *time.Location) ([]d.FeedItem, error) {
 		first, err := time.ParseInLocation(time.DateOnly, start, location)
 		if err != nil {
@@ -145,8 +125,10 @@ func machineActivity(db database.SQLExecutor, clock schedule.Clock, resolve sour
 			}
 			return nil, err
 		}
+		links := apps.NewLinks(ctx, resolve)
 		items := make([]d.FeedItem, 0, len(activities))
-		for _, activity := range sourceintake.NewOwnerLinks(ctx, resolve).Activities(activities) {
+		for _, activity := range activities {
+			activity.OpenURL = links.OpenURL(activity.Source, activity.OwnerRoute)
 			from, to := activity.Start.In(location), activity.End.In(location)
 			items = append(items, d.FeedItem{
 				ID: "activity:" + activity.ID, Kind: d.FeedActivity, SourceID: d.MachineSourceID(activity.Source),

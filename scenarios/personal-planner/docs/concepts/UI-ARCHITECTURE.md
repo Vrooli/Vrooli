@@ -75,15 +75,16 @@ it).
 - **Day rollover**: `data/queryKeys.ts` lists every day-scoped read
   (`DAY_SCOPED_KEYS`) beside the area query keys. When the workspace date changes, the shell refreshes
   each prefix once.
-- **Inbox** is composed on the server (ListInbox): new work, app requests from
-  source intake, reservation reviews and Portfolio changes, each with the
-  decisions the server allows. Triage returns an undo token.
+- **Inbox** is composed on the server (ListInbox): work the planner has not
+  placed, app time requests that ask first (Place / Drop) and Portfolio
+  changes, each with the decisions the server allows. Triage returns an undo
+  token. Flexible work is placed automatically; the calendar feed marks those
+  blocks `flexible` (and `misses_due` when late).
 - **Nooch handoffs**: Nutrition Planner meal-block proposals arrive as Calendar
   addresses (`pages/calendar/handoff.tsx`); the nutrition drawer books them as
   native calendar events by idempotency key (`api/calendar.ts`). Nooch prep
-  requests arrive through source intake; `/plan/source-intents` links land on
-  the Inbox handoff card (`pages/inbox/Handoff.tsx`), which accepts, recognises
-  a link already delivered and handles withdrawals.
+  time arrives as a time request from Nooch's API (no link handoff); the
+  retired source-intake addresses answer 410 Gone.
 - **Machine activity** (agent runs, image jobs, storage cleanups) is FYI: apps
   publish `<source>.activity.v1` on Vrooli Events, Planner stores it apart from
   work, and the calendar feed shows it without counting it against the day.
@@ -103,6 +104,7 @@ every destination in both skies on the whole document. See
 - [`../../DESIGN.md`](../../DESIGN.md): the design contract
 - [`EXPERIENCE.md`](EXPERIENCE.md): surfaces and information architecture
 - [`ARCHITECTURE.md`](ARCHITECTURE.md): system shape
-- [`../operations/SOURCE-INTAKE.md`](../operations/SOURCE-INTAKE.md): app requests, machine activity, open URLs
+- [`../operations/TIME-REQUESTS.md`](../operations/TIME-REQUESTS.md): app time requests, the app registry, owner policies
+- [`../operations/MACHINE-ACTIVITY.md`](../operations/MACHINE-ACTIVITY.md): machine activity, open URLs
 - [`../nutrition-event-contract.md`](../nutrition-event-contract.md): the Nutrition Planner event contract
 - [`../reference/ui-manifest.md`](../reference/ui-manifest.md), [`../reference/component-library-gaps.md`](../reference/component-library-gaps.md)

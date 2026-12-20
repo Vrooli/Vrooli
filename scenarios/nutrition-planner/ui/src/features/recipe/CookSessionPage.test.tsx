@@ -155,27 +155,17 @@ describe("CookSessionPage", () => {
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Chop vegetables" })).not.toBeInTheDocument());
   });
 
-  it("[REQ:COOK-002] shows persisted step completion in the wide step rail", async () => {
-    const fallback = window.matchMedia.bind(window);
-    const viewport = vi.spyOn(window, "matchMedia").mockImplementation((query) => {
-      const result = fallback(query);
-      if (query === "(min-width: 1120px)") Object.defineProperty(result, "matches", { value: true });
-      return result;
-    });
-    try {
-      getCookingSession.mockResolvedValue(create(CookingSessionSchema, { ...session, currentStepIndex: 1, completedSteps: ["chop"] }));
-      const user = userEvent.setup();
-      renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
-      const rail = within(await screen.findByRole("navigation", { name: "Cooking steps" }));
-      expect(rail.getByRole("button", { name: /Step 2 · Current Simmer for ten minutes Not completed/ })).toHaveAttribute("aria-current", "step");
-      expect(screen.queryByRole("button", { name: "View all steps" })).not.toBeInTheDocument();
-      await user.click(rail.getByRole("button", { name: /Step 1 Chop vegetables Completed/ }));
-      expect(await screen.findByRole("heading", { name: "Chop vegetables" })).toBeInTheDocument();
-      expect(rail.getByRole("button", { name: /Step 1 · Current Chop vegetables Completed/ })).toHaveAttribute("aria-current", "step");
-      expect(saveCookingSession).toHaveBeenCalledWith(expect.objectContaining({ currentStepIndex: 0, completedSteps: ["chop"] }));
-    } finally {
-      viewport.mockRestore();
-    }
+  it("[REQ:COOK-002] shows persisted step completion in the progress bar", async () => {
+    getCookingSession.mockResolvedValue(create(CookingSessionSchema, { ...session, currentStepIndex: 1, completedSteps: ["chop"] }));
+    const user = userEvent.setup();
+    renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
+    const rail = within(await screen.findByRole("navigation", { name: "Cooking steps" }));
+    expect(rail.getByRole("button", { name: /Step 2 · Simmer for ten minutes · Not completed/ })).toHaveAttribute("aria-current", "step");
+    expect(rail.getByRole("button", { name: /Step 1/ })).toHaveAttribute("data-complete", "true");
+    await user.click(rail.getByRole("button", { name: /Step 1 · Chop vegetables · Completed/ }));
+    expect(await screen.findByRole("heading", { name: "Chop vegetables" })).toBeInTheDocument();
+    expect(rail.getByRole("button", { name: /Step 1 · Chop vegetables · Completed/ })).toHaveAttribute("aria-current", "step");
+    expect(saveCookingSession).toHaveBeenCalledWith(expect.objectContaining({ currentStepIndex: 0, completedSteps: ["chop"] }));
   });
 
   it("[REQ:COOK-002] keeps navigation separate from explicit step completion", async () => {

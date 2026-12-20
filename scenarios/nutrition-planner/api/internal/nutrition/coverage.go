@@ -26,6 +26,7 @@ import (
 const LocalDateLayout = "2006-01-02"
 
 type CoverageService struct {
+	Activities        *ActivityStore
 	Recipes           recipe.Service
 	Catalog           catalog.Repository
 	Targets           TargetRepository
@@ -42,7 +43,8 @@ type CoverageService struct {
 func NewSQLiteCoverageService(db database.SQLTxExecutor, clock schedule.Clock, recipes recipe.Service) *CoverageService {
 	intakes := supplement.NewIntakeRepository(db)
 	return &CoverageService{
-		Recipes: recipes, Catalog: catalog.NewSQLiteRepository(db, clock),
+		Activities: NewActivityStore(db),
+		Recipes:    recipes, Catalog: catalog.NewSQLiteRepository(db, clock),
 		Targets: NewSQLiteTargetRepository(db, clock), Intakes: NewSQLiteIntakeRepository(db, clock),
 		MealIntakes:     NewMealIntakeRepository(db),
 		PreparedIntakes: inventory.NewPreparedIntakes(db),
@@ -146,11 +148,11 @@ func (s CoverageService) AnalyzeAt(ctx context.Context, workspace string, draft 
 	if err != nil {
 		return nil, err
 	}
-	events, err := s.Intakes.List(ctx, workspace)
+	fromDate, toDate := from.Format(LocalDateLayout), to.Format(LocalDateLayout)
+	events, err := s.Intakes.ListRange(ctx, workspace, fromDate, toDate)
 	if err != nil {
 		return nil, err
 	}
-	fromDate, toDate := from.Format(LocalDateLayout), to.Format(LocalDateLayout)
 	logged, err := s.MealIntakes.List(ctx, workspace, fromDate, toDate)
 	if err != nil {
 		return nil, err

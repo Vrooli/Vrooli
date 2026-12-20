@@ -42,10 +42,9 @@ export function readSetup(profile?: Profile) {
   const legacy = !saved.setupCompleted && !saved.setupDraft && typeof saved.step === "number" ? saved : undefined;
   const storedDraft = isRecord(saved.setupDraft) ? saved.setupDraft : undefined;
   const candidate = storedDraft ?? legacy;
-  const personal = isRecord(saved.personalNutritionProfile) ? saved.personalNutritionProfile : undefined;
   const storedStep = candidate?.step;
   const step = typeof storedStep === "number" && Number.isInteger(storedStep) ? storedStep : 0;
-  const answers = activeAnswers(profile, saved.mealSlots, candidate ?? personal);
+  const answers = activeAnswers(profile, saved);
   // Older final-step drafts can be stale relative to the applied restrictions.
   // Preserve the active settings and recover the last slot selection there.
   const editable = legacy && step === 3 ? undefined : candidate;
@@ -75,7 +74,8 @@ export function readSetup(profile?: Profile) {
   };
 }
 
-export function activeAnswers(profile?: Profile, storedSlots?: unknown, personal?: Record<string, unknown>): SetupAnswers {
+export function activeAnswers(profile?: Profile, saved: SetupDocument = {}): SetupAnswers {
+  const personal = isRecord(saved.personalNutritionProfile) ? saved.personalNutritionProfile : undefined;
   if (!profile) return {
     ...defaults,
     ageYears: stringValue(personal?.ageYears) || defaults.ageYears,
@@ -90,7 +90,7 @@ export function activeAnswers(profile?: Profile, storedSlots?: unknown, personal
     excludedGroups: profile.excludedGroups,
     appliances: configuredAppliances(profile.appliances, defaults.appliances),
     cookware: canonicalEquipmentIds(profile.cookware),
-    mealSlots: selectedSlots(storedSlots),
+    mealSlots: selectedSlots(saved.mealSlots),
     householdServings: String(profile.householdServings ?? 1),
     cost: profile.costWeight,
     effort: profile.effortWeight,

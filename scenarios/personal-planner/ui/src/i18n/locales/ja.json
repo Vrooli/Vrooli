@@ -459,22 +459,113 @@
         "padKind": "{{kind}} ×{{x}}"
       },
       "reminders": {
-        "lead": "計画したブロックの開始前",
+        "enabled": "リマインダー",
+        "enabledHint": "オフにするとすべてのリマインダーを一時停止します。",
+        "delivery": "スマートフォンへの配信",
+        "state": {
+          "ready": "「スマートフォン」に設定したリマインダーは Notification Hub 経由でスマートフォンに届きます。",
+          "readyAt": "「スマートフォン」に設定したリマインダーは Notification Hub 経由でスマートフォンに届きます。最後の配信：{{when}}。",
+          "failing": "Notification Hub が現在リマインダーを受け付けていません。Planner は再試行を続けます。その間、Planner を開いていれば Planner 内に表示されます。",
+          "senderNotAuthorized": "Planner にはまだ Notification Hub 経由で送る許可がないため、スマートフォンには届きません。Planner を開いていれば Planner 内に表示されます。",
+          "notConfigured": "このインストールではスマートフォンへの配信が設定されていません。Planner を開いていれば Planner 内に表示されます。",
+          "notLinked": "スマートフォンへのリマインダーには、このワークスペースを Vrooli アカウントにリンクする必要があります。Planner を開いていれば Planner 内に表示されます。",
+          "authorityUnavailable": "Planner は現在 Notification Hub の許可を確認できません。Planner を開いていれば Planner 内に表示されます。"
+        },
+        "badge": {
+          "ready": "動作中",
+          "failing": "配信できていません",
+          "off": "オフ"
+        },
+        "groups": {
+          "calendar": "カレンダー",
+          "work": "作業",
+          "apps": "アプリ",
+          "goals": "目標とマイルストーン",
+          "reviews": "振り返り",
+          "focus": "集中",
+          "machine": "マシンジョブ",
+          "quiet": "おやすみ時間"
+        },
+        "mode": {
+          "label": "通知先：{{name}}",
+          "off": "オフ",
+          "app": "Planner 内",
+          "phone": "スマートフォン"
+        },
+        "lead": "通知のタイミング",
+        "leadBefore": "{{time}}前",
         "atStart": "開始時",
-        "closeDay": "「一日を締める」お知らせ",
-        "weekly": "週の振り返りのお知らせ",
-        "machine": "フォロー中のマシンジョブが終わったとき",
-        "machineHint": "学習、バックアップなど。初期設定はオフ。",
+        "workingHours": "勤務時間内のみ。",
+        "details": "{{name}}のタイミング",
+        "appOn": "{{name}}のリマインダー",
+        "appHint": "このアプリが求めた時間。",
+        "noApps": "まだ時間を求めたアプリはありません。",
         "quiet": "おやすみ時間",
+        "quietHint": "この時間帯には何も送りません。その日のリマインダーは終わるまで待ちます。",
         "quietFrom": "おやすみ開始",
         "quietUntil": "おやすみ終了",
-        "phone": "スマートフォンに送る",
-        "phoneHint": "Notification Hub 経由。",
-        "phoneUnavailable": "このワークスペースを Vrooli アカウントにリンクすると、Notification Hub 経由で送れます。",
         "saveFailed": "保存できませんでした：{{message}}",
-        "weeklyOff": "オフ",
-        "weeklyDay": "週次レビューの曜日",
-        "weeklyTime": "週次レビューの時刻"
+        "categories": {
+          "calendarEvents": {
+            "name": "カレンダーの予定",
+            "summary": "あなたが必要な予定が始まる前に。"
+          },
+          "calendarConnection": {
+            "name": "カレンダー接続",
+            "summary": "接続したカレンダーで再ログインが必要になったとき。"
+          },
+          "workBlocks": {
+            "name": "計画した作業",
+            "summary": "計画のタスクや柔軟なブロックが始まる前に。"
+          },
+          "portfolioActions": {
+            "name": "Portfolio のアクション",
+            "summary": "Portfolio の各アクションを名前で、予定時刻の前かその日に。"
+          },
+          "workOverdue": {
+            "name": "未完了のブロック",
+            "summary": "1日1回、計画したブロックが終わっても完了していないとき。"
+          },
+          "appTime": {
+            "name": "アプリが求めた時間",
+            "summary": "作り置きなど、別のアプリが求めた時間が始まる前に。"
+          },
+          "goalDates": {
+            "name": "目標とマイルストーンの期日",
+            "summary": "目標の期日やマイルストーンの期日当日に。"
+          },
+          "planRisk": {
+            "name": "計画のリスク",
+            "summary": "計画の予測が「順調」から「リスクあり」に変わったとき。"
+          },
+          "dailyReview": {
+            "name": "一日を締める",
+            "summary": "選んだ時刻に。その日を締めるまで。"
+          },
+          "weeklyReview": {
+            "name": "週の振り返り",
+            "summary": "選んだ時刻に。今週のトップ3を選ぶまで。"
+          },
+          "lineReviews": {
+            "name": "Portfolio ラインの振り返り",
+            "summary": "Portfolio のラインの振り返り日に。"
+          },
+          "focusBoundary": {
+            "name": "集中タイマー",
+            "summary": "集中や休憩の時間が終わったとき。"
+          },
+          "wrapUp": {
+            "name": "予定の前に切り上げる",
+            "summary": "集中中、あなたが必要な予定の前に。"
+          },
+          "activityFinished": {
+            "name": "マシンジョブの完了",
+            "summary": "フォロー中の学習、バックアップなどのジョブが終わったとき。"
+          }
+        },
+        "leadFor": "{{name}}を通知するタイミング",
+        "dayFor": "{{name}}の曜日",
+        "timeFor": "{{name}}の時刻"
       },
       "calendars": {
         "intro": "すべてのソースに色と種類があります。<b>自分の時間</b>は時間を使い、その日の予定に数えます。<b>お知らせのみ</b>は細いレーンに表示され、数えません。カレンダーの絞り込みも同じ一覧を使います。",
@@ -1539,6 +1630,10 @@
       "stale": "Portfolio の最終更新は {{when}} です。その時点の項目を表示しています。",
       "staleUnknown": "Portfolio はしばらく更新されていません。最後に届いた項目を表示しています。",
       "unavailable": "現在 Portfolio に接続できません。"
+    },
+    "reminderToast": {
+      "open": "開く",
+      "more": "（ほか{{count}}件）"
     }
   }
 }

@@ -63,6 +63,10 @@ var catalog = []collection{
 	records("work_item_snoozes", "id", "id work_item_id until_date reason created_at"),
 	owned(records("actor_planning_profiles", "id", "id timezone week_start daily_capacity_minutes:i reserve_minutes:i focus_session_minutes:i revision:i updated_at:i"), "partition"),
 	added(owned(records("actor_weekly_hours_state", "id", "id set_at:i"), "partition")),
+	added(owned(records("actor_flexible_defaults", "id", "id minutes:i"), "partition")),
+	// The owner's per-app choices travel; apps' requests stay with the
+	// installation they were filed in.
+	added(records("request_app_policies", "app_id", "app_id policy")),
 	added(owned(records("actor_planning_reserve_adjustments", "profile_revision", "profile_revision:i effective_from previous_reserve_minutes:i"), "partition")),
 	owned(records("actor_availability_rules", "id", "id weekday:i start_minute:i end_minute:i timezone effective_start_date effective_end_date priority:i revision:i"), "partition"),
 	owned(records("actor_availability_exceptions", "id", "id date start_minute:i end_minute:i kind reason revision:i"), "partition"),
@@ -73,6 +77,7 @@ var catalog = []collection{
 	records("calendar_allocations", "id", "id work_item_id local_date start_minutes:i duration_minutes:i state created_at"),
 	records("calendar_allocation_details", "allocation_id", "allocation_id setup_minutes:i revision:i parent_allocation_id"),
 	records("calendar_allocation_locks", "allocation_id", "allocation_id"),
+	added(records("calendar_flexible_blocks", "allocation_id", "allocation_id work_item_id local_date start_minutes:i duration_minutes:i")),
 	records("allocation_carry_forwards", "source_allocation_id", "source_allocation_id carried_allocation_id target_local_date created_at"),
 	records("routines", "id", "id title kind timezone start_date end_date weekdays start_minute:i duration_minutes:i frequency_per_week:i revision:i active:i created_at"),
 	records("routine_occurrence_overrides", "routine_id,local_date", "routine_id local_date status revision:i updated_at"),
@@ -101,7 +106,7 @@ var catalog = []collection{
 	records("manual_actuals", "id", "id work_item_id title local_date reported_minutes:i certainty note allocation_id created_at:i revision:i"),
 	added(records("focus_actual_evidence", "actual_id", "actual_id session_id interval_start:n interval_end:n attribution")),
 	records("actual_corrections", "id", "id actual_id previous_minutes:i new_minutes:i previous_certainty new_certainty reason created_at:i"),
-	records("reminder_preferences", "id", "id enabled:i quiet_start_minutes:i quiet_end_minutes:i lead_minutes:i updated_at"),
+	records("reminder_preferences", "id", "id enabled:i quiet_start_minutes:i quiet_end_minutes:i lead_minutes:i updated_at choices_json? revision:i?"),
 	added(records("review_learning_evidence", "work_item_id", "work_item_id actual_id actual_revision:i cohort changed_scope:i revision:i")),
 	added(records("review_learning_decisions", "offer_id", "offer_id evidence_key cohort choice previous_reserve:i offered_reserve:i profile_revision:i sample_count:i covered_days:i decided_at:i")),
 	records("review_reflections", "local_date", "local_date text updated_at"),
@@ -176,7 +181,7 @@ func (table collection) insertStatement() (string, int) {
 	case "calendar_schedule_state":
 		query.WriteString(" ON CONFLICT(id) DO UPDATE SET revision=excluded.revision")
 	case "reminder_preferences":
-		query.WriteString(" ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled,quiet_start_minutes=excluded.quiet_start_minutes,quiet_end_minutes=excluded.quiet_end_minutes,lead_minutes=excluded.lead_minutes,updated_at=excluded.updated_at")
+		query.WriteString(" ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled,quiet_start_minutes=excluded.quiet_start_minutes,quiet_end_minutes=excluded.quiet_end_minutes,lead_minutes=excluded.lead_minutes,updated_at=excluded.updated_at,choices_json=excluded.choices_json,revision=excluded.revision")
 	}
 	return query.String(), len(names)
 }

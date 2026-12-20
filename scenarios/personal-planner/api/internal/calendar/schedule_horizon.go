@@ -30,7 +30,7 @@ func (r *sqliteRepository) proposalHorizon(ctx context.Context, tx *sql.Tx, owne
 	horizon := make([]proposalHorizonDay, 0, count)
 	for index := range count {
 		date := first.AddDate(0, 0, index).Format(civilDayLayout)
-		schedule, err := r.buildDaySchedule(ctx, tx, owner, date, "", nil)
+		schedule, err := r.buildDaySchedule(ctx, tx, owner, date, "", nil, nil)
 		if err != nil {
 			return nil, err
 		}

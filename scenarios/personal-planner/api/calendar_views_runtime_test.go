@@ -9,7 +9,6 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
-	"github.com/vrooli/api-core/machineactivity"
 	calv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/calendar"
 	calconnect "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/calendar/calendar_v1connect"
 	wsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/workspace"
@@ -17,9 +16,8 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	portabilityH "personal-planner/handlers/portability"
-	sourceintakeH "personal-planner/handlers/sourceintake"
+	"personal-planner/internal/apps"
 	"personal-planner/internal/portability"
-	"personal-planner/internal/sourceintake"
 )
 
 // The calendar redesign's reads and writes on the production runtime:
@@ -102,18 +100,14 @@ func TestCalendarViewsOnProductionWorkspace(t *testing.T) {
 		require.Equal(t, calv1.CalendarSourceGroup_CALENDAR_SOURCE_GROUP_APP, all["app:nutrition-planner"].Group)
 		require.Equal(t, calv1.CalendarSourceGroup_CALENDAR_SOURCE_GROUP_MACHINE, all["machine:image-tools"].Group)
 		require.Equal(t, calv1.CalendarSourceKind_CALENDAR_SOURCE_KIND_FYI, all["machine:storage-manager"].Kind)
-		// Each registered capability decides its group: work makes an app
+		// Each registered app decides its group: asking for time makes an app
 		// source, activity makes a machine source.
-		for _, capability := range sourceintake.Capabilities() {
-			if capability.ID == sourceintake.AgentWorkSource {
-				continue
-			}
-			_, app := all["app:"+capability.ID]
-			_, machine := all["machine:"+capability.ID]
-			require.Equal(t, slices.Contains(capability.SupportedKinds, sourceintake.KindHumanWork), app, capability.ID)
-			require.Equal(t, capability.Activity != nil, machine, capability.ID)
+		for _, registered := range apps.All() {
+			_, app := all["app:"+registered.ID]
+			_, machine := all["machine:"+registered.ID]
+			require.Equal(t, registered.RequestsTime(), app, registered.ID)
+			require.Equal(t, registered.Activity != nil, machine, registered.ID)
 		}
-		require.NotContains(t, all, "app:agent-work", "fixture sources are not calendars")
 		portfolio := all["app:portfolio"]
 		require.NotNil(t, portfolio, "Portfolio is listed before it has published a schedule")
 		require.Equal(t, "portfolio", portfolio.ColorToken)
@@ -233,31 +227,6 @@ func TestCalendarViewsOnProductionWorkspace(t *testing.T) {
 		require.Equal(t, ended.Msg.Routine.Revision+2, restored.Msg.Routine.Revision)
 		_, err = calendar.UndoDeleteRoutine(ctx, workspaceRequest(undo, token))
 		require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err), "an undo token works once")
-	})
-
-	t.Run("machine activity joins the feed and never counts", func(t *testing.T) {
-		today := now.Format(time.DateOnly)
-		start := now.Add(-2 * time.Hour).Truncate(time.Second)
-		end, observed := start.Add(25*time.Minute), now.Add(-time.Minute)
-		backup := sourceintake.Delivery{CommandKey: "views-backup", Intent: sourceintake.Intent{SchemaVersion: 1,
-			Source: sourceintake.Reference{AppID: sourceintake.StorageManagerSource, ObjectType: "storage_job", ObjectID: "nightly", SourceRevision: "r1", Sequence: 1},
-			Title:  "Nightly backup", Kind: sourceintake.KindActivity, Attention: "none", ObservedAt: &observed,
-			Activity: &machineactivity.Facts{Category: machineactivity.CategoryBackup, State: machineactivity.StateDone,
-				PlannedStart: &start, ActualStart: &start, ActualEnd: &end}}}
-		sourceCall(t, server, http.MethodPost, sourceintakeH.Root+"/intents", token, backup, http.StatusOK, nil)
-		feed, err := calendar.ListCalendarFeed(ctx, workspaceRequest(&calv1.ListCalendarFeedRequest{
-			StartLocalDate: now.AddDate(0, 0, -1).Format(time.DateOnly), EndLocalDate: today,
-		}, token))
-		require.NoError(t, err)
-		i := slices.IndexFunc(feed.Msg.Items, func(item *calv1.CalendarFeedItem) bool {
-			return item.Kind == calv1.CalendarFeedItemKind_CALENDAR_FEED_ITEM_KIND_ACTIVITY
-		})
-		require.GreaterOrEqual(t, i, 0)
-		activity := feed.Msg.Items[i]
-		require.Equal(t, "Nightly backup", activity.Title)
-		require.Equal(t, "machine:storage-manager", activity.SourceId)
-		require.False(t, activity.Counts)
-		require.Equal(t, "done", activity.Status)
 	})
 
 	t.Run("preferences, source choices and places travel in a backup", func(t *testing.T) {

@@ -15,7 +15,7 @@ export type ISegOption<V extends string> = {
  * Segmented control with a sliding thumb. The thumb springs from the previous
  * choice to the new one, including across page changes (keyed by `name`).
  */
-export function ISeg<V extends string>({ name, value, options, onChange, text, className, label, style, buttonStyle }: {
+export function ISeg<V extends string>({ name, value, options, onChange, text, className, label }: {
   name: string;
   value: V | null;
   options: ReadonlyArray<ISegOption<V>>;
@@ -24,8 +24,6 @@ export function ISeg<V extends string>({ name, value, options, onChange, text, c
   text?: boolean;
   className?: string;
   label: string;
-  style?: React.CSSProperties;
-  buttonStyle?: React.CSSProperties;
 }) {
   const root = useRef<HTMLSpanElement>(null);
   const thumb = useRef<HTMLSpanElement>(null);
@@ -55,7 +53,7 @@ export function ISeg<V extends string>({ name, value, options, onChange, text, c
   });
 
   return (
-    <span ref={root} className={`iseg${text ? " text" : ""}${className ? ` ${className}` : ""}`} role="radiogroup" aria-label={label} style={style}>
+    <span ref={root} className={`iseg${text ? " text" : ""}${className ? ` ${className}` : ""}`} role="radiogroup" aria-label={label}>
       <span className="thumb" ref={thumb} />
       {options.map((o) => (
         <button
@@ -66,7 +64,6 @@ export function ISeg<V extends string>({ name, value, options, onChange, text, c
           aria-label={o.label}
           data-tip={o.tip}
           className={`${o.tip ? `tip${o.tipRight ? " tip-r" : ""} ` : ""}${value === o.value ? "on" : ""}`.trim()}
-          style={buttonStyle}
           onClick={() => onChange(o.value)}
         >
           {o.content}

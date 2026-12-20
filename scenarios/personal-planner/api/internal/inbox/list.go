@@ -9,10 +9,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/schedule"
 
+	"personal-planner/internal/apps"
 	"personal-planner/internal/calendar"
 	"personal-planner/internal/commitments"
 	"personal-planner/internal/portfolioread"
-	"personal-planner/internal/sourceintake"
+	"personal-planner/internal/requests"
 	"personal-planner/internal/work"
 )
 
@@ -41,7 +42,7 @@ type Portfolio interface {
 // Deps are the stores the Inbox composes and decides through.
 type Deps struct {
 	Work     *work.Store
-	Sources  *sourceintake.Store
+	Requests *requests.Store
 	Promises Promises
 	Moves    Moves
 	// Portfolio is refreshed before the Inbox reads it, when due.
@@ -52,7 +53,7 @@ type Service struct {
 	db        work.SQLExecutor
 	clock     schedule.Clock
 	work      *work.Store
-	sources   *sourceintake.Store
+	requests  *requests.Store
 	promises  Promises
 	moves     Moves
 	portfolio *portfolioread.ScheduleStore
@@ -62,39 +63,15 @@ type Service struct {
 }
 
 func NewService(db work.SQLExecutor, clock schedule.Clock, deps Deps) *Service {
-	return &Service{db: db, clock: clock, work: deps.Work, sources: deps.Sources, promises: deps.Promises, moves: deps.Moves,
+	return &Service{db: db, clock: clock, work: deps.Work, requests: deps.Requests, promises: deps.Promises, moves: deps.Moves,
 		portfolio: portfolioread.NewScheduleStore(db), sync: deps.Portfolio, baselines: portfolioread.NewStore(db), newID: uuid.NewString}
-}
-
-type storedDecision struct{ decision, basis string }
-
-// decisions maps "kind\x00id" to the stored decision for items Planner does not own.
-func (s *Service) decisions(ctx context.Context) (map[string]storedDecision, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT item_kind,item_id,decision,basis FROM inbox_decisions`)
-	if err != nil {
-		return nil, fmt.Errorf("read inbox decisions: %w", err)
-	}
-	defer rows.Close()
-	out := map[string]storedDecision{}
-	for rows.Next() {
-		var kind, id string
-		var decided storedDecision
-		if err := rows.Scan(&kind, &id, &decided.decision, &decided.basis); err != nil {
-			return nil, err
-		}
-		out[kind+"\x00"+id] = decided
-	}
-	return out, rows.Err()
 }
 
 // snapshot is everything one Inbox composition reads.
 type snapshot struct {
-	today     string
-	local     time.Time
-	requests  []sourceintake.Entry
-	ownerWork []portfolioread.ContentDeskWork
-	events    []portfolioread.ActionableEvent
-	status    portfolioread.SyncStatus
+	today   string
+	waiting []requests.View
+	status  portfolioread.SyncStatus
 }
 
 func (s *Service) read(ctx context.Context) (snapshot, error) {
@@ -102,13 +79,12 @@ func (s *Service) read(ctx context.Context) (snapshot, error) {
 	if err != nil {
 		return snapshot{}, err
 	}
-	requests, err := s.sources.ListAll(ctx)
+	waiting, err := s.requests.Waiting(ctx)
 	if err != nil {
-		return snapshot{}, fmt.Errorf("list source requests: %w", err)
+		return snapshot{}, fmt.Errorf("list waiting time requests: %w", err)
 	}
-	// The Inbox keeps showing the last Portfolio rows while Portfolio is
-	// stale or unreachable and reports how current they are so the UI can
-	// say so.
+	// Portfolio's rows reach the Inbox as requests and changes; the Inbox
+	// keeps reporting how current they are so the UI can say so.
 	if s.sync != nil {
 		if err := s.sync.RefreshIfDue(ctx); err != nil {
 			return snapshot{}, fmt.Errorf("refresh Portfolio schedule: %w", err)
@@ -118,55 +94,11 @@ func (s *Service) read(ctx context.Context) (snapshot, error) {
 	if err != nil {
 		return snapshot{}, fmt.Errorf("read Portfolio schedule: %w", err)
 	}
-	feed := view.Shown()
 	status := view.Status(s.clock.Now(), true)
 	if s.sync != nil {
 		status = s.sync.Status(ctx, view)
 	}
-	return snapshot{local: local, today: local.Format(time.DateOnly), requests: requests,
-		ownerWork: portfolioread.ContentDeskOwnerWork(feed), events: portfolioread.ActionableEvents(feed),
-		status: status}, nil
-}
-
-// delivered indexes the Content Desk work Planner already took in.
-func (snap snapshot) delivered() map[string]sourceintake.Entry {
-	out := map[string]sourceintake.Entry{}
-	for _, entry := range snap.requests {
-		if entry.Intent.Source.AppID == sourceintake.ContentDeskSource {
-			out[entry.Intent.Source.ObjectID] = entry
-		}
-	}
-	return out
-}
-
-// pendingOwnerWork is Content Desk owner work Planner has not taken in yet.
-func (snap snapshot) pendingOwnerWork() []portfolioread.ContentDeskWork {
-	delivered := snap.delivered()
-	var out []portfolioread.ContentDeskWork
-	for _, item := range snap.ownerWork {
-		if _, taken := delivered[item.SourceItemID]; !taken {
-			out = append(out, item)
-		}
-	}
-	return out
-}
-
-// portfolioActions are the actionable Portfolio rows that are not Content
-// Desk owner work: that work enters as owner work or as its source request.
-func (snap snapshot) portfolioActions() []portfolioread.ActionableEvent {
-	contentDesk := map[string]bool{}
-	for _, item := range snap.ownerWork {
-		if item.Line != "" {
-			contentDesk[item.Line+"\x00"+item.Milestone] = true
-		}
-	}
-	var out []portfolioread.ActionableEvent
-	for _, event := range snap.events {
-		if !contentDesk[event.Line+"\x00"+event.Milestone] {
-			out = append(out, event)
-		}
-	}
-	return out
+	return snapshot{today: local.Format(time.DateOnly), waiting: waiting, status: status}, nil
 }
 
 func (s *Service) List(ctx context.Context, view View) (List, error) {
@@ -176,21 +108,6 @@ func (s *Service) List(ctx context.Context, view View) (List, error) {
 	snap, err := s.read(ctx)
 	if err != nil {
 		return List{}, err
-	}
-	decided, err := s.decisions(ctx)
-	if err != nil {
-		return List{}, err
-	}
-	// An undecided item belongs to the Inbox view; Someday shows items with
-	// that decision. Dropped, converted and kept items appear in neither. A
-	// decision on an older version of an item (another basis) no longer counts.
-	include := func(kind ItemKind, id, basis string) bool {
-		decision, ok := decided[string(kind)+"\x00"+id]
-		ok = ok && decision.basis == basis
-		if view == ViewInbox {
-			return !ok
-		}
-		return ok && decision.decision == string(ActionSomeday)
 	}
 	triage := work.TriageInbox
 	if view == ViewSomeday {
@@ -202,32 +119,11 @@ func (s *Service) List(ctx context.Context, view View) (List, error) {
 	}
 	out := List{Items: make([]Item, 0, len(items)), Portfolio: snap.status}
 	for _, item := range items {
-		out.Items = append(out.Items, workItem(item, snap.today))
-	}
-	for _, entry := range snap.requests {
-		if waiting(entry) && include(KindSourceRequest, entry.ID, "") {
-			out.Items = append(out.Items, sourceItem(entry, snap.today))
-		}
-	}
-	for _, owner := range snap.pendingOwnerWork() {
-		if include(KindOwnerWork, owner.SourceItemID, "") {
-			out.Items = append(out.Items, ownerWorkItem(owner, snap))
-		}
-	}
-	for _, event := range snap.portfolioActions() {
-		if include(KindPortfolioAction, event.ID, "") {
-			out.Items = append(out.Items, portfolioItem(event, snap.local))
-		}
+		out.Items = append(out.Items, workItem(item, view, snap.today))
 	}
 	if view == ViewInbox {
-		for _, entry := range snap.requests {
-			review, ok, err := s.reviewItem(ctx, entry, snap.today)
-			if err != nil {
-				return List{}, err
-			}
-			if ok && include(KindReservationReview, entry.ID, reviewBasis(entry)) {
-				out.Items = append(out.Items, review)
-			}
+		for _, request := range snap.waiting {
+			out.Items = append(out.Items, requestItem(request, snap.today))
 		}
 		changes, err := s.portfolioChanges(ctx, snap.today)
 		if err != nil {
@@ -244,20 +140,14 @@ func (s *Service) Count(ctx context.Context) (int, error) {
 	return len(list.Items), err
 }
 
-// waiting reports a source request still waiting for an owner decision.
-func waiting(entry sourceintake.Entry) bool {
-	switch entry.State {
-	case "pending", "ready", "stale":
-		return entry.Intent.Kind == "human_work"
-	}
-	return false
-}
-
-func workItem(item work.WorkItem, today string) Item {
+func workItem(item work.WorkItem, view View, today string) Item {
 	out := Item{
 		Ref: Ref{KindWork, item.ID}, Title: item.Title, SourceID: SourcePlanner, SourceLabel: item.SourceLabel, CalendarSourceID: item.CalendarSourceID,
 		Note: item.Description, ReceivedAt: item.CreatedAt, WorkKind: item.Kind, GoalID: item.GoalID, DueDate: item.DueDate,
 		Late: item.DueDate != "" && item.DueDate < today, Allowed: PlaceActions,
+	}
+	if view == ViewSomeday {
+		out.Allowed = SomedayActions
 	}
 	if item.RemainingMinutes > 0 {
 		minutes := item.RemainingMinutes
@@ -266,91 +156,21 @@ func workItem(item work.WorkItem, today string) Item {
 	return out
 }
 
-// sourceFields are the fields every item about a source request shares.
-func sourceFields(kind ItemKind, entry sourceintake.Entry) Item {
-	intent := entry.Intent
-	out := Item{
-		Ref: Ref{kind, entry.ID}, Title: intent.Title, SourceID: intent.Source.AppID, CalendarSourceID: calendar.AppSourceID(intent.Source.AppID),
-		SourceLabel: sourceintake.DisplayName(intent.Source.AppID),
-		Line:        sourceintake.ObjectTypeLabel(intent.Source.AppID, intent.Source.ObjectType),
-		Note:        intent.CompletionMeaning, OwnerRoute: intent.OwnerRoute, OwnerApp: intent.Source.AppID, SourceState: entry.State,
+// requestItem is an app's request waiting for the owner's yes or no.
+func requestItem(request requests.View, today string) Item {
+	app, _ := apps.Get(request.AppID)
+	line := request.Kind
+	if kind, ok := app.Kind(request.Kind); ok {
+		line = kind.Label
 	}
-	if intent.ObservedAt != nil {
-		out.ReceivedAt = *intent.ObservedAt
+	minutes := request.Minutes
+	return Item{
+		Ref: Ref{KindSourceRequest, request.ID}, Title: request.Title, SourceID: request.AppID, SourceLabel: app.DisplayName,
+		CalendarSourceID: calendar.AppSourceID(request.AppID), Line: line, Note: request.Note, EstimateMinutes: &minutes,
+		Date: request.DueDate, DueDate: request.DueDate, Late: request.DueDate != "" && request.DueDate < today,
+		OwnerRoute: request.OpenRoute, OwnerApp: request.AppID, SourceState: request.State, ReceivedAt: request.UpdatedAt,
+		Allowed: RequestActions,
 	}
-	return out
-}
-
-func sourceItem(entry sourceintake.Entry, today string) Item {
-	intent := entry.Intent
-	out := sourceFields(KindSourceRequest, entry)
-	switch {
-	case intent.PlannerEstimateMinutes != nil:
-		out.EstimateMinutes = intent.PlannerEstimateMinutes
-	case intent.Effort != nil && intent.Effort.Remaining.Central != nil:
-		out.EstimateMinutes = intent.Effort.Remaining.Central
-	}
-	if timing := intent.Timing; timing != nil {
-		out.Date = timing.PreferredDate
-		if out.Date == "" {
-			out.Date = timing.WantedByDate
-		}
-	}
-	out.Late = out.Date != "" && out.Date < today
-	// Source work is placed at a time the source accepts; it has no goal link
-	// until it is Planner work, and unknown or expired effort cannot be placed.
-	// The owner may say how long a request of unknown length takes.
-	if entry.State != "stale" && out.EstimateMinutes != nil {
-		out.Allowed = append(out.Allowed, ActionToday, ActionSchedule)
-	}
-	if entry.State != "stale" && entry.AcceptsPlannerEstimate() {
-		out.Allowed = append(out.Allowed, ActionEstimate)
-	}
-	out.Allowed = append(out.Allowed, ActionSomeday, ActionDrop)
-	return out
-}
-
-func ownerWorkItem(owner portfolioread.ContentDeskWork, snap snapshot) Item {
-	out := Item{
-		Ref: Ref{KindOwnerWork, owner.SourceItemID}, Title: sourceintake.ContentDeskTitle(owner.SemanticType),
-		SourceID: sourceintake.ContentDeskSource, SourceLabel: sourceintake.DisplayName(sourceintake.ContentDeskSource),
-		CalendarSourceID: calendar.AppSourceID(sourceintake.ContentDeskSource),
-		Line:             sourceintake.ObjectTypeLabel(sourceintake.ContentDeskSource, sourceintake.ContentDeskObjectType),
-		Note:             owner.CompletionMeaning, EstimateMinutes: owner.EffortMinutes, Date: owner.WantedByDate,
-		Late: owner.WantedByDate != "" && owner.WantedByDate < snap.today, OwnerRoute: owner.OwnerRoute,
-		OwnerApp: sourceintake.ContentDeskSource, PortfolioLine: owner.Line, PortfolioMilestone: owner.Milestone,
-		ReceivedAt: owner.ObservedAt,
-	}
-	// Portfolio's schedule names the work better than its kind does.
-	for _, event := range snap.events {
-		if owner.Line != "" && event.Line == owner.Line && event.Milestone == owner.Milestone && event.Title != "" {
-			out.Title = event.Title
-			break
-		}
-	}
-	if owner.EffortMinutes != nil {
-		out.Allowed = []Action{ActionToday, ActionSchedule, ActionSomeday, ActionDrop}
-	} else {
-		out.Allowed = []Action{ActionEstimate, ActionSomeday, ActionDrop}
-	}
-	return out
-}
-
-func portfolioItem(event portfolioread.ActionableEvent, now time.Time) Item {
-	at := event.At.In(now.Location())
-	out := Item{
-		Ref: Ref{KindPortfolioAction, event.ID}, Title: event.Title, SourceID: SourcePortfolio, SourceLabel: "Portfolio",
-		CalendarSourceID: calendar.AppSourceID(calendar.PortfolioApp),
-		Line:             event.Line, Note: event.Action, EstimateMinutes: event.EffortMinutes, Date: at.Format(time.DateOnly),
-		OwnerRoute: event.OwnerRoute, OwnerApp: event.OwnerApp, PortfolioLine: event.Line, PortfolioMilestone: event.Milestone, ReceivedAt: event.At,
-		Allowed: PlaceActions,
-	}
-	out.Late = out.Date < now.Format(time.DateOnly)
-	if !event.DateOnly {
-		start := at.Hour()*60 + at.Minute()
-		out.StartMinutes = &start
-	}
-	return out
 }
 
 // sortItems groups by source (Planner first, then by source id) and lists

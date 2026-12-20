@@ -1,7 +1,10 @@
-import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
-import { Select } from "@vrooli/react-component-library/Select/1";
+import { useQuery } from "@tanstack/react-query";
+import { getProfile } from "../api/profile";
+import { WeeklyDraftControls } from "../features/week/WeeklyDraftControls";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
-import { Link } from "react-router-dom";
+import { Bell, Camera, Database, Paintbrush, UserRound, CalendarClock } from "lucide-react";
+import "./SettingsPage.css";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 
 import { selectors } from "../consts/selectors";
@@ -12,7 +15,8 @@ import { fetchDiagnostics, type DiagnosticsReport } from "../api/diagnostics";
 import { ensureWorkspace } from "../api/workspace";
 import { MealPreferenceSettings } from "../features/preferences/MealPreferenceSettings";
 import { ArtworkSettings } from "../features/media/ArtworkSettings";
-import { FastingSchedules } from "../features/fasting/FastingSchedules";
+
+import { NotificationSettings } from "../features/calendar/NotificationSettings";
 
 const THEME_CHOICES: readonly ThemeChoice[] = ["light", "dark", "system"];
 const isThemeChoice = (value: string): value is ThemeChoice => THEME_CHOICES.some((choice) => choice === value);
@@ -31,6 +35,18 @@ const THEME_LABEL_KEY: Record<ThemeChoice, (typeof strings.theme.choice)[ThemeCh
  */
 export function SettingsPage() {
   const { t } = useTranslation();
+  const { hash, search } = useLocation();
+  const navigate = useNavigate();
+  const copy = strings.pages.settings;
+  const panes = [
+    ["you", copy.you, UserRound, strings.mealPreferences.settingsTitle],
+    ["planning", copy.planning, CalendarClock, strings.weeklyDraft.schedule],
+    ["notifications", copy.planner, Bell, strings.mealReminders.heading],
+    ["photos", copy.photos, Camera, strings.artwork.title],
+    ["appearance", copy.themeHeading, Paintbrush, copy.localeHeading],
+    ["data", copy.data, Database, strings.dataHealth.heading],
+  ] as const;
+  const activePane = panes.find(([id]) => hash === "#" + id)?.[0] ?? "you";
   const healthCopy = strings.dataHealth;
   const currentLocale = getCurrentLocale();
   const { choice, setTheme } = useTheme();
@@ -39,6 +55,19 @@ export function SettingsPage() {
   const [localeError, setLocaleError] = useState(false);
   const localeRequest = useRef(0);
   const [workspaceId, setWorkspaceId] = useState("");
+  const { data: profile } = useQuery({
+    queryKey: ["profile", workspaceId],
+    queryFn: async () => await getProfile(workspaceId) ?? null,
+    enabled: Boolean(workspaceId) && activePane === "you",
+    retry: false,
+  });
+  const diets = strings.setupWizard.diets;
+  const dietKey = profile && Object.entries(diets).find(([id]) => id === profile.preset)?.[1];
+  const rules = profile ? [
+    [copy.diet, dietKey ? [t(dietKey)] : [profile.preset]],
+    [strings.kitchenPreferences.allergies, profile.allergies.length ? profile.allergies : [t(strings.kitchenPreferences.noAllergies)]],
+    [strings.kitchenPreferences.excludedGroups, profile.excludedGroups.length ? profile.excludedGroups : [t(strings.kitchenPreferences.noGroups)]],
+  ] as const : [];
 
   useEffect(() => {
     let active = true;
@@ -65,56 +94,89 @@ export function SettingsPage() {
 
   return (
     <section data-testid={selectors.pages.settings} aria-labelledby="settings-heading" className="flex flex-col gap-space-md">
-      <PageHeader headingId="settings-heading" title={t(strings.pages.settings.title)} description={t(strings.pages.settings.description)} />
-      <SettingsList variant="auto">
-        <SettingsList.Group label={t(strings.pages.settings.preferences)}>
-          <SettingsList.Row label={t(strings.pages.settings.themeHeading)} hint={t(strings.pages.settings.themeHint)}>
-            <Select
-              aria-label={t(strings.theme.switcherLabel)}
-              data-testid={selectors.settingsPage.themeSelect}
-              value={choice}
-              onChange={(event) => {
-                const value = event.target.value;
-                if (isThemeChoice(value)) setTheme(value);
-              }}
-              options={THEME_CHOICES.map((c) => ({ value: c, label: t(THEME_LABEL_KEY[c]) }))}
-            />
-          </SettingsList.Row>
-          <SettingsList.Row label={t(strings.pages.settings.localeHeading)} hint={t(strings.pages.settings.localeHint)}>
-            <Select
-              aria-label={t(strings.locale.switcherLabel)}
-              data-testid={selectors.settingsPage.localeSelect}
-              value={currentLocale}
-              onChange={(event) => {
-                const value = event.target.value;
-                if (isLocale(value)) void changeLocale(value);
-              }}
-              options={SUPPORTED_LOCALES.map((lng) => ({ value: lng, label: getLocaleConfig(lng).nativeLabel }))}
-            />
-            {localeError && <p role="alert">{t(strings.pages.settings.localeLoadError)}</p>}
-          </SettingsList.Row>
-        </SettingsList.Group>
-      </SettingsList>
-      {workspaceId && <MealPreferenceSettings key={workspaceId} workspaceId={workspaceId} />}
-      {workspaceId && <FastingSchedules key={`fasting-${workspaceId}`} workspaceId={workspaceId} />}
-      {workspaceId && <ArtworkSettings key={`artwork-${workspaceId}`} workspaceId={workspaceId} />}
-      <section aria-labelledby="data-health-heading" className="rounded-lg border border-app-border bg-app-surface p-5 shadow-sm">
-        <h2 id="data-health-heading" className="text-lg font-semibold text-app-foreground">{t(healthCopy.heading)}</h2>
-        <p className="mt-1 text-sm text-app-muted-foreground">{t(healthCopy.description)}</p>
-        {diagnosticsError && <p role="alert" className="mt-3 text-sm text-app-danger">{diagnosticsError}</p>}
-        {!diagnostics && !diagnosticsError && <p role="status" className="mt-3 text-sm text-app-muted-foreground">{t(healthCopy.checking)}</p>}
-        {diagnostics && <>
-          <p className="mt-3 text-sm text-app-muted-foreground">{t(healthCopy.database, {
-            state: t(diagnostics.databaseOk ? healthCopy.available : healthCopy.unavailable),
-            version: diagnostics.schemaVersion,
-          })}</p>
-          {diagnostics.findings.length === 0 ? <p className="mt-3 text-sm text-app-success">{t(healthCopy.noFindings)}</p> : <ul className="mt-3 space-y-3" aria-label={t(healthCopy.findings)}>
-            {diagnostics.findings.map((finding) => <li key={finding.code} className="rounded border border-app-warning bg-app-surface-muted p-3 text-sm"><p className="font-medium text-app-foreground">{finding.message} ({finding.count})</p><p className="mt-1 text-app-muted-foreground">{finding.action}</p></li>)}
-          </ul>}
-          <details className="mt-4"><summary className="cursor-pointer text-sm font-medium text-app-muted-foreground">{t(healthCopy.providers)}</summary><ul className="mt-2 space-y-1 text-sm text-app-muted-foreground">{diagnostics.providers.map((provider) => <li key={provider.name}><span className="font-medium">{provider.name}</span>: {provider.state} — {provider.reason}</li>)}</ul></details>
-        </>}
-      </section>
-      <Link className="min-h-11 rounded border border-app-border bg-app-surface px-4 py-3 text-sm font-medium text-app-primary" to="/transfer">{t(healthCopy.openTransfer)}</Link>
+      <h1 className="d1" id="settings-heading">{t(copy.title)}</h1>
+      <div className="settings-layout">
+        <nav aria-labelledby="settings-heading">
+          {panes.map(([id, label, Icon, hint]) => (
+            <Link key={id} to={{ search, hash: "#" + id }} aria-current={activePane === id ? "page" : undefined}>
+              <Icon size={20} aria-hidden /><span>{t(label)}<small aria-hidden="true">{t(hint)}</small></span>
+            </Link>
+          ))}
+        </nav>
+        <div className="settings-pane" key={activePane}>
+          {activePane === "appearance" && <SettingsList variant="auto">
+            <SettingsList.Group label={t(strings.pages.settings.preferences)}>
+              <SettingsList.Row label={t(strings.pages.settings.themeHeading)} hint={t(strings.pages.settings.themeHint)}>
+                <select className="rounded-lg border border-app-border bg-app-surface px-3 min-h-11"
+                  aria-label={t(strings.theme.switcherLabel)}
+                  data-testid={selectors.settingsPage.themeSelect}
+                  value={choice}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    if (isThemeChoice(value)) setTheme(value);
+                  }}
+                >
+                  {THEME_CHOICES.map((c) => <option key={c} value={c}>{t(THEME_LABEL_KEY[c])}</option>)}
+                </select>
+              </SettingsList.Row>
+              <SettingsList.Row label={t(strings.pages.settings.localeHeading)} hint={t(strings.pages.settings.localeHint)}>
+                <select className="rounded-lg border border-app-border bg-app-surface px-3 min-h-11"
+                  aria-label={t(strings.locale.switcherLabel)}
+                  data-testid={selectors.settingsPage.localeSelect}
+                  value={currentLocale}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    if (isLocale(value)) void changeLocale(value);
+                  }}
+                >
+                  {SUPPORTED_LOCALES.map((lng) => <option key={lng} value={lng}>{getLocaleConfig(lng).nativeLabel}</option>)}
+                </select>
+                {localeError && <p role="alert">{t(strings.pages.settings.localeLoadError)}</p>}
+              </SettingsList.Row>
+            </SettingsList.Group>
+          </SettingsList>}
+          {activePane === "you" && <>
+            <h2 className="d2">{t(copy.you)}</h2>
+            <section className="card pad settings-rules">
+              <div className="row between wrap">
+                <h3 className="d3">{t(copy.foodRules)}</h3>
+                <Link className="btn line" to={{ pathname: "/setup", search }}>{t(strings.setupWizard.title)}</Link>
+              </div>
+              {rules.map(([label, entries]) => <div className="settings-rule" key={label}>
+                <strong>{t(label)}</strong>
+                <div className="row wrap">{entries.map(entry => <span className="chip" key={entry}>{entry}</span>)}</div>
+              </div>)}
+            </section>
+          </>}
+          {activePane === "planning" && workspaceId && <section className="card pad settings-schedule">
+            <h2 className="d2">{t(copy.planning)}</h2>
+            <WeeklyDraftControls workspaceId={workspaceId} expanded preventReview={false}
+              onReview={() => void navigate("/week#drafts")} />
+          </section>}
+          {activePane === "you" && workspaceId && <MealPreferenceSettings key={workspaceId} workspaceId={workspaceId} />}
+          {activePane === "photos" && workspaceId && <ArtworkSettings key={`artwork-${workspaceId}`} workspaceId={workspaceId} />}
+          {activePane === "notifications" && workspaceId && <NotificationSettings key={`notifications-${workspaceId}`} workspaceId={workspaceId} />}
+          {activePane === "data" && <>
+          <section aria-labelledby="data-health-heading" className="rounded-lg border border-app-border bg-app-surface p-5 shadow-sm">
+            <h2 id="data-health-heading" className="text-lg font-semibold text-app-foreground">{t(healthCopy.heading)}</h2>
+            <p className="mt-1 text-sm text-app-muted-foreground">{t(healthCopy.description)}</p>
+            {diagnosticsError && <p role="alert" className="mt-3 text-sm text-app-danger">{diagnosticsError}</p>}
+            {!diagnostics && !diagnosticsError && <p role="status" className="mt-3 text-sm text-app-muted-foreground">{t(healthCopy.checking)}</p>}
+            {diagnostics && <>
+              <p className="mt-3 text-sm text-app-muted-foreground">{t(healthCopy.database, {
+                state: t(diagnostics.databaseOk ? healthCopy.available : healthCopy.unavailable),
+                version: diagnostics.schemaVersion,
+              })}</p>
+              {diagnostics.findings.length === 0 ? <p className="mt-3 text-sm text-app-success">{t(healthCopy.noFindings)}</p> : <ul className="mt-3 space-y-3" aria-label={t(healthCopy.findings)}>
+                {diagnostics.findings.map((finding) => <li key={finding.code} className="rounded border border-app-warning bg-app-surface-muted p-3 text-sm"><p className="font-medium text-app-foreground">{finding.message} ({finding.count})</p><p className="mt-1 text-app-muted-foreground">{finding.action}</p></li>)}
+              </ul>}
+              <details className="mt-4"><summary className="cursor-pointer text-sm font-medium text-app-muted-foreground">{t(healthCopy.providers)}</summary><ul className="mt-2 space-y-1 text-sm text-app-muted-foreground">{diagnostics.providers.map((provider) => <li key={provider.name}><span className="font-medium">{provider.name}</span>: {provider.state} — {provider.reason}</li>)}</ul></details>
+            </>}
+          </section>
+          <Link className="min-h-11 rounded border border-app-border bg-app-surface px-4 py-3 text-sm font-medium text-app-primary" to={{ pathname: "/transfer", search }}>{t(healthCopy.openTransfer)}</Link>
+          </>}
+        </div>
+      </div>
     </section>
   );
 }

@@ -47,7 +47,7 @@ it("changes the Settings theme with spatial navigation active", async () => {
     isVisible: () => true,
   });
   const view = renderWithProviders(
-    <Providers><TestAppRouter initialEntries={["/settings"]} /></Providers>,
+    <Providers><TestAppRouter initialEntries={["/settings#appearance"]} /></Providers>,
     { withoutRouter: true },
   );
   try {
@@ -56,8 +56,7 @@ it("changes the Settings theme with spatial navigation active", async () => {
     const dark = await screen.findByTestId(selectors.settingsPage.themeSelect);
     await import("@testing-library/user-event").then(async ({ default: userEvent }) => {
       const user = userEvent.setup();
-      await user.click(dark);
-      await user.click(screen.getByRole("option", { name: "theme.choice.dark" }));
+      await user.selectOptions(dark, screen.getByRole("option", { name: "theme.choice.dark" }));
     });
     await waitFor(() => expect(document.documentElement).toHaveAttribute("data-resolved-theme", "dark"));
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");

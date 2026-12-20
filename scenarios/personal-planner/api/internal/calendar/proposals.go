@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"personal-planner/internal/placement"
 	"sort"
 	"time"
 )
@@ -80,15 +81,14 @@ func previewPlacement(day daySchedule, requested, duration, remaining int, known
 	case duration > day.breathingRoom():
 		return "blocked", requested, fmt.Sprintf("The %d-minute session exceeds the remaining breathing room.", duration)
 	}
-	for candidate := requested; candidate+duration <= 1440; candidate += 15 {
-		if day.fits(candidate, duration) {
-			if candidate == requested {
-				return "feasible", candidate, "Requested time is available."
-			}
-			return "feasible", candidate, fmt.Sprintf("Next feasible 15-minute slot after %s.", clockLabel(requested))
-		}
+	candidate, ok := placement.FirstFitStepping(day.freeIntervals(duration), requested, duration, 15)
+	switch {
+	case !ok:
+		return "blocked", requested, "No contiguous open slot remains after the requested time."
+	case candidate == requested:
+		return "feasible", candidate, "Requested time is available."
 	}
-	return "blocked", requested, "No contiguous open slot remains after the requested time."
+	return "feasible", candidate, fmt.Sprintf("Next feasible 15-minute slot after %s.", clockLabel(requested))
 }
 
 func recordProposalDemand(ctx context.Context, tx *sql.Tx, proposalID, workID string, remaining int, known bool) error {
@@ -116,10 +116,10 @@ func checkProposalDemand(ctx context.Context, tx *sql.Tx, proposalID, workID str
 
 func proposalDayDigest(day daySchedule) string {
 	intervals := func(items []capacityInterval) [][2]int {
-		union := mergeIntervals(items)
+		union := placement.Merge(items)
 		var out [][2]int
 		for _, interval := range union {
-			out = append(out, [2]int{interval.start, interval.end})
+			out = append(out, [2]int{interval.Start, interval.End})
 		}
 		return out
 	}

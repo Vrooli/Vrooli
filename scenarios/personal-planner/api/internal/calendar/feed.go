@@ -19,6 +19,9 @@ const (
 	FeedAllocation    = "allocation"
 	FeedDateTag       = "date_tag"
 	FeedActivity      = "activity"
+	// FeedTimeRequest is an app's placed time request that does not need
+	// the owner (internal/requests); it never counts.
+	FeedTimeRequest = "time_request"
 )
 
 // FeedItem places one calendar item in the workspace's civil time. Timed
@@ -37,6 +40,11 @@ type FeedItem struct {
 	// at its provider. "" when there is nowhere to open.
 	OpenURL  string
 	Revision int64
+	// Flexible work the planner placed and may move; DueDate is its due day
+	// and MissesDue says it was placed after it because nothing fit before.
+	Flexible  bool
+	DueDate   string
+	MissesDue bool
 }
 
 type Feed struct {
@@ -220,6 +228,10 @@ func (r *sqliteRepository) allocationFeed(ctx context.Context, start, end string
 	if err != nil {
 		return nil, err
 	}
+	standings, err := FlexibleStandings(ctx, r.db, ids)
+	if err != nil {
+		return nil, err
+	}
 	items := make([]FeedItem, 0, len(allocations))
 	for _, a := range allocations {
 		source := sources[a.WorkItemID]
@@ -227,6 +239,10 @@ func (r *sqliteRepository) allocationFeed(ctx context.Context, start, end string
 			ID: "allocation:" + a.ID, Kind: FeedAllocation, SourceID: source, Title: a.Title,
 			StartDate: a.LocalDate, EndDate: a.LocalDate, Counts: true, Completed: a.WorkCompleted,
 			RefID: a.ID, WorkItemID: a.WorkItemID, Status: a.State, Revision: a.Revision, AnyTime: a.Dated,
+			Flexible: a.Flexible,
+		}
+		if standing, ok := standings[a.WorkItemID]; ok && a.Flexible {
+			item.DueDate, item.MissesDue = standing.DueDate, standing.Outcome == FlexibleLate
 		}
 		if !a.Dated {
 			item.StartMinute = a.StartMinutes

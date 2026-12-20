@@ -7,6 +7,9 @@ import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import { i18n } from "./i18n";
 import "./styles.css";
+// The Nooch Warm Kitchen design layer loads after the generated tokens so it can
+// re-point the scenario's palette and type without reordering the token file.
+import "./nooch/nooch.css";
 
 // INTEROP-CRITICAL: Embedded mounts identify themselves before React renders so
 // the parent shell can route iframe bridge events to this scenario.
@@ -47,30 +50,27 @@ async function bootstrap() {
   ReactDOM.createRoot(appRoot).render(
     // vrooli:library-strings-provider start
     <LibraryStringsProvider translate={(key, fallback) => i18n.t(key, { defaultValue: fallback })}>
-    <LibraryStringsProvider translate={(key, fallback) => i18n.t(key, { defaultValue: fallback })}>
-    <React.StrictMode>
-      <SpatialNavProvider controller={spatialNav}>
-        <QueryClientProvider client={queryClient}>
-          {/* ErrorBoundary nests INSIDE QueryClientProvider (and after the
-              ./i18n side-effect init above) so the localised fallback can
-              call useTranslation. A render-time crash inside QueryClient
-              itself would escape this boundary, but that failure mode is
-              covered by react-query's own tests, not application logic. */}
-          <AppErrorBoundary>
-            {/* Top-level Profiler boundary. Inert in regular prod (react-dom strips
-                the profiling hook); emits user_timing entries via onProfilerRender
-                when the perf-build channel is active. See lib/profiler.ts. Add
-                inner <Profiler> boundaries around heavy subtrees as needed; do
-                not remove this one. */}
-            <React.Profiler id="App" onRender={onProfilerRender}>
-              <App />
-            </React.Profiler>
-          </AppErrorBoundary>
-        </QueryClientProvider>
-      </SpatialNavProvider>
-    </React.StrictMode>
-    </LibraryStringsProvider>
-  
+      <React.StrictMode>
+        <SpatialNavProvider controller={spatialNav}>
+          <QueryClientProvider client={queryClient}>
+            {/* ErrorBoundary nests INSIDE QueryClientProvider (and after the
+                ./i18n side-effect init above) so the localised fallback can
+                call useTranslation. A render-time crash inside QueryClient
+                itself would escape this boundary, but that failure mode is
+                covered by react-query's own tests, not application logic. */}
+            <AppErrorBoundary>
+              {/* Top-level Profiler boundary. Inert in regular prod (react-dom strips
+                  the profiling hook); emits user_timing entries via onProfilerRender
+                  when the perf-build channel is active. See lib/profiler.ts. Add
+                  inner <Profiler> boundaries around heavy subtrees as needed; do
+                  not remove this one. */}
+              <React.Profiler id="App" onRender={onProfilerRender}>
+                <App />
+              </React.Profiler>
+            </AppErrorBoundary>
+          </QueryClientProvider>
+        </SpatialNavProvider>
+      </React.StrictMode>
     </LibraryStringsProvider>
     // vrooli:library-strings-provider end
 );

@@ -275,6 +275,7 @@ func (h *connectHandler) ExportWorkspace(ctx context.Context, req *connect.Reque
 		}
 	}
 	var mealIntakes []internalNutrition.MealIntake
+	var activities []internalNutrition.Activity
 	if h.coverage != nil {
 		if h.historyDB == nil {
 			revisions, listErr := h.coverage.Catalog.List(ctx, owned.ID)
@@ -288,8 +289,14 @@ func (h *connectHandler) ExportWorkspace(ctx context.Context, req *connect.Reque
 			return nil, connect.NewError(connect.CodeInternal, listErr)
 		}
 		mealIntakes = append([]internalNutrition.MealIntake{}, logged...)
+		if h.coverage.Activities != nil {
+			activities, listErr = h.coverage.Activities.All(ctx, owned.ID)
+			if listErr != nil {
+				return nil, connect.NewError(connect.CodeInternal, listErr)
+			}
+		}
 	}
-	content, err := internalPortability.Workspace(internalPortability.WorkspaceSnapshot{ID: owned.ID, Name: owned.Name, Revision: owned.Revision, Recipes: items, RecipeHistory: history, PlanRevision: planRevision, PlanJSON: planJSON, Shopping: shoppingState, NutritionTargets: targets, Profile: portableProfile, IntakeEvents: intakeEvents, SupplementSchedules: supplementSchedules, SupplementIntakes: supplementIntakes, CatalogRevisions: catalogRevisions, MealIntakes: mealIntakes, Stock: stock, Cooking: cooking})
+	content, err := internalPortability.Workspace(internalPortability.WorkspaceSnapshot{ID: owned.ID, Name: owned.Name, Revision: owned.Revision, Recipes: items, RecipeHistory: history, PlanRevision: planRevision, PlanJSON: planJSON, Shopping: shoppingState, NutritionTargets: targets, Profile: portableProfile, IntakeEvents: intakeEvents, SupplementSchedules: supplementSchedules, SupplementIntakes: supplementIntakes, CatalogRevisions: catalogRevisions, MealIntakes: mealIntakes, Activities: activities, Stock: stock, Cooking: cooking})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

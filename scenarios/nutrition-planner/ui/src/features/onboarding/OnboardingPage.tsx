@@ -154,7 +154,11 @@ export function OnboardingPage() {
   const validServings = /^[1-9]\d*$/.test(answers.householdServings) && servings <= 2147483647;
   const energyProfile = parseEnergyProfile(answers);
   const personalNutritionProfile = parsePersonalNutritionProfile(answers);
-  const validNutrition = personalNutritionProfile !== undefined;
+  // A resumed review may predate nutrition setup. Keep its saved-plan checks
+  // available without inventing personal data or accepting a partial entry.
+  const legacyReview = step > 0 && profile !== undefined && !savedDocument.personalNutritionProfile &&
+    !answers.ageYears && !answers.energySex && !answers.heightCm && !answers.weightKg && !answers.activityLevel;
+  const validNutrition = personalNutritionProfile !== undefined || legacyReview;
   const requiresImpact = savedDocument.setupCompleted === true && profile !== undefined && (
     (profile.preset || "vegan") !== edit.preset ||
     !sameRestrictions(profile.allergies, edit.allergies) ||
@@ -296,9 +300,10 @@ export function OnboardingPage() {
         savedPlanEligibility: impact,
       });
       setStatus("saved");
+      if (!personalNutritionProfile) return;
       setWeekState("building");
       try {
-        await ensureReferenceTargets(workspaceId, personalNutritionProfile!);
+        await ensureReferenceTargets(workspaceId, personalNutritionProfile);
         const result = await buildFirstWeek(workspaceId, answers.mealSlots.length ? answers.mealSlots : ["dinner"]);
         if (result.created || result.reason === "existing") {
           void navigate("/week", { replace: true });
@@ -324,7 +329,7 @@ export function OnboardingPage() {
         : profile;
       setProfile(saved);
       setSavedDocument(committed);
-      const active = activeAnswers(saved, committed.mealSlots);
+      const active = activeAnswers(saved, committed);
       setAnswers(active);
       setSavedAnswers(active);
       setMealCounts(undefined);
@@ -336,7 +341,7 @@ export function OnboardingPage() {
   }
 
   function cancelEdit() {
-    const active = activeAnswers(profile, savedDocument.mealSlots);
+    const active = activeAnswers(profile, savedDocument);
     if (savedDocument.setupDraft || JSON.stringify(answers) !== JSON.stringify(active)) {
       setConfirmDiscard(true);
       return;

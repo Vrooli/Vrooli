@@ -253,12 +253,12 @@ function Steps({ record, steps }: { record: WorkRecord; steps: WorkStep[] }) {
           </div>
         ))}
         {record.readOnly ? null : (
-          <div className="item" style={{ cursor: "text" }}>
-            <span style={{ width: 22, display: "grid", placeItems: "center", color: "var(--faint)" }}><Icon name="plus" size={14} /></span>
+          <div className="item add-step">
+            <span className="plus"><Icon name="plus" size={14} /></span>
             <input
+              className="step-in"
               placeholder={t(copy.addStep)}
               aria-label={t(copy.addStep)}
-              style={{ border: 0, background: "none", outline: "none", fontSize: 14, minWidth: 0 }}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") add(); }}

@@ -47,6 +47,7 @@ import (
 	recipeH "nutrition-planner/handlers/recipe"
 	routineH "nutrition-planner/handlers/routine"
 	supplementH "nutrition-planner/handlers/supplement"
+	timingH "nutrition-planner/handlers/timing"
 	workspaceH "nutrition-planner/handlers/workspace"
 	entitlementsDomain "nutrition-planner/internal/entitlements"
 
@@ -72,6 +73,7 @@ import (
 	recipev1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/recipe"
 	routinev1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/routine"
 	supplementv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/supplement"
+	timingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/timing"
 	workspacev1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/workspace"
 )
 
@@ -141,6 +143,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, jobsH.Endpoints...)
 	out = append(out, planningH.Endpoints...)
 	out = append(out, fastingH.Endpoints...)
+	out = append(out, timingH.Endpoints...)
 	return out
 }
 
@@ -184,6 +187,7 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "jobs", File: jobsv1.File_nutrition_planner_v1_jobs_jobs_proto},
 		{Module: "planning", File: planningv1.File_nutrition_planner_v1_planning_planning_proto},
 		{Module: "fasting", File: fastingv1.File_nutrition_planner_v1_fasting_fasting_proto},
+		{Module: "timing", File: timingv1.File_nutrition_planner_v1_timing_timing_proto},
 	}
 }
 
@@ -215,5 +219,6 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(jobsH.Schema),
 		apidb.SchemaProviderFunc(entitlementsDomain.Schema),
 		apidb.SchemaProviderFunc(fastingH.Schema),
+		apidb.SchemaProviderFunc(timingH.Schema),
 	}
 }

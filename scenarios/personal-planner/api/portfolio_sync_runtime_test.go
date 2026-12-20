@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -61,8 +62,8 @@ func TestPortfolioSyncInDefaultRemoteMode(t *testing.T) {
 	paths, err := resolver.Resolve(storage.Options{ScenarioID: workspaceaccess.Resource, RootOverride: root})
 	require.NoError(t, err)
 	portfolio := plannerPortfolio{Reader: reader, OwnerKey: workspaceaccess.InstallationOwnerKey(config.OwnerBindings)}
-	handler, cleanup, err := plannerRuntimeWithPortfolio(t.Context(), filepath.Join(root, "workspaces"), paths, log.New(io.Discard, "", 0),
-		portfolio, accessH.ModuleForMode(workspaceaccess.OwnerKey, remoteVrooliMode))
+	handler, cleanup, err := plannerRuntimeWithOptions(t.Context(), filepath.Join(root, "workspaces"), paths, log.New(io.Discard, "", 0),
+		runtimeOptions{Portfolio: portfolio, Placement: true, PlacementTick: 50 * time.Millisecond}, accessH.ModuleForMode(workspaceaccess.OwnerKey, remoteVrooliMode))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, cleanup()) })
 	server := plannerServerConfiguration(remoteVrooliMode, config, handler)
@@ -107,32 +108,34 @@ func TestPortfolioSyncInDefaultRemoteMode(t *testing.T) {
 	}
 	owner := map[string]string{"Sec-Fetch-Site": "same-origin"}
 
-	// The owner opens the Inbox; nothing asked for a refresh.
+	// The owner opens the Inbox; nothing asked for a refresh. Portfolio's
+	// action needs no decision there: the planner places it.
 	list := inbox(owner)
-	require.Len(t, list.Items, 1)
-	require.Equal(t, "Read the branding page", list.Items[0].Title)
-	require.Equal(t, "app:portfolio", list.Items[0].CalendarSourceID)
+	require.Empty(t, list.Items)
 	require.NotNil(t, list.Portfolio)
 	require.Equal(t, "PORTFOLIO_SYNC_STATE_CURRENT", list.Portfolio.State)
 	read := list.Portfolio.ObservedAt
 	require.WithinDuration(t, time.Now(), read, time.Minute)
 
-	// Today's calendar feed shows the same rows and the same status.
+	// The calendar feed shows it as Portfolio's block, with the same status.
 	today := time.Now().UTC().Format(time.DateOnly)
-	end := time.Now().UTC().Add(48 * time.Hour).Format(time.DateOnly)
-	var feed struct {
-		Items []struct {
-			SourceID string `json:"sourceId"`
-			Title    string `json:"title"`
-		} `json:"items"`
-		Portfolio *sync `json:"portfolio"`
-	}
-	require.NoError(t, json.Unmarshal([]byte(post(calconnect.CalendarServiceListCalendarFeedProcedure,
-		`{"startLocalDate":"`+today+`","endLocalDate":"`+end+`"}`, owner)), &feed))
-	require.Contains(t, feed.Items, struct {
+	end := time.Now().UTC().Add(7 * 24 * time.Hour).Format(time.DateOnly)
+	type feedItem struct {
 		SourceID string `json:"sourceId"`
 		Title    string `json:"title"`
-	}{"app:portfolio", "Read the branding page"})
+		Flexible bool   `json:"flexible"`
+	}
+	var feed struct {
+		Items     []feedItem `json:"items"`
+		Portfolio *sync      `json:"portfolio"`
+	}
+	readFeed := func() {
+		t.Helper()
+		require.NoError(t, json.Unmarshal([]byte(post(calconnect.CalendarServiceListCalendarFeedProcedure,
+			`{"startLocalDate":"`+today+`","endLocalDate":"`+end+`"}`, owner)), &feed))
+	}
+	branding := feedItem{"app:portfolio", "Read the branding page", true}
+	require.Eventually(t, func() bool { readFeed(); return slices.Contains(feed.Items, branding) }, 10*time.Second, 50*time.Millisecond)
 	require.Equal(t, "PORTFOLIO_SYNC_STATE_CURRENT", feed.Portfolio.State)
 
 	// Another signed-in person has no Portfolio: no rows, no status, and an
@@ -152,7 +155,8 @@ func TestPortfolioSyncInDefaultRemoteMode(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(post(portfolioReadH.ScheduleRefreshRoot, ``, owner)), &view))
 	require.Equal(t, "unavailable", view.Observation.State)
 	list = inbox(owner)
-	require.Len(t, list.Items, 1, "the last rows stay")
 	require.Equal(t, "PORTFOLIO_SYNC_STATE_STALE", list.Portfolio.State)
 	require.True(t, read.Equal(list.Portfolio.ObservedAt))
+	readFeed()
+	require.Contains(t, feed.Items, branding, "a failed read withdraws nothing")
 }

@@ -18,6 +18,8 @@
          made long lazy routes reopen halfway down the document. -->
     <script>if ("scrollRestoration" in history) history.scrollRestoration = "manual";</script>
     <meta name="color-scheme" content="light dark" />
+    <!-- Times, durations and dates are not phone numbers; stop iOS turning them into links. -->
+    <meta name="format-detection" content="telephone=no" />
     <meta name="description" content="A personal planning and focus application that helps people make realistic commitments, follow through, and plan better from what actually happens." />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Personal Planner — a calmer day" />
@@ -28,15 +30,16 @@
     <meta name="twitter:title" content="Personal Planner — a calmer day" />
     <meta name="twitter:description" content="Make realistic commitments, focus on the next useful action, and learn from what actually happens." />
     <meta name="twitter:image" content="/public/og-image.png" />
-    <!-- ChromeTheme updates the unscoped value when Auto, Day, or Night
-         changes. The media-scoped dark fallback keeps launch/browser chrome
-         correct before the runtime provider mounts. -->
-    <meta name="theme-color" content="#f3f0e8" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141321" />
+    <!-- Browser chrome takes the sky's top colour. These guesses follow the
+         device until the app mounts; then useChromeTheme writes the current
+         sky into both, whatever the device scheme. -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#a9c8e2" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#07060f" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Personal Planner" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- The sky shows through the iOS status bar; the app pads its content by the safe area. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Personal Planner</title>
   </head>
   <body>

@@ -1,14 +1,14 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
 import { selectors } from "../../consts/selectors";
-import { ArrowRight, Check, Info } from "lucide-react";
+import { ArrowRight, Check, Info, ShoppingCart } from "lucide-react";
 import type { ShoppingLine, ShoppingPreparation } from "../../api/planning";
 import { normalizeQuantity } from "../offline/actualDrafts";
 import { MealMediaFrame } from "../media/mealMedia";
 import { PurchaseFields, type PurchaseEdit } from "./ShoppingList";
 import { ShoppingPreparations } from "./ShoppingPreparations";
-import { isOnHand, purchaseQuantityImpact } from "./shoppingLine";
+import { checkoutEstimate, purchaseQuantityImpact } from "./shoppingLine";
 import "./purchaseReview.css";
 
 type Meal = { id: string; name: string; revision: bigint };
@@ -32,7 +32,7 @@ export function TripActions({ confirmed, onNewTrip, onPreview, onShop, canPrevie
   </div>;
   return <div className="groceries-trip-actions">
     {reviewing && !canPreview && !pending ? <>
-      <button data-testid={selectors.groceriesActions.startShopping} className="groceries-primary-button" type="button" onClick={onShop}><ArrowRight size={16} aria-hidden="true" /> {t(strings.groceries.startShopping)}</button>
+      <button data-testid={selectors.groceriesActions.startShopping} className="groceries-primary-button" type="button" onClick={onShop}><ShoppingCart size={16} aria-hidden="true" /> {t(strings.groceries.startShopping)}</button>
       <button data-testid={selectors.groceriesActions.previewPurchase} className="groceries-text-button" type="button" onClick={onPreview}>{t(strings.groceries.previewPurchase)}</button>
     </> : <button data-testid={selectors.groceriesActions.previewPurchase} className="groceries-primary-button" type="button" onClick={onPreview}>
       <ArrowRight size={16} aria-hidden="true" /> {t(pending ? strings.groceries.resumePending : reviewing ? strings.groceries.previewPurchase : strings.groceries.reviewPurchases)}
@@ -40,23 +40,15 @@ export function TripActions({ confirmed, onNewTrip, onPreview, onShop, canPrevie
   </div>;
 }
 
-function checkoutEstimate(lines: ShoppingLine[]): string | undefined {
-  const amounts = lines.filter((line) => !isOnHand(line)).map((line) => /^(\d+)(?:\.(\d+))? ([A-Z]{3})$/.exec(line.checkoutTotal ?? ""));
-  const currency = amounts[0]?.[3];
-  if (!currency || amounts.some((amount) => amount?.[3] !== currency)) return;
-  const scale = amounts.reduce((max, amount) => Math.max(max, amount?.[2]?.length ?? 0), 0);
-  const scaled = amounts.reduce((sum, amount) => amount ? sum + BigInt(`${amount[1] ?? "0"}${(amount[2] ?? "").padEnd(scale, "0")}`) : sum, 0n);
-  const digits = scaled.toString().padStart(scale + 1, "0");
-  return `${scale > 0 ? `${digits.slice(0, -scale)}.${digits.slice(-scale)}` : digits} ${currency}`;
-}
-
-export function ShoppingSummary({ workspaceId, meals, preparations, lines, actions, compact }: {
+export function ShoppingSummary({ workspaceId, meals, preparations, lines, actions, compact, calendarHref, changes }: {
   workspaceId: string;
   meals: Meal[];
   preparations: ShoppingPreparation[];
   lines: ShoppingLine[];
   actions: TripActionProps;
   compact: boolean;
+  calendarHref?: string;
+  changes?: ReactNode;
 }) {
   const { t } = useTranslation();
   const meal = meals[0];
@@ -71,28 +63,36 @@ export function ShoppingSummary({ workspaceId, meals, preparations, lines, actio
     </details>}
     {!meals.length && <p>{t(strings.groceries.noContributors)}</p>}
   </>;
-  const checkout = <>
-    <dl>
-      <div><dt>{t(strings.groceries.checkoutEstimate)}</dt><dd>{estimate ?? t(strings.groceries.notRecorded)}</dd></div>
-    </dl>
+  const trip = <section className="groceries-trip card" aria-label={t(strings.groceries.checkoutEstimate)}>
+    <div className="groceries-trip-total">
+      <div><span>{t(strings.groceries.checkoutEstimate)}</span>
+        <strong data-priced={Boolean(estimate)}>{estimate ?? t(strings.groceries.notRecorded)}</strong>
+      </div>
+      {calendarHref && <a href={calendarHref} target="_blank" rel="noreferrer">{t(strings.mealCalendar.scheduleShopping)}</a>}
+    </div>
     {!estimate && <p>{t(strings.groceries.addPrices)}</p>}
-  </>;
-  if (compact) return <details className="groceries-summary groceries-summary-compact">
-    <summary>{t(strings.groceries.mealsAndCheckout)}</summary>
-    {preparations.length > 0 ? <ShoppingPreparations workspaceId={workspaceId} preparations={preparations} compact /> : mealNames}
-    {checkout}
-  </details>;
+    {!compact && <TripActions {...actions} />}
+    {changes}
+  </section>;
+  if (compact) return <div className="groceries-trip-stack">
+    {trip}
+    <details className="groceries-summary groceries-summary-compact">
+      <summary>{t(strings.groceries.mealsAndCheckout)}</summary>
+      {preparations.length > 0 ? <ShoppingPreparations workspaceId={workspaceId} preparations={preparations} compact /> : mealNames}
+    </details>
+  </div>;
 
-  return <aside className="groceries-summary" aria-labelledby="groceries-summary-heading">
+  return <div className="groceries-trip-stack">
+    {trip}
+    <aside className="groceries-summary" aria-labelledby="groceries-summary-heading">
     {preparations.length > 0 ? <ShoppingPreparations workspaceId={workspaceId} preparations={preparations} compact={false} /> : <>
       {meal && <MealMediaFrame workspaceId={workspaceId} recipeId={meal.id} recipeRevision={Number(meal.revision)} label={meal.name}
         className="groceries-meal-art" fallbackText={t(strings.groceries.noMealPhoto, { meal: meal.name })} showOnlyWhenAvailable />}
       <h2 id="groceries-summary-heading">{t(strings.groceries.plannedMeals)}</h2>
       {mealNames}
     </>}
-    {checkout}
-    <TripActions {...actions} />
-  </aside>;
+    </aside>
+  </div>;
 }
 
 type PurchaseRow = PurchaseEdit & { key: string; label: string; line?: ShoppingLine };

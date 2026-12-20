@@ -1044,10 +1044,18 @@ it("renders the seven-date meal board on desktop and keeps phone agenda markup o
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 });
   try {
     const date = localDateString(new Date());
+    getCoverage.mockImplementation(({ fromDate, toDate }: { fromDate: string; toDate: string }) => Promise.resolve(targetCoverageDays(fromDate, toDate)));
     const recipeName = "Dinner bowl";
     getPlan.mockResolvedValue({ draft: { occurrences: [{ date, slotName: "dinner", recipeId: "r1", recipeName, locked: true, reason: "Kept" }], unresolved: [], currentRevision: 2n }, hasPlan: true });
     renderWithProviders(<WeekPage />);
     expect(await screen.findByRole("list", { name: i18n.t(strings.week.board) })).toBeInTheDocument();
+    const dates = screen.getByRole("group", { name: i18n.t(strings.week.selectedDay) });
+    expect(within(dates).getAllByRole("button")).toHaveLength(7);
+    expect(within(dates).getAllByRole("button")[0]).toHaveAttribute("aria-current", "date");
+    expect(await within(dates).findAllByText("2,100")).toHaveLength(7);
+    expect(dates.querySelectorAll('[data-nutrient="energy_kcal"]')).toHaveLength(7);
+    expect(dates.querySelectorAll('[data-nutrient="protein"]')).toHaveLength(7);
+    expect(document.querySelectorAll(".week-board-day")).toHaveLength(7);
     const summary = requireHTMLElement(screen.getByText(recipeName).closest("summary"), "meal disclosure summary");
     expect(summary.closest("details")).not.toHaveAttribute("open");
     await userEvent.click(summary);

@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
 import { useFocusSession } from "../../data/focus";
-import { useDelivery } from "../../data/settings";
+import { useReminders } from "../../data/settings";
+import { closeDayMinute } from "../../model/reminders";
 import { useTodayView, type TodayView } from "../../data/today";
 import { dayLong } from "../../model/format";
 import { hm } from "../../model/time";
@@ -66,7 +67,8 @@ const revisionOf = (view: TodayView) => (id: string) => view.records.get(id)?.re
 function DesktopToday({ view }: { view: TodayView }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { data: delivery } = useDelivery();
+  const { data: reminders } = useReminders();
+  const closeAt = reminders && closeDayMinute(reminders.settings);
   return (
     <>
       <Head view={view} phone={false} />
@@ -82,7 +84,7 @@ function DesktopToday({ view }: { view: TodayView }) {
             <div style={{ flex: 1 }}>
               <b style={{ fontWeight: 600 }}>{t(copy.close.title)}</b>
               <div className="muted" style={{ fontSize: 13 }}>
-                {delivery ? t(copy.close.body, { time: hm(delivery.reviewMinute) }) : t(copy.close.bodyNoTime)}
+                {closeAt !== undefined ? t(copy.close.body, { time: hm(closeAt) }) : t(copy.close.bodyNoTime)}
               </div>
             </div>
             <button type="button" className="btn sm" onClick={() => void navigate(PAGES.review.path)}>{t(copy.close.start)}</button>

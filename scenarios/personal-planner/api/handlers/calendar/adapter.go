@@ -43,7 +43,7 @@ func (p *wireProjection) allocation(a d.Allocation) *calendar.Allocation {
 		StartMinutes: p.number(a.StartMinutes, "allocation.start_minutes"), DurationMinutes: p.number(a.DurationMinutes, "allocation.duration_minutes"),
 		SetupMinutes: p.number(a.SetupMinutes, "allocation.setup_minutes"), State: a.State, CreatedAt: timestamp(a.CreatedAt),
 		CarriedFromId: a.CarriedFromID, Dated: a.Dated, Revision: a.Revision, ParentAllocationId: a.ParentAllocationID,
-		WorkCompleted: a.WorkCompleted, Locked: a.Locked,
+		WorkCompleted: a.WorkCompleted, Locked: a.Locked, Flexible: a.Flexible,
 	}
 }
 func timestamp(t time.Time) *timestamppb.Timestamp { return timestamppb.New(t) }

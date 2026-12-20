@@ -14,6 +14,9 @@ import { i18n } from "../../i18n";
 const listRecipes = vi.hoisted(() => vi.fn());
 const createRecipe = vi.hoisted(() => vi.fn());
 const updateRecipe = vi.hoisted(() => vi.fn());
+const setRecipeFavorite = vi.hoisted(() => vi.fn());
+const getPlan = vi.hoisted(() => vi.fn().mockResolvedValue({ draft: { occurrences: [] } }));
+vi.mock("../../api/planning", () => ({ getPlan }));
 const setRecipeArchived = vi.hoisted(() => vi.fn());
 const getRecipeRevision = vi.hoisted(() => vi.fn());
 const exportRecipePDF = vi.hoisted(() => vi.fn());
@@ -29,7 +32,7 @@ const cancelMealImport = vi.hoisted(() => vi.fn());
 const ensureWorkspace = vi.hoisted(() => vi.fn().mockResolvedValue({ id: "w1" }));
 vi.mock("../../api/capture", () => ({ getCaptureCapabilities, extractMeal, searchFoods, reviewFood, saveFood, stageMealImport, getMealImport, runMealImport, cancelMealImport }));
 vi.mock("../../api/catalog", () => ({ listCatalogRevisions: vi.fn().mockResolvedValue([]) }));
-vi.mock("../../api/recipes", () => ({ listRecipes, createRecipe, updateRecipe, getRecipeRevision, setRecipeArchived }));
+vi.mock("../../api/recipes", () => ({ listRecipes, createRecipe, updateRecipe, getRecipeRevision, setRecipeArchived, setRecipeFavorite }));
 vi.mock("../../api/cooking", () => ({ listCookingSessions: vi.fn().mockResolvedValue([]) }));
 vi.mock("../../api/portability", () => ({ exportRecipePDF }));
 vi.mock("../../api/workspace", () => ({ ensureWorkspace }));
@@ -259,7 +262,7 @@ describe("MealsPage", () => {
     }));
     expect(screen.getByText(i18n.t(strings.recipe.revision, { revision: "2" }))).toBeInTheDocument();
     expect(screen.getByText(i18n.t(strings.meals.yieldAmount, { amount: "4 bowls" }))).toBeInTheDocument();
-    expect(screen.getByText(/^Dinner$/)).toBeInTheDocument();
+    expect(within(screen.getByLabelText(i18n.t(strings.meals.recipeDetails))).getByText(/^Dinner$/)).toBeVisible();
     await openCardMenu(user, updated.name);
     await user.click(screen.getByRole("menuitem", { name: i18n.t(strings.meals.editRecipe, { name: updated.name }) }));
     expect(screen.getByLabelText(i18n.t(strings.meals.mealName))).toHaveValue("Warm lentil salad");
@@ -392,6 +395,43 @@ describe("MealsPage", () => {
 
 describe("Meals collection organization", () => {
   beforeEach(() => { vi.clearAllMocks(); });
+  it("features repeated meals and filters by planned times and saved groups", async () => {
+    const user = userEvent.setup();
+    listRecipes.mockResolvedValue([
+      create(RecipeSchema, { id: "oats", name: "Oats", revision: 1n }),
+      create(RecipeSchema, { id: "soup", name: "Soup", revision: 1n, groups: ["Lunch"] }),
+    ]);
+    getPlan.mockImplementationOnce(({ fromDate, toDate }) => Promise.resolve({ draft: { occurrences: [
+      { date: fromDate, recipeId: "oats", slotName: "breakfast" },
+      { date: toDate, recipeId: "oats", slotName: "breakfast" },
+    ] } }));
+    renderMeals();
+    const usuals = await screen.findByRole("region", { name: i18n.t(strings.meals.usuals) });
+    expect(await within(usuals).findByText(i18n.t(strings.meals.weekCount, { count: 2 }))).toBeVisible();
+    expect(screen.getByText(i18n.t(strings.meals.planSummary, { count: 1, saved: 2 }))).toBeVisible();
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.firstMeal) }));
+    expect(usuals).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Oats" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Soup" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.setupWizard.mealLabels.lunch) }));
+    expect(screen.getByRole("heading", { name: "Soup" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Oats" })).not.toBeInTheDocument();
+  });
+
+  it("shows the saved favorite with its planned days and hides the row during search", async () => {
+    const user = userEvent.setup();
+    listRecipes.mockResolvedValue([create(RecipeSchema, { id: "soup", name: "Soup", revision: 1n })]);
+    setRecipeFavorite.mockResolvedValueOnce(true);
+    getPlan.mockImplementationOnce(({ fromDate }) => Promise.resolve({ draft: { occurrences: [{ date: fromDate, recipeId: "soup" }] } }));
+    renderMeals();
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.explore.favorite) }));
+    expect(setRecipeFavorite).toHaveBeenCalledWith("w1", "soup", true);
+    const row = await screen.findByRole("region", { name: i18n.t(strings.meals.usuals) });
+    await waitFor(() => expect(row.querySelectorAll("[data-planned=true]")).toHaveLength(1));
+    expect(row.querySelectorAll("[data-planned=false]")).toHaveLength(6);
+    await user.type(screen.getByRole("searchbox"), "Soup");
+    expect(row).not.toBeInTheDocument();
+  });
   it("searches truthful ingredient and saved group fields and filters drafts and personal favorites", async () => {
     const user = userEvent.setup();
     listRecipes.mockResolvedValue([
@@ -400,7 +440,7 @@ describe("Meals collection organization", () => {
     ]);
     renderMeals();
     await screen.findByRole("heading", { name: "Weeknight bowl" });
-    expect(screen.getByRole("list")).toHaveClass("meals-grid");
+    expect(screen.getAllByRole("list").every((list) => list.classList.contains("meals-grid"))).toBe(true);
     await user.type(screen.getByRole("searchbox"), "chickpeas");
     expect(screen.getByRole("heading", { name: "Weeknight bowl" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Saved soup" })).not.toBeInTheDocument();

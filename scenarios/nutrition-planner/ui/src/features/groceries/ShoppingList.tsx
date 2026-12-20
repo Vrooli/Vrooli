@@ -1,11 +1,17 @@
 import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
+import { NoochIcon } from "../../nooch/icons";
 import { Check, Info, Search } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { ShoppingLine, ShoppingPurchaseActual } from "../../api/planning";
 import { AisleSelect } from "./ManualGroceries";
 import { aisleLabel, isOnHand, otherAisle, pickupGroup, stillToPickUp } from "./shoppingLine";
 import { PickupEditor } from "./PickupEditor";
+
+const groupIcons = new Map([
+  ["produce", "leaf"], ["frozen", "snow"], ["dairy-eggs", "fridge"], ["meat-seafood", "fridge"],
+  ["other", "plus"], ["toBuy", "shop"], ["checkPantry", "search"], ["onHand", "kitchen"],
+]);
 
 export type ShoppingMode = "review" | "shop";
 export type PurchaseEdit = { amount: string; unit: string; price: string; omitted: boolean; pickupId?: string; purchaseOnly?: boolean };
@@ -75,10 +81,12 @@ export function ShoppingList(props: ShoppingListProps) {
   }
 
   function itemGroup({ key, label, rows }: (typeof groups)[number]) {
-    return <section className="groceries-item-group" key={key}>
-      <h3>{label}</h3>
+    return <section className="groceries-item-group" key={key} id={key === "checkPantry" ? key : undefined} tabIndex={-1}>
+      <h3><NoochIcon name={groupIcons.get(key) ?? "shelf"} size={15} />{label}<span aria-hidden="true">{rows.length}</span></h3>
       <ul aria-label={label} className="groceries-line-list">
         {rows.map((line) => {
+          const showPantryCheck = reviewing && pickupGroup(line) === "checkPantry" && !line.manual;
+          const pantryCheck = !line.manual && <label className="groceries-have"><input type="checkbox" aria-label={t(strings.groceries.haveLabel, { item: line.label })} checked={line.haveThis} disabled={!online || pantrySaving.has(line.key)} onChange={() => onPantry(line)} /> {t(strings.groceries.have)}</label>;
           const partial = Boolean(line.pickup && stillToPickUp(line));
           const checkDisabled = purchaseLocked || saving.has(line.key);
           const purchaseOnly = purchaseOnlyAcquisitions.get(line.key);
@@ -102,9 +110,10 @@ export function ShoppingList(props: ShoppingListProps) {
             </div>
           </div>
           <div className="groceries-line-quantity">
-            <strong>{!reviewing && partial && line.remainingToPickUp && line.remainingToPickUp !== "unknown"
+            {showPantryCheck && pantryCheck}
+            {!showPantryCheck && <strong>{!reviewing && partial && line.remainingToPickUp && line.remainingToPickUp !== "unknown"
               ? t(strings.pickup.remaining, { quantity: line.remainingToPickUp })
-              : isOnHand(line) ? t(strings.groceries.stockCovers) : !line.missing || line.missing === "unknown" ? t(strings.groceries.checkPantry) : t(strings.groceries.buyQuantity, { quantity: line.missing })}</strong>
+              : isOnHand(line) ? t(strings.groceries.stockCovers) : !line.missing || line.missing === "unknown" ? t(strings.groceries.checkPantry) : t(strings.groceries.buyQuantity, { quantity: line.missing })}</strong>}
             {!reviewing && partial && line.missing !== "unknown" && line.missing && <small>{t(strings.pickup.stockShortage, { quantity: line.missing })}</small>}
             {line.pickupMismatch && <small className="groceries-pickup-mismatch">{t(strings.pickup.planChanged)}</small>}
             {line.packageCount && line.packageCount !== "unknown" && !isOnHand(line) && <small>{t(line.packageCount === "1" ? strings.groceries.onePack : strings.groceries.packs, { countText: line.packageCount })}</small>}
@@ -123,7 +132,7 @@ export function ShoppingList(props: ShoppingListProps) {
                 disabled={!online || manualSaving} onChange={(aisle) => onAisle(line, aisle)} />}
               {line.manual && reviewing && <button className="groceries-text-button" disabled={!online || manualSaving} type="button"
                 onClick={() => onRemove(line)}>{t(strings.manualGroceries.remove, { item: line.label })}</button>}
-              {!line.manual && <label className="groceries-have"><input type="checkbox" aria-label={t(strings.groceries.haveLabel, { item: line.label })} checked={line.haveThis} disabled={!online || pantrySaving.has(line.key)} onChange={() => onPantry(line)} /> {t(strings.groceries.have)}</label>}
+              {!showPantryCheck && pantryCheck}
               {reviewing && <>
                 <PurchaseFields label={line.label} edit={purchaseFor(line)} locked={purchaseLocked} unitLocked={line.manual}
                   quantityLocked={Boolean(line.pickup)} onEdit={(patch) => onEdit(line, patch)} />
@@ -156,6 +165,7 @@ export function ShoppingList(props: ShoppingListProps) {
     {lines.length > 0 && !visible.length && <p className="groceries-empty">{t(strings.groceries.noMatch, { query: query.trim() })} <button type="button" onClick={() => setQuery("")}>{t(strings.groceries.clearSearch)}</button></p>}
     {!reviewing && !searchTerm && lines.length > 0 && !unpicked.length && <p className="groceries-empty">{t(strings.groceries.allPicked)}</p>}
     {groups.filter(({ key, rows }) => rows.length && (reviewing || key !== "onHand")).map(itemGroup)}
+    {!reviewing && groups.filter(({ key, rows }) => key === "onHand" && rows.length).map(itemGroup)}
     {!reviewing && picked.length > 0 && <section className="groceries-picked">
       <h3>{t(picked.some((line) => line.pickup) ? strings.pickup.pickedPending : strings.groceries.picked)}</h3>
       <ul>{picked.map((line) => <li key={line.key}>
@@ -172,6 +182,5 @@ export function ShoppingList(props: ShoppingListProps) {
         {!stillToPickUp(line) && measurePickup(line)}
       </li>)}</ul>
     </section>}
-    {!reviewing && groups.filter(({ key, rows }) => key === "onHand" && rows.length).map(itemGroup)}
   </article>;
 }

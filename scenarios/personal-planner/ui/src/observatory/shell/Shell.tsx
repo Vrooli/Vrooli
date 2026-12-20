@@ -9,6 +9,7 @@ import { World } from "../world/World";
 import { useWorkspaceDayRollover } from "../data/dayRollover";
 import { WorkspacePreferencesSync } from "../data/preferences";
 import { OverlayHost } from "../overlays/OverlayHost";
+import { ReminderToasts } from "../overlays/ReminderToasts";
 import { useFocusDeepLink } from "../overlays/useFocusDeepLink";
 import { useScrollCamera } from "./camera";
 import { Rail, Tabbar, Topbar, useRailMini } from "./Chrome";
@@ -80,6 +81,7 @@ function ShellFrame() {
         <World scene={PAGES[page].scene} ref={world} />
         <SvgDefs />
         <WorkspacePreferencesSync />
+        <ReminderToasts />
         {phone ? null : <Rail inboxCount={inboxCount} />}
         <div className="main">
           <Topbar />

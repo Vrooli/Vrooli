@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "personal-planner",
   "generator": "v1.0.0",
-  "manifest_hash": "d0fc8ea4b9c17c054947b660323f6299ffcf7c991985f1d7fead334c9a0ccf10",
+  "manifest_hash": "05b02a5bfc74e9e9b47346a698f8d419a339bf2b3a7c380fb6b14bd1998c3ef3",
   "commands": [
     {
       "path": "calendar apply-placement",
@@ -703,6 +703,14 @@
       "observed_primitive": "proto_mutation"
     },
     {
+      "path": "review due-reminders",
+      "group": "review",
+      "command": "due-reminders",
+      "binding": "ReviewService.ListDueReminders",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
       "path": "review estimate-padding",
       "group": "review",
       "command": "estimate-padding",
@@ -743,10 +751,10 @@
       "observed_primitive": "proto_list"
     },
     {
-      "path": "review reminder-delivery",
+      "path": "review reminders",
       "group": "review",
-      "command": "reminder-delivery",
-      "binding": "ReviewService.GetReminderDelivery",
+      "command": "reminders",
+      "binding": "ReviewService.GetReminderSettings",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -775,10 +783,10 @@
       "observed_primitive": "proto_mutation"
     },
     {
-      "path": "review set-reminder-delivery",
+      "path": "review set-reminders",
       "group": "review",
-      "command": "set-reminder-delivery",
-      "binding": "ReviewService.SetReminderDelivery",
+      "command": "set-reminders",
+      "binding": "ReviewService.SetReminderSettings",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -831,60 +839,36 @@
       "observed_primitive": "proto_list"
     },
     {
-      "path": "source-intake accept",
-      "group": "source-intake",
-      "command": "accept",
-      "binding": ".",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
+      "path": "time-requests apps",
+      "group": "time-requests",
+      "command": "apps",
+      "binding": "TimeRequestService.ListRequestApps",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
     },
     {
-      "path": "source-intake import",
-      "group": "source-intake",
-      "command": "import",
-      "binding": ".",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
-      "path": "source-intake list",
-      "group": "source-intake",
+      "path": "time-requests list",
+      "group": "time-requests",
       "command": "list",
-      "binding": ".",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
+      "binding": "TimeRequestService.ListTimeRequests",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
     },
     {
-      "path": "source-intake preview",
-      "group": "source-intake",
-      "command": "preview",
-      "binding": ".",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
+      "path": "time-requests set-policy",
+      "group": "time-requests",
+      "command": "set-policy",
+      "binding": "TimeRequestService.SetRequestAppPolicy",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
     },
     {
-      "path": "source-intake release",
-      "group": "source-intake",
-      "command": "release",
-      "binding": ".",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
-      "path": "source-intake show",
-      "group": "source-intake",
+      "path": "time-requests show",
+      "group": "time-requests",
       "command": "show",
-      "binding": ".",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
-      "path": "source-intake sources",
-      "group": "source-intake",
-      "command": "sources",
-      "binding": ".",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
+      "binding": "TimeRequestService.GetTimeRequest",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
     },
     {
       "path": "work capture",

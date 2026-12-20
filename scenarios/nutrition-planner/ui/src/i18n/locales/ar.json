@@ -53,7 +53,16 @@
   },
   "meals": {
     "starterRecipe": "وصفة للبدء",
-    "collectionTitle": "وجباتك",
+    "planSummary": "تشمل خطة الأيام السبعة المقبلة {{count}} من وجباتك المحفوظة البالغ عددها {{saved}}.",
+    "usuals": "وجباتك المعتادة",
+    "usualsHelp": "المفضلة والوجبات المخطط لها أكثر من مرة. تمثل كل نقطة يومًا.",
+    "weekCount": "{{count}}× هذا الأسبوع",
+    "makeUsual": "أضف وجبة إلى المفضلة",
+    "other": "وجبات أخرى",
+    "groupCount": "{{count}} وجبات",
+    "firstMeal": "الوجبة الأولى",
+    "favoriteHint": "اختر قلبًا أدناه لإضافة وجبة إلى المفضلة.",
+    "collectionTitle": "الوجبات",
     "exploreMeals": "استكشف الوجبات",
     "addMeal": "أضف وجبة",
     "savedMeals": "الوجبات المحفوظة",
@@ -61,9 +70,9 @@
     "loading": "جارٍ التحميل…",
     "loadingCollection": "جارٍ تحميل مجموعتك…",
     "searchLabel": "ابحث في الوجبات المحفوظة",
-    "searchHint": "ابحث بحسب الوجبات أو المكونات أو الملاحظات",
+    "searchHint": "ابحث عن وجبة أو مكوّن",
     "filterLabel": "صفِّ الوجبات المحفوظة",
-    "filterAll": "كل الوجبات",
+    "filterAll": "الكل",
     "filterDrafts": "المسودات",
     "filterArchived": "المؤرشفة",
     "draftStatus": "مسودة",
@@ -637,9 +646,35 @@
     "navigationLabel": "التنقل الرئيسي",
     "mobileNavigationLabel": "التنقل على الهاتف",
     "skipToContent": "تخطٍ إلى المحتوى",
-    "openNavigation": "افتح التنقل",
-    "closeNavigation": "أغلق التنقل",
+    "collapseRail": "طيّ الشريط الجانبي",
+    "expandRail": "توسيع الشريط الجانبي",
+    "shop": "تسوّق",
+    "more": "المزيد",
+    "goTo": "انتقل إلى",
+    "prepWindow": "لديّ وقت",
+    "movement": {
+      "cta": "هل ركضت أو مشيت أو رفعت أثقالًا؟ سجّل نشاطك",
+      "title": "الحركة",
+      "question": "ماذا فعلت؟",
+      "hint": "ركضت 7 أميال · دراجة 30 دقيقة · 480 cal",
+      "run": "ركضت 4 أميال",
+      "cycle": "دراجة 30 دقيقة",
+      "strength": "تمارين قوة 45 دقيقة",
+      "yoga": "يوغا 20 دقيقة",
+      "walk": "مشي سريع 45 دقيقة",
+      "swim": "سباحة 30 دقيقة",
+      "help": "السعرات اختيارية. تسجيل الحركة لا يغيّر هدفك الغذائي.",
+      "log": "سجّل الحركة",
+      "today": "نشاط اليوم",
+      "remove": "حذف {{name}}",
+      "loadError": "تعذّر تحميل نشاط اليوم.",
+      "deleteError": "تعذّر حذف هذا النشاط.",
+      "invalid": "أدخل حتى 500 حرف وقيمة سعرات واحدة بين 0 و999999.999."
+    },
+    "captureHint": "سجّل أو أضف… «350 cal»، «نفد التوفو»",
+    "close": "إغلاق",
     "nav": {
+      "nutrition": "التغذية",
       "settings": "الإعدادات",
       "today": "اليوم",
       "week": "الأسبوع",
@@ -651,8 +686,35 @@
     "cachedReadNotice": "تعذر على Nooch الوصول إلى الخادم. بعض القيم من آخر تحميل ناجح.",
     "offlineNotice": "غير متصل · نعرض البيانات التي حُمّلت سابقًا عند توفرها. أعد الاتصال لحفظ التغييرات على هذا الجهاز.",
     "demo": "عرض تجريبي",
-    "lightAppearance": "التبديل إلى المظهر الفاتح",
-    "eveningAppearance": "التبديل إلى المظهر المسائي"
+    "capture": {
+      "multiple": "توجد أكثر من دفعة. اختر الدفعة من المطبخ.",
+      "failed": "تعذّر الحفظ. تحقق من الاتصال وأعد المحاولة.",
+      "hint": "350 cal · banana, 100 cal · out of tofu",
+      "fast": "إدخال سريع",
+      "kcal": "{{amount}} kcal",
+      "planned": "خطة اليوم",
+      "ate": "أكلت {{name}}",
+      "examples": "أمثلة أخرى",
+      "help": "أدخل السعرات أو اسم وجبة مخططة أو تحديثًا للمخزون.",
+      "out": "نفد {{item}}",
+      "add": "أضف {{item}} إلى المخزن",
+      "log": "تسجيل",
+      "update": "تحديث المطبخ"
+    },
+    "prep": {
+      "duration": "{{value}} د",
+      "title": "لديّ وقت",
+      "question": "كم لديك من الوقت؟",
+      "loading": "جارٍ قراءة خطة الأسبوع…",
+      "error": "تعذّر التحقق من الخطة.",
+      "retry": "إعادة المحاولة",
+      "empty": "لا توجد وصفات محددة الوقت لتحضيرها خلال الأيام السبعة المقبلة.",
+      "summary": "الإجمالي {{total}} د · العمل الفعلي {{active}} د",
+      "none": "جرّب إطالة الوقت أو اختيار وصفة أخرى.",
+      "span": "{{start}}–{{end}} د",
+      "week": "عرض الأسبوع"
+    },
+    "shortcut": "⌘K"
   },
   "theme": {
     "switcherLabel": "المظهر",
@@ -667,13 +729,19 @@
       "title": "الإعدادات",
       "themeHeading": "المظهر",
       "localeHeading": "اللغة",
-      "description": "أدر المظهر واللغة والبيانات المحفوظة.",
       "preferences": "التفضيلات",
       "themeHint": "فاتح أو داكن أو اتباع النظام.",
       "localeLoadError": "تعذر تحميل هذه اللغة. أعد الاتصال وحمّل الصفحة من جديد للمحاولة مرة أخرى.",
       "localeHint": "ينطبق على هذه اللوحة فقط.",
       "workspaceHeading": "البيانات المحفوظة",
-      "activeWorkspace": "بياناتك المحفوظة"
+      "activeWorkspace": "بياناتك المحفوظة",
+      "you": "ملفك",
+      "planning": "التخطيط",
+      "planner": "Personal Planner",
+      "photos": "الصور",
+      "data": "بياناتك",
+      "foodRules": "قواعد الطعام",
+      "diet": "نمط الأكل"
     }
   },
   "health": {
@@ -749,8 +817,9 @@
       "meal": "وجبة"
     },
     "day": {
-      "dateLabel": "اليوم · {{date}}",
-      "heading": "يومك",
+      "emptyTitle": "لنخطط لأسبوعك.",
+      "planWeek": "خطّط أسبوعي",
+      "setupFirst": "أجب عن بعض الأسئلة أولاً",
       "loading": "جارٍ تحميل خطة اليوم…",
       "staleReview": "مراجعة تحديثات خطة اليوم",
       "staleHeading": "تغيّرت خطة اليوم أثناء مراجعتك",
@@ -766,12 +835,10 @@
       "noChanges": "لا توجد تغييرات.",
       "discardDraft": "حذف المسودة المحلية",
       "nextMeal": "الوجبة المخططة التالية",
-      "mealTime": "{{day}} · {{slot}}",
       "readyWhenYouAre": "عندما تكون مستعدًا",
       "openSlot": "خانة مفتوحة",
       "openSlotLower": "خانة مفتوحة",
       "chooseMeal": "اختر وجبة لليوم",
-      "nothingPlanned": "لا وجبات مخططة لليوم",
       "openSlotDescription": "هذه الخانة متاحة لك، ولم تُختر وصفة تلقائيًا.",
       "savedMealsAppear": "ستظهر وجباتك المحفوظة هنا. يمكنك ملء الخانات المفتوحة كما تشاء.",
       "leftoversFrom": "بقايا وجبة {{slot}} من {{date}}",
@@ -786,8 +853,18 @@
       "save": "حفظ الخطة وتطبيقها",
       "saved": "حُفظت هذه الخطة على هذا الجهاز.",
       "plannedMeal": "وجبة مخططة",
-      "emptyDescription": "ابدأ مسودة عندما تكون مستعدًا. لن تُسجّل التغييرات إلا عند الحفظ.",
-      "draftMeals": "إعداد مسودة وجبات اليوم",
+      "emptyKicker": "البدء",
+      "emptyDescription": "سيختار Nooch الأسبوع كاملًا، ويضبط المقادير على مقاسك، ويكتب قائمة تسوّقك. يمكنك تغيير أي شيء، والتراجع عن كل تغيير.",
+      "answer": {
+        "nothing": "لم يُخطَّط شيء بعد. ضغطة واحدة تملأ الأسبوع بوجبات تناسبك، وتكتب قائمة التسوّق.",
+        "remainingOne": "بقيت وجبة واحدة اليوم",
+        "remainingMany": "بقيت {{count}} وجبات اليوم",
+        "summary": "{{remaining}}{{landingText}}{{fitText}}.",
+        "landing": "، لتصل إلى {{kcal}} كيلوسعرة",
+        "inside": "، ضمن نطاقك",
+        "short": "، أقل بنحو {{kcal}} كيلوسعرة من نطاقك",
+        "over": "، أكثر بنحو {{kcal}} كيلوسعرة من نطاقك"
+      },
       "noOtherSlots": "لا توجد خانات وجبات أخرى محفوظة لليوم.",
       "intentionallyOpen": "خانة مفتوحة عمدًا",
       "selected": "محدّد",
@@ -797,6 +874,25 @@
       "checkNutrients": "جارٍ التحقق من بيانات العناصر الغذائية…",
       "nutrientsUnavailable": "بيانات التغطية الغذائية غير متاحة.",
       "retryNutrients": "حاول تحميل بيانات التغذية مجددًا"
+    },
+    "fuel": {
+      "heading": "اليوم حتى الآن",
+      "targets": "الأهداف",
+      "eatenOf": "من أصل {{goal}} كيلو كالوري",
+      "landsAt": "تصل الخطة إلى {{value}} كيلو كالوري",
+      "keyEaten": "المتناول",
+      "keyPlanned": "المخطط",
+      "keyUnknown": "مسجّل دون تفصيل",
+      "keyRange": "نطاقك",
+      "unknown": "بعض الوجبات بلا أرقام بعد، لذا الإجمالي الحقيقي أعلى.",
+      "micros": "الفيتامينات والمعادن: {{covered}} من {{total}} مغطاة",
+      "energy": "السعرات",
+      "protein": "البروتين",
+      "carbohydrate": "الكربوهيدات",
+      "fat": "الدهون",
+      "fiber": "الألياف",
+      "rowOf": "من {{goal}} g",
+      "rowUnit": "g"
     },
     "intake": {
       "recordedSingle": "سُجّل كمأكول · {{amount}} حصة",
@@ -810,7 +906,9 @@
       "logDifferent": "تسجيل كمية مختلفة عن الكمية المخططة ({{amount}})",
       "eatenPortions": "الحصص المأكولة",
       "stillPlanned": "المتبقي في الخطة",
-      "save": "حفظ الحصص"
+      "save": "حفظ الحصص",
+      "eatenAt": "وقت الأكل",
+      "eatenAtValue": "أُكلت {{time}}"
     },
     "week": {
       "heading": "أسبوعك",
@@ -825,7 +923,7 @@
     "supplements": {
       "heading": "المكمّلات الثابتة",
       "expectedToday": "المتوقّع اليوم",
-      "explanation": "تظهر الكميات المطابقة للكتالوج ضمن «المتوقّع» في التواريخ المؤكدة فقط. الجدول لا يسجّل تناول الجرعة. تظل الكميات غير المطابقة أو غير المتوافقة مجهولة.",
+      "explanation": "الجدول يقول فقط إن الجرعة متوقّعة، ولا يسجّل أنك تناولتها. الكميات بلا مطابقة تبقى مجهولة.",
       "checking": "جارٍ التحقق من الجداول المؤكدة…",
       "unavailable": "حالة الجدول غير متاحة، لذا لا تُعرف المكمّلات المتوقّعة اليوم.",
       "noSchedule": "لا ينطبق أي جدول مؤكّد للمكمّلات اليوم.",
@@ -903,7 +1001,52 @@
     "manageGoals": "إدارة الأهداف",
     "ready": "استعدادًا لهذه الليلة",
     "checkIngredients": "تحقق من المكونات",
-    "openGroceries": "افتح قائمة التسوق"
+    "openGroceries": "افتح قائمة التسوق",
+    "board": {
+      "nextAt": "التالي · {{slot}} في {{time}}",
+      "next": "التالي · {{slot}}",
+      "soon": "الآن",
+      "inMinutes": "خلال {{count}} دقيقة",
+      "inTime": "خلال {{time}}",
+      "today": "اليوم",
+      "addAte": "أضف شيئًا تناولته",
+      "eaten": "تم تناوله",
+      "planned": "مُخطَّط",
+      "leftovers": "بقايا جاهزة في ثلاجتك",
+      "fastOpen": "نافذة الأكل مفتوحة",
+      "fasting": "صيام",
+      "buyWeek": "{{count}} من المشتريات هذا الأسبوع",
+      "buyOne": "غرض واحد للشراء هذا الأسبوع",
+      "buyNone": "لا مشتريات هذا الأسبوع",
+      "checkKitchen": "تحقّق من {{count}} في مطبخك",
+      "moreItems": "و{{count}} أخرى",
+      "approximate": "حوالي {{cost}}",
+      "prepPrompt": "اختر الوقت المتاح لتحضير وجبات هذا الأسبوع.",
+      "prepMealTime": "يستغرق تحضير {{meal}} {{elapsed}}.",
+      "fastSettings": "إعدادات الصيام",
+      "fastUntil": "صيام · ينتهي في {{time}}",
+      "fastRemaining": "تبقى {{time}}",
+      "fastProgress": "مضى {{elapsed}} من أصل {{total}}. وجبتك الأولى هي {{meal}}.",
+      "prepDuringFast": "استغل الوقت للتحضير",
+      "viewNext": "عرض وجبتي",
+      "dayComplete": "انتهى يومك.",
+      "allRecorded": "سُجّلت كل الوجبات المخططة",
+      "tomorrowMeal": "يبدأ الغد بتناول {{meal}}.",
+      "seeTomorrow": "عرض الغد",
+      "addMore": "هل تريد إضافة شيء؟",
+      "fastOpenHelp": "تُغلق في {{time}}. ثم {{hours}} س حتى {{open}}.",
+      "fastHelp": "{{elapsed}} حتى الآن. تأكل في {{open}}.",
+      "gotTime": "هل لديك وقت الآن؟",
+      "prepHelp": "يستغرق التحضير {{elapsed}} ويغطّي {{count}} وجبات.",
+      "prep20": "20 دقيقة",
+      "prep45": "45 دقيقة",
+      "prep75": "ساعة أو أكثر",
+      "factKcal": "{{value}} كيلوسعرة",
+      "factProtein": "{{value}} غ بروتين",
+      "factCarbs": "{{value}} غ كربوهيدرات",
+      "factFat": "{{value}} غ دهون",
+      "reviewPlan": "راجع تغذية هذه الخطة"
+    }
   },
   "swapUndo": {
     "unresolved": "تحتاج الوجبة إلى اختيار",
@@ -972,8 +1115,8 @@
     "saving": "جارٍ الحفظ…",
     "save": "احفظ خطة الأسبوع",
     "loading": "جارٍ تحميل خطة الأسبوع…",
-    "noSavedMealsHeading": "لا توجد وجبات محفوظة لهذا الأسبوع",
-    "emptyHelp": "أنشئ مسودة عندما تكون جاهزًا، ثم احفظ الأيام التي تريد الاحتفاظ بها.",
+    "noSavedMealsHeading": "لم يُخطَّط شيء بعد",
+    "emptyHelp": "اختر وجبات الأيام السبعة المقبلة حسب قواعدك ومطبخك.",
     "planMyWeek": "خطّط لأسبوعي",
     "summary": "ملخص الأسبوع",
     "assignedMeals": "الوجبات المحددة: <count>{{countText}}</count>",
@@ -1185,7 +1328,14 @@
     "evidenceMeasured": "مقاس",
     "evidenceCalculated": "محسوب",
     "evidenceEstimated": "تقديري",
-    "evidenceImported": "مستورد"
+    "evidenceImported": "مستورد",
+    "savedNutrition": {
+      "heading": "التغذية على مدار أسبوعك",
+      "help": "تأتي المجاميع اليومية من إصدارات الوصفات المحفوظة. تبقى العناصر الغذائية المجهولة وبيانات المكوّنات الناقصة ظاهرة في المراجعة الكاملة.",
+      "fullReview": "مراجعة كل العناصر الغذائية",
+      "attention": "{{amount}} من أهداف العناصر الغذائية بحاجة إلى مراجعة",
+      "onTarget": "الأهداف المضبوطة مُحقّقة"
+    }
   },
   "mealMove": {
     "title": "نقل وجبة",
@@ -1280,7 +1430,6 @@
   },
   "shoppingPlanChange": {
     "heading": "تغيّرت الخطة",
-    "additionsSummary": "تمت إضافة {{items}}.",
     "addedItem": "{{label}} (+{{amount}} {{unit}})",
     "changesSummary": "تغيّرت احتياجات التسوق: {{items}}.",
     "increasedItem": "زادت كمية {{label}} بمقدار {{amount}} {{unit}} ({{before}} ← {{after}} {{unit}})",
@@ -1293,8 +1442,7 @@
     "quantityItem": "{{amount}} {{unit}} {{label}}",
     "manual": "العناصر المدخلة يدويًا والباقية في القائمة: {{items}}.",
     "review": "مراجعة تغييرات التسوق",
-    "additions": "تغييرات التسوق",
-    "quantity": "+{{amount}} {{unit}}"
+    "additions": "تغييرات التسوق"
   },
   "purchaseRecovery": {
     "stockBefore": "مخزون المطبخ قبل الطلب",
@@ -1416,12 +1564,10 @@
   "groceries": {
     "pdfA4": "تنزيل PDF ‏(A4)",
     "pdfLetter": "تنزيل PDF ‏(US Letter)",
-    "csv": "تنزيل CSV",
     "csvAll": "تنزيل CSV كامل",
     "exportError": "تعذر تصدير قائمة التسوق.",
     "heading": "قائمة مشترياتك",
     "weekScope": "للأسبوع من {{from}} إلى {{to}}",
-    "selectionScope": "للوجبات التي اخترتها",
     "kitchen": "مطبخك",
     "exporting": "جارٍ التصدير…",
     "export": "تصدير القائمة",
@@ -1588,7 +1734,11 @@
     "prepareBatchError": "تعذّر تحضير الدفعة.",
     "consumeBatchError": "تعذّر تسجيل استهلاك الحصة من الدفعة.",
     "undoBatchError": "تعذّر التراجع عن أخذ الحصة من الدفعة.",
-    "correctYieldError": "تعذّر تصحيح كمية الناتج المقاسة."
+    "correctYieldError": "تعذّر تصحيح كمية الناتج المقاسة.",
+    "nutritionChecking": "جارٍ التحقق من تغذية هذا الأسبوع مقابل أهدافك…",
+    "nutritionNeedsReview": "تحتاج التغذية إلى مراجعة في {{count}} من 7 أيام. راجع الفجوات قبل الاعتماد على قائمة التسوّق هذه.",
+    "nutritionUnavailable": "تعذّر تحميل فحص تغذية هذا الأسبوع. راجع الخطة قبل التسوّق.",
+    "nutritionReview": "مراجعة التغذية"
   },
   "household": {
     "prepAndPersonal": "حضّر {{amount}} حصصًا لهذه الوجبة · حصتك {{personal}}",
@@ -1643,7 +1793,6 @@
     "exploreMealFit": "استكشف الوجبات الملائمة",
     "sections": "أقسام المطبخ",
     "stockLead": "المتوفر · سجلات المخزون",
-    "selectedAppliances": "المحدد: {{items}}",
     "fullKitchenAssumed": "بلا قيود على الأجهزة · يُفترض توفر مطبخ كامل",
     "fullKitchenShort": "يُفترض توفر مطبخ كامل",
     "selectedEquipmentCount": "المحدد: {{displayCount}}",
@@ -1812,7 +1961,8 @@
     "servingUnit_zero": "حصص",
     "servingUnit_two": "حصتان",
     "servingUnit_few": "حصص",
-    "servingUnit_many": "حصة"
+    "servingUnit_many": "حصة",
+    "applianceSelectionHelp": "اختر أجهزتك أدناه. عدم الاختيار يعني توفّر كل الأجهزة."
   },
   "kitchenFood": {
     "everything": "جميع الأطعمة",
@@ -2001,8 +2151,10 @@
     "mealLabels": {
       "breakfast": "الفطور",
       "lunch": "الغداء",
-      "dinner": "العشاء"
-    }
+      "dinner": "العشاء",
+      "snack": "وجبة خفيفة"
+    },
+    "fullKitchenAssumed": "يُفترض وجود مطبخ كامل"
   },
   "setupReady": {
     "choices": "اختياراتك",
@@ -2129,7 +2281,8 @@
       "scheduled": "جرعة مجدولة",
       "recorded": "كمية مسجّلة"
     },
-    "goals": "أهداف التغذية",
+    "fortnight": "السعرات الحرارية خلال أسبوعين",
+    "rangeSummary": "كنت ضمن نطاق السعرات الحرارية خلال {{days}} من آخر 7 أيام.",
     "goalsDescription": "حدّد أهدافك وراجع الأدلة وراء إجمالي العناصر الغذائية.",
     "heightMissing": "لم تُحدَّد أهداف الطاقة والدهون بعد.",
     "heightMissingDescription": "أضف طولك في الإعدادات لتقدير احتياجاتك اليومية من الطاقة بناءً على العمر والجنس والوزن ومستوى النشاط.",
@@ -2575,7 +2728,6 @@
     "sessionEstimate": "يُحسب كل يوم على أنه جلسة تحضير واحدة مرنة. يمكن تنفيذ المهام المستقلة بالتوازي عند تفرّغ الطاهي أو الجهاز. الوقت الإجمالي هو مجموع أوقات الجلسات دون الفواصل بينها. يُحسب عمل الدفعة في يوم تحضيرها.",
     "baselineEstimate": "يستخدم تقدير الطهي المنفصل طريقة الوصفة والحصص نفسها. يشمل التقديران دقيقتين للتنظيف بعد كل مرة طهي أو تجميع. يضيف التحضير على دفعات دقيقة لكل وجبة محفوظة لتقسيم حصتها ووضع الملصق عليها. تستند إعادة التسخين إلى تقدير وقت التقديم في طريقة التحضير.",
     "unknownWorkload": "يبقى وقت العمل الفعلي والوقت الإجمالي غير معروفين إلى أن تُراجع تقديرات توقيت الوصفات.",
-    "calendarUnavailable": "الجدولة في التقويم غير متاحة. يبقى التحضير في Nooch دون موعد محدد.",
     "dailyCoverage": "بيانات الوقت والتكلفة لكل يوم",
     "missingTiming": "وقت التحضير والطهي غير معروف. أضف توقيتًا إلى هذه الوصفة.",
     "noMeals": "لا توجد وجبات لتحضيرها.",
@@ -2862,12 +3014,34 @@
     "openTransfer": "افتح النسخ الاحتياطي والاستعادة"
   },
   "mealCalendar": {
-    "reviewActivePrep": "راجع التحضير اليدوي في Personal Planner",
-    "reviewRemovedPrep": "راجع التحضير المحذوف في Personal Planner",
-    "scheduleCooking": "جدول الطهي في Personal Planner",
-    "schedulePrep": "جدول التحضير في Personal Planner",
     "scheduleMeal": "مراجعة وقت الوجبة في Personal Planner",
-    "scheduleShopping": "جدول رحلة التسوق هذه في Personal Planner"
+    "scheduleShopping": "جدول رحلة التسوق هذه في Personal Planner",
+    "planner": {
+      "placed": "في مخطِّطك: {{time}}",
+      "requested": "طُلب وقت من مخطِّطك",
+      "waiting": "بانتظار أن تضعه في مخطِّطك",
+      "unplaceable": "لا يوجد وقت فراغ قبل هذه الوجبة",
+      "declined": "رفضتَ هذا في مخطِّطك",
+      "done": "تم في مخطِّطك",
+      "unreachable": "تعذّر الوصول إلى المخطِّط",
+      "unreachableWasPlaced": "تعذّر الوصول إلى المخطِّط (آخر موعد {{time}})",
+      "plannerReminds": "سيذكّرك مخطِّطك",
+      "appReminds": "سأذكّرك بنفسي في {{time}}",
+      "remindersOff": "التذكيرات لهذا متوقفة في الإعدادات",
+      "connectionDown": "تعذّر الوصول إلى Personal Planner، لذلك سأذكّرك بنفسي بالتحضير والطهي.",
+      "neverSynced": "لم يتم الاتصال بـ Personal Planner بعد، لذلك سأذكّرك بنفسي بالتحضير والطهي.",
+      "retry": "حاول مجددًا",
+      "checking": "جارٍ التحقق من مخطِّطك…",
+      "weekdays": "أيام الأسبوع",
+      "weekends": "عطلات نهاية الأسبوع",
+      "window": {
+        "learned": "عادةً {{start}}–{{end}} في {{group}}، من {{count}} سجلات",
+        "pooled": "عادةً {{start}}–{{end}}، من {{count}} سجلات خلال الأسبوع",
+        "derived": "المفضّل {{start}}–{{end}} ليكون جاهزًا في موعد وجبتك المعتاد",
+        "default": "المفضّل {{start}}–{{end}} حتى أتعلّم روتينك"
+      },
+      "refused": "لم يقبل مخطِّطك هذا الطلب"
+    }
   },
   "planNutritionReview": {
     "region": "أهداف التغذية في المسودة",
@@ -2962,5 +3136,49 @@
     "unknownDonor": "دفعة {{meal}} · الكمية الصالحة للتقديم غير مؤكدة",
     "unknownCoverage": "عدد الحصص المتاحة غير مؤكّد.",
     "preview": "عاين التغييرات"
+  },
+  "mealReminders": {
+    "heading": "الإشعارات",
+    "description": "تذكيرات للتحضير والطهي والوجبات. عندما يحتفظ Personal Planner بموعد فهو يرسل التذكير؛ وإلا يرسله Nooch.",
+    "leadMinutes": "دقائق قبل",
+    "categories": {
+      "mealPrep": {
+        "label": "تحضير الوجبات",
+        "hint": "عندما يحين وقت تحضير دفعة"
+      },
+      "cooking": {
+        "label": "الطهي",
+        "hint": "عندما يحين وقت بدء طهي وجبة"
+      },
+      "meals": {
+        "label": "الوجبات",
+        "hint": "قبل وجبة مخطّطة، في وقتك المعتاد"
+      }
+    },
+    "planner": {
+      "connected": "Personal Planner متصل ويذكّرك بالمواعيد التي يحتفظ بها.",
+      "unreachable": "تعذّر الوصول إلى Personal Planner، لذلك يرسل Nooch هذه التذكيرات بنفسه.",
+      "neverSynced": "لم يتم الاتصال بـ Personal Planner بعد، لذلك يرسل Nooch هذه التذكيرات بنفسه."
+    },
+    "delivery": {
+      "ready": "أُرسل آخر تذكير {{time}}.",
+      "refused": "لا يقبل Notification Hub تذكيرات Nooch بعد؛ إذن التطبيقات المشترك قيد الانتظار.",
+      "unreachable": "تعذّر الوصول إلى Notification Hub؛ ستُعاد محاولة التذكيرات.",
+      "notTried": "لم تُرسل أي تذكيرات بعد."
+    },
+    "timezone": "تُعرض الأوقات بتوقيت {{zone}}.",
+    "usualTimes": "أوقاتك المعتادة",
+    "loading": "جارٍ تحميل إعدادات التذكير…",
+    "loadError": "تعذّر تحميل إعدادات التذكير.",
+    "saveError": "تعذّر حفظ إعدادات التذكير.",
+    "activities": {
+      "breakfast": "الفطور",
+      "lunch": "الغداء",
+      "snack": "وجبة خفيفة",
+      "dinner": "العشاء",
+      "eat": "الأكل",
+      "cook": "الطهي",
+      "prep": "التحضير"
+    }
   }
 }

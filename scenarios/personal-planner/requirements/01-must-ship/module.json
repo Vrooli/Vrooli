@@ -179,10 +179,10 @@
         },
         {
           "type": "test",
-          "ref": "api/dependencies_runtime_test.go::TestMixedPrerequisiteAndStaleSourceReleaseOnProductionWorkspace",
+          "ref": "api/dependencies_runtime_test.go::TestMixedPrerequisitesOnProductionWorkspace",
           "phase": "unit",
           "status": "implemented",
-          "notes": "F07 / T06 / T13. A signed workspace exercises native and passive prerequisite release and a stale source review. Stale source work preserves booked capacity and loses forecast effort credit and finish dates."
+          "notes": "F07 / T06 / T13. A signed workspace exercises native and passive prerequisite release; an unknown external answer blocks a booking and its forecast until it is observed."
         },
         {
           "notes": "Today states how the day fits (fits, over by, or a day off), names Meetings, Planned, Buffer and Free, and counts Scheduled and Any time today without asserting any one workspace's figures.",

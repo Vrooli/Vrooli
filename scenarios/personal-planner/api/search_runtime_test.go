@@ -66,14 +66,11 @@ func TestWorkspaceSearchTitlesAndVisibility(t *testing.T) {
 	}
 
 	response := run(owner, "SEARCH fixture", http.StatusOK)
-	require.Len(t, response.Items, 6)
+	require.Len(t, response.Items, 5)
 	want := map[string]string{"work": "Álpha 50% search fixture", "commitment": "Promise search fixture",
-		"goal": "Goal search fixture", "milestone": "Proof search fixture", "event": "Event search fixture", "source": "Agent search fixture"}
+		"goal": "Goal search fixture", "milestone": "Proof search fixture", "event": "Event search fixture"}
 	for _, result := range response.Items {
 		require.Equal(t, want[result.Kind], result.Title)
-		if result.Kind == "source" {
-			require.True(t, result.Stale)
-		}
 		if result.Kind == "milestone" {
 			require.Equal(t, "owned-goal", result.ParentID)
 		}
@@ -104,10 +101,7 @@ func seedSearchTitles(t *testing.T, root string) {
 			('canceled','Canceled search fixture','','UTC','busy',1,'2031-05-20','2031-05-21','2031-05-20','2031-05-21',1,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')`,
 		`INSERT INTO calendar_event_owners(event_id,owner_subject) VALUES ('event','search-owner'),('canceled','search-owner')`,
 		`INSERT INTO calendar_event_cancellations(event_id) VALUES ('canceled')`,
-		`INSERT INTO scheduling_source_intents(id,source_id,object_type,object_id,occurrence_key,intent_json,work_item_id,updated_at)
-			VALUES ('source','agent-work','run_marker','run-1','only','{"schemaVersion":1,"title":"Agent search fixture","kind":"marker","source":{"appId":"agent-work","objectId":"run-1","sourceRevision":"rev1","sequence":1},"timing":{"zone":"UTC"},"constraints":{"version":"1","validatedAt":"2020-01-01T00:00:00Z","validUntil":"2020-01-02T00:00:00Z"}}','source-generated',''),
-			('withdrawn','agent-work','run_marker','run-2','only','{"title":"Withdrawn search fixture","removed":true}','source-withdrawn','')`,
-		`INSERT INTO work_items(id,title,status,created_at,updated_at) VALUES ('source-generated','Hidden synthetic search fixture','source_managed','','')`,
+		`INSERT INTO work_items(id,title,status,created_at,updated_at) VALUES ('legacy-managed','Hidden synthetic search fixture','source_managed','','')`,
 		`INSERT INTO provider_connections(id,provider,display_name,source_kind,status) VALUES ('google','google-calendar','Google Calendar','live','connected')`,
 		`INSERT INTO imported_events(id,connection_id,remote_event_id,local_date,start_minutes,duration_minutes,title,updated_at)
 			VALUES ('hidden-provider','google','opaque','2031-05-20',480,60,'Hidden busy-only search fixture','')`,

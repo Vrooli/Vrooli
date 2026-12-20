@@ -80,7 +80,7 @@ export function CalendarsPanel({ onClose }: { onClose: () => void }) {
       <PanelHead title={t(copy.title)} saved={saved} onClose={onClose} />
       <div style={{ padding: "2px 10px 10px" }}>
         <div className="faint" style={{ fontSize: 12, marginBottom: 6 }}>{t(copy.show)}</div>
-        <ISeg name="lens" text label={t(copy.show)} value={cal.lens} style={{ height: 36, width: "100%" }} buttonStyle={{ flex: 1, height: 28 }}
+        <ISeg name="lens" text className="fill" label={t(copy.show)} value={cal.lens}
           onChange={(lens) => change(changeFilter({ lens }))}
           options={(["all", "me", "fyi"] as const).map((k) => ({ value: k, content: t(copy.lens[k]) }))} />
       </div>

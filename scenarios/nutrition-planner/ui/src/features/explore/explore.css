@@ -220,14 +220,6 @@
   white-space: nowrap;
 }
 
-.explore-more > ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 .explore-week-recommendations { margin-block-start: 18px; }
 .explore-week-heading { margin-block-end: 16px; }
 .explore-week-heading h2 {
@@ -235,21 +227,7 @@
   font: 500 clamp(24px, 2.45vw, 34px)/1.12 var(--font-display);
 }
 .explore-week-heading p { margin: 5px 0 0; color: var(--color-muted-foreground); }
-.explore-more-card {
-  display: grid;
-  gap: 7px;
-  inline-size: 100%;
-  text-align: start;
-  padding: 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 9px;
-  background: var(--color-surface);
-  color: var(--color-foreground);
-  font: 650 .875rem var(--font-sans);
-  cursor: pointer;
-}
-.explore-more-card .explore-card-art { min-block-size: 0; min-inline-size: 0; }
-.explore-more-card .explore-card-art:not(.has-eligible-media) { padding: 3px; font-size: .75rem; }
+.explore-more-card { width: 100%; cursor: pointer; }
 .explore-more-card > span { min-inline-size: 0; overflow-wrap: anywhere; }
 .explore-target-list { list-style: none; padding: 0; }
 .explore-target-list a {
@@ -292,7 +270,7 @@
     cursor: pointer;
   }
   .explore-choices > li { min-block-size: 64px; }
-  .explore-more > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
 }
 
 .explore-context .explore-portions {

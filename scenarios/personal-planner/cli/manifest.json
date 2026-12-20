@@ -2374,12 +2374,12 @@
           }
         },
         {
-          "name": "reminder-delivery",
-          "description": "Show which reminders Notification Hub sends and the review times",
+          "name": "reminders",
+          "description": "Show each reminder category, your choice for it, muted apps, quiet hours and whether phone delivery works",
           "binding": {
             "kind": "connect-rpc",
             "service": "ReviewService",
-            "method": "GetReminderDelivery"
+            "method": "GetReminderSettings"
           },
           "governance": {
             "effect": "read",
@@ -2393,13 +2393,13 @@
           }
         },
         {
-          "name": "set-reminder-delivery",
-          "description": "Choose reminder kinds and the daily and weekly review times",
+          "name": "set-reminders",
+          "description": "Choose reminders per category, muted apps and quiet hours",
           "flags": [
             {
               "name": "settings-json",
               "required": true,
-              "description": "JSON {kinds, review_minute, transition_minutes, weekly_review_weekday (ISO 1-7), weekly_review_minute}",
+              "description": "JSON {enabled, quiet_start_minute, quiet_end_minute, choices: [{category, on, phone, lead_minutes, minute, weekday (ISO 1-7)}], muted_app_ids}",
               "bind": {
                 "field": "settings",
                 "kind": "json_inline"
@@ -2408,7 +2408,7 @@
             {
               "name": "revision",
               "required": true,
-              "description": "Expected delivery revision (0 before the first save)",
+              "description": "Expected reminder settings revision (0 before the first save)",
               "bind": {
                 "field": "expected_revision"
               }
@@ -2417,7 +2417,7 @@
           "binding": {
             "kind": "connect-rpc",
             "service": "ReviewService",
-            "method": "SetReminderDelivery"
+            "method": "SetReminderSettings"
           },
           "governance": {
             "effect": "write",
@@ -2428,6 +2428,25 @@
           },
           "architecture": {
             "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "due-reminders",
+          "description": "List the reminders due now, named per item",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReviewService",
+            "method": "ListDueReminders"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
           }
         }
       ]
@@ -4890,7 +4909,7 @@
     },
     {
       "name": "inbox",
-      "description": "Decide everything that needs the owner: captured work, source requests, Content Desk owner work, Portfolio actions, changed bookings and Portfolio changes",
+      "description": "Decide everything that needs the owner: work the planner has not placed, apps' requests that ask first, and Portfolio changes",
       "commands": [
         {
           "name": "list",
@@ -4950,12 +4969,12 @@
             {
               "name": "kind",
               "required": true,
-              "description": "work, source_request, portfolio_action, owner_work, reservation_review, or portfolio_change"
+              "description": "work, source_request or portfolio_change"
             },
             {
               "name": "action",
               "required": true,
-              "description": "today, schedule, goal, someday, drop, estimate, keep, release, accept, or move (see the item's actions)"
+              "description": "place, today, schedule, goal, someday, drop, keep, release, accept, or move (see the item's actions)"
             },
             {
               "name": "local-date",
@@ -5080,15 +5099,16 @@
       ]
     },
     {
-      "name": "source-intake",
-      "description": "Import and schedule source-owned reviews",
+      "name": "time-requests",
+      "description": "Choose how each app's requests for your time are placed, and see where they stand",
       "commands": [
         {
-          "name": "sources",
-          "description": "List registered scheduling sources and validation modes",
-          "needs_api": true,
+          "name": "apps",
+          "description": "List the apps that can ask for your time and how each is placed",
           "binding": {
-            "kind": "local"
+            "kind": "connect-rpc",
+            "service": "TimeRequestService",
+            "method": "ListRequestApps"
           },
           "governance": {
             "effect": "read",
@@ -5098,22 +5118,60 @@
             ]
           },
           "architecture": {
-            "primitive": "action"
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "set-policy",
+          "description": "Place an app's requests automatically, ask me first, turn it off, or return it to its default",
+          "positionals": [
+            {
+              "name": "app-id",
+              "required": true,
+              "description": "App id from time-requests apps"
+            }
+          ],
+          "flags": [
+            {
+              "name": "policy",
+              "required": true,
+              "description": "auto, ask, off or default"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "TimeRequestService",
+            "method": "SetRequestAppPolicy"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
           }
         },
         {
           "name": "list",
-          "description": "List private intents for one registered source",
-          "needs_api": true,
+          "description": "List an app's requests and where each was placed",
           "flags": [
             {
-              "name": "source",
+              "name": "app-id",
               "required": true,
-              "description": "Registered source ID"
+              "description": "App id from time-requests apps"
+            },
+            {
+              "name": "since-revision",
+              "description": "Only requests changed after this revision"
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "connect-rpc",
+            "service": "TimeRequestService",
+            "method": "ListTimeRequests"
           },
           "governance": {
             "effect": "read",
@@ -5123,29 +5181,30 @@
             ]
           },
           "architecture": {
-            "primitive": "action"
+            "primitive": "proto_list"
           }
         },
         {
           "name": "show",
-          "description": "Read one private intent and its current reservation",
-          "needs_api": true,
-          "flags": [
-            {
-              "name": "source",
-              "required": true,
-              "description": "Registered source ID"
-            }
-          ],
+          "description": "Show one request and where it was placed",
           "positionals": [
             {
-              "name": "intent-id",
+              "name": "external-id",
               "required": true,
-              "description": "Planner source intent UUID"
+              "description": "The app's id for the request"
+            }
+          ],
+          "flags": [
+            {
+              "name": "app-id",
+              "required": true,
+              "description": "App id from time-requests apps"
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "connect-rpc",
+            "service": "TimeRequestService",
+            "method": "GetTimeRequest"
           },
           "governance": {
             "effect": "read",
@@ -5155,153 +5214,7 @@
             ]
           },
           "architecture": {
-            "primitive": "action"
-          }
-        },
-        {
-          "name": "import",
-          "description": "Import a source observation or withdrawal without accepting a reservation",
-          "needs_api": true,
-          "flags": [
-            {
-              "name": "file",
-              "required": true,
-              "description": "Complete JSON delivery file, or - for stdin"
-            }
-          ],
-          "binding": {
-            "kind": "local"
-          },
-          "governance": {
-            "effect": "write",
-            "run_eligible": false,
-            "permissions": [
-              "network:internal"
-            ]
-          },
-          "architecture": {
-            "primitive": "action"
-          }
-        },
-        {
-          "name": "preview",
-          "description": "Preview a review reservation without changing the calendar",
-          "needs_api": true,
-          "flags": [
-            {
-              "name": "date",
-              "required": true,
-              "description": "Civil date YYYY-MM-DD in the source timezone"
-            },
-            {
-              "name": "start-minute",
-              "required": true,
-              "description": "Minute of day from 0 to 1439"
-            }
-          ],
-          "positionals": [
-            {
-              "name": "intent-id",
-              "required": true,
-              "description": "Planner source intent UUID"
-            }
-          ],
-          "binding": {
-            "kind": "local"
-          },
-          "governance": {
-            "effect": "read",
-            "run_eligible": false,
-            "permissions": [
-              "network:internal"
-            ]
-          },
-          "architecture": {
-            "primitive": "action"
-          }
-        },
-        {
-          "name": "accept",
-          "description": "Explicitly accept the exact preview for the given date and start",
-          "needs_api": true,
-          "flags": [
-            {
-              "name": "date",
-              "required": true,
-              "description": "Civil date YYYY-MM-DD in the source timezone"
-            },
-            {
-              "name": "start-minute",
-              "required": true,
-              "description": "Minute of day from 0 to 1439"
-            },
-            {
-              "name": "digest",
-              "required": true,
-              "description": "Digest returned by preview"
-            },
-            {
-              "name": "idempotency-key",
-              "required": true,
-              "description": "Stable key for exact retries"
-            }
-          ],
-          "positionals": [
-            {
-              "name": "intent-id",
-              "required": true,
-              "description": "Planner source intent UUID"
-            }
-          ],
-          "binding": {
-            "kind": "local"
-          },
-          "governance": {
-            "effect": "write",
-            "run_eligible": false,
-            "permissions": [
-              "network:internal"
-            ]
-          },
-          "architecture": {
-            "primitive": "action"
-          }
-        },
-        {
-          "name": "release",
-          "description": "Release a reservation at its current allocation revision",
-          "needs_api": true,
-          "flags": [
-            {
-              "name": "revision",
-              "required": true,
-              "description": "Expected current allocation revision"
-            },
-            {
-              "name": "idempotency-key",
-              "required": true,
-              "description": "Stable key for exact retries"
-            }
-          ],
-          "positionals": [
-            {
-              "name": "intent-id",
-              "required": true,
-              "description": "Planner source intent UUID"
-            }
-          ],
-          "binding": {
-            "kind": "local"
-          },
-          "governance": {
-            "effect": "write",
-            "run_eligible": false,
-            "permissions": [
-              "network:internal"
-            ]
-          },
-          "architecture": {
-            "primitive": "action"
+            "primitive": "proto_list"
           }
         }
       ]
@@ -5380,6 +5293,16 @@
       "service": "CalendarService",
       "method": "ListAllocations",
       "reason": "The calendar range projection is UI/API-owned while Day, Week, and Agenda view semantics stabilize; CLI range selection is intentionally deferred."
+    },
+    {
+      "service": "TimeRequestService",
+      "method": "UpsertTimeRequest",
+      "reason": "Apps file requests with their own time-request token (api-core timerequests); the owner answers waiting requests with inbox triage."
+    },
+    {
+      "service": "TimeRequestService",
+      "method": "WithdrawTimeRequest",
+      "reason": "Only the requesting app withdraws its request, with its own time-request token."
     }
   ]
 }

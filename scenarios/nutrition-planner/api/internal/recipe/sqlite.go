@@ -71,7 +71,11 @@ func (r *sqliteRepository) create(ctx context.Context, w Recipe) (Recipe, error)
 	if !w.saveDraft {
 		w.Revision = 1
 	}
-	if w.CuratedSource != nil {
+	// A curated source or a non-draft create is a complete, canonical revision
+	// and must be ready. Only an unpublished draft (revision zero) carries the
+	// draft status; a revision-one recipe labeled draft could never be
+	// published, because publishing is rejected for non-draft revisions.
+	if w.CuratedSource != nil || !w.saveDraft {
 		w.Status = "ready"
 	} else if w.Status == "" {
 		w.Status = pendingDraftStatus

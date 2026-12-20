@@ -142,6 +142,7 @@ export function CapturePalette({ seed }: { seed: string }) {
               value={text}
               placeholder={t(strings.observatory.capture.placeholder)}
               autoComplete="off"
+              enterKeyHint="done"
               spellCheck={false}
               aria-label={t(strings.observatory.capture.inputLabel)}
               onChange={(e) => { setText(e.target.value); if (!e.target.value) setOverrides({}); setEditing(null); }}

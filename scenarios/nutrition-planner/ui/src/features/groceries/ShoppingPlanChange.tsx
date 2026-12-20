@@ -24,16 +24,15 @@ export function ShoppingPlanChange({ additions, changes = [], lines }: { additio
   const manual = lines.filter((line) => line.manual).map((line) => line.label);
 
   return <section className="groceries-plan-change" aria-labelledby="groceries-plan-change-heading">
-    <div>
-      <h2 id="groceries-plan-change-heading">{t(copy.heading)}</h2>
-      <p>{t(copy.changesSummary, { items: formatList(changeLabels) })} {t(copy.kept)}</p>
+    <details>
+      <summary>
+        <span id="groceries-plan-change-heading">{t(copy.heading)}</span>
+        <span>{rows.length}</span>
+        <span>{t(copy.review)}</span> <ChevronDown size={16} aria-hidden="true" />
+      </summary>
+      <p>{rows.length <= 4 && t(copy.changesSummary, { items: formatList(changeLabels) })} {t(copy.kept)}</p>
       {recorded.length > 0 && <p>{t(copy.recorded, { items: formatList(recorded) })}</p>}
       {manual.length > 0 && <p>{t(copy.manual, { items: formatList(manual) })}</p>}
-    </div>
-    <details>
-      <summary className="groceries-quiet-button">
-        {t(copy.review)} <ChevronDown size={16} aria-hidden="true" />
-      </summary>
       <dl aria-label={t(copy.additions)}>{rows.map(({ lineKey, label, kind, beforeNeed, afterNeed, unit }) => <div key={lineKey}>
         <dt>{label}</dt><dd>{kind === "removed"
           ? t(copy.removedDetail, { amount: beforeNeed, unit })

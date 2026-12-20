@@ -1,3 +1,7 @@
+import { NutritionOverview } from "./NutritionOverview";
+import { ChartColumn, SlidersHorizontal, Leaf, Timer, Pill } from "lucide-react";
+import { FastingSchedules } from "../fasting/FastingSchedules";
+import { formatDate } from "../../i18n/format";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
@@ -56,7 +60,16 @@ const priorities = Object.keys(targetPriorities).filter((priority): priority is 
 
 export function NutritionPage() {
   const { t } = useTranslation();
-  const { hash } = useLocation();
+  const { hash, search } = useLocation();
+  const sections = [
+    ["today", strings.layout.nav.today, ChartColumn],
+    ["targets", strings.today.fuel.targets, SlidersHorizontal],
+    ["micros", strings.nutritionPage.moreNutrients, Leaf],
+    ["fasting", strings.today.board.fasting, Timer],
+    ["supplements", strings.week.supplements, Pill],
+  ] as const;
+  const view = hash === "#nutrition-supplement-intake" ? "supplements" : hash === "#nutrition-routine" ? "targets" :
+    sections.find(([id]) => hash === "#nutrition-" + id)?.[0] ?? "today";
   const [targets, setTargets] = useState<NutritionTarget[]>([]);
   const [workspaceId, setWorkspaceId] = useState("");
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -71,8 +84,18 @@ export function NutritionPage() {
   const [targetPriority, setTargetPriority] = useState<TargetPriority>("preferred");
   const [coverageRevision, setCoverageRevision] = useState(0);
   const today = localDateString();
-  const coverage = useCoverage(workspaceId, today, today, undefined, coverageRevision, state === "ready");
-  const daily = coverage.days[0]?.[scope];
+  const [selectedDate, selectDate] = useState(today);
+  const start = new Date(today + "T12:00:00");
+  start.setDate(start.getDate() - 7);
+  const end = new Date(today + "T12:00:00");
+  end.setDate(end.getDate() + 6);
+  const coverage = useCoverage(workspaceId, localDateString(start), localDateString(end), undefined, coverageRevision, state === "ready");
+  const daily = coverage.days.find(day => (day.date || today) === selectedDate)?.[scope];
+  const overview = view === "today" && coverage.state === "ready" && coverage.days.some(day =>
+    day.date === today && (coverage.days.length > 1 || day.planned?.nutrients.some(item => item.nutrientId === "energy_kcal")));
+  const recent = coverage.days.filter(day => day.date < today)
+    .map(day => day.recorded?.nutrients.find(item => item.nutrientId === "energy_kcal"));
+  const inRange = recent.filter(item => item?.complete && item.targets[0]?.status === "pass").length;
   const selectedNutrient = nutrientOptions.find(([id]) => id === targetNutrient) ?? nutrientOptions[0];
   const [intakes, setIntakes] = useState<IntakeEvent[]>([]);
   const [intakeAmount, setIntakeAmount] = useState("");
@@ -92,7 +115,7 @@ export function NutritionPage() {
     let mounted = true;
     async function load() {
       const workspace = await ensureWorkspace();
-      let [loadedTargets, loadedIntakes, loadedRoutines, profile] = await Promise.all([
+      const [initialTargets, loadedIntakes, loadedRoutines, profile] = await Promise.all([
         listTargets(workspace.id),
         listIntakes(workspace.id),
         listRoutineTemplates(workspace.id),
@@ -100,6 +123,7 @@ export function NutritionPage() {
       ]);
       if (!mounted) return;
       setWorkspaceId(workspace.id);
+      let loadedTargets = initialTargets;
       try {
         const setup = profile?.draftJson ? JSON.parse(profile.draftJson) as { personalNutritionProfile?: { heightCm?: number | string } } : undefined;
         const height = setup?.personalNutritionProfile?.heightCm;
@@ -243,14 +267,23 @@ export function NutritionPage() {
   }
 
   return (
-    <section aria-labelledby="nutrition-heading" className="flex flex-col gap-6">
+    <section aria-labelledby="nutrition-heading" className="nutrition-page flex flex-col gap-4">
       <header>
-        <h1 id="nutrition-heading" className="text-3xl font-semibold text-app-foreground">
-          {t(strings.nutritionPage.goals)}
+        <h1 id="nutrition-heading" className="d1">
+          {t(strings.week.nutritionView)}
         </h1>
-        <p className="mt-2 text-app-muted-foreground">{t(strings.nutritionPage.goalsDescription)}</p>
+        <p className="say mt-2">{overview && recent.length === 7 && recent.every(item => item?.complete && item.targets.length)
+          ? t(strings.nutritionPage.rangeSummary, { days: inRange })
+          : t(strings.nutritionPage.goalsDescription)}</p>
       </header>
-      {state === "ready" && heightMissing && <div role="status" className="rounded-lg border border-app-border bg-app-surface p-4">
+      <nav className="nutrition-tabs" aria-labelledby="nutrition-heading">
+        {sections.map(([id, label, Icon]) => (
+          <Link key={id} to={{ search, hash: "#nutrition-" + id }} aria-current={view === id ? "page" : undefined}>
+            <Icon size={17} aria-hidden />{t(label)}
+          </Link>
+        ))}
+      </nav>
+      {state === "ready" && view === "targets" && heightMissing && <div role="status" className="rounded-lg border border-app-border bg-app-surface p-4">
         <p className="font-medium">{t(strings.nutritionPage.heightMissing)}</p>
         <p className="mt-1 text-sm text-app-muted-foreground">{t(strings.nutritionPage.heightMissingDescription)}</p>
         <Link className="mt-2 inline-block text-sm font-medium underline" to="/setup">{t(strings.nutritionPage.completeProfile)}</Link>
@@ -272,9 +305,14 @@ export function NutritionPage() {
               {t(error, { defaultValue: error })}
             </p>
           )}
-          <section aria-labelledby="daily-coverage-heading" className="rounded-lg border bg-app-surface p-5">
+          {view === "fasting" && <FastingSchedules workspaceId={workspaceId} />}
+          {overview && <NutritionOverview days={coverage.days} today={today} selectedDate={selectedDate} selectDate={selectDate} />}
+          {view !== "fasting" && view !== "supplements" && <details className="nutrition-evidence" open={!overview}>
+            <summary>{t(strings.nutritionPage.dailyCoverage)}</summary>
+            <section aria-labelledby="daily-coverage-heading" className="rounded-lg border bg-app-surface p-5">
             <h2 id="daily-coverage-heading" className="font-semibold">
-              {t(strings.nutritionPage.dailyCoverage)}
+              {selectedDate === today ? t(strings.nutritionPage.dailyCoverage)
+                : formatDate(new Date(selectedDate + "T12:00:00"), { dateStyle: "full" })}
             </h2>
             <div className="my-3">
               <NutritionScopeTabs scope={scope} onChange={setScope} />
@@ -284,193 +322,214 @@ export function NutritionPage() {
             {coverage.state === "error" && <p role="status">{t(strings.nutritionPage.coverageUnavailable)}</p>}
             {coverage.state === "ready" &&
               (daily ? (
-                <CoverageTable coverage={daily} />
+                <CoverageTable coverage={daily} group={view === "micros" ? "other" : "essentials"} />
               ) : (
                 <p role="status">{t(strings.nutritionPage.coverageEmpty)}</p>
               ))}
-          </section>
-          <form
-            className="grid gap-3 rounded-lg border bg-app-surface p-5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void addTarget();
-            }}
-          >
-            <h2 className="font-semibold">{t(strings.nutritionPage.addTarget)}</h2>
-            <label className="grid gap-1">
-              {t(strings.nutritionPage.nutrient)}
-              <select
-                value={targetNutrient}
-                onChange={(event) => setTargetNutrient(event.target.value)}
-                className="max-w-xs rounded border bg-app-surface p-2"
-              >
-                {nutrientOptions.map(([id, unit]) => (
-                  <option key={id} value={id}>
-                    {nutrientName(t, id)} ({unitName(unit)})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid gap-1">
-              {t(strings.nutritionPage.minimumInput, {
-                nutrient: nutrientName(t, selectedNutrient[0]),
-                unit: unitName(selectedNutrient[1]),
-              })}
-              <input
-                type="number"
-                min="0"
-                step="any"
-                className="max-w-xs rounded border bg-app-surface p-2"
-                value={targetLower}
-                onChange={(event) => setTargetLower(event.target.value)}
-              />
-            </label>
-            <label className="grid gap-1">
-              {t(strings.nutritionPage.maximumInput, {
-                nutrient: nutrientName(t, selectedNutrient[0]),
-                unit: unitName(selectedNutrient[1]),
-              })}
-              <input
-                type="number"
-                min="0"
-                step="any"
-                className="max-w-xs rounded border bg-app-surface p-2"
-                value={targetUpper}
-                onChange={(event) => setTargetUpper(event.target.value)}
-              />
-            </label>
-            <label className="grid gap-1">
-              {t(strings.nutritionPage.applicableScope)}
-              <select
-                value={targetScope}
-                onChange={(event) => {
-                  const next = nutritionScopes.find((value) => value === event.target.value);
-                  if (next) setTargetScope(next);
-                }}
-                className="max-w-xs rounded border bg-app-surface p-2"
-              >
-                {nutritionScopes.map((value) => (
-                  <option key={value} value={value}>
-                    {t(scopeLabels[value])}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {targetScope === "planned" ? (
+          </section></details>}
+          {view === "targets" && <>
+            <form
+              className="grid gap-3 rounded-lg border bg-app-surface p-5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void addTarget();
+              }}
+            >
+              <h2 className="font-semibold">{t(strings.nutritionPage.addTarget)}</h2>
               <label className="grid gap-1">
-                {t(strings.nutritionPage.priority)}
+                {t(strings.nutritionPage.nutrient)}
                 <select
-                  value={targetPriority}
-                  onChange={(event) => {
-                    const priority = priorities.find((value) => value === event.target.value);
-                    if (priority) setTargetPriority(priority);
-                  }}
+                  value={targetNutrient}
+                  onChange={(event) => setTargetNutrient(event.target.value)}
                   className="max-w-xs rounded border bg-app-surface p-2"
                 >
-                  {priorities.map((value) => (
-                    <option key={value} value={value}>
-                      {t(targetPriorities[value])}
+                  {nutrientOptions.map(([id, unit]) => (
+                    <option key={id} value={id}>
+                      {nutrientName(t, id)} ({unitName(unit)})
                     </option>
                   ))}
                 </select>
               </label>
-            ) : (
-              <p className="text-sm text-app-muted-foreground">{t(strings.nutritionPage.trackingTarget)}</p>
-            )}
-            <button
-              type="submit"
-              className="min-h-11 w-fit rounded bg-app-primary px-4 font-medium text-app-primary-foreground disabled:opacity-50"
-              disabled={saving || (!targetLower.trim() && !targetUpper.trim())}
-            >
-              {saving ? t(strings.nutritionPage.saving) : t(strings.nutritionPage.saveTarget)}
-            </button>
-          </form>
-          <section aria-labelledby="nutrition-routine" className="rounded-lg border bg-app-surface p-5">
-            <h2 id="nutrition-routine" className="font-semibold" tabIndex={-1}>
-              {t(strings.nutritionPage.dailyRoutine)}
-            </h2>
-            <p className="mt-2 text-sm text-app-muted-foreground">{t(strings.nutritionPage.routineDescription)}</p>
-            <label className="mt-4 block text-sm font-medium text-app-foreground" htmlFor="routine-slot">
-              {t(strings.nutritionPage.mealSlot)}
-            </label>
-            <input
-              id="routine-slot"
-              className="mt-1 min-h-11 rounded border px-3"
-              value={routineSlot}
-              onChange={(event) => setRoutineSlot(event.target.value)}
-            />
-            <label className="mt-3 block text-sm font-medium text-app-foreground" htmlFor="routine-recipe">
-              {t(strings.nutritionPage.recipeId)}
-            </label>
-            <input
-              id="routine-recipe"
-              className="mt-1 min-h-11 rounded border px-3"
-              value={routineRecipe}
-              onChange={(event) => setRoutineRecipe(event.target.value)}
-            />
-            <label className="mt-3 block text-sm font-medium text-app-foreground" htmlFor="routine-quantity">
-              {t(strings.nutritionPage.quantity)}
-            </label>
-            <input
-              id="routine-quantity"
-              className="mt-1 min-h-11 rounded border px-3"
-              inputMode="decimal"
-              value={routineQuantity}
-              onChange={(event) => setRoutineQuantity(event.target.value)}
-            />
-            <label className="mt-3 block text-sm font-medium text-app-foreground" htmlFor="routine-start">
-              {t(strings.nutritionPage.startDate)}
-            </label>
-            <input
-              id="routine-start"
-              type="date"
-              className="mt-1 min-h-11 rounded border px-3"
-              value={routineStart}
-              onChange={(event) => setRoutineStart(event.target.value)}
-            />
-            <div className="mt-4 flex flex-wrap gap-3">
-              <button
-                type="button"
-                className="min-h-11 rounded bg-app-primary px-4 font-medium text-app-primary-foreground disabled:opacity-50"
-                onClick={() => void addRoutine()}
-                disabled={saving || !routineSlot.trim() || !routineQuantity.trim() || !routineStart}
-              >
-                {t(strings.nutritionPage.saveRoutine)}
-              </button>
-              <button
-                type="button"
-                className="min-h-11 rounded border px-4 disabled:opacity-50"
-                onClick={() => void previewRoutine()}
-                disabled={saving}
-              >
-                {t(strings.nutritionPage.previewToday)}
-              </button>
-            </div>
-            {routines.length > 0 && (
-              <ul aria-label={t(strings.nutritionPage.routines)} className="mt-4 divide-y rounded border">
-                {routines.map((routine) => (
-                  <li key={`${routine.id}:${routine.revision}`} className="p-3 text-sm">
-                    {routine.slotName} · {routine.recipeId || t(strings.nutritionPage.openSlot)} · {routine.quantity} ·{" "}
-                    {routine.active ? t(strings.nutritionPage.active) : t(strings.nutritionPage.inactive)}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {occurrences.length > 0 && (
-              <ul aria-label={t(strings.nutritionPage.routineOccurrences)} className="mt-4 divide-y rounded border">
-                {occurrences.map((occurrence) => (
-                  <li
-                    key={`${occurrence.templateId}:${occurrence.date}:${occurrence.slotName}`}
-                    className="p-3 text-sm"
+              <label className="grid gap-1">
+                {t(strings.nutritionPage.minimumInput, {
+                  nutrient: nutrientName(t, selectedNutrient[0]),
+                  unit: unitName(selectedNutrient[1]),
+                })}
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  className="max-w-xs rounded border bg-app-surface p-2"
+                  value={targetLower}
+                  onChange={(event) => setTargetLower(event.target.value)}
+                />
+              </label>
+              <label className="grid gap-1">
+                {t(strings.nutritionPage.maximumInput, {
+                  nutrient: nutrientName(t, selectedNutrient[0]),
+                  unit: unitName(selectedNutrient[1]),
+                })}
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  className="max-w-xs rounded border bg-app-surface p-2"
+                  value={targetUpper}
+                  onChange={(event) => setTargetUpper(event.target.value)}
+                />
+              </label>
+              <label className="grid gap-1">
+                {t(strings.nutritionPage.applicableScope)}
+                <select
+                  value={targetScope}
+                  onChange={(event) => {
+                    const next = nutritionScopes.find((value) => value === event.target.value);
+                    if (next) setTargetScope(next);
+                  }}
+                  className="max-w-xs rounded border bg-app-surface p-2"
+                >
+                  {nutritionScopes.map((value) => (
+                    <option key={value} value={value}>
+                      {t(scopeLabels[value])}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {targetScope === "planned" ? (
+                <label className="grid gap-1">
+                  {t(strings.nutritionPage.priority)}
+                  <select
+                    value={targetPriority}
+                    onChange={(event) => {
+                      const priority = priorities.find((value) => value === event.target.value);
+                      if (priority) setTargetPriority(priority);
+                    }}
+                    className="max-w-xs rounded border bg-app-surface p-2"
                   >
-                    {occurrence.date} · {occurrence.slotName} ·{" "}
-                    {occurrence.recipeId || t(strings.nutritionPage.openSlot)} · {occurrence.quantity}
+                    {priorities.map((value) => (
+                      <option key={value} value={value}>
+                        {t(targetPriorities[value])}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <p className="text-sm text-app-muted-foreground">{t(strings.nutritionPage.trackingTarget)}</p>
+              )}
+              <button
+                type="submit"
+                className="min-h-11 w-fit rounded bg-app-primary px-4 font-medium text-app-primary-foreground disabled:opacity-50"
+                disabled={saving || (!targetLower.trim() && !targetUpper.trim())}
+              >
+                {saving ? t(strings.nutritionPage.saving) : t(strings.nutritionPage.saveTarget)}
+              </button>
+            </form>
+            {targets.length === 0 ? (
+              <div className="rounded border border-dashed bg-app-surface p-6">
+                <h2 className="font-semibold">{t(strings.nutritionPage.noTargets)}</h2>
+                <p className="mt-2 text-app-muted-foreground">{t(strings.nutritionPage.noTargetsDescription)}</p>
+              </div>
+            ) : (
+              <ul aria-label={t(strings.nutritionPage.targetList)} className="divide-y rounded-lg border bg-app-surface">
+                {targets.map((target) => (
+                  <li key={`${target.id}:${target.revision}`} className="p-4">
+                    <p className="font-medium text-app-foreground">{nutrientName(t, target.nutrientId)}</p>
+                    <p className="mt-1 text-sm text-app-muted-foreground">
+                      {target.lower !== "unknown" && lowerTargetLabel(t, target) + " · "}
+                      {target.upper !== "unknown" && t(strings.nutritionPage.maximum, { amount: target.upper }) + " · "}
+                      {target.scope.replace(/_/g, " ")} · {target.enforcement}
+                    </p>
                   </li>
                 ))}
               </ul>
             )}
-          </section>
-          <div className="rounded-lg border bg-app-surface p-5">
+            <section aria-labelledby="nutrition-routine" className="rounded-lg border bg-app-surface p-5">
+              <h2 id="nutrition-routine" className="font-semibold" tabIndex={-1}>
+                {t(strings.nutritionPage.dailyRoutine)}
+              </h2>
+              <p className="mt-2 text-sm text-app-muted-foreground">{t(strings.nutritionPage.routineDescription)}</p>
+              <label className="mt-4 block text-sm font-medium text-app-foreground" htmlFor="routine-slot">
+                {t(strings.nutritionPage.mealSlot)}
+              </label>
+              <input
+                id="routine-slot"
+                className="mt-1 min-h-11 rounded border px-3"
+                value={routineSlot}
+                onChange={(event) => setRoutineSlot(event.target.value)}
+              />
+              <label className="mt-3 block text-sm font-medium text-app-foreground" htmlFor="routine-recipe">
+                {t(strings.nutritionPage.recipeId)}
+              </label>
+              <input
+                id="routine-recipe"
+                className="mt-1 min-h-11 rounded border px-3"
+                value={routineRecipe}
+                onChange={(event) => setRoutineRecipe(event.target.value)}
+              />
+              <label className="mt-3 block text-sm font-medium text-app-foreground" htmlFor="routine-quantity">
+                {t(strings.nutritionPage.quantity)}
+              </label>
+              <input
+                id="routine-quantity"
+                className="mt-1 min-h-11 rounded border px-3"
+                inputMode="decimal"
+                value={routineQuantity}
+                onChange={(event) => setRoutineQuantity(event.target.value)}
+              />
+              <label className="mt-3 block text-sm font-medium text-app-foreground" htmlFor="routine-start">
+                {t(strings.nutritionPage.startDate)}
+              </label>
+              <input
+                id="routine-start"
+                type="date"
+                className="mt-1 min-h-11 rounded border px-3"
+                value={routineStart}
+                onChange={(event) => setRoutineStart(event.target.value)}
+              />
+              <div className="mt-4 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  className="min-h-11 rounded bg-app-primary px-4 font-medium text-app-primary-foreground disabled:opacity-50"
+                  onClick={() => void addRoutine()}
+                  disabled={saving || !routineSlot.trim() || !routineQuantity.trim() || !routineStart}
+                >
+                  {t(strings.nutritionPage.saveRoutine)}
+                </button>
+                <button
+                  type="button"
+                  className="min-h-11 rounded border px-4 disabled:opacity-50"
+                  onClick={() => void previewRoutine()}
+                  disabled={saving}
+                >
+                  {t(strings.nutritionPage.previewToday)}
+                </button>
+              </div>
+              {routines.length > 0 && (
+                <ul aria-label={t(strings.nutritionPage.routines)} className="mt-4 divide-y rounded border">
+                  {routines.map((routine) => (
+                    <li key={`${routine.id}:${routine.revision}`} className="p-3 text-sm">
+                      {routine.slotName} · {routine.recipeId || t(strings.nutritionPage.openSlot)} · {routine.quantity} ·{" "}
+                      {routine.active ? t(strings.nutritionPage.active) : t(strings.nutritionPage.inactive)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {occurrences.length > 0 && (
+                <ul aria-label={t(strings.nutritionPage.routineOccurrences)} className="mt-4 divide-y rounded border">
+                  {occurrences.map((occurrence) => (
+                    <li
+                      key={`${occurrence.templateId}:${occurrence.date}:${occurrence.slotName}`}
+                      className="p-3 text-sm"
+                    >
+                      {occurrence.date} · {occurrence.slotName} ·{" "}
+                      {occurrence.recipeId || t(strings.nutritionPage.openSlot)} · {occurrence.quantity}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>}
+          {view === "today" && <div className="rounded-lg border bg-app-surface p-5">
             <h2 className="font-semibold">{t(strings.nutritionPage.intake)}</h2>
             <p className="mt-2 text-sm text-app-muted-foreground">{t(strings.nutritionPage.intakeDescription)}</p>
             {!correctingIntake && (
@@ -572,8 +631,8 @@ export function NutritionPage() {
                 ))}
               </ul>
             )}
-          </div>
-          <SupplementSchedules
+          </div>}
+          {view === "supplements" && <SupplementSchedules
             workspaceId={workspaceId}
             today={today}
             onChange={() => setCoverageRevision((current) => current + 1)}
@@ -581,26 +640,7 @@ export function NutritionPage() {
               setScope("recorded");
               setCoverageRevision((current) => current + 1);
             }}
-          />
-          {targets.length === 0 ? (
-            <div className="rounded border border-dashed bg-app-surface p-6">
-              <h2 className="font-semibold">{t(strings.nutritionPage.noTargets)}</h2>
-              <p className="mt-2 text-app-muted-foreground">{t(strings.nutritionPage.noTargetsDescription)}</p>
-            </div>
-          ) : (
-            <ul aria-label={t(strings.nutritionPage.targetList)} className="divide-y rounded-lg border bg-app-surface">
-              {targets.map((target) => (
-                <li key={`${target.id}:${target.revision}`} className="p-4">
-                  <p className="font-medium text-app-foreground">{nutrientName(t, target.nutrientId)}</p>
-                  <p className="mt-1 text-sm text-app-muted-foreground">
-                    {target.lower !== "unknown" && lowerTargetLabel(t, target) + " · "}
-                    {target.upper !== "unknown" && t(strings.nutritionPage.maximum, { amount: target.upper }) + " · "}
-                    {target.scope.replace(/_/g, " ")} · {target.enforcement}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
+          />}
         </>
       )}
     </section>

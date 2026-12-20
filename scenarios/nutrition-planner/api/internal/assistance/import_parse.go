@@ -15,7 +15,12 @@ import (
 	"unicode/utf8"
 )
 
-const MaxRecipeFetchBytes = 512 << 10
+// MaxRecipeFetchBytes bounds the fetched page. Real recipe pages routinely
+// exceed half a megabyte once theme markup, styles, and scripts are included
+// even though the structured recipe data is a few kilobytes, so the ceiling
+// matches the URL fetcher's own 2 MiB default. Only the extracted recipe text
+// (MaxSourceBytes) is retained.
+const MaxRecipeFetchBytes = 2 << 20
 
 var (
 	ErrInvalidImportSource = errors.New("invalid meal import source")

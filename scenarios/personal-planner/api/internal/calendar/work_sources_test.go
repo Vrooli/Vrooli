@@ -8,9 +8,9 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// Every work item names a source row, old rows included: a request's app
-// wins, then a known origin app, else Planner's own tasks. An unknown origin
-// prefix or a store without the newer table or column never invents a row.
+// Every work item names a source row, old rows included: the registered app
+// its origin names, else Planner's own tasks. An unknown origin prefix or a
+// store without the origin column never invents a row.
 func TestWorkSourceIDsNameEveryWorkItem(t *testing.T) {
 	open := func(t *testing.T, statements ...string) *sql.DB {
 		t.Helper()
@@ -27,9 +27,7 @@ func TestWorkSourceIDsNameEveryWorkItem(t *testing.T) {
 	t.Run("current store", func(t *testing.T) {
 		db := open(t,
 			`CREATE TABLE work_items (id TEXT PRIMARY KEY, origin_ref TEXT NOT NULL DEFAULT '')`,
-			`CREATE TABLE scheduling_source_intents (work_item_id TEXT, source_id TEXT)`,
-			`INSERT INTO work_items(id,origin_ref) VALUES ('mine',''),('portfolio','portfolio:e1'),('unknown','someapp:x'),('requested','portfolio:e2')`,
-			`INSERT INTO scheduling_source_intents VALUES ('requested','content-desk')`,
+			`INSERT INTO work_items(id,origin_ref) VALUES ('mine',''),('portfolio','portfolio:e1'),('unknown','someapp:x'),('requested','content-desk:w2')`,
 		)
 		got, err := WorkSourceIDs(t.Context(), db, []string{"mine", "portfolio", "unknown", "requested", "missing"})
 		require.NoError(t, err)
@@ -38,7 +36,7 @@ func TestWorkSourceIDsNameEveryWorkItem(t *testing.T) {
 			"requested": AppSourceID("content-desk"), "missing": SourcePlannerTasks,
 		}, got)
 	})
-	t.Run("store before origins and intents", func(t *testing.T) {
+	t.Run("store before origins", func(t *testing.T) {
 		db := open(t, `CREATE TABLE work_items (id TEXT PRIMARY KEY)`, `INSERT INTO work_items(id) VALUES ('old')`)
 		got, err := WorkSourceIDs(t.Context(), db, []string{"old"})
 		require.NoError(t, err)

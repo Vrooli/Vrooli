@@ -18,6 +18,11 @@ const previewProfile = vi.hoisted(() => vi.fn());
 vi.mock("../../api/profile", () => ({ getProfile, saveProfileDraft, previewProfile, applyProfile }));
 vi.mock("../../api/workspace", () => ({ ensureWorkspace: vi.fn().mockResolvedValue({ id: "w1" }) }));
 
+const ensureReferenceTargets = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+const buildFirstWeek = vi.hoisted(() => vi.fn().mockResolvedValue({ created: false, reason: "incomplete" }));
+vi.mock("./referenceTargets", () => ({ ensureReferenceTargets }));
+vi.mock("./firstWeek", () => ({ buildFirstWeek }));
+
 const copy = strings.setupWizard;
 const impactCopy = strings.setupPlanImpact;
 Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
@@ -71,8 +76,9 @@ describe("OnboardingPage", () => {
     expect(await screen.findByRole("heading", { name: copy.kitchen })).toBeInTheDocument();
     expect(saveProfileDraft).toHaveBeenLastCalledWith("w1", JSON.stringify({
       setupDraft: {
-        preset: "vegan", allergies: "soy", excludedGroups: ["fish"], appliances: equipmentCatalog.appliances.map(({ id }) => id), cookware: [], mealSlots: [],
-        householdServings: "1", cost: .34, effort: .33, variety: .33, step: 1,
+        preset: "vegan", allergies: "soy", excludedGroups: ["fish"], appliances: equipmentCatalog.appliances.map(({ id }) => id), cookware: [], mealSlots: ["breakfast", "lunch", "dinner"],
+        householdServings: "1", cost: .34, effort: .33, variety: .33,
+        ageYears: "30", energySex: "male", heightCm: "", weightKg: "81.6", activityLevel: "active", step: 1,
       },
     }), 0n);
     await user.click(screen.getByRole("button", { name: copy.back }));
@@ -107,8 +113,7 @@ describe("OnboardingPage", () => {
     await user.type(screen.getByLabelText(copy.allergyQuestion), "soy");
     await user.click(screen.getByRole("checkbox", { name: strings.kitchenFood.fish }));
     await reachRhythm(user);
-    await user.click(screen.getByLabelText(copy.mealLabels.breakfast));
-    await user.click(screen.getByLabelText(copy.mealLabels.lunch));
+    await user.click(screen.getByLabelText(copy.mealLabels.dinner));
     const servings = screen.getByLabelText(strings.kitchenPreferences.householdServings);
     await user.clear(servings);
     await user.type(servings, "2");
@@ -126,9 +131,13 @@ describe("OnboardingPage", () => {
     await screen.findByRole("heading", { name: strings.setupReady.title });
     expect(applyProfile).toHaveBeenCalledWith(expect.objectContaining({
       workspaceId: "w1", expectedRevision: 3n, completeSetup: true, householdServings: 2, allergies: ["soy"], excludedGroups: ["fish"],
-      setupDraftJson: JSON.stringify({ step: 3, mealSlots: ["breakfast", "lunch"] }),
+      setupDraftJson: JSON.stringify({
+        step: 3, mealSlots: ["breakfast", "lunch"],
+        personalNutritionProfile: { ageYears: 30, sex: "male", weightKg: 81.6, activityLevel: "active" },
+      }),
     }));
     expect(saveProfileDraft).toHaveBeenCalledTimes(3);
+    expect(buildFirstWeek).toHaveBeenCalledWith("w1", ["breakfast", "lunch"]);
   });
 
     // [REQ:WS-004]

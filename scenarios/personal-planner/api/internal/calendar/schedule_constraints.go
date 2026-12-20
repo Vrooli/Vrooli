@@ -5,12 +5,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
 	"github.com/vrooli/api-core/database"
 
+	"personal-planner/internal/placement"
 	"personal-planner/internal/temporal"
 	"personal-planner/internal/workdeps"
 	"personal-planner/internal/workspace"
@@ -59,7 +59,7 @@ func (r *sqliteRepository) ListToday(ctx context.Context, date string) (Today, e
 	if err != nil {
 		return Today{}, err
 	}
-	legacyPotential := intervalUnionMinutes(day.unprotected)
+	legacyPotential := placement.UnionMinutes(day.unprotected)
 	today := Today{Allocations: day.allocations, WorkReadiness: readiness, Holds: day.holds(), LocalDate: date, Timezone: day.location.String(),
 		AvailableMinutes:   max(0, legacyPotential-day.configuredReserve),
 		DatedDemandMinutes: day.dated, TimedOccupancyMinutes: day.timed, WholeDay: day.capacityTotals(),
@@ -77,31 +77,23 @@ func (r *sqliteRepository) ListToday(ctx context.Context, date string) (Today, e
 }
 
 func intersectionMinutes(items, windows []capacityInterval) int {
-	var occupied []capacityInterval
-	for _, item := range items {
-		for _, window := range windows {
-			if start, end := max(item.start, window.start), min(item.end, window.end); start < end {
-				occupied = append(occupied, capacityInterval{start, end})
-			}
-		}
-	}
-	return intervalUnionMinutes(occupied)
+	return placement.UnionMinutes(placement.Intersect(items, windows))
 }
 
 func (d *daySchedule) applyBudget() {
-	potential := intervalUnionMinutes(d.windows)
+	potential := placement.UnionMinutes(d.windows)
 	d.reserveMinutes = min(d.configuredReserve, potential)
 	d.available = potential - d.reserveMinutes
 }
 
 func (d daySchedule) capacityTotals() CapacityTotals {
-	availability := intervalUnionMinutes(d.availability)
-	unprotected := intervalUnionMinutes(d.unprotected)
+	availability := placement.UnionMinutes(d.availability)
+	unprotected := placement.UnionMinutes(d.unprotected)
 	potential := d.available + d.reserveMinutes
 	planned := d.timed + d.dated
 	return CapacityTotals{
 		AvailabilityMinutes: availability, ProtectedMinutes: availability - unprotected,
-		FixedBusyMinutes:         unprotected - intervalUnionMinutes(d.windows),
+		FixedBusyMinutes:         unprotected - placement.UnionMinutes(d.windows),
 		PotentialCapacityMinutes: potential, ReserveMinutes: d.reserveMinutes, AllocatableBudgetMinutes: d.available,
 		PlannedOccupancyMinutes: planned, SafeSpareMinutes: d.breathingRoom(), UnallocatedRoomMinutes: max(0, potential-planned),
 		TimedOccupancyMinutes: d.timed, DatedDemandMinutes: d.dated, ElapsedOccupancyMinutes: d.elapsedOccupied,
@@ -113,23 +105,16 @@ func (d daySchedule) breathingRoom() int {
 }
 
 func (d daySchedule) fits(start, duration int) bool {
-	end := start + duration
-	if start < 0 || end > 1440 || overlapsAny(d.occupied, start, end) {
-		return false
-	}
-	for _, window := range d.windows {
-		if start >= window.start && end <= window.end {
-			return true
-		}
-	}
-	return false
+	return placement.Contains(d.freeIntervals(duration), start, start+duration)
 }
 
 func (r *sqliteRepository) daySchedule(ctx context.Context, db database.SQLExecutor, date, excludeID string) (daySchedule, error) {
-	return r.buildDaySchedule(ctx, db, eventOwnerSubject(ctx), date, excludeID, nil)
+	return r.buildDaySchedule(ctx, db, eventOwnerSubject(ctx), date, excludeID, nil, nil)
 }
 
-func (r *sqliteRepository) buildDaySchedule(ctx context.Context, db database.SQLExecutor, owner, date, excludeID string, draft *AvailabilityDraft) (daySchedule, error) {
+// buildDaySchedule reads one day. Allocations matching excludeID or skip
+// (when set) are listed but take no capacity.
+func (r *sqliteRepository) buildDaySchedule(ctx context.Context, db database.SQLExecutor, owner, date, excludeID string, draft *AvailabilityDraft, skip func(Allocation) bool) (daySchedule, error) {
 	day, err := readAvailability(ctx, db, owner, date, draft)
 	if err != nil {
 		return daySchedule{}, err
@@ -139,7 +124,7 @@ func (r *sqliteRepository) buildDaySchedule(ctx context.Context, db database.SQL
 		return daySchedule{}, err
 	}
 	for _, a := range day.allocations {
-		if a.ID == excludeID {
+		if a.ID == excludeID || skip != nil && skip(a) {
 			continue
 		}
 		day.reserve(a)
@@ -170,11 +155,11 @@ func (r *sqliteRepository) buildDaySchedule(ctx context.Context, db database.SQL
 		if kinds.counts(hold.source) {
 			day.native = append(day.native, hold.DayHold)
 		} else {
-			day.uncounted = append(day.uncounted, capacityInterval{hold.Start, hold.End})
+			day.uncounted = append(day.uncounted, capacityInterval{Start: hold.Start, End: hold.End})
 		}
 	}
 	fixed := day.fixedBusy()
-	day.windows = subtractIntervals(day.unprotected, fixed)
+	day.windows = placement.Subtract(day.unprotected, fixed)
 	day.occupied = append(day.occupied, fixed...)
 	day.applyBudget()
 	return day, nil
@@ -191,7 +176,7 @@ func (d *daySchedule) reserve(a Allocation) {
 		d.dated += a.DurationMinutes
 	} else {
 		duration := a.DurationMinutes + a.SetupMinutes
-		d.occupied = append(d.occupied, capacityInterval{a.StartMinutes, a.StartMinutes + duration})
+		d.occupied = append(d.occupied, capacityInterval{Start: a.StartMinutes, End: a.StartMinutes + duration})
 		d.timed += duration
 	}
 }
@@ -225,11 +210,11 @@ func (day daySchedule) validatePlacement(a Allocation, origin placementOrigin) e
 	if !a.Dated && (a.StartMinutes < 0 || end > 1440) {
 		return ErrInvalidAllocation{"start_minutes", "the session must start and end within its day"}
 	}
-	if !a.Dated && overlapsAny(day.occupied, a.StartMinutes, end) {
+	if !a.Dated && placement.Overlaps(day.occupied, a.StartMinutes, end) {
 		return ErrAllocationConflict{}
 	}
 	// Even the owner cannot reserve more time than the day holds.
-	if left := 1440 - intervalUnionMinutes(append([]capacityInterval(nil), day.occupied...)) - day.dated; occupancy > left {
+	if left := 1440 - placement.UnionMinutes(append([]capacityInterval(nil), day.occupied...)) - day.dated; occupancy > left {
 		return ErrAllocationConflict{Reason: fmt.Sprintf("allocation needs %d minutes but %s has %d minutes left", occupancy, a.LocalDate, max(0, left))}
 	}
 	if origin == ownerPlacement {
@@ -294,7 +279,7 @@ func readAvailability(ctx context.Context, db database.SQLExecutor, owner, date 
 		if rule.StartMinute < 0 || rule.EndMinute > 1440 || rule.StartMinute >= rule.EndMinute {
 			return daySchedule{}, ErrInvalidCalendarData{Field: "availability interval"}
 		}
-		windows = append(windows, capacityInterval{rule.StartMinute, rule.EndMinute})
+		windows = append(windows, capacityInterval{Start: rule.StartMinute, End: rule.EndMinute})
 	}
 	rows, err := db.QueryContext(ctx, `SELECT start_minute,end_minute,kind FROM `+exceptionsTable+` WHERE `+ownerClause+`date=?`, append(ownerArgs, date)...)
 	if err != nil {
@@ -305,10 +290,10 @@ func readAvailability(ctx context.Context, db database.SQLExecutor, owner, date 
 	for rows.Next() {
 		var i capacityInterval
 		var kind string
-		if err := rows.Scan(&i.start, &i.end, &kind); err != nil {
+		if err := rows.Scan(&i.Start, &i.End, &kind); err != nil {
 			return daySchedule{}, err
 		}
-		if i.start < 0 || i.end > 1440 || i.start >= i.end {
+		if i.Start < 0 || i.End > 1440 || i.Start >= i.End {
 			return daySchedule{}, ErrInvalidCalendarData{Field: "availability exception interval"}
 		}
 		if kind == "extra" {
@@ -323,12 +308,12 @@ func readAvailability(ctx context.Context, db database.SQLExecutor, owner, date 
 	if draft != nil {
 		windows = nil
 		if !draft.Protected {
-			windows = []capacityInterval{{draft.StartMinute, draft.EndMinute}}
+			windows = []capacityInterval{{Start: draft.StartMinute, End: draft.EndMinute}}
 		}
 	}
-	windows = mergeIntervals(windows)
+	windows = placement.Merge(windows)
 	return daySchedule{configuredReserve: reserve, availability: windows,
-		unprotected: subtractIntervals(windows, protected), location: location}, nil
+		unprotected: placement.Subtract(windows, protected), location: location}, nil
 }
 
 // weeklyHours reads the owner's effective week. The ownerless legacy tables
@@ -358,46 +343,6 @@ func weeklyHours(ctx context.Context, db database.SQLExecutor, owner, timezone s
 		week = workspace.DefaultWeeklyHours(timezone)
 	}
 	return week, nil
-}
-
-func mergeIntervals(items []capacityInterval) []capacityInterval {
-	items = append([]capacityInterval(nil), items...)
-	sort.Slice(items, func(i, j int) bool { return items[i].start < items[j].start })
-	var merged []capacityInterval
-	for _, item := range items {
-		if item.start >= item.end {
-			continue
-		}
-		if last := len(merged) - 1; last >= 0 && item.start <= merged[last].end {
-			merged[last].end = max(merged[last].end, item.end)
-		} else {
-			merged = append(merged, item)
-		}
-	}
-	return merged
-}
-
-func subtractIntervals(windows, protected []capacityInterval) []capacityInterval {
-	protected = mergeIntervals(protected)
-	var usable []capacityInterval
-	for _, window := range mergeIntervals(windows) {
-		for _, exclusion := range protected {
-			if exclusion.end <= window.start {
-				continue
-			}
-			if exclusion.start >= window.end {
-				break
-			}
-			if window.start < exclusion.start {
-				usable = append(usable, capacityInterval{window.start, exclusion.start})
-			}
-			window.start = exclusion.end
-		}
-		if window.start < window.end {
-			usable = append(usable, window)
-		}
-	}
-	return usable
 }
 
 // sourcedHold is a busy interval with the calendar source it belongs to.
@@ -467,17 +412,17 @@ func nativeBusy(ctx context.Context, db database.SQLExecutor, owner, date string
 		}
 		var spans []capacityInterval
 		for _, span := range temporal.WallSpans(eventStart, eventEnd, location) {
-			spans = append(spans, capacityInterval{span.StartMinute, span.EndMinute})
+			spans = append(spans, capacityInterval{Start: span.StartMinute, End: span.EndMinute})
 		}
-		for _, span := range mergeIntervals(spans) {
-			hold.Start, hold.End = span.start, span.end
+		for _, span := range placement.Merge(spans) {
+			hold.Start, hold.End = span.Start, span.End
 			result = append(result, hold)
 		}
 	}
 	return result, rows.Err()
 }
 
-const allocationColumns = `a.id,a.work_item_id,w.title,w.source_label,a.local_date,a.start_minutes,a.duration_minutes,a.state,a.created_at,COALESCE(d.setup_minutes,0),COALESCE(d.revision,1),COALESCE(d.parent_allocation_id,''),COALESCE(c.source_allocation_id,''),w.status='complete',l.allocation_id IS NOT NULL`
+const allocationColumns = `a.id,a.work_item_id,w.title,w.source_label,a.local_date,a.start_minutes,a.duration_minutes,a.state,a.created_at,COALESCE(d.setup_minutes,0),COALESCE(d.revision,1),COALESCE(d.parent_allocation_id,''),COALESCE(c.source_allocation_id,''),w.status='complete',l.allocation_id IS NOT NULL,` + flexibleAllocation
 const allocationJoins = ` FROM calendar_allocations a JOIN work_items w ON w.id=a.work_item_id
 	LEFT JOIN calendar_allocation_details d ON d.allocation_id=a.id LEFT JOIN allocation_carry_forwards c ON c.carried_allocation_id=a.id
 	LEFT JOIN calendar_allocation_locks l ON l.allocation_id=a.id `
@@ -485,7 +430,7 @@ const allocationJoins = ` FROM calendar_allocations a JOIN work_items w ON w.id=
 func scanAllocation(row interface{ Scan(...any) error }) (Allocation, error) {
 	var a Allocation
 	var created string
-	err := row.Scan(&a.ID, &a.WorkItemID, &a.Title, &a.SourceLabel, &a.LocalDate, &a.StartMinutes, &a.DurationMinutes, &a.State, &created, &a.SetupMinutes, &a.Revision, &a.ParentAllocationID, &a.CarriedFromID, &a.WorkCompleted, &a.Locked)
+	err := row.Scan(&a.ID, &a.WorkItemID, &a.Title, &a.SourceLabel, &a.LocalDate, &a.StartMinutes, &a.DurationMinutes, &a.State, &created, &a.SetupMinutes, &a.Revision, &a.ParentAllocationID, &a.CarriedFromID, &a.WorkCompleted, &a.Locked, &a.Flexible)
 	if err != nil {
 		return Allocation{}, err
 	}

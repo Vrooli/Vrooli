@@ -57,4 +57,13 @@ describe("workspace API", () => {
     await expect(ensureWorkspace({ fresh: true })).rejects.toThrow("workspace is unavailable");
     expect(createWorkspace).not.toHaveBeenCalled();
   });
+
+  it("shares concurrent bootstrap calls without retaining a stale workspace", async () => {
+    const first = create(WorkspaceSchema, { id: "first" });
+    const next = create(WorkspaceSchema, { id: "next" });
+    listWorkspaces.mockResolvedValueOnce({ workspaces: [first] }).mockResolvedValue({ workspaces: [next] });
+    await expect(Promise.all([ensureWorkspace(), ensureWorkspace()])).resolves.toEqual([first, first]);
+    await expect(ensureWorkspace()).resolves.toBe(next);
+    expect(listWorkspaces).toHaveBeenCalledTimes(2);
+  });
 });

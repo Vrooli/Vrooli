@@ -1,22 +1,9 @@
 package review
 
 import (
-	"github.com/vrooli/api-core/endpoints"
 	gc "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/review/review_v1connect"
 	"personal-planner/internal/module"
 )
-
-func deliverySettingsREST(request module.RESTPayload) *module.RESTException {
-	return &module.RESTException{
-		Reason: endpoints.RESTReasonBrowserSurface,
-		Note:   "Private Settings browser controls for opting in to reminder delivery and viewing current acceptance status.",
-		ProtoPayloads: &module.RESTProtoPayloads{
-			Request:  request,
-			Response: module.RESTPayload{Transport: "json", Conformance: "external_shape"},
-			Error:    module.RESTPayload{Transport: "json", Conformance: "external_shape"},
-		},
-	}
-}
 
 var Endpoints = []module.EndpointDescriptor{
 	{ID: "review_learning", Path: gc.ReviewServiceGetLearningReviewProcedure, Method: "POST", Summary: "Read evidence-linked learning", Description: "Compares confirmed completed-work evidence and shows any currently qualified reserve offer.", Category: "review"},
@@ -32,8 +19,7 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "review_set_estimate_padding", Path: gc.ReviewServiceSetEstimatePaddingProcedure, Method: "POST", Summary: "Choose estimate padding", Description: "Turns history-based padding of new estimates on or off per task kind.", Category: "review"},
 	{ID: "review_get_weekly_priorities", Path: gc.ReviewServiceGetWeeklyPrioritiesProcedure, Method: "POST", Summary: "Read weekly priorities", Description: "Reads the up to three work items or goals chosen for a week.", Category: "review"},
 	{ID: "review_set_weekly_priorities", Path: gc.ReviewServiceSetWeeklyPrioritiesProcedure, Method: "POST", Summary: "Choose weekly priorities", Description: "Replaces a week's top three work items or goals at its revision.", Category: "review"},
-	{ID: "review_get_reminder_delivery", Path: gc.ReviewServiceGetReminderDeliveryProcedure, Method: "POST", Summary: "Read reminder delivery", Description: "Reads which reminders Notification Hub sends, the daily and weekly review times, and the sender's state.", Category: "review"},
-	{ID: "review_set_reminder_delivery", Path: gc.ReviewServiceSetReminderDeliveryProcedure, Method: "POST", Summary: "Choose reminder delivery", Description: "Replaces the reminder kinds and review times at their revision for the linked owner.", Category: "review"},
-	{ID: "review_delivery_settings", Path: deliveryPreferencesPath, Method: "GET", Summary: "Read private notification delivery settings and status", Category: "review", RESTException: deliverySettingsREST(module.RESTPayload{Transport: "none", Conformance: "none"})},
-	{ID: "review_save_delivery_settings", Path: deliveryPreferencesPath, Method: "PUT", Summary: "Save notification delivery choices for the linked owner", Category: "review", RESTException: deliverySettingsREST(module.RESTPayload{Transport: "json", Conformance: "external_shape"})},
+	{ID: "review_get_reminder_settings", Path: gc.ReviewServiceGetReminderSettingsProcedure, Method: "POST", Summary: "Read reminder settings", Description: "Reads the reminder category table, the owner's choice per category, muted apps, quiet hours and whether phone delivery through Notification Hub works.", Category: "review"},
+	{ID: "review_set_reminder_settings", Path: gc.ReviewServiceSetReminderSettingsProcedure, Method: "POST", Summary: "Choose reminders", Description: "Replaces reminder choices, muted apps and quiet hours at their revision; phone delivery needs the linked owner.", Category: "review"},
+	{ID: "review_list_due_reminders", Path: gc.ReviewServiceListDueRemindersProcedure, Method: "POST", Summary: "List reminders due now", Description: "Lists the reminders due now for the open app, named per item.", Category: "review"},
 }

@@ -290,3 +290,37 @@ func proteinCoverage(t *testing.T, coverage *v1.CoverageSlice) *v1.CoverageNutri
 	t.Fatal("missing protein coverage")
 	return nil
 }
+
+func TestActivityLogThroughConnect(t *testing.T) {
+	ctx := t.Context()
+	client, _, _, home, demo := newNutritionClient(t)
+	input := &v1.RecordActivityRequest{WorkspaceId: home, Id: "walk-1", Date: testDate, Description: " Walk "}
+	result, err := client.RecordActivity(ctx, connect.NewRequest(input))
+	require.NoError(t, err)
+	require.Equal(t, "Walk", result.Msg.Activity.Description)
+	require.Nil(t, result.Msg.Activity.EnergyKcal)
+	input.EnergyKcal = proto.String("42.5")
+	_, err = client.RecordActivity(ctx, connect.NewRequest(input))
+	require.NoError(t, err)
+	for _, bad := range []string{"-1", "NaN", "1e12", "25 kcal"} {
+		input.EnergyKcal = proto.String(bad)
+		_, err = client.RecordActivity(ctx, connect.NewRequest(input))
+		require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	}
+	list := func(ws, date string) []*v1.Activity {
+		res, err := client.ListActivities(ctx, connect.NewRequest(&v1.ListActivitiesRequest{WorkspaceId: ws, Date: date}))
+		require.NoError(t, err)
+		return res.Msg.Activities
+	}
+	require.Empty(t, list(demo, testDate))
+	require.Empty(t, list(home, "2026-12-01"))
+	items := list(home, testDate)
+	require.Len(t, items, 1)
+	require.Equal(t, "42.5", items[0].GetEnergyKcal())
+	_, err = client.DeleteActivity(ctx, connect.NewRequest(&v1.DeleteActivityRequest{WorkspaceId: demo, Id: input.Id}))
+	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	deleted, err := client.DeleteActivity(ctx, connect.NewRequest(&v1.DeleteActivityRequest{WorkspaceId: home, Id: input.Id}))
+	require.NoError(t, err)
+	require.True(t, proto.Equal(items[0], deleted.Msg.Activity))
+	require.Empty(t, list(home, testDate))
+}

@@ -20,6 +20,7 @@ const RESTORE_FAMILIES = [
   ["workspace", copy.families.workspace], ["recipe", copy.families.recipes], ["recipe_revision", copy.families.recipeHistory], ["plan", copy.families.plan],
   ["shopping_state", copy.families.shopping], ["nutrition_target", copy.families.targets], ["profile", copy.families.profile],
   ["intake_event", copy.families.intake], ["supplement_schedule", copy.families.supplements],
+  ["activity", strings.layout.movement.title],
   ["supplement_schedule_revision", copy.families.supplementHistory],
   ["catalog_revision", copy.families.foodEvidence], ["meal_intake", copy.families.mealPortions],
   ["stock_event", copy.families.stock], ["stock_batch", copy.families.batches],

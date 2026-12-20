@@ -1,8 +1,11 @@
+import { EatingStrip, TodayShoppingCard } from "./TodaySidebar";
+import { TodayTimeline } from "./TodayTimeline";
+import "./today.css";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { Trans } from "react-i18next";
-import { ArrowRight, CalendarDays, Clock3, ListChecks, ShoppingBasket } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowRight, CalendarDays, Clock3 } from "lucide-react";
+import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import { OverlayActionBar, OVERLAY_ACTION_BAR_CONTRACT } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { strings } from "../../consts/strings";
 import { i18n, useTranslation } from "../../i18n";
@@ -11,24 +14,32 @@ import { formatDate, formatList, formatNumber } from "../../i18n/format";
 import { applyPlan, exploreRecipes, generatePlan, getPlan, getPreparedCoverage, previewSwap, type ExploreFitReason, type ExploreRecipe, type PlanDraft, type PlanOccurrence, type PreparedCoverageGroup, type SavedMealEligibility } from "../../api/planning";
 import { mealFromSwapChanges, type PreferenceMeal } from "../../api/preferences";
 import { MealDeviationFeedback, SwapFeedback } from "../preferences/MealFeedback";
+import { TodayWeekStrip } from "./TodayWeekStrip";
 import { SwapUndo } from "../week/SwapUndo";
-import { setMealIntake } from "../../api/nutrition";
+import { setMealIntake, type CoverageSlice } from "../../api/nutrition";
 import { CoverageTable, NutritionScopeTabs, SwapNutrition } from "../nutrition/CoverageTable";
 import { scopeDescriptions, type NutritionScope } from "../nutrition/nutrients";
 import { PlanNutritionReview } from "../nutrition/PlanNutritionReview";
 import { useCoverage } from "../nutrition/useCoverage";
 import { listCatalogRevisions, type CatalogRevision } from "../../api/catalog";
-import { getRecipe } from "../../api/recipes";
+import { mealCoverageQuery } from "./useMealCoverage";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { getRecipe, getRecipeRevision } from "../../api/recipes";
 import { getProfile } from "../../api/profile";
 import { ensureWorkspace } from "../../api/workspace";
+import { getMealTiming, type TimingWindow } from "../../api/timing";
+import { listFastSchedules, type FastSchedule } from "../../api/fasting";
 import { listSupplementSchedules, scheduleAppliesOnLocalDate, type SupplementSchedule } from "../../api/supplement";
 import { useDialogFocusTrap } from "../../lib/useDialogFocusTrap";
 import { leftoverReviewPath, prepRecipePath } from "../../lib/prepLinks";
-import { localDateString } from "../../lib/dates";
+import { clockMinute, localDateString, localInstantString, minuteClock } from "../../lib/dates";
 import { isFlexibleMeal, mealPrioritiesPath } from "../../lib/priorityScope";
 import { selectors } from "../../consts/selectors";
 import { scheduledSupplementNutrients } from "../../lib/supplementNutrition";
 import { MealMediaFrame } from "../media/mealMedia";
+import { Plate } from "../../nooch/Plate";
+import { FuelCard } from "../../nooch/FuelCard";
+import { NoochIcon } from "../../nooch/icons";
 import { PrepImpact } from "../week/WeekPrep";
 import { ActualDraftReview } from "../offline/ActualDraftReview";
 import { CookingRecovery } from "./CookingRecovery";
@@ -67,29 +78,18 @@ function localizedMealSlot(slot?: string) {
   }
 }
 
-function focusMeal(occurrences: readonly PlanOccurrence[] = [], at = new Date()) {
-  const mealSlots = ["breakfast", "lunch", "dinner"];
-  const next = at.getHours() < 11 ? 0 : at.getHours() < 15 ? 1 : 2;
-  const order = [...mealSlots.slice(next), ...mealSlots.slice(0, next).reverse()];
-  for (const slot of order) {
-    const planned = occurrences.find((item) => item.recipeId && item.slotName?.toLowerCase() === slot);
-    if (planned) return planned;
-  }
-  return occurrences.find((item) => item.recipeId) ?? occurrences[0];
-}
-
 function occurrenceKey(item?: Pick<PlanOccurrence, "date" | "slotName">) {
   return item ? `${item.date}:${item.slotName ?? "meal"}` : "";
 }
 
 export function TodayPage() {
+  const tools = useOutletContext<{ openCapture: () => void; openMovement: () => void; openPrep: (minutes: number) => void } | undefined>();
   const { t } = useTranslation();
   const [draft, setDraft] = useState<PlanDraft>();
   const [savedDraft, setSavedDraft] = useState<PlanDraft>();
   const [latestSwapUndoId, setLatestSwapUndoId] = useState<string>();
   const todayHeading = useRef<HTMLHeadingElement>(null);
   const mealHeading = useRef<HTMLHeadingElement>(null);
-  const weekHeading = useRef<HTMLHeadingElement>(null);
   const [savedMealEligibility, setSavedMealEligibility] = useState<SavedMealEligibility>();
   const [hasSavedPlan, setHasSavedPlan] = useState(false);
   const [staleToday, setStaleToday] = useState(false);
@@ -118,6 +118,8 @@ export function TodayPage() {
   const [supplements, setSupplements] = useState<SupplementSchedule[]>([]);
   const [catalog, setCatalog] = useState<CatalogRevision[]>([]);
   const [supplementState, setSupplementState] = useState<"loading" | "ready" | "error">("loading");
+  const [timingWindows, setTimingWindows] = useState<TimingWindow[]>([]);
+  const [fastSchedules, setFastSchedules] = useState<FastSchedule[]>([]);
   const [swapOpen, setSwapOpen] = useState(false);
   const [replacementId, setReplacementId] = useState("");
   const [swapReason, setSwapReason] = useState<SwapReason>();
@@ -131,7 +133,37 @@ export function TodayPage() {
   const swapReviewTrigger = useRef<HTMLButtonElement | null>(null);
   const returnToSwapChoices = useRef(false);
   const navigate = useNavigate();
-  const occurrence = draft?.occurrences.find((item) => occurrenceKey(item) === selectedOccurrenceKey) ?? focusMeal(draft?.occurrences);
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => {
+    let timer: number;
+    const tick = () => {
+      window.clearTimeout(timer);
+      const at = new Date();
+      setClock(at);
+      timer = window.setTimeout(tick, 60_000 - at.getTime() % 60_000);
+    };
+    tick();
+    window.addEventListener("focus", tick);
+    return () => { window.clearTimeout(timer); window.removeEventListener("focus", tick); };
+  }, []);
+  const todayLocal = localDateString(clock);
+  const dueSupplements = supplements.filter((schedule) => scheduleAppliesOnLocalDate(schedule, todayLocal));
+  const coverage = useCoverage(workspaceId, todayLocal, todayLocal, draft, intakeRefresh, state === "ready");
+  const daily = coverage.days[0];
+  const dayGroup = [0, 6].includes(clock.getDay()) ? "weekend" : "weekday";
+  const eatMinute = (slot?: string) => (slot ? eatMinuteFor(timingWindows, slot, dayGroup) : undefined);
+  const eatenSlots = new Set((daily?.mealIntakes ?? []).map((recorded) => recorded.slotName));
+  const todayOccurrences = (draft?.occurrences ?? [])
+    .filter((item) => item.date === todayLocal)
+    .slice()
+    .sort((left, right) => orderMinute(eatMinute(left.slotName), left.slotName) - orderMinute(eatMinute(right.slotName), right.slotName));
+
+  // Explicit selections allow review and corrections. Automatic focus follows
+  // the first outstanding meal as coverage and timing arrive independently.
+  const remainingMeals = todayOccurrences.filter(item => item.recipeId && !eatenSlots.has(item.slotName ?? "meal"));
+  const occurrence = draft?.occurrences.find(item => occurrenceKey(item) === selectedOccurrenceKey)
+    ?? remainingMeals[0] ?? todayOccurrences.find(item => item.recipeId) ?? draft?.occurrences[0];
+  const recordedFocus = occurrence?.date === todayLocal && eatenSlots.has(occurrence.slotName ?? "meal");
   const prepDay = draft?.prep?.days.find((day) => day.date === occurrence?.date);
   const prepMeal = prepDay?.meals.find((meal) => meal.slotName === (occurrence?.slotName ?? "meal"));
   const isBatchSource = !occurrence?.leftoverSourceDate && Boolean(prepMeal?.batchYield);
@@ -142,10 +174,6 @@ export function TodayPage() {
   const todayChanges = describeTodayChanges(savedDraft, draft);
   const reviewingDraft = hasDraft && draft !== savedDraft;
   const requiredNutritionConflict = draft?.nutritionFit?.some((day) => day.status === "required_conflict");
-  const todayLocal = localDateString();
-  const dueSupplements = supplements.filter((schedule) => scheduleAppliesOnLocalDate(schedule, todayLocal));
-  const coverage = useCoverage(workspaceId, todayLocal, todayLocal, draft, intakeRefresh, state === "ready");
-  const daily = coverage.days[0];
   const intake = daily?.mealIntakes.find((item) => item.slotName === (occurrence?.slotName ?? "meal"));
   const savedMealFinding = !intake && occurrence?.date === todayLocal && occurrence.recipeId &&
     savedMealEligibility && !savedMealEligibility.unavailable &&
@@ -164,6 +192,17 @@ export function TodayPage() {
   const mealSlot = occurrence?.slotName ?? "meal";
   const recipeId = occurrence?.recipeId;
   const recipeRevision = occurrence?.recipeRevision;
+  const { data: ingredients } = useQuery({
+    queryKey: ["meal-ingredients", workspaceId, recipeId, recipeRevision],
+    enabled: Boolean(workspaceId && recipeId && recipeRevision),
+    queryFn: async () => {
+      if (!recipeId || !recipeRevision) return [];
+      const recipe = await getRecipeRevision(workspaceId, recipeId, BigInt(recipeRevision));
+      return recipe.ingredients;
+    },
+    staleTime: Infinity,
+    retry: false,
+  });
   const savedRevision = savedDraft?.currentRevision;
   const preparedKey = !reviewingDraft && mealDate && recipeId && savedRevision !== undefined
     ? JSON.stringify([workspaceId, mealDate, mealSlot, recipeId, recipeRevision, String(savedRevision)])
@@ -187,6 +226,71 @@ export function TodayPage() {
   const checkingPreparation = Boolean(preparedKey && preparedCheck?.key !== preparedKey && intakeDrafts.online);
   const canLog = Boolean(!needsPreparedIntake && draft && draft === savedDraft && hasSavedPlan && occurrence?.recipeId && occurrence.recipeRevision && occurrence.quantity && /^\d+(\.\d+)?$/.test(occurrence.quantity) && Number(occurrence.quantity) > 0 && (!intake || intake.recipeId === occurrence.recipeId && intake.recipeRevision === BigInt(occurrence.recipeRevision)));
   const selectedCoverage = daily?.[nutritionScope];
+  // The one sentence that answers the day (redesign principle: answer first).
+  // It reads the same coverage the fuel card does: the plan is where the day
+  // lands, the recorded slice is what is already eaten, and the first target is
+  // the goal. Unknown stays unknown — the clause is only added when known.
+  const dayAnswer = (() => {
+    if (!hasSavedPlan && !hasDraft) return t(strings.today.day.answer.nothing);
+    const mealCount = remainingMeals.length;
+    const remaining = mealCount === 0 && eatenSlots.size ? t(strings.today.board.allRecorded) : mealCount === 1
+      ? t(strings.today.day.answer.remainingOne)
+      : t(strings.today.day.answer.remainingMany, { count: mealCount });
+    const planned = coverage.state === "ready" ? daily?.planned?.nutrients.find((nutrient) => nutrient.nutrientId === "energy_kcal") : undefined;
+    const recorded = coverage.state === "ready" ? daily?.recorded?.nutrients.find((nutrient) => nutrient.nutrientId === "energy_kcal") : undefined;
+    const forecast = coverage.state === "ready" ? daily?.expected?.nutrients.find(item => item.nutrientId === "energy_kcal") : undefined;
+    const land = knownNumber(forecast?.known) ?? knownNumber(planned?.known) ?? knownNumber(recorded?.known);
+    const target = planned?.targets[0] ?? forecast?.targets[0] ?? recorded?.targets[0];
+    const lower = knownNumber(target?.lower);
+    const upper = knownNumber(target?.upper);
+    const landingText = land === undefined ? "" : t(strings.today.day.answer.landing, { kcal: formatNumber(Math.round(land)) });
+    let fitText = "";
+    if (land !== undefined && lower !== undefined && upper !== undefined) {
+      fitText = land < lower ? t(strings.today.day.answer.short, { kcal: formatNumber(Math.round(lower - land)) })
+        : land > upper ? t(strings.today.day.answer.over, { kcal: formatNumber(Math.round(land - upper)) })
+          : t(strings.today.day.answer.inside);
+    }
+    return t(strings.today.day.answer.summary, { remaining, landingText, fitText });
+  })();
+
+  // The redesign's clock: the learned eating window for this slot, the live fast
+  // and the per-meal facts. All are read-only projections of real data.
+  const nowMinute = clock.getHours() * 60 + clock.getMinutes();
+  const occurrenceMinute = eatMinute(occurrence?.slotName);
+  const yesterday = new Date(clock.getFullYear(), clock.getMonth(), clock.getDate() - 1);
+  const fastSchedule = fastSchedules.find(schedule => {
+    const window = describeFast(schedule, nowMinute);
+    return window && !window.eating && window.elapsed > nowMinute && scheduledOn(schedule, yesterday);
+  }) ?? fastSchedules.find(schedule => scheduledOn(schedule, clock));
+  const closesToday = scheduledOn(fastSchedule, clock);
+  const windowState = describeFast(fastSchedule, nowMinute);
+  const fast = windowState && !windowState.eating && windowState.elapsed > nowMinute && !scheduledOn(fastSchedule, yesterday)
+    ? undefined : windowState;
+  const recipes = todayOccurrences.filter((item): item is PlanOccurrence & { recipeId: string } => Boolean(item.recipeId));
+  const automaticHero = hasDraft && !reviewingDraft && !selectedOccurrenceKey && !savedMealFinding && !staleToday && coverage.state === "ready";
+  const done = automaticHero && recipes.length > 0 && !remainingMeals.length && !intakeRefresh &&
+    recipes.every(item => daily?.mealIntakes.some(record => record.slotName === item.slotName && record.remainingQuantity === "0"));
+  const tomorrow = addLocalDays(todayLocal, 1);
+  const firstTomorrow = weekDraft?.occurrences.filter(item => item.date === tomorrow && item.recipeId)
+    .sort((a, b) => orderMinute(undefined, a.slotName) - orderMinute(undefined, b.slotName))[0];
+  const mealQueries = useQueries({
+    queries: recipes.map(item => mealCoverageQuery(workspaceId, item.recipeId, BigInt(item.recipeRevision ?? 0), item.quantity ?? "1")),
+  });
+  const focusedCoverage = mealQueries[recipes.findIndex(item => item === occurrence)]?.data;
+  const fuelMeals = recipes.map((item, i) => {
+    const minute = eatMinute(item.slotName);
+    const recorded = daily?.mealIntakes.find(entry => entry.slotName === item.slotName);
+    const matches = !recorded || recorded.recipeId === item.recipeId && recorded.recipeRevision === BigInt(item.recipeRevision ?? 0) && Number(recorded.quantity) === Number(item.quantity);
+    return {
+      recipeId: item.recipeId,
+      name: item.recipeName || t(strings.today.day.plannedMeal),
+      time: minute === undefined ? undefined : formatMinute(minute),
+      eaten: Boolean(recorded),
+      nutrients: Object.fromEntries(matches ? mealQueries[i]?.data?.nutrients.map(n => [n.nutrientId, knownNumber(n.known)]) ?? [] : []),
+      onOpen: () => setSelectedOccurrenceKey(occurrenceKey(item)),
+    };
+  });
+  const mealFacts = focusedCoverage ? mealFactsOf(focusedCoverage) : undefined;
 
   useEffect(() => {
     if (openRecordedNutrition && state === "ready") {
@@ -306,7 +410,7 @@ export function TodayPage() {
       setLatestSwapUndoId(result.latestUndo?.id);
       setSavedMealEligibility(result.savedMealEligibility);
       setHasSavedPlan(result.hasPlan);
-      setSelectedOccurrenceKey(occurrenceKey(focusMeal(result.draft.occurrences)));
+      setSelectedOccurrenceKey("");
       setHasDraft(result.hasPlan);
       setState("ready");
     }).catch((err: unknown) => {
@@ -320,6 +424,30 @@ export function TodayPage() {
       mealHeading.current?.focus();
     }
   }, [dayRetry, state]);
+
+  // The redesign times the day: the learned eating windows (Timing) and the
+  // fasting schedule place each meal on a clock. Both are non-critical, so a
+  // failure simply leaves the day untimed rather than blocking the screen.
+  useEffect(() => {
+    if (!workspaceId) return;
+    let mounted = true;
+    void getMealTiming(workspaceId)
+      .then(({ windows }) => { if (mounted) setTimingWindows(windows); })
+      .catch(() => { /* Untimed Today is still a complete Today. */ });
+    return () => { mounted = false; };
+  }, [workspaceId]);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    let mounted = true;
+    void listFastSchedules(workspaceId)
+      .then(({ schedules }) => {
+        if (!mounted) return;
+        setFastSchedules(schedules);
+      })
+      .catch(() => { /* Fasting is optional. */ });
+    return () => { mounted = false; };
+  }, [workspaceId]);
 
   useEffect(() => {
     if (!workspaceId) return;
@@ -335,7 +463,8 @@ export function TodayPage() {
   useEffect(() => {
     if (!workspaceId) return;
     let mounted = true;
-    void Promise.all([listSupplementSchedules(workspaceId), listCatalogRevisions(workspaceId).catch(() => [])]).then(([items, revisions]) => {
+    void listSupplementSchedules(workspaceId).then(async (items) => {
+      const revisions = mounted && items.length ? await listCatalogRevisions(workspaceId).catch(() => []) : [];
       if (mounted) { setSupplements(items); setCatalog(revisions); setSupplementState("ready"); }
     }).catch(() => { if (mounted) setSupplementState("error"); });
     return () => { mounted = false; };
@@ -364,7 +493,7 @@ export function TodayPage() {
       ];
       const result = await generatePlan({ workspaceId, dates: [today], mealSlots });
       setDraft({ ...result });
-      setSelectedOccurrenceKey(occurrenceKey(focusMeal(result.occurrences)));
+      setSelectedOccurrenceKey("");
       setHasDraft(true);
       setAction("idle");
       setStaleToday(false);
@@ -395,17 +524,44 @@ export function TodayPage() {
   }
 
   async function confirmPortion(entry: PortionDraft, reviewed = true) {
-    const { workspaceId, date, slotName, recipeId, recipeRevision, planRevision, quantity, remainingQuantity, previous, undo } = entry;
+    const { workspaceId, date, slotName, recipeId, recipeRevision, planRevision, quantity, remainingQuantity, previous, undo, loggedAt, eatenMinute } = entry;
     await setMealIntake({
       workspaceId, expectedPlanRevision: BigInt(planRevision), date, slotName, recipeId, recipeRevision: BigInt(recipeRevision),
-      quantity, remainingQuantity, ...(undo && { undo }),
+      quantity, remainingQuantity, ...(undo && { undo }), ...(loggedAt && { loggedAt }), ...(eatenMinute !== undefined && { eatenMinute }),
       ...(reviewed && { expectedIntake: previous ? { ...previous, recipeRevision: BigInt(previous.recipeRevision) } : {} }),
     });
     setIntakeRefresh((current) => current + 1);
     if (!undo) setNutritionScope("recorded");
   }
 
-  async function savePortion(quantity: string, remainingQuantity: string, undo = false) {
+  // The timeline's check records a meal as eaten in one tap (the redesign's
+  // "say what happened, barely"), straight from the plan without opening the
+  // focused meal first.
+  async function recordEatenFor(item: PlanOccurrence) {
+    if (!workspaceId || !draft || !item.recipeId || !item.recipeRevision || item.recipeRevision < 1) return;
+    if (intakeBusy || coverage.state !== "ready") return;
+    const slotName = item.slotName ?? "meal";
+    const previous = daily?.mealIntakes.find((record) => record.slotName === slotName);
+    setIntakeBusy(true);
+    setError(undefined);
+    try {
+      await setMealIntake({
+        workspaceId, expectedPlanRevision: draft.currentRevision, date: item.date, slotName,
+        recipeId: previous?.recipeId ?? item.recipeId, recipeRevision: previous?.recipeRevision ?? BigInt(item.recipeRevision),
+        quantity: previous?.quantity ?? item.quantity ?? "1", remainingQuantity: previous?.remainingQuantity ?? "0",
+        expectedIntake: previous ? { recipeId: previous.recipeId, recipeRevision: previous.recipeRevision,
+          quantity: previous.quantity, remainingQuantity: previous.remainingQuantity } : {},
+        ...(previous && { undo: true }),
+      });
+      setIntakeRefresh((current) => current + 1);
+    } catch (err) {
+      setError(todayError(err, previous ? strings.today.errors.undoPortion : strings.today.errors.savePortion));
+    } finally {
+      setIntakeBusy(false);
+    }
+  }
+
+  async function savePortion(quantity: string, remainingQuantity: string, undo = false, eatenMinute?: number) {
     if (!workspaceId || !occurrence || !draft || intakeBusy || hasPendingPortion || needsPreparedIntake || checkingPreparation) return;
     if (undo ? !intake : !canLog || !occurrence.recipeId || !occurrence.recipeRevision) return;
     const eaten = normalizeQuantity(quantity);
@@ -420,7 +576,7 @@ export function TodayPage() {
       recipeRevision: String(undo && intake ? intake.recipeRevision : occurrence.recipeRevision),
       recipeName: occurrence.recipeName, plannedQuantity: occurrence.quantity ?? "",
       planRevision: String(draft.currentRevision), previous: recordedPortion(intake),
-      quantity: eaten, remainingQuantity: remaining, undo,
+      quantity: eaten, remainingQuantity: remaining, undo, loggedAt: localInstantString(), ...(eatenMinute !== undefined && { eatenMinute }),
     };
     setError(undefined);
     if (!isOnline()) {
@@ -514,7 +670,7 @@ export function TodayPage() {
     setSavedDraft(result.draft);
     setSavedMealEligibility(result.savedMealEligibility);
     setLatestSwapUndoId(result.latestUndo?.id);
-    setSelectedOccurrenceKey(occurrenceKey(focusMeal(result.draft.occurrences)));
+    setSelectedOccurrenceKey("");
     setHasSavedPlan(result.hasPlan);
     setHasDraft(result.hasPlan);
     setSwapFeedback(undefined);
@@ -571,11 +727,14 @@ export function TodayPage() {
     void navigate(pinnedRecipePath(target, target.recipeRevision));
   }
 
+  const shoppingCard = <TodayShoppingCard day={todayLocal} workspaceId={tools ? workspaceId : ""} />;
+  const sidebarPrep = [prepDay, ...(weekDraft?.prep?.days ?? [])].find(day => day && day.elapsedMinutes > 0 && day.meals.length);
+
   return (
-    <section data-testid={selectors.pages.today} aria-labelledby="today-heading" className="today-page flex flex-col gap-6">
-      <header className={state === "ready" && occurrence?.recipeId ? "sr-only" : "today-page-heading"}>
-        <p>{t(strings.today.day.dateLabel, { date: formatTodayDate(todayLocal) })}</p>
-        <h1 id="today-heading" ref={todayHeading} tabIndex={-1}>{t(strings.today.day.heading)}</h1>
+    <section data-testid={selectors.pages.today} aria-labelledby="today-heading" className="today-page flex flex-col gap-4">
+      <header className="today-page-heading rise">
+        <h1 id="today-heading" ref={todayHeading} tabIndex={-1} className="d1">{formatTodayHeading(todayLocal)}</h1>
+        {state === "ready" && <p className="say today-page-answer">{dayAnswer}</p>}
       </header>
       <CookingRecovery />
       {state === "loading" && <p role="status" className="rounded border border-app-border bg-app-surface p-5 text-app-muted-foreground">{t(strings.today.day.loading)}</p>}
@@ -597,11 +756,64 @@ export function TodayPage() {
       </section>}
       {state === "ready" && draft && hasSavedPlan && !staleToday && todayChanges.length > 0 && <section className="today-stale-review" aria-label={t(strings.today.day.reviewChanges)}><h2>{t(strings.today.day.reviewChanges)}</h2><TodayChangeList changes={todayChanges} empty={t(strings.today.day.noChanges)} /></section>}
       {state === "ready" && staleSwapReplacement && !staleToday && <section className="today-stale-review" aria-label={t(strings.today.swap.freshReview)}><h2>{t(strings.today.swap.refreshHeading)}</h2><p>{t(strings.today.swap.refreshDescription)}</p><button type="button" className="today-primary-action" disabled={refreshingSwap} onClick={() => void refreshStaleSwap()}>{refreshingSwap ? t(strings.today.swap.refreshing) : t(strings.today.swap.refresh)}</button><button type="button" className="today-secondary-action" onClick={() => { setStaleSwapReplacement(""); if (savedDraft) setDraft(savedDraft); }}>{t(strings.today.day.discardDraft)}</button></section>}
-      {state === "ready" && hasDraft && draft && (
-        <article className="today-hero" aria-label={t(strings.today.day.nextMeal)}>
-          <div className="today-hero-copy">
-            <p className="today-hero-kicker">{occurrence ? t(strings.today.day.mealTime, { day: formatWeekday(occurrence.date), slot: localizedMealSlot(occurrence.slotName) }) : t(strings.today.day.readyWhenYouAre)}</p>
-            <h2 ref={mealHeading} tabIndex={-1}>{occurrence?.recipeName || (occurrence ? t(strings.today.day.openSlot) : t(strings.today.day.chooseMeal))}</h2>
+      {state === "ready" && (<>
+        <div className="t-grid">
+        {done ? (
+          <section className="card hero done rise">
+            <div className="hero-t">
+              <div className="sec">{t(strings.today.board.allRecorded)}</div>
+              <h2 className="d1 hero-name">{t(strings.today.board.dayComplete)}</h2>
+              {firstTomorrow?.recipeName && <p className="mut">{t(strings.today.board.tomorrowMeal, { meal: firstTomorrow.recipeName })}</p>}
+              <div className="hero-acts">
+                <Link className="btn lg" to={`/week?range=day&date=${tomorrow}`}><NoochIcon name="week" />{t(strings.today.board.seeTomorrow)}</Link>
+                {tools && <button type="button" className="btn lg ghost" onClick={tools.openCapture}><NoochIcon name="plus" />{t(strings.today.board.addMore)}</button>}
+              </div>
+            </div>
+            <div className="hero-a">{firstTomorrow?.recipeId && <div className="hero-plate"><Plate seed={firstTomorrow.recipeId} name={firstTomorrow.recipeName} /></div>}</div>
+          </section>
+        ) : automaticHero && fast && !fast.eating && nowMinute < fast.opens && !eatenSlots.size && occurrence?.recipeName && tools ? (
+          <section className="card hero fasting rise">
+            <div className="hero-t">
+              <div className="sec">{t(strings.today.board.fastUntil, { time: formatMinute(fast.opens) })}</div>
+              <h2 className="d1 hero-name">{t(strings.today.board.fastRemaining, { time: formatDuration(fast.left) })}</h2>
+              <p className="mut">{t(strings.today.board.fastProgress, { elapsed: formatDuration(fast.elapsed), total: formatDuration(fast.total), meal: occurrence.recipeName })}</p>
+              <div className="hero-acts">
+                <button type="button" className="btn pri lg" onClick={() => tools.openPrep(Math.min(45, fast.left))}><NoochIcon name="timer" />{t(strings.today.board.prepDuringFast)}</button>
+                <button type="button" className="btn lg" onClick={() => setSelectedOccurrenceKey(occurrenceKey(occurrence))}>{t(strings.today.board.viewNext)}</button>
+              </div>
+            </div>
+            <div className="hero-a">
+              <div className="fast-clock">
+                <svg viewBox="0 0 220 220" aria-hidden="true">
+                  <circle cx="110" cy="110" r="102" stroke="var(--fill2)" />
+                  <circle cx="110" cy="110" r="102" stroke="currentColor" pathLength="1" strokeDasharray="1" strokeDashoffset={fast.left / fast.total} />
+                </svg>
+                <span className="num">{clockHm(fast.elapsed)}</span>
+              </div>
+            </div>
+          </section>
+        ) : hasDraft && draft ?
+        <article className="today-hero card hero rise" aria-label={t(recordedFocus ? strings.today.board.eaten : strings.today.day.nextMeal)}>
+          <div className="hero-t">
+            <p className="sec">
+              {recordedFocus ? t(strings.today.board.eaten) : occurrence
+                ? t(occurrenceMinute !== undefined ? strings.today.board.nextAt : strings.today.board.next, {
+                    slot: capitalize(localizedMealSlot(occurrence.slotName) ?? ""),
+                    time: occurrenceMinute !== undefined ? formatMinute(occurrenceMinute) : "",
+                  })
+                : t(strings.today.day.readyWhenYouAre)}
+              {!recordedFocus && occurrence && occurrenceMinute !== undefined && (() => {
+                const mins = occurrenceMinute - nowMinute;
+                const label = mins <= 0 ? t(strings.today.board.soon)
+                  : mins < 60 ? t(strings.today.board.inMinutes, { count: mins })
+                    : t(strings.today.board.inTime, { time: formatDuration(mins) });
+                return <span className={`chip${mins <= 30 ? " act" : ""}`} style={{ marginInlineStart: 8 }}>{label}</span>;
+              })()}
+            </p>
+            <h2 className="d1 hero-name" ref={mealHeading} tabIndex={-1} aria-label={occurrence?.recipeName || undefined}>
+              {occurrence?.recipeId && occurrence.recipeName
+                ? <button type="button" aria-label={t(strings.today.day.seeRecipeMap)} onClick={() => void openRecipe()}>{occurrence.recipeName}</button>
+                : occurrence?.recipeName || (occurrence ? t(strings.today.day.openSlot) : t(strings.today.day.chooseMeal))}</h2>
             {savedMealFinding
               ? <div role="status" className="mt-3 space-y-1 rounded-lg border border-app-danger bg-app-surface-muted px-3 py-2 text-sm">
                 <strong className="text-app-danger">{t(savedPlanFindingStatusKey(savedMealFinding.status))}</strong>
@@ -609,9 +821,9 @@ export function TodayPage() {
                   {savedMealFinding.reasons.map((reason, index) => <li key={`${reason.code}:${reason.rule}:${index}`}>{savedPlanReasonText(t, reason)}</li>)}
                 </ul>}
               </div>
-              : !isBatchSource && !occurrence?.leftoverSourceDate && <p>{occurrence?.recipeName ? occurrence.reason : occurrence ? t(strings.today.day.openSlotDescription) : t(strings.today.day.savedMealsAppear)}</p>}
+              : !isBatchSource && !occurrence?.leftoverSourceDate && <p className="mut">{occurrence?.recipeName ? ingredients?.length ? formatList(ingredients.map(item => item.name).slice(0, 6)) : occurrence.reason : occurrence ? t(strings.today.day.openSlotDescription) : t(strings.today.day.savedMealsAppear)}</p>}
             {occurrence?.leftoverSourceDate && <p>{t(strings.today.day.leftoversFrom, { date: formatTodayDate(occurrence.leftoverSourceDate), slot: localizedMealSlot(occurrence.leftoverSourceSlot) })}</p>}
-            {occurrence?.householdQuantity && !isBatchSource && !occurrence.leftoverSourceDate && <p>{t(strings.household.prepAndPersonal, { amount: occurrence.householdQuantity, personal: occurrence.quantity })}</p>}
+            {occurrence?.householdQuantity && occurrence.householdQuantity !== occurrence.quantity && !isBatchSource && !occurrence.leftoverSourceDate && <p>{t(strings.household.prepAndPersonal, { amount: occurrence.householdQuantity, personal: occurrence.quantity })}</p>}
             {!savedMealFinding && isBatchSource && prepMeal?.batchYield && <p className="today-hero-batch">
               {batchAmounts.length > 0 ? <>
                 <strong>{t(strings.today.day.batchCook, { amount: prepMeal.batchYield, unit: batchUnit(prepMeal.servingUnit, prepMeal.batchYield) })}</strong>
@@ -620,28 +832,36 @@ export function TodayPage() {
                 amount: prepMeal.batchYield, unit: batchUnit(prepMeal.servingUnit, prepMeal.batchYield),
               })}
             </p>}
-            {elapsedMinutes > 0 && <p className="today-hero-timing">
+            {mealFacts && (mealFacts.kcal !== undefined || mealFacts.protein !== undefined || mealFacts.carbs !== undefined || mealFacts.fat !== undefined) && (
+              <div className="facts tnum" style={{ marginTop: 14 }}>
+                {mealFacts.kcal !== undefined && <span className="fact">{t(strings.today.board.factKcal, { value: formatNumber(Math.round(mealFacts.kcal)) })}</span>}
+                {mealFacts.protein !== undefined && <span className="fact">{t(strings.today.board.factProtein, { value: formatNumber(Math.round(mealFacts.protein)) })}</span>}
+                {mealFacts.carbs !== undefined && <span className="fact">{t(strings.today.board.factCarbs, { value: formatNumber(Math.round(mealFacts.carbs)) })}</span>}
+                {mealFacts.fat !== undefined && <span className="fact">{t(strings.today.board.factFat, { value: formatNumber(Math.round(mealFacts.fat)) })}</span>}
+              </div>
+            )}
+            {elapsedMinutes > 0 && <p className="hero-note">
               <Clock3 aria-hidden="true" size={16} />
               {t(strings.today.timing, { active: activeMinutes, elapsed: elapsedMinutes })}
             </p>}
-            <div className="today-hero-actions">
+            <div className="hero-acts">
               {savedMealFinding
-                ? <Link className="today-primary-action" to={`/week?${new URLSearchParams({ workspace: workspaceId, start: savedMealFinding.date, date: savedMealFinding.date, range: "day" })}`}>{t(strings.setupPlanImpact.reviewWeek)} <ArrowRight size={18} aria-hidden="true" /></Link>
+                ? <Link className="btn pri lg" to={`/week?${new URLSearchParams({ workspace: workspaceId, start: savedMealFinding.date, date: savedMealFinding.date, range: "day" })}`}>{t(strings.setupPlanImpact.reviewWeek)} <ArrowRight size={18} aria-hidden="true" /></Link>
                 : occurrence?.recipeId && (occurrence.leftoverSourceDate
-                ? <Link className="today-primary-action" to={leftoverReviewPath({ date: occurrence.date, slotName: occurrence.slotName ?? "meal" }, `/today?${new URLSearchParams({ workspace: workspaceId })}`, workspaceId)}>{t(strings.today.day.reviewPrepared)} <ArrowRight size={18} aria-hidden="true" /></Link>
-                : <button type="button" className="today-primary-action" onClick={() => startCookingForOccurrence()} disabled={!occurrence.recipeRevision || occurrence.recipeRevision < 1}>{t(strings.recipe.startCook)} <ArrowRight size={18} aria-hidden="true" /></button>)}
-              {!savedMealFinding && occurrence?.recipeId && <button type="button" className="today-secondary-action" onClick={() => void openSwap()}>{t(strings.today.swap.button)}</button>}
-              {occurrence?.recipeId && <button type="button" className="today-text-action" onClick={() => void openRecipe()}>{t(strings.today.day.seeRecipeMap)}</button>}
+                ? <Link className="btn pri lg" to={leftoverReviewPath({ date: occurrence.date, slotName: occurrence.slotName ?? "meal" }, `/today?${new URLSearchParams({ workspace: workspaceId })}`, workspaceId)}>{t(strings.today.day.reviewPrepared)} <ArrowRight size={18} aria-hidden="true" /></Link>
+                : <button type="button" className="btn pri lg" onClick={() => startCookingForOccurrence()} disabled={!occurrence.recipeRevision || occurrence.recipeRevision < 1}><NoochIcon name="flame" />{t(strings.recipe.startCook)}</button>)}
+              {!needsPreparedIntake && (intake || canLog) && <button type="button" className="btn lg" onClick={() => void (intake ? savePortion(intake.quantity, intake.remainingQuantity, true) : savePortion(occurrence?.quantity ?? "", "0"))} disabled={intakeBusy || hasPendingPortion || checkingPreparation || coverage.state !== "ready" && (intakeDrafts.online || Boolean(intake))}>{!intake && <NoochIcon name="check" />}{intakeBusy ? t(strings.today.intake.updating) : hasPendingPortion ? t(strings.actualDrafts.portionPending) : intake ? intakeDrafts.online ? t(strings.today.intake.undoEaten) : t(strings.actualDrafts.draftUndo) : intakeDrafts.online ? t(strings.today.intake.ateThis) : t(strings.actualDrafts.draftEaten)}</button>}
+              {!savedMealFinding && occurrence?.recipeId && <button type="button" className="btn lg ghost" onClick={() => void openSwap()}>{t(strings.today.swap.button)}</button>}
               {!savedMealFinding && hasSavedPlan && !reviewingDraft && occurrence && occurrence.date === todayLocal && isFlexibleMeal(occurrence) &&
-                <Link className="today-text-action today-priority-link" to={mealPrioritiesPath({ date: occurrence.date, slotName: occurrence.slotName ?? "meal" })}>{t(strings.kitchenPreferences.setMealPriorities)}</Link>}
-              {reviewingDraft && <button type="button" className="today-secondary-action" onClick={() => void savePlan()} disabled={action === "saving" || staleToday || Boolean(staleSwapReplacement) || requiredNutritionConflict}>{action === "saving" ? t(strings.today.day.saving) : t(strings.today.day.save)}</button>}
+                <Link className="lnk sm today-priority-link" to={mealPrioritiesPath({ date: occurrence.date, slotName: occurrence.slotName ?? "meal" })}>{t(strings.kitchenPreferences.setMealPriorities)}</Link>}
+              {reviewingDraft && <button type="button" className="btn lg ghost" onClick={() => void savePlan()} disabled={action === "saving" || staleToday || Boolean(staleSwapReplacement) || requiredNutritionConflict}>{action === "saving" ? t(strings.today.day.saving) : t(strings.today.day.save)}</button>}
             </div>
             {!savedMealFinding && occurrence?.recipeId && (!occurrence.recipeRevision || occurrence.recipeRevision < 1) && <p className="text-sm text-app-warning">{t(strings.today.errors.unpinnedMeal)}</p>}
             {action === "saved" && <p role="status" className="today-success">{t(strings.today.day.saved)}</p>}
             {latestSwapUndoId && !reviewingDraft && !staleToday && <SwapUndo key={latestSwapUndoId} workspaceId={workspaceId} undoId={latestSwapUndoId}
               onUndone={refreshAfterSwapUndo}
               onReviewLatest={() => { void refreshAfterSwapUndo().catch((err: unknown) => setError(todayError(err, strings.today.errors.loadLatest))); }} />}
-            {intake && <p role="status" className="today-success">{t(intake.quantity === "1" ? strings.today.intake.recordedSingle : strings.today.intake.recordedMultiple, { amount: intake.quantity })}{intake.remainingQuantity !== "0" && ` · ${t(strings.today.intake.remaining, { amount: intake.remainingQuantity })}`}{intake.recipeId !== occurrence?.recipeId && ` · ${t(strings.today.intake.previousMeal)}`}</p>}
+            {intake && <p role="status" className="today-success">{t(intake.quantity === "1" ? strings.today.intake.recordedSingle : strings.today.intake.recordedMultiple, { amount: intake.quantity })}{intake.remainingQuantity !== "0" && ` · ${t(strings.today.intake.remaining, { amount: intake.remainingQuantity })}`}{intake.recipeId !== occurrence?.recipeId && ` · ${t(strings.today.intake.previousMeal)}`}{intake.eatenMinute !== undefined && ` · ${t(strings.today.intake.eatenAtValue, { time: minuteClock(intake.eatenMinute) })}`}</p>}
             {eatenFromBatch > 0 && <p role="status" className="today-success">{t(eatenFromBatch === 1 ? strings.today.intake.recordedSingle : strings.today.intake.recordedMultiple, {
               amount: formatNumber(eatenFromBatch, { maximumFractionDigits: 12 }),
             })}</p>}
@@ -650,7 +870,7 @@ export function TodayPage() {
                 {t(strings.today.day.reviewPrepared)}
               </Link>}
             {!needsPreparedIntake && (intake || canLog) && <div className="today-intake-actions">
-              <button type="button" className="today-text-action" onClick={() => void (intake ? savePortion(intake.quantity, intake.remainingQuantity, true) : savePortion(occurrence?.quantity ?? "", "0"))} disabled={intakeBusy || hasPendingPortion || checkingPreparation || coverage.state !== "ready" && (intakeDrafts.online || Boolean(intake))}>{intakeBusy ? t(strings.today.intake.updating) : hasPendingPortion ? t(strings.actualDrafts.portionPending) : intake ? intakeDrafts.online ? t(strings.today.intake.undoEaten) : t(strings.actualDrafts.draftUndo) : intakeDrafts.online ? t(strings.today.intake.ateThis) : t(strings.actualDrafts.draftEaten)}</button>
+
               {canLog && <details className="meal-intake-form" key={`${occurrence?.date}:${occurrence?.slotName}:${occurrence?.recipeId}:${intake?.quantity}:${intake?.remainingQuantity}`}>
                 <summary>{intake ? t(strings.today.intake.correct) : t(strings.today.intake.logDifferent, { amount: occurrence?.quantity })}</summary>
                 <form onSubmit={(event) => {
@@ -658,22 +878,114 @@ export function TodayPage() {
                   const form = new FormData(event.currentTarget);
                   const quantity = form.get("quantity");
                   const remaining = form.get("remaining");
-                  void savePortion(typeof quantity === "string" ? quantity : "", typeof remaining === "string" ? remaining : "");
+                  const eatenAt = form.get("eatenAt");
+                  void savePortion(typeof quantity === "string" ? quantity : "", typeof remaining === "string" ? remaining : "", false,
+                    typeof eatenAt === "string" ? clockMinute(eatenAt) : undefined);
                 }}>
                   <label>{t(strings.today.intake.eatenPortions)}<input name="quantity" type="number" min="0.001" step="any" required defaultValue={intake?.quantity ?? occurrence?.quantity} /></label>
                   <label>{t(strings.today.intake.stillPlanned)}<input name="remaining" type="number" min="0" step="any" required defaultValue={intake?.remainingQuantity ?? "0"} /></label>
+                  <label>{t(strings.today.intake.eatenAt)}<input name="eatenAt" type="time" defaultValue={intake?.eatenMinute !== undefined ? minuteClock(intake.eatenMinute) : ""} /></label>
                   <button type="submit" className="today-secondary-action" disabled={intakeBusy || hasPendingPortion || checkingPreparation || intakeDrafts.online && coverage.state !== "ready"}>{intakeDrafts.online ? t(strings.today.intake.save) : t(strings.actualDrafts.savePortion)}</button>
                 </form>
               </details>}
             </div>}
           </div>
-          <MealMediaFrame workspaceId={workspaceId} className="today-hero-scene" preferScene recipeId={occurrence?.recipeId} recipeRevision={occurrence?.recipeRevision} label={occurrence?.recipeName ?? t(strings.today.day.plannedMeal)} fallbackText={t(strings.recipe.noPhoto)} priority />
-        </article>
-      )}
+          <MealMediaFrame workspaceId={workspaceId} className="hero-a" fallbackContent={<><div className="hero-mat" /><div className="hero-plate"><Plate state={recordedFocus ? "eaten" : occurrenceMinute !== undefined && elapsedMinutes > 0 && occurrenceMinute - nowMinute <= elapsedMinutes ? "cooking" : "full"} seed={occurrence?.recipeId || occurrence?.recipeName || "meal"} name={occurrence?.recipeName} ingredients={ingredients} /></div></>} preferScene recipeId={occurrence?.recipeId} recipeRevision={occurrence?.recipeRevision} label={occurrence?.recipeName ?? t(strings.today.day.plannedMeal)} fallbackText={t(strings.recipe.noPhoto)} priority />
+        </article> : <section className="today-empty-state card hero empty-hero rise">
+        <div className="hero-t">
+          <div className="sec">{t(strings.today.day.emptyKicker)}</div>
+          <h2 className="d1 hero-name">{t(strings.today.day.emptyTitle)}</h2>
+          <p className="mut nooch-empty-note">{t(strings.today.day.emptyDescription)}</p>
+          <div className="row wrap hero-acts">
+            <button type="button" className="btn pri lg" onClick={() => void navigate(`/week?start=${todayLocal}&range=all`, { state: { fillWeek: workspaceId } })}><NoochIcon name="spark" size={20} />{t(strings.today.day.planWeek)}</button>
+            <Link className="btn lg" to="/setup"><NoochIcon name="sliders" size={20} />{t(strings.today.day.setupFirst)}</Link>
+          </div>
+        </div>
+        <div className="hero-a"><div className="hero-mat" /><div className="hero-plate" style={{ opacity: 0.9 }}><Plate seed="tofubowl" art={{
+          vessel: "bowl", ceramic: "cream", base: "brownrice",
+          items: [["tofu", 8], ["broccoli", 6], ["carrot", 6], ["scallion", 8], ["sesame", 0], ["soy", 0]],
+        }} /></div></div>
+      </section>}
+        <FuelCard workspaceId={workspaceId} day={daily} meals={fuelMeals} onMovement={tools?.openMovement} className="today-fuel" />
+        </div>
+        <div className="t-grid two">
+          <TodayTimeline now={nowMinute} workspaceId={workspaceId} date={todayLocal} day={daily} coverageState={coverage.state}
+            meals={todayOccurrences.map(item => {
+              const minute = eatMinute(item.slotName);
+              return { item, ingredients: item === occurrence ? ingredients : undefined, minute, sortMinute: orderMinute(minute, item.slotName),
+                tasks: draft?.prep?.days.find(day => day.date === todayLocal)?.tasks?.filter(task => task.slotName === item.slotName),
+                label: capitalize(localizedMealSlot(item.slotName ?? "meal") ?? "") };
+            })}
+            supplements={dueSupplements.map(schedule => ({
+              id: schedule.id, times: schedule.localTimes,
+              name: scheduledSupplementNutrients(schedule, catalog)[0]?.productName ?? schedule.productRevisionId,
+            }))}
+            fast={closesToday ? fast : undefined} busy={intakeBusy || reviewingDraft} openCapture={tools?.openCapture}
+            openMeal={item => void openRecipe(item)} toggle={item => void recordEatenFor(item)} />
+          <div className="col today-side">
+            {fast && (
+              <section className="card pad rise today-fast">
+                <div className="row" style={{ gap: 14 }}>
+                  <span style={{ position: "relative", display: "grid", placeItems: "center", flex: "none" }}>
+                    <svg width={72} height={72} viewBox="0 0 72 72" style={{ transform: "rotate(-90deg)" }} aria-hidden="true">
+                      <circle cx="36" cy="36" r="32" fill="none" stroke="var(--fill2)" strokeWidth="7" />
+                      <circle cx="36" cy="36" r="32" fill="none" stroke={fast.eating ? "var(--ok)" : "var(--ink)"} strokeWidth="7" strokeLinecap="round" strokeDasharray={(2 * Math.PI * 32).toFixed(1)} strokeDashoffset={((2 * Math.PI * 32) * (1 - Math.min(1, fast.elapsed / fast.total))).toFixed(1)} />
+                    </svg>
+                    <span className="num" style={{ position: "absolute", fontSize: 17 }}>{clockHm(fast.eating ? fast.left : fast.elapsed)}</span>
+                  </span>
+                  <div className="grow col" style={{ gap: 2 }}>
+                    <span className="h">{fast.eating ? t(strings.today.board.fastOpen) : t(strings.today.board.fasting)}</span>
+                    <span className="sm mut">{fast.eating
+                      ? t(strings.today.board.fastOpenHelp, { time: formatMinute(fast.closes), hours: Math.round((1440 - fast.total) / 60), open: formatMinute(fast.opens) })
+                      : t(strings.today.board.fastHelp, { elapsed: formatDuration(fast.elapsed), open: formatMinute(fast.opens) })}</span>
+                  </div>
+                  <Link className="ib" to="/nutrition#nutrition-fasting" aria-label={t(strings.today.board.fastSettings)}><NoochIcon name="sliders" size={19} /></Link>
+                </div>
+                <EatingStrip opens={fast.opens} closes={fast.closes} now={nowMinute} format={formatMinute}
+                  meals={todayOccurrences.filter(item => item.recipeId).map(item => ({
+                    name: item.recipeName, eaten: eatenSlots.has(item.slotName ?? "meal"),
+                    minute: daily?.mealIntakes.find(entry => entry.slotName === item.slotName)?.eatenMinute ?? eatMinute(item.slotName),
+                  }))} />
+              </section>
+            )}
+            {tools && (
+              <section className="card pad rise timecard">
+                <div className="row" style={{ gap: 12, alignItems: "flex-start" }}>
+                  <span className="glyph act" aria-hidden="true"><NoochIcon name="timer" size={22} /></span>
+                  <div className="grow col" style={{ gap: 2 }}>
+                    <span className="h">{t(strings.today.board.gotTime)}</span>
+                    <span className="sm mut">{sidebarPrep
+                      ? sidebarPrep.meals.length === 1
+                        ? t(strings.today.board.prepMealTime, { meal: sidebarPrep.meals[0]?.recipeName, elapsed: formatDuration(sidebarPrep.elapsedMinutes) })
+                        : t(strings.today.board.prepHelp, { elapsed: formatDuration(sidebarPrep.elapsedMinutes), count: sidebarPrep.meals.length })
+                      : t(strings.today.board.prepPrompt)}</span>
+                  </div>
+                </div>
+                <div className="row wrap" style={{ gap: 6, marginTop: 12 }}>
+                  <button type="button" className="chip" onClick={() => tools.openPrep(20)}>{t(strings.today.board.prep20)}</button>
+                  <button type="button" className="chip" onClick={() => tools.openPrep(45)}>{t(strings.today.board.prep45)}</button>
+                  <button type="button" className="chip" onClick={() => tools.openPrep(75)}>{t(strings.today.board.prep75)}</button>
+                </div>
+              </section>
+            )}
+            {shoppingCard}
+          </div>
+        </div>
+        </>)}
       {swapFeedback && <SwapFeedback key={`${occurrenceKey(swapFeedback)}:${swapFeedback.recipeId}`} workspaceId={workspaceId} meal={swapFeedback} onDismiss={() => setSwapFeedback(undefined)} />}
-      {reviewingDraft && draft?.nutritionFit && <PlanNutritionReview days={draft.nutritionFit} />}
-      {reviewingDraft && draft?.evaluation?.evidenceGaps?.map((gap) => <p key={gap} className="text-sm text-app-muted">{gap}</p>)}
-      {state === "ready" && !hasDraft && <article className="today-empty-state"><h2>{t(strings.today.day.nothingPlanned)}</h2><p>{t(strings.today.day.emptyDescription)}</p><button type="button" className="today-primary-action" onClick={() => void makeTodayDraft()}>{t(strings.today.day.draftMeals)}</button></article>}
+      {reviewingDraft && (draft?.nutritionFit || draft?.evaluation?.evidenceGaps?.length) && (
+        <details className="today-plan-review">
+          <summary className="btn sm ghost">{t(strings.today.board.reviewPlan)}</summary>
+          {draft.nutritionFit && <PlanNutritionReview days={draft.nutritionFit} />}
+          {draft.evaluation?.evidenceGaps?.map((gap) => <p key={gap} className="text-sm text-app-muted">{gap}</p>)}
+        </details>
+      )}
+      {state === "ready" && (
+        <TodayWeekStrip workspaceId={workspaceId} state={weekReadState} draft={weekDraft}
+          dates={Array.from({ length: 7 }, (_, index) => addLocalDays(todayLocal, index))}
+          refresh={intakeRefresh} eatenSlots={eatenSlots} onRetry={reloadWeek} />
+      )}
+
       {state === "ready" && draft && (
         <details className="today-overview" open={openRecordedNutrition || undefined}>
           <summary className="today-day-summary">
@@ -713,40 +1025,6 @@ export function TodayPage() {
           </div>
         </details>
       )}
-      {state === "ready" && (
-        <section className="today-week-section" aria-labelledby="today-week-heading">
-          <div className="today-section-heading">
-            <h2 id="today-week-heading" ref={weekHeading} tabIndex={-1}>{t(strings.today.week.heading)}</h2>
-            <Link to="/week">{t(strings.today.week.open)} <span aria-hidden="true">›</span></Link>
-          </div>
-          {weekReadState === "loading" && <p role="status" className="text-sm text-app-muted-foreground">{t(strings.today.week.loading)}</p>}
-          {weekReadState === "error" && <div className="space-y-2">
-            <p role="status" className="text-sm text-app-warning">{t(strings.today.week.unavailable)}</p>
-            <button type="button" className="today-text-action" onClick={() => { weekHeading.current?.focus(); reloadWeek(); }}>{t(strings.today.week.retry)}</button>
-          </div>}
-          {weekReadState === "ready" && <ol className="today-week-strip" aria-label={t(strings.today.week.heading)}>
-            {Array.from({ length: 7 }, (_, index) => {
-              const date = addLocalDays(localDateString(), index);
-              const meals = weekDraft?.occurrences.filter((item) => item.date === date && item.recipeId) ?? [];
-              const preview = meals.find((item) => item.slotName === "dinner") ?? meals[0];
-              return <li key={date}>
-                <Link to={`/week?range=day&date=${date}`} aria-label={t(strings.today.week.dayMeal, { day: formatWeekday(date), meal: preview?.recipeName ?? t(strings.today.week.noMealLower) })}>
-                  <span className="today-week-day">{formatWeekday(date)}</span>
-                  {preview ? <MealMediaFrame workspaceId={workspaceId} className="today-week-photo" recipeId={preview.recipeId} recipeRevision={preview.recipeRevision} label={preview.recipeName} fallbackText={t(strings.recipe.noPhoto)} thumbnailOnly decorative /> : <span className="today-week-photo" aria-hidden="true"><span>＋</span></span>}
-                  <strong>{preview?.recipeName ?? t(strings.today.week.noMeal)}</strong>
-                </Link>
-              </li>;
-            })}
-          </ol>}
-        </section>
-      )}
-      {state === "ready" && <section className="today-shopping-footer" aria-label={t(strings.today.ready)}>
-        <h2>{t(strings.today.ready)}</h2>
-        <div>
-          <Link to={`/groceries?fromDate=${todayLocal}&toDate=${todayLocal}`}><ShoppingBasket size={19} aria-hidden="true" />{t(strings.today.checkIngredients)}</Link>
-          <Link to="/groceries"><ListChecks size={19} aria-hidden="true" />{t(strings.today.openGroceries)}</Link>
-        </div>
-      </section>}
       {state === "ready" && hasSavedPlan && !reviewingDraft && !swapOpen && occurrence?.recipeId && <MealDeviationFeedback key={`${occurrenceKey(occurrence)}:${occurrence.recipeId}`} workspaceId={workspaceId} meal={occurrence} />}
       {state === "ready" && <section aria-labelledby="today-supplements-heading" className="today-supplements">
         <div className="today-section-heading"><h2 id="today-supplements-heading">{t(strings.today.supplements.heading)}</h2><span>{t(strings.today.supplements.expectedToday)}</span></div>
@@ -907,8 +1185,92 @@ function addLocalDays(date: string, amount: number) {
 function formatTodayDate(date: string) {
   return formatDate(new Date(`${date}T12:00:00`), { month: "long", day: "numeric", year: "numeric" });
 }
+/** The redesign's Today title: the weekday, month and day the person lives in. */
+function formatTodayHeading(date: string) {
+  return formatDate(new Date(`${date}T12:00:00`), { weekday: "long", month: "long", day: "numeric" });
+}
 function formatWeekday(date: string, weekday: "short" | "long" = "short") {
   return formatDate(new Date(`${date}T12:00:00Z`), { weekday, timeZone: "UTC" });
+}
+/** A coverage value may be the literal "unknown"; only real numbers become ones. */
+function knownNumber(value: string | undefined): number | undefined {
+  if (!value || value === "unknown") return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+/** The learned eating time for one slot on this day group, if Timing has one. */
+function eatMinuteFor(windows: readonly TimingWindow[], slot: string, dayGroup: string): number | undefined {
+  const candidates = windows.filter((window) => window.activity === "eat" && window.slotName === slot);
+  if (candidates.length === 0) return undefined;
+  const chosen = candidates.find((window) => window.dayGroup === dayGroup) ?? candidates[0];
+  return chosen ? chosen.startMinute : undefined;
+}
+
+/** "1:30 pm" for a local minute after midnight, locale-aware. */
+function formatMinute(minute: number): string {
+  return formatDate(new Date(2020, 0, 1, Math.floor(minute / 60) % 24, minute % 60), { hour: "numeric", minute: "2-digit" });
+}
+
+function capitalize(value: string): string {
+  return value ? value.charAt(0).toLocaleUpperCase() + value.slice(1) : value;
+}
+
+/** "1 h 10" or "45 min" for a duration. */
+function formatDuration(minutes: number): string {
+  const total = Math.max(0, Math.round(minutes));
+  const hours = Math.floor(total / 60);
+  const rest = total % 60;
+  if (hours <= 0) return `${rest} min`;
+  return rest ? `${hours} h ${rest}` : `${hours} h`;
+}
+
+/** "6:20" — hours and minutes of elapsed time, as the fast ring reads it. */
+function clockHm(minutes: number): string {
+  const total = Math.max(0, Math.round(minutes));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+const DEFAULT_SLOT_MINUTE: Record<string, number> = { breakfast: 480, lunch: 720, snack: 900, dinner: 1080 };
+/** Sort key: the learned eat time when known, otherwise the usual slot order. */
+function orderMinute(eat: number | undefined, slot?: string): number {
+  return eat ?? DEFAULT_SLOT_MINUTE[(slot ?? "meal").toLowerCase()] ?? 900;
+}
+
+export type FastState = { eating: boolean; elapsed: number; total: number; left: number; opens: number; closes: number };
+
+/**
+ * The live fast window derived from the saved schedule. `durationMinutes` is the
+ * fasting length, so the eating window is the rest of the day and it opens when
+ * the fast ends.
+ */
+function scheduledOn(schedule: FastSchedule | undefined, at: Date) {
+  const date = localDateString(at);
+  return schedule?.active && schedule.startDate <= date && (!schedule.endDate || schedule.endDate >= date) &&
+    (schedule.weekdays.length ? schedule.weekdays.includes(at.getDay()) : schedule.startDate === date);
+}
+
+function describeFast(schedule: FastSchedule | undefined, now: number): FastState | undefined {
+  if (!schedule?.active) return undefined;
+  const fastStart = clockMinute(schedule.startTime);
+  if (fastStart === undefined || schedule.durationMinutes <= 0 || schedule.durationMinutes >= 1440) return undefined;
+  const fastEnd = (fastStart + schedule.durationMinutes) % 1440;
+  const eatingWindow = 1440 - schedule.durationMinutes;
+  const inEating = fastEnd <= fastStart
+    ? now >= fastEnd && now < fastStart
+    : now >= fastEnd || now < fastStart;
+  if (inEating) {
+    const elapsed = (now - fastEnd + 1440) % 1440;
+    return { eating: true, elapsed, total: eatingWindow, left: eatingWindow - elapsed, opens: fastEnd, closes: fastStart };
+  }
+  const elapsed = (now - fastStart + 1440) % 1440;
+  return { eating: false, elapsed, total: schedule.durationMinutes, left: schedule.durationMinutes - elapsed, opens: fastEnd, closes: fastStart };
+}
+
+/** The four headline figures for one meal, in the unit the fuel card uses. */
+function mealFactsOf(slice: CoverageSlice): { kcal?: number; protein?: number; carbs?: number; fat?: number } {
+  const value = (id: string) => knownNumber(slice.nutrients.find((nutrient) => nutrient.nutrientId === id)?.known);
+  return { kcal: value("energy_kcal"), protein: value("protein"), carbs: value("carbohydrate"), fat: value("fat") };
 }
 function batchUnit(unit: string | undefined, amount: string) {
   return unit && !/^servings?$/i.test(unit) ? unit : i18n.t(strings.kitchen.servingUnit, { count: Number(amount) });

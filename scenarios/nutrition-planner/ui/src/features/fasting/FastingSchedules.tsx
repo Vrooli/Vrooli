@@ -159,7 +159,7 @@ export function FastingSchedules({ workspaceId }: { workspaceId: string }) {
     {schedules.length > 0 && <ul className="meal-preference-list">
       {schedules.map((schedule) => <li key={schedule.id}>
         <div><strong>{t(strings.fasting.scheduleSummary, { date: schedule.startDate, time: schedule.startTime, duration: schedule.durationMinutes })}</strong>
-          <p>{schedule.weekdays.length ? t(strings.fasting.repeats, { days: schedule.weekdays.map((day) => t(weekdayLabels[day]!)).join(", "), end: schedule.endDate || t(strings.fasting.noEnd) }) : t(strings.fasting.oneOff)}</p>
+          <p>{schedule.weekdays.length ? t(strings.fasting.repeats, { days: weekdays.filter((day) => schedule.weekdays.includes(day)).map((day) => t(weekdayLabels[day])).join(", "), end: schedule.endDate || t(strings.fasting.noEnd) }) : t(strings.fasting.oneOff)}</p>
           <p>{schedule.timezone} · {t(schedule.active ? strings.fasting.active : strings.fasting.paused)}</p></div>
         <div className="meal-feedback-actions">
           <button type="button" disabled={busy} onClick={() => edit(schedule)}>{t(strings.fasting.edit)}</button>

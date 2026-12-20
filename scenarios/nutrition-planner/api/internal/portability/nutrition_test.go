@@ -122,3 +122,39 @@ func TestWorkspaceTransferRemapsPinnedFoodAndMealIntake(t *testing.T) {
 		t.Fatalf("recovered intake = %+v (%v)", rows, err)
 	}
 }
+
+func TestActivitiesRestoreAndUndo(t *testing.T) {
+	ctx := t.Context()
+	db := restoreDB(t)
+	store := nutrition.NewActivityStore(db)
+	prior := nutrition.Activity{ID: "old", Date: "2026-11-30", Description: "Walk"}
+	if _, err := store.Record(ctx, "w1", prior); err != nil {
+		t.Fatal(err)
+	}
+	energy := "12.4"
+	incoming := nutrition.Activity{ID: "new", Date: prior.Date, Description: "Cycle", EnergyKcal: &energy}
+	content, err := Workspace(WorkspaceSnapshot{ID: "source", Revision: 1, Activities: []nutrition.Activity{incoming}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, err := ImportWorkspace(content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restorer := NewSQLiteRestorer(db, schedule.System())
+	result, err := restorer.ApplyWorkspace(ctx, "w1", 3, "bring-activities", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := store.All(ctx, "w1")
+	if err != nil || len(rows) != 1 || rows[0].ID != "new" || rows[0].EnergyKcal == nil || *rows[0].EnergyKcal != energy {
+		t.Fatalf("restored %+v: %v", rows, err)
+	}
+	if _, err := restorer.RecoverRestoreCheckpoint(ctx, "w1", result.CheckpointID, result.WorkspaceRevision, "recover-activities"); err != nil {
+		t.Fatal(err)
+	}
+	rows, err = store.All(ctx, "w1")
+	if err != nil || len(rows) != 1 || rows[0] != prior {
+		t.Fatalf("recovered %+v: %v", rows, err)
+	}
+}

@@ -1,3 +1,4 @@
+const fallbackText = "Recipe photo unavailable";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -35,8 +36,8 @@ describe("bundled starter artwork", () => {
     const pilafId = `nooch-starter-${workspaceId}-lemon-lentil-rice-pilaf`;
     expect(selectMealMedia(starterArtwork, pilafId, 1, "light")).toBeUndefined();
     const { container } = renderWithProviders(<MealMediaFrame className="recipe-hero-media" recipeId={pilafId}
-      recipeRevision={1} label="Lemon lentil rice pilaf" fallbackText="Recipe photo unavailable" />);
-    expect(screen.getByText("Recipe photo unavailable")).toBeVisible();
+      recipeRevision={1} label="Lemon lentil rice pilaf" fallbackText={fallbackText} />);
+    expect(screen.getByText(fallbackText)).toBeVisible();
     expect(container.querySelector("img")).toBeNull();
   });
 
@@ -44,8 +45,8 @@ describe("bundled starter artwork", () => {
     const stewId = `nooch-starter-${workspaceId}-tomato-carrot-lentil-stew`;
     expect(selectMealMedia(starterArtwork, stewId, 1, "light")).toBeUndefined();
     const { container } = renderWithProviders(<MealMediaFrame className="recipe-hero-media" recipeId={stewId}
-      recipeRevision={1} label="Tomato carrot lentil stew" fallbackText="Recipe photo unavailable" />);
-    expect(screen.getByText("Recipe photo unavailable")).toBeVisible();
+      recipeRevision={1} label="Tomato carrot lentil stew" fallbackText={fallbackText} />);
+    expect(screen.getByText(fallbackText)).toBeVisible();
     expect(container.querySelector("img")).toBeNull();
   });
 
@@ -53,8 +54,8 @@ describe("bundled starter artwork", () => {
     const oatmealId = `nooch-starter-${workspaceId}-banana-walnut-oatmeal`;
     expect(selectMealMedia(starterArtwork, oatmealId, 1, "light")).toBeUndefined();
     const { container } = renderWithProviders(<MealMediaFrame className="recipe-hero-media" recipeId={oatmealId}
-      recipeRevision={1} label="Banana walnut oatmeal" fallbackText="Recipe photo unavailable" />);
-    expect(screen.getByText("Recipe photo unavailable")).toBeVisible();
+      recipeRevision={1} label="Banana walnut oatmeal" fallbackText={fallbackText} />);
+    expect(screen.getByText(fallbackText)).toBeVisible();
     expect(container.querySelector("img")).toBeNull();
   });
 

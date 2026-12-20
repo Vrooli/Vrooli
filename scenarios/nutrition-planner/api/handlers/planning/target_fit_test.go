@@ -243,6 +243,9 @@ func TestSevenDayVeganProteinWindowReconcilesAfterReopen(t *testing.T) {
 	plans := internal.NewSQLiteRepository(db, clock)
 	h := NewConnectHandler(workspaces, recipes, profiles, plans, nil, nil, nil, shopping.Evidence{Now: func() time.Time { return today.Add(24 * time.Hour) }, Costs: prices})
 	h.coverage = nutrition.NewSQLiteCoverageService(db, clock, recipes)
+	// Reconciliation needs a completed search regardless of host load. The
+	// solver's timeout tests exercise the wall-clock fallback separately.
+	h.coverage.TargetSearchClock = clock
 
 	firstDate := today.AddDate(0, 0, 1)
 	request := &v1.GeneratePlanRequest{WorkspaceId: workspaceID, Seed: 1, UseProfilePriorities: true}
@@ -324,14 +327,7 @@ func TestSevenDayVeganProteinWindowReconcilesAfterReopen(t *testing.T) {
 		baselineCost += independentPortionCost(t, ctx, workspaceID, recipes, prices, occurrence)
 	}
 	require.NotEmpty(t, priceReference, "price evidence must be pinned for the current objective")
-	wantWeekAssignments := make(map[string]string, 21)
-	for day := range 7 {
-		date := firstDate.AddDate(0, 0, day).Format(time.DateOnly)
-		wantWeekAssignments[date+"/breakfast"] = "Soy oat protein overnight jars"
-		wantWeekAssignments[date+"/lunch"] = "Black bean edamame quinoa bowl"
-		wantWeekAssignments[date+"/dinner"] = "Black bean edamame quinoa bowl"
-	}
-	require.NotEqual(t, 0, len(weekAssignments), "neutral saved priorities should still produce a complete deterministic week")
+	require.Len(t, weekAssignments, 21, "each day and slot must have its own assignment")
 	defaultRequest := *request
 	defaultProfileRevision := int64(3)
 	_, err = profiles.Apply(ctx, profile.ApplyInput{WorkspaceID: workspaceID, Preset: "vegan",
@@ -582,6 +578,9 @@ func TestSevenDayVeganSoyAllergyProfileKeepsEligibilityAfterReopen(t *testing.T)
 	plans := internal.NewSQLiteRepository(db, clock)
 	h := NewConnectHandler(workspaces, recipes, profiles, plans, nil, nil, nil, shopping.Evidence{Now: clock.Now})
 	h.coverage = nutrition.NewSQLiteCoverageService(db, clock, recipes)
+	// Reconciliation needs a completed search regardless of host load. The
+	// solver's timeout tests exercise the wall-clock fallback separately.
+	h.coverage.TargetSearchClock = clock
 
 	firstDate := today.AddDate(0, 0, 1)
 	request := &v1.GeneratePlanRequest{WorkspaceId: workspaceID, Seed: 17, EffortWeight: 1}
@@ -820,6 +819,14 @@ func independentStarterNutrientOracle(t *testing.T, ctx context.Context, recipes
 			basisUnit := "g"
 			if ingredient.ID == "silk-unsweet-soymilk" {
 				basisUnit = "ml"
+			}
+			// Some starter drafts weigh milk in grams, but its label only
+			// supplies volume evidence. Never assume a density for these meals.
+			if ingredient.ID == "silk-unsweet-soymilk" && ingredient.Unit == "g" {
+				for nutrient := range totals.complete {
+					totals.complete[nutrient] = false
+				}
+				continue
 			}
 			require.Equal(t, basisUnit, ingredient.Unit)
 			amount, err := strconv.ParseFloat(ingredient.Amount, 64)

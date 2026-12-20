@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { NotificationBadge } from "@vrooli/react-component-library/NotificationBadge/1";
@@ -27,8 +28,9 @@ export function WeekPlanTools({ phone, workspaceId, hasPlan, replanDisabled, exp
   budget: (dismiss: () => void) => ReactNode;
 }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const [tool, setTool] = useState<Tool>();
+  const { hash } = useLocation();
+  const [open, setOpen] = useState(hash === "#drafts");
+  const [tool, setTool] = useState<Tool | undefined>(hash === "#drafts" ? "drafts" : undefined);
   const backButton = useRef<HTMLButtonElement>(null);
   const sheetTitle = useRef<HTMLSpanElement>(null);
   const rtl = getLocaleConfig(getCurrentLocale()).dir === "rtl";
@@ -82,7 +84,7 @@ export function WeekPlanTools({ phone, workspaceId, hasPlan, replanDisabled, exp
     </button>)}
   </div>;
   const label = ready ? `${title} · ${t(strings.weeklyDraft.ready)}` : title;
-  const glyph = <NotificationBadge dot={ready} tone="info" aria-hidden="true"><Ellipsis aria-hidden="true" /></NotificationBadge>;
+  const glyph = ready ? <NotificationBadge dot tone="info" aria-hidden="true"><Ellipsis aria-hidden="true" /></NotificationBadge> : <Ellipsis aria-hidden="true" />;
   return phone ? <>
     <IconButton ref={mobileTrigger} data-testid={selectors.weekActions.tools} aria-label={label} title={title} surface="ghost" size="lg" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setTool(undefined); setOpen(true); }}>{glyph}</IconButton>
     <BottomSheet open={open} onClose={close} title={<span className="week-tools-sheet-title" ref={sheetTitle} tabIndex={-1}>{activeTitle}</span>} ariaLabel={activeTitle} closeLabel={t(strings.cook.close)}

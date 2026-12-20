@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, NavigationType, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Check, History, List, Timer as TimerIcon } from "lucide-react";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -20,6 +20,7 @@ import { CookBatchReceipt, CookBatchReview, type RawIngredient } from "./CookBat
 import { useBatchPreparation } from "./useBatchPreparation";
 import { publishCookSession, timerOriginalDuration, timerSecondsElapsed, type TimerIntent } from "./cookTimerIntents";
 import { useCookTimers } from "./useCookTimers";
+import { MealMediaFrame } from "../media/mealMedia";
 import "./recipe.css";
 
 function formatTimerDuration(seconds: number): string {
@@ -34,14 +35,6 @@ function formatTimerExpiry(timer: Timer, now: number, language: string): string 
   if (secondsAgo >= 86400) return format.format(-Math.floor(secondsAgo / 86400), "day");
   if (secondsAgo >= 3600) return format.format(-Math.floor(secondsAgo / 3600), "hour");
   return format.format(-Math.floor(secondsAgo / 60), "minute");
-}
-
-const wideCookQuery = "(min-width: 1120px)";
-const isWideCookViewport = () => window.matchMedia(wideCookQuery).matches;
-function subscribeWideCookViewport(notify: () => void) {
-  const query = window.matchMedia(wideCookQuery);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
 }
 
 type CookStepChoicesProps = {
@@ -75,7 +68,7 @@ export function CookSessionPage() {
   const entryState: unknown = location.state;
   const startingOnEntry = navigationType === NavigationType.Push && entryState !== null && typeof entryState === "object" &&
     "newCookingSessionId" in entryState && entryState.newCookingSessionId === sessionId;
-  const wideCook = useSyncExternalStore(subscribeWideCookViewport, isWideCookViewport, () => false);
+
   const [query] = useSearchParams();
   const { t, i18n } = useTranslation();
   const [workspaceId, setWorkspaceId] = useState("");
@@ -112,9 +105,6 @@ export function CookSessionPage() {
   const resettingTimer = useRef(false);
   const closeStepList = useCallback(() => setStepListOpen(false), []);
   const closeStepOverride = useCallback(() => setStepOverride(undefined), []);
-  useEffect(() => {
-    if (wideCook) closeStepList();
-  }, [wideCook, closeStepList]);
   const closeResetTimer = useCallback(() => {
     if (!resettingTimer.current) setResetSelection(undefined);
   }, []);
@@ -571,17 +561,22 @@ export function CookSessionPage() {
       </div>
     </aside>}
     {error && !resetTimer && <p role="alert" className="recipe-warning">{error}</p>}
-    <div className={wideCook ? "cook-workspace cook-workspace-wide" : "cook-workspace"}>
-      {wideCook && graph.steps.length > 0 && <nav className="recipe-panel cook-step-rail" aria-labelledby="cook-step-rail-title">
-        <h2 id="cook-step-rail-title">{t(strings.cook.steps)}</h2>
-        <CookStepChoices {...stepChoices} onSelect={moveToStep} />
-      </nav>}
+    {graph.steps.length > 0 && <nav className="cook-progress" aria-label={t(strings.cook.steps)}>
+      {graph.steps.map(({ step, number, title }, index) => {
+        const done = session.completedSteps.includes(step.id);
+        return <button type="button" key={step.id} data-complete={done} disabled={saving}
+          aria-current={index === currentStepIndex ? "step" : undefined}
+          aria-label={`${t(strings.recipe.untitledStep, { number })} · ${title} · ${t(done ? strings.cook.completed : strings.cook.incomplete)}`}
+          title={title} onClick={() => moveToStep(index)} />;
+      })}
+    </nav>}
+    <div className="cook-workspace">
       {action && step ? <article className="cook-active-step">
-        {!wideCook && <button type="button" className="recipe-control cook-steps-trigger" aria-haspopup="dialog" onClick={() => setStepListOpen(true)}>
+        <button type="button" className="recipe-control cook-steps-trigger" aria-haspopup="dialog" onClick={() => setStepListOpen(true)}>
           <List size={16} aria-hidden="true" /> {t(strings.cook.allSteps)}
-        </button>}
+        </button>
         <p className="recipe-revision">{t(strings.cook.stepPosition, { number: action.number, total: stepCount })}</p>
-        <h2>{action.title}</h2>
+        <h2 key={step.id}>{action.title}</h2>
         <section className="cook-step-ingredients" aria-label={t(strings.cook.stepIngredients)}><h3>{t(strings.cook.ingredientsComponents)}</h3><RecipeInputs inputs={action.inputs} /></section>
         {action.title !== step.instruction && <p>{step.instruction || t(strings.recipe.noInstruction)}</p>}
         <p className="recipe-step-dependency">{dependencyLabel(action)}{timingLabel(step) && ` · ${timingLabel(step)}`}</p>
@@ -599,6 +594,8 @@ export function CookSessionPage() {
         </div>
       </article> : <article className="recipe-panel cook-active-step"><h2>{t(strings.cook.noSteps)}</h2><p>{t(strings.cook.finishStill)}</p></article>}
       <article className="cook-timers-panel">
+        {timerCards.length === 0 && <MealMediaFrame className="cook-still" workspaceId={workspaceId} recipeId={recipe.id}
+          recipeRevision={Number(session.recipeRevision)} label={recipe.name} fallbackText={t(strings.recipe.noPhoto)} decorative />}
         <h2 id="cook-timers" ref={timersHeading} tabIndex={-1}>{t(strings.cook.timers)}</h2>
           {!closed && <p className="recipe-step-dependency">{t(strings.cook.timerAvailability)}</p>}
         {timerSync.clockUncertain && <p className="recipe-step-dependency">{t(online ? strings.cook.timerClockChecking : strings.cook.timerClockUncertain)}</p>}
@@ -641,7 +638,14 @@ export function CookSessionPage() {
                 <p className="cook-timer-expired-at">{when ? t(strings.cook.timerFinishedAt, { when }) : t(strings.cook.timerJustFinished)}</p>
                 <p className="recipe-step-dependency">{t(strings.cook.timerStepSeparate)}</p>
               </div>
-              : <p className="cook-timer-clock">{formatTimerDuration(remaining)}</p>}
+              : <p className="cook-timer-clock">
+                <svg viewBox="0 0 100 100" aria-hidden="true" fill="none" strokeWidth="4">
+                  <circle cx="50" cy="50" r="47" stroke="var(--color-border)" />
+                  <circle cx="50" cy="50" r="47" stroke="currentColor" strokeLinecap="round" pathLength="1"
+                    strokeDasharray="1" strokeDashoffset={1 - remaining / Math.max(1, Number(timer.durationSeconds))} />
+                </svg>
+                {formatTimerDuration(remaining)}
+              </p>}
             {unverified && <p className="recipe-step-dependency">{t(online ? strings.cook.timerOnlinePending : strings.cook.timerOfflinePending)}</p>}
             {!expired && !unverified && !closed && <div className="cook-timer-actions">
               <button type="button" className={paused ? "recipe-control recipe-primary" : "recipe-control"} aria-label={name(toggle)} aria-disabled={timerBlocked} onClick={() => editTimer(timer, paused ? "resume" : "pause")}>{toggle}</button>
@@ -712,7 +716,7 @@ export function CookSessionPage() {
               <p id="cook-actual-yield-hint" className={validMeasuredYield ? undefined : "recipe-warning"}>{t(validMeasuredYield ? strings.cook.preparedOutputHint : strings.recipe.positiveYield)}</p>
             </div>} />}
     </section>
-    <ResponsiveDialog open={stepListOpen && !wideCook} onClose={closeStepList} title={t(strings.cook.steps)}
+    <ResponsiveDialog open={stepListOpen} onClose={closeStepList} title={t(strings.cook.steps)}
       subheader={<p className="recipe-step-dependency">{method.name || method.id}</p>}
       ariaLabel={t(strings.cook.steps)} closeLabel={t(strings.cook.closeSteps)} dismissAffordance="close" size="sm"
       panelClassName="cook-step-list-dialog" contentClassName="cook-step-list-content">

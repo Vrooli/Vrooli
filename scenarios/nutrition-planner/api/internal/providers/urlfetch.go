@@ -20,6 +20,16 @@ var (
 	ErrFetchStatus        = errors.New("url did not return a successful response")
 )
 
+// requestUserAgent identifies this client to origin servers. Go's default
+// "Go-http-client" agent is rejected by common bot-protection services (for
+// example Cloudflare), which turns an otherwise readable recipe page into a
+// fetch_failed import. An explicit descriptive agent keeps the client honest
+// while remaining fetchable.
+const requestUserAgent = "Nooch/1.0 (+https://nutrition-planner.itsagitime.com; recipe import)"
+
+// requestAccept lists the recipe-source media types the importer understands.
+const requestAccept = "text/html,application/xhtml+xml,application/ld+json,application/json;q=0.9,text/plain;q=0.8,*/*;q=0.5"
+
 type lookupIP func(context.Context, string) ([]net.IP, error)
 
 type URLFetchResult struct {
@@ -98,6 +108,8 @@ func (f *URLFetcher) Fetch(ctx context.Context, rawURL string) (URLFetchResult, 
 	if err != nil {
 		return URLFetchResult{}, err
 	}
+	request.Header.Set("User-Agent", requestUserAgent)
+	request.Header.Set("Accept", requestAccept)
 	response, err := client.Do(request)
 	if err != nil {
 		return URLFetchResult{}, err

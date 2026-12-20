@@ -4,7 +4,7 @@ import { SavedPlanAssessmentSchema } from "@vrooli/proto-types/nutrition-planner
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useLocation } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
 import { renderWithProviders } from "../../test-utils";
 import { requireValue } from "../../test-utils/assertions";
 import { strings } from "../../consts/strings";
@@ -14,15 +14,21 @@ const generatePlan = vi.hoisted(() => vi.fn());
 const getPlan = vi.hoisted(() => vi.fn());
 const applyPlan = vi.hoisted(() => vi.fn());
 const getCoverage = vi.hoisted(() => vi.fn());
+const getRecipeCoverage = vi.hoisted(() => vi.fn());
+const getMealTiming = vi.hoisted(() => vi.fn());
+const listFastSchedules = vi.hoisted(() => vi.fn());
 const setMealIntake = vi.hoisted(() => vi.fn());
 const recordMealPreference = vi.hoisted(() => vi.fn());
 const previewSwap = vi.hoisted(() => vi.fn());
 const exploreRecipes = vi.hoisted(() => vi.fn().mockResolvedValue({ candidates: [], blockingReasons: [] }));
 const listCatalogRevisions = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 const getRecipe = vi.hoisted(() => vi.fn());
+const getRecipeRevision = vi.hoisted(() => vi.fn());
 const startCookingSession = vi.hoisted(() => vi.fn());
+const listCookingSessions = vi.hoisted(() => vi.fn());
 const listSupplementSchedules = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 const getPreparedCoverage = vi.hoisted(() => vi.fn());
+const getProfile = vi.hoisted(() => vi.fn());
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -62,25 +68,42 @@ vi.mock("../../api/planning", () => ({
     return { ...result, blockingReasons: Array.isArray(result.blockingReasons) ? result.blockingReasons : [] };
   },
 }));
-vi.mock("../../api/nutrition", () => ({ getCoverage, setMealIntake }));
+vi.mock("../../api/nutrition", () => ({ getCoverage, getRecipeCoverage, setMealIntake, listIntakes: () => Promise.resolve([]) }));
+vi.mock("../../api/timing", () => ({ getMealTiming }));
+vi.mock("../../api/fasting", () => ({ listFastSchedules }));
 vi.mock("../../api/preferences", async (load) => ({ ...await load<typeof import("../../api/preferences")>(), recordMealPreference }));
-vi.mock("../../api/recipes", () => ({ getRecipe }));
+vi.mock("../../api/recipes", () => ({ getRecipe, getRecipeRevision, listRecipes: () => Promise.resolve([]) }));
 vi.mock("../../api/catalog", () => ({ listCatalogRevisions }));
-vi.mock("../../api/cooking", () => ({ startCookingSession }));
+vi.mock("../../api/cooking", () => ({ startCookingSession, listCookingSessions }));
 vi.mock("../../api/supplement", () => ({ listSupplementSchedules, scheduleAppliesOnLocalDate: (schedule: { confirmed: boolean; paused: boolean; startDate: string; endDate: string; weekdays: number[] }, date: string) => schedule.confirmed && !schedule.paused && date >= schedule.startDate && (!schedule.endDate || date <= schedule.endDate) && schedule.weekdays.includes(new Date(`${date}T00:00:00Z`).getUTCDay()) }));
 vi.mock("../../api/workspace", () => ({ ensureWorkspace: () => Promise.resolve({ id: "w1" }) }));
+vi.mock("../../api/profile", () => ({ getProfile }));
 beforeEach(async () => {
   await setLocale("en");
   vi.resetAllMocks();
   getPreparedCoverage.mockResolvedValue({ revision: 0n, groups: [] });
-  getCoverage.mockResolvedValue([{ mealIntakes: [] }]);
+  getProfile.mockResolvedValue({ revision: 1n, preset: "balanced", excludedGroups: [], allergies: [], appliances: [], cookware: [], tools: [], costWeight: 1, effortWeight: 1, varietyWeight: 1 });
+  getCoverage.mockResolvedValue([{ preparedIntakes: [], mealIntakes: [] }]);
+  getRecipeCoverage.mockResolvedValue({ nutrients: [] });
+  getMealTiming.mockResolvedValue({ windows: [], timezone: "UTC" });
+  listFastSchedules.mockResolvedValue({ schedules: [] });
   generatePlan.mockResolvedValue({ occurrences: [], unresolved: [], currentRevision: 0n });
   listCatalogRevisions.mockResolvedValue([]);
   listSupplementSchedules.mockResolvedValue([]);
+  listCookingSessions.mockResolvedValue([]);
+  getRecipeRevision.mockResolvedValue({ name: "", ingredients: [] });
   exploreRecipes.mockResolvedValue({ candidates: [], blockingReasons: [] });
   getPlan.mockImplementation(async (input) => ({ draft: await generatePlan(input), hasPlan: true }));
 });
 import { TodayPage } from "./TodayPage";
+import { WeekPage } from "../week/WeekPage";
+
+function renderPlanWeek() {
+  return renderWithProviders(<Routes>
+    <Route path="/today" element={<TodayPage />} />
+    <Route path="/week" element={<WeekPage />} />
+  </Routes>, { routerEntries: ["/today"] });
+}
 
 function CurrentPath() { return <output data-testid="current-path">{useLocation().pathname}{useLocation().search}</output>; }
 const renderToday = (path = "/today") => renderWithProviders(<><TodayPage /><CurrentPath /></>, { routerEntries: [path] });
@@ -184,7 +207,7 @@ it.each([
 ])("leaves the existing meal path intact for $label", async ({ date, finding: changedFinding, assessment, recorded }) => {
   const { meal, draft, finding } = savedMealAssessmentFixture(date);
   if (recorded) {
-    getCoverage.mockResolvedValue([{ mealIntakes: [{
+    getCoverage.mockResolvedValue([{ preparedIntakes: [], mealIntakes: [{
       slotName: meal.slotName, recipeId: meal.recipeId, recipeRevision: 2n, quantity: "0.5", remainingQuantity: "0.5",
     }] }]);
   }
@@ -231,22 +254,65 @@ it("refreshes the warning after saving a new revision that retains the affected 
   expect(applyPlan).toHaveBeenCalledWith(expect.objectContaining({ draft }));
 });
 
-describe("TodayPage", () => { beforeEach(() => { vi.clearAllMocks(); listCatalogRevisions.mockResolvedValue([]); listSupplementSchedules.mockResolvedValue([]); getPlan.mockImplementation(async (input) => ({ draft: await generatePlan(input), hasPlan: true })); }); it("shows a persisted empty state without generating during mount", async () => { getPlan.mockResolvedValue({ draft: { occurrences: [], unresolved: [], currentRevision: 0n }, hasPlan: false }); renderToday(); await waitFor(() => expect(screen.getByRole("button", { name: i18n.t(strings.today.day.draftMeals) })).toBeInTheDocument()); expect(getPlan).toHaveBeenCalled(); expect(generatePlan).not.toHaveBeenCalled(); expect(screen.queryByText(/^\$0\.00$/)).not.toBeInTheDocument(); }); it("requests full-day slots only after the user starts a draft", async () => { getPlan.mockResolvedValue({ draft: { occurrences: [], unresolved: [], currentRevision: 0n }, hasPlan: false }); generatePlan.mockResolvedValue({ occurrences: [], unresolved: [] }); renderToday(); await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.day.draftMeals) })); await waitFor(() => expect(generatePlan).toHaveBeenCalledTimes(1)); expect(generatedPlanSlots(0).map((slot) => slot.slotName)).toEqual(["breakfast", "lunch", "dinner", "snack"]); }); it("keeps a persisted open slot user-controlled", async () => { generatePlan.mockResolvedValue({ occurrences: [{ date: "2026-09-21", slotName: "snack", recipeName: "", locked: false, reason: "Open slot remains user-controlled" }], unresolved: [] }); renderToday(); await waitFor(() => expect(screen.getByRole("heading", { name: i18n.t(strings.today.day.openSlot) })).toBeInTheDocument()); expect(screen.getByText(/user-controlled/)).toBeInTheDocument(); }); it("shows persisted meals without fabricated metrics", async () => { generatePlan.mockResolvedValue({ occurrences: [{ date: "2026-09-21", recipeName: "Bowl", locked: false, reason: "Known fit" }], unresolved: [] }); renderToday(); await waitFor(() => expect(screen.getByRole("heading", { name: "Bowl" })).toBeInTheDocument()); expect(screen.queryByText(/^0 g$/)).not.toBeInTheDocument(); }); });
-it("keeps Today’s meal, whole-day overview, week, then grocery action in visual reading order", async () => {
+describe("TodayPage", () => { beforeEach(() => { vi.clearAllMocks(); listCatalogRevisions.mockResolvedValue([]); listSupplementSchedules.mockResolvedValue([]); getPlan.mockImplementation(async (input) => ({ draft: await generatePlan(input), hasPlan: true })); }); it("shows a persisted empty state without generating during mount", async () => { getPlan.mockResolvedValue({ draft: { occurrences: [], unresolved: [], currentRevision: 0n }, hasPlan: false }); renderToday(); await waitFor(() => expect(screen.getByRole("button", { name: i18n.t(strings.today.day.planWeek) })).toBeInTheDocument()); expect(getPlan).toHaveBeenCalled(); expect(generatePlan).not.toHaveBeenCalled(); expect(screen.queryByText(/^\$0\.00$/)).not.toBeInTheDocument(); });
+it("plans the next seven local dates with the profile slots and opens Week for review", async () => {
+  const start = new Date();
+  const dates = Array.from({ length: 7 }, (_, offset) => localDateString(new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset)));
+  getProfile.mockResolvedValue({ draftJson: JSON.stringify({ mealSlots: ["breakfast", "lunch"] }) });
+  getPlan.mockResolvedValue({ draft: { occurrences: [], unresolved: [], currentRevision: 0n }, hasPlan: false });
+  generatePlan.mockResolvedValue({ occurrences: dates.map(date => ({ date, slotName: "lunch", recipeId: "r1", recipeName: "Soup" })), unresolved: [], currentRevision: 0n });
+  renderPlanWeek();
+  await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.day.planWeek) }));
+  expect(await screen.findByRole("region", { name: i18n.t(strings.week.reviewRegion) })).toBeVisible();
+  expect(generatePlan).toHaveBeenCalledTimes(1);
+  expect(generatePlan).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "w1", dates }));
+  expect(generatedPlanSlots(0).map(slot => slot.slotName)).toEqual(dates.flatMap(() => ["breakfast", "lunch"]));
+  expect(applyPlan).not.toHaveBeenCalled();
+});
+
+it("fills around saved meals without locking or replacing them when the week is saved", async () => {
+  const today = localDateString();
+  getCoverage.mockResolvedValue([{ date: today, preparedIntakes: [], mealIntakes: [] }]);
+  const next = new Date();
+  next.setDate(next.getDate() + 1);
+  const future = { date: localDateString(next), slotName: "dinner", recipeId: "kept", recipeName: "Saved meal", quantity: "2", locked: false, recipeRevision: 3 };
+  const added = { date: today, slotName: "dinner", recipeId: "new", recipeName: "New meal", locked: false };
+  getPlan.mockImplementation(({ fromDate, toDate }) => Promise.resolve({
+    draft: { occurrences: fromDate === toDate ? [] : [future], unresolved: [], currentRevision: 7n }, hasPlan: fromDate !== toDate,
+  }));
+  generatePlan.mockResolvedValue({ occurrences: [added, { ...future, locked: true }], unresolved: [], currentRevision: 7n });
+  applyPlan.mockResolvedValue({ revision: 8n });
+  renderPlanWeek();
+  await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.day.planWeek) }));
+  await screen.findByRole("region", { name: i18n.t(strings.week.reviewRegion) });
+  expect(generatedPlanSlots(0)).toContainEqual(expect.objectContaining({ date: future.date, slotName: "dinner", quantity: "2", lockedRecipeId: "kept" }));
+  expect(applyPlan).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: i18n.t(strings.week.save) }));
+  expect(applyPlan).toHaveBeenCalledWith(expect.objectContaining({
+    expectedRevision: 7n, draft: expect.objectContaining({ occurrences: [future, added] }),
+  }));
+});
+it("keeps a persisted open slot user-controlled", async () => { generatePlan.mockResolvedValue({ occurrences: [{ date: "2026-09-21", slotName: "snack", recipeName: "", locked: false, reason: "Open slot remains user-controlled" }], unresolved: [] }); renderToday(); await waitFor(() => expect(screen.getByRole("heading", { name: i18n.t(strings.today.day.openSlot) })).toBeInTheDocument()); expect(screen.getByText(/user-controlled/)).toBeInTheDocument(); }); it("shows persisted meals without fabricated metrics", async () => { generatePlan.mockResolvedValue({ occurrences: [{ date: "2026-09-21", recipeName: "Bowl", locked: false, reason: "Known fit" }], unresolved: [] }); renderToday(); await waitFor(() => expect(screen.getByRole("heading", { name: "Bowl" })).toBeInTheDocument()); expect(screen.queryByText(/^0 g$/)).not.toBeInTheDocument(); }); });
+it("keeps both Today rows and week ahead of the detailed daily review", async () => {
   const date = new Date().toISOString().slice(0, 10);
   getPlan.mockResolvedValue({ draft: { occurrences: [{ date, slotName: "dinner", recipeId: "dinner", recipeName: "Dinner", locked: false, reason: "Saved" }], unresolved: [], currentRevision: 2n }, hasPlan: true });
   const { container } = renderToday();
   await screen.findByRole("heading", { name: "Dinner" });
-  const sections = [...container.querySelectorAll(".today-hero, .today-overview, .today-week-section, .today-shopping-footer")];
-  expect(sections.map((section) => section.classList[0])).toEqual(["today-hero", "today-overview", "today-week-section", "today-shopping-footer"]);
+  const sections = [...container.querySelectorAll(".today-hero, .today-overview, .today-week-section, .daylist")];
+  expect(sections.map(section => section.matches(".daylist") ? "timeline" : section.classList[0])).toEqual(["today-hero", "timeline", "today-week-section", "today-overview"]);
 });
 it("places the truthful empty-plan action before week context", async () => {
   getPlan.mockResolvedValue({ draft: { occurrences: [], unresolved: [], currentRevision: 0n }, hasPlan: false });
   const { container } = renderToday();
-  await screen.findByRole("button", { name: i18n.t(strings.today.day.draftMeals) });
+  await screen.findByRole("button", { name: i18n.t(strings.today.day.planWeek) });
   const empty = container.querySelector(".today-empty-state");
   const week = container.querySelector(".today-week-section");
   expect(empty).toBeInTheDocument();
+  expect(container.querySelector(".t-grid > .today-fuel")).toBeInTheDocument();
+  expect(container.querySelector(".t-grid.two .daylist")).toBeInTheDocument();
+  const strip = await screen.findByRole("list", { name: i18n.t(strings.today.week.heading) });
+  expect(strip.querySelectorAll(".ws-none")).toHaveLength(7);
+  expect(strip.querySelector(".ws-k")).toBeNull();
   expect(week).toBeInTheDocument();
   expect(requireValue(empty, "today empty state").compareDocumentPosition(requireValue(week, "today week section")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
@@ -265,9 +331,16 @@ it("uses the persisted week snapshot for the seven-day strip and links each occu
     ].filter((item) => item.date >= fromDate), unresolved: [], currentRevision: 4n },
     hasPlan: true,
   }));
+  getCoverage.mockImplementation(({ fromDate, toDate }) => Promise.resolve(fromDate === toDate ? [{ preparedIntakes: [], mealIntakes: [] }] : [{
+    date: tomorrowDate, preparedIntakes: [], mealIntakes: [],
+    expected: { contributions: [], nutrients: [{ sources: [], nutrientId: "energy_kcal", known: "1840", complete: true, targets: [{ lower: "1900", upper: "2200" }] }] },
+  }]));
   renderToday();
   const strip = await screen.findByRole("list", { name: i18n.t(strings.today.week.heading) });
   const tomorrowMeal = screen.getByRole("link", { name: /Tomorrow's soup/ });
+  await waitFor(() => expect(tomorrowMeal).toHaveAccessibleDescription("1,840 kcal"));
+  expect(strip.querySelectorAll(".ws-k .meter")).toHaveLength(1);
+  expect(strip.querySelectorAll(".ws-none")).toHaveLength(5);
   expect(strip).toContainElement(tomorrowMeal);
   expect(tomorrowMeal).toHaveAttribute("href", `/week?range=day&date=${tomorrowDate}`);
   expect(getPlan).toHaveBeenCalledWith(expect.objectContaining({ fromDate: todayDate, toDate: todayDate }));
@@ -277,7 +350,7 @@ it("keeps Today available when week and supplement reads fail", async () => {
   getPlan.mockImplementationOnce(async (input) => ({ draft: await generatePlan(input), hasPlan: true })).mockRejectedValueOnce(new Error("week snapshot unavailable"));
   listSupplementSchedules.mockRejectedValue(new Error("schedule service unavailable"));
   renderToday();
-  expect(await screen.findByRole("heading", { name: i18n.t(strings.today.day.heading) })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
   expect(await screen.findByText(i18n.t(strings.today.week.unavailable))).toBeInTheDocument();
   expect(screen.getByText(i18n.t(strings.today.supplements.unavailable))).toBeInTheDocument();
 });
@@ -310,7 +383,7 @@ it("[REQ:TODAY-001] never substitutes an empty or sample day when the primary re
     fromDate === toDate && !options?.fresh ? Promise.reject(new Error("saved day unavailable")) : Promise.resolve(empty));
   renderToday();
   expect(await screen.findByRole("alert")).toHaveTextContent("saved day unavailable");
-  const emptyAction = i18n.t(strings.today.day.draftMeals);
+  const emptyAction = i18n.t(strings.today.day.planWeek);
   expect(screen.queryByRole("button", { name: emptyAction })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: i18n.t(strings.errorBoundary.retry) }));
   expect(await screen.findByRole("button", { name: emptyAction })).toBeVisible();
@@ -355,8 +428,8 @@ it("keeps the saved week strip current when a pre-save read finishes late", asyn
   expect(within(strip).getByText(revisedMeal)).toBeVisible();
   expect(within(strip).queryByText(priorMeal)).not.toBeInTheDocument();
 });
-it("shows a safe error when drafting fails without an Error object", async () => { getPlan.mockResolvedValue({ draft: { occurrences: [], unresolved: [], currentRevision: 0n }, hasPlan: false }); generatePlan.mockRejectedValue("offline"); renderToday(); await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.day.draftMeals) })); expect(await screen.findByRole("alert")).toHaveTextContent("Unable to draft today’s plan."); });
-it("shows the server message when drafting fails with an Error", async () => { getPlan.mockResolvedValue({ draft: { occurrences: [], unresolved: [], currentRevision: 0n }, hasPlan: false }); generatePlan.mockRejectedValue(new Error("planner unavailable")); renderToday(); await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.day.draftMeals) })); expect(await screen.findByRole("alert")).toHaveTextContent("planner unavailable"); });
+it("shows a safe error when drafting fails without an Error object", async () => { getPlan.mockResolvedValue({ draft: { occurrences: [], unresolved: [], currentRevision: 0n }, hasPlan: false }); generatePlan.mockRejectedValue("offline"); renderPlanWeek(); await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.day.planWeek) })); expect(await screen.findByRole("alert")).toHaveTextContent("Unable to draft this week."); });
+it("shows the server message when drafting fails with an Error", async () => { getPlan.mockResolvedValue({ draft: { occurrences: [], unresolved: [], currentRevision: 0n }, hasPlan: false }); generatePlan.mockRejectedValue(new Error("planner unavailable")); renderPlanWeek(); await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.day.planWeek) })); expect(await screen.findByRole("alert")).toHaveTextContent("planner unavailable"); });
 describe("TodayPage actions", () => { it("applies the visible draft without starting cooking", async () => { const date = new Date().toISOString().slice(0, 10); generatePlan.mockResolvedValue({ currentRevision: 1n, occurrences: [{ date, recipeId: "r1", recipeRevision: 2, recipeName: "Bowl", locked: false, reason: "Known fit" }], unresolved: [] }); applyPlan.mockResolvedValue({ revision: 2n }); renderToday(); await waitFor(() => expect(screen.getByRole("heading", { name: "Bowl" })).toBeInTheDocument()); expect(screen.getByRole("img", { name: i18n.t(strings.recipe.noPhoto) })).toBeInTheDocument(); expect(screen.getByRole("button", { name: i18n.t(strings.recipe.startCook) })).toBeInTheDocument(); await startDayReview(); await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.day.save) })); await waitFor(() => expect(screen.getByText(i18n.t(strings.today.day.saved))).toBeInTheDocument()); expect(applyPlan).toHaveBeenCalled(); expect(startCookingSession).not.toHaveBeenCalled(); expect(screen.getByTestId("current-path")).toHaveTextContent("/today"); }); it("surfaces an apply failure", async () => { generatePlan.mockResolvedValue({ occurrences: [{ date: "2026-09-21", recipeName: "Bowl", locked: false, reason: "Known fit" }], unresolved: [] }); applyPlan.mockRejectedValue(new Error("stale draft")); renderToday(); await waitFor(() => expect(screen.getByRole("heading", { name: "Bowl" })).toBeInTheDocument()); await startDayReview(); await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.day.save) })); await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("stale draft")); }); });
 
 it("keeps a stale day draft for review and makes loading the latest saved day explicit", async () => {
@@ -478,7 +551,7 @@ it("records and undoes the exact personal portion of a household meal", async ()
   const meal = { date: "2026-09-21", slotName: "dinner", recipeId: "r1", recipeRevision: 2, quantity: "1.5", householdQuantity: "3", recipeName: "Bowl", locked: false, reason: "Known fit" };
   getPlan.mockResolvedValue({ draft: { currentRevision: 1n, occurrences: [meal], unresolved: [] }, hasPlan: true });
   setMealIntake.mockImplementation(({ undo }) => {
-    getCoverage.mockResolvedValue([{ mealIntakes: undo ? [] : [{ slotName: "dinner", recipeId: "r1", recipeRevision: 2n, quantity: "1.5", remainingQuantity: "0" }] }]);
+    getCoverage.mockResolvedValue([{ preparedIntakes: [], mealIntakes: undo ? [] : [{ slotName: "dinner", recipeId: "r1", recipeRevision: 2n, quantity: "1.5", remainingQuantity: "0" }] }]);
     return Promise.resolve();
   });
   const user = userEvent.setup();
@@ -498,7 +571,7 @@ it("[REQ:SYS-006] keeps tomorrow’s review tied to the saved portion’s own da
   const date = "2026-10-09";
   const meal = { date, slotName: "dinner", recipeId: "r1", recipeRevision: 2, quantity: "1.5", recipeName: "Bowl", locked: false, reason: "Known fit" };
   getPlan.mockResolvedValue({ draft: { currentRevision: 4n, occurrences: [meal], unresolved: [] }, hasPlan: true });
-  getCoverage.mockResolvedValue([{ date, mealIntakes: [] }]);
+  getCoverage.mockResolvedValue([{ date, preparedIntakes: [], mealIntakes: [] }]);
   try {
     await i18n.changeLanguage("en");
     const user = userEvent.setup();
@@ -537,7 +610,7 @@ it("[REQ:SYS-006] retains an offline portion when a different amount is recorded
   const date = localDateString();
   const meal = { date, slotName: "dinner", recipeId: "r1", recipeRevision: 2, quantity: "1.5", recipeName: "Bowl", locked: false, reason: "Known fit" };
   getPlan.mockResolvedValue({ draft: { currentRevision: 4n, occurrences: [meal], unresolved: [] }, hasPlan: true });
-  getCoverage.mockResolvedValue([{ date, mealIntakes: [] }]);
+  getCoverage.mockResolvedValue([{ date, preparedIntakes: [], mealIntakes: [] }]);
   try {
     await i18n.changeLanguage("en");
     const user = userEvent.setup();
@@ -547,7 +620,7 @@ it("[REQ:SYS-006] retains an offline portion when a different amount is recorded
     act(() => { connection.mockReturnValue(true); window.dispatchEvent(new Event("online")); });
     await user.click(within(panel).getByRole("button", { name: "Review draft" }));
     const confirm = await within(panel).findByRole("button", { name: "Confirm and record" });
-    getCoverage.mockResolvedValue([{ date, mealIntakes: [{ slotName: "dinner", recipeId: "r1", recipeRevision: 2n, quantity: "2", remainingQuantity: "0" }] }]);
+    getCoverage.mockResolvedValue([{ date, preparedIntakes: [], mealIntakes: [{ slotName: "dinner", recipeId: "r1", recipeRevision: 2n, quantity: "2", remainingQuantity: "0" }] }]);
     await user.click(confirm);
     expect(await within(panel).findByRole("alert")).toHaveTextContent("The saved meal or its recorded portions changed");
     expect(within(panel).getByText(/Eaten 1.5/)).toBeInTheDocument();
@@ -563,9 +636,9 @@ it("[REQ:SYS-006] recognizes a recorded portion after a connection drops before 
   const date = localDateString();
   const meal = { date, slotName: "dinner", recipeId: "r1", recipeRevision: 2, quantity: "1.5", recipeName: "Bowl", locked: false, reason: "Known fit" };
   getPlan.mockResolvedValue({ draft: { currentRevision: 4n, occurrences: [meal], unresolved: [] }, hasPlan: true });
-  getCoverage.mockResolvedValue([{ date, mealIntakes: [] }]);
+  getCoverage.mockResolvedValue([{ date, preparedIntakes: [], mealIntakes: [] }]);
   setMealIntake.mockImplementationOnce(() => {
-    getCoverage.mockResolvedValue([{ date, mealIntakes: [{ slotName: "dinner", recipeId: "r1", recipeRevision: 2n, quantity: "1.50", remainingQuantity: "0" }] }]);
+    getCoverage.mockResolvedValue([{ date, preparedIntakes: [], mealIntakes: [{ slotName: "dinner", recipeId: "r1", recipeRevision: 2n, quantity: "1.50", remainingQuantity: "0" }] }]);
     return Promise.reject(new TypeError("Network interrupted"));
   });
   try {
@@ -591,7 +664,7 @@ it("surfaces a meal intake failure", async () => {
   await userEvent.click(screen.getByRole("button", { name: i18n.t(strings.today.intake.ateThis) }));
   expect(await screen.findByRole("alert")).toHaveTextContent("stale plan");
 });
-it("previews and applies a scoped swap", async () => { generatePlan.mockResolvedValue({ currentRevision: 1n, occurrences: [{ date: "2026-09-21", slotName: "dinner", recipeId: "r1", recipeName: "Bowl", locked: false, reason: "Known fit" }], unresolved: [] }); exploreRecipes.mockResolvedValue({ candidates: [{ recipeId: "r2", name: "Soup", recipeRevision: 1n, fitReasons: [{ code: "eligible", rule: "current rules", reference: "profile", message: "Fits current food rules.", methodId: "" }], methodAssessments: [], summary: "" }] }); previewSwap.mockResolvedValue({ revision: 1n, preview: { draft: { currentRevision: 1n, occurrences: [{ date: "2026-09-21", recipeId: "r2", recipeName: "Soup", locked: false, reason: "Compatible" }], unresolved: [] }, changes: [{ date: "2026-09-21", slotName: "dinner", beforeName: "Bowl", afterName: "Soup" }], shoppingChanges: [{ key: "ingredient:rice", after: { key: "ingredient:rice", label: "rice", need: "300 g", stock: "50 g", missing: "250 g", packageCount: "2", price: "4.00 USD / 200 g", sourceRecipeIds: ["r2"], checked: false } }] }, affectedDates: ["2026-09-21"] }); applyPlan.mockResolvedValue({ revision: 2n }); renderToday(); await waitFor(() => expect(screen.getByRole("heading", { name: "Bowl" })).toBeInTheDocument()); await userEvent.click(screen.getByRole("button", { name: i18n.t(strings.today.swap.button) })); await userEvent.click(screen.getByRole("button", { name: "Review Soup swap" })); await waitFor(() => expect(screen.getByText(/dinner: Bowl.*Soup/))); expect(screen.getByRole("region", { name: i18n.t(strings.today.swap.impact) })).toHaveTextContent("Added: rice"); expect(screen.getByRole("region", { name: i18n.t(strings.today.swap.impact) })).toHaveTextContent("Price: 4.00 USD / 200 g"); const actionGroup = screen.getByRole("group", { name: i18n.t(strings.actions.swapLabel) }); expect(actionGroup.querySelectorAll(":scope > button")).toHaveLength(2); expect(actionGroup.querySelectorAll("[data-primary=\"true\"]")).toHaveLength(1); expect(screen.getByRole("button", { name: /More/ })).toBeInTheDocument(); await userEvent.click(screen.getByRole("button", { name: i18n.t(strings.actions.applyChanges) })); await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument()); expect(previewSwap).toHaveBeenCalledWith(expect.objectContaining({ slotName: "dinner" })); expect(applyPlan).toHaveBeenCalled(); });
+it("previews and applies a scoped swap", async () => { generatePlan.mockResolvedValue({ currentRevision: 1n, occurrences: [{ date: "2026-09-21", slotName: "dinner", recipeId: "r1", recipeName: "Bowl", locked: false, reason: "Known fit" }], unresolved: [] }); exploreRecipes.mockResolvedValue({ candidates: [{ recipeId: "r2", name: "Soup", recipeRevision: 1n, fitReasons: [{ code: "eligible", rule: "current rules", reference: "profile", message: "Fits current food rules.", methodId: "" }], methodAssessments: [], summary: "" }] }); previewSwap.mockResolvedValue({ revision: 1n, preview: { draft: { currentRevision: 1n, occurrences: [{ date: "2026-09-21", recipeId: "r2", recipeName: "Soup", locked: false, reason: "Compatible" }], unresolved: [] }, changes: [{ date: "2026-09-21", slotName: "dinner", beforeName: "Bowl", afterName: "Soup" }], shoppingChanges: [{ key: "ingredient:rice", after: { key: "ingredient:rice", label: "rice", need: "300 g", stock: "50 g", missing: "250 g", packageCount: "2", price: "4.00 USD / 200 g", sourceRecipeIds: ["r2"], checked: false } }] }, affectedDates: ["2026-09-21"] }); applyPlan.mockResolvedValue({ revision: 2n }); renderToday(); await waitFor(() => expect(screen.getByRole("heading", { name: "Bowl" })).toBeInTheDocument()); await userEvent.click(screen.getByRole("button", { name: i18n.t(strings.today.swap.button) })); await userEvent.click(screen.getByRole("button", { name: "Review Soup swap" })); await waitFor(() => expect(screen.getByText(/dinner: Bowl.*Soup/))); expect(screen.getByRole("region", { name: i18n.t(strings.today.swap.impact) })).toHaveTextContent("Added: rice"); expect(screen.getByRole("region", { name: i18n.t(strings.today.swap.impact) })).toHaveTextContent("Price: 4.00 USD / 200 g"); const actionGroup = screen.getByRole("group", { name: i18n.t(strings.actions.swapLabel) }); expect(actionGroup.querySelectorAll(":scope > button")).toHaveLength(2); expect(actionGroup.querySelectorAll("[data-primary=\"true\"]")).toHaveLength(1); await userEvent.click(screen.getByRole("button", { name: i18n.t(strings.actions.applyChanges) })); await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument()); expect(previewSwap).toHaveBeenCalledWith(expect.objectContaining({ slotName: "dinner" })); expect(applyPlan).toHaveBeenCalled(); });
 it("shows rule-eligible swap options immediately and names unavailable measures as unknown", async () => {
   previewSwap.mockClear();
   generatePlan.mockResolvedValue({ currentRevision: 1n, occurrences: [{ date: "2026-09-21", slotName: "dinner", recipeId: "r1", recipeName: "Bowl", locked: false, reason: "Saved" }], unresolved: [] });
@@ -790,9 +863,9 @@ it("routes Today actions to the selected persisted meal slot", async () => {
   await waitFor(() => expect(setMealIntake).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-09-21", slotName: "dinner", recipeId: "soup" })));
 });
 
-describe("Today fixed supplement expectations", () => { beforeEach(() => { vi.clearAllMocks(); }); it("shows confirmed schedules due on the local date without implying consumption", async () => { const now = new Date(); const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; listSupplementSchedules.mockResolvedValue([{ id: "due", revision: 1n, productRevisionId: "vitamin:p:2", dose: "1", doseUnit: "capsule", localTimes: [], weekdays: [now.getDay()], startDate: localDate, endDate: localDate, paused: false, confirmed: true }, { id: "paused", revision: 1n, productRevisionId: "paused:p:1", dose: "2", doseUnit: "tablet", localTimes: [], weekdays: [now.getDay()], startDate: localDate, endDate: "", paused: true, confirmed: true }]); renderToday(); expect(await screen.findByRole("list", { name: i18n.t(strings.today.supplements.scheduledToday) })).toHaveTextContent("vitamin:p:2 · 1 capsule scheduled"); expect(screen.queryByText(/paused:p:1/)).not.toBeInTheDocument(); expect(screen.getByText(/does not record that a dose was taken/)).toBeInTheDocument(); }); });
+describe("Today fixed supplement expectations", () => { beforeEach(() => { vi.clearAllMocks(); }); it("shows confirmed schedules due on the local date without implying consumption", async () => { const now = new Date(); const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; listSupplementSchedules.mockResolvedValue([{ id: "due", revision: 1n, productRevisionId: "vitamin:p:2", dose: "1", doseUnit: "capsule", localTimes: [], weekdays: [now.getDay()], startDate: localDate, endDate: localDate, paused: false, confirmed: true }, { id: "paused", revision: 1n, productRevisionId: "paused:p:1", dose: "2", doseUnit: "tablet", localTimes: [], weekdays: [now.getDay()], startDate: localDate, endDate: "", paused: true, confirmed: true }]); renderToday(); expect(await screen.findByRole("list", { name: i18n.t(strings.today.supplements.scheduledToday) })).toHaveTextContent("vitamin:p:2 · 1 capsule scheduled"); expect(screen.queryByText(/paused:p:1/)).not.toBeInTheDocument(); expect(screen.getByText(/never that you took it/)).toBeInTheDocument(); }); });
 
-describe("Today mapped supplement expectations", () => { beforeEach(() => { vi.clearAllMocks(); listCatalogRevisions.mockResolvedValue([]); }); it("includes pinned catalog nutrient amounts in Expected without recording a dose", async () => { const now = new Date(); const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; listSupplementSchedules.mockResolvedValue([{ id: "s1", revision: 3n, productRevisionId: "catalog:vitamin-c:2", dose: "2", doseUnit: "capsule", localTimes: [], weekdays: [now.getDay()], startDate: date, endDate: date, paused: false, confirmed: true, createdAt: "" }]); listCatalogRevisions.mockResolvedValue([create(CatalogRevisionSchema, { id: "vitamin-c", revision: 2n, name: "Vitamin C", productName: "Citrus tablet", servingQuantity: "1", servingUnit: "capsule", nutrients: [create(NutrientValueSchema, { nutrientId: "vitamin_c", amount: "250", unit: "mg", basis: "1", basisUnit: "capsule", evidence: "label", sourceRef: "label:2" })] })]); renderToday(); expect(await screen.findByText(/vitamin_c: 500 mg expected \(label\)/)).toBeInTheDocument(); expect(screen.getByText(/does not record that a dose was taken/)).toBeInTheDocument(); }); });
+describe("Today mapped supplement expectations", () => { beforeEach(() => { vi.clearAllMocks(); listCatalogRevisions.mockResolvedValue([]); }); it("includes pinned catalog nutrient amounts in Expected without recording a dose", async () => { const now = new Date(); const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; listSupplementSchedules.mockResolvedValue([{ id: "s1", revision: 3n, productRevisionId: "catalog:vitamin-c:2", dose: "2", doseUnit: "capsule", localTimes: [], weekdays: [now.getDay()], startDate: date, endDate: date, paused: false, confirmed: true, createdAt: "" }]); listCatalogRevisions.mockResolvedValue([create(CatalogRevisionSchema, { id: "vitamin-c", revision: 2n, name: "Vitamin C", productName: "Citrus tablet", servingQuantity: "1", servingUnit: "capsule", nutrients: [create(NutrientValueSchema, { nutrientId: "vitamin_c", amount: "250", unit: "mg", basis: "1", basisUnit: "capsule", evidence: "label", sourceRef: "label:2" })] })]); renderToday(); expect(await screen.findByText(/vitamin_c: 500 mg expected \(label\)/)).toBeInTheDocument(); expect(screen.getByText(/never that you took it/)).toBeInTheDocument(); }); });
 
 describe("Today swap dialog keyboard behavior", () => {
   beforeEach(() => { vi.clearAllMocks(); });
@@ -857,4 +930,48 @@ it("requests dinner suggestions for a swap and shows why the replacement fits", 
   await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.swap.button) }));
   expect(await screen.findByText(/^Suggested for dinner\.$/)).toBeInTheDocument();
   expect(exploreRecipes).toHaveBeenCalledWith("w1", date, "dinner");
+});
+
+it("undoes the recorded portion from the meal timeline even after the planned meal changes", async () => {
+  const date = localDateString();
+  const meal = { date, slotName: "dinner", recipeId: "new", recipeRevision: 3, quantity: "1", recipeName: "Soup" };
+  const recorded = { recipeId: "old", recipeRevision: 2n, quantity: "0.5", remainingQuantity: "0.5" };
+  getPlan.mockResolvedValue({ draft: { currentRevision: 4n, occurrences: [meal], unresolved: [] }, hasPlan: true });
+  getCoverage.mockResolvedValue([{ date, preparedIntakes: [], mealIntakes: [{ slotName: "dinner", ...recorded }] }]);
+  renderToday();
+  const check = await screen.findByRole("button", { name: `${i18n.t(strings.today.intake.undoEaten)}: Soup` });
+  await userEvent.click(check);
+  expect(setMealIntake).toHaveBeenCalledWith(expect.objectContaining({
+    ...recorded, date, slotName: "dinner", expectedIntake: recorded, undo: true,
+  }));
+});
+
+it("picks the first uneaten meal in timeline order when coverage arrives", async () => {
+  const date = localDateString();
+  const occurrences = ["dinner", "breakfast", "lunch"].map(slotName => ({
+    date, slotName, recipeId: slotName, recipeRevision: 1, recipeName: `${slotName} bowl`, quantity: "1",
+  }));
+  getPlan.mockResolvedValue({ draft: { currentRevision: 1n, occurrences, unresolved: [] }, hasPlan: true });
+  getCoverage.mockResolvedValue([{ date, preparedIntakes: [], mealIntakes: [
+    { slotName: "breakfast", recipeId: "breakfast", recipeRevision: 1n, quantity: "1", remainingQuantity: "0" },
+  ] }]);
+  renderToday();
+  const hero = await screen.findByRole("article", { name: i18n.t(strings.today.day.nextMeal) });
+  await waitFor(() => expect(within(hero).getByRole("heading", { name: "lunch bowl" })).toBeVisible());
+  expect(screen.getByText(/2 meals to go today/)).toBeVisible();
+});
+
+it("shows tomorrow after a fully recorded day and keeps the timeline correction available", async () => {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const date = localDateString();
+  const meal = { date, slotName: "lunch", recipeId: "soup", recipeRevision: 1, recipeName: "Soup", quantity: "1" };
+  getPlan.mockResolvedValue({ draft: { currentRevision: 2n, occurrences: [meal], unresolved: [] }, hasPlan: true });
+  getCoverage.mockResolvedValue([{ date, preparedIntakes: [], mealIntakes: [
+    { slotName: "lunch", recipeId: "soup", recipeRevision: 1n, quantity: "1", remainingQuantity: "0" },
+  ] }]);
+  renderToday();
+  expect(await screen.findByRole("heading", { name: i18n.t(strings.today.board.dayComplete) })).toBeVisible();
+  expect(screen.getByRole("link", { name: i18n.t(strings.today.board.seeTomorrow) })).toHaveAttribute("href", `/week?range=day&date=${localDateString(tomorrow)}`);
+  expect(screen.getByRole("button", { name: i18n.t(strings.today.intake.undoEaten) + ": Soup" })).toBeEnabled();
 });

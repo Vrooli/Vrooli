@@ -32,6 +32,7 @@ const literalSelectors = {
     main: "layout-shell-main",
     brand: "layout-shell-brand",
     skip: "layout-shell-skip",
+    quickCapture: "layout-quick-capture",
   },
   settingsPage: {
     themeSelect: "page-settings-theme",
@@ -102,12 +103,21 @@ const literalSelectors = {
   weekNutrition: {
     summary: "week-nutrition-summary",
   },
+  today: {
+    fuelCard: "today-fuel-card",
+  },
   transfer: {
     importInput: "data-transfer-import-input",
   },
   errorBoundary: {
     root: "error-boundary-root",
     retryButton: "error-boundary-retry",
+  },
+  mealTiming: {
+    blockStatus: "meal-timing-block-status",
+    connection: "meal-timing-planner-connection",
+    retry: "meal-timing-planner-retry",
+    settings: "settings-notifications",
   },
 } satisfies LiteralSelectorTree;
 
@@ -126,6 +136,7 @@ const dynamicSelectorDefinitions = {
             "groceries",
             "meals",
             "kitchen",
+            "nutrition",
           ] as const,
         },
       },
@@ -143,6 +154,7 @@ const dynamicSelectorDefinitions = {
             "groceries",
             "meals",
             "kitchen",
+            "nutrition",
           ] as const,
         },
       },

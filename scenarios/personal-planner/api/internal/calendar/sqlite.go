@@ -14,6 +14,7 @@ import (
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/schedule"
 
+	"personal-planner/internal/placement"
 	"personal-planner/internal/temporal"
 )
 
@@ -35,7 +36,7 @@ func workItem(ctx context.Context, db database.SQLExecutor, id string) (Allocati
 	var a Allocation
 	var status string
 	err := db.QueryRowContext(ctx, `SELECT id,title,source_label,status FROM work_items WHERE id=? AND status<>'archived'`, id).Scan(&a.WorkItemID, &a.Title, &a.SourceLabel, &status)
-	if err == nil && (status == SourceReleasedWorkStatus || status == SourceManagedWorkStatus && !mayScheduleSource(ctx)) {
+	if err == nil && (status == SourceReleasedWorkStatus || status == SourceManagedWorkStatus) {
 		return Allocation{}, ErrWorkItemNotFound{id}
 	}
 	if errors.Is(err, sql.ErrNoRows) {
@@ -50,7 +51,7 @@ func workItem(ctx context.Context, db database.SQLExecutor, id string) (Allocati
 // rule (latest reserved date before today means the work needs a place).
 func (r *sqliteRepository) remainingSchedulableMinutesOn(ctx context.Context, db database.SQLExecutor, workItemID string) (int, bool, error) {
 	var remaining int
-	err := db.QueryRowContext(ctx, `SELECT remaining_minutes FROM work_items WHERE id=? AND status NOT IN ('archived','source_released') AND (status<>'source_managed' OR ?)`, workItemID, mayScheduleSource(ctx)).Scan(&remaining)
+	err := db.QueryRowContext(ctx, `SELECT remaining_minutes FROM work_items WHERE id=? AND status NOT IN ('archived','source_released','source_managed')`, workItemID).Scan(&remaining)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, false, ErrWorkItemNotFound{workItemID}
 	}
@@ -74,15 +75,6 @@ func (r *sqliteRepository) remainingSchedulableMinutesOn(ctx context.Context, db
 		remaining = 0
 	}
 	return remaining, true, nil
-}
-
-func overlapsAny(items []capacityInterval, start, end int) bool {
-	for _, item := range items {
-		if start < item.end && end > item.start {
-			return true
-		}
-	}
-	return false
 }
 
 func clockLabel(minutes int) string { return fmt.Sprintf("%02d:%02d", minutes/60, minutes%60) }
@@ -120,24 +112,8 @@ func (r *sqliteRepository) routineBusyOn(ctx context.Context, db database.SQLExe
 	return holds, nil
 }
 
-type capacityInterval struct{ start, end int }
-
-func intervalUnionMinutes(items []capacityInterval) int {
-	if len(items) == 0 {
-		return 0
-	}
-	sort.Slice(items, func(i, j int) bool { return items[i].start < items[j].start })
-	start, end, total := items[0].start, items[0].end, 0
-	for _, item := range items[1:] {
-		if item.start > end {
-			total += end - start
-			start, end = item.start, item.end
-		} else if item.end > end {
-			end = item.end
-		}
-	}
-	return total + end - start
-}
+// capacityInterval is a range of minutes in one civil day.
+type capacityInterval = placement.Interval
 
 func (r *sqliteRepository) CarryForward(ctx context.Context, in CarryForwardInput) (Allocation, error) {
 	// One carry can succeed for a source allocation. Bind its receipt to the

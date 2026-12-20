@@ -993,87 +993,15 @@
       }
     },
     {
-      "id": "source_intake_capabilities",
-      "path": "/api/v1/source-intake/capabilities",
-      "method": "GET",
-      "summary": "List registered scheduling source capabilities",
-      "description": "",
-      "category": "source-intake",
-      "rest_exception": {
-        "reason": "third_party_shape",
-        "note": "Versioned scheduling intents and explicit owner review for registered sources."
-      }
-    },
-    {
-      "id": "source_intake_list",
-      "path": "/api/v1/source-intake/intents",
-      "method": "GET",
-      "summary": "List private intents and reservations for the selected source",
-      "description": "",
-      "category": "source-intake",
-      "rest_exception": {
-        "reason": "third_party_shape",
-        "note": "Versioned scheduling intents and explicit owner review for registered sources."
-      }
-    },
-    {
-      "id": "source_intake_get",
-      "path": "/api/v1/source-intake/intents/{id}",
-      "method": "GET",
-      "summary": "Open a private source intent and its current reservation by identity",
-      "description": "",
-      "category": "source-intake",
-      "rest_exception": {
-        "reason": "third_party_shape",
-        "note": "Versioned scheduling intents and explicit owner review for registered sources."
-      }
-    },
-    {
-      "id": "source_intake_deliver",
+      "id": "source_intake_retired",
       "path": "/api/v1/source-intake/intents",
       "method": "POST",
-      "summary": "Record an observed source intent or tombstone",
+      "summary": "Retired: apps ask for time through Time Requests",
       "description": "",
       "category": "source-intake",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "Versioned scheduling intents and explicit owner review for registered sources."
-      }
-    },
-    {
-      "id": "source_intake_preview",
-      "path": "/api/v1/source-intake/intents/{id}/preview",
-      "method": "POST",
-      "summary": "Preview a private review reservation against current availability",
-      "description": "",
-      "category": "source-intake",
-      "rest_exception": {
-        "reason": "third_party_shape",
-        "note": "Versioned scheduling intents and explicit owner review for registered sources."
-      }
-    },
-    {
-      "id": "source_intake_apply",
-      "path": "/api/v1/source-intake/intents/{id}/apply",
-      "method": "POST",
-      "summary": "Explicitly accept a previewed review reservation",
-      "description": "",
-      "category": "source-intake",
-      "rest_exception": {
-        "reason": "third_party_shape",
-        "note": "Versioned scheduling intents and explicit owner review for registered sources."
-      }
-    },
-    {
-      "id": "source_intake_release",
-      "path": "/api/v1/source-intake/intents/{id}/release",
-      "method": "POST",
-      "summary": "Release an accepted source reservation without completing source work",
-      "description": "",
-      "category": "source-intake",
-      "rest_exception": {
-        "reason": "third_party_shape",
-        "note": "Versioned scheduling intents and explicit owner review for registered sources."
+        "note": "Machine activity observations from registered apps, read by the owner."
       }
     },
     {
@@ -1085,7 +1013,7 @@
       "category": "source-intake",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "Versioned scheduling intents and explicit owner review for registered sources."
+        "note": "Machine activity observations from registered apps, read by the owner."
       }
     },
     {
@@ -1097,7 +1025,7 @@
       "category": "source-intake",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "Versioned scheduling intents and explicit owner review for registered sources."
+        "note": "Machine activity observations from registered apps, read by the owner."
       }
     },
     {
@@ -1109,8 +1037,56 @@
       "category": "source-intake",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "Versioned scheduling intents and explicit owner review for registered sources."
+        "note": "Machine activity observations from registered apps, read by the owner."
       }
+    },
+    {
+      "id": "time_requests_upsert",
+      "path": "/vrooli.personal_planner.v1.requests.TimeRequestService/UpsertTimeRequest",
+      "method": "POST",
+      "summary": "Ask for the owner's time",
+      "description": "An app files or updates a request for some of the owner's time; Planner places it and answers where it went. Apps only, under their own time-request token.",
+      "category": "time-requests"
+    },
+    {
+      "id": "time_requests_withdraw",
+      "path": "/vrooli.personal_planner.v1.requests.TimeRequestService/WithdrawTimeRequest",
+      "method": "POST",
+      "summary": "Withdraw a time request",
+      "description": "The app no longer needs the time; any placed block is freed. Apps only.",
+      "category": "time-requests"
+    },
+    {
+      "id": "time_requests_get",
+      "path": "/vrooli.personal_planner.v1.requests.TimeRequestService/GetTimeRequest",
+      "method": "POST",
+      "summary": "Read one time request",
+      "description": "Where one request stands. An app reads its own; the owner names the app.",
+      "category": "time-requests"
+    },
+    {
+      "id": "time_requests_list",
+      "path": "/vrooli.personal_planner.v1.requests.TimeRequestService/ListTimeRequests",
+      "method": "POST",
+      "summary": "Pull time request changes",
+      "description": "Requests whose state changed after a revision: an app's sync pull, or every app's for the owner.",
+      "category": "time-requests"
+    },
+    {
+      "id": "time_requests_apps",
+      "path": "/vrooli.personal_planner.v1.requests.TimeRequestService/ListRequestApps",
+      "method": "POST",
+      "summary": "List apps that request time",
+      "description": "Every registered app with its kinds and the owner's placement policy.",
+      "category": "time-requests"
+    },
+    {
+      "id": "time_requests_set_policy",
+      "path": "/vrooli.personal_planner.v1.requests.TimeRequestService/SetRequestAppPolicy",
+      "method": "POST",
+      "summary": "Choose how an app's requests are placed",
+      "description": "Place automatically, ask first, or off; unspecified returns to the app's default.",
+      "category": "time-requests"
     },
     {
       "id": "review_learning",
@@ -1217,72 +1193,28 @@
       "category": "review"
     },
     {
-      "id": "review_get_reminder_delivery",
-      "path": "/vrooli.personal_planner.v1.review.ReviewService/GetReminderDelivery",
+      "id": "review_get_reminder_settings",
+      "path": "/vrooli.personal_planner.v1.review.ReviewService/GetReminderSettings",
       "method": "POST",
-      "summary": "Read reminder delivery",
-      "description": "Reads which reminders Notification Hub sends, the daily and weekly review times, and the sender's state.",
+      "summary": "Read reminder settings",
+      "description": "Reads the reminder category table, the owner's choice per category, muted apps, quiet hours and whether phone delivery through Notification Hub works.",
       "category": "review"
     },
     {
-      "id": "review_set_reminder_delivery",
-      "path": "/vrooli.personal_planner.v1.review.ReviewService/SetReminderDelivery",
+      "id": "review_set_reminder_settings",
+      "path": "/vrooli.personal_planner.v1.review.ReviewService/SetReminderSettings",
       "method": "POST",
-      "summary": "Choose reminder delivery",
-      "description": "Replaces the reminder kinds and review times at their revision for the linked owner.",
+      "summary": "Choose reminders",
+      "description": "Replaces reminder choices, muted apps and quiet hours at their revision; phone delivery needs the linked owner.",
       "category": "review"
     },
     {
-      "id": "review_delivery_settings",
-      "path": "/api/v1/review/reminder-delivery",
-      "method": "GET",
-      "summary": "Read private notification delivery settings and status",
-      "description": "",
-      "category": "review",
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Private Settings browser controls for opting in to reminder delivery and viewing current acceptance status.",
-        "proto_payloads": {
-          "request": {
-            "transport": "none",
-            "conformance": "none"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
-    },
-    {
-      "id": "review_save_delivery_settings",
-      "path": "/api/v1/review/reminder-delivery",
-      "method": "PUT",
-      "summary": "Save notification delivery choices for the linked owner",
-      "description": "",
-      "category": "review",
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Private Settings browser controls for opting in to reminder delivery and viewing current acceptance status.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
+      "id": "review_list_due_reminders",
+      "path": "/vrooli.personal_planner.v1.review.ReviewService/ListDueReminders",
+      "method": "POST",
+      "summary": "List reminders due now",
+      "description": "Lists the reminders due now for the open app, named per item.",
+      "category": "review"
     },
     {
       "id": "search_workspace_titles",
@@ -1341,7 +1273,7 @@
       "path": "/vrooli.personal_planner.v1.inbox.InboxService/ListInbox",
       "method": "POST",
       "summary": "List the Inbox",
-      "description": "Returns everything that needs the owner's decision, each with its allowed actions: captured work without a day, source requests, Content Desk owner work, actionable Portfolio rows, changed source bookings and Portfolio changes; or the Someday view.",
+      "description": "Returns everything that needs the owner's decision, each with its allowed actions: work the planner could not place, app time requests that asked first, and Portfolio changes; or the Someday view.",
       "category": "inbox"
     },
     {
@@ -1357,7 +1289,7 @@
       "path": "/vrooli.personal_planner.v1.inbox.InboxService/TriageInboxItem",
       "method": "POST",
       "summary": "Decide an Inbox item",
-      "description": "Applies one of the item's allowed actions (today, schedule, goal, someday, drop, estimate, keep, release, accept, move); returns an undo token when the decision can be undone.",
+      "description": "Applies one of the item's allowed actions (place, today, schedule, goal, someday, drop, keep, release, accept, move); returns an undo token when the decision can be undone.",
       "category": "inbox"
     },
     {

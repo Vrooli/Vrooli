@@ -237,42 +237,42 @@
     },
     {
       "criticality": "P1",
-      "description": "Source registration, normalized scheduling-intent projection, and schedule command/query contracts let Daily/Cadence and agent work submit intent and read accepted schedules through one owner (plan REQ-16, §15).",
+      "description": "One Time Requests contract (personal-planner.v1.requests.TimeRequestService) and a data-driven app registry let any app ask for the owner's time and read where it was placed, under the owner's per-app policy (plan REQ-16, §15; docs/operations/TIME-REQUESTS.md).",
       "id": "PLAN-P1-007",
       "prd_ref": "OT-P1-007",
       "status": "planned",
       "title": "Shared Vrooli scheduling contracts",
       "validation": [
         {
-          "notes": "Signed fixture sources submit versioned intents with exact replay and separate workspace visibility. Unsupported sources are refused.",
-          "ref": "api/source_intake_runtime_test.go::TestPrivateWorkspaceSourceIntake",
+          "notes": "An app's own time-request token files, replays, reads back and withdraws a request in the installation owner's workspace; it is placed as a timed flexible block, an owner move pins it and unpin returns it, and a request that does not need the owner sits beside the owner's time without counting.",
+          "ref": "api/time_requests_runtime_test.go::TestAppTimeRequestsOnProductionRuntime",
           "phase": "unit",
           "status": "implemented",
           "type": "test"
         },
         {
-          "notes": "An isolated Nooch meal-prep fixture submits work that shares the accepted Calendar constraints.",
-          "ref": "api/source_intake_meal_prep_test.go::TestNoochPrepSharesCalendarConstraintsOnProductionWorkspace",
+          "notes": "The owner cannot file requests and apps cannot choose policies; unregistered or unscoped callers are refused; Ask me first, Off and the app default change a request's state.",
+          "ref": "api/time_requests_runtime_test.go::TestTimeRequestCallersAndOwnerPolicies",
           "phase": "unit",
           "status": "implemented",
           "type": "test"
         },
         {
-          "notes": "A signed Nooch prep import survives a discarded success reply and replay from another browser timezone. Planner preserves the original source identity and pins the accepted reservation to the workspace timezone.",
-          "ref": "api/source_intake_meal_prep_test.go::TestNoochPrepImportResumesAfterLostReplyAcrossBrowserTimezones",
+          "notes": "Placement, re-flow stability, due-day flags, ask-first answers, owner policy precedence, needs-me versus beside, withdrawal and validation against the app registry.",
+          "ref": "api/internal/requests/store_test.go::TestNeedsMeRequestBecomesPlacedFlexibleWork",
           "phase": "unit",
           "status": "implemented",
           "type": "test"
         },
         {
-          "notes": "A signed Nooch prep withdrawal keeps its accepted hold for owner release, refuses earlier observations, and leaves a separate identity for the newly saved meal.",
-          "ref": "api/source_intake_meal_prep_test.go::TestNoochPrepWithdrawalPreservesHoldAndRetiresSourceIdentity",
+          "notes": "Portfolio owner actions and weekly operator time become flexible work due on their Portfolio dates without an Inbox step; agent-only slots and held lines ask for no time.",
+          "ref": "api/internal/requests/store_test.go::TestPortfolioActionsAndOperatorTimeBecomeFlexibleWork",
           "phase": "unit",
           "status": "implemented",
           "type": "test"
         },
         {
-          "notes": "Live owner source delivery and a distinct Cadence deployment remain open. These fixtures verify the existing contracts.",
+          "notes": "Live app delivery waits on restored cross-scenario service principals (Track BS, R1/R2). The fixtures verify the Time Requests contract.",
           "status": "planned",
           "type": "manual"
         },

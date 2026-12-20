@@ -1,7 +1,7 @@
 import { createClient } from "@connectrpc/connect";
 import { NutritionService } from "@vrooli/proto-types/nutrition-planner/v1/nutrition/nutrition_pb";
 import { freshTransport, transport, type ReadOptions } from "./client";
-import { localDateString, localTimeString } from "../lib/dates";
+import { localDateString, localTimeString, nextSevenDates } from "../lib/dates";
 
 const client = createClient(NutritionService, transport);
 const freshClient = createClient(NutritionService, freshTransport);
@@ -46,7 +46,16 @@ export type { DailyCoverage, CoverageSlice, CoverageNutrient, CoverageTarget, Me
 export async function getCoverage(input: { workspaceId: string; fromDate: string; toDate: string; localDate: string; draftJson?: string }, options?: ReadOptions) {
   const now = new Date();
   const localTime = input.localDate === localDateString(now) ? localTimeString(now) : undefined;
-  return (await (options?.fresh ? freshClient : client).getCoverage({ ...input, localTime })).days;
+  // The API accepts seven inclusive calendar days. Keep the historical and
+  // planning weeks separate on the wire and in the offline snapshot cache.
+  const read = async (fromDate: string, toDate: string) =>
+    (await (options?.fresh ? freshClient : client).getCoverage({ ...input, localTime, fromDate, toDate })).days;
+  const first = new Date(input.fromDate + "T12:00:00");
+  const weekEnd = nextSevenDates(first)[6];
+  if (input.toDate <= weekEnd) return read(input.fromDate, input.toDate);
+  first.setDate(first.getDate() + 7);
+  const weeks = await Promise.all([read(input.fromDate, weekEnd), read(localDateString(first), input.toDate)]);
+  return weeks.flat();
 }
 
 export async function getRecipeCoverage(input: { workspaceId: string; recipeId: string; recipeRevision: bigint; quantity: string }) {
@@ -66,6 +75,10 @@ export async function setMealIntake(input: {
   remainingQuantity?: string;
   undo?: boolean;
   expectedIntake?: { recipeId?: string; recipeRevision?: bigint; quantity?: string; remainingQuantity?: string };
+  /** Stated local minute after midnight the meal was eaten. */
+  eatenMinute?: number;
+  /** RFC 3339 capture time with the device offset; the server defaults the eaten time from it. */
+  loggedAt?: string;
 }) {
   return (await client.setMealIntake(input)).intake;
 }

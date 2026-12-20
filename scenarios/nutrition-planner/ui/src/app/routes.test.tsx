@@ -74,7 +74,7 @@ describe("AppRouter", () => {
 
   it("routes the selected Groceries destination", async () => {
     renderWithProviders(<TestAppRouter initialEntries={["/groceries"]} />, { withoutRouter: true });
-    expect(await screen.findByRole("heading", { name: strings.groceries.heading })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: strings.layout.nav.groceries })).toBeInTheDocument();
   });
 
   it("routes the selected Kitchen destination", async () => {

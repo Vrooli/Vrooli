@@ -168,39 +168,44 @@ type rawSchedule []byte
 func (r rawSchedule) Read(context.Context, string) ([]byte, error) { return nil, errors.New("unused") }
 func (r rawSchedule) ReadSchedule(context.Context) ([]byte, error) { return r, nil }
 
-// The background pass reads Portfolio through the owner's observation, so a
-// newer revision of Content Desk work Planner took in lands without an open
-// page.
-func TestBackgroundRefreshFollowsContentDeskRevisions(t *testing.T) {
+type failingSchedule struct{ err error }
+
+func (r failingSchedule) Read(context.Context, string) ([]byte, error)    { return nil, r.err }
+func (r failingSchedule) ReadSchedule(context.Context) ([]byte, error) { return nil, r.err }
+
+// The background pass saves Portfolio's newer schedule without an open page,
+// so every reader of the saved observation (placement, Inbox, reminders)
+// sees the new revision; a failed read saves the reader's reason.
+func TestBackgroundRefreshSavesNewerScheduleAndFailureReason(t *testing.T) {
 	_, _, db, clock := fixture(t)
 	ctx := t.Context()
-	sources := sourceintake.NewStore(db, clock)
-	_, err := sources.DeliverContentDesk(ctx, sourceintake.ContentDeskWorkIntent{ID: "cd-1", Revision: 1, SourceRevisionID: "srv-1",
-		SemanticType: "review", Status: "open", TimeZone: "UTC", ObservedAt: clock.Now(), OwnerRoute: "/content?workIntentId=cd-1",
-		CompletionMeaning: "The draft is approved"}, "seed-cd-1")
-	require.NoError(t, err)
 	now := clock.Now().UTC()
-	ownerWork := map[string]any{
-		"contract": portfolioread.OwnerWorkContract, "version": portfolioread.OwnerWorkVersion, "availability": "available", "completeness": "complete",
-		"sourceStates": []map[string]any{{"sourceId": "content-desk", "availability": "available", "completeness": "complete", "freshness": "fresh"}},
-		"items": []map[string]any{{"sourceId": "content-desk", "sourceItemId": "cd-1", "revision": 2, "sourceRevisionId": "srv-2",
-			"sourceFreshness": "fresh", "sourceCompleteness": "complete", "ownerLifecycle": "open",
-			"workIntent":    map[string]any{"semanticType": "review", "status": "open"},
-			"eventTime":     map[string]any{"value": now.AddDate(0, 0, 2).Format(time.DateOnly), "meaning": "wanted-by", "precision": "date", "timeZone": "UTC"},
-			"ownerMetadata": map[string]any{"completionMeaning": "The draft is approved", "observedAt": now.Add(-time.Hour).Format(time.RFC3339Nano), "privacyClass": portfolioread.ApprovedOwnerPrivacyClass},
-			"effort":        map[string]any{"state": "unknown"}}},
-	}
 	feed, err := json.Marshal(map[string]any{
-		"contract": "portfolio.schedule", "version": 2, "producer": "portfolio", "revision": "r1", "availability": "available", "completeness": "complete",
-		"timezone": "UTC", "observedAt": now, "freshUntil": now.Add(24 * time.Hour),
-		"sources": []map[string]any{{"id": portfolioread.OperatorScheduleSource, "revision": "r1", "availability": "available", "completeness": "complete", "observedAt": now}},
-		"roadmap": []any{}, "events": []any{}, "ownerWork": ownerWork,
+		"contract": "portfolio.schedule", "version": 2, "minorVersion": 1, "producer": "portfolio", "revision": "r2",
+		"availability": "available", "completeness": "complete", "timezone": "UTC", "observedAt": now, "freshUntil": now.Add(24 * time.Hour),
+		"sources": []map[string]any{
+			{"id": portfolioread.OperatorScheduleSource, "revision": "s1", "availability": "available", "completeness": "complete", "observedAt": now},
+			{"id": portfolioread.PlansSource, "revision": "s2", "availability": "available", "completeness": "complete", "observedAt": now}},
+		"roadmap": []any{}, "events": []any{},
+		"reviews": []map[string]any{{"id": "O1:review", "line": "O1", "lineStatus": "active", "date": now.AddDate(0, 0, 2).Format(time.DateOnly)}},
 	})
 	require.NoError(t, err)
 	require.NoError(t, New(rawSchedule(feed), clock, ownerOnly).RefreshInBackground(ctx, db))
 
-	entries, err := sources.List(ctx, sourceintake.ContentDeskSource)
+	view, err := portfolioread.NewScheduleStore(db).CurrentAt(ctx, clock.Now())
 	require.NoError(t, err)
-	require.Len(t, entries, 1)
-	require.EqualValues(t, 2, entries[0].Intent.Source.Sequence)
+	require.Equal(t, "r2", view.Shown().Revision)
+	require.Len(t, view.Plan().Reviews, 1)
+
+	clock.Advance(BackgroundEvery)
+	var hooked error
+	failing := New(failingSchedule{errors.New("Portfolio portfolio-schedule-projection failed: exit status 1: ValueError: bad feed")}, clock, ownerOnly)
+	failing.OnRefresh(func(err error) { hooked = err })
+	require.NoError(t, failing.RefreshInBackground(ctx, db))
+	view, err = portfolioread.NewScheduleStore(db).CurrentAt(ctx, clock.Now())
+	require.NoError(t, err)
+	require.Equal(t, "unavailable", view.Observation.State)
+	require.Contains(t, view.Observation.Error, "ValueError: bad feed")
+	require.ErrorContains(t, hooked, "ValueError: bad feed")
+	require.Equal(t, "r2", view.Shown().Revision, "a failed read keeps the rows Planner saw")
 }

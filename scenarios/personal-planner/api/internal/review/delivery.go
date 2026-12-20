@@ -2,21 +2,15 @@ package review
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/schedule"
 
-	"personal-planner/internal/calendar"
 	"personal-planner/internal/estimates"
 	"personal-planner/internal/workspace"
 	"personal-planner/internal/workspaceaccess"
@@ -37,160 +31,83 @@ const (
 	DeliveryAuthorityUnavailable DeliverySetup = "authority_unavailable"
 )
 
-var noticeCopy = map[string]string{
-	"upcoming":   "An accepted block is starting soon.",
-	"fixed":      "A calendar commitment is starting soon.",
-	"overdue":    "Open blocks on your plan may need attention.",
-	"goal":       "A goal target date is approaching.",
-	"risk":       "The latest Planner forecast needs your attention.",
-	"focus":      "Your focus timer reached a work or break boundary.",
-	"stop":       "It’s time to leave room for your next calendar commitment.",
-	"review":     "It’s time for the Planner review you scheduled.",
-	"portfolio":  "Open Today to review your Portfolio actions.",
-	"connection": "A calendar connection needs your attention.",
-	// weekly_review: the owner's weekly review time, while the coming week's top three are unchosen.
-	"weekly_review": "Time for your weekly review. Look back and choose the week’s top three.",
-	// activity_finished: a machine activity you asked about has finished.
-	"activity_finished": "An activity you asked about has finished.",
+// DeliveryState is whether reminders can reach the owner's phone through
+// Notification Hub, in the order the checks apply.
+type DeliveryState string
+
+const (
+	DeliveryStateNotLinked            DeliveryState = "not_linked"
+	DeliveryStateNotConfigured        DeliveryState = "not_configured"
+	DeliveryStateAuthorityUnavailable DeliveryState = "authority_unavailable"
+	DeliveryStateSenderNotAuthorized  DeliveryState = "sender_not_authorized"
+	DeliveryStateFailing              DeliveryState = "failing"
+	DeliveryStateReady                DeliveryState = "ready"
+)
+
+// Delivery is the honest phone delivery state for Settings.
+type Delivery struct {
+	State DeliveryState
+	// LastAcceptedAt is when the Hub last accepted a reminder; zero if never.
+	LastAcceptedAt time.Time
+	// PhoneAllowed is true when phone choices can be saved (a linked owner).
+	PhoneAllowed bool
 }
 
-// activityNoticeWindow is how long after an activity ends its notice is useful.
-const activityNoticeWindow = 2 * time.Hour
-
-type DeliverySettings struct {
-	Kinds             []string `json:"kinds"`
-	ReviewMinute      int      `json:"review_minute"`
-	TransitionMinutes int      `json:"transition_minutes"`
-	// WeeklyReviewWeekday is ISO (1 = Monday .. 7 = Sunday).
-	WeeklyReviewWeekday int `json:"weekly_review_weekday"`
-	WeeklyReviewMinute  int `json:"weekly_review_minute"`
-	// Revision is 0 until the settings are first saved.
-	Revision int64 `json:"revision"`
-}
-
-// DefaultDeliverySettings is what an owner who never chose has: nothing
-// sent, the daily review at 18:00 and the weekly review Monday 09:00.
-func DefaultDeliverySettings() DeliverySettings {
-	return DeliverySettings{Kinds: []string{}, ReviewMinute: 18 * 60, TransitionMinutes: 15, WeeklyReviewWeekday: 1, WeeklyReviewMinute: 9 * 60}
-}
-
-// ErrDeliveryConflict reports that the settings changed since they were read.
-type ErrDeliveryConflict struct{}
-
-func (ErrDeliveryConflict) Error() string {
-	return "notification settings changed; reload before saving"
-}
-
-type DeliveryStatus struct {
-	DeliverySettings
-	Available bool   `json:"available"`
-	Status    string `json:"status"`
-	HubID     string `json:"hub_id,omitempty"`
-}
-
-func deliverySettings(ctx context.Context, db SQLExecutor) (DeliverySettings, string, error) {
-	in := DefaultDeliverySettings()
-	var recipient, raw string
-	err := db.QueryRowContext(ctx, `SELECT recipient,kinds_json,review_minute,transition_minutes,weekly_review_weekday,weekly_review_minute,revision
-		FROM reminder_delivery_settings WHERE id='workspace'`).
-		Scan(&recipient, &raw, &in.ReviewMinute, &in.TransitionMinutes, &in.WeeklyReviewWeekday, &in.WeeklyReviewMinute, &in.Revision)
-	if errors.Is(err, sql.ErrNoRows) {
-		return in, "", nil
-	}
+// ReadDelivery reports the delivery state. linked is whether the caller is
+// the verified owner of a bound workspace; setup is nil when the deployment
+// has no Planner link for notices.
+func ReadDelivery(ctx context.Context, db SQLExecutor, setup func() DeliverySetup, linked bool) (Delivery, error) {
+	delivery := Delivery{PhoneAllowed: linked}
+	var accepted int64
+	var failing bool
+	err := db.QueryRowContext(ctx, `SELECT COALESCE((SELECT MAX(accepted_at) FROM reminder_delivery_jobs),0),
+		COALESCE((SELECT state='unresolved' OR (state='pending' AND last_error<>'') FROM reminder_delivery_jobs
+			WHERE state<>'expired' OR last_error<>'' ORDER BY rowid DESC LIMIT 1),0)`).Scan(&accepted, &failing)
 	if err != nil {
-		return DeliverySettings{}, "", err
+		return Delivery{}, err
 	}
-	if err := json.Unmarshal([]byte(raw), &in.Kinds); err != nil {
-		return DeliverySettings{}, "", err
+	if accepted > 0 {
+		delivery.LastAcceptedAt = time.Unix(accepted, 0).UTC()
 	}
-	return in, recipient, nil
-}
-
-// SaveDeliverySettings replaces the settings at expectedRevision (0 before
-// the first save) and returns the new revision.
-func SaveDeliverySettings(ctx context.Context, db SQLExecutor, canonicalRecipient string, settings DeliverySettings, expectedRevision int64) (int64, error) {
-	if canonicalRecipient == "" || database.IsTestMode(ctx) {
-		return 0, errors.New("delivery requires a linked workspace owner")
-	}
-	if err := validateDeliverySettings(settings); err != nil {
-		return 0, err
-	}
-	if settings.Kinds == nil {
-		settings.Kinds = []string{}
-	}
-	raw, err := json.Marshal(settings.Kinds)
-	if err != nil {
-		return 0, err
-	}
-	// The revision check and write are one statement, so no transaction is needed.
-	result, err := db.ExecContext(ctx, `INSERT INTO reminder_delivery_settings(id,recipient,kinds_json,review_minute,transition_minutes,weekly_review_weekday,weekly_review_minute,revision)
-		SELECT 'workspace',?,?,?,?,?,?,1 WHERE ?=0 OR EXISTS(SELECT 1 FROM reminder_delivery_settings WHERE id='workspace')
-		ON CONFLICT(id) DO UPDATE SET recipient=excluded.recipient,kinds_json=excluded.kinds_json,
-			review_minute=excluded.review_minute,transition_minutes=excluded.transition_minutes,
-			weekly_review_weekday=excluded.weekly_review_weekday,weekly_review_minute=excluded.weekly_review_minute,
-			revision=reminder_delivery_settings.revision+1
-		WHERE reminder_delivery_settings.revision=?`,
-		canonicalRecipient, string(raw), settings.ReviewMinute, settings.TransitionMinutes, settings.WeeklyReviewWeekday, settings.WeeklyReviewMinute,
-		expectedRevision, expectedRevision)
-	if err != nil {
-		return 0, err
-	}
-	if n, err := result.RowsAffected(); err != nil {
-		return 0, err
-	} else if n != 1 {
-		return 0, ErrDeliveryConflict{}
-	}
-	return expectedRevision + 1, nil
-}
-
-func validateDeliverySettings(settings DeliverySettings) error {
-	if settings.ReviewMinute < 0 || settings.ReviewMinute >= 1440 || settings.WeeklyReviewMinute < 0 || settings.WeeklyReviewMinute >= 1440 {
-		return errors.New("review time must be within the day")
-	}
-	if settings.WeeklyReviewWeekday < 1 || settings.WeeklyReviewWeekday > 7 {
-		return errors.New("weekly review day must be an ISO weekday from 1 (Monday) to 7 (Sunday)")
-	}
-	seen := map[string]bool{}
-	for _, kind := range settings.Kinds {
-		if noticeCopy[kind] == "" || seen[kind] {
-			return errors.New("unknown or repeated notice type")
-		}
-		seen[kind] = true
-	}
-	if settings.TransitionMinutes < 0 || settings.TransitionMinutes > 120 || seen["stop"] && settings.TransitionMinutes == 0 {
-		return errors.New("transition time must be between 1 and 120 minutes for stop reminders")
-	}
-	return nil
-}
-
-func ReadDeliveryStatus(ctx context.Context, db SQLExecutor, available bool) (DeliveryStatus, error) {
-	settings, _, err := deliverySettings(ctx, db)
-	if err != nil {
-		return DeliveryStatus{}, err
-	}
-	result := DeliveryStatus{DeliverySettings: settings, Available: available, Status: "in_app"}
-	if available && len(settings.Kinds) > 0 {
-		result.Status = "waiting"
-		err := db.QueryRowContext(ctx, `SELECT CASE
-			WHEN state='accepted' THEN 'accepted'
-			WHEN state='unresolved' THEN 'unresolved'
-			WHEN last_error<>'' THEN 'retrying'
-			ELSE 'waiting' END, hub_id
-			FROM reminder_delivery_jobs
-			ORDER BY rowid DESC LIMIT 1`).Scan(&result.Status, &result.HubID)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return DeliveryStatus{}, err
+	switch {
+	case !linked:
+		delivery.State = DeliveryStateNotLinked
+	case setup == nil:
+		delivery.State = DeliveryStateNotConfigured
+	default:
+		switch setup() {
+		case DeliveryAuthorityUnavailable:
+			delivery.State = DeliveryStateAuthorityUnavailable
+		case DeliverySetupRequired:
+			delivery.State = DeliveryStateSenderNotAuthorized
+		default:
+			delivery.State = DeliveryStateReady
+			if failing {
+				delivery.State = DeliveryStateFailing
+			}
 		}
 	}
-	return result, nil
+	return delivery, nil
 }
 
-type Notice struct {
-	ID, Kind, Title, Body string
-	// Subject is the one record the notice is about, when there is exactly
-	// one (a goal id for a goal notice); it shapes only the tap target.
-	Subject   string
-	ExpiresAt time.Time
+// AppRemindersCovered reports whether the Planner reminds the owner about
+// time app asked for, so the app need not send its own reminder: phone
+// delivery is ready and named, reminders are on, time apps ask for goes to
+// the phone, and the owner has not muted app.
+func AppRemindersCovered(ctx context.Context, db SQLExecutor, workspaceKey, app string, setup func() DeliverySetup) (bool, error) {
+	if setup == nil || setup() != DeliveryReady {
+		return false, nil
+	}
+	settings, err := ReadSettings(ctx, db)
+	if err != nil || !settings.ToPhone(CategoryAppTime) || settings.AppMuted(app) {
+		return false, err
+	}
+	recipient, err := readRecipient(ctx, db)
+	if err != nil || recipient == "" || workspaceaccess.PartitionKey("bound", "", recipient) != workspaceKey {
+		return false, err
+	}
+	delivery, err := ReadDelivery(ctx, db, setup, true)
+	return err == nil && delivery.State == DeliveryStateReady, err
 }
 
 type NoticeSender interface {
@@ -199,29 +116,40 @@ type NoticeSender interface {
 	Send(context.Context, string, Notice) (string, error)
 }
 
+// Dispatcher sends the phone reminders of each workspace to Notification Hub.
 type Dispatcher struct {
-	Clock     schedule.Clock
-	Hub       NoticeSender
-	Setup     func() DeliverySetup
-	ReadFocus func(context.Context, database.SQLExecutor) (FocusPhase, error)
-	// FinishedActivities lists watched machine activities that ended
-	// recently as of now. Source intake supplies it.
-	FinishedActivities func(context.Context, database.SQLExecutor, time.Time) ([]FinishedActivity, error)
+	Clock schedule.Clock
+	Hub   NoticeSender
+	Sources
 }
 
-// FinishedActivity is a watched machine activity that ended. State is part
-// of the notice fact so a retried job that ends again notifies again.
-type FinishedActivity struct {
-	ID, State string
-	EndedAt   time.Time
+// DueReminders lists the reminders due now for the owner, for the open app;
+// workspaceKey only keeps their IDs equal to the phone notices'.
+func DueReminders(ctx context.Context, db database.SQLTxExecutor, sources Sources, clock schedule.Clock, workspaceKey, owner string) ([]Notice, error) {
+	settings, err := ReadSettings(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	location, err := workspace.ReadTimezone(ctx, db, owner)
+	if err != nil {
+		return nil, err
+	}
+	return dueNotices(ctx, db, sources, workspaceKey, owner, clock.Now().In(location), settings)
 }
 
-// FocusPhase contains the running timer fields needed to dispatch a reminder.
-type FocusPhase struct {
-	ID, Phase             string
-	Cycle                 int64
-	StartedAt, BoundaryAt time.Time
-	Working               bool
+// phoneNotices are the due notices whose category goes to the phone.
+func (d Dispatcher) phoneNotices(ctx context.Context, db database.SQLTxExecutor, workspaceKey, recipient string, now time.Time, settings Settings) ([]Notice, error) {
+	due, err := dueNotices(ctx, db, d.Sources, workspaceKey, recipient, now, settings)
+	if err != nil {
+		return nil, err
+	}
+	out := due[:0]
+	for _, notice := range due {
+		if settings.ToPhone(notice.Category) {
+			out = append(out, notice)
+		}
+	}
+	return out, nil
 }
 
 func (d Dispatcher) Dispatch(ctx context.Context, db *database.RoutedDB, workspaceKey string) error {
@@ -237,9 +165,16 @@ func (d Dispatcher) Dispatch(ctx context.Context, db *database.RoutedDB, workspa
 	if _, err := db.ExecContext(ctx, `DELETE FROM reminder_delivery_jobs WHERE expires_at < ?`, now.Add(-7*24*time.Hour).Unix()); err != nil {
 		return err
 	}
-	settings, recipient, err := deliverySettings(ctx, db)
-	if err != nil || len(settings.Kinds) == 0 || workspaceaccess.PartitionKey("bound", "", recipient) != workspaceKey {
+	settings, err := ReadSettings(ctx, db)
+	if err != nil || !settings.AnyPhone() {
 		return err
+	}
+	recipient, err := readRecipient(ctx, db)
+	if err != nil || recipient == "" || workspaceaccess.PartitionKey("bound", "", recipient) != workspaceKey {
+		return err
+	}
+	if d.Setup != nil && d.Setup() != DeliveryReady {
+		return nil
 	}
 	// Workspace routing uses the partition key. Saved profiles and native
 	// events use the canonical owner subject from this verified binding.
@@ -247,19 +182,7 @@ func (d Dispatcher) Dispatch(ctx context.Context, db *database.RoutedDB, workspa
 	if err != nil {
 		return err
 	}
-	prefs, err := (&service{db: db, clock: d.Clock}).ReminderPreferences(ctx)
-	if err != nil || !prefs.Enabled {
-		return err
-	}
-	now = now.In(location)
-	if inQuietHours(localMinute(now), prefs.QuietStartMinutes, prefs.QuietEndMinutes) {
-		return nil
-	}
-	if d.Setup != nil && d.Setup() != DeliveryReady {
-		return nil
-	}
-
-	notices, err := d.dueNotices(ctx, db, workspaceKey, recipient, now, prefs, settings)
+	notices, err := d.phoneNotices(ctx, db, workspaceKey, recipient, now.In(location), settings)
 	if err != nil {
 		return err
 	}
@@ -284,7 +207,7 @@ func (d Dispatcher) Dispatch(ctx context.Context, db *database.RoutedDB, workspa
 func (d Dispatcher) dispatchNotice(ctx context.Context, db *database.RoutedDB, workspaceKey, recipient string, notice Notice) (bool, error) {
 	now := d.Clock.Now()
 	if _, err := db.ExecContext(ctx, `INSERT OR IGNORE INTO reminder_delivery_jobs(id,kind,expires_at,next_attempt_at) VALUES (?,?,?,?)`,
-		notice.ID, notice.Kind, notice.ExpiresAt.Unix(), now.Unix()); err != nil {
+		notice.ID, notice.Category, notice.ExpiresAt.Unix(), now.Unix()); err != nil {
 		return false, err
 	}
 
@@ -302,11 +225,11 @@ func (d Dispatcher) dispatchNotice(ctx context.Context, db *database.RoutedDB, w
 		return false, err
 	}
 	state, fault, hubID := "pending", "", ""
-	settings, currentRecipient, err := deliverySettings(ctx, db)
+	settings, err := ReadSettings(ctx, db)
 	if err != nil {
 		return true, err
 	}
-	prefs, err := (&service{db: db, clock: d.Clock}).ReminderPreferences(ctx)
+	currentRecipient, err := readRecipient(ctx, db)
 	if err != nil {
 		return true, err
 	}
@@ -315,8 +238,8 @@ func (d Dispatcher) dispatchNotice(ctx context.Context, db *database.RoutedDB, w
 		return true, err
 	}
 	now = d.Clock.Now().In(location)
-	if prefs.Enabled && currentRecipient == recipient && !inQuietHours(localMinute(now), prefs.QuietStartMinutes, prefs.QuietEndMinutes) {
-		facts, err := d.dueNotices(ctx, db, workspaceKey, recipient, now, prefs, settings)
+	if currentRecipient == recipient {
+		facts, err := d.phoneNotices(ctx, db, workspaceKey, recipient, now, settings)
 		if err != nil {
 			return true, err
 		}
@@ -363,184 +286,14 @@ func (d Dispatcher) dispatchNotice(ctx context.Context, db *database.RoutedDB, w
 	if fault != "" {
 		next = next.Add(time.Duration(1<<min(attempts, 5)) * 15 * time.Second)
 	}
+	var acceptedAt int64
+	if state == "accepted" {
+		acceptedAt = now.Unix()
+	}
 	_, err = db.ExecContext(ctx, `UPDATE reminder_delivery_jobs
-		SET state=?,last_error=?,hub_id=?,attempts=?,next_attempt_at=?,lease_until=0,lease_token=''
-		WHERE id=? AND lease_token=?`, state, fault, hubID, attempts, next.Unix(), notice.ID, lease)
+		SET state=?,last_error=?,hub_id=?,attempts=?,next_attempt_at=?,accepted_at=?,lease_until=0,lease_token=''
+		WHERE id=? AND lease_token=?`, state, fault, hubID, attempts, next.Unix(), acceptedAt, notice.ID, lease)
 	return true, err
-}
-
-func (d Dispatcher) dueNotices(ctx context.Context, db database.SQLTxExecutor, workspaceKey, ownerSubject string, now time.Time, prefs ReminderPreferences, settings DeliverySettings) ([]Notice, error) {
-	enabled := map[string]bool{}
-	for _, kind := range settings.Kinds {
-		enabled[kind] = true
-	}
-	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	nextDay := day.AddDate(0, 0, 1)
-	date := day.Format(time.DateOnly)
-	quietStart := nextQuietStart(now, prefs)
-	var notices []Notice
-	add := func(kind, fact string, expires time.Time) {
-		if enabled[kind] && now.Before(expires) {
-			sum := sha256.Sum256([]byte(fmt.Sprintf("%s\x00%s\x00%s\x00%d", workspaceKey, kind, fact, expires.Unix())))
-			if !quietStart.IsZero() && quietStart.Before(expires) {
-				expires = quietStart
-			}
-			notices = append(notices, Notice{ID: hex.EncodeToString(sum[:]), Kind: kind, Title: "Personal Planner", Body: noticeCopy[kind], ExpiresAt: expires})
-		}
-	}
-	if enabled["upcoming"] || enabled["overdue"] || enabled["goal"] {
-		facts, err := remindersAt(ctx, db, date, now, prefs.LeadMinutes)
-		if err != nil {
-			return nil, err
-		}
-		var goalIDs []string
-		for _, fact := range facts {
-			if fact.Kind == "goal" {
-				goalIDs = append(goalIDs, strings.TrimPrefix(fact.ID, "goal-"))
-			}
-		}
-		if slices.ContainsFunc(facts, func(f Reminder) bool { return f.Kind == "overdue" }) {
-			add("overdue", date, nextDay)
-		}
-		if len(goalIDs) > 0 {
-			add("goal", date, nextDay)
-			if len(goalIDs) == 1 && len(notices) > 0 && notices[len(notices)-1].Kind == "goal" {
-				notices[len(notices)-1].Subject = goalIDs[0]
-			}
-		}
-		for _, fact := range facts {
-			if fact.Kind == "upcoming" {
-				start := time.Date(now.Year(), now.Month(), now.Day(), int(fact.StartMin/60), int(fact.StartMin%60), 0, 0, now.Location())
-				if localMinute(start) == fact.StartMin {
-					add(fact.Kind, fact.ID, start.Add(time.Minute))
-				}
-			}
-		}
-	}
-	if enabled["portfolio"] && portfolioActionsToday(ctx, db, now) {
-		add("portfolio", date, nextDay)
-	}
-	var session FocusPhase
-	if d.ReadFocus != nil && (enabled["focus"] || enabled["stop"]) {
-		var err error
-		session, err = d.ReadFocus(ctx, db)
-		if err != nil {
-			return nil, err
-		}
-		if !session.BoundaryAt.IsZero() && !now.Before(session.BoundaryAt) {
-			add("focus", fmt.Sprintf("%s/%s/%d", session.ID, session.Phase, session.Cycle), session.BoundaryAt.Add(2*time.Minute))
-		}
-	}
-	if enabled["fixed"] || enabled["stop"] {
-		fixedLead := now.Add(time.Duration(prefs.LeadMinutes) * time.Minute)
-		transition := time.Duration(settings.TransitionMinutes) * time.Minute
-		leadEnd := fixedLead
-		if enabled["stop"] && now.Add(transition).After(leadEnd) {
-			leadEnd = now.Add(transition)
-		}
-		events, err := calendar.FixedStarts(ctx, db, ownerSubject, now, leadEnd)
-		if err != nil {
-			return nil, err
-		}
-		var stopped bool
-		for _, event := range events {
-			if !event.At.After(fixedLead) {
-				add("fixed", event.ID, event.At.Add(time.Minute))
-			}
-			stopAt := event.At.Add(-transition)
-			stopExpiry := minTime(event.At, stopAt.Add(2*time.Minute))
-			if !stopped && session.Working && !session.StartedAt.IsZero() &&
-				session.StartedAt.Before(stopAt) && !now.Before(stopAt) && now.Before(stopExpiry) {
-				add("stop", event.ID, stopExpiry)
-				stopped = true
-			}
-		}
-	}
-	if enabled["risk"] {
-		var id, generated string
-		err := db.QueryRowContext(ctx, `SELECT s.id,s.generated_at
-			FROM forecast_snapshots s
-			JOIN forecast_change_records c ON c.snapshot_id=s.id
-			JOIN forecast_snapshots p ON p.id=c.previous_snapshot_id
-			JOIN forecast_snapshot_accounting a ON a.snapshot_id=s.id
-			WHERE s.id=(SELECT id FROM forecast_snapshots WHERE subject='workspace' ORDER BY created_at DESC,rowid DESC LIMIT 1)
-			  AND p.risk_state='on_track' AND s.risk_state='elevated' AND a.provider_freshness='current'
-			  AND s.horizon_end>=?`, date).Scan(&id, &generated)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return nil, err
-		}
-		if err == nil {
-			at, err := time.Parse(time.RFC3339Nano, generated)
-			if err != nil {
-				return nil, err
-			}
-			add("risk", id, at.Add(6*time.Hour))
-		}
-	}
-	if enabled["review"] && localMinute(now) >= int64(settings.ReviewMinute) {
-		var reviewed bool
-		if err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM review_day_closures WHERE local_date=?) OR EXISTS(SELECT 1 FROM review_reflections WHERE local_date=? AND trim(text)<>'')`, date, date).Scan(&reviewed); err != nil {
-			return nil, err
-		}
-		if !reviewed {
-			add("review", date, nextDay)
-		}
-	}
-	if enabled["weekly_review"] && isoWeekday(day) == settings.WeeklyReviewWeekday && localMinute(now) >= int64(settings.WeeklyReviewMinute) {
-		week, err := reviewedWeek(ctx, db, ownerSubject, day)
-		if err != nil {
-			return nil, err
-		}
-		chosen, err := readPriorities(ctx, db, week)
-		if err != nil {
-			return nil, err
-		}
-		if len(chosen.Items) == 0 {
-			add("weekly_review", week, nextDay)
-		}
-	}
-	if enabled["activity_finished"] && d.FinishedActivities != nil {
-		finished, err := d.FinishedActivities(ctx, db, now)
-		if err != nil {
-			return nil, err
-		}
-		for _, activity := range finished {
-			add("activity_finished", activity.ID+":"+activity.State+":"+activity.EndedAt.UTC().Format(time.RFC3339), activity.EndedAt.Add(activityNoticeWindow))
-		}
-	}
-	if enabled["connection"] {
-		var pending bool
-		if err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM provider_connections WHERE status='reauth_required')`).Scan(&pending); err != nil {
-			return nil, err
-		}
-		if pending {
-			// Coalesce multiple broken calendars into one workspace reminder.
-			add("connection", date, nextDay)
-		}
-	}
-	return notices, nil
-}
-
-func minTime(left, right time.Time) time.Time {
-	if left.Before(right) {
-		return left
-	}
-	return right
-}
-
-// Cut the owner's routing window at the next Planner quiet boundary. Scanning
-// wall minutes through absolute time handles IANA clock skips and repeats.
-func nextQuietStart(now time.Time, prefs ReminderPreferences) time.Time {
-	if prefs.QuietStartMinutes == prefs.QuietEndMinutes {
-		return time.Time{}
-	}
-	last := now.Add(25 * time.Hour)
-	for minute := now.Truncate(time.Minute).Add(time.Minute); !minute.After(last); minute = minute.Add(time.Minute) {
-		if inQuietHours(localMinute(minute), prefs.QuietStartMinutes, prefs.QuietEndMinutes) {
-			return minute
-		}
-	}
-	return time.Time{}
 }
 
 // reviewedWeek is the week whose top three the weekly review chooses: the

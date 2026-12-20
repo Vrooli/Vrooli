@@ -19,6 +19,7 @@ import { exploreFilterNames, methodMatches, type ExploreFilter } from "./explore
 import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { Bookmark, Plus } from "lucide-react";
+import "../meals/plates.css";
 import "./explore.css";
 
 type LoadState = "loading" | "ready" | "error" | "offline";
@@ -146,8 +147,8 @@ function ExploreCandidateSection({ id, title, recipes, workspaceId, showTiming, 
             : reasonCode === "different_from_current_week" ? strings.explore.differentFromPlan : strings.explore.affordableAdditionReason)
         : undefined);
       return <li key={recipe.recipeId}>
-        <button type="button" className="explore-more-card" aria-label={recipe.name} onClick={() => onSelect(recipe.recipeId)}>
-          <MealMediaFrame workspaceId={workspaceId} className="explore-card-art" recipeId={recipe.recipeId} recipeRevision={Number(recipe.recipeRevision)} label={recipe.name} fallbackText={t(strings.explore.noPhoto)} thumbnailOnly />
+        <button type="button" className="explore-more-card plate-tile" aria-label={recipe.name} onClick={() => onSelect(recipe.recipeId)}>
+          <MealMediaFrame workspaceId={workspaceId} className="plate-photo" decorative recipeId={recipe.recipeId} recipeRevision={Number(recipe.recipeRevision)} label={recipe.name} fallbackText={t(strings.explore.noPhoto)} thumbnailOnly />
           <span>{recipe.name}{recipe.curatedSource && <small>{t(strings.explore.starter.label)}</small>}{timing && <small>{timing}</small>}{reason && <small>{reason}</small>}</span>
         </button>
       </li>;

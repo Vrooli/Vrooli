@@ -16,9 +16,6 @@ import (
 	forecastconnect "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/forecasts/forecasts_v1connect"
 	workv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work"
 	workconnect "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work/work_v1connect"
-
-	sourceintakeH "personal-planner/handlers/sourceintake"
-	"personal-planner/internal/sourceintake"
 )
 
 func TestPrerequisiteCommandsOnProductionWorkspace(t *testing.T) {
@@ -81,11 +78,10 @@ func TestPrerequisiteCommandsOnProductionWorkspace(t *testing.T) {
 }
 
 // [REQ:PLAN-P0-004]
-func TestMixedPrerequisiteAndStaleSourceReleaseOnProductionWorkspace(t *testing.T) {
+func TestMixedPrerequisitesOnProductionWorkspace(t *testing.T) {
 	key, config := workspaceJWTConfiguration(t)
 	now := time.Now().UTC()
 	owner := workspaceJWT(t, key, "mixed-release-fixture-owner", testAudience, now.Add(time.Hour))
-	other := workspaceJWT(t, key, "mixed-release-fixture-other", testAudience, now.Add(time.Hour))
 	server, stop := openWorkspaceRuntime(t, t.TempDir(), config)
 	t.Cleanup(stop)
 	ctx := t.Context()
@@ -155,7 +151,7 @@ func TestMixedPrerequisiteAndStaleSourceReleaseOnProductionWorkspace(t *testing.
 	require.Empty(t, blocked.CentralFinish)
 	require.Empty(t, blocked.CautiousFinish)
 
-	sourceCall(t, server, http.MethodPost, "/api/v1/work/"+draft+"/complete", owner, nil, http.StatusNoContent, nil)
+	restCall(t, server, http.MethodPost, "/api/v1/work/"+draft+"/complete", owner, nil, http.StatusNoContent, nil)
 	require.Equal(t, "blocked", preview(report, 60).State, "completing native work does not supply an external answer")
 	_, err := cal.CreateAllocation(ctx, workspaceRequest(&calv1.CreateAllocationRequest{
 		WorkItemId: report, LocalDate: date, StartMinutes: 720, DurationMinutes: 60, IdempotencyKey: "bypass-unknown-answer",
@@ -170,106 +166,4 @@ func TestMixedPrerequisiteAndStaleSourceReleaseOnProductionWorkspace(t *testing.
 	require.EqualValues(t, 60, native.KnownWorkMinutes)
 	require.NotEmpty(t, native.CentralFinish)
 	require.EqualValues(t, blocked.AvailableMinutes, native.AvailableMinutes, "two-hour machine wait consumes no personal capacity")
-
-	root := sourceintakeH.Root
-	humanReview := 10
-	delivery := sourceintake.Delivery{CommandKey: "mixed-source-review", Intent: sourceintake.Intent{
-		SchemaVersion: 1, Source: sourceintake.Reference{
-			AppID: sourceintake.AgentWorkSource, ObjectType: "run_review", ObjectID: "mixed-run",
-			SourceRevision: "mixed-r1", Sequence: 1,
-		},
-		Title: "Fixture review after automated build", Kind: "human_work", Attention: "exclusive",
-		Effort: &sourceintake.Effort{Basis: "source", Remaining: sourceintake.Remaining{Central: &humanReview}},
-		Timing: &sourceintake.Timing{Zone: "UTC", PreferredDate: date, EligibleWindows: []sourceintake.Window{{Start: at(11), End: at(13)}}},
-		Constraints: &sourceintake.Constraints{
-			Version: "mixed-c1", ValidatedAt: now, ValidUntil: monday.Add(24 * time.Hour), AllowedActions: []string{"reserve_review"},
-		},
-	}}
-	var entry sourceintake.Entry
-	sourceCall(t, server, http.MethodPost, root+"/intents", owner, delivery, http.StatusOK, &entry)
-	path := root + "/intents/" + entry.ID
-	sourceCall(t, server, http.MethodPost, path+"/preview", owner, sourceintake.Placement{Date: date, Start: 600}, http.StatusBadRequest, nil)
-	placement := sourceintake.Placement{Date: date, Start: 720}
-	var slot sourceintake.Preview
-	sourceCall(t, server, http.MethodPost, path+"/preview", owner, placement, http.StatusOK, &slot)
-	apply := sourceintake.Apply{Placement: placement, CommandKey: "accept-mixed-source", Digest: slot.Digest}
-	sourceCall(t, server, http.MethodPost, path+"/apply", owner, apply, http.StatusOK, &entry)
-	require.Equal(t, "scheduled", entry.State)
-	sourceVisit := path + "?source=" + sourceintake.AgentWorkSource
-	var visited sourceintake.Entry
-	sourceCall(t, server, http.MethodGet, sourceVisit, other, nil, http.StatusNotFound, nil)
-	sourceCall(t, server, http.MethodGet, sourceVisit, owner, nil, http.StatusOK, &visited)
-	require.Equal(t, entry, visited)
-	list := func() []*calv1.Allocation {
-		t.Helper()
-		result, err := cal.ListAllocations(ctx, workspaceRequest(&calv1.ListAllocationsRequest{StartLocalDate: date, EndLocalDate: date}, owner))
-		require.NoError(t, err)
-		return result.Msg.Allocations
-	}
-	accepted := list()
-	require.Len(t, accepted, 1)
-	require.Equal(t, entry.AllocationID, accepted[0].Id)
-	current := forecast("current authoritative source reservation")
-	require.EqualValues(t, 70, current.KnownWorkMinutes)
-	require.EqualValues(t, 10, current.CoveredWorkMinutes)
-	require.EqualValues(t, native.AvailableMinutes-10, current.AvailableMinutes)
-	require.NotEmpty(t, current.CentralFinish)
-
-	delivery.CommandKey = "mixed-expired-source"
-	delivery.Intent.Source.Sequence = 2
-	delivery.Intent.Source.SourceRevision = "mixed-r2"
-	delivery.Intent.Constraints.Version = "mixed-c2"
-	delivery.Intent.Constraints.ValidatedAt = now.Add(-2 * time.Hour)
-	delivery.Intent.Constraints.ValidUntil = now.Add(-time.Hour)
-	sourceCall(t, server, http.MethodPost, root+"/intents", owner, delivery, http.StatusOK, &entry)
-	require.Equal(t, "needs_review", entry.State)
-	visited = sourceintake.Entry{}
-	sourceCall(t, server, http.MethodGet, sourceVisit, owner, nil, http.StatusOK, &visited)
-	require.Equal(t, entry, visited)
-	require.Equal(t, "mixed-r1", visited.Reservation.SourceRevision)
-	require.Equal(t, "mixed-r2", visited.Intent.Source.SourceRevision)
-	refused := sourceCall(t, server, http.MethodPost, path+"/apply", owner,
-		sourceintake.Apply{Placement: placement, CommandKey: "reject-stale-source", Digest: slot.Digest}, http.StatusConflict, nil)
-	require.Contains(t, string(refused), "release the existing reservation")
-	require.Equal(t, accepted, list())
-
-	stale := forecast("stale authoritative source reservation")
-	require.Equal(t, "blocked_unknown_release", stale.ResultState)
-	require.Equal(t, "unknown", stale.RiskState)
-	require.Empty(t, stale.CentralFinish)
-	require.Empty(t, stale.CautiousFinish)
-	require.EqualValues(t, 1, stale.BlockedWorkCount)
-	require.EqualValues(t, 70, stale.KnownWorkMinutes)
-	require.Zero(t, stale.CoveredWorkMinutes)
-	require.EqualValues(t, 10, stale.UnplacedWorkMinutes)
-	require.Equal(t, current.AvailableMinutes, stale.AvailableMinutes, "stale truth preserves the accepted hold")
-	require.Contains(t, stale.Explanation, "need a current, usable source reservation")
-	require.NotEqual(t, current.InputFingerprint, stale.InputFingerprint)
-	require.Equal(t, current.SnapshotId, stale.PreviousSnapshotId)
-	_, err = forecasts.PreviewWhatIf(ctx, workspaceRequest(&forecastv1.PreviewWhatIfRequest{
-		LocalDate: date, Timezone: "UTC", HorizonDays: 4,
-		Change: &forecastv1.PreviewWhatIfRequest_RemainingEffort{RemainingEffort: &forecastv1.WhatIfRemainingEffort{
-			WorkItemId: accepted[0].WorkItemId, RemainingMinutes: 0,
-		}},
-	}, owner))
-	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
-	require.ErrorContains(t, err, "controlled by the work's source")
-
-	additional := createWork("Fixture response following source work", 15)
-	sourceEdge := edit(additional, "wait-for-source-visit", 1, edge(report), edge(accepted[0].WorkItemId))
-	require.Equal(t, "unknown", sourceEdge.Prerequisites[1].State)
-	require.Equal(t, "blocked", preview(additional, 15).State)
-	sourceCall(t, server, http.MethodPost, "/api/v1/work/"+accepted[0].WorkItemId+"/complete", owner, nil, http.StatusBadRequest, nil)
-	final := forecast("waiting for a source-owned release")
-	require.EqualValues(t, 2, final.BlockedWorkCount)
-	require.Empty(t, final.CentralFinish)
-	require.Equal(t, accepted, list())
-
-	release := sourceintake.Release{CommandKey: "release-mixed-source", AllocationRevision: entry.AllocationRevision}
-	sourceCall(t, server, http.MethodPost, path+"/release", owner, release, http.StatusOK, &entry)
-	require.Equal(t, "stale", entry.State)
-	refused = sourceCall(t, server, http.MethodPost, path+"/preview", owner, placement, http.StatusConflict, nil)
-	require.Contains(t, string(refused), "expired")
-	require.Empty(t, list())
-	require.Equal(t, "blocked", preview(additional, 15).State, "releasing a reservation does not complete its source work")
 }
