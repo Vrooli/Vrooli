@@ -575,7 +575,7 @@ func TestBuildSkeletonServicesProjectsDeclaredComponents(t *testing.T) {
 			},
 			"ui": {
 				Role:  "ui",
-				Build: scenariomodel.ComponentBuild{Kind: "pnpm_vite", Dir: "ui", Entry: "src/main.tsx"},
+				Build: scenariomodel.ComponentBuild{Kind: "pnpm_vite", Dir: "ui", Entry: "src/main.tsx", Output: "ui/dist-{variant}/index.html"},
 				Run: scenariomodel.ComponentRun{
 					Argv: []string{"node", "server.js"},
 					CWD:  "ui/dist",
@@ -622,6 +622,9 @@ func TestBuildSkeletonServicesProjectsDeclaredComponents(t *testing.T) {
 	}
 	if !reflect.DeepEqual(services[1].Dependencies, []string{"api"}) {
 		t.Fatalf("ui dependencies = %#v", services[1].Dependencies)
+	}
+	if ui := services[1]; ui.Build.OutputPattern != "ui/dist/index.html" || ui.DistRoot != "ui/dist" || ui.Assets[0].Path != ui.Build.OutputPattern {
+		t.Fatalf("desktop output leaked variant template: %#v", ui)
 	}
 	if got := services[1].Binaries["linux-x64"].Path; got != "ui/dist/index.html" {
 		t.Fatalf("ui entry point = %q, want ui/dist/index.html", got)

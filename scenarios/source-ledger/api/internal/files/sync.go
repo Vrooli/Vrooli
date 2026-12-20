@@ -5,7 +5,6 @@ package files
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"path"
 	"path/filepath"
@@ -22,11 +21,22 @@ func (s *Service) Sync(ctx context.Context, corpus, topic string, budget time.Du
 	if err := validTopic(topic); err != nil {
 		return SyncReport{}, nil, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	started := time.Now()
+	select {
+	case <-ctx.Done():
+		return SyncReport{}, nil, ctx.Err()
+	case s.syncSlot <- struct{}{}:
+		defer func() { <-s.syncSlot }()
+	}
+	if err := ctx.Err(); err != nil {
+		return SyncReport{}, nil, err
+	}
 	report := SyncReport{At: started.UTC()}
-	walked := Walk(root, topic)
+	walked := walk(ctx, root, topic)
+	// Never reconcile a partial directory listing as a set of deletions.
+	if err := ctx.Err(); err != nil {
+		return report, nil, err
+	}
 	entries := walked.Entries
 	report.Problems, report.Stats = walked.Problems, walked.Stats
 	report.Seen = len(entries)
@@ -40,7 +50,7 @@ func (s *Service) Sync(ctx context.Context, corpus, topic string, budget time.Du
 	}
 	changed := statChanged(entries, have)
 	// Whatever is left in `have` no longer exists (or is now excluded).
-	if err := s.store.removeAll(ctx, corpus, have); err != nil {
+	if err := s.removeAll(ctx, corpus, have); err != nil {
 		return report, nil, err
 	}
 	report.Removed = len(have)
@@ -54,23 +64,41 @@ func (s *Service) Sync(ctx context.Context, corpus, topic string, budget time.Du
 	return report, pending, nil
 }
 
-// statChanged returns the walked entries whose size, mtime or ctime differ
-// from the index, removing every walked path from have.
-func statChanged(entries []Entry, have map[string]indexed) []Entry {
-	var changed []Entry
+// A zero limit represents a full read. Raising the cap on a small file
+// does not invalidate it. Existing truncated rows need one refresh.
+func (e Entry) readLimit() int64 {
+	if e.Truncated() {
+		return e.MaxBytes
+	}
+	return 0
+}
+
+type fileChange struct {
+	Entry
+	oldHash string
+}
+
+// Keep the prior content hash from the same index scan. Metadata-only
+// changes to feed membership and tail line offsets require new chunk rows.
+func statChanged(entries []Entry, have map[string]indexed) []fileChange {
+	var changed []fileChange
 	for _, e := range entries {
 		old, ok := have[e.Path]
 		delete(have, e.Path)
-		if !ok || old.Size != e.Size || old.MtimeNS != e.MtimeNS || old.ChangedNS != e.ChangedNS {
-			changed = append(changed, e)
+		if ok && old.Size == e.Size && old.MtimeNS == e.MtimeNS && old.ChangedNS == e.ChangedNS && old.Feed == e.Feed && old.ReadLimit == e.readLimit() {
+			continue
 		}
+		if old.Feed != e.Feed || e.Kind.tail() && (e.Truncated() || old.ReadLimit != 0) {
+			old.Hash = ""
+		}
+		changed = append(changed, fileChange{e, old.Hash})
 	}
 	return changed
 }
 
 // applyWithin reindexes changed files in batches until budget (<= 0: none)
 // runs out, counting them in report, and returns the paths left pending.
-func (s *Service) applyWithin(ctx context.Context, corpus, root string, changed []Entry, report *SyncReport, started time.Time, budget time.Duration) (map[string]bool, error) {
+func (s *Service) applyWithin(ctx context.Context, corpus, root string, changed []fileChange, report *SyncReport, started time.Time, budget time.Duration) (map[string]bool, error) {
 	pending := map[string]bool{}
 	for i := 0; i < len(changed); i += syncBatch {
 		if budget > 0 && time.Since(started) > budget {
@@ -90,40 +118,32 @@ func (s *Service) applyWithin(ctx context.Context, corpus, root string, changed 
 
 // apply reindexes a batch in one transaction. Content-identical files only
 // get their stat refreshed.
-func (s *Service) apply(ctx context.Context, corpus, root string, batch []Entry) (int, error) {
-	paths := make([]string, len(batch))
-	for i, e := range batch {
-		paths[i] = e.Path
-	}
-	tx, err := s.store.db.BeginTx(ctx, nil)
+func (s *Service) apply(ctx context.Context, corpus, root string, batch []fileChange) (int, error) {
+	tx, err := s.beginUpdate(ctx)
 	if err != nil {
 		return 0, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	have := map[string]string{}
-	for _, p := range paths {
-		var h string
-		if err := tx.QueryRowContext(ctx, `SELECT hash FROM files WHERE corpus = ? AND path = ?`, corpus, p).Scan(&h); err == nil {
-			have[p] = h
-		}
-	}
 	changed := 0
 	for _, e := range batch {
-		did, err := s.reindex(ctx, tx, corpus, root, e, have[e.Path])
+		did, err := s.reindex(ctx, tx, corpus, root, e.Entry, e.oldHash)
 		if err != nil {
-			return changed, err
+			return 0, err
 		}
 		if did {
 			changed++
 		}
 	}
-	return changed, tx.Commit()
+	if err := tx.publish(ctx, &s.vectors); err != nil {
+		return 0, err
+	}
+	return changed, nil
 }
 
 // reindex rereads one file inside tx: a vanished or unreadable file is
 // dropped, identical content only refreshes its stat, anything else is
 // rechunked. It reports whether the content changed.
-func (s *Service) reindex(ctx context.Context, tx *sql.Tx, corpus, root string, e Entry, oldHash string) (bool, error) {
+func (s *Service) reindex(ctx context.Context, tx *chunkUpdate, corpus, root string, e Entry, oldHash string) (bool, error) {
 	content, firstLine, err := readCapped(filepath.Join(root, filepath.FromSlash(e.Path)), e.Kind, e.Size, e.MaxBytes)
 	if err != nil {
 		// Vanished or unreadable between walk and read: drop it.

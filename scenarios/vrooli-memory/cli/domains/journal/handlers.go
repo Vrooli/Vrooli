@@ -15,7 +15,8 @@ import (
 )
 
 type handlers struct {
-	client journalconnect.JournalServiceClient
+	client        journalconnect.JournalServiceClient
+	noticesClient journalconnect.JournalServiceClient
 }
 
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
@@ -24,7 +25,14 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers {
 	// cancel it mid-batch; each individual gateway call still has its explicit
 	// execution budget.
 	http, base := cliapp.NewConnectHTTPClientWithTimeout(core, 0)
-	return &handlers{client: journalconnect.NewJournalServiceClient(http, base)}
+	// Replay operations can spend minutes in bounded server-side batches. A
+	// notice read is a normal request and must keep the scenario's finite
+	// transport deadline so a stalled source cannot hang the consumer forever.
+	noticesHTTP, noticesBase := cliapp.NewConnectHTTPClient(core)
+	return &handlers{
+		client:        journalconnect.NewJournalServiceClient(http, base),
+		noticesClient: journalconnect.NewJournalServiceClient(noticesHTTP, noticesBase),
+	}
 }
 
 func (h *handlers) rememberCall(ctx cliapp.OperationContext) (*journalv1.RememberResponse, error) {
@@ -60,7 +68,7 @@ func (h *handlers) noticesCall(ctx cliapp.OperationContext) (*journalv1.ListClas
 	if err != nil {
 		return nil, err
 	}
-	resp, err := h.client.ListClassificationNotices(context.Background(), connect.NewRequest(&journalv1.ListClassificationNoticesRequest{
+	resp, err := h.noticesClient.ListClassificationNotices(context.Background(), connect.NewRequest(&journalv1.ListClassificationNoticesRequest{
 		Scope: ctx.Flag("scope"), CategoryId: ctx.Positional("category-id"), AfterSequence: after, Limit: limit,
 	}))
 	if err != nil {

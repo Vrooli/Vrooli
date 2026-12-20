@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "source-ledger",
   "generator": "v1.0.0",
-  "manifest_hash": "0d1d280c7bc8feef3445cb49eba29920b78f83f644410a6b3be8adf25aa2e3c3",
+  "manifest_hash": "e35593d518264e401c70da5938c2c87adada470ea791e72d1fd823746db4d11f",
   "commands": [
     {
       "path": "browser",
@@ -72,6 +72,14 @@
       "group": "facets",
       "command": "unassigned",
       "binding": "FacetsService.CountUnassigned",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "files check",
+      "group": "files",
+      "command": "check",
+      "binding": "FilesService.CheckCitations",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },

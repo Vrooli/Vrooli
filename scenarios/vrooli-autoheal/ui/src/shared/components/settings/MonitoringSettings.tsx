@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { AlertCircle, AlertTriangle, Database, Loader2, Monitor, Plus, Trash2, X, Zap } from "lucide-react";
-import { Badge, Button, Input, Switch } from "../../ui/primitives";
+import { Badge } from "../../ui/primitives";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Switch } from "@vrooli/react-component-library/Switch/1";
 import { Notice, NoticeTitle } from "../../ui/composites";
 import type { MonitoringConfig } from "../../../lib/api";
 
@@ -88,7 +91,7 @@ export function MonitoringSettings({
             onKeyDown={(e) => e.key === "Enter" && handleAddScenario()}
           />
           <label className="flex items-center gap-2 rounded-lg border border-border-default/70 bg-surface-overlay/50 px-3 py-2 sm:w-fit">
-            <input
+            <Input
               type="checkbox"
               checked={newScenarioCritical}
               onChange={(e) => setNewScenarioCritical(e.target.checked)}
@@ -136,14 +139,14 @@ export function MonitoringSettings({
                       size="sm"
                       tone="danger"
                     />
-                    <button
+                    <Button
                       onClick={() => onRemoveScenario(name)}
                       disabled={isUpdating}
                       className="rounded-lg p-1.5 text-text-muted transition-colors hover:bg-accent-danger/10 hover:text-accent-danger"
                       title="Remove scenario"
                     >
                       <Trash2 size={16} />
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ))
@@ -186,14 +189,14 @@ export function MonitoringSettings({
               >
                 <Database className="text-accent-success" size={14} />
                 <span className="break-all text-sm font-medium">{resource}</span>
-                <button
+                <Button
                   onClick={() => onRemoveResource(resource)}
                   disabled={isUpdating}
                   className="rounded p-0.5 text-text-muted transition-colors hover:text-accent-danger"
                   title="Remove resource"
                 >
                   <X size={14} />
-                </button>
+                </Button>
               </div>
             ))
           )}

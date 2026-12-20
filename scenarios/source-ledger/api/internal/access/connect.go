@@ -29,6 +29,7 @@ import (
 )
 
 const (
+	RecallRevisionHeader    = "X-Source-Ledger-Recall-Revision"
 	RevisionHeader          = "X-Source-Ledger-Policy-Revision"
 	ExpectedRevisionHeader  = "X-Source-Ledger-Expected-Revision"
 	ExpectedOperationHeader = "X-Source-Ledger-Expected-Operation"
@@ -64,6 +65,7 @@ type Gate struct {
 	Service           *Service
 	IsPrivate         func(context.Context) bool
 	IsPersonalBrowser func(context.Context) bool
+	RecallRevision    func(context.Context, string) (string, error)
 	TrustRevision     func(context.Context, string) (int64, error)
 }
 
@@ -242,6 +244,13 @@ func intercept(next connect.UnaryFunc) connect.UnaryFunc {
 				return nil, revisionChanged()
 			}
 			resp := connect.NewResponse(&scopesv1.GetPolicyResponse{})
+			if check == recall.RecallServiceRecallProcedure && gate.RecallRevision != nil {
+				token, err := gate.RecallRevision(ctx, scope)
+				if err != nil || token == "" {
+					return nil, revisionChanged()
+				}
+				resp.Header().Set(RecallRevisionHeader, token)
+			}
 			resp.Header().Set(RevisionHeader, revision.String())
 			return resp, nil
 		}

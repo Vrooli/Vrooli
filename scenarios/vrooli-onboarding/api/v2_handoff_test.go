@@ -102,7 +102,7 @@ func TestV2HandoffUsesMachineDesiredSelection(t *testing.T) {
 	t.Setenv("VROOLI_ROOT", root)
 	t.Setenv("VROOLI_STORAGE_ROOT", filepath.Join(root, "test-storage"))
 	t.Setenv("BUNDLE_ROOT", "")
-	w := doRequest(t, NewServer(), http.MethodPost, "/vrooli.vrooli_onboarding.v1.selection.SelectionService/CreateHandoff", `{"target":"local","machineId":"machine-1","nodeId":"node-1","nodeKind":"agent","desiredSelection":{"scenarios":["machine-scenario"],"optionalResources":["machine-resource"],"hostTools":["machine-tool"],"apply":false}}`)
+	w := doRequest(t, NewServer(), http.MethodPost, "/vrooli.vrooli_onboarding.v1.selection.SelectionService/CreateHandoff", `{"target":"local","machineId":"machine-1","nodeId":"node-1","nodeKind":"agent","desiredSelection":{"schemaVersion":"v1","scenarios":["machine-scenario"],"optionalResources":["machine-resource"],"hostTools":["machine-tool"],"apply":false}}`)
 	if w.Code != http.StatusOK {
 		t.Fatalf("handoff = %d: %s", w.Code, w.Body.String())
 	}

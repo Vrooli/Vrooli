@@ -39,9 +39,9 @@ type Tuning struct {
 	// FetchMaxBytes overrides fetch.DefaultMaxBodyBytes (2 MiB): the cap on
 	// how much of a fetched page body is read.
 	FetchMaxBytes int
-	// BrowserEscalationOff disables the browser-automation-studio escalation
+	// BrowserEscalationOff disables the device-control escalation
 	// leg of the L2 fetch stack (WEB_SEARCH_BROWSER_ESCALATION=off). Default
-	// is escalation ON, degrading to HTTP-only when BAS is unreachable.
+	// is escalation ON, degrading to HTTP-only when Device Control is unreachable.
 	BrowserEscalationOff bool
 	// MinReadableChars overrides fetch.DefaultMinReadableChars (200): the
 	// JS-shell heuristic — an HTTP-leg result with fewer extracted characters

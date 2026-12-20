@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 
 export function FixActions({
   ruleId,
@@ -35,7 +35,7 @@ export function FixActions({
       // Dry run: confirm before previewing
       setConfirmTarget(scenarioNames);
     } else {
-      // Real fix: skip ConfirmDialog — diff review modal in App.tsx handles confirmation
+      // Real fix: the diff review modal in App.tsx handles confirmation.
       onFix(ruleId, scenarioNames, false);
     }
   };
@@ -62,10 +62,10 @@ export function FixActions({
         </Button>
       </div>
 
-      <ConfirmDialog
+      <AlertDialog
         open={confirmTarget !== null}
         title="Dry Run Fix"
-        message={`Preview fixes for ${ruleId} across ${confirmTarget?.length ?? 0} scenario(s). No files will be changed.`}
+        description={`Preview fixes for ${ruleId} across ${confirmTarget?.length ?? 0} scenario(s). No files will be changed.`}
         confirmLabel="Preview"
         onConfirm={handleConfirm}
         onCancel={() => setConfirmTarget(null)}
@@ -93,7 +93,7 @@ export function FixScenarioButton({
     if (dryRun) {
       setShowConfirm(true);
     } else {
-      // Real fix: skip ConfirmDialog — diff review modal in App.tsx handles confirmation
+      // Real fix: the diff review modal in App.tsx handles confirmation.
       onFix(ruleId, [scenarioName], false);
     }
   };
@@ -107,10 +107,10 @@ export function FixScenarioButton({
       >
         Fix
       </button>
-      <ConfirmDialog
+      <AlertDialog
         open={showConfirm}
         title="Dry Run Fix"
-        message={`Preview fix for ${ruleId} on ${scenarioName}. No files will be changed.`}
+        description={`Preview fix for ${ruleId} on ${scenarioName}. No files will be changed.`}
         confirmLabel="Preview"
         onConfirm={() => {
           onFix(ruleId, [scenarioName], dryRun);

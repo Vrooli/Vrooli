@@ -38,15 +38,35 @@ const (
 	// no answer. It matches operatordecision.DefaultWindow.
 	AskWindow = 24 * time.Hour
 	// RemindHorizon is how long remind-later keeps the ask closed.
-	RemindHorizon = 24 * time.Hour
-	// IgnoreHorizon caps ignore at seven days; the next boot ends it sooner.
-	IgnoreHorizon = 7 * 24 * time.Hour
+	RemindHorizon = 7 * 24 * time.Hour
+	// IgnoreHorizon caps ignore at thirty days; the next boot ends it sooner.
+	// The horizon is deliberately long: a reboot is maintenance, not an
+	// emergency action, and repeated warnings are noise rather than signal.
+	IgnoreHorizon = 30 * 24 * time.Hour
 	// RebootLead is the minimum notice a grant gives before an executor may act.
 	RebootLead = 15 * time.Minute
 	// GrantLifetime bounds a grant so a forgotten authorisation cannot reboot a
 	// host days later.
 	GrantLifetime = 72 * time.Hour
 )
+
+// UnansweredBackoff returns how long the service waits before raising another
+// ask after an ask closed without an answer. It escalates so an ignored
+// maintenance notice becomes less frequent instead of repeating every tick or
+// every day: 7 days, 14 days, 30 days, then 60 days. The value is keyed by the
+// episode generation, which is durable for the boot.
+func UnansweredBackoff(generation int) time.Duration {
+	switch {
+	case generation <= 1:
+		return 7 * 24 * time.Hour
+	case generation == 2:
+		return 14 * 24 * time.Hour
+	case generation == 3:
+		return 30 * 24 * time.Hour
+	default:
+		return 60 * 24 * time.Hour
+	}
+}
 
 // decisionSnapshot is the immutable set of numbers and context a decision was
 // raised with. It is persisted in the ask's Extra map so a retried publication
@@ -174,8 +194,8 @@ func decisionFacts(snapshot decisionSnapshot, now time.Time, contextURL string) 
 		Question: operatordecision.Clip(question, operatordecision.MaxQuestion),
 		Options: []operatordecision.Option{
 			{Key: OptionRebootScheduled, Label: "Schedule a reboot in the next maintenance window"},
-			{Key: OptionRemindLater, Label: "Remind me later"},
-			{Key: OptionIgnore, Label: "Ignore for this boot"},
+			{Key: OptionRemindLater, Label: "Remind me in a week"},
+			{Key: OptionIgnore, Label: "Ignore for this boot (30 days)"},
 		},
 		Recommended:          OptionRebootScheduled,
 		RecommendationReason: operatordecision.Clip(recommendationReason, operatordecision.MaxReason),
@@ -183,7 +203,7 @@ func decisionFacts(snapshot decisionSnapshot, now time.Time, contextURL string) 
 		Urgency:              "normal",
 		BigPicture: fmt.Sprintf("Kernel memory (slab) is memory the kernel uses for its own bookkeeping. The part marked unreclaimable does not shrink when programs close; only the subsystem holding it can release it, and in practice that usually means a reboot.\n\n"+
 			"This host currently holds %s that cannot be reclaimed, %.1f%% of used memory. Your answer records approval for a scheduled reboot. Automatic scheduling requires a host lifecycle coordinator to prepare active work for recovery.\n\n"+
-			"If you choose to schedule it, a later step may act on your authorisation in the next maintenance window. If you do not answer by %s, the request closes and nothing is scheduled.",
+			"If you choose to schedule it, a later step may act on your authorisation in the next maintenance window. If you do not answer by %s, the request closes and nothing is scheduled. If it closes unanswered or is ignored, reminders back off (7, 14, 30, then 60 days) rather than repeating every tick.",
 			humanBytes(snapshot.UnreclaimableBytes), snapshot.SharePercent, deadline.Format("15:04 MST on 2 Jan")),
 		TechnicalDetails: technicalDetails(snapshot, deadline),
 		Deadline:         deadline,
@@ -235,13 +255,13 @@ func decisionPage(facts operatordecision.Facts, snapshot decisionSnapshot, deadl
 	page.Callout("warning", "Nothing reboots without you:", "Approval is bound to this boot and maintenance episode. Automatic scheduling requires a host lifecycle coordinator.")
 	page.Section("Your options", "").Table([]string{"Answer", "What it does"}, [][]string{
 		{"Schedule in the next maintenance window", "Records an authorisation for a later executor. It has a minimum notice and expires; nothing reboots from this answer alone."},
-		{"Remind me later", "Keeps this request closed for 24 hours while still reporting the condition."},
-		{"Ignore for this boot", "Keeps this request closed until the next boot, or seven days, whichever is sooner."},
+		{"Remind me in a week", "Keeps this request closed for 7 days while still reporting the condition."},
+		{"Ignore for this boot (30 days)", "Keeps this request closed until the next boot, or 30 days, whichever is sooner."},
 	})
 	return page.Options(facts, map[string]string{
 		OptionRebootScheduled: "Records a grant. A later step may schedule the reboot in the next maintenance window; this answer does not reboot anything.",
-		OptionRemindLater:     "No request for 24 hours. The condition keeps being reported.",
-		OptionIgnore:          "No request again this boot, and at most seven days.",
+		OptionRemindLater:     "No request for 7 days. The condition keeps being reported.",
+		OptionIgnore:          "No request again this boot, and at most 30 days.",
 	}).
 		IfNoAnswer(fmt.Sprintf("At %s the request closes. Nothing is scheduled.", deadline.UTC().Format("15:04 MST on 2 Jan"))).
 		HTML()

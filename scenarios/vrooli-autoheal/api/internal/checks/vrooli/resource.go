@@ -29,6 +29,7 @@ type ResourceCheck struct {
 	statusProvider    integration.ResourceStatusSnapshotProvider
 	recoveryPoll      checks.PollConfig
 	critical          bool
+	deepProbeRequired bool
 	supervisionIntent string
 	attributionChain  []coreset.AttributionStep
 }
@@ -71,12 +72,17 @@ func WithResourceSupervision(intent string, chain []coreset.AttributionStep) Res
 	}
 }
 
-// resourceMetadata contains human-friendly metadata for known resources
-var resourceMetadata = map[string]struct {
-	title       string
-	description string
-	importance  string
-}{
+type resourceMetadataRecord struct {
+	title             string
+	description       string
+	importance        string
+	deepProbeRequired bool
+}
+
+// resourceMetadata contains the operator-facing check contract for known
+// resources. Qdrant is confirmed through its declared HTTP health probes on
+// every check because its fleet fast status only reports process ownership.
+var resourceMetadata = map[string]resourceMetadataRecord{
 	"postgres": {
 		title:       "PostgreSQL Database",
 		description: "Checks PostgreSQL database resource via vrooli CLI",
@@ -93,9 +99,10 @@ var resourceMetadata = map[string]struct {
 		importance:  "Required for local AI inference capabilities",
 	},
 	"qdrant": {
-		title:       "Qdrant Vector DB",
-		description: "Checks Qdrant vector database resource via vrooli CLI",
-		importance:  "Required for semantic search and embeddings",
+		title:             "Qdrant Vector DB",
+		description:       "Checks Qdrant vector database resource via vrooli CLI",
+		importance:        "Required for semantic search and embeddings",
+		deepProbeRequired: true,
 	},
 	"searxng": {
 		title:       "SearXNG Search",
@@ -115,11 +122,7 @@ func NewResourceCheck(resourceName string, opts ...ResourceCheckOption) *Resourc
 	meta, found := resourceMetadata[resourceName]
 	if !found {
 		// Fallback for unknown resources
-		meta = struct {
-			title       string
-			description string
-			importance  string
-		}{
+		meta = resourceMetadataRecord{
 			title:       resourceName + " Resource",
 			description: "Monitors " + resourceName + " resource health via vrooli CLI",
 			importance:  "Required for scenarios that depend on this resource",
@@ -127,16 +130,17 @@ func NewResourceCheck(resourceName string, opts ...ResourceCheckOption) *Resourc
 	}
 
 	c := &ResourceCheck{
-		id:           "resource-" + resourceName,
-		resourceName: resourceName,
-		title:        meta.title,
-		description:  meta.description,
-		importance:   meta.importance,
-		interval:     60,
-		executor:     checks.DefaultExecutor,
-		client:       integration.NewClient(checks.DefaultExecutor),
-		recoveryPoll: checks.PollConfig{Timeout: 30 * time.Second, Interval: 2 * time.Second, InitialDelay: 3 * time.Second},
-		critical:     true,
+		id:                "resource-" + resourceName,
+		resourceName:      resourceName,
+		title:             meta.title,
+		description:       meta.description,
+		importance:        meta.importance,
+		deepProbeRequired: meta.deepProbeRequired,
+		interval:          60,
+		executor:          checks.DefaultExecutor,
+		client:            integration.NewClient(checks.DefaultExecutor),
+		recoveryPoll:      checks.PollConfig{Timeout: 30 * time.Second, Interval: 2 * time.Second, InitialDelay: 3 * time.Second},
+		critical:          true,
 	}
 	for _, opt := range opts {
 		opt(c)
@@ -228,7 +232,7 @@ func (c *ResourceCheck) run(ctx context.Context, forceDeep bool) checks.Result {
 			}
 			if resourceStatusNeedsDeep(status) {
 				recordSnapshotEscalation(c.statusProvider, deepEscalationReason(status))
-				deep, deepErr := c.statusProvider.DeepStatus(ctx, c.resourceName)
+				deep, deepErr := c.confirmDeepStatus(ctx)
 				result.Details["escalationReason"] = deepEscalationReason(status)
 				result.Details["deepProbeAttempted"] = true
 				if deepErr != nil {
@@ -241,6 +245,27 @@ func (c *ResourceCheck) run(ctx context.Context, forceDeep bool) checks.Result {
 					result.Details["snapshotProbeLevel"] = string(integration.ProbeLevelDeep)
 					result.Details["deepObservedAt"] = time.Now().UTC()
 				}
+				addSnapshotMetrics(result.Details, c.statusProvider)
+			}
+			if c.deepProbeRequired && result.Details["deepProbeAttempted"] != true {
+				// Some resources need an independent contract probe even when the
+				// fleet fast observation is green. Fast status intentionally skips
+				// declared readiness/liveness checks, so it cannot certify Qdrant's
+				// API availability on its own.
+				deep, deepErr := c.confirmDeepStatus(ctx)
+				result.Details["deepProbeAttempted"] = true
+				result.Details["escalationReason"] = "required_confirmation"
+				if deepErr != nil {
+					result.Status = checks.StatusUndetermined
+					result.Message = c.resourceName + " resource health confirmation is unavailable"
+					result.Details["deepProbeError"] = deepErr.Error()
+					addSnapshotMetrics(result.Details, c.statusProvider)
+					return result
+				}
+				status = deep
+				result.Details["snapshotSource"] = string(integration.SnapshotSourceNamedDeep)
+				result.Details["snapshotProbeLevel"] = string(integration.ProbeLevelDeep)
+				result.Details["deepObservedAt"] = time.Now().UTC()
 				addSnapshotMetrics(result.Details, c.statusProvider)
 			}
 		}
@@ -356,6 +381,18 @@ func (c *ResourceCheck) deepStatus(ctx context.Context) (integration.ResourceSta
 	if recorder, recorderOK := c.statusProvider.(integration.SnapshotMetricsRecorder); recorderOK {
 		recorder.RecordEscalation("recovery")
 	}
+	return status, err
+}
+
+func (c *ResourceCheck) confirmDeepStatus(ctx context.Context) (integration.ResourceStatus, error) {
+	var status integration.ResourceStatus
+	var err error
+	if forced, ok := c.statusProvider.(integration.ResourceStatusForceProvider); ok {
+		status, err = forced.ForceDeepStatus(ctx, c.resourceName)
+	} else {
+		status, err = c.statusProvider.DeepStatus(ctx, c.resourceName)
+	}
+	recordSnapshotEscalation(c.statusProvider, "required_confirmation")
 	return status, err
 }
 

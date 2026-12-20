@@ -26,6 +26,15 @@ REST-exception failure mode appears.
 
 ---
 
+## File citations
+
+`FilesService.CheckCitations` accepts a corpus and up to 256 path and
+revision pairs from `FilesService.Search`. Use the same private ingress as
+file search. The owner checks all cited paths against the current walk
+policy, feed and indexed byte projection. A missing or mismatched revision
+makes the entire set unconfirmed. The check returns no file contents or
+per-file failure details. It cannot guarantee availability after the check.
+
 ## System
 
 ### `GET /health`
@@ -124,6 +133,31 @@ vrooli-memory and always carry an explicit `scope`:
 append-only; corrections are new entries with an explicit supersession mark.
 The missing governed RPC bindings are tracked by Swarm Manager capture
 `cap-ec8f3c2ee6b5f2ab` and belong to the active Source Ledger engine plan.
+
+## Recall during a correction
+
+The SQLite recall service checks projection and trust revisions before
+returning ranked hits. A changed projection during a cache fill gets one
+fresh read, including when the result exceeds the cache budget. If visibility
+keeps changing or changes after projection, the Recall RPC returns Connect
+`aborted` with no hits. Retry the whole request within the caller's deadline.
+Discard any result from the earlier revision. A stable empty response can
+mean the evidence has been withdrawn.
+
+### Federated reply validation
+
+Recall returns an opaque `X-Source-Ledger-Recall-Revision` alongside
+`X-Source-Ledger-Policy-Revision`. The first binds the projection used for
+ranking to its scope, trust revision and next pin review. Treat both values
+as request-local. A correction can change only the projection.
+
+Before releasing buffered results, call GetPolicy with the same scope and
+caller proof. Set `X-Source-Ledger-Expected-Operation` to the Recall procedure
+and `X-Source-Ledger-Expected-Revision` to the original policy revision.
+The authorized check returns an empty policy message with current revisions.
+Discard buffered results unless the call succeeds and both headers match
+every contributing read. A Ledger that omits the recall header cannot
+establish this guarantee.
 
 ## Cross-references
 

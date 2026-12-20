@@ -2,6 +2,7 @@ package recall
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 )
@@ -72,16 +73,32 @@ WHERE active.singleton=1`, scope).Scan(&version.pointer, &version.generation, &v
 	return version, err
 }
 
-func (s *scopedSnapshot[K, V]) get(ctx context.Context, scope string, readVersion func() (K, error), load func() (V, error), size func(V) int64, budget int64) (V, error) {
-	value, _, err := s.getObserved(ctx, scope, readVersion, load, size, budget)
-	return value, err
+func (s *scopedSnapshot[K, V]) cachedVersion(scope string) K {
+	var zero K
+	if s == nil {
+		return zero
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, entry := range s.recent {
+		if entry.scope == scope {
+			return entry.version
+		}
+	}
+	return zero
 }
+
+var ErrSnapshotChanged = errors.New("recall visibility changed during retrieval, retry the request")
 
 func (s *scopedSnapshot[K, V]) getObserved(ctx context.Context, scope string, readVersion func() (K, error), load func() (V, error), size func(V) int64, budget int64) (V, scopedSnapshotObservation[K], error) {
 	var zero V
 	var observation scopedSnapshotObservation[K]
-	waited := false
+	waited, retried := false, false
 	for {
+		if err := ctx.Err(); err != nil {
+			observation.cache = "cancelled"
+			return zero, observation, err
+		}
 		versionStart := time.Now()
 		version, err := readVersion()
 		observation.versionReadTime += time.Since(versionStart)
@@ -135,20 +152,19 @@ func (s *scopedSnapshot[K, V]) getObserved(ctx context.Context, scope string, re
 		value, err := load()
 		observation.loadTime += time.Since(loadStart)
 		item := scopeSnapshotEntry[K, V]{scope: scope, version: version, value: value}
-		cacheable := false
+		// The budget controls retention only. Every projection needs a
+		// visibility check, including projections too large to retain.
+		var versionErr error
 		if err == nil {
 			item.bytes = size(value)
 			observation.bytes = item.bytes
-			if item.bytes <= budget {
-				versionStart = time.Now()
-				after, versionErr := readVersion()
-				observation.versionReadTime += time.Since(versionStart)
-				observation.versionAfter = after
-				observation.versionAfterRead = versionErr == nil
-				observation.versionStable = versionErr == nil && after == version
-				cacheable = versionErr == nil && after == version
-			}
+			versionStart = time.Now()
+			observation.versionAfter, versionErr = readVersion()
+			observation.versionReadTime += time.Since(versionStart)
+			observation.versionAfterRead = versionErr == nil
+			observation.versionStable = versionErr == nil && observation.versionAfter == version
 		}
+		cacheable := err == nil && observation.versionStable && item.bytes <= budget
 		s.mu.Lock()
 		if cacheable {
 			var resident int64
@@ -168,14 +184,22 @@ func (s *scopedSnapshot[K, V]) getObserved(ctx context.Context, scope string, re
 		switch {
 		case err != nil:
 			observation.cache = "load_error"
+			return zero, observation, err
+		case versionErr != nil:
+			observation.cache = "miss_version_error"
+			return zero, observation, versionErr
+		case !observation.versionStable:
+			if retried {
+				observation.cache = "miss_version_changed"
+				return zero, observation, ErrSnapshotChanged
+			}
+			retried = true
+			observation = scopedSnapshotObservation[K]{loadTime: observation.loadTime, versionReadTime: observation.versionReadTime}
+			continue
 		case cacheable:
 			observation.cache = "miss_cached"
-		case item.bytes > budget:
-			observation.cache = "miss_over_budget"
-		case !observation.versionAfterRead:
-			observation.cache = "miss_version_error"
 		default:
-			observation.cache = "miss_version_changed"
+			observation.cache = "miss_over_budget"
 		}
 		return value, observation, err
 	}

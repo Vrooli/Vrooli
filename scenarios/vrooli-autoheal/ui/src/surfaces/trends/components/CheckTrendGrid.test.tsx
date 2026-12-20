@@ -2,6 +2,8 @@
 // [REQ:UI-EVENTS-001] [REQ:PERSIST-HISTORY-001]
 import { describe, it, expect, vi } from "vitest";
 import { screen, fireEvent } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expectNoA11yViolations } from "@vrooli/api-base/testing";
 import { CheckTrendGrid } from "./CheckTrendGrid";
 import type { CheckTrend, TimelineEvent } from "../../../lib/api";
 import { createCheckTrend, createTimelineEvent, renderWithProviders } from "../../../test-utils";
@@ -74,29 +76,21 @@ describe("[REQ:UI-EVENTS-001] CheckTrendGrid", () => {
       expect(onCheckClick).toHaveBeenCalledWith("check-1");
     });
 
-    it("adds cursor-pointer class when onCheckClick provided", () => {
+    it("exposes check navigation as a keyboard-operable button", async () => {
       const onCheckClick = vi.fn();
       renderWithProviders(<CheckTrendGrid trends={mockTrends} onCheckClick={onCheckClick} />);
-
-      const row = screen.getByTitle("check-1").closest("tr");
-      expect(row).toBeTruthy();
-      expect(row).toHaveClass("cursor-pointer");
+      const user = userEvent.setup();
+      const button = screen.getByRole("button", { name: /check-1/i });
+      button.focus();
+      await user.keyboard("{Enter}");
+      expect(onCheckClick).toHaveBeenCalledWith("check-1");
+      await user.keyboard(" ");
+      expect(onCheckClick).toHaveBeenCalledTimes(2);
     });
 
-    it("handles keyboard navigation", () => {
-      const onCheckClick = vi.fn();
-      renderWithProviders(<CheckTrendGrid trends={mockTrends} onCheckClick={onCheckClick} />);
-
-      const row = screen.getByTitle("check-1").closest("tr");
-      expect(row).toBeDefined();
-      if (!row) {
-        throw new Error("Expected a clickable row");
-      }
-      fireEvent.keyDown(row, { key: "Enter" });
-      expect(onCheckClick).toHaveBeenCalledWith("check-1");
-
-      fireEvent.keyDown(row, { key: " " });
-      expect(onCheckClick).toHaveBeenCalledTimes(2);
+    it("renders an accessible data table", async () => {
+      const { container } = renderWithProviders(<CheckTrendGrid trends={mockTrends} onCheckClick={vi.fn()} />);
+      await expectNoA11yViolations(container);
     });
   });
 

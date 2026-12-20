@@ -10,6 +10,7 @@ import { type ActionLog, type HealthResult, type SubCheck, type CheckCategory } 
 import { selectors } from "../../../consts/selectors";
 import { formatRelativeTime } from "../../../lib/utils";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 interface EnrichedCheck extends HealthResult {
   title?: string;
   description?: string;
@@ -73,14 +74,14 @@ function CheckCardImpl({ check, onInfoClick, mobileListItem = false }: CheckCard
                 )}
               </div>
               {onInfoClick && (
-                <button
+                <Button
                   onClick={handleInfoClick}
                   className="shrink-0 rounded p-1 text-text-muted transition-colors hover:bg-surface-overlay/70 hover:text-accent-primary"
                   title="View details"
                   aria-label="View check details"
                 >
                   <Info size={14} />
-                </button>
+                </Button>
               )}
             </div>
             <div className="hidden shrink-0 items-center gap-3 text-xs text-text-muted md:flex">

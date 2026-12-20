@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { Button, Switch } from "../../ui/primitives";
+import { Switch } from "@vrooli/react-component-library/Switch/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type { CategoryIcon, CheckWithConfig } from "./types";
 
 interface ChecksSettingsProps {
@@ -54,7 +55,7 @@ export function ChecksSettings({
 
         return (
           <div key={category} className="overflow-hidden rounded-lg border border-border-default/70">
-            <button
+            <Button
               onClick={() => toggleCategory(category)}
               className="flex w-full min-w-0 items-center justify-between gap-2 bg-surface-overlay/40 px-4 py-3 text-left transition-colors hover:bg-surface-overlay/70"
             >
@@ -64,7 +65,7 @@ export function ChecksSettings({
                 <span className="shrink-0 text-xs text-text-muted">({checks.length} checks)</span>
               </div>
               {isExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-            </button>
+            </Button>
 
             {isExpanded && (
               <div className="divide-y divide-border-default/30">

@@ -22,9 +22,10 @@ import (
 const supervisionSourceCheckID = "vrooli-supervision-set-source"
 
 const (
-	coreSupervisionConsumerID = "vrooli-autoheal:core-supervision"
-	coreSupervisionRequestID  = "core-supervision"
-	coreSupervisionLeaseTTL   = 2 * time.Minute
+	coreSupervisionConsumerID   = "vrooli-autoheal:core-supervision"
+	coreSupervisionRequestID    = "core-supervision"
+	coreSupervisionLeaseTTL     = 2 * time.Minute
+	coreSupervisionCheckTimeout = 2 * time.Minute
 )
 
 // SupervisionSnapshot records whether a report came directly from the control
@@ -184,6 +185,17 @@ func newSupervisionDemandClient(executor checks.CommandExecutor) demand.LeaseCli
 }
 
 func (c *SupervisionController) Refresh(ctx context.Context) (SupervisionSnapshot, error) {
+	return c.refresh(ctx, true)
+}
+
+// RefreshChecks loads and registers the canonical set without making demand
+// lease calls. Startup uses this to serve health endpoints before the fleet's
+// lease reconciliation runs in the scheduled supervision check.
+func (c *SupervisionController) RefreshChecks(ctx context.Context) (SupervisionSnapshot, error) {
+	return c.refresh(ctx, false)
+}
+
+func (c *SupervisionController) refresh(ctx context.Context, reconcileLeases bool) (SupervisionSnapshot, error) {
 	snapshot, err := c.source.Load(ctx)
 	if err != nil {
 		return SupervisionSnapshot{}, err
@@ -227,7 +239,10 @@ func (c *SupervisionController) Refresh(ctx context.Context) (SupervisionSnapsho
 	// demand-managed instance from being reaped while the canonical set still
 	// names it. A degraded source retains the last-known-good set and therefore
 	// must not release any existing pins.
-	demandErrors := c.reconcileCoreLeases(ctx, desiredCoreLeases, snapshot.Degraded)
+	var demandErrors []string
+	if reconcileLeases {
+		demandErrors = c.reconcileCoreLeases(ctx, desiredCoreLeases, snapshot.Degraded)
+	}
 	snapshot.DemandErrors = demandErrors
 	// Report stale operator entries once per reconciliation, but never register
 	// them. This makes retirement observable without allowing the old additive
@@ -357,9 +372,10 @@ func (c *supervisionSourceCheck) Description() string {
 func (c *supervisionSourceCheck) Importance() string {
 	return "Prevents autoheal from drifting to an independent hardcoded core list"
 }
-func (c *supervisionSourceCheck) Category() checks.Category  { return checks.CategorySystem }
-func (c *supervisionSourceCheck) IntervalSeconds() int       { return 30 }
-func (c *supervisionSourceCheck) Platforms() []platform.Type { return nil }
+func (c *supervisionSourceCheck) Category() checks.Category   { return checks.CategorySystem }
+func (c *supervisionSourceCheck) IntervalSeconds() int        { return 30 }
+func (c *supervisionSourceCheck) CheckTimeout() time.Duration { return coreSupervisionCheckTimeout }
+func (c *supervisionSourceCheck) Platforms() []platform.Type  { return nil }
 func (c *supervisionSourceCheck) Run(ctx context.Context) checks.Result {
 	started := time.Now()
 	result := checks.Result{CheckID: supervisionSourceCheckID, Timestamp: started, Details: make(map[string]interface{})}

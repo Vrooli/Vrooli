@@ -1293,6 +1293,44 @@
           }
         },
         {
+          "name": "check",
+          "description": "Check that a cited file is still visible at its saved revision",
+          "positionals": [
+            {
+              "name": "path",
+              "required": true,
+              "description": "Corpus-relative path from a search hit"
+            },
+            {
+              "name": "revision",
+              "required": true,
+              "description": "Opaque revision from the same hit"
+            }
+          ],
+          "flags": [
+            {
+              "name": "corpus",
+              "description": "Corpus id",
+              "default": "research"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "FilesService",
+            "method": "CheckCitations"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
           "name": "feeds",
           "description": "Summarise feeds: file counts, freshness and newest files",
           "flags": [

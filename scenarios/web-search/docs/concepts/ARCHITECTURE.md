@@ -213,7 +213,7 @@ this document describes the current product boundary.
 | Area | Maturity | Evidence | Remaining Drift |
 |---|---|---|---|
 | API | Product | Domain modules, Connect-RPC handlers, per-domain schemas, and documented seams. | Cross-owner federation and operational maturity evidence remains tracked in the assurance handoff. |
-| UI | Product | Search, findings, research, operations, selectors, i18n, and accessibility tests. | Runtime BAS journey evidence remains pending in the assurance handoff. |
+| UI | Product | Search, findings, research, operations, selectors, i18n, and accessibility tests. | Runtime Device Control journey evidence remains pending in the assurance handoff. |
 | CLI | Product | Findings and research command groups wrap typed API calls and render reports. | Keep manifest bindings synchronized with generated RPCs. |
 | Docs | Maintained | Manifest registers docs, maturity, stages, and validation hints. Concept and operations docs describe the current scenario surfaces. | Historical template prose is being retired as each document is refreshed. |
 

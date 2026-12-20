@@ -4,7 +4,8 @@
 
 body {
   font-family: var(--font-sans);
-  background-color: rgb(var(--color-surface-base));
-  color: rgb(var(--color-text-primary));
+  background-color: var(--color-shell);
+  color: var(--color-primary-foreground);
   margin: 0;
 }
+

@@ -1,11 +1,15 @@
 package files
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"path/filepath"
-	"sort"
+	"slices"
+	"source-ledger/internal/vector"
+
 	"strings"
 	"sync"
 	"time"
@@ -40,6 +44,7 @@ const (
 
 // Embedder is the optional semantic leg (Source Ledger's ai-gateway seam).
 type Embedder interface {
+	RecipeID() string
 	// EmbedQueryFast embeds a query in the foreground.
 	EmbedQueryFast(context.Context, string) ([]float64, error)
 	// EmbedDocumentsWhenIdle embeds a batch in the background, stepping aside
@@ -71,6 +76,7 @@ func (x *vectorIndex) ensure(ctx context.Context, st *store) error {
 	if x.loaded {
 		return nil
 	}
+	x.hashes, x.data, x.dim = nil, nil, 0
 	x.pos = map[string]int{}
 	err := st.eachVector(ctx, func(hash string, v []float32) {
 		x.addLocked(hash, v)
@@ -82,9 +88,8 @@ func (x *vectorIndex) ensure(ctx context.Context, st *store) error {
 	return nil
 }
 
+// add appends to an already loaded index under the batch writer's lock.
 func (x *vectorIndex) add(hash string, v []float64) {
-	x.mu.Lock()
-	defer x.mu.Unlock()
 	if x.loaded {
 		x.addLocked(hash, toFloat32(v))
 	}
@@ -130,12 +135,20 @@ type near struct {
 	cos  float64
 }
 
+// Equal scores have the same cutoff after a restart or a swap-delete.
+func compareNear(a, b near) int {
+	if c := cmp.Compare(b.cos, a.cos); c != 0 {
+		return c
+	}
+	return cmp.Compare(a.hash, b.hash)
+}
+
 // nearest returns the k most similar hashes to q (any length-matching
 // vector), restricted to allow when it is non-nil.
 func (x *vectorIndex) nearest(q []float64, allow map[string]bool, k int) []near {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
-	if len(q) != x.dim || x.dim == 0 {
+	if k <= 0 || len(q) != x.dim || x.dim == 0 {
 		return nil
 	}
 	var norm float64
@@ -159,12 +172,14 @@ func (x *vectorIndex) nearest(q []float64, allow map[string]bool, k int) []near 
 		for j, b := range row {
 			dot += float32(b) * qs[j]
 		}
-		if len(out) < k || float64(dot) > out[len(out)-1].cos {
-			out = append(out, near{hash: h, cos: float64(dot)})
-			sort.Slice(out, func(a, b int) bool { return out[a].cos > out[b].cos })
-			if len(out) > k {
-				out = out[:k]
-			}
+		item := near{hash: h, cos: float64(dot)}
+		if len(out) == k && compareNear(item, out[k-1]) >= 0 {
+			continue
+		}
+		at, _ := slices.BinarySearchFunc(out, item, compareNear)
+		out = slices.Insert(out, at, item)
+		if len(out) > k {
+			out = out[:k]
 		}
 	}
 	return out
@@ -191,6 +206,12 @@ func (s *Service) semantic(ctx context.Context, corpus string, q Query, pool []c
 	if err != nil {
 		return pool, &Degradation{Reason: "SEMANTIC_UNAVAILABLE", Leg: "semantic", Detail: "lexical ranking: " + err.Error()}
 	}
+	if !validVector(qv) || !s.vectors.compatible(len(qv)) {
+		return pool, &Degradation{Reason: "SEMANTIC_UNAVAILABLE", Leg: "semantic", Detail: "lexical ranking: invalid or incompatible query embedding"}
+	}
+	if err := s.store.checkRecipe(ctx, s.store.db); err != nil {
+		return pool, &Degradation{Reason: "SEMANTIC_UNAVAILABLE", Leg: "semantic", Detail: "lexical ranking: embedding recipe unavailable or changed"}
+	}
 	var allow map[string]bool
 	if q.Topic != "" || q.Feed != "" {
 		if allow, err = s.store.hashesWhere(ctx, corpus, q.Topic, q.Feed); err != nil {
@@ -212,7 +233,15 @@ func (s *Service) semantic(ctx context.Context, corpus string, q Query, pool []c
 	for _, c := range pool {
 		seen[c.ID] = true
 	}
-	sort.SliceStable(extra, func(i, j int) bool { return cos[extra[i].Hash] > cos[extra[j].Hash] })
+	slices.SortFunc(extra, func(a, b candidate) int {
+		if c := cmp.Compare(cos[b.Hash], cos[a.Hash]); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(a.Path, b.Path); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.LineStart, b.LineStart)
+	})
 	added := 0
 	for _, c := range extra {
 		if added == semanticPool {
@@ -282,6 +311,9 @@ func (s *Service) embedEach(ctx context.Context, texts []string) ([][]float64, e
 	ok := 0
 	for i, t := range texts {
 		v, err := s.embedOne(ctx, t)
+		if errors.Is(err, vector.ErrRecipeMismatch) {
+			return nil, err
+		}
 		if err != nil {
 			lastErr = err
 			continue
@@ -304,6 +336,9 @@ func (s *Service) embedOne(ctx context.Context, text string) (vec []float64, err
 		var v [][]float64
 		if v, err = s.embedder.EmbedDocumentsWhenIdle(ctx, []string{text}); err == nil && len(v) == 1 && len(v[0]) > 0 {
 			return v[0], nil
+		}
+		if errors.Is(err, vector.ErrRecipeMismatch) {
+			return nil, err
 		}
 	}
 	if err == nil {
@@ -355,12 +390,10 @@ func (s *Service) takePriority(n int) []string {
 // embedWork lists up to embedBatch (hash, text) pairs: queried chunks first,
 // then the unembedded queue (entry files first).
 func (s *Service) embedWork(ctx context.Context, corpus string) ([][2]string, error) {
-	todo, err := s.store.textsByHash(ctx, corpus, s.takePriority(embedBatch))
-	if err != nil || len(todo) >= embedBatch {
-		return todo, err
+	if err := s.store.checkRecipe(ctx, s.store.db); err != nil {
+		return nil, err
 	}
-	rest, err := s.store.unembedded(ctx, corpus, embedBatch-len(todo))
-	return append(todo, rest...), err
+	return s.store.unembedded(ctx, corpus, s.takePriority(embedBatch), embedBatch)
 }
 
 // embedAndStore embeds one batch (one text at a time if the batch fails) and
@@ -371,17 +404,34 @@ func (s *Service) embedAndStore(ctx context.Context, batch [][2]string) error {
 		texts[i] = item[1]
 	}
 	vecs, err := s.embedder.EmbedDocumentsWhenIdle(ctx, texts)
-	if err != nil {
+	if errors.Is(err, vector.ErrRecipeMismatch) {
+		return err
+	}
+	fallback := err != nil
+	if fallback {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		if vecs, err = s.embedEach(ctx, texts); err != nil {
 			return err
 		}
 	}
-	for i, item := range batch {
-		if s.store.putVector(ctx, item[0], vecs[i]) == nil && len(vecs[i]) > 0 {
-			s.vectors.add(item[0], vecs[i])
+	if len(vecs) != len(batch) {
+		return fmt.Errorf("embedding count %d, expected %d", len(vecs), len(batch))
+	}
+	dim := 0
+	for _, v := range vecs {
+		if fallback && v == nil {
+			continue // confirmed refusal
+		}
+		if dim == 0 {
+			dim = len(v)
+		}
+		if len(v) != dim || !validVector(v) {
+			return fmt.Errorf("invalid document embedding")
 		}
 	}
-	return nil
+	return s.publishVectors(ctx, batch, vecs, dim)
 }
 
 // embedBackground embeds one pass — queried chunks, then entry files, then
@@ -424,5 +474,10 @@ feed:
 	}
 	close(work)
 	wg.Wait()
-	return ok && len(todo) == embedBatch
+	select {
+	case <-stop:
+		return false
+	default:
+		return ok && len(todo) == embedBatch
+	}
 }

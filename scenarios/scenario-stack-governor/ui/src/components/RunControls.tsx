@@ -1,4 +1,4 @@
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 export function RunControls({
   disabled,

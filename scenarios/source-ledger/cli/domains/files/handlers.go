@@ -31,7 +31,7 @@ func intFlag(ctx cliapp.OperationContext, name string) int32 {
 
 func (h *handlers) searchCall(ctx cliapp.OperationContext) (*filesv1.SearchResponse, error) {
 	response, err := h.client.Search(context.Background(), connect.NewRequest(&filesv1.SearchRequest{
-		Query: ctx.Positional("query"), Corpus: ctx.Flag("corpus"), Topic: ctx.Flag("topic"), Feed: ctx.Flag("feed"), Limit: intFlag(ctx, "limit"),
+		Query: ctx.Positional("query"), IncludeRaw: ctx.BoolFlag("include-raw"), Corpus: ctx.Flag("corpus"), Topic: ctx.Flag("topic"), Feed: ctx.Flag("feed"), Limit: intFlag(ctx, "limit"),
 	}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("search research files", err, nil)
@@ -105,4 +105,22 @@ func (h *handlers) feedsReport(_ cliapp.OperationContext, msg *filesv1.ListFeeds
 		summary = append(summary, "Degraded "+d.GetLeg()+": "+d.GetDetail())
 	}
 	return cliapp.ListReport{Summary: summary, ResultsHeading: "Feeds", Results: results, ListShaped: true, ResultCount: len(results)}
+}
+
+func (h *handlers) checkCall(ctx cliapp.OperationContext) (*filesv1.CheckCitationsResponse, error) {
+	response, err := h.client.CheckCitations(context.Background(), connect.NewRequest(&filesv1.CheckCitationsRequest{
+		Corpus: ctx.Flag("corpus"), Citations: []*filesv1.FileCitation{{Path: ctx.Positional("path"), Revision: ctx.Positional("revision")}},
+	}))
+	if err != nil {
+		return nil, cliapp.WrapAPIError("check file citation", err, nil)
+	}
+	return response.Msg, nil
+}
+
+func (h *handlers) checkReport(_ cliapp.OperationContext, msg *filesv1.CheckCitationsResponse) cliapp.ListReport {
+	summary := "The citation could not be confirmed. Search again before relying on it."
+	if msg.GetCurrent() {
+		summary = "The cited file is visible at the saved revision."
+	}
+	return cliapp.ListReport{Summary: []string{summary}}
 }

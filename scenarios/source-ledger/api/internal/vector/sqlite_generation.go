@@ -40,7 +40,9 @@ const (
 
 var generationDatasets = []string{vectorDatasetFacets, vectorDatasetSummaries}
 
-const activeGenerationQuery = `SELECT g.generation_id,g.recipe_id,g.dimensions FROM vector_generation_active a JOIN vector_generations g ON g.generation_id=a.generation_id WHERE a.singleton=1 AND a.generation_id<>'' AND g.state='active'`
+const activeGenerationQuery = `SELECT a.generation_id,g.recipe_id,g.dimensions,g.catchup_watermark FROM vector_generation_active a
+LEFT JOIN vector_generations g ON g.generation_id=a.generation_id AND g.state='active'
+WHERE a.singleton=1 AND a.generation_id<>''`
 
 // GenerationRecipeProvider is the owner identity source. Stage resolves the
 // current owner-approved recipe; resume, catch-up and rollback resolve the
@@ -99,12 +101,12 @@ type generationReadDB interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
-type ActiveGenerationVectors struct {
+type servingGeneration struct {
+	watermark    int64
 	GenerationID string
 	RecipeID     string
 	Dimensions   int
 	Active       bool
-	Vectors      map[string][]float64
 }
 
 type sqlQueryer interface {
@@ -120,43 +122,6 @@ func NewSQLiteGenerationServing(db generationReadDB) (*SQLiteGenerationServing, 
 	return &SQLiteGenerationServing{db: db}, nil
 }
 
-// ReadActiveVectors returns vectors keyed by source row ID for one dataset.
-// When a generation is active, missing points stay missing: serving never
-// falls back to a legacy vector that may have a different recipe or dimension.
-func (s *SQLiteGenerationServing) ReadActiveVectors(ctx context.Context, dataset string) (ActiveGenerationVectors, error) {
-	if s == nil || s.db == nil {
-		return ActiveGenerationVectors{}, errors.New("Source Ledger generation serving is unavailable")
-	}
-	if !slices.Contains(generationDatasets, dataset) {
-		return ActiveGenerationVectors{}, fmt.Errorf("unsupported Source Ledger vector dataset %q", dataset)
-	}
-	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
-	if err != nil {
-		return ActiveGenerationVectors{}, err
-	}
-	defer tx.Rollback()
-	out, err := activeGeneration(ctx, tx)
-	if err != nil || !out.Active {
-		return out, err
-	}
-	out.Vectors = make(map[string][]float64)
-	err = visitGenerationPoints(ctx, tx, out.GenerationID, dataset, func(sourceID string, blob []byte) error {
-		vector, err := decodeGenerationVector(blob, out.Dimensions)
-		if err != nil {
-			return fmt.Errorf("read active Source Ledger generation vector %s/%s: %w", dataset, sourceID, err)
-		}
-		out.Vectors[sourceID] = vector
-		return nil
-	})
-	if err != nil {
-		return ActiveGenerationVectors{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return ActiveGenerationVectors{}, err
-	}
-	return out, nil
-}
-
 func (s *SQLiteGenerationServing) ActiveRecipeID(ctx context.Context) (string, bool, error) {
 	if s == nil || s.db == nil {
 		return "", false, errors.New("Source Ledger generation serving is unavailable")
@@ -168,14 +133,14 @@ func (s *SQLiteGenerationServing) ActiveRecipeID(ctx context.Context) (string, b
 // activeGeneration reads the serving pointer; none means legacy serving.
 func activeGeneration(ctx context.Context, q interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
-}) (ActiveGenerationVectors, error) {
-	var out ActiveGenerationVectors
-	err := q.QueryRowContext(ctx, activeGenerationQuery).Scan(&out.GenerationID, &out.RecipeID, &out.Dimensions)
+}) (servingGeneration, error) {
+	var out servingGeneration
+	err := q.QueryRowContext(ctx, activeGenerationQuery).Scan(&out.GenerationID, &out.RecipeID, &out.Dimensions, &out.watermark)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		return ActiveGenerationVectors{}, nil
+		return servingGeneration{}, nil
 	case err != nil:
-		return ActiveGenerationVectors{}, err
+		return servingGeneration{}, err
 	}
 	out.Active = true
 	return out, nil

@@ -209,6 +209,7 @@ func (f *DefaultCheckFactory) CreateSystemChecks() []checks.Check {
 		// The other side of the containment ceilings the polite-host plan
 		// installed: how full they are, and which session scopes hold them.
 		system.NewContainmentOccupancyCheck(),
+		system.NewAgentMemoryCheck(),
 		system.NewSwapCheck(),
 		system.NewMemoryCheck(), // RAM usage monitoring
 		system.NewZombieCheck(),

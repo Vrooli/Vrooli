@@ -36,6 +36,7 @@ import (
 
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/eventbus"
+	"github.com/vrooli/api-core/machineactivity"
 	coreRetention "github.com/vrooli/api-core/retention"
 	"github.com/vrooli/api-core/schedule"
 
@@ -118,6 +119,9 @@ func ModuleWithLifecycle(serviceContext context.Context, logger *log.Logger, db 
 			service.SetRecoveryLockPath(filepath.Join(stateRoot.StateDir, "recovery.lock"))
 		}
 	}
+	// Recovery runs appear as machine activity (Planner's FYI lane), including
+	// runs this reconciliation closes. Publishing never blocks or fails a run.
+	service.SetActivityPublisher(machineactivity.NewPublisher(context.Background(), "storage-manager"))
 	if err := service.ReconcileInterruptedRecoveryRuns(context.Background()); err != nil {
 		return module.Module{}, service, fmt.Errorf("reconcile interrupted recovery runs: %w", err)
 	}

@@ -19,7 +19,7 @@ Use this document to answer:
 
 | Tier | Status | Requirements | Blockers |
 |---|---|---|---|
-| Tier 1 local Vrooli stack | active | Vrooli lifecycle, Go, Node/pnpm, SQLite path, and optional SearXNG/Qdrant/Ollama/BAS resources | Resource reachability and cross-owner acceptance remain environment-dependent. |
+| Tier 1 local Vrooli stack | active | Vrooli lifecycle, Go, Node/pnpm, SQLite path, and optional SearXNG/Qdrant/Ollama/Device Control resources | Resource reachability and cross-owner acceptance remain environment-dependent. |
 | Desktop/mobile app | deferred | Cross-platform runtime, packaged UI/API, storage resolver, bundled/remote SearXNG | Resource (SearXNG/Qdrant/Ollama) availability off the local stack is unsolved. |
 | Managed cloud/SaaS | deferred | Hosted runtime, auth, observability, cost model, hosted search backend | Requires monetization review and external-engine rate-limit strategy at scale. |
 | Enterprise/self-host | deferred | Install docs, backup/restore, support model | Requires operational hardening (findings backup/restore). |

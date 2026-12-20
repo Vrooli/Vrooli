@@ -3,8 +3,9 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
+import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import App from "./App";
-import { ErrorBoundary } from "./components/ErrorBoundary";
+import { ErrorBoundary } from "./components/AppErrorBoundary";
 import "./styles.css";
 
 const queryClient = new QueryClient();
@@ -47,6 +48,7 @@ if (
 
 const rootEl = document.getElementById("root");
 if (!rootEl) throw new Error("Missing #root element");
+initSpatialNav();
 ReactDOM.createRoot(rootEl).render(
   <React.StrictMode>
     <ErrorBoundary>

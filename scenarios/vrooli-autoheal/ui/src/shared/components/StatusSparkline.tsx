@@ -28,7 +28,7 @@ function StatusSparklineImpl({ statuses, maxBars = 12, barHeight = 16 }: StatusS
               : "bg-text-muted/50"
           }`}
           style={{
-            height: barHeight,
+            height: String(barHeight) + "px",
             opacity: 0.4 + (idx / displayStatuses.length) * 0.6,
           }}
         />

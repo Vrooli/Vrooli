@@ -110,7 +110,7 @@ var censusDatasets = []struct{ name, query string }{
 
 // censusDataset records legacy vectors as an unresolved sentinel, plus the
 // active generation's points under its bound recipe.
-func censusDataset(ctx context.Context, tx *sql.Tx, dataset, legacyQuery string, active ActiveGenerationVectors, observedAt time.Time) ([]CensusRecord, error) {
+func censusDataset(ctx context.Context, tx *sql.Tx, dataset, legacyQuery string, active servingGeneration, observedAt time.Time) ([]CensusRecord, error) {
 	counts, err := censusDimensions(ctx, tx, legacyQuery)
 	if err != nil {
 		return nil, fmt.Errorf("census Source Ledger dataset %s: %w", dataset, err)

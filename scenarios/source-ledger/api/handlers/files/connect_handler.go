@@ -31,7 +31,7 @@ func (h *connectHandler) Search(ctx context.Context, req *connect.Request[filesv
 	out := &filesv1.SearchResponse{Sync: syncProto(res.Sync), Mode: res.Mode, Source: "source-ledger"}
 	for _, hit := range res.Hits {
 		out.Hits = append(out.Hits, &filesv1.Hit{
-			Citation: hit.Citation, Path: hit.Path, AbsPath: hit.AbsPath, Topic: hit.Topic, Feed: hit.Feed,
+			Revision: hit.Revision, Citation: hit.Citation, Path: hit.Path, AbsPath: hit.AbsPath, Topic: hit.Topic, Feed: hit.Feed,
 			LineStart: int32(hit.LineStart), LineEnd: int32(hit.LineEnd), Heading: hit.Heading, Snippet: hit.Snippet,
 			Score: hit.Score, ModifiedAt: hit.ModifiedAt.Format(time.RFC3339), Truncated: hit.Truncated,
 		})
@@ -85,4 +85,24 @@ func codeFor(err error) connect.Code {
 		}
 	}
 	return connect.CodeInternal
+}
+
+func (h *connectHandler) CheckCitations(ctx context.Context, req *connect.Request[filesv1.CheckCitationsRequest]) (*connect.Response[filesv1.CheckCitationsResponse], error) {
+	result := &filesv1.CheckCitationsResponse{}
+	if len(req.Msg.Citations) > 256 {
+		return connect.NewResponse(result), nil
+	}
+	citations := map[string]string{}
+	for _, c := range req.Msg.Citations {
+		if previous, ok := citations[c.GetPath()]; ok && previous != c.GetRevision() {
+			return connect.NewResponse(result), nil
+		}
+		citations[c.GetPath()] = c.GetRevision()
+	}
+	current, err := h.service.CheckCitations(ctx, req.Msg.Corpus, citations)
+	if err != nil {
+		return nil, err
+	}
+	result.Current = current
+	return connect.NewResponse(result), nil
 }

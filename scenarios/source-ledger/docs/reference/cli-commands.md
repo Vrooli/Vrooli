@@ -379,14 +379,22 @@ tracked by Swarm Manager capture `cap-ec8f3c2ee6b5f2ab`.
 ## Research Files
 
 `files` searches file-authoritative corpora (today `research`, the research
-home at `$VROOLI_RESEARCH_HOME` or `~/.vrooli/research`). Every call first
-syncs the index against the files, so hits cite the text on disk now as
+home at `$VROOLI_RESEARCH_HOME` or `~/.vrooli/research`). Search and feed listing first
+sync the index against the files, so hits cite the text on disk now as
 `path#Lstart-Lend`.
 
 ```text
 source-ledger files search "<words>" [--topic <topic>] [--feed <feed>] [--limit <n>] [--include-raw] [--json]
 source-ledger files feeds [--topic <topic>] [--recent <n>] [--json]
+source-ledger files check <path> <revision> [--corpus <id>] [--json]
 ```
+
+Save the corpus-relative `path` and opaque `revision` from the same
+`files search --json` hit. Before relying on it later, pass both to
+`files check`. Only `current: true` confirms that the cited version was
+visible when checked. A false result calls for a fresh search. It does
+not distinguish a hidden file from a changed or deleted one. The check
+does not refresh the index or run inference.
 
 The report says which ranking answered (`lexical` or `hybrid`) and lists any
 degradation (`SYNC_PARTIAL`, `SEMANTIC_WARMING`, `SEMANTIC_UNAVAILABLE`).
@@ -411,8 +419,10 @@ class is never indexed or served: by default operator conversations
 (`OPERATOR.md`, `OPERATOR-*.md`, `STANCE-MESSAGE.txt`, `OPERATOR-WORDS*`) and
 personal data (`*resume*`, `personal/`, `private/`, `*.private.*`). A topic
 replaces the list with its own, `"private": []` opts in. A malformed
-`feeds.json` is reported as a `CORPUS_PROBLEMS` degradation: at the root the
-defaults apply, in a topic only its README/INDEX/SUMMARY files are indexed. With Source Ledger down, research agents search the files directly with `rg`.
+`feeds.json` is reported as a `CORPUS_PROBLEMS` degradation: the affected
+topic is withheld, including summaries. A malformed root policy withholds
+the corpus. Repair the policy and search again to refresh the index.
+A missing policy still uses the inherited defaults. With Source Ledger down, research agents search the files directly with `rg`.
 
 ## Cross-references
 

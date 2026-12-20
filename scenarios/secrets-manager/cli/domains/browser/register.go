@@ -44,7 +44,7 @@ type browserResult struct {
 
 // Register exposes only the established Secrets Manager protected-session
 // routes. The route returns metadata and operation receipts; it never returns
-// plaintext credentials or the BAS driver lease.
+// plaintext credentials or the private Device Control lease.
 func Register(core *cliapp.ScenarioApp, manifest []byte) cliapp.SubcommandGroup {
 	group, err := cliapp.LoadFromManifestPrimitives(manifest, "browser", map[string]cliapp.PrimitiveHandler{
 		"browser.open":  cliapp.Action(open(core), report),

@@ -59,7 +59,7 @@ lifecycle injects each resource's endpoint from its
 | `QDRANT_URL` | findings | local Qdrant resource endpoint | Semantic index (collection `web-search-findings`) via aisearch-go. If unreachable, recall falls back to text matching. |
 | `OLLAMA_URL` | findings (embeddings), livesearch/research (synthesis, distillation) | local Ollama resource endpoint | `embedding.default` embeddings + small chat role. If unreachable, no embeddings/synthesis; raw hits still returned. |
 | `RERANKER_URL` | findings (ranking) | local reranker resource endpoint | TEI cross-encoder (bge-reranker-v2-m3). Falls back to raw dense order. |
-| browser-automation-studio discovery | research (L2 browser escalation) | scenario discovery (`discovery.ResolveScenarioURLDefault`) | Browser leg of the L2 fetch stack: the redaction-first `/ux-capture/public` command returns a `ux-capture.v1` bundle for pages the HTTP leg cannot read. Web-search verifies and reads the frozen-page artifact from the shared BAS capture root, then removes the ephemeral external bundle. If unreachable, L2 degrades to HTTP-only fetch; L0/L1 unaffected. |
+| device-control | research (L2 browser escalation) | local owner socket (`localhttp.NewScenarioTransport`, network disabled) | Browser leg of the L2 fetch stack: the redaction-first `/api/v1/browser/ux-capture/public` command returns a `ux-capture.v1` bundle for pages the HTTP leg cannot read. Web-search verifies and reads the frozen-page artifact through the same private owner connection, then removes the ephemeral external bundle. If unreachable, L2 degrades to HTTP-only fetch; L0/L1 unaffected. |
 | search-hub registration target | federation | lifecycle / search-hub discovery | Self-registers providers declared in `.vrooli/search.json`; control token gates mutating verbs (reindex/config/query-overrides). |
 
 ### Tuning levers (boot-time)
@@ -84,7 +84,7 @@ NOT exposed, like the 1-minute governor window) is recorded in
 | `WEB_SEARCH_SYNC_INTERVAL` | aisearch-go default (5m) | Go duration > 0 | Periodic findings-index reconcile cadence. Since the capture-kick landed, every successful findings write also kicks an immediate (2s-debounced) reconcile, so this interval is purely the **repair** cadence for drift (e.g. qdrant restored from backup) — do not shorten it to chase freshness. |
 | `WEB_SEARCH_FETCH_TIMEOUT` | `15s` (`fetch.DefaultHTTPTimeout`) | Go duration > 0 | One HTTP-leg L2 page fetch may take longer before being abandoned — helps slow origins, slows the whole L2 pass. |
 | `WEB_SEARCH_FETCH_MAX_BYTES` | `2097152` = 2 MiB (`fetch.DefaultMaxBodyBytes`) | int ≥ 1 | More of each fetched page body is read before extraction — longer articles survive intact, more memory/IO per page. |
-| `WEB_SEARCH_BROWSER_ESCALATION` | on | `off`/`false`/`0`/`no`/`disabled` to disable | Lever is the OFF switch: when disabled, the L2 fetch stack is HTTP-only and JS-shell pages contribute thin or no text (no browser-automation-studio call is ever made). |
+| `WEB_SEARCH_BROWSER_ESCALATION` | on | `off`/`false`/`0`/`no`/`disabled` to disable | Lever is the OFF switch: when disabled, the L2 fetch stack is HTTP-only and JS-shell pages contribute thin or no text (no device-control call is ever made). |
 | `WEB_SEARCH_MIN_READABLE_CHARS` | `200` (`fetch.DefaultMinReadableChars`) | int ≥ 1 | Raises the JS-shell heuristic: HTTP-leg results with fewer extracted characters escalate to the browser leg — more escalations, better coverage of borderline pages, more 2–10s browser fetches. |
 | `WEB_SEARCH_SYNTH_EXCERPT_CHARS` | `6000` (`research.DefaultExcerptChars`) | int ≥ 1 | More of each fetched page reaches the synthesis model per document — richer grounding, larger prompts (watch the model's context window). |
 | `WEB_SEARCH_SYNTH_RELEVANT_EXCERPTS` | on | `off`/`false`/`0`/`no`/`disabled` to disable | Lever is the OFF switch: when disabled, L2 reverts to positional first-N-chars truncation instead of relevance-selected (chunk+embed) excerpts. Relevance mode self-degrades to positional when the embedder is unreachable, so OFF is only for debugging/measurement (the `TestL2AnswerQualityEval` harness uses it for the A/B baseline). |
@@ -121,7 +121,7 @@ Single source of truth for everything the lifecycle needs to know.
 Unlike the bare template (`dependencies.resources: {}`), web-search
 declares real resources here: `searxng`, `ollama`, `qdrant`, and
 `reranker` (enabled, `try_start`). Scenario dependencies
-(`browser-automation-studio` for the L2 browser-escalation leg,
+(`device-control` for the L2 browser-escalation leg,
 `search-hub`, and `agent-manager`) are declared alongside. SQLite remains in-process. See
 [`INTEGRATIONS.md`](../concepts/INTEGRATIONS.md) for the full dependency
 contract and failure behavior.

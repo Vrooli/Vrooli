@@ -808,6 +808,7 @@ func (s *Service) persistRecovery(ctx context.Context, run RecoveryRun) error {
 	if err := s.store.SaveRecoveryRun(writeCtx, run); err != nil {
 		return fmt.Errorf("%w: save run %s: %v", ErrRecoveryLedgerWrite, run.ID, err)
 	}
+	s.reportRecoveryActivity(run)
 	return nil
 }
 

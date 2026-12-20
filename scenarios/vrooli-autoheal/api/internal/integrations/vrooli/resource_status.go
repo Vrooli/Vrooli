@@ -100,9 +100,10 @@ type ResourceStatusSnapshotProvider interface {
 	DeepStatus(ctx context.Context, name string) (ResourceStatus, error)
 }
 
-// ResourceStatusForceProvider is the safety-sensitive extension used after a
-// resource mutation. A forced read bypasses the named-status cache while still
-// sharing any already-running deep request for the same resource.
+// ResourceStatusForceProvider is the safety-sensitive extension for reads
+// that must bypass a cached observation, including recovery verification and
+// scheduled contract confirmation. Concurrent forced readers share an
+// already-running deep request for the same resource.
 type ResourceStatusForceProvider interface {
 	ResourceStatusSnapshotProvider
 	ForceDeepStatus(ctx context.Context, name string) (ResourceStatus, error)

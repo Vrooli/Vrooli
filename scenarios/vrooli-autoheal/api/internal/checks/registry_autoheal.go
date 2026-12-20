@@ -712,6 +712,16 @@ func selectAutoHealAction(result Result, actions []RecoveryAction) *RecoveryActi
 	actions = automatic
 	checkID := result.CheckID
 
+	// The agent memory check only exposes this destructive action after
+	// sustained pressure and pins a disposable worker again at execution.
+	if checkID == "system-agent-memory" && result.Status == StatusCritical {
+		for _, action := range actions {
+			if action.Available && action.ID == "stop-runaway-test-worker" {
+				return &action
+			}
+		}
+	}
+
 	// Policy: orphan cleanup may auto-run the core maintenance cleanup action.
 	if checkID == "vrooli-orphans" {
 		for _, action := range actions {

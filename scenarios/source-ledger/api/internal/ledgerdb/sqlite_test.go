@@ -107,7 +107,7 @@ func TestLegacyFilesIndexConversionHoldsLifecycleLockAndPreservesFTS(t *testing.
 	require.NoError(t, err)
 	exec(t, db, `INSERT INTO chunks VALUES (43,'research','topic/page.md','topic','feed',1,1,'Heading','live');
 		INSERT INTO chunks_fts(rowid,path,heading,text) VALUES (43,'topic/page.md','Heading','stable canary');
-		INSERT INTO vectors VALUES ('live',X'0000803f');`)
+		INSERT INTO vectors(hash,vec) VALUES ('live',X'0000803f');`)
 	require.NoError(t, db.Close())
 
 	lock := filepath.Join(t.TempDir(), "scenario-source-ledger.lock")
@@ -245,4 +245,22 @@ func TestRestrictLedgerFilesPreservesLegacyStorage(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, original, preserved)
 	}
+}
+
+func TestConversionRefusesFutureFilesIndex(t *testing.T) {
+	ctx := t.Context()
+	cfg := isolatedConfig(t, FilesIndexConfig())
+	db := legacyDatabase(t, cfg)
+	_, err := files.NewService(ctx, db, nil, nil, nil)
+	require.NoError(t, err)
+	exec(t, db, "PRAGMA user_version=999")
+	require.NoError(t, db.Close())
+	_, err = convertFilesIndex(ctx, cfg, filepath.Join(t.TempDir(), "scenario.lock"), func() string { return "stopped" })
+	require.ErrorContains(t, err, "incompatible file index version")
+	db = legacyDatabase(t, cfg)
+	defer db.Close()
+	var version, mode int
+	require.NoError(t, db.QueryRowContext(ctx, "SELECT user_version,auto_vacuum FROM pragma_user_version,pragma_auto_vacuum").Scan(&version, &mode))
+	require.Equal(t, 999, version)
+	require.Zero(t, mode)
 }

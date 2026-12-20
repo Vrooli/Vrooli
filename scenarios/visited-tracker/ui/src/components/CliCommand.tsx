@@ -1,6 +1,6 @@
 import { useClipboard } from "../hooks/useClipboard";
 import { Copy, Check } from "lucide-react";
-import { Button } from "./ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 interface CliCommandProps {
   command: string;

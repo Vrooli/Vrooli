@@ -193,6 +193,7 @@ type Service struct {
 	protectedRoots   []string
 	events           eventPublisher
 	journal          journalAppender
+	activity         *recoveryActivity
 }
 
 type censusJob struct {

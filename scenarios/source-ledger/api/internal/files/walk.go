@@ -1,9 +1,12 @@
 package files
 
 import (
+	"context"
+	"io"
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -42,23 +45,30 @@ type WalkResult struct {
 	Problems []string
 }
 
-// Walk lists the indexable files under root (or only topics/<topic>/ when
-// topic is set). Nothing in the corpus can make it fail: an unreadable
-// folder is skipped and reported, a malformed root feeds.json falls back to
-// the defaults and a malformed topic feeds.json indexes only that topic's
-// summary files (never the folders it may have excluded), each reported.
+// Walk lists indexable files under root or one topic. A broken policy
+// withholds its entire subtree, including summaries, until it is readable.
 func Walk(root, topic string) WalkResult {
-	w := walker{root: root, topics: map[string]Policy{}, broken: map[string]bool{}}
+	return walk(context.Background(), root, topic)
+}
+
+func walk(ctx context.Context, root, topic string) WalkResult {
+	// Enter through both ancestors so scoped and full walks enforce
+	// identical visibility rules, including symlinks and code markers.
+	var selected walkSelection
+	if topic != "" {
+		selected = walkSelection{"": {"topics": os.ModeDir}, "topics": {topic: os.ModeDir}}
+	}
+	return walkSelected(ctx, root, selected)
+}
+
+func walkSelected(ctx context.Context, root string, selected walkSelection) WalkResult {
+	w := walker{selected: selected, ctx: ctx, workers: make(chan struct{}, runtime.GOMAXPROCS(0)-1), root: root, topics: map[string]Policy{}, broken: map[string]bool{}}
 	rootPolicy, err := loadPolicy(root, DefaultPolicy())
 	if err != nil {
-		w.problems = append(w.problems, err.Error()+" (using defaults)")
+		return WalkResult{Problems: []string{err.Error() + " (corpus withheld until policy is readable)"}}
 	}
 	w.rootPolicy = rootPolicy
-	start := ""
-	if topic != "" {
-		start = path.Join("topics", topic)
-	}
-	w.dir(start, false)
+	w.dir("", false)
 	w.collect()
 	sort.Slice(w.entries, func(i, j int) bool { return w.entries[i].Path < w.entries[j].Path })
 	sort.Strings(w.problems)
@@ -108,17 +118,26 @@ func (w *walker) fork(rel string, inherited bool) bool {
 	if !forkPoint(rel) {
 		return false
 	}
-	c := &walker{root: w.root, rootPolicy: w.rootPolicy, topics: map[string]Policy{}, broken: map[string]bool{}, parent: w}
+	// Never wait for a child slot while holding one. Saturated walks
+	// continue in the current goroutine with the same policy.
+	select {
+	case w.workers <- struct{}{}:
+	default:
+		return false
+	}
+	c := &walker{selected: w.selected, ctx: w.ctx, workers: w.workers, root: w.root, rootPolicy: w.rootPolicy, topics: map[string]Policy{}, broken: map[string]bool{}}
 	w.children = append(w.children, c)
 	w.wg.Add(1)
 	go func() {
 		defer w.wg.Done()
+		defer func() { <-w.workers }()
 		c.dir(rel, inherited)
 	}()
 	return true
 }
 
 type walker struct {
+	selected   walkSelection
 	root       string
 	rootPolicy Policy
 	topics     map[string]Policy
@@ -126,7 +145,8 @@ type walker struct {
 	entries    []Entry
 	stats      WalkStats
 	problems   []string
-	parent     *walker // set on forked sub-walkers
+	ctx        context.Context
+	workers    chan struct{}
 	children   []*walker
 	wg         sync.WaitGroup
 }
@@ -152,7 +172,7 @@ func (w *walker) policyFor(topic string) Policy {
 	}
 	p, err := loadPolicy(filepath.Join(w.root, "topics", topic), w.rootPolicy)
 	if err != nil {
-		w.problems = append(w.problems, err.Error()+" (indexing only this topic's README/INDEX/SUMMARY files until it is fixed)")
+		w.problems = append(w.problems, err.Error()+" (topic withheld until policy is readable)")
 		p = w.rootPolicy.limits()
 		w.broken[topic] = true
 	}
@@ -227,35 +247,44 @@ func runDepth(rel string) int {
 // and SUMMARY files (and Include matches) are indexed. Code trees and
 // pruned folders are not entered at all.
 func (w *walker) dir(rel string, inherited bool) {
-	items, err := os.ReadDir(filepath.Join(w.root, filepath.FromSlash(rel)))
-	if err != nil {
-		w.problems = append(w.problems, "unreadable folder: "+rel)
+	if w.ctx.Err() != nil {
 		return
 	}
 	topic, _ := topicOf(rel)
 	policy := w.policyFor(topic)
-	files, dirs := sortEntries(items)
-	code := rel != "" && isCodeTree(items)
-	summarised := inherited || code || w.summarises(rel, topic, policy, len(files))
-	for _, item := range files {
+	if w.broken[topic] {
+		return
+	}
+	listing, err := w.scan(rel)
+	if err != nil {
+		if w.ctx.Err() == nil {
+			w.problems = append(w.problems, "unreadable folder: "+rel)
+		}
+		return
+	}
+	summarised := inherited || listing.code || summarises(rel, policy, listing.indexable)
+	for _, item := range listing.files {
+		if w.ctx.Err() != nil {
+			return
+		}
 		child := path.Join(rel, item.Name())
 		if !w.skipped(child, summarised) {
 			w.add(item, child, topic, policy)
 		}
 	}
-	for _, name := range dirs {
+	for _, name := range listing.dirs {
+		if w.ctx.Err() != nil {
+			return
+		}
 		child := path.Join(rel, name)
-		if w.enters(child, code) && !w.fork(child, summarised) {
+		if w.enters(child, listing.code) && !w.fork(child, summarised) {
 			w.dir(child, summarised)
 		}
 	}
 }
 
-// summarises reports whether a folder indexes only its summary files: its
-// topic's feeds.json is broken, it holds a generated dataset, or it is deeper
-// than the run depth.
-func (w *walker) summarises(rel, topic string, policy Policy, files int) bool {
-	return w.broken[topic] || files > policy.DatasetFiles || runDepth(rel) >= policy.RunDepth
+func summarises(rel string, policy Policy, files int) bool {
+	return files > policy.DatasetFiles || runDepth(rel) >= policy.RunDepth
 }
 
 // enters reports whether the walk descends into a folder: never into an
@@ -265,27 +294,57 @@ func (w *walker) enters(child string, code bool) bool {
 	return !w.excluded(child) && (!code || w.mayInclude(child))
 }
 
-// isCodeTree reports a checked-out source tree: code is Code Facts' corpus.
-func isCodeTree(items []os.DirEntry) bool {
-	return slices.ContainsFunc(items, func(item os.DirEntry) bool { return slices.Contains(codeMarkers, item.Name()) })
+// A missing directory key allows all its children. Selected names must also match the expected type.
+type walkSelection map[string]map[string]os.FileMode
+
+type directoryListing struct {
+	files     []os.DirEntry
+	dirs      []string
+	indexable int
+	code      bool
 }
 
-// sortEntries splits a folder into indexable files and enterable folders.
-// Links are never followed out of the corpus.
-func sortEntries(items []os.DirEntry) (files []os.DirEntry, dirs []string) {
-	for _, item := range items {
-		name := item.Name()
-		switch {
-		case item.Type()&os.ModeSymlink != 0:
-		case item.IsDir():
-			if !prunedDirs[name] && !strings.HasPrefix(name, ".") {
-				dirs = append(dirs, name)
+// Only the final entries and problems need sorting. Scan in bounded batches
+// and retain selected children, but apply code and dataset rules to the whole
+// directory. A sibling can change whether a cited file is visible.
+func (w *walker) scan(rel string) (listing directoryListing, err error) {
+	selected := w.selected[rel]
+	dir, err := os.Open(filepath.Join(w.root, filepath.FromSlash(rel)))
+	if err != nil {
+		return
+	}
+	defer dir.Close()
+	for {
+		if err = w.ctx.Err(); err != nil {
+			return
+		}
+		var items []os.DirEntry
+		items, err = dir.ReadDir(256)
+		for _, item := range items {
+			name := item.Name()
+			listing.code = listing.code || rel != "" && slices.Contains(codeMarkers, name)
+			expected, listed := selected[name]
+			keep := selected == nil || (listed && expected == item.Type())
+			switch {
+			case item.Type()&os.ModeSymlink != 0:
+			case item.IsDir():
+				if keep && !prunedDirs[name] && !strings.HasPrefix(name, ".") {
+					listing.dirs = append(listing.dirs, name)
+				}
+			case item.Type().IsRegular() && name != PolicyFile && kindOf(name) != "":
+				listing.indexable++
+				if keep {
+					listing.files = append(listing.files, item)
+				}
 			}
-		case item.Type().IsRegular() && name != PolicyFile && kindOf(name) != "":
-			files = append(files, item)
+		}
+		if err != nil {
+			if err == io.EOF {
+				err = nil
+			}
+			return
 		}
 	}
-	return files, dirs
 }
 
 func kindOf(name string) Kind { return kindByExt[strings.ToLower(filepath.Ext(name))] }

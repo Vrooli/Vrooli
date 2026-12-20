@@ -127,6 +127,13 @@ func TestSupervisionSourceFailsClosedWithoutLastKnownGood(t *testing.T) {
 	}
 }
 
+func TestSupervisionSourceCheckHasFleetSizedExecutionBudget(t *testing.T) {
+	check := &supervisionSourceCheck{}
+	if got := check.CheckTimeout(); got != 2*time.Minute {
+		t.Fatalf("CheckTimeout() = %s, want 2m for canonical fleet reconciliation", got)
+	}
+}
+
 func TestSupervisionControllerReconcilesCanonicalSetAndAdditiveOverrides(t *testing.T) {
 	t.Setenv("VROOLI_ROOT", filepath.Clean("../../../../.."))
 	tmp := t.TempDir()
@@ -271,6 +278,25 @@ func TestSupervisionControllerReconcilesCoreDemandLeases(t *testing.T) {
 	}
 	if len(demandFixture.releases) != 1 || demandFixture.releases[0] != acquired.LeaseID {
 		t.Fatalf("removed scenario core hold was not released: %+v", demandFixture.releases)
+	}
+}
+
+func TestSupervisionChecksRefreshDoesNotBlockOnCoreDemandLeases(t *testing.T) {
+	executor := &mutableSupervisionExecutor{}
+	executor.set(supervisionReport(supervisedMember("search-hub", coreset.MemberKindScenario, coreset.IntentMustStart)), nil)
+	demandClient := &coreDemandFixture{}
+	tmp := t.TempDir()
+	registry := checks.NewRegistry(nil)
+	configMgr := userconfig.NewManager(filepath.Join(tmp, "config.json"), filepath.Join(tmp, "schema.json"))
+	controller := NewSupervisionController(registry, configMgr, NewSupervisionSource(executor), demandClient)
+	if _, err := controller.RefreshChecks(context.Background()); err != nil {
+		t.Fatalf("RefreshChecks() error = %v", err)
+	}
+	if len(demandClient.acquires) != 0 || len(demandClient.renews) != 0 {
+		t.Fatalf("startup refresh made demand calls: acquires=%d renews=%d", len(demandClient.acquires), len(demandClient.renews))
+	}
+	if _, ok := registry.GetCheck("scenario-search-hub"); !ok {
+		t.Fatal("startup refresh did not register canonical scenario check")
 	}
 }
 

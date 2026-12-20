@@ -9,6 +9,8 @@ import { useMutationErrors } from "../hooks/useMutationErrors";
 import { ErrorBanner } from "./ErrorBanner";
 import { ThoughtNode } from "./ThoughtNode";
 import type { Thought } from "../lib/types";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 interface Props {
   schemeId: string;
@@ -98,7 +100,7 @@ export function GraphView({ schemeId }: Props) {
       )}
       {/* Toolbar */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-white/10 bg-slate-900/50">
-        <input
+        <RclInput
           data-testid="thought-title-input"
           aria-label="New thought title"
           value={newTitle}
@@ -107,15 +109,15 @@ export function GraphView({ schemeId }: Props) {
           placeholder="New thought title..."
           className="flex-1 rounded border border-white/10 bg-black/30 px-2 py-1 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-white/30"
         />
-        <button
+        <RclButton type="submit"
           data-testid="create-thought-btn"
           onClick={() => createMut.mutate()}
           className="p-1.5 rounded bg-white/10 text-white hover:bg-white/20"
           aria-label="Add thought"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <button
+        </RclButton>
+        <RclButton type="submit"
           data-testid="link-mode-btn"
           onClick={() => setLinkSource(linkSource ? null : LINK_MODE_WAITING)}
           className={`p-1.5 rounded text-white ${linkSource ? "bg-blue-600" : "bg-white/10 hover:bg-white/20"}`}
@@ -123,7 +125,7 @@ export function GraphView({ schemeId }: Props) {
           aria-pressed={!!linkSource}
         >
           <Link className="h-4 w-4" aria-hidden="true" />
-        </button>
+        </RclButton>
       </div>
 
       {/* Link mode guidance */}
@@ -205,13 +207,13 @@ export function GraphView({ schemeId }: Props) {
                   <span>{src?.title || "?"}</span>
                   <span className="text-slate-600">&rarr;</span>
                   <span>{tgt?.title || "?"}</span>
-                  <button
+                  <RclButton type="submit"
                     onClick={() => deleteEdgeMut.mutate({ thoughtId: edge.source_id, edgeId: edge.id })}
                     className="ml-auto p-0.5 text-slate-600 hover:text-red-400"
                     aria-label={`Delete connection from ${src?.title || "unknown"} to ${tgt?.title || "unknown"}`}
                   >
                     <Trash2 className="h-3 w-3" aria-hidden="true" />
-                  </button>
+                  </RclButton>
                 </div>
               );
             })}

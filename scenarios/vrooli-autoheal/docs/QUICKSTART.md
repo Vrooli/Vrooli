@@ -22,7 +22,10 @@ Vrooli Autoheal is a self-healing infrastructure supervisor that:
 # Start the scenario
 vrooli scenario start vrooli-autoheal
 
-# Check status
+# Wait once for the start to finish
+vrooli scenario wait vrooli-autoheal
+
+# Read status and assigned UI port
 vrooli scenario status vrooli-autoheal
 ```
 

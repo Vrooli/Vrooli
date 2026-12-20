@@ -40,15 +40,15 @@ func TestReceiptPreservesProducerExecutionIdentity(t *testing.T) {
 	repo, _ := newRepo(t)
 	receipt, err := repo.CreateReceipt(context.Background(), evidence.NewObservation{
 		URL:                 "https://example.test/spa",
-		ProducerExecutionID: "bas-execution-1",
+		ProducerExecutionID: "browser-session-1",
 		Content:             []byte("rendered"),
-		ExtractionRevision:  "bas-readable-text-v1",
+		ExtractionRevision:  "browser-readable-text-v1",
 	})
 	require.NoError(t, err)
-	require.Equal(t, "bas-execution-1", receipt.ProducerExecutionID)
+	require.Equal(t, "browser-session-1", receipt.ProducerExecutionID)
 	got, err := repo.GetReceipt(context.Background(), receipt.ReceiptID)
 	require.NoError(t, err)
-	require.Equal(t, "bas-execution-1", got.ProducerExecutionID)
+	require.Equal(t, "browser-session-1", got.ProducerExecutionID)
 }
 
 func TestReceiptPreservesRedirectProvenance(t *testing.T) {

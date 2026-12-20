@@ -443,15 +443,20 @@ func ensureGenerationSchemas(ctx context.Context, db *sql.DB) error {
 
 func seedGenerationSources(t *testing.T, db *sql.DB, facetID, facetText, summaryID, summaryBody string) {
 	t.Helper()
+	seedScopedGenerationSources(t, db, "test", facetID, facetText, summaryID, summaryBody)
+}
+
+func seedScopedGenerationSources(t *testing.T, db *sql.DB, scope, facetID, facetText, summaryID, summaryBody string) {
+	t.Helper()
 	if facetID != "" {
 		entryID := "entry-" + facetID
-		_, err := db.Exec(`INSERT INTO entries(id,scope,body,facet_id,kind,created_at) VALUES(?,?,?,?,?,?)`, entryID, "test", facetText, facetID, "note", time.Now().UTC().Format(time.RFC3339Nano))
+		_, err := db.Exec(`INSERT INTO entries(id,scope,body,facet_id,kind,created_at) VALUES(?,?,?,?,?,?)`, entryID, scope, facetText, facetID, "note", time.Now().UTC().Format(time.RFC3339Nano))
 		require.NoError(t, err)
 		_, err = db.Exec(`INSERT INTO facet_texts(id,entry_id,kind,text) VALUES(?,?,?,?)`, facetID, entryID, "topic", facetText)
 		require.NoError(t, err)
 	}
 	if summaryID != "" {
-		_, err := db.Exec(`INSERT INTO summaries(id,scope,body,facet_id,depth,generation,created_at) VALUES(?,?,?,?,?,?,?)`, summaryID, "test", summaryBody, "facet", 0, 1, time.Now().UTC().Format(time.RFC3339Nano))
+		_, err := db.Exec(`INSERT INTO summaries(id,scope,body,facet_id,depth,generation,created_at) VALUES(?,?,?,?,?,?,?)`, summaryID, scope, summaryBody, "facet", 0, 1, time.Now().UTC().Format(time.RFC3339Nano))
 		require.NoError(t, err)
 	}
 }
@@ -608,11 +613,19 @@ func TestCorruptGenerationPointBlocksValidationServingAndPromotion(t *testing.T)
 	require.False(t, validation.ReadyForPromotion)
 	serving, err := vector.NewSQLiteGenerationServing(f.db)
 	require.NoError(t, err)
-	_, err = serving.ReadActiveVectors(f.ctx, "journal.facets")
+	_, err = vector.EntryVectors(f.ctx, f.db, serving, "test")
 	require.Error(t, err, "serving must refuse a point that does not match the recipe")
-	summaries, err := serving.ReadActiveVectors(f.ctx, "forest.summaries")
+	selected, err := vector.EntryVectors(f.ctx, f.db, serving, "test", "summary-a")
 	require.NoError(t, err)
-	require.Len(t, summaries.Vectors, 1)
+	require.Len(t, selected, 1)
+	require.Contains(t, selected, "summary-a")
+	empty, err := vector.EntryVectors(f.ctx, f.db, serving, "test", []string{}...)
+	require.NoError(t, err)
+	require.Empty(t, empty)
+	summaries, active, err := serving.FrontierVectors(f.ctx, "test")
+	require.True(t, active)
+	require.NoError(t, err)
+	require.Len(t, summaries, 1)
 	_, err = f.backend.Promote(f.ctx, "promote-corrupt", staged.ID)
 	require.ErrorIs(t, err, vector.ErrGenerationCatchUpRequired)
 
@@ -622,4 +635,63 @@ func TestCorruptGenerationPointBlocksValidationServingAndPromotion(t *testing.T)
 		StoreID: "source-ledger.sqlite", DatasetID: "journal.facets", GenerationID: staged.ID,
 		RecipeID: staged.RecipeID, IdentityState: "recipe_bound", Dimensions: 0, InvalidCount: 1, ObservedAt: f.now,
 	}, "census must count the undecodable active point as invalid")
+}
+
+func TestEntryVectorsExcludeForeignAndStaleGenerationPoints(t *testing.T) {
+	f := newGenerationFixture(t)
+	seedScopedGenerationSources(t, f.db, "other", "foreign", "private facet", "foreign-summary", "private summary")
+	staged, err := f.backend.Stage(f.ctx, "stage")
+	require.NoError(t, err)
+	_, err = f.backend.Promote(f.ctx, "promote", staged.ID)
+	require.NoError(t, err)
+	serving, err := vector.NewSQLiteGenerationServing(f.db)
+	require.NoError(t, err)
+	read := func(scope string) map[string][][]float64 {
+		got, err := vector.EntryVectors(f.ctx, f.db, serving, scope)
+		require.NoError(t, err)
+		return got
+	}
+	local := read("test")
+	require.NotContains(t, local, "foreign-summary")
+	require.NotContains(t, local, "entry-foreign")
+	require.Len(t, local, 2)
+	require.Empty(t, read("unknown"))
+	_, err = f.db.Exec("UPDATE vector_generation_points SET vector_blob=x'01' WHERE scope='other'")
+	require.NoError(t, err)
+	require.Equal(t, local, read("test"), "another scope's corrupt point must not be decoded")
+	_, err = vector.EntryVectors(f.ctx, f.db, serving, "other")
+	require.Error(t, err, "corruption within the requested scope must still surface")
+
+	_, err = f.db.Exec("UPDATE summaries SET body='replacement' WHERE id='summary-a'; UPDATE facet_texts SET text='different' WHERE id='facet-a'")
+	require.NoError(t, err)
+	require.Empty(t, read("test"), "changed sources cannot reuse an old point before catch-up")
+	_, err = f.db.Exec("UPDATE summaries SET scope='test' WHERE id='foreign-summary'")
+	require.NoError(t, err)
+	require.Empty(t, read("test"), "moving a source must not import its previous scope's vectors")
+}
+
+func TestScopedVectorsRecoverAfterCatchUpAndRejectDanglingPointer(t *testing.T) {
+	f := newGenerationFixture(t)
+	stage, err := f.backend.Stage(f.ctx, "stage")
+	require.NoError(t, err)
+	_, err = f.backend.Promote(f.ctx, "promote", stage.ID)
+	require.NoError(t, err)
+	serving, err := vector.NewSQLiteGenerationServing(f.db)
+	require.NoError(t, err)
+	_, err = f.db.Exec("UPDATE summaries SET body='new' WHERE id='summary-a'")
+	require.NoError(t, err)
+	got, active, err := serving.FrontierVectors(f.ctx, "test")
+	require.NoError(t, err)
+	require.True(t, active)
+	require.Empty(t, got)
+	_, err = f.backend.CatchUp(f.ctx, "refresh", stage.ID)
+	require.NoError(t, err)
+	got, active, err = serving.FrontierVectors(f.ctx, "test")
+	require.NoError(t, err)
+	require.True(t, active)
+	require.Equal(t, 3.0, got["summary-a"][0][0])
+	_, err = f.db.Exec("UPDATE vector_generation_active SET generation_id='missing'")
+	require.NoError(t, err)
+	_, err = vector.EntryVectors(f.ctx, f.db, serving, "test")
+	require.Error(t, err, "a missing active generation must not switch to legacy vectors")
 }

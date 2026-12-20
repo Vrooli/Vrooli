@@ -286,7 +286,7 @@
     "version": "2.0.0",
     "health": {
       "description": "Autoheal service health checks",
-      "startup_grace_period": 15000,
+      "startup_grace_period": 60000,
       "endpoints": {
         "api": "/health",
         "ui": "/health"
@@ -705,6 +705,9 @@
           "start"
         ],
         "cwd": "ui",
+        "env": {
+          "VROOLI_LOCAL_REFRESH": "0"
+        },
         "port": "ui"
       }
     },

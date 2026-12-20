@@ -50,6 +50,13 @@ service principal (audience `scenario-authenticator:vrooli-events`, scope
 against that proof and counted, and **nothing about acceptance changes**: an event is
 accepted whatever it presents. See [GET /publisher-authentication](#get-publisher-authentication--publisher-proof-counts).
 
+The result travels with the event's webhook deliveries: a delivery body carries
+`"publisher_verified": true` only when the publisher's own principal proved the
+claimed source (class `authenticated`); otherwise the field is absent. Existing
+subscribers are unaffected. A subscriber that must not act on an unproven
+source (for example Personal Planner's machine activity) refuses deliveries
+without it. See [Webhook Request Format](../guides/creating-subscriptions.md#webhook-request-format).
+
 ### GET /publisher-authentication — Publisher proof counts
 
 [CODE: api/internal/publisherauth] | [CODE: api/routes.go]
@@ -353,7 +360,9 @@ For an event that was retained before a matching webhook subscription existed,
 `POST /api/v1/subscriptions/:id/deliveries/reconcile` accepts one exact
 `event_id`. Events verifies the enabled subscription and its filters, loads the
 retained event itself, and inserts a missing delivery row. An existing row is
-left untouched, including its payload, status and retry history. An absent or
+left untouched, including its payload, status and retry history. The
+publisher proof is not stored with the event, so a reconciled delivery never
+carries `publisher_verified`. An absent or
 pruned event returns 404; a disabled or nonmatching subscription returns 409.
 This is a bounded missing-row repair, not a time-range replay or a dead-letter
 retry. The latter uses the separate operation below.

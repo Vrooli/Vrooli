@@ -69,7 +69,11 @@ ORDER BY created_at,id`, scope, scope, now, scope, scope)
 	}
 	// Every vector space of a candidate, so pair scoring compares each space
 	// with its counterpart rather than one notion of relatedness.
-	vectors, err := vectorcodec.EntryVectors(ctx, s.db, s.generations, string(policy.ScopeFromContext(ctx)))
+	ids := make([]string, len(out))
+	for i := range out {
+		ids[i] = out[i].ID
+	}
+	vectors, err := vectorcodec.EntryVectors(ctx, s.db, s.generations, string(policy.ScopeFromContext(ctx)), ids...)
 	if err != nil {
 		return nil, err
 	}

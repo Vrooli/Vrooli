@@ -71,7 +71,9 @@
           "summary": "summary",
           "source": "source",
           "trust": "trust",
-          "citation_node_ids": "citationNodeIds"
+          "citation_node_ids": "citationNodeIds",
+          "created_at": "createdAt",
+          "category_ids": "categoryIds"
         },
         "degradations_field": "degradations"
       },
@@ -399,6 +401,15 @@
         "id_field": "path",
         "title_field": "citation",
         "path_field": "absPath",
+        "metadata_fields": {
+          "topic": "topic",
+          "feed": "feed",
+          "modified_at": "modifiedAt",
+          "file_revision": "revision",
+          "truncated": "truncated",
+          "line_start": "lineStart",
+          "line_end": "lineEnd"
+        },
         "snippet_field": "snippet",
         "score_field": "score",
         "score_scale": "SCORE_SCALE_COSINE_0_1",

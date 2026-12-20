@@ -1,7 +1,7 @@
 // Summary card component for health statistics
 // [REQ:UI-HEALTH-001]
 import type { ElementType } from "react";
-import { Card } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card } from "@vrooli/react-component-library/Card/1";
 
 interface SummaryCardProps {
   title: string;

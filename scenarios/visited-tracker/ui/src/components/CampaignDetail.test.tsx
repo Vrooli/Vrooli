@@ -1,7 +1,6 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { TooltipProvider } from './ui/tooltip';
 import { CampaignDetail } from './CampaignDetail';
 import * as api from '../lib/api';
 
@@ -21,7 +20,7 @@ const createWrapper = () => {
   });
   return ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>{children}</TooltipProvider>
+      {children}
     </QueryClientProvider>
   );
 };

@@ -1,4 +1,4 @@
-# BAS Automation
+# Browser workflows
 
 SDA does not currently require browser automation playbooks for its core validation path.
 

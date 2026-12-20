@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import App from "./App";
 import { initSpatialNav } from '@vrooli/iframe-bridge/spatial';
@@ -24,6 +25,7 @@ if (!rootElement) {
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
+      <BaseStyles />
       <App />
     </QueryClientProvider>
   </React.StrictMode>

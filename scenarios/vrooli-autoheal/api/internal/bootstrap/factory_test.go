@@ -153,6 +153,7 @@ func TestDefaultCheckFactory_CreateSystemChecks(t *testing.T) {
 	expectedIDs := []string{
 		"system-disk",
 		"system-inode",
+		"system-agent-memory",
 		"system-swap",
 		"system-zombies",
 		"system-ports",

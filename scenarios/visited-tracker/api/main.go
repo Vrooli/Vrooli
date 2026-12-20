@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/health"
 	"github.com/vrooli/api-core/preflight"
 	repocontract "github.com/vrooli/repo-contract-go"
@@ -65,7 +66,7 @@ func main() {
 		logger.Fatal("❌ API_PORT environment variable is required")
 	}
 
-	r := newRouter()
+	r := devrouting.WithIsolatedRoutes(newRouter(), nil, campaignPreviewRoutes)
 
 	logger.Printf("🚀 %s API v%s starting on port %s", serviceName, apiVersion, port)
 	logger.Printf("📊 Endpoints available at http://localhost:%s/api/v1", port)

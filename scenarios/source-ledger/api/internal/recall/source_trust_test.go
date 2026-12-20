@@ -10,6 +10,7 @@ import (
 	"github.com/vrooli/api-core/identity"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/shared"
 
+	"source-ledger/internal/classification"
 	localdb "source-ledger/internal/database"
 	"source-ledger/internal/facets"
 	"source-ledger/internal/forest"
@@ -197,4 +198,59 @@ func TestSourceTrustRanksReviewedEvidenceAndDeduplicatesEvidenceChains(t *testin
 	require.Equal(t, "reviewed", hits.Hits[0].Node.ID)
 	require.Equal(t, "independent", hits.Hits[1].Node.ID)
 	require.Equal(t, "disputed", hits.Hits[2].Node.ID)
+}
+
+type withdrawingSource struct {
+	*SQLiteSource
+	withdraw func()
+}
+
+func (s withdrawingSource) TextNodesWithStats(ctx context.Context) ([]Node, TextSnapshotStats, error) {
+	nodes, stats, err := s.SQLiteSource.TextNodesWithStats(ctx)
+	s.withdraw()
+	return nodes, stats, err
+}
+
+func (s withdrawingSource) CategoryNodes(ctx context.Context, matches map[string][]string) ([]Node, error) {
+	nodes, err := s.SQLiteSource.CategoryNodes(ctx, matches)
+	s.withdraw()
+	return nodes, err
+}
+
+func TestRecallRejectsHitsQuarantinedAfterProjection(t *testing.T) {
+	for _, mode := range []string{"warm projection", "category listing"} {
+		t.Run(mode, func(t *testing.T) {
+			db := newTrustFixture(t)
+			ctx := policy.WithScope(t.Context(), "team-main")
+			_, err := journal.NewSQLiteRepository(db).Append(ctx, journal.Entry{ID: "withdrawn", Scope: "team-main", Body: "certificate", Kind: "test", FacetID: "unclassified", Source: sourcepolicy.Reference{SourceID: "authority", EvidenceChainID: "certificate-v1"}}, nil)
+			require.NoError(t, err)
+			source := NewSQLiteSource(db).WithTextSnapshot()
+			embed := queryFixture(func(string) ([]float64, error) { return []float64{1}, nil })
+			read := func(src Source) (Result, error) {
+				svc := NewService(src, embed, Config{})
+				if mode == "category listing" {
+					svc.SetClassificationIndex(categoryIndexFixture{
+						categories: []classification.Category{{ID: "defect", Name: "Defects"}},
+						matches:    map[string][]string{"withdrawn": {"defect"}},
+					})
+					return svc.RecallCategory(ctx, "", 1, "Defects")
+				}
+				return svc.Recall(ctx, "certificate", 1)
+			}
+			warm, err := read(source)
+			require.NoError(t, err)
+			require.Len(t, warm.Hits, 1)
+			withdrawing := withdrawingSource{source, func() {
+				_, _, err := sourcepolicy.NewRepository(db).Set(ctx, "team-main", sourcepolicy.Decision{Target: sourcepolicy.Target{Kind: "chain", ID: "certificate-v1"}, State: quarantined, Reason: "withdrawn", Reviewer: "reviewer"}, 0)
+				require.NoError(t, err)
+			}}
+			stale, err := read(withdrawing)
+			require.Empty(t, stale.Hits)
+			require.ErrorIs(t, err, ErrSnapshotChanged)
+			current, err := read(source)
+			require.NoError(t, err)
+			require.Empty(t, current.Hits)
+
+		})
+	}
 }

@@ -228,24 +228,25 @@
       "commands": [
         {
           "name":"access-settings", "description":"Read installation-wide agent access settings",
+          "flags":[{"name":"local-owner","type":"bool","description":"Use your verified local machine owner session for this request only"}],
           "binding":{"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.accounts.AccountsService","method":"GetAccessSettings"},
           "governance":{"effect":"read","run_eligible":false,"permissions":["network:internal"]}, "architecture":{"primitive":"proto_list"}
         },
         {
           "name":"update-access-settings", "description":"Replace agent access settings at the current revision",
-          "flags":[{"name":"revision","required":true,"bind":{"field":"expected_revision"}},{"name":"read","required":true,"local_only":true,"description":"true or false"},{"name":"draft","required":true,"local_only":true,"description":"true or false"}],
+          "flags":[{"name":"local-owner","type":"bool","description":"Use your verified local machine owner session for this request only"},{"name":"revision","required":true,"bind":{"field":"expected_revision"}},{"name":"read","required":true,"local_only":true,"description":"true or false"},{"name":"draft","required":true,"local_only":true,"description":"true or false"}],
           "binding":{"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.accounts.AccountsService","method":"UpdateAccessSettings"},
           "governance":{"effect":"destructive","run_eligible":false,"permissions":["network:internal"]}, "architecture":{"primitive":"proto_mutation"}
         },
         {
           "name":"grant-background", "description":"Record bounded background sync or notice authority; scheduling is not yet available",
-          "flags":[{"name":"account","required":true,"bind":{"field":"account_id"}},{"name":"grant","required":true,"bind":{"field":"grant_id"}},{"name":"operations","required":true,"local_only":true,"description":"sync, notice, or both"},{"name":"expires-at","required":true,"bind":{"field":"expires_at_unix"}}],
+          "flags":[{"name":"local-owner","type":"bool","description":"Use your verified local machine owner session for this request only"},{"name":"account","required":true,"bind":{"field":"account_id"}},{"name":"grant","required":true,"bind":{"field":"grant_id"}},{"name":"operations","required":true,"local_only":true,"description":"sync, notice, or both"},{"name":"expires-at","required":true,"bind":{"field":"expires_at_unix"}}],
           "binding":{"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.accounts.AccountsService","method":"GrantBackground"},
           "governance":{"effect":"write","run_eligible":false,"permissions":["network:internal"]}, "architecture":{"primitive":"proto_mutation"}
         },
         {
           "name":"revoke-background", "description":"Revoke all background grants for an account",
-          "flags":[{"name":"account","required":true,"bind":{"field":"account_id"}}],
+          "flags":[{"name":"local-owner","type":"bool","description":"Use your verified local machine owner session for this request only"},{"name":"account","required":true,"bind":{"field":"account_id"}}],
           "binding":{"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.accounts.AccountsService","method":"RevokeBackground"},
           "governance":{"effect":"write","run_eligible":false,"permissions":["network:internal"]}, "architecture":{"primitive":"proto_mutation"}
         },
@@ -279,7 +280,7 @@
         {
           "name": "recovery-list",
           "description": "List your local account and binding IDs for recovery",
-          "flags": [{"name": "after", "required": false, "description": "Account ID from the previous page", "bind": {"field": "after_account_id"}}],
+          "flags": [{"name":"local-owner","type":"bool","description":"Use your verified local machine binding for this request only"}, {"name": "after", "required": false, "description": "Account ID from the previous page", "bind": {"field": "after_account_id"}}],
           "binding": {"kind": "connect-rpc", "service": "vrooli.vrooli_mail.v1.accounts.AccountsService", "method": "ListRecoveryAccounts"},
           "governance": {"effect": "read", "run_eligible": false, "permissions": ["network:internal"]},
           "architecture": {"primitive": "proto_list"}
@@ -288,6 +289,7 @@
           "name": "renew-read",
           "description": "Renew your own account read grant against the current Hub binding",
           "flags": [
+            {"name": "local-owner", "type": "bool", "description": "Use your verified local machine owner session for this request only"},
             {"name": "account", "required": true, "description": "Local account ID", "bind": {"field": "account_id"}},
             {"name": "expires-at", "required": true, "description": "Read grant expiry as RFC3339", "bind": {"field": "expires_at_unix"}}
           ],
@@ -299,6 +301,7 @@
           "name": "register",
           "description": "Register a bound Integration Hub connection with time-limited read access",
           "flags": [
+            {"name": "local-owner", "type": "bool", "description": "Use your verified local machine owner session for this request only"},
             {"name": "connection", "required": true, "description": "Integration Hub connection ID", "bind": {"field": "connection_id"}},
             {"name": "expires-at", "required": true, "description": "Read grant expiry as RFC3339", "bind": {"field": "read_grant_expires_at_unix"}}
           ],
@@ -310,6 +313,7 @@
           "name": "rebind",
           "description": "Reconnect an existing mailbox using its current binding as a concurrency guard",
           "flags": [
+            {"name": "local-owner", "type": "bool", "description": "Use your verified local machine owner session for this request only"},
             {"name": "account", "required": true, "description": "Local account ID", "bind": {"field": "account_id"}},
             {"name": "connection", "required": true, "description": "Integration Hub connection ID", "bind": {"field": "connection_id"}},
             {"name": "expected-binding", "required": true, "description": "Current Mail binding ID", "bind": {"field": "expected_binding_id"}},
@@ -322,6 +326,7 @@
         {
           "name": "list",
           "description": "List permitted accounts",
+          "flags": [{"name": "local-owner", "type": "bool", "description": "Use your verified local machine owner session for this request only"}],
           "binding": {
             "kind": "connect-rpc",
             "service": "vrooli.vrooli_mail.v1.accounts.AccountsService",
@@ -341,6 +346,7 @@
         {
           "name": "get",
           "description": "Get a permitted account",
+          "flags": [{"name": "local-owner", "type": "bool", "description": "Use your verified local machine owner session for this request only"}],
           "binding": {
             "kind": "connect-rpc",
             "service": "vrooli.vrooli_mail.v1.accounts.AccountsService",
@@ -369,6 +375,11 @@
           "name": "grant-draft",
           "description": "Grant bounded draft access to yourself",
           "flags": [
+            {
+              "name": "local-owner",
+              "type": "bool",
+              "description": "Use your verified local machine owner session for this request only"
+            },
             {
               "name": "account",
               "required": true,
@@ -405,6 +416,11 @@
           "description": "Revoke your draft access",
           "flags": [
             {
+              "name": "local-owner",
+              "type": "bool",
+              "description": "Use your verified local machine owner session for this request only"
+            },
+            {
               "name": "account",
               "required": true,
               "bind": {
@@ -432,6 +448,11 @@
           "name": "grant-send",
           "description": "Grant yourself bounded send access after verifying the primary address",
           "flags": [
+            {
+              "name": "local-owner",
+              "type": "bool",
+              "description": "Use your verified local machine owner session for this request only"
+            },
             {
               "name": "account",
               "required": true,
@@ -474,6 +495,11 @@
           "name": "revoke-send",
           "description": "Revoke your send access",
           "flags": [
+            {
+              "name": "local-owner",
+              "type": "bool",
+              "description": "Use your verified local machine owner session for this request only"
+            },
             {
               "name": "account",
               "required": true,

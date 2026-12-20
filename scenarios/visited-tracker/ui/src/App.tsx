@@ -3,8 +3,8 @@ import { getProxyInfo } from "@vrooli/api-base";
 import { useState } from "react";
 import { BrowserRouter, Routes, Route, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { TooltipProvider } from "./components/ui/tooltip";
-import { ToastProvider, useToast } from "./components/ui/toast";
+import { ToastManagerProvider, useToastActions } from "@vrooli/react-component-library/ToastManager/1";
+import { Toast } from "@vrooli/react-component-library/Toast/1";
 import { CampaignList } from "./components/CampaignList";
 import { CampaignDetail } from "./components/CampaignDetail";
 import { CreateCampaignDialog } from "./components/CreateCampaignDialog";
@@ -17,7 +17,7 @@ function CampaignListPage() {
   const [helpDialogOpen, setHelpDialogOpen] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { showToast } = useToast();
+  const { push } = useToastActions();
 
   const createMutation = useMutation({
     mutationFn: createCampaign,
@@ -25,10 +25,10 @@ function CampaignListPage() {
       queryClient.invalidateQueries({ queryKey: ["campaigns"] });
       setCreateDialogOpen(false);
       navigate(`/campaign/${campaign.id}`);
-      showToast(`Campaign "${campaign.name}" created successfully`, "success");
+      push({ title: `Campaign "${campaign.name}" created successfully`, tone: "success" });
     },
     onError: (error) => {
-      showToast(`Failed to create campaign: ${(error as Error).message}`, "error");
+      push({ title: `Failed to create campaign: ${(error as Error).message}`, tone: "error" });
     }
   });
 
@@ -82,21 +82,20 @@ function CampaignDetailPage() {
 
 function AppContent() {
   return (
-    <TooltipProvider>
-      <Routes>
-        <Route path="/" element={<CampaignListPage />} />
-        <Route path="/campaign/:campaignId" element={<CampaignDetailPage />} />
-      </Routes>
-    </TooltipProvider>
+    <Routes>
+      <Route path="/" element={<CampaignListPage />} />
+      <Route path="/campaign/:campaignId" element={<CampaignDetailPage />} />
+    </Routes>
   );
 }
 
 export default function App() {
   return (
-    <BrowserRouter basename={getProxyInfo()?.basePath || '/'}>
-      <ToastProvider>
+    <ToastManagerProvider>
+      <BrowserRouter basename={getProxyInfo()?.basePath || '/'}>
         <AppContent />
-      </ToastProvider>
-    </BrowserRouter>
+      </BrowserRouter>
+      <Toast />
+    </ToastManagerProvider>
   );
 }

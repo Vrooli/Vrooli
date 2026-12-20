@@ -161,12 +161,12 @@
       }
     },
     "scenarios": {
-      "browser-automation-studio": {
+      "device-control": {
         "enabled": true,
         "required": false,
         "startup_policy": "try_start",
-        "description": "Browser escalation leg of the L2 fetch stack (greenfield 2026-06, replacing the deleted browserless resource coupling). L2 fetches pages with plain HTTP first; when a page fails or extracts as a JS shell, web-search calls BAS CaptureService.Capture (Connect-RPC, inline_dom=true) for the rendered outerHTML. Disable the leg with WEB_SEARCH_BROWSER_ESCALATION=off.",
-        "degraded_behavior": "Without browser-automation-studio, L2 fetch is HTTP-only: server-rendered pages still synthesize normally; JS-shell pages contribute thin or no text, and L2 abstains only if every candidate page fails."
+        "description": "When ordinary HTTP returns an error or a JavaScript shell, Web Search reads a redacted frozen page from Device Control and deletes the temporary capture. Set WEB_SEARCH_BROWSER_ESCALATION=off to use HTTP only.",
+        "degraded_behavior": "Without device-control, L2 fetch is HTTP-only: server-rendered pages still synthesize normally; JS-shell pages contribute thin or no text, and L2 abstains only if every candidate page fails."
       },
       "search-hub": {
         "enabled": true,

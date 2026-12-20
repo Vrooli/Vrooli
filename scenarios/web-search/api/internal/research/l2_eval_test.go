@@ -88,7 +88,7 @@ func TestL2AnswerQualityEval(t *testing.T) {
 
 	svc := research.NewService(research.Deps{
 		Searcher: research.LiveSearcher{Service: live},
-		// HTTP-only fetch keeps the eval independent of browser-automation-studio.
+		// HTTP-only fetch keeps the eval independent of device-control.
 		Fetcher:     fetch.NewHTTPFetcher(20*time.Second, 0),
 		Synthesizer: research.NewOllamaSynthesizer(os.Getenv("OLLAMA_SYNTHESIS_ROLE")),
 		Excerpter:   excerpter,

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"time"
 
 	"source-ledger/internal/policy"
@@ -94,13 +93,13 @@ WITH latest_assignment AS (
     FROM facet_assignments
   ) WHERE rn=1
 )
-SELECT e.id,e.id,COALESCE(la.facet_id,e.facet_id),e.body,X'', '',e.created_at,0,0,0
+SELECT e.id,e.id,COALESCE(la.facet_id,e.facet_id),e.body,e.created_at,0,0,0
 FROM entries e LEFT JOIN latest_assignment la ON la.entry_id=e.id
 WHERE e.scope=? AND `+sourcepolicy.Visible+` AND NOT EXISTS(SELECT 1 FROM tree_edges WHERE child_id=e.id AND child_kind='entry')
 UNION ALL
-SELECT s.id,s.id,s.facet_id,s.body,s.vector_blob,s.vector_json,s.created_at,s.depth,s.generation,1
+SELECT s.id,s.id,s.facet_id,s.body,s.created_at,s.depth,s.generation,1
 FROM summaries s WHERE s.scope=? AND NOT EXISTS(SELECT 1 FROM tree_edges WHERE child_id=s.id AND child_kind='summary')
-ORDER BY 7,1`+nodeLimitClause(limit), append([]any{scope, scope}, limitArg(limit)...)...)
+ORDER BY 5,1`+nodeLimitClause(limit), append([]any{scope, scope}, limitArg(limit)...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -108,13 +107,10 @@ ORDER BY 7,1`+nodeLimitClause(limit), append([]any{scope, scope}, limitArg(limit
 	var out []Node
 	for rows.Next() {
 		var n Node
-		var raw, created string
-		var blob []byte
-		if err := rows.Scan(&n.ID, &n.EntryID, &n.FacetID, &n.Body, &blob, &raw, &created, &n.Depth, &n.Generation, &n.Summary); err != nil {
+		var created string
+		if err := rows.Scan(&n.ID, &n.EntryID, &n.FacetID, &n.Body, &created, &n.Depth, &n.Generation, &n.Summary); err != nil {
 			return nil, err
 		}
-		_ = blob
-		_ = raw
 		n.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
 		out = append(out, n)
 	}
@@ -150,134 +146,15 @@ func (r *SQLiteRepository) nodeVectors(ctx context.Context, nodes []Node) (map[s
 	for _, node := range nodes {
 		ids = append(ids, node.ID)
 	}
-	if len(ids) == 0 {
-		return map[string][][]float64{}, nil
-	}
-	if r.generations != nil {
-		facets, err := r.generations.ReadActiveVectors(ctx, "journal.facets")
-		if err != nil {
-			return nil, err
-		}
-		if facets.Active {
-			summaries, err := r.generations.ReadActiveVectors(ctx, "forest.summaries")
-			if err != nil {
-				return nil, err
-			}
-			if !summaries.Active || summaries.GenerationID != facets.GenerationID || summaries.RecipeID != facets.RecipeID {
-				return nil, fmt.Errorf("Source Ledger active generation changed while reading forest nodes")
-			}
-			return r.generationNodeVectors(ctx, ids, facets, summaries)
-		}
-	}
-	placeholders := strings.TrimRight(strings.Repeat("?,", len(ids)), ",")
-	args := make([]any, len(ids))
-	for i, id := range ids {
-		args[i] = id
-	}
-	rows, err := r.db.QueryContext(ctx, `
-SELECT ft.entry_id,em.vector_blob,em.vector_json
-	FROM facet_texts ft JOIN embeddings em ON em.facet_text_id=ft.id JOIN entries e ON e.id=ft.entry_id
-WHERE e.scope=? AND ft.entry_id IN (`+placeholders+`)
-ORDER BY ft.entry_id,ft.id`, append([]any{policy.ScopeFromContext(ctx)}, args...)...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string][][]float64{}
-	for rows.Next() {
-		var id, raw string
-		var blob []byte
-		if err := rows.Scan(&id, &blob, &raw); err != nil {
-			return nil, err
-		}
-		vector, err := decodeVector(blob, raw)
-		if err != nil {
-			return nil, fmt.Errorf("decode node vector: %w", err)
-		}
-		if len(vector) > 0 {
-			out[id] = append(out[id], vector)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	rows, err = r.db.QueryContext(ctx, `SELECT id,vector_blob,vector_json FROM summaries WHERE scope=? AND id IN (`+placeholders+`) ORDER BY id`, append([]any{policy.ScopeFromContext(ctx)}, args...)...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, raw string
-		var blob []byte
-		if err := rows.Scan(&id, &blob, &raw); err != nil {
-			return nil, err
-		}
-		vector, err := decodeVector(blob, raw)
-		if err != nil {
-			return nil, fmt.Errorf("decode summary node vector: %w", err)
-		}
-		if len(vector) > 0 {
-			out[id] = append(out[id], vector)
-		}
-	}
-	return out, rows.Err()
-}
-
-func (r *SQLiteRepository) generationNodeVectors(ctx context.Context, ids []string, facets, summaries vectorcodec.ActiveGenerationVectors) (map[string][][]float64, error) {
-	placeholders := strings.TrimRight(strings.Repeat("?,", len(ids)), ",")
-	args := make([]any, len(ids))
-	for i, id := range ids {
-		args[i] = id
-	}
-	rows, err := r.db.QueryContext(ctx, `SELECT ft.id,ft.entry_id FROM facet_texts ft JOIN entries e ON e.id=ft.entry_id WHERE e.scope=? AND ft.entry_id IN (`+placeholders+`) ORDER BY ft.entry_id,ft.id`, append([]any{policy.ScopeFromContext(ctx)}, args...)...)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string][][]float64{}
-	for rows.Next() {
-		var sourceID, entryID string
-		if err := rows.Scan(&sourceID, &entryID); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if vector, ok := facets.Vectors[sourceID]; ok {
-			out[entryID] = append(out[entryID], vector)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	for _, id := range ids {
-		if vector, ok := summaries.Vectors[id]; ok {
-			out[id] = append(out[id], vector)
-		}
-	}
-	return out, nil
-}
-
-func decodeVector(blob []byte, raw string) ([]float64, error) {
-	if len(blob) > 0 {
-		return vectorcodec.Decode(blob)
-	}
-	if raw == "" || raw == "[]" {
-		return nil, nil
-	}
-	var vector []float64
-	if err := json.Unmarshal([]byte(raw), &vector); err != nil {
-		return nil, err
-	}
-	return vector, nil
+	return vectorcodec.EntryVectors(ctx, r.db, r.generations, string(policy.ScopeFromContext(ctx)), ids...)
 }
 
 func (r *SQLiteRepository) Frontier(ctx context.Context) ([]Summary, error) {
-	var active vectorcodec.ActiveGenerationVectors
+	var vectors map[string][][]float64
+	var active bool
 	var err error
 	if r.generations != nil {
-		active, err = r.generations.ReadActiveVectors(ctx, "forest.summaries")
+		vectors, active, err = r.generations.FrontierVectors(ctx, string(policy.ScopeFromContext(ctx)))
 		if err != nil {
 			return nil, err
 		}
@@ -295,8 +172,10 @@ func (r *SQLiteRepository) Frontier(ctx context.Context) ([]Summary, error) {
 		if err := rows.Scan(&s.ID, &s.Body, &s.FacetID, &blob, &raw, &s.Depth, &s.Generation, &created); err != nil {
 			return nil, err
 		}
-		if active.Active {
-			s.Vector = active.Vectors[s.ID]
+		if active {
+			if v := vectors[s.ID]; len(v) > 0 {
+				s.Vector = v[0]
+			}
 		} else {
 			var decodeErr error
 			if len(blob) > 0 {

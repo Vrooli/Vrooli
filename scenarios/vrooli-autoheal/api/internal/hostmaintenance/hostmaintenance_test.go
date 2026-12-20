@@ -374,6 +374,115 @@ func TestObserveWaitsForCurrentBootTrendBeforeAsking(t *testing.T) {
 	}
 }
 
+func TestUnansweredBackoffEscalates(t *testing.T) {
+	cases := []struct {
+		generation int
+		want       time.Duration
+	}{
+		{generation: 1, want: 7 * 24 * time.Hour},
+		{generation: 2, want: 14 * 24 * time.Hour},
+		{generation: 3, want: 30 * 24 * time.Hour},
+		{generation: 4, want: 60 * 24 * time.Hour},
+		{generation: 52, want: 60 * 24 * time.Hour},
+	}
+	for _, test := range cases {
+		if got := UnansweredBackoff(test.generation); got != test.want {
+			t.Errorf("UnansweredBackoff(%d) = %s, want %s", test.generation, got, test.want)
+		}
+	}
+}
+
+func TestObserveDoesNotWithdrawAskOnWarningFlicker(t *testing.T) {
+	rig := newTestRig(t)
+	ctx := context.Background()
+	if _, err := rig.service.Observe(ctx, rig.input(120)); err != nil {
+		t.Fatalf("raise: %v", err)
+	}
+	if got := rig.publisher.count(DecisionEventType); got != 1 {
+		t.Fatalf("decision events = %d, want 1", got)
+	}
+	// A reading between the observation and maintenance bars is a warning, not
+	// clearance. It must keep the pending ask instead of withdrawing and
+	// re-raising it on the next threshold crossing.
+	rig.now = rig.now.Add(time.Minute)
+	verdict, err := rig.service.Observe(ctx, rig.input(60))
+	if err != nil {
+		t.Fatalf("warning flicker: %v", err)
+	}
+	if verdict.Level != LevelWarn {
+		t.Fatalf("level = %q, want warn", verdict.Level)
+	}
+	if got := rig.publisher.count(operatordecision.DecisionWithdrawnEventType(DecisionSource, DecisionKind)); got != 0 {
+		t.Fatalf("withdrawal events = %d, want 0", got)
+	}
+	ask, _ := rig.store.GetMaintenanceAsk(ctx, AskID("boot-1", 1))
+	if ask == nil || ask.State != operatordecision.PendingStatePending {
+		t.Fatalf("ask after warning = %+v, want still pending", ask)
+	}
+	baseline, _ := rig.store.GetMaintenanceBaseline(ctx, "boot-1", Fingerprint)
+	if baseline.Generation != 1 {
+		t.Fatalf("generation = %d, want 1", baseline.Generation)
+	}
+}
+
+func TestObserveBacksOffExpiredAskWithoutRepeating(t *testing.T) {
+	rig := newTestRig(t)
+	ctx := context.Background()
+	if _, err := rig.service.Observe(ctx, rig.input(120)); err != nil {
+		t.Fatalf("raise: %v", err)
+	}
+	if got := rig.publisher.count(DecisionEventType); got != 1 {
+		t.Fatalf("decision events = %d, want 1", got)
+	}
+	// Let the ask expire unanswered. The next breaching observation must not
+	// publish a replacement every tick: it records an escalating backoff.
+	rig.now = rig.now.Add(AskWindow + time.Hour)
+	verdict, err := rig.service.Observe(ctx, rig.input(120))
+	if err != nil {
+		t.Fatalf("observe after expiry: %v", err)
+	}
+	if verdict.SuppressedUntil.IsZero() || verdict.SuppressionKind != SuppressionUnanswered {
+		t.Fatalf("verdict = %+v, want unanswered suppression", verdict)
+	}
+	if got := rig.publisher.count(DecisionEventType); got != 1 {
+		t.Fatalf("decision events after expiry = %d, want 1", got)
+	}
+	if got := len(rig.store.suppressions); got != 1 {
+		t.Fatalf("suppressions = %d, want 1", got)
+	}
+	backoff := rig.store.suppressions[0]
+	if backoff.Kind != SuppressionUnanswered || backoff.BootID != "boot-1" {
+		t.Fatalf("backoff = %+v", backoff)
+	}
+	if want := rig.now.Add(UnansweredBackoff(1)); !backoff.Until.Equal(want) {
+		t.Fatalf("backoff until = %s, want %s", backoff.Until, want)
+	}
+	baseline, _ := rig.store.GetMaintenanceBaseline(ctx, "boot-1", Fingerprint)
+	if baseline.Generation != 2 {
+		t.Fatalf("generation = %d, want 2", baseline.Generation)
+	}
+	// Still suppressed while the backoff window is open.
+	rig.now = rig.now.Add(backoff.Until.Sub(rig.now) - time.Hour)
+	if _, err := rig.service.Observe(ctx, rig.input(120)); err != nil {
+		t.Fatalf("observe during backoff: %v", err)
+	}
+	if got := rig.publisher.count(DecisionEventType); got != 1 {
+		t.Fatalf("decision events during backoff = %d, want 1", got)
+	}
+	// Once the backoff ends, a new episode raises exactly one fresh ask.
+	rig.now = backoff.Until.Add(time.Minute)
+	if _, err := rig.service.Observe(ctx, rig.input(120)); err != nil {
+		t.Fatalf("observe after backoff: %v", err)
+	}
+	if got := rig.publisher.count(DecisionEventType); got != 2 {
+		t.Fatalf("decision events after backoff = %d, want 2", got)
+	}
+	fresh, _ := rig.store.GetMaintenanceAsk(ctx, AskID("boot-1", 2))
+	if fresh == nil || fresh.State != operatordecision.PendingStatePending {
+		t.Fatalf("fresh ask = %+v, want pending generation 2", fresh)
+	}
+}
+
 func TestObserveRaisesOneAskPerEpisodeAndWithdraws(t *testing.T) {
 	rig := newTestRig(t)
 	ctx := context.Background()
@@ -519,6 +628,12 @@ func TestResolutionRecordsGrantAndRejectsReplay(t *testing.T) {
 }
 
 func TestResolutionSuppressionHorizons(t *testing.T) {
+	if RemindHorizon != 7*24*time.Hour {
+		t.Fatalf("RemindHorizon = %s, want 7 days", RemindHorizon)
+	}
+	if IgnoreHorizon != 30*24*time.Hour {
+		t.Fatalf("IgnoreHorizon = %s, want 30 days", IgnoreHorizon)
+	}
 	cases := []struct {
 		answer  string
 		kind    string
@@ -658,8 +773,8 @@ func TestDecisionFactsMatchTheOperatorMenu(t *testing.T) {
 	}
 	want := map[string]string{
 		OptionRebootScheduled: "Schedule a reboot in the next maintenance window",
-		OptionRemindLater:     "Remind me later",
-		OptionIgnore:          "Ignore for this boot",
+		OptionRemindLater:     "Remind me in a week",
+		OptionIgnore:          "Ignore for this boot (30 days)",
 	}
 	for _, option := range facts.Options {
 		if want[option.Key] != option.Label {

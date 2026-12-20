@@ -6,7 +6,7 @@ import { listJournalEntries } from "../../api/journal";
 import { currentEvidence, evidenceQueryOptions } from "../../api/evidence";
 import { assignFacet, listFacets, setPin } from "../../api/operator";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { ExperienceSurface, type ExperienceSurfaceState } from "@vrooli/react-component-library/ExperienceSurface/1";
 import { selectors } from "../../consts/selectors";

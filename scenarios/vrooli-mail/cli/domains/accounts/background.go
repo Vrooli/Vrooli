@@ -18,7 +18,12 @@ func (h *handlers) grantBackground(ctx cliapp.OperationContext) (*accountsv1.Gra
 	if operations != "sync" && operations != "notice" && operations != "both" {
 		return nil, fmt.Errorf("operations must be sync, notice or both")
 	}
-	response, err := h.client.GrantBackground(context.Background(), connect.NewRequest(&accountsv1.GrantBackgroundRequest{AccountId: ctx.Flag("account"), GrantId: ctx.Flag("grant"), AllowSync: operations == "sync" || operations == "both", AllowNotice: operations == "notice" || operations == "both", ExpiresAtUnix: expiry}))
+	client, token, err := h.clientFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	req := connect.NewRequest(&accountsv1.GrantBackgroundRequest{AccountId: ctx.Flag("account"), GrantId: ctx.Flag("grant"), AllowSync: operations == "sync" || operations == "both", AllowNotice: operations == "notice" || operations == "both", ExpiresAtUnix: expiry})
+	response, err := client.GrantBackground(context.Background(), applyLocalOwnerToken(req, token))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("grant background access", err, nil)
 	}
@@ -31,7 +36,12 @@ func (*handlers) backgroundGrantReport(_ cliapp.OperationContext, msg *accountsv
 	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Recorded background grant %s. Background work requires an issued service credential; sync also requires an existing sync.", msg.GrantId)}}
 }
 func (h *handlers) revokeBackground(ctx cliapp.OperationContext) (*accountsv1.RevokeBackgroundResponse, error) {
-	response, err := h.client.RevokeBackground(context.Background(), connect.NewRequest(&accountsv1.RevokeBackgroundRequest{AccountId: ctx.Flag("account")}))
+	client, token, err := h.clientFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	req := connect.NewRequest(&accountsv1.RevokeBackgroundRequest{AccountId: ctx.Flag("account")})
+	response, err := client.RevokeBackground(context.Background(), applyLocalOwnerToken(req, token))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("revoke background access", err, nil)
 	}

@@ -154,6 +154,17 @@ func (o *Observer) Observe(ctx context.Context, headers http.Header, claimed, ev
 		return Unauthenticated
 	}
 	class, authenticated := o.Classify(ctx, headers, claimed)
+	o.Record(claimed, authenticated, eventType, eventID, class)
+	return class
+}
+
+// Record counts one accepted event already classified by Classify. Ingest
+// classifies before admission, so the result can travel with the event's
+// deliveries, and records only once the event is accepted.
+func (o *Observer) Record(claimed, authenticated, eventType, eventID string, class Class) {
+	if o == nil {
+		return
+	}
 	k := key{claimed: claimed, authenticated: authenticated, family: FamilyOf(eventType), class: class}
 	now := o.now().UTC()
 	o.mu.Lock()
@@ -165,5 +176,4 @@ func (o *Observer) Observe(ctx context.Context, headers http.Header, claimed, ev
 	t.count++
 	t.last, t.sample = now, eventID
 	o.mu.Unlock()
-	return class
 }

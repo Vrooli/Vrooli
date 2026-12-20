@@ -44,13 +44,13 @@ otherwise the session remains bounded by its expiry and grant status.
 Credential-use sessions require an `inject` grant for browser login and a
 `sign` grant for SSH. Browser sessions bind the exact normalized origin,
 selected account, and document identity. Navigation to another origin or a
-changed document requires new authorization. The protected BAS policy rejects
+changed document requires new authorization. The protected Device Control session rejects
 arbitrary evaluation, extraction, cookie/storage access, and secret-field
-reads; a trusted executor receives the fields only for fill and receives a
+reads. A trusted executor receives the fields only for fill and receives a
 clear request after a failed submission. TOTP generation occurs inside that
-trusted executor path. The current implementation reports an explicit
-unsupported capability when BAS has not been wired to the trusted fill
-adapter; it never falls back to raw reveal. SSH signing returns only the
+trusted executor path. Secrets Manager sends each operation through the
+private Device Control socket. If the owner is unavailable, browser sign-in
+stops without revealing the credential. SSH signing returns only the
 algorithm and encoded signature, with destination, principal, lifetime, grant,
 vault-lock, and revocation checks applied before each signature.
 
@@ -92,7 +92,10 @@ An uncertain submission must never trigger an automatic retry. A marker match
 only confirms what the page displayed. After a match, `--action count-records`
 uses the separate owner permission. Close with `secrets-manager browser
 close --session-id <ID>`. The session provides no general browsing or cookie
-export. This route requires a running protected BAS driver on the same host.
+export. Start Device Control on the same host for protected browser use.
+The private owner routes under `/api/v1/browser/protected/session/` are
+service operations. Clients should use Secrets Manager's credential-use
+endpoints and never supply a browser driver URL or lease.
 
 Recovery activation requires an owner/admin, fresh action-bound assurance for
 `recovery:activate`, and the current recovery epoch. It advances that epoch,

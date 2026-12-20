@@ -4,11 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/http/httputil"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,37 +14,18 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
-	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/cli-core/cliutil"
 )
 
-// The BAS Chromium integration suite supplies an isolated real driver.
+// The Device Control integration suite starts an isolated private owner and Chromium.
 func TestBrowserCredentialJourneyThroughProtectedDriver(t *testing.T) { // [REQ:SEC-BROWSER-001]
-	driverURL := os.Getenv("BAS_PROTECTED_DRIVER_FIXTURE_URL")
-	if driverURL == "" {
-		t.Skip("requires the BAS Chromium integration fixture")
+	if os.Getenv("DEVICE_CONTROL_PROTECTED_FIXTURE") != "1" || !strings.HasPrefix(os.Getenv("VROOLI_VARIANT"), "protected-") {
+		t.Skip("requires the isolated Device Control owner and Chromium fixture")
 	}
 	t.Setenv("SECRETS_MANAGER_OWNER_TOKEN", "fixture-owner-token")
 	runID := "124adc3c-dbd8-4dd3-8f6f-32185b6436db"
 	const otherRun = "99bc4095-798a-463c-95a2-43607fb93609"
-	var issuer *httputil.ReverseProxy
-	proof := "fixture-proof"
-	if os.Getenv("BAS_USE_RUN_ISSUER_FIXTURE") == "1" {
-		var input struct {
-			URL   string
-			RunID string `json:"run_id"`
-		}
-		if err := json.NewDecoder(os.Stdin).Decode(&input); err != nil {
-			t.Fatal("issued identity fixture input is missing or invalid")
-		}
-		target, err := url.Parse(input.URL)
-		proof = os.Getenv(cliutil.EnvIdentityToken)
-		if err != nil || target.Scheme != "http" || target.Hostname() != "127.0.0.1" || input.RunID == "" || proof == "" {
-			t.Fatal("issued identity fixture requires a loopback issuer and run proof")
-		}
-		issuer = httputil.NewSingleHostReverseProxy(target)
-		runID = input.RunID
-	}
+	const proof = "fixture-proof"
 	verifier := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var request struct{ Token string }
 		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/identity/verify" || json.NewDecoder(r.Body).Decode(&request) != nil {
@@ -57,15 +35,6 @@ func TestBrowserCredentialJourneyThroughProtectedDriver(t *testing.T) { // [REQ:
 		run, workspace := "", "workspace-a"
 		switch request.Token {
 		case proof:
-			if issuer != nil {
-				body, _ := json.Marshal(map[string]string{"token": request.Token})
-				forward := r.Clone(r.Context())
-				forward.Body = io.NopCloser(bytes.NewReader(body))
-				forward.ContentLength = int64(len(body))
-				forward.Header.Del("Content-Length")
-				issuer.ServeHTTP(w, forward)
-				return
-			}
 			run = runID
 		case "other-proof":
 			run = otherRun
@@ -167,20 +136,6 @@ document.querySelector('#password').addEventListener('input', event => {
 		t.Fatal(err)
 	}
 	driver := newBrowserDriverExecutor()
-	fixture, err := url.Parse(driverURL)
-	if err != nil || fixture.Scheme != "http" || fixture.Hostname() != "127.0.0.1" || fixture.Port() == "" {
-		t.Fatalf("BAS Chromium fixture must use a loopback HTTP URL: %q", driverURL)
-	}
-	resolver := discovery.NewResolver(discovery.ResolverConfig{
-		Host: "127.0.0.1",
-		CommandRunner: func(_ context.Context, name string, args ...string) ([]byte, error) {
-			if name != "vrooli" || len(args) != 4 || args[0] != "scenario" || args[1] != "port" || args[2] != "browser-automation-studio" || args[3] != "PLAYWRIGHT_DRIVER_PORT" {
-				t.Errorf("unexpected browser driver discovery command: %s %v", name, args)
-			}
-			return []byte(fixture.Port()), nil
-		},
-	})
-	driver.resolveURL = resolver.ResolveScenarioURL
 	manager.SetTrustedBrowserExecutor(driver)
 	router := mux.NewRouter()
 	(&passwordManagerHandlers{manager: manager}).credentialUseRegisterRoutes(router.PathPrefix("/api/v1").Subrouter())
@@ -383,7 +338,7 @@ document.querySelector('#password').addEventListener('input', event => {
 	if _, ok := driver.binding(delegated.SessionID); ok {
 		t.Fatal("parent revocation did not close the delegated driver session")
 	}
-	if err := delegatedBinding.client.Close(ctx, delegatedBinding.driver); err != nil {
+	if err := driver.client.Close(ctx, delegatedBinding.driver); err != nil {
 		t.Fatalf("closed delegated lease did not return typed absence: %v", err)
 	}
 	perform("browser/sessions/"+delegated.SessionID+"/actions", browserActionInput{Action: "fill"}, proof, http.StatusForbidden)
@@ -395,7 +350,7 @@ document.querySelector('#password').addEventListener('input', event => {
 	if _, ok := driver.binding(session.ID); ok {
 		t.Fatal("run revocation did not close the protected driver session")
 	}
-	if err := closingBinding.client.Close(ctx, closingBinding.driver); err != nil {
+	if err := driver.client.Close(ctx, closingBinding.driver); err != nil {
 		t.Fatalf("closed lease did not return typed absence: %v", err)
 	}
 	perform(actions, browserActionInput{Action: "fill"}, proof, http.StatusForbidden)

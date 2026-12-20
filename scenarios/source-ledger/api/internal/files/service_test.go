@@ -369,18 +369,25 @@ func TestBrokenPolicyIsReportedAndNeverWidensTheIndex(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "topics/a/README.md", "# A\n\nshared marker word\n")
 	write(t, root, "topics/a/corpus/copy.md", "shared marker word in an excluded corpus\n")
-	write(t, root, "topics/a/feeds.json", `{"exclude": ["corpus/**"],`) // malformed
+	write(t, root, "topics/b/README.md", "shared marker public")
 	svc := newService(t, root, nil)
-
-	res := search(t, svc, Query{Text: "shared marker"})
-	require.Len(t, res.Hits, 1, "a malformed topic policy indexes only the topic's summaries")
-	require.Equal(t, "topics/a/README.md", res.Hits[0].Path)
-	require.Contains(t, degradation(t, res, "CORPUS_PROBLEMS"), "feeds.json")
-
+	q := Query{Text: "shared marker"}
+	require.Len(t, search(t, svc, q).Hits, 3)
+	write(t, root, "topics/a/feeds.json", `{"private":["README.md"],"exclude":["corpus/**"]}`)
+	require.Len(t, search(t, svc, q).Hits, 1)
+	write(t, root, "topics/a/feeds.json", `{"private":[`)
+	res := search(t, svc, q)
+	require.Len(t, res.Hits, 1)
+	require.Equal(t, "topics/b/README.md", res.Hits[0].Path)
+	require.Contains(t, degradation(t, res, "CORPUS_PROBLEMS"), "topic withheld")
 	write(t, root, "feeds.json", `{nope`)
-	res = search(t, svc, Query{Text: "shared marker"})
-	require.NotEmpty(t, res.Hits, "a malformed root policy falls back to defaults instead of failing every search")
-	require.Contains(t, degradation(t, res, "CORPUS_PROBLEMS"), "using defaults")
+	res = search(t, svc, q)
+	require.Empty(t, res.Hits)
+	require.Contains(t, degradation(t, res, "CORPUS_PROBLEMS"), "corpus withheld")
+	write(t, root, "feeds.json", `{}`)
+	require.Len(t, search(t, svc, q).Hits, 1)
+	write(t, root, "topics/a/feeds.json", `{}`)
+	require.Len(t, search(t, svc, q).Hits, 3)
 }
 
 func TestPrivateFilesAreNeverServedUnlessATopicOptsIn(t *testing.T) {
@@ -506,3 +513,109 @@ func TestDataFilesAreLexicalOnly(t *testing.T) {
 	}
 	require.Empty(t, svc.priority, "a data hit is not queued for embedding")
 }
+
+func TestScopedSyncHonorsAncestorWithdrawal(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "topics/decisions/DECISIONS.md", "accepted zircon decision")
+	write(t, root, "topics/other/DECISIONS.md", "unrelated zircon decision")
+	svc := newService(t, root, nil)
+	q := Query{Text: "zircon", Topic: "decisions"}
+	require.Len(t, search(t, svc, q).Hits, 1)
+	write(t, root, "feeds.json", `{"exclude":["topics/decisions"]}`)
+	require.Empty(t, search(t, svc, q).Hits, "scoped refresh must honor the same folder exclusions as the root walk")
+	require.Len(t, search(t, svc, Query{Text: "zircon"}).Hits, 1)
+	require.Empty(t, search(t, svc, q).Hits, "a second scoped refresh must not resurrect excluded content")
+}
+
+func TestScopedWalkSkipsLinkedTopics(t *testing.T) {
+	root := t.TempDir()
+	other := t.TempDir()
+	write(t, other, "DECISIONS.md", "withdrawn zircon decision")
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "topics"), 0755))
+	require.NoError(t, os.Symlink(other, filepath.Join(root, "topics", "linked")))
+	require.Empty(t, Walk(root, "linked").Entries)
+}
+
+func TestPolicyOnlyChangesRefreshExistingFiles(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "topics/log/decisions.md", "alpha decision\n"+strings.Repeat("details\n", 200)+"zircon withdrawn\n")
+	svc := newService(t, root, nil)
+	q := Query{Text: "zircon", Topic: "log"}
+	require.Len(t, search(t, svc, q).Hits, 1)
+	write(t, root, "topics/log/feeds.json", `{"max_file_kb":1,"feeds":{"reviews":["decisions.md"]}}`)
+	require.Empty(t, search(t, svc, q).Hits, "lowering the file cap must withdraw older indexed text")
+	short := search(t, svc, Query{Text: "alpha", Topic: "log", Feed: "reviews"})
+	require.Len(t, short.Hits, 1)
+	require.True(t, short.Hits[0].Truncated)
+	write(t, root, "topics/log/feeds.json", `{"max_file_kb":1,"feeds":{"approved":["decisions.md"]}}`)
+	require.Empty(t, search(t, svc, Query{Text: "alpha", Topic: "log", Feed: "reviews"}).Hits)
+	require.Len(t, search(t, svc, Query{Text: "alpha", Topic: "log", Feed: "approved"}).Hits, 1)
+	write(t, root, "topics/log/feeds.json", `{"feeds":{"approved":["decisions.md"]}}`)
+	require.Len(t, search(t, svc, q).Hits, 1)
+	require.Zero(t, search(t, svc, q).Sync.Changed)
+}
+
+func TestUpgradedIndexRestoresFullTextAfterCapRemoval(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "topics/a/decision.md", strings.Repeat("record\n", 200)+"zircon accepted\n")
+	write(t, root, "feeds.json", `{"max_file_kb":1}`)
+	svc := newService(t, root, nil)
+	q := Query{Text: "zircon", Topic: "a"}
+	require.Empty(t, search(t, svc, q).Hits)
+	db := svc.store.db
+	_, err := db.ExecContext(t.Context(), "ALTER TABLE files DROP COLUMN read_limit; ALTER TABLE vectors DROP COLUMN recipe_id; DROP TABLE file_vector_space; PRAGMA user_version=0")
+	require.NoError(t, err)
+	write(t, root, "feeds.json", `{}`)
+	for range 2 {
+		upgraded, err := NewService(t.Context(), db, map[string]string{DefaultCorpus: root}, nil, nil)
+		require.NoError(t, err)
+		res := search(t, upgraded, q)
+		require.Len(t, res.Hits, 1)
+		require.False(t, res.Hits[0].Truncated)
+		require.Equal(t, search(t, newService(t, root, nil), q).Hits, res.Hits)
+	}
+}
+
+func TestUnchangedLogTailMovesCitationWhenEarlierRowsChange(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "feeds.json", `{"max_file_kb":1}`)
+	path := "topics/log/record.csv"
+	text := strings.Repeat("routine,entry\n", 160) + "zircon,decision\n"
+	write(t, root, path, text)
+	svc := newService(t, root, nil)
+	q := Query{Text: "zircon"}
+	first := search(t, svc, q)
+	require.Len(t, first.Hits, 1)
+	write(t, root, path, "earlier,record\n"+text)
+	second := search(t, svc, q)
+	require.Len(t, second.Hits, 1)
+	require.Equal(t, first.Hits[0].LineEnd+1, second.Hits[0].LineEnd)
+}
+
+func TestCancelledSyncLeavesIndexIntactAndDoesNotWaitForWriter(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "topics/a/record.md", "zircon decision")
+	svc := newService(t, root, nil)
+	require.Len(t, search(t, svc, Query{Text: "zircon"}).Hits, 1)
+	svc.syncSlot <- struct{}{}
+	ctx, cancel := context.WithCancel(t.Context())
+	stopped := make(chan error, 1)
+	go func() { _, _, err := svc.Sync(ctx, DefaultCorpus, "", 0); stopped <- err }()
+	cancel()
+	select {
+	case err := <-stopped:
+		require.ErrorIs(t, err, context.Canceled)
+	case <-time.After(time.Second):
+		t.Fatal("cancelled caller blocked behind writer")
+	}
+	<-svc.syncSlot
+	indexed, err := svc.store.indexedUnder(t.Context(), DefaultCorpus, "")
+	require.NoError(t, err)
+	require.Len(t, indexed, 1)
+	res := search(t, svc, Query{Text: "zircon"})
+	require.Len(t, res.Hits, 1)
+	require.Zero(t, res.Sync.Changed)
+}
+
+func (brokenEmbedder) RecipeID() string   { return "broken-v1" }
+func (*conceptEmbedder) RecipeID() string { return "concept-v1" }

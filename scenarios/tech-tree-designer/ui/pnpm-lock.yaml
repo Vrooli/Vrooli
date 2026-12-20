@@ -75,6 +75,9 @@ importers:
         specifier: ^2.3.0
         version: 2.6.1
     devDependencies:
+      '@vrooli/string-registry':
+        specifier: file:../../../packages/string-registry
+        version: file:../../../packages/string-registry
       '@eslint/js':
         specifier: ^9.39.2
         version: 9.39.4
@@ -1099,6 +1102,9 @@ packages:
         optional: true
       shiki:
         optional: true
+
+  '@vrooli/string-registry@file:../../../packages/string-registry':
+    resolution: {directory: ../../../packages/string-registry, type: directory}
 
   '@vrooli/ui-selectors@file:../../../packages/ui-selectors':
     resolution: {directory: ../../../packages/ui-selectors, type: directory}
@@ -3991,6 +3997,8 @@ snapshots:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
       tailwind-merge: 2.3.0
+
+  '@vrooli/string-registry@file:../../../packages/string-registry': {}
 
   '@vrooli/ui-selectors@file:../../../packages/ui-selectors(typescript@5.9.3)':
     optionalDependencies:

@@ -1,6 +1,6 @@
 # Requesting review of a saved email
 
-Before using an account, an independently verified owner selects a connection in Integration Hub and binds it to `vrooli-mail` with context `mailbox`; see the Integration Hub Google account setup documentation. Register the bound connection with `vrooli-mail accounts register --connection CONNECTION_ID --expires-at 2027-01-01T00:00:00Z`, replacing the example with a future expiry within one year. Registration grants the owner read access only. It does not grant draft or send access, and repeating registration does not extend an existing grant. The command prints the local account and binding IDs; retain the binding ID for recovery. To replace your own read-grant expiry, including after it has expired, use `vrooli-mail accounts renew-read --account ACCOUNT_ID --expires-at TIMESTAMP`. The current Hub binding must still be valid.
+Before using an account, an independently verified owner selects a connection in Integration Hub and binds it to `vrooli-mail` with context `mailbox`; see the Integration Hub Google account setup documentation. In an independent owner terminal, first grant your local owner account Mail write authority with `scenario-authenticator auth grant-scope --local-owner --scope vrooli-mail:write` (also grant `vrooli-mail:read` if you want `accounts list` or `access-settings`). Register the bound connection with `vrooli-mail accounts register --local-owner --connection CONNECTION_ID --expires-at 2027-01-01T00:00:00Z`, replacing the example with a future expiry within one year. The `--local-owner` flag exchanges your local machine binding for a one-request Mail owner token; it is refused inside an identified agent run. Registration grants the owner read access only. It does not grant draft or send access, and repeating registration does not extend an existing grant. The command prints the local account and binding IDs; retain the binding ID for recovery. To replace your own read-grant expiry, including after it has expired, use `vrooli-mail accounts renew-read --account ACCOUNT_ID --expires-at TIMESTAMP`. The current Hub binding must still be valid.
 
 After replacing a Hub binding for the same provider mailbox, use `vrooli-mail accounts rebind --account ACCOUNT_ID --connection CONNECTION_ID --expected-binding OLD_BINDING_ID --expires-at TIMESTAMP`. Rebinding invalidates the previous draft and send grants, which must be granted again. If the old binding is unavailable or the IDs were not retained, an independently verified owner with Mail write authority can run `vrooli-mail accounts recovery-list` and follow the printed `--after` cursor. This lists locally recorded account, connection, and binding metadata, including stale bindings; it does not establish that a binding is live or grant mailbox access.
 
@@ -127,3 +127,25 @@ needs account read access. Revoke the shared grant through Agent Manager. The pr
 must still have Gmail modify permission. Rebinding invalidates the delegation.
 If an operation's result is unknown, synchronize the mailbox and inspect the
 message before deciding whether to try again.
+
+## Request read access for a live session
+
+In an independent owner terminal on swarminator, replace SESSION with the
+agent's exact live session selector.
+
+```bash
+vrooli-mail accounts review-read --local-owner --session SESSION
+```
+
+The CLI verifies the local owner against the discovered Mail service and
+selects a single registered account. With several mailboxes, add
+`--account you@example.com` or the exact account ID. It refuses ambiguous
+matches and incomplete pages. Use `accounts recovery-list --local-owner`
+to inspect the accounts privately. With no registered account, complete
+the Integration Hub binding and Mail registration first.
+
+Review the private approval URL in your browser. The request covers reading
+one mailbox for up to one hour. It cannot authorize drafting or sending.
+Approval replaces the existing session grant. After approval, the agent
+can check `vrooli-mail accounts list`. Installation access settings, binding
+health and mailbox access expiry still apply.

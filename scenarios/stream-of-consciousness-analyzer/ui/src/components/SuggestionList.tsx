@@ -2,6 +2,7 @@
 // [REQ:P1-001] [REQ:P1-003] LLM suggestions as dismissible ghost nodes
 import { useState } from "react";
 import { X, Sparkles } from "lucide-react";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 interface Suggestion {
   id: string;
@@ -33,12 +34,12 @@ export function SuggestionList({ suggestions, onDismiss, onAccept }: Props) {
           <span>Suggestions ({visible.length})</span>
         </div>
         {suggestions.some((s) => s.dismissed) && (
-          <button
+          <RclButton type="submit"
             onClick={() => setShowDismissed(!showDismissed)}
             className="text-[10px] text-slate-600 hover:text-slate-400"
           >
             {showDismissed ? "Hide dismissed" : "Show all"}
-          </button>
+          </RclButton>
         )}
       </div>
       <div className="space-y-1">
@@ -50,7 +51,7 @@ export function SuggestionList({ suggestions, onDismiss, onAccept }: Props) {
               s.dismissed ? "opacity-40" : "bg-white/5 hover:bg-white/10"
             }`}
           >
-            <button
+            <RclButton type="submit"
               onClick={() => onAccept(s)}
               className="flex-1 text-left text-slate-300 truncate"
               disabled={s.dismissed}
@@ -58,15 +59,15 @@ export function SuggestionList({ suggestions, onDismiss, onAccept }: Props) {
             >
               {s.label || "Connection"}{" "}
               <span className="text-slate-600">({Math.round(s.confidence * 100)}%)</span>
-            </button>
+            </RclButton>
             {!s.dismissed && (
-              <button
+              <RclButton type="submit"
                 onClick={() => onDismiss(s.id)}
                 className="p-0.5 text-slate-600 hover:text-red-400"
                 aria-label={`Dismiss suggestion: ${s.label || "Connection"}`}
               >
                 <X className="h-3 w-3" aria-hidden="true" />
-              </button>
+              </RclButton>
             )}
           </div>
         ))}

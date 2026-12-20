@@ -30,6 +30,12 @@ type Event struct {
 	// ExpiresAt is an optional receipt-specific retention deadline. Generic
 	// events continue to use the service-wide MaxAge policy.
 	ExpiresAt *time.Time
+	// PublisherVerified is true when ingest proved SourceScenario with the
+	// publisher's own "<source>-event-publisher" principal. It is not stored:
+	// it travels into the webhook deliveries enqueued in the same admission
+	// (WebhookPayload.PublisherVerified). An event read back from the store is
+	// never verified.
+	PublisherVerified bool
 }
 
 // QueryFilters defines filters for querying events.

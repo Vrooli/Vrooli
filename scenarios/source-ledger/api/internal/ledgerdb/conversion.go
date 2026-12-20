@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"source-ledger/internal/files/indexschema"
+
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/retention/sqlitemaintenance"
 	"github.com/vrooli/api-core/storage"
@@ -108,19 +110,8 @@ func convertFilesIndex(ctx context.Context, cfg storage.SQLiteConfig, lockPath s
 }
 
 func verifyFilesIndex(ctx context.Context, db *database.RoutedDB, path string) error {
-	// Require the dedicated FTS cache shape and an explicit INTEGER PRIMARY KEY
-	// for the chunk identifiers shared with the FTS rowids. In particular a
-	// renamed ledger or a SQLite file with a different shape cannot be rewritten.
-	var known bool
-	if err := db.QueryRowContext(ctx, `SELECT
-		EXISTS (SELECT 1 FROM sqlite_schema WHERE type='table' AND name='chunks_fts' AND instr(lower(sql), 'using fts5(') > 0)
-		AND EXISTS (SELECT 1 FROM pragma_table_info('chunks') WHERE name='id' AND upper(type)='INTEGER' AND pk=1)
-		AND NOT EXISTS (SELECT 1 FROM pragma_index_list('chunks') WHERE origin='pk')
-		AND NOT EXISTS (SELECT 1 FROM sqlite_schema WHERE type='table' AND name='entries')`).Scan(&known); err != nil {
-		return fmt.Errorf("verify file-index schema: %w", err)
-	}
-	if !known {
-		return fmt.Errorf("%q does not have the Source Ledger file-index schema", path)
+	if err := indexschema.Validate(ctx, db); err != nil {
+		return fmt.Errorf("%q does not have the Source Ledger file-index schema: %w", path, err)
 	}
 	return nil
 }

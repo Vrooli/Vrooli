@@ -172,11 +172,16 @@ func main() {
 	gatewayInference := inferenceconnect.NewInferenceServiceClient(gatewayHTTP, inference.GatewayPlaceholder)
 	gatewayClient.WithBatchEmbedding(gatewayInference)
 	classifier := classification.NewService(classification.NewSQLiteRepository(db), gatewayInference, categories)
-	fileService, indexDB, err := openFileCorpus(ctx, inference.Embedder{Client: gatewayClient})
+	fileEncoder, err := inference.NewFileEmbedder(gatewayClient)
+	if err != nil {
+		log.Fatalf("file corpus embedding recipe: %v", err)
+	}
+	fileService, indexDB, err := openFileCorpus(ctx, fileEncoder)
 	if err != nil {
 		log.Fatalf("file corpus index: %v", err)
 	}
 	journalService := journal.NewService(journal.NewSQLiteRepository(db, db.Reader()), gatewayClient, facetService)
+	recallSource := internalrecall.NewSQLiteSource(db.Reader(), generationServing).WithTextSnapshot()
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
 		healthH.Module(db, "source-ledger-api", "1.0.0"),
@@ -186,7 +191,7 @@ func main() {
 		filesH.Module(fileService),
 		publicationsH.Module(db, log.Default()),
 		forestH.Module(forestService, log.Default()),
-		recallH.Module(db, gatewayClient, recallConfig, registry, log.Default(), generationServing, generationRuntime, classifier, journalService),
+		recallH.Module(db, gatewayClient, recallConfig, registry, log.Default(), recallSource, generationRuntime, classifier, journalService),
 		rulesH.ModuleWithRegistry(db, log.Default(), registry, gatewayClient),
 		scopesH.Module(db, registry, log.Default(), internalrecall.NewSQLiteSource(db.Reader(), generationServing)),
 		vectorH.Module(generationBackend, log.Default()),
@@ -204,6 +209,7 @@ func main() {
 		Service:           access.NewService(accessRepository, time.Now),
 		IsPrivate:         localhttp.IsOwner,
 		IsPersonalBrowser: localhttp.IsPersonalBrowser,
+		RecallRevision:    recallSource.RecallRevision,
 		TrustRevision: func(ctx context.Context, scope string) (int64, error) {
 			return sourcepolicy.Revision(ctx, db.Reader(), scope)
 		},

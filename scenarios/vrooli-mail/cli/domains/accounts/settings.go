@@ -10,8 +10,12 @@ import (
 	pb "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/accounts"
 )
 
-func (h *handlers) getAccessSettings(_ cliapp.OperationContext) (*pb.AccessSettings, error) {
-	resp, err := h.client.GetAccessSettings(context.Background(), connect.NewRequest(&pb.GetAccessSettingsRequest{}))
+func (h *handlers) getAccessSettings(ctx cliapp.OperationContext) (*pb.AccessSettings, error) {
+	client, token, err := h.clientFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := client.GetAccessSettings(context.Background(), applyLocalOwnerToken(connect.NewRequest(&pb.GetAccessSettingsRequest{}), token))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("get access settings", err, nil)
 	}
@@ -32,7 +36,12 @@ func (h *handlers) updateAccessSettings(ctx cliapp.OperationContext) (*pb.Access
 	if (read != "true" && read != "false") || (draft != "true" && draft != "false") {
 		return nil, fmt.Errorf("read and draft must each be true or false")
 	}
-	resp, err := h.client.UpdateAccessSettings(context.Background(), connect.NewRequest(&pb.UpdateAccessSettingsRequest{ExpectedRevision: rev, AllowOwnerAgentsRead: read == "true", AllowOwnerAgentsDraft: draft == "true"}))
+	client, token, err := h.clientFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	req := connect.NewRequest(&pb.UpdateAccessSettingsRequest{ExpectedRevision: rev, AllowOwnerAgentsRead: read == "true", AllowOwnerAgentsDraft: draft == "true"})
+	resp, err := client.UpdateAccessSettings(context.Background(), applyLocalOwnerToken(req, token))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("update access settings", err, nil)
 	}

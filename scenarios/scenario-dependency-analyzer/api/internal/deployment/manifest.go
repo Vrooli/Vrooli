@@ -719,8 +719,8 @@ func buildDeclaredComponentServices(cfg *types.Manifest, includeUI bool) []types
 			}}}
 		}
 		if component.Role == "ui" {
-			service.DistRoot = filepath.ToSlash(filepath.Join(component.Build.Dir, "dist"))
-			index := filepath.ToSlash(filepath.Join(service.DistRoot, "index.html"))
+			index := desktopUIEntry(component)
+			service.DistRoot = filepath.ToSlash(filepath.Dir(index))
 			service.Assets = []types.BundleSkeletonAsset{{Path: index, SHA256: "pending"}}
 		}
 		service.Env["VROOLI_LIFECYCLE_MANAGED"] = "true"
@@ -751,6 +751,17 @@ func desktopServiceType(role string) string {
 	}
 }
 
+// The standalone Vite build has a single distribution directory. A live
+// lifecycle variant is not an input to the desktop build. Keep explicit
+// static paths, and use the same entry for build, staging and rendering.
+func desktopUIEntry(component scenariomodel.Component) string {
+	output := strings.TrimSpace(component.Build.Output)
+	if output == "" || strings.Contains(output, "{variant}") {
+		return filepath.ToSlash(filepath.Join(component.Build.Dir, "dist", "index.html"))
+	}
+	return filepath.ToSlash(output)
+}
+
 func declaredComponentBuild(name string, component scenariomodel.Component) *types.BundleSkeletonBuildConfig {
 	if component.Build.Reuse != "" {
 		return nil
@@ -769,10 +780,7 @@ func declaredComponentBuild(name string, component scenariomodel.Component) *typ
 	}
 	output := filepath.ToSlash(filepath.Join("bin", component.Role, "{{platform}}", name+"{{ext}}"))
 	if component.Role == "ui" {
-		output = strings.TrimSpace(component.Build.Output)
-		if output == "" {
-			output = filepath.ToSlash(filepath.Join(component.Build.Dir, "dist", "index.html"))
-		}
+		output = desktopUIEntry(component)
 	}
 	return &types.BundleSkeletonBuildConfig{
 		Type:          kind,
@@ -804,10 +812,7 @@ func projectedComponentEnv(name string, component scenariomodel.Component, ports
 func declaredComponentBinaries(name string, component scenariomodel.Component, components map[string]scenariomodel.Component) map[string]types.BundleSkeletonServiceBinary {
 	result := make(map[string]types.BundleSkeletonServiceBinary, len(desktopPlatforms))
 	if component.Role == "ui" {
-		entryPath := strings.TrimSpace(component.Build.Output)
-		if entryPath == "" {
-			entryPath = filepath.ToSlash(filepath.Join(component.Build.Dir, "dist", "index.html"))
-		}
+		entryPath := desktopUIEntry(component)
 		for _, platform := range desktopPlatforms {
 			result[platform] = types.BundleSkeletonServiceBinary{
 				Path: entryPath,

@@ -22,15 +22,16 @@ func leastVisitedHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Parse limit with default of 10
-	limit := parseLimit(r, 10)
-
 	// Load and prepare campaign
 	campaign, ok := loadAndPrepareCampaign(campaignID, w)
 	if !ok {
 		return
 	}
+	writeLeastVisited(w, r, campaign)
+}
 
+func writeLeastVisited(w http.ResponseWriter, r *http.Request, campaign *Campaign) {
+	limit := parseLimit(r, 10)
 	// Filter deleted and excluded files
 	files := getActiveFiles(campaign)
 
@@ -64,16 +65,17 @@ func mostStaleHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Parse query parameters with defaults
-	limit := parseLimit(r, 10)
-	threshold := parseThreshold(r, 0.0)
-
 	// Load and prepare campaign
 	campaign, ok := loadAndPrepareCampaign(campaignID, w)
 	if !ok {
 		return
 	}
+	writeMostStale(w, r, campaign)
+}
 
+func writeMostStale(w http.ResponseWriter, r *http.Request, campaign *Campaign) {
+	limit := parseLimit(r, 10)
+	threshold := parseThreshold(r, 0.0)
 	// Filter files by staleness threshold and deletion status
 	var files []TrackedFile
 	for _, file := range campaign.TrackedFiles {

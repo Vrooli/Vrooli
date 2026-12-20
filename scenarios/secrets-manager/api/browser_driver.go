@@ -6,7 +6,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/protectedbrowser"
 )
 
@@ -14,7 +13,6 @@ import (
 // The driver session and observed document binding are intentionally opaque to
 // callers and are never placed in workflow or HTTP state.
 type browserDriverBinding struct {
-	client    *protectedbrowser.Client
 	driver    protectedbrowser.Session
 	document  protectedbrowser.Document
 	selectors map[string]string
@@ -22,9 +20,9 @@ type browserDriverBinding struct {
 }
 
 type browserDriverExecutor struct {
-	mu         sync.Mutex
-	bindings   map[string]browserDriverBinding
-	resolveURL func(context.Context, string, string) (string, error)
+	mu       sync.Mutex
+	bindings map[string]browserDriverBinding
+	client   *protectedbrowser.Client
 }
 
 const protectedBrowserCleanupTimeout = 30 * time.Second
@@ -33,8 +31,8 @@ var errBrowserExecutorFailed = errors.New("protected browser operation failed")
 
 func newBrowserDriverExecutor() *browserDriverExecutor {
 	return &browserDriverExecutor{
-		bindings:   make(map[string]browserDriverBinding),
-		resolveURL: discovery.ResolveScenarioURL,
+		bindings: make(map[string]browserDriverBinding),
+		client:   protectedbrowser.New(),
 	}
 }
 
@@ -42,17 +40,7 @@ func newBrowserDriverExecutor() *browserDriverExecutor {
 // target, and records only the driver's observed document binding. The caller's
 // document ID is never used as an authority.
 func (e *browserDriverExecutor) Prepare(ctx context.Context, session browserSession, input browserUseInput) (string, error) {
-	if e.resolveURL == nil {
-		return "", errBrowserExecutorFailed
-	}
-	endpoint, err := e.resolveURL(ctx, "browser-automation-studio", "PLAYWRIGHT_DRIVER_PORT")
-	if err != nil {
-		return "", errBrowserExecutorFailed
-	}
-	client, err := protectedbrowser.New(endpoint)
-	if err != nil {
-		return "", errBrowserExecutorFailed
-	}
+	client := e.client
 	driver, err := client.Open(ctx, session.Expires)
 	if err != nil {
 		return "", errBrowserExecutorFailed
@@ -81,7 +69,7 @@ func (e *browserDriverExecutor) Prepare(ctx context.Context, session browserSess
 		e.bindings = make(map[string]browserDriverBinding)
 	}
 	e.bindings[session.ID] = browserDriverBinding{
-		client: client, driver: driver, document: document, selectors: selectors,
+		driver: driver, document: document, selectors: selectors,
 		expiry: time.AfterFunc(time.Until(session.Expires), func() {
 			cleanupCtx, cancel := context.WithTimeout(context.Background(), protectedBrowserCleanupTimeout)
 			defer cancel()
@@ -107,7 +95,7 @@ func (e *browserDriverExecutor) Fill(ctx context.Context, session browserSession
 		request = append(request, protectedbrowser.Field{Name: name, Selector: selector, Value: value})
 		filled = append(filled, name)
 	}
-	if err := binding.client.Fill(ctx, binding.driver, binding.document, request); err != nil {
+	if err := e.client.Fill(ctx, binding.driver, binding.document, request); err != nil {
 		return nil, errBrowserExecutorFailed
 	}
 	return filled, nil
@@ -126,7 +114,7 @@ func (e *browserDriverExecutor) Clear(ctx context.Context, session browserSessio
 		}
 		request = append(request, protectedbrowser.Field{Name: name, Selector: selector})
 	}
-	if err := binding.client.Clear(ctx, binding.driver, binding.document, request); err != nil {
+	if err := e.client.Clear(ctx, binding.driver, binding.document, request); err != nil {
 		return errBrowserExecutorFailed
 	}
 	return nil
@@ -137,7 +125,7 @@ func (e *browserDriverExecutor) Submit(ctx context.Context, session browserSessi
 	if !ok || binding.document.DocumentID != session.DocumentID || binding.document.Origin != session.Origin || session.SubmitSelector == "" {
 		return protectedbrowser.SubmissionRefused
 	}
-	return binding.client.Submit(ctx, binding.driver, binding.document, session.SubmitSelector)
+	return e.client.Submit(ctx, binding.driver, binding.document, session.SubmitSelector)
 }
 
 func (e *browserDriverExecutor) Confirm(ctx context.Context, session browserSession) protectedbrowser.Confirmation {
@@ -145,7 +133,7 @@ func (e *browserDriverExecutor) Confirm(ctx context.Context, session browserSess
 	if !ok || binding.document.Origin != session.Origin || session.SuccessSelector == "" {
 		return protectedbrowser.ConfirmationUncertain
 	}
-	return binding.client.Confirm(ctx, binding.driver, session.Origin, session.SuccessSelector)
+	return e.client.Confirm(ctx, binding.driver, session.Origin, session.SuccessSelector)
 }
 
 func (e *browserDriverExecutor) Close(ctx context.Context, session browserSession) error {
@@ -153,7 +141,7 @@ func (e *browserDriverExecutor) Close(ctx context.Context, session browserSessio
 	if !ok {
 		return nil
 	}
-	if err := binding.client.Close(ctx, binding.driver); err != nil {
+	if err := e.client.Close(ctx, binding.driver); err != nil {
 		return errBrowserExecutorFailed
 	}
 	e.mu.Lock()
@@ -177,7 +165,7 @@ func (e *browserDriverExecutor) CountRecords(ctx context.Context, session browse
 	if !ok || binding.document.Origin != session.Origin {
 		return 0, errBrowserExecutorFailed
 	}
-	count, err := binding.client.CountRecords(ctx, binding.driver, path)
+	count, err := e.client.CountRecords(ctx, binding.driver, path)
 	if err != nil {
 		return 0, errBrowserExecutorFailed
 	}

@@ -79,7 +79,7 @@ func TestEscalatingFetcherNoBrowserLegHTTPOnly(t *testing.T) {
 
 func TestEscalatingFetcherBrowserFailureKeepsThinHTTPResult(t *testing.T) {
 	httpLeg := &fakeLeg{text: "thin shell"}
-	browser := &fakeLeg{err: errors.New("BAS down")}
+	browser := &fakeLeg{err: errors.New("Device Control down")}
 	f := &fetch.EscalatingFetcher{HTTP: httpLeg, Browser: browser}
 
 	text, err := f.Fetch(context.Background(), "https://example.com")

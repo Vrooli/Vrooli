@@ -17,36 +17,36 @@
  */
 
 :root {
-  --surface-app: var(--color-background, #ffffff);
-  --surface-elevated: var(--color-surface, #f7f7f8);
-  --surface-muted: var(--color-surface-muted, #eef0f3);
-  --text-primary: var(--color-foreground, #0f172a);
-  --text-muted: var(--color-muted-foreground, #525866);
-  --border-subtle: var(--color-border, #e2e5ea);
-  --accent: var(--color-primary, #4f46e5);
-  --accent-foreground: var(--color-primary-foreground, #ffffff);
+  --color-background: #ffffff;
+  --color-surface-raised: #f7f7f8;
+  --color-surface-muted: #eef0f3;
+  --color-foreground: #0f172a;
+  --color-muted-foreground: #525866;
+  --color-border: #e2e5ea;
+  --color-primary: #4f46e5;
+  --color-primary-foreground: #ffffff;
 }
 
 [data-theme="dark"] {
-  --surface-app: var(--color-background-dark, #0b1020);
-  --surface-elevated: var(--color-surface-dark, #131a2e);
-  --surface-muted: var(--color-surface-muted-dark, #1b2240);
-  --text-primary: var(--color-foreground-dark, #e6e8ef);
-  --text-muted: var(--color-muted-foreground-dark, #9aa3b8);
-  --border-subtle: var(--color-border-dark, #2a3357);
-  --accent: var(--color-primary-dark, #818cf8);
-  --accent-foreground: var(--color-primary-foreground-dark, #0b1020);
+  --color-background: #0b1020;
+  --color-surface-raised: #131a2e;
+  --color-surface-muted: #1b2240;
+  --color-foreground: #e6e8ef;
+  --color-muted-foreground: #9aa3b8;
+  --color-border: #2a3357;
+  --color-primary: #818cf8;
+  --color-primary-foreground: #0b1020;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --surface-app: var(--color-background-dark, #0b1020);
-    --surface-elevated: var(--color-surface-dark, #131a2e);
-    --surface-muted: var(--color-surface-muted-dark, #1b2240);
-    --text-primary: var(--color-foreground-dark, #e6e8ef);
-    --text-muted: var(--color-muted-foreground-dark, #9aa3b8);
-    --border-subtle: var(--color-border-dark, #2a3357);
-    --accent: var(--color-primary-dark, #818cf8);
-    --accent-foreground: var(--color-primary-foreground-dark, #0b1020);
+    --color-background: #0b1020;
+    --color-surface-raised: #131a2e;
+    --color-surface-muted: #1b2240;
+    --color-foreground: #e6e8ef;
+    --color-muted-foreground: #9aa3b8;
+    --color-border: #2a3357;
+    --color-primary: #818cf8;
+    --color-primary-foreground: #0b1020;
   }
 }

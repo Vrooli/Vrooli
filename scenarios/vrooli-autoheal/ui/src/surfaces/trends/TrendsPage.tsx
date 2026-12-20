@@ -5,7 +5,8 @@ import { memo, Profiler, useState, useCallback, useMemo } from "react";
 import { TrendingUp, Activity, AlertTriangle, Clock, Download } from "lucide-react";
 import { fetchTimeline, fetchUptimeStats, fetchTransitions, fetchCheckTrends, TimelineEvent, type CheckTrend, type Transition } from "../../lib/api";
 import { CheckDetailModal, ErrorDisplay, StatusIcon } from "../../shared/components";
-import { Button, Card } from "../../shared/ui/primitives";
+import { Card } from "../../shared/ui/primitives";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { UptimeTrendChart, CheckTrendGrid } from "./components";
 import { exportTrendDataToCSV } from "../../lib/export";
 import { useCheckMetadata } from "../../shared/contexts/CheckMetadataContext";
@@ -236,7 +237,7 @@ function TrendsPageImpl() {
           {/* Time Window Selector */}
           <div className="flex overflow-x-auto rounded-lg border border-border-default/70" data-testid="time-window-selector">
             {TIME_WINDOWS.map((window) => (
-              <button
+              <Button
                 key={window.label}
                 onClick={() => setSelectedWindow(window)}
                 className={`shrink-0 px-3 py-1.5 text-sm font-medium transition-colors ${
@@ -247,7 +248,7 @@ function TrendsPageImpl() {
                 data-testid={`time-window-${window.label}`}
               >
                 {window.label}
-              </button>
+              </Button>
             ))}
           </div>
 

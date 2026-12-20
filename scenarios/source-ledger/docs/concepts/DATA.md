@@ -67,6 +67,61 @@ home. The manifest declares each file and both SQLite sidecars. The recall
 benchmark reads a committed source snapshot and uses disposable copies
 for synthetic entries.
 
+The files cache records schema generation 2 in SQLite `user_version`.
+Startup upgrades complete generation 0 and 1 caches in one transaction. Startup
+and offline conversion verify the supported version, FTS5 table, stable
+chunk row IDs and required columns. A missing FTS table alongside existing
+file metadata requires a rebuild. Recreating only that table would make
+unchanged files disappear from search. A future generation requires a
+compatible reader or a separate clean cache. Never lower the version tag
+to force compatibility. These checks verify layout. They do not detect
+every form of data corruption.
+
+Sync reports file changes after each batch commits. If storage runs out,
+the read fails and the next sync retries from the last committed state.
+After restoring a compatible cache, the first search reconciles current
+files and policy before serving results. Keep the authoritative research
+home and journal separate from cache recovery.
+
+### Research embeddings
+
+The cache uses a separate AI Go recipe for files. Its digest binds the
+owner's pinned Nomic model and tokenizer, declared runtime build, precision,
+task prefixes, excerpt rules, chunker version, dimensions and normalization.
+Both query and document responses must match the typed AI Gateway receipt
+for provider, model, artifact SHA-256, normalization and actual width.
+The gateway exposes the artifact it verified. The runtime build remains
+an owner declaration and cannot be independently checked in that receipt.
+
+`file_vector_space` tracks the selected recipe and its generation. A
+recipe switch advances the generation, so a delayed writer cannot publish
+even after a switch back. The serving index, coverage and queue use
+`vectors.recipe_id` for both embeddings and refusals. Legacy rows have no
+recipe. They remain ineligible until a verified response replaces them.
+There is at most one stored vector per content hash.
+
+Upgrade AI Gateway before Source Ledger. A gateway without the digest
+leaves new batches pending and queries lexical. Budget for re-embedding
+eligible legacy chunks before rollout. For rollback use a compatible
+reader or a separate rebuilt cache. Readers predating version checks
+cannot safely consume the mixed cache.
+
+One background queue groups eligible prose by content hash and gives
+queried chunks priority. Inference runs outside the sync slot. A batch
+rechecks that its hashes still have eligible indexed references before
+inserting them in one transaction. A duplicate acknowledgement leaves
+the first committed value intact. Only a successful commit updates the
+in-memory search index. Removing the last indexed prose reference retires
+the vector in the same transaction as the chunk change. Other visible
+copies can continue using a shared vector.
+
+Invalid batch counts, nonfinite values, incompatible dimensions and
+failed writes leave work pending. A malformed stored vector encountered
+during loading degrades search to lexical results. A recipe mismatch
+ends the batch without per-text retries or refusal markers.
+
+### SQLite maintenance
+
 Both writers initialize incremental auto-vacuum before creating schema in a
 new file. Every 15 minutes the owner runs a bounded maintenance pass on each
 file, measuring the freelist and the database and WAL lengths. It returns free

@@ -20,8 +20,10 @@ import { onProfilerRender } from "../../lib/profiler";
 import { useCheckMetadata } from "../contexts/CheckMetadataContext";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { Notice, NoticeTitle, TabTrigger } from "../ui/composites";
-import { Button, ModalContent, ModalOverlay, Switch } from "../ui/primitives";
+import { ModalContent, ModalOverlay } from "../ui/primitives";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Switch } from "@vrooli/react-component-library/Switch/1";
 interface CheckDetailModalProps {
   checkId: string;
   onClose: () => void;
@@ -365,7 +367,7 @@ function CheckDetailModalImpl({ checkId, onClose }: CheckDetailModalProps) {
 
                   {/* Heal Now Button */}
                   {primaryHealAction && (
-                    <button
+                    <Button
                       onClick={() => {
                         if (primaryHealAction.dangerous) {
                           setConfirmHealAction(primaryHealAction);
@@ -389,7 +391,7 @@ function CheckDetailModalImpl({ checkId, onClose }: CheckDetailModalProps) {
                         <Zap size={12} />
                       )}
                       Heal Now
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
@@ -452,12 +454,12 @@ function CheckDetailModalImpl({ checkId, onClose }: CheckDetailModalProps) {
                       {autoHealResult.error && (
                         <p className="mt-1 text-xs text-accent-danger">{autoHealResult.error}</p>
                       )}
-                      <button
+                      <Button
                         onClick={() => setAutoHealResult(null)}
                         className="mt-2 text-xs text-text-muted transition-colors hover:text-text-primary"
                       >
                         Dismiss
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </Notice>

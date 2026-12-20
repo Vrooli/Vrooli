@@ -187,6 +187,14 @@ func TestGrantCommandsCarryActorExpiryAndConfirmedAddress(t *testing.T) {
 	if err = run("recovery-list", "--after", "previous"); err != nil || fixture.recovery == nil || fixture.recovery.AfterAccountId != "previous" || fixture.recovery.Limit != 50 {
 		t.Fatalf("recovery %+v %v", fixture.recovery, err)
 	}
+	t.Setenv("VROOLI_AGENT_IDENTITY_TOKEN", "agent-fixture")
+	if err = run("recovery-list", "--local-owner"); err == nil || !strings.Contains(err.Error(), "independent owner terminal") {
+		t.Fatalf("agent owner exchange: %v", err)
+	}
+	if err = run("register", "--local-owner", "--connection", "connection", "--expires-at", expiry); err == nil || !strings.Contains(err.Error(), "independent owner terminal") {
+		t.Fatalf("agent owner register exchange: %v", err)
+	}
+	t.Setenv("VROOLI_AGENT_IDENTITY_TOKEN", "")
 	if err = run("renew-read", "--account", "account", "--expires-at", expiry); err != nil || fixture.renewal == nil || fixture.renewal.AccountId != "account" || fixture.renewal.ExpiresAtUnix != expected.Unix() {
 		t.Fatalf("renewal %+v %v", fixture.renewal, err)
 	}
@@ -219,5 +227,15 @@ func TestAccountListReportsIncompleteResults(t *testing.T) {
 	report := (&handlers{}).listReport(nil, &accountsv1.ListAccountsResponse{Incomplete: true})
 	if !strings.Contains(strings.Join(report.Summary, " "), "incomplete") {
 		t.Fatalf("summary %v", report.Summary)
+	}
+}
+
+func TestAgentAccountReadRecovery(t *testing.T) {
+	t.Setenv("VROOLI_AGENT_IDENTITY_TOKEN", "private-token")
+	for _, code := range []connect.Code{connect.CodeUnauthenticated, connect.CodePermissionDenied, connect.CodeUnavailable} {
+		err := accountReadError("list accounts", connect.NewError(code, nil))
+		if connect.CodeOf(err) != code || strings.Contains(err.Error(), "private-token") || strings.Contains(err.Error(), "--policy mail-reading --target vrooli-mail:account/ACCOUNT_ID") != (code != connect.CodeUnavailable) {
+			t.Fatalf("unexpected refusal for %v: %v", code, err)
+		}
 	}
 }

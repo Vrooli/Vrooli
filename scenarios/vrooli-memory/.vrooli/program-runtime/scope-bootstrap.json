@@ -10,7 +10,7 @@
     "scope": {
       "type": "string",
       "required": true,
-      "description": "Scope id, for example bas-usage."
+      "description": "Scope id, for example device-control-usage."
     },
     "label": {
       "type": "string",

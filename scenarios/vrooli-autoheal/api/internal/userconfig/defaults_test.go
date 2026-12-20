@@ -17,3 +17,10 @@ func TestStaleServiceBinaryHealsOnWarning(t *testing.T) {
 		t.Fatalf("AutoHealOn = %q; a warning-level finding never fires on \"critical\"", got.AutoHealOn)
 	}
 }
+
+func TestAgentMemoryDefaultRecoveryRequiresCriticalPressure(t *testing.T) {
+	got := GetCheckDefaults("system-agent-memory")
+	if !got.Enabled || !got.AutoHeal || got.AutoHealOn != "critical" || got.IntervalSeconds != 15 {
+		t.Fatalf("unexpected session memory policy: %+v", got)
+	}
+}

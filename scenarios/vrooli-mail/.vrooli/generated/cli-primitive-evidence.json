@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "vrooli-mail",
   "generator": "v1.0.0",
-  "manifest_hash": "f8a1ea699f5c1fda4eaabbedae7b208b795963258425babca2f9866582e7da1a",
+  "manifest_hash": "bfcd4da14c2d28c65e88bbb71452c9d126d7c22f5e7a9730b79236d065e2ae8a",
   "commands": [
     {
       "path": "accounts access-settings",
@@ -85,6 +85,12 @@
       "binding": "vrooli.vrooli_mail.v1.accounts.AccountsService.RenewReadGrant",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "accounts review-read",
+      "group": "accounts",
+      "command": "review-read",
+      "declared_exception": "external_delegation"
     },
     {
       "path": "accounts revoke-background",

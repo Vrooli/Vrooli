@@ -293,6 +293,16 @@
         "purpose": "Human owner authentication for the same-origin password-manager UI",
         "degraded_behavior": "The local owner-token and first-owner enrollment paths remain available when Scenario Authenticator is stopped; browser sign-in reports an explicit provider-unavailable error.",
         "startup_policy": "try_start"
+      },
+      "device-control": {
+        "degraded_behavior": "Browser sign-in stays unavailable until Device Control starts. Vault custody and other supported operations remain available.",
+        "description": "Use protected browser sessions for explicitly authorized sign-ins.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Protected browser operations use the private Device Control socket and a document-bound lease.",
+        "startup_policy": "ignore",
+        "type": "scenario"
       }
     }
   },

@@ -231,7 +231,11 @@ a migration handoff with a planned retirement path back into
 - [`TESTING.md`](TESTING.md) — test patterns
 - [`../guides/troubleshooting.md`](../guides/troubleshooting.md) — generic-template issues
 
-### 2026-06-10 — L2 fetch substrate greenfield-rewritten; BAS inline-DOM contract notes
+> As of December 17, 2026, [Device Control handles escalation](SEAMS.md) through a private socket.
+> The November and June records below describe the previous owner. The fetcher reads a
+> verified frozen-page artifact and deletes the bundle over the same socket.
+
+### 2026-06-10 — L2 fetch substrate greenfield-rewritten; Device Control inline-DOM contract notes
 
 **Symptom (historical):** Every production L2 fetch 404'd (`research: content
 status 404`), so L2 always abstained — while all seam-injected tests stayed
@@ -242,21 +246,21 @@ deployed browserless served `/content`. A substrate route bug is invisible to
 seam tests by construction.
 
 **Original fix (historical):** `internal/research/fetch/` used an HTTP-first
-`HTTPFetcher` → `EscalatingFetcher` → BAS `CaptureService.Capture` call with
+`HTTPFetcher` → `EscalatingFetcher` → the previous provider’s `CaptureService.Capture` call with
 the then-new `inline_dom=true` contract. See DECISIONS.md 2026-06-10.
 
-**Current contract (2026-11-14):** the BAS `inline_dom` field and generic
+**Contract on 2026-11-14** the old `inline_dom` field and generic
 `DOM`/`DOM_TREE` capture artifacts have been removed after web-search moved to
 `ux-capture.v1`. The external-page escalation now accepts a complete-redaction,
 ephemeral bundle and reads only its frozen-page artifact. See the 2026-11-14
-decision row and `fetch/bas.go`.
+decision row and `fetch/browser.go`.
 
 **Constraints worth knowing:**
 - The old inline-DOM reader used an in-page EVALUATE node and exported
   `timeline.json` data. That implementation was deleted with the EX9 migration;
   its implementation detail is retained here only as historical context.
 - Browser escalation fires per-URL on HTTP failure OR thin extracted text
-  (`WEB_SEARCH_MIN_READABLE_CHARS`, default 200). With BAS down, L2 degrades
+  (`WEB_SEARCH_MIN_READABLE_CHARS`, default 200). With the browser provider down, L2 degrades
   to HTTP-only and logs `browser leg failed` — verified live 2026-06-10.
 
 ### 2026-06-10 — searxng result quality depends on the resource's image freshness

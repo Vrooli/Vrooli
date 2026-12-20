@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"os"
 	"sync"
 	"time"
 
@@ -216,7 +215,7 @@ func (c *SwapCheck) readPagingRate() (float64, error) {
 	if c.rateReader != nil {
 		return c.rateReader()
 	}
-	raw, err := os.ReadFile("/proc/vmstat")
+	raw, err := readVMStat()
 	if err != nil {
 		return 0, err
 	}

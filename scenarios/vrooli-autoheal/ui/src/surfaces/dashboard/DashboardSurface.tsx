@@ -6,6 +6,7 @@ import { selectors } from "../../consts/selectors";
 import type { CheckCategory, HealthResult, StatusResponse } from "../../lib/api";
 import { onProfilerRender } from "../../lib/profiler";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 export interface EnrichedCheck extends HealthResult {
   title?: string;
   description?: string;
@@ -82,7 +83,7 @@ const CheckGroupSection = memo(function CheckGroupSection({
 
   return (
     <div className="space-y-1.5 sm:space-y-2">
-      <button
+      <Button
         onClick={() => onToggleGroup(group)}
         className={`flex min-w-0 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm font-medium transition-colors ${config.headerClass}`}
       >
@@ -92,7 +93,7 @@ const CheckGroupSection = memo(function CheckGroupSection({
         <span className={`ml-auto text-xs font-normal ${config.countClass}`}>
           {checks.length} {checks.length === 1 ? "check" : "checks"}
         </span>
-      </button>
+      </Button>
       {!collapsed && (
         <div className="min-w-0 rounded-lg border border-border-default/70 bg-surface-elevated/40 divide-y divide-border-default/70 sm:space-y-2 sm:divide-y-0 sm:border-none sm:bg-transparent">
           {checks.map((check) => (

@@ -70,7 +70,7 @@ func productionRuntimeDeps() runtimeDeps {
 			if err != nil {
 				return authn.Config{}, err
 			}
-			return cfg.WithScenarioAuthenticator("vrooli-mail"), nil
+			return cfg.WithScenarioAuthenticator("vrooli-mail").WithManagedCloudflare("web-console"), nil
 		},
 		runServer: apiserver.Run,
 	}

@@ -18,17 +18,16 @@ import (
 	"source-ledger/internal/module"
 	"source-ledger/internal/policy"
 	internalrecall "source-ledger/internal/recall"
-	vectorcodec "source-ledger/internal/vector"
 )
 
-func Module(db *database.RoutedDB, client inference.Client, config internalrecall.Config, registry *policy.Registry, logger *log.Logger, generations *vectorcodec.SQLiteGenerationServing, exact internalrecall.RecipeQueryEmbedder, categories internalrecall.ClassificationIndex, journal *internaljournal.Service) module.Module {
+func Module(db *database.RoutedDB, client inference.Client, config internalrecall.Config, registry *policy.Registry, logger *log.Logger, source *internalrecall.SQLiteSource, exact internalrecall.RecipeQueryEmbedder, categories internalrecall.ClassificationIndex, journal *internaljournal.Service) module.Module {
 	var embedder internalrecall.QueryEmbedder = inference.Embedder{Client: client}
 	if exact != nil {
 		// Recall uses the exact persisted recipe whenever a generation is active;
 		// the gateway default remains the pre-generation fallback.
 		embedder = exactQueryEmbedder{fallback: inference.Embedder{Client: client}, exact: exact}
 	}
-	svc := internalrecall.NewService(internalrecall.NewSQLiteSource(db.Reader(), generations).WithTextSnapshot(), embedder, config)
+	svc := internalrecall.NewService(source, embedder, config)
 	svc.SetPolicyRegistry(registry)
 	svc.SetClassificationIndex(categories)
 	handler := NewConnectHandler(svc, logger, journal)

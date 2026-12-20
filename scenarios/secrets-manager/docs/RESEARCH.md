@@ -178,7 +178,7 @@ CREATE INDEX idx_secret_scans_timestamp ON secret_scans(scan_timestamp DESC);
 2. **Unit**: Go API tests, React component tests, CLI BATS tests
 3. **Integration**: API contract tests, health check validation
 4. **Performance**: Response time budgets, Lighthouse scores (UI)
-5. **Acceptance**: End-to-end user flows (UI automation via browser-automation-studio)
+5. **Acceptance**: End-to-end user flows (UI automation via Device Control)
 
 **Requirement Linking**:
 ```go

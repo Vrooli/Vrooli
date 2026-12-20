@@ -46,7 +46,7 @@ domain genuinely needs semantic recall — documented in
 | Briefs | findings (produced by research) | SQLite (`briefs` table) | `api/internal/findings/schema.sql` (planned) | Retained with their findings for provenance | One research run; holds many findings. |
 | Citations | findings | SQLite (`finding_citations` table or embedded JSON) | same | Same lifecycle as parent finding | URL + title + retrieved-at per source. |
 | Finding audit log | findings | SQLite (`finding_audit` table) | same | Append-only; retained for auditability | what/why/which-brief on every mutation. |
-| Evidence receipts and passages | evidence | SQLite (`evidence_*` tables) | `api/internal/evidence/schema.sql` | Receipt metadata retained; content may expire | Content-addressed artifacts, UTF-8-safe passage hashes, and optional BAS producer execution identity. |
+| Evidence receipts and passages | evidence | SQLite (`evidence_*` tables) | `api/internal/evidence/schema.sql` | Receipt metadata retained; content may expire | Content-addressed artifacts, UTF-8-safe passage hashes, and optional Device Control producer execution identity. |
 | Method release state | evaluation | SQLite (`method_release_state`) | `api/internal/evaluation/schema.sql` | Current, history, and suspensions retained | Restored on restart; promotion remains compare-and-swap guarded. |
 | Live-web result cache | livesearch | SQLite or in-memory (TTL'd) | n/a (derived from SearXNG) | TTL eviction only | Dampens repeated external queries. |
 | Budget governor state | livesearch | in-memory token bucket | n/a | Per-window, not durable | Caps external request rate. |

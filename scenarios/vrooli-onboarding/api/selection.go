@@ -18,6 +18,7 @@ import (
 	setupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/setup/v1"
 	resourcesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/resources"
 	selectionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/selection"
+	setupcontract "github.com/vrooli/vrooli/packages/setup-contract"
 	selectiondomain "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/selection"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -27,8 +28,8 @@ func validateSelectionContract(selection *setupv1.Selection) error {
 	if selection == nil {
 		return fmt.Errorf("setup selection is required")
 	}
-	if version := strings.TrimSpace(selection.GetSchemaVersion()); version != "" && version != "v1" {
-		return fmt.Errorf("unsupported setup selection schema version %q; supported version is %q", version, "v1")
+	if err := setupcontract.ValidateSelectionVersion(selection.GetSchemaVersion()); err != nil {
+		return err
 	}
 	return nil
 }
@@ -167,7 +168,7 @@ func (s *Server) acceptRecommendation(ctx context.Context, request *selectionv1.
 	if err != nil {
 		return nil, err
 	}
-	selection := &setupv1.Selection{SchemaVersion: "v1", Scenarios: append([]string(nil), recommendation.Scenarios...), OptionalResources: append([]string(nil), recommendation.Resources...), Apply: true}
+	selection := &setupv1.Selection{SchemaVersion: setupcontract.SelectionSchemaVersion, Scenarios: append([]string(nil), recommendation.Scenarios...), OptionalResources: append([]string(nil), recommendation.Resources...), Apply: true}
 	return &selectionv1.AcceptRecommendationResponse{Selection: selection, FirstUnsatisfiedStep: int32(firstUnsatisfiedStep(state))}, nil
 }
 
@@ -441,7 +442,7 @@ func (s *Server) effectiveHandoffSelection(ctx context.Context, request *selecti
 	if err != nil {
 		return nil, err
 	}
-	selection := &setupv1.Selection{SchemaVersion: "v1", Apply: true, OperatingMode: map[string]string{}}
+	selection := &setupv1.Selection{SchemaVersion: setupcontract.SelectionSchemaVersion, Apply: true, OperatingMode: map[string]string{}}
 	for _, model := range models {
 		if model.Enabled {
 			selection.Scenarios = append(selection.Scenarios, model.Name)
@@ -499,7 +500,7 @@ func handoffSelectionDigest(selection *setupv1.Selection) (string, error) {
 }
 
 func normalizeHandoffSelection(selection *setupv1.Selection) {
-	selection.SchemaVersion = "v1"
+	selection.SchemaVersion = setupcontract.SelectionSchemaVersion
 	selection.Apply = true
 	sort.Strings(selection.Scenarios)
 	sort.Strings(selection.OptionalResources)

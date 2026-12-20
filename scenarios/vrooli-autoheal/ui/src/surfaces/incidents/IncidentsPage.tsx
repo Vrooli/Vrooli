@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, CircleSlash, Clock, Eye, ShieldAlert } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import {
   fetchIncidentObservations,
   fetchIncidents,
@@ -12,8 +13,9 @@ import {
 } from "../../lib/api";
 import { formatRelativeTime } from "../../lib/utils";
 import { ErrorDisplay } from "../../shared/components";
-import { Badge, Button, Card } from "../../shared/ui/primitives";
+import { Badge, Card } from "../../shared/ui/primitives";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 const STATUS_OPTIONS: Array<IncidentStatus | ""> = ["open", "acknowledged", "resolved", "ignored", ""];
 const SEVERITY_OPTIONS: Array<IncidentSeverity | ""> = ["critical", "warning", "info", ""];
 const TYPE_OPTIONS: Array<IncidentType | ""> = ["host_integrity", "unclean_boot", "resource_failure", "scenario_failure", "autoheal_failure", "manual", ""];
@@ -60,15 +62,9 @@ export function IncidentsPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <select className="h-9 rounded-lg border border-border-default/70 bg-surface-overlay/40 px-3 text-sm" value={status} onChange={(event) => setStatus(event.target.value as IncidentStatus | "")}>
-            {STATUS_OPTIONS.map((option) => <option key={option || "all"} value={option}>{option || "all statuses"}</option>)}
-          </select>
-          <select className="h-9 rounded-lg border border-border-default/70 bg-surface-overlay/40 px-3 text-sm" value={severity} onChange={(event) => setSeverity(event.target.value as IncidentSeverity | "")}>
-            {SEVERITY_OPTIONS.map((option) => <option key={option || "all"} value={option}>{option || "all severities"}</option>)}
-          </select>
-          <select className="h-9 rounded-lg border border-border-default/70 bg-surface-overlay/40 px-3 text-sm" value={type} onChange={(event) => setType(event.target.value as IncidentType | "")}>
-            {TYPE_OPTIONS.map((option) => <option key={option || "all"} value={option}>{option || "all types"}</option>)}
-          </select>
+          <Select variant="compact" value={status} onChange={(event) => setStatus(event.target.value as IncidentStatus | "")} aria-label="Filter by status" options={STATUS_OPTIONS.map((option) => ({ value: option, label: option || "all statuses" }))} />
+          <Select variant="compact" value={severity} onChange={(event) => setSeverity(event.target.value as IncidentSeverity | "")} aria-label="Filter by severity" options={SEVERITY_OPTIONS.map((option) => ({ value: option, label: option || "all severities" }))} />
+          <Select variant="compact" value={type} onChange={(event) => setType(event.target.value as IncidentType | "")} aria-label="Filter by incident type" options={TYPE_OPTIONS.map((option) => ({ value: option, label: option || "all types" }))} />
         </div>
       </div>
 
@@ -82,7 +78,7 @@ export function IncidentsPage() {
             {incidents.length === 0 ? (
               <p className="rounded-lg bg-surface-overlay/30 p-3 text-sm text-text-muted">No incidents match the selected filters.</p>
             ) : incidents.map((incident) => (
-              <button
+              <Button
                 key={incident.id}
                 className={`w-full rounded-lg border p-3 text-left transition-colors ${selectedIncident?.id === incident.id ? "border-accent-primary bg-accent-primary/10" : "border-border-default/60 bg-surface-overlay/20 hover:bg-surface-overlay/40"}`}
                 onClick={() => setSelectedId(incident.id)}
@@ -99,7 +95,7 @@ export function IncidentsPage() {
                   <span>events {incident.eventCount}</span>
                   <span>observations {incident.observationCount}</span>
                 </div>
-              </button>
+              </Button>
             ))}
           </div>
         </Card>

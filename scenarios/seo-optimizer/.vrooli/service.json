@@ -6,6 +6,7 @@
     "profile": "scenario_authenticator",
     "provider": "scenario-authenticator",
     "resource": "seo-optimizer",
+    "audience": "scenario-authenticator:seo-optimizer",
     "protected_routes": [
       "/api/v1/due-work",
       "/api/v1/due-work/items"

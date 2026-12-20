@@ -6,6 +6,7 @@ import { Play, Square, RotateCcw, FileText, Loader2, AlertTriangle, CheckCircle2
 import { fetchCheckActions, executeAction, type RecoveryAction, type ActionResult } from "../../lib/api";
 import { CodePreview } from "./CodePreview";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 interface ActionButtonsProps {
   checkId: string;
   category?: string;
@@ -132,7 +133,7 @@ export function ActionButtons({ checkId, category, compact = false }: ActionButt
         {availableActions.map((action) => {
           const Icon = actionIcons[action.id] || Play;
           return (
-            <button
+            <Button
               key={action.id}
               onClick={(e) => {
                 e.stopPropagation();
@@ -152,7 +153,7 @@ export function ActionButtons({ checkId, category, compact = false }: ActionButt
                 <Icon size={iconSize} />
               )}
               <span className="break-words">{action.name}</span>
-            </button>
+            </Button>
           );
         })}
 
@@ -187,7 +188,7 @@ export function ActionButtons({ checkId, category, compact = false }: ActionButt
                 {confirmAction.id === "restart" && " This will cause brief downtime."}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button
+                <Button
                   onClick={(e) => {
                     e.stopPropagation();
                     handleConfirm();
@@ -196,8 +197,8 @@ export function ActionButtons({ checkId, category, compact = false }: ActionButt
                   className="rounded bg-accent-warning px-3 py-1 text-xs font-medium text-text-inverse transition-colors hover:bg-accent-warning/80 disabled:opacity-50"
                 >
                   {executeMutation.isPending ? "Executing..." : "Confirm"}
-                </button>
-                <button
+                </Button>
+                <Button
                   onClick={(e) => {
                     e.stopPropagation();
                     setConfirmAction(null);
@@ -206,7 +207,7 @@ export function ActionButtons({ checkId, category, compact = false }: ActionButt
                   className="rounded border border-border-default/70 px-3 py-1 text-xs text-text-primary transition-colors hover:bg-surface-overlay/40"
                 >
                   Cancel
-                </button>
+                </Button>
               </div>
             </div>
           </div>
@@ -236,7 +237,7 @@ export function ActionButtons({ checkId, category, compact = false }: ActionButt
               {lastResult.error && (
                 <p className="mt-1 text-xs text-accent-danger">{lastResult.error}</p>
               )}
-              <button
+              <Button
                 onClick={(e) => {
                   e.stopPropagation();
                   setLastResult(null);
@@ -244,7 +245,7 @@ export function ActionButtons({ checkId, category, compact = false }: ActionButt
                 className="mt-2 text-xs text-text-muted transition-colors hover:text-text-primary"
               >
                 Dismiss
-              </button>
+              </Button>
             </div>
           </div>
         </div>

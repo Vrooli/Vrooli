@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { initIframeBridgeChild } from '@vrooli/iframe-bridge/child'
+import { initSpatialNav } from '@vrooli/iframe-bridge/spatial'
 import App from './App.jsx'
 import './index.css'
 
@@ -32,6 +33,7 @@ if (!rootElement) {
   throw new Error('Root element #root not found')
 }
 
+initSpatialNav()
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <App />

@@ -3,19 +3,24 @@ package accounts
 import (
 	"context"
 	"fmt"
+	"github.com/vrooli/api-core/authn"
+	"net"
+	"net/http"
+	"net/url"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/cliutil"
 	accountsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/accounts"
 	accountsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/accounts/accounts_v1connect"
 )
 
 func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
 	httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
-	h := &handlers{client: accountsconnect.NewAccountsServiceClient(httpClient, baseURL)}
+	h := &handlers{baseURL: baseURL, client: accountsconnect.NewAccountsServiceClient(httpClient, baseURL)}
 	service := accountsconnect.AccountsServiceName + "."
-	return cliapp.LoadFromManifestPrimitives(manifest, "accounts", map[string]cliapp.PrimitiveHandler{
+	group, err := cliapp.LoadFromManifestPrimitives(manifest, "accounts", map[string]cliapp.PrimitiveHandler{
 		service + "ListAccounts":         cliapp.ProtoList(h.list, h.listReport),
 		service + "GetAccount":           cliapp.ProtoList(h.get, h.getReport),
 		service + "GetAccessSettings":    cliapp.ProtoList(h.getAccessSettings, h.accessSettingsReport),
@@ -34,11 +39,75 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		service + "GrantSend":            cliapp.ProtoMutation(h.grantSend, h.grantSendReport),
 		service + "RevokeSend":           cliapp.ProtoMutation(h.revokeSend, h.revokeSendReport),
 	})
+	if err != nil {
+		return cliapp.SubcommandGroup{}, err
+	}
+	group.Subcommands = append(group.Subcommands, cliapp.Command{
+		Name: "review-read", Description: "Request one hour of read access for an agent session from an independent owner terminal",
+		Args: cliapp.ArgSchema{Flags: []cliapp.Flag{
+			{Name: "local-owner", Bool: true, Description: "Verify the owner on this machine"},
+			{Name: "session", Required: true, Description: "Exact live Vrooli agent session"},
+			{Name: "account", Description: "Exact local account ID or mailbox address when several are registered"},
+		}},
+		Architecture: cliapp.CommandArchitecture{Exception: cliapp.ExceptionExternalDelegation, ExceptionReason: "Select owner recovery metadata and delegate human approval to Agent Manager"},
+		RunCtx:       h.reviewRead,
+	})
+	return group, nil
+}
+
+// clientFor returns the request client and, for --local-owner, the one-request
+// local owner token. Local owner access is limited to an independent terminal
+// on loopback and never enables a configured default token to stand in for it.
+func (h *handlers) clientFor(ctx cliapp.OperationContext) (accountsconnect.AccountsServiceClient, string, error) {
+	if !ctx.FlagDeclared("local-owner") || !ctx.BoolFlag("local-owner") {
+		return h.client, "", nil
+	}
+	u, err := url.Parse(h.baseURL)
+	if err != nil || u.User != nil || u.Scheme != "http" || (!net.ParseIP(u.Hostname()).IsLoopback() && u.Hostname() != "localhost") || u.Port() == "" || u.RawQuery != "" || u.Fragment != "" {
+		return nil, "", fmt.Errorf("--local-owner requires local Mail on loopback")
+	}
+	if cliutil.IsAgentControlledContext() || cliutil.IsLikelyAgentContext() {
+		return nil, "", fmt.Errorf("--local-owner requires an independent owner terminal")
+	}
+	c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	base, err := cliutil.ResolveScenarioAPIBaseURL(c, cliutil.ScenarioAPIBaseOptions{Target: "vrooli-mail"})
+	discovered, parseErr := url.Parse(base)
+	if err != nil || parseErr != nil || discovered.Port() != u.Port() {
+		return nil, "", fmt.Errorf("--local-owner requires the discovered local Mail port")
+	}
+	if err := cliutil.ConfirmLocalOwnerEligible(c); err != nil {
+		return nil, "", fmt.Errorf("local owner unavailable: %w", err)
+	}
+	login, err := authn.ExchangeLocalMachinePrincipalForResource(c, "vrooli-mail")
+	if err != nil || login.GetTokens().GetAudience() != "scenario-authenticator:vrooli-mail" || login.GetTokens().GetAccessToken() == "" {
+		return nil, "", fmt.Errorf("Mail owner exchange unavailable. Check the machine binding and registered vrooli-mail audience")
+	}
+	client := accountsconnect.NewAccountsServiceClient(&http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, "http://127.0.0.1:"+u.Port())
+	return client, login.GetTokens().GetAccessToken(), nil
+}
+
+func applyLocalOwnerToken[T any](req *connect.Request[T], token string) *connect.Request[T] {
+	if token != "" {
+		req.Header().Set("Authorization", "Bearer "+token)
+	}
+	return req
 }
 
 func (h *handlers) listRecovery(ctx cliapp.OperationContext) (*accountsv1.ListRecoveryAccountsResponse, error) {
-	resp, err := h.client.ListRecoveryAccounts(context.Background(), connect.NewRequest(&accountsv1.ListRecoveryAccountsRequest{AfterAccountId: ctx.Flag("after"), Limit: 50}))
+	req := connect.NewRequest(&accountsv1.ListRecoveryAccountsRequest{Limit: 50})
+	if ctx.FlagDeclared("after") {
+		req.Msg.AfterAccountId = ctx.Flag("after")
+	}
+	client, token, err := h.clientFor(ctx)
 	if err != nil {
+		return nil, err
+	}
+	resp, err := client.ListRecoveryAccounts(context.Background(), applyLocalOwnerToken(req, token))
+	if err != nil {
+		if token != "" {
+			return nil, cliapp.WrapAPIError("list owner recovery metadata", err, nil)
+		}
 		return nil, cliapp.WrapAPIError("list account recovery metadata", err, nil)
 	}
 	if resp == nil || resp.Msg == nil {
@@ -65,7 +134,12 @@ func (h *handlers) renewRead(ctx cliapp.OperationContext) (*accountsv1.RenewRead
 	if err != nil {
 		return nil, err
 	}
-	resp, err := h.client.RenewReadGrant(context.Background(), connect.NewRequest(&accountsv1.RenewReadGrantRequest{AccountId: ctx.Flag("account"), ExpiresAtUnix: expiry}))
+	client, token, err := h.clientFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	req := connect.NewRequest(&accountsv1.RenewReadGrantRequest{AccountId: ctx.Flag("account"), ExpiresAtUnix: expiry})
+	resp, err := client.RenewReadGrant(context.Background(), applyLocalOwnerToken(req, token))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("renew read access", err, nil)
 	}
@@ -83,7 +157,12 @@ func (h *handlers) registerAccount(ctx cliapp.OperationContext) (*accountsv1.Reg
 	if err != nil {
 		return nil, err
 	}
-	resp, err := h.client.RegisterAccount(context.Background(), connect.NewRequest(&accountsv1.RegisterAccountRequest{ConnectionId: ctx.Flag("connection"), ReadGrantExpiresAtUnix: expiry}))
+	client, token, err := h.clientFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	req := connect.NewRequest(&accountsv1.RegisterAccountRequest{ConnectionId: ctx.Flag("connection"), ReadGrantExpiresAtUnix: expiry})
+	resp, err := client.RegisterAccount(context.Background(), applyLocalOwnerToken(req, token))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("register account", err, nil)
 	}
@@ -100,7 +179,12 @@ func (h *handlers) rebindAccount(ctx cliapp.OperationContext) (*accountsv1.Rebin
 	if err != nil {
 		return nil, err
 	}
-	resp, err := h.client.RebindAccount(context.Background(), connect.NewRequest(&accountsv1.RebindAccountRequest{AccountId: ctx.Flag("account"), ConnectionId: ctx.Flag("connection"), ExpectedBindingId: ctx.Flag("expected-binding"), ReadGrantExpiresAtUnix: expiry}))
+	client, token, err := h.clientFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	req := connect.NewRequest(&accountsv1.RebindAccountRequest{AccountId: ctx.Flag("account"), ConnectionId: ctx.Flag("connection"), ExpectedBindingId: ctx.Flag("expected-binding"), ReadGrantExpiresAtUnix: expiry})
+	resp, err := client.RebindAccount(context.Background(), applyLocalOwnerToken(req, token))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("rebind account", err, nil)
 	}
@@ -114,13 +198,32 @@ func (*handlers) rebindReport(_ cliapp.OperationContext, msg *accountsv1.RebindA
 }
 
 type handlers struct {
-	client accountsconnect.AccountsServiceClient
+	baseURL string
+	client  accountsconnect.AccountsServiceClient
 }
 
-func (h *handlers) list(_ cliapp.OperationContext) (*accountsv1.ListAccountsResponse, error) {
-	resp, err := h.client.ListAccounts(context.Background(), connect.NewRequest(&accountsv1.ListAccountsRequest{}))
+const agentReadHint = `Have the owner run vrooli-mail accounts review-read --local-owner --session SESSION in a separate terminal. Alternatively ask for the local account ID from vrooli-mail accounts recovery-list --local-owner. To request owner approval for that account, replace ACCOUNT_ID and run vrooli agent authorize "$VROOLI_AGENT_SESSION" --policy mail-reading --target vrooli-mail:account/ACCOUNT_ID --expires-in 1h --reason "Read the selected Mail account"`
+
+func accountReadError(action string, err error) error {
+	switch connect.CodeOf(err) {
+	case connect.CodeUnauthenticated, connect.CodePermissionDenied:
+		hint := "Use a verified Mail owner session with vrooli-mail:read"
+		if cliutil.IsAgentControlledContext() {
+			hint = agentReadHint
+		}
+		return fmt.Errorf("%s: %w (%s)", action, err, hint)
+	}
+	return fmt.Errorf("%s: %w", action, err)
+}
+
+func (h *handlers) list(ctx cliapp.OperationContext) (*accountsv1.ListAccountsResponse, error) {
+	client, token, err := h.clientFor(ctx)
 	if err != nil {
-		return nil, cliapp.WrapAPIError("list accounts", err, nil)
+		return nil, err
+	}
+	resp, err := client.ListAccounts(context.Background(), applyLocalOwnerToken(connect.NewRequest(&accountsv1.ListAccountsRequest{}), token))
+	if err != nil {
+		return nil, accountReadError("list accounts", err)
 	}
 	if resp == nil || resp.Msg == nil {
 		return nil, fmt.Errorf("server returned no account list")
@@ -133,15 +236,22 @@ func (h *handlers) listReport(_ cliapp.OperationContext, msg *accountsv1.ListAcc
 		items = append(items, formatAccount(a))
 	}
 	summary := []string{fmt.Sprintf("Found %d permitted account(s).", len(items))}
+	if len(items) == 0 && !msg.Incomplete && cliutil.IsAgentControlledContext() {
+		summary = append(summary, agentReadHint)
+	}
 	if msg.Incomplete {
 		summary = append(summary, "Some permitted accounts could not be checked; the list may be incomplete.")
 	}
 	return cliapp.ListReport{Summary: summary, ResultsHeading: "Accounts", Results: items}
 }
 func (h *handlers) get(ctx cliapp.OperationContext) (*accountsv1.GetAccountResponse, error) {
-	resp, err := h.client.GetAccount(context.Background(), connect.NewRequest(&accountsv1.GetAccountRequest{AccountId: ctx.Positional("id")}))
+	client, token, err := h.clientFor(ctx)
 	if err != nil {
-		return nil, cliapp.WrapAPIError("get account", err, nil)
+		return nil, err
+	}
+	resp, err := client.GetAccount(context.Background(), applyLocalOwnerToken(connect.NewRequest(&accountsv1.GetAccountRequest{AccountId: ctx.Positional("id")}), token))
+	if err != nil {
+		return nil, accountReadError("get account", err)
 	}
 	if resp == nil || resp.Msg == nil || resp.Msg.Account == nil {
 		return nil, fmt.Errorf("server returned no account")

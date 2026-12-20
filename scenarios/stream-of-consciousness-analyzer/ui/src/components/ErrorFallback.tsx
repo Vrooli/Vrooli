@@ -3,6 +3,7 @@
 // PanelErrorBoundary (per-panel). Consolidates the duplicated alert
 // layout so styling and messaging are consistent.
 import { AlertTriangle, RefreshCw } from "lucide-react";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 interface Props {
   /** Main message shown to the user */
@@ -33,20 +34,20 @@ export function ErrorFallback({
       <p className="text-sm text-slate-400 mb-3">{message}</p>
       {detail && <p className="text-xs text-slate-500 mb-4">{detail}</p>}
       <div className="flex items-center justify-center gap-3">
-        <button
+        <RclButton type="submit"
           onClick={onRetry}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 text-sm text-white hover:bg-white/20"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           {retryLabel}
-        </button>
+        </RclButton>
         {secondaryAction && (
-          <button
+          <RclButton type="submit"
             onClick={secondaryAction.onClick}
             className="px-3 py-1.5 rounded-lg border border-white/10 text-slate-400 hover:text-white hover:border-white/20 text-sm"
           >
             {secondaryAction.label}
-          </button>
+          </RclButton>
         )}
       </div>
     </div>

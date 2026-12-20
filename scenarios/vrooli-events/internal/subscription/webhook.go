@@ -46,6 +46,12 @@ type WebhookPayload struct {
 	SourceScenario string      `json:"source_scenario"`
 	Payload        interface{} `json:"payload,omitempty"`
 	DeliveredAt    string      `json:"delivered_at"`
+	// PublisherVerified is present (true) only when Vrooli Events proved
+	// SourceScenario from the publisher's own "<source>-event-publisher"
+	// principal at ingest. Absent means unproven: no credential, a token for
+	// another source, an invalid token, or an authenticator that could not be
+	// reached. The delivery signature covers it, so a subscriber may rely on it.
+	PublisherVerified bool `json:"publisher_verified,omitempty"`
 }
 
 // Deliver sends the payload to the webhook URL and returns nil on success.

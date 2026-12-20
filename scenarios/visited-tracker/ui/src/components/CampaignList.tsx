@@ -6,12 +6,14 @@ import { Plus, RefreshCw, Search, Inbox, Terminal, HelpCircle, AlertCircle, X } 
 import { fetchCampaigns, deleteCampaign } from "../lib/api";
 import { CampaignCard } from "./CampaignCard";
 import { CampaignCardSkeleton } from "./CampaignCardSkeleton";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-import { Badge } from "./ui/badge";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { CliCommand } from "./CliCommand";
-import { useToast } from "./ui/toast";
-import { ConfirmDialog } from "./ui/confirm-dialog";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 interface CampaignListProps {
   onViewCampaign: (id: string) => void;
@@ -27,7 +29,7 @@ export function CampaignList({ onViewCampaign, onCreateClick, onHelpClick }: Cam
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const queryClient = useQueryClient();
-  const { showToast } = useToast();
+  const { push } = useToastActions();
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["campaigns"],
@@ -44,10 +46,10 @@ export function CampaignList({ onViewCampaign, onCreateClick, onHelpClick }: Cam
     mutationFn: deleteCampaign,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["campaigns"] });
-      showToast("Campaign deleted successfully", "success");
+      push({ title: "Campaign deleted successfully", tone: "success" });
     },
     onError: (error) => {
-      showToast(`Failed to delete campaign: ${(error as Error).message}`, "error");
+      push({ title: `Failed to delete campaign: ${(error as Error).message}`, tone: "error" });
     }
   });
 
@@ -175,7 +177,7 @@ export function CampaignList({ onViewCampaign, onCreateClick, onHelpClick }: Cam
 
         {/* Controls */}
         <div className="mb-4 sm:mb-6 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-3" role="toolbar" aria-label="Campaign controls">
-          <Button onClick={onCreateClick} className="w-full sm:w-auto order-1" size="default">
+          <Button onClick={onCreateClick} className="w-full sm:w-auto order-1" size="lg">
             <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
             <span className="hidden xs:inline">New Campaign</span>
             <span className="xs:hidden">New</span>
@@ -193,41 +195,29 @@ export function CampaignList({ onViewCampaign, onCreateClick, onHelpClick }: Cam
             />
           </div>
 
-          <select
+          <RclSelect options={[{ value: "", label: "All Status" }, { value: "active", label: "Active" }, { value: "completed", label: "Completed" }, { value: "archived", label: "Archived" }]}
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onValueChange={(selectedValue) => setStatusFilter(selectedValue)}
             className="h-10 sm:h-11 rounded-lg border border-white/10 bg-white/5 px-3 sm:px-4 text-xs sm:text-sm text-slate-50 focus-visible:border-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20 w-full sm:w-auto order-4 sm:order-3"
             aria-label="Filter by status"
-          >
-            <option value="">All Status</option>
-            <option value="active">Active</option>
-            <option value="completed">Completed</option>
-            <option value="archived">Archived</option>
-          </select>
+          ></RclSelect>
 
-          <select
+          <RclSelect options={[{ value: "", label: "All Agents" }, ...uniqueAgents.map((agent) => ({ value: String(agent), label: String(agent) }))]}
             value={agentFilter}
-            onChange={(e) => setAgentFilter(e.target.value)}
+            onValueChange={(selectedValue) => setAgentFilter(selectedValue)}
             className="h-10 sm:h-11 rounded-lg border border-white/10 bg-white/5 px-3 sm:px-4 text-xs sm:text-sm text-slate-50 focus-visible:border-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20 w-full sm:w-auto order-5 sm:order-4"
             aria-label="Filter by agent"
-          >
-            <option value="">All Agents</option>
-            {uniqueAgents.map((agent) => (
-              <option key={agent} value={agent}>
-                {agent}
-              </option>
-            ))}
-          </select>
+          ></RclSelect>
 
           <Button
             variant="outline"
             onClick={() => refetch()}
             aria-label="Refresh campaign list"
             className="w-full sm:w-auto order-2 sm:order-5"
-            size="default"
+            size="lg"
             disabled={isLoading}
-          >
-            <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+
+            ><RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span className="hidden xs:inline">{isLoading ? 'Loading...' : 'Refresh'}</span>
             <span className="xs:hidden">↻</span>
           </Button>
@@ -238,39 +228,39 @@ export function CampaignList({ onViewCampaign, onCreateClick, onHelpClick }: Cam
           <div className="mb-4 flex flex-wrap items-center gap-2" role="status" aria-live="polite" aria-label="Active filters">
             <span className="text-xs text-slate-400">Active filters:</span>
             {searchTerm && (
-              <Badge variant="secondary" className="flex items-center gap-1 px-2 py-1">
+              <Badge tone="neutral" className="flex items-center gap-1 px-2 py-1">
                 <span className="text-xs">Search: {searchTerm}</span>
-                <button
+                <RclButton type="submit"
                   onClick={() => setSearchTerm("")}
                   className="ml-1 hover:bg-white/10 rounded-full p-0.5"
                   aria-label="Clear search filter"
                 >
                   <X className="h-3 w-3" aria-hidden="true" />
-                </button>
+                </RclButton>
               </Badge>
             )}
             {statusFilter && (
-              <Badge variant="secondary" className="flex items-center gap-1 px-2 py-1">
+              <Badge tone="neutral" className="flex items-center gap-1 px-2 py-1">
                 <span className="text-xs">Status: {statusFilter}</span>
-                <button
+                <RclButton type="submit"
                   onClick={() => setStatusFilter("")}
                   className="ml-1 hover:bg-white/10 rounded-full p-0.5"
                   aria-label="Clear status filter"
                 >
                   <X className="h-3 w-3" aria-hidden="true" />
-                </button>
+                </RclButton>
               </Badge>
             )}
             {agentFilter && (
-              <Badge variant="secondary" className="flex items-center gap-1 px-2 py-1">
+              <Badge tone="neutral" className="flex items-center gap-1 px-2 py-1">
                 <span className="text-xs">Agent: {agentFilter}</span>
-                <button
+                <RclButton type="submit"
                   onClick={() => setAgentFilter("")}
                   className="ml-1 hover:bg-white/10 rounded-full p-0.5"
                   aria-label="Clear agent filter"
                 >
                   <X className="h-3 w-3" aria-hidden="true" />
-                </button>
+                </RclButton>
               </Badge>
             )}
             <Button
@@ -350,8 +340,8 @@ export function CampaignList({ onViewCampaign, onCreateClick, onHelpClick }: Cam
                   </div>
 
                   <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 justify-center">
-                    <Button onClick={onCreateClick} variant="outline" size="lg" className="w-full sm:w-auto" aria-label="Create a campaign manually (optional)">
-                      <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+                    <Button onClick={onCreateClick} variant="outline" size="xl" className="w-full sm:w-auto" aria-label="Create a campaign manually (optional)"
+                      ><Plus className="mr-2 h-4 w-4" aria-hidden="true" />
                       Create Campaign Manually
                     </Button>
                   </div>
@@ -381,8 +371,8 @@ export function CampaignList({ onViewCampaign, onCreateClick, onHelpClick }: Cam
                     setSearchTerm("");
                     setStatusFilter("");
                     setAgentFilter("");
-                  }} aria-label="Clear all filters to show all campaigns">
-                    Clear All Filters
+                  }} aria-label="Clear all filters to show all campaigns"
+                    >Clear All Filters
                   </Button>
                 </div>
               )}
@@ -403,19 +393,13 @@ export function CampaignList({ onViewCampaign, onCreateClick, onHelpClick }: Cam
         </main>
       </div>
 
-      <ConfirmDialog
+      <AlertDialog
         open={!!confirmDelete}
-        onOpenChange={(open) => !open && setConfirmDelete(null)}
         title="Delete Campaign"
-        description={
-          <>
-            Are you sure you want to delete campaign <strong>"{confirmDelete?.name}"</strong>?
-            <br /><br />
-            This will permanently delete all visit tracking data for this campaign.
-          </>
-        }
+        description={`Are you sure you want to delete campaign "${confirmDelete?.name}"? This will permanently delete all visit tracking data for this campaign.`}
         confirmLabel="Delete Campaign"
-        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => { handleConfirmDelete(); setConfirmDelete(null); }}
         destructive
       />
     </div>

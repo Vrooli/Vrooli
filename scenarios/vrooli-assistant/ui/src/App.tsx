@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Button } from '@vrooli/react-component-library/Button/2.2.14';
+import { Button } from '@vrooli/react-component-library/Button/2';
+import { Form as RclForm } from '@vrooli/react-component-library/Form/1';
+import { Checkbox as RclCheckbox } from '@vrooli/react-component-library/Checkbox/1';
+import { Select as RclSelect } from '@vrooli/react-component-library/Select/1';
 import {
   captureIssue,
   fetchAssistantStatus,
@@ -12,6 +15,17 @@ import {
   type HistoryIssueSummary,
   type IssueDetail,
 } from './api';
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import {
+  Table as RclTable,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@vrooli/react-component-library/Table/1';
 
 type TabId = 'capture' | 'history' | 'status';
 
@@ -338,7 +352,7 @@ function App(): JSX.Element {
 
         <nav className="app-nav" aria-label="Assistant sections">
           {tabOrder.map((tab) => (
-            <button
+            <RclButton
               key={tab.id}
               type="button"
               className={activeTab === tab.id ? 'nav-button active' : 'nav-button'}
@@ -348,14 +362,14 @@ function App(): JSX.Element {
               }}
             >
               {tab.label}
-            </button>
+            </RclButton>
           ))}
         </nav>
 
         <div className="app-header-actions">
-          <button type="button" className="ghost" onClick={syncContextFromPreview}>
+          <RclButton type="button" className="ghost" onClick={syncContextFromPreview}>
             Sync preview context
-          </button>
+          </RclButton>
           {statusSummary}
         </div>
       </header>
@@ -388,7 +402,7 @@ function App(): JSX.Element {
                 </ul>
               </section>
 
-              <form className="capture-grid" onSubmit={handleSubmit}>
+              <RclForm mode="native" className="capture-grid" onSubmit={handleSubmit}>
                 <article className="card capture-card" aria-label="Assistant overlay replica">
                   <header className="card-header">
                     <div>
@@ -418,14 +432,14 @@ function App(): JSX.Element {
                         )}
                       </dl>
                     </div>
-                    <button type="button" className="ghost" onClick={markScreenshotUnavailable}>
+                    <RclButton type="button" className="ghost" onClick={markScreenshotUnavailable}>
                       Capture screenshot
-                    </button>
+                    </RclButton>
                   </div>
 
                   <label className="field" htmlFor="description">
                     <span>Description</span>
-                    <textarea
+                    <RclTextarea
                       id="description"
                       value={formState.description}
                       onChange={(event) => updateFormField('description', event.target.value)}
@@ -438,34 +452,28 @@ function App(): JSX.Element {
                   <div className="field-row">
                     <label className="field" htmlFor="agentType">
                       <span>Agent hand-off</span>
-                      <select
+                      <RclSelect
                         id="agentType"
                         value={formState.agentType}
-                        onChange={(event) => {
-                          const value = event.target.value as AgentType;
+                        options={agentOptions}
+                        onValueChange={(selectedValue) => {
+                          const value = selectedValue as AgentType;
                           updateFormField('agentType', value);
                           if (value === 'none') {
                             updateFormField('spawnAgent', false);
                           }
                         }}
-                      >
-                        {agentOptions.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     </label>
 
-                    <label className={formState.agentType === 'none' ? 'toggle disabled' : 'toggle'}>
-                      <input
-                        type="checkbox"
-                        checked={formState.spawnAgent && formState.agentType !== 'none'}
-                        onChange={(event) => updateFormField('spawnAgent', event.target.checked)}
-                        disabled={formState.agentType === 'none'}
-                      />
-                      <span>Spawn agent after submit</span>
-                    </label>
+                    <RclCheckbox
+                      className={formState.agentType === 'none' ? 'toggle disabled' : 'toggle'}
+                      label="Spawn agent after submit"
+                      labelPlacement="end"
+                      checked={formState.spawnAgent && formState.agentType !== 'none'}
+                      onChange={(event) => updateFormField('spawnAgent', event.target.checked)}
+                      disabled={formState.agentType === 'none'}
+                    />
                   </div>
 
                   <footer className="card-footer">
@@ -473,9 +481,9 @@ function App(): JSX.Element {
                       <span>Shortcut</span>
                       <strong>Cmd/Ctrl + Enter</strong>
                     </div>
-                    <button type="submit" className="primary" disabled={isSubmitting}>
+                    <RclButton type="submit" className="primary" disabled={isSubmitting}>
                       {isSubmitting ? 'Submitting…' : 'Submit issue'}
-                    </button>
+                    </RclButton>
                   </footer>
                 </article>
 
@@ -485,9 +493,9 @@ function App(): JSX.Element {
                       <h3>Context & metadata</h3>
                       <p>Make sure the issue is tied to the right scenario and preview.</p>
                     </div>
-                    <button type="button" className="ghost" onClick={syncContextFromPreview}>
+                    <RclButton type="button" className="ghost" onClick={syncContextFromPreview}>
                       Sync from preview
-                    </button>
+                    </RclButton>
                   </header>
 
                   {contextSyncedAt && (
@@ -496,7 +504,7 @@ function App(): JSX.Element {
 
                   <label className="field" htmlFor="scenarioName">
                     <span>Scenario</span>
-                    <input
+                    <RclInput
                       id="scenarioName"
                       type="text"
                       value={formState.scenarioName}
@@ -507,7 +515,7 @@ function App(): JSX.Element {
 
                   <label className="field" htmlFor="url">
                     <span>URL / location</span>
-                    <input
+                    <RclInput
                       id="url"
                       type="url"
                       value={formState.url}
@@ -518,7 +526,7 @@ function App(): JSX.Element {
 
                   <label className="field" htmlFor="tags">
                     <span>Tags (comma separated)</span>
-                    <input
+                    <RclInput
                       id="tags"
                       type="text"
                       value={formState.tags}
@@ -529,7 +537,7 @@ function App(): JSX.Element {
 
                   <label className="field" htmlFor="contextNotes">
                     <span>Additional context</span>
-                    <textarea
+                    <RclTextarea
                       id="contextNotes"
                       value={formState.contextNotes}
                       onChange={(event) => updateFormField('contextNotes', event.target.value)}
@@ -543,7 +551,7 @@ function App(): JSX.Element {
                     see in the preview.
                   </p>
                 </aside>
-              </form>
+              </RclForm>
             </>
           )}
 
@@ -551,103 +559,104 @@ function App(): JSX.Element {
             <section className="card history-card">
               <header className="card-header">
                 <div>
-                  <h2>Recent issue history</h2>
+                  <h2 id="history-table-heading">Recent issue history</h2>
                   <p>Track captured work, spawn follow-up agents, or update status.</p>
                 </div>
-                <button type="button" onClick={() => void refreshHistory()} disabled={historyLoading} className="ghost">
+                <RclButton type="button" onClick={() => void refreshHistory()} disabled={historyLoading} className="ghost">
                   {historyLoading ? 'Refreshing…' : 'Refresh'}
-                </button>
+                </RclButton>
               </header>
 
               <div className="history-layout">
                 <div className="history-table-wrapper">
-                  <table className="history-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Captured</th>
-                        <th scope="col">Scenario</th>
-                        <th scope="col">Description</th>
-                        <th scope="col">Status & actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                  <RclTable mode="semantic" aria-labelledby="history-table-heading" className="history-table">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Captured</TableHead>
+                        <TableHead>Scenario</TableHead>
+                        <TableHead>Description</TableHead>
+                        <TableHead>Status & actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {historyLoading && (
-                        <tr>
-                          <td colSpan={4} className="empty-state">
+                        <TableRow>
+                          <TableCell colSpan={4} className="empty-state">
                             Loading history…
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       )}
                       {!historyLoading && history.length === 0 && (
-                        <tr>
-                          <td colSpan={4} className="empty-state">
+                        <TableRow>
+                          <TableCell colSpan={4} className="empty-state">
                             No issues captured yet. Capture one to see it here.
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       )}
                       {history.map((issue) => {
                         const normalizedStatus = issue.status.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                         const isSelected = selectedIssueId === issue.id;
                         return (
-                          <tr key={issue.id} className={isSelected ? 'selected' : undefined}>
-                            <td data-title="Captured">
+                          <TableRow key={issue.id} className={isSelected ? 'selected' : undefined}>
+                            <TableCell data-title="Captured">
                               <div className="history-when">
                                 <time dateTime={issue.timestamp}>{formatTimestamp(issue.timestamp)}</time>
-                                <button
+                                <RclButton
                                   type="button"
                                   className="link-button"
                                   onClick={() => void handleSelectIssue(issue.id)}
                                   disabled={issueDetailLoading && selectedIssueId === issue.id}
                                 >
                                   {issueDetailLoading && selectedIssueId === issue.id ? 'Loading…' : 'Inspect'}
-                                </button>
+                                </RclButton>
                               </div>
-                            </td>
-                            <td data-title="Scenario">{issue.scenario_name || '—'}</td>
-                            <td data-title="Description" className="history-description">
+                            </TableCell>
+                            <TableCell data-title="Scenario">{issue.scenario_name || '—'}</TableCell>
+                            <TableCell data-title="Description" className="history-description">
                               {issue.description}
-                            </td>
-                            <td data-title="Status & actions">
+                            </TableCell>
+                            <TableCell data-title="Status & actions">
                               <div className="history-status">
                                 <span className={`status-chip status-chip-${normalizedStatus}`}>{issue.status}</span>
                                 {issue.agent_session_id && (
                                   <span className="history-session">Session {issue.agent_session_id.slice(0, 8)}</span>
                                 )}
                                 <div className="history-actions">
-                                  <button
+                                  <RclButton
                                     type="button"
                                     className="ghost"
                                     onClick={() => void handleSpawnAgent(issue.id, issue.description)}
                                   >
                                     Spawn agent
-                                  </button>
-                                  <select
+                                  </RclButton>
+                                  <RclSelect
                                     value={issue.status}
-                                    onChange={(event) => void handleStatusUpdate(issue.id, event.target.value)}
-                                  >
-                                    <option value="new">new</option>
-                                    <option value="triaged">triaged</option>
-                                    <option value="in_progress">in_progress</option>
-                                    <option value="completed">completed</option>
-                                    <option value="blocked">blocked</option>
-                                  </select>
+                                    options={[
+                                      { value: 'new', label: 'new' },
+                                      { value: 'triaged', label: 'triaged' },
+                                      { value: 'in_progress', label: 'in_progress' },
+                                      { value: 'completed', label: 'completed' },
+                                      { value: 'blocked', label: 'blocked' },
+                                    ]}
+                                    onValueChange={(selectedValue) => void handleStatusUpdate(issue.id, selectedValue)}
+                                  />
                                 </div>
                               </div>
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         );
                       })}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </RclTable>
                 </div>
 
                 {issueDetail && selectedIssueId && (
                   <aside className="issue-detail-card" aria-live="polite">
                     <header>
                       <h3>Issue detail</h3>
-                      <button type="button" className="ghost" onClick={() => setSelectedIssueId(null)}>
+                      <RclButton type="button" className="ghost" onClick={() => setSelectedIssueId(null)}>
                         Close
-                      </button>
+                      </RclButton>
                     </header>
                     <dl>
                       <div>
@@ -710,9 +719,9 @@ function App(): JSX.Element {
                   <h2>Assistant service status</h2>
                   <p>Ensure the API is reachable before attempting captures from the browser UI.</p>
                 </div>
-                <button type="button" onClick={() => void refreshStatus()} disabled={statusLoading} className="ghost">
+                <RclButton type="button" onClick={() => void refreshStatus()} disabled={statusLoading} className="ghost">
                   {statusLoading ? 'Refreshing…' : 'Refresh'}
-                </button>
+                </RclButton>
               </header>
 
               {assistantStatus ? (

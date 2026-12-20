@@ -36,12 +36,12 @@ const (
 
 // Hit is one cited search result.
 type Hit struct {
-	Citation, Path, AbsPath, Topic, Feed string
-	LineStart, LineEnd                   int
-	Heading, Snippet                     string
-	Score                                float64
-	ModifiedAt                           time.Time
-	Truncated                            bool // the file is longer than max_file_kb; only part is indexed
+	Citation, Path, AbsPath, Topic, Feed, Revision string
+	LineStart, LineEnd                             int
+	Heading, Snippet                               string
+	Score                                          float64
+	ModifiedAt                                     time.Time
+	Truncated                                      bool // the file is longer than max_file_kb; only part is indexed
 }
 
 // SyncReport says what the read-time sync did.
@@ -80,7 +80,7 @@ type Service struct {
 	store    *store
 	embedder Embedder
 	logger   *log.Logger
-	mu       sync.Mutex // one sync at a time
+	syncSlot chan struct{} // one cancellable sync at a time
 	vectors  vectorIndex
 	prioMu   sync.Mutex
 	priority []string // chunk hashes a query needed embedded first
@@ -90,14 +90,21 @@ type Service struct {
 // NewService opens the index in db (a dedicated SQLite cache database) for
 // the given corpus → root map. embedder may be nil.
 func NewService(ctx context.Context, db indexDB, roots map[string]string, embedder Embedder, logger *log.Logger) (*Service, error) {
-	st, err := openStore(ctx, db)
+	var recipe string
+	if embedder != nil {
+		recipe = embedder.RecipeID()
+		if strings.TrimSpace(recipe) == "" {
+			return nil, errors.New("file encoder requires a recipe identity")
+		}
+	}
+	st, err := openStore(ctx, db, recipe)
 	if err != nil {
 		return nil, err
 	}
 	if logger == nil {
 		logger = log.Default()
 	}
-	return &Service{roots: roots, store: st, embedder: embedder, logger: logger, queued: map[string]bool{}}, nil
+	return &Service{syncSlot: make(chan struct{}, 1), roots: roots, store: st, embedder: embedder, logger: logger, queued: map[string]bool{}}, nil
 }
 
 func (s *Service) root(corpus string) (string, string, error) {
@@ -163,6 +170,7 @@ func (s *Service) Search(ctx context.Context, q Query) (Result, error) {
 	sort.SliceStable(pool, func(i, j int) bool { return pool[i].Rank > pool[j].Rank })
 	for _, c := range distinctFilesFirst(pool, limit) {
 		result.Hits = append(result.Hits, Hit{
+			Revision: fileRevision(corpus, c.Path, c.Feed, c.FileHash, c.Size, c.MtimeNS, c.ChangedNS, c.ReadLimit),
 			Citation: fmt.Sprintf("%s#L%d-L%d", c.Path, c.LineStart, c.LineEnd), Path: c.Path,
 			AbsPath: filepath.Join(root, filepath.FromSlash(c.Path)), Topic: c.Topic, Feed: c.Feed,
 			LineStart: c.LineStart, LineEnd: c.LineEnd, Heading: c.Heading, Snippet: c.Snippet,
@@ -358,8 +366,7 @@ func (s *Service) Run(ctx context.Context, interval time.Duration) {
 	for {
 		more := false
 		for corpus := range s.roots {
-			s.syncCorpus(ctx, corpus)
-			if s.embedder != nil && s.embedBackground(ctx, corpus) {
+			if s.syncCorpus(ctx, corpus) && s.embedder != nil && s.embedBackground(ctx, corpus) {
 				more = true
 			}
 		}
@@ -377,20 +384,28 @@ func (s *Service) Run(ctx context.Context, interval time.Duration) {
 
 // syncCorpus syncs a whole corpus in bounded slices so a long first build
 // never makes a read wait behind it.
-func (s *Service) syncCorpus(ctx context.Context, corpus string) {
+func (s *Service) syncCorpus(ctx context.Context, corpus string) bool {
+	previousPending := 0
 	for ctx.Err() == nil {
 		report, _, err := s.Sync(ctx, corpus, "", readSyncBudget)
 		if err != nil {
 			s.logger.Printf("files: sync %s: %v", corpus, err)
-			return
+			return false
 		}
 		if report.Changed > 0 || report.Removed > 0 {
 			s.logger.Printf("files: synced %s: %d seen, %d changed, %d removed, %d pending in %s", corpus, report.Seen, report.Changed, report.Removed, report.Pending, report.Duration.Round(time.Millisecond))
 		}
 		if !report.Partial {
-			return
+			return true
 		}
+		// If even the walk consumed the budget, retry next interval instead
+		// of spinning and never send pending text to the encoder.
+		if previousPending > 0 && report.Pending >= previousPending {
+			return false
+		}
+		previousPending = report.Pending
 	}
+	return false
 }
 
 // queryTerms tokenises like FTS5's unicode61 tokenizer and drops one-letter

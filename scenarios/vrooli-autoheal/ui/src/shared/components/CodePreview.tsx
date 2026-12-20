@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, memo } from "react";
 import { Copy, Check } from "lucide-react";
 import { highlightCode } from "../../lib/highlighter";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 interface CodePreviewProps {
   code: string | object | null | undefined;
   language?: string;
@@ -79,7 +80,7 @@ export const CodePreview = memo(function CodePreview({
     <div className={`relative overflow-hidden rounded-lg border border-border-default/70 bg-surface-base ${className}`}>
       <div className="flex items-center justify-between gap-2 border-b border-border-default/70 bg-surface-overlay/60 px-3 py-2 sm:px-4">
         <span className="truncate font-mono text-xs text-text-muted">{displayLang}</span>
-        <button
+        <Button
           onClick={copyCode}
           className="flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-text-muted transition-colors hover:bg-surface-overlay/50 hover:text-text-primary"
           aria-label={copied ? "Copied" : "Copy code"}
@@ -96,12 +97,15 @@ export const CodePreview = memo(function CodePreview({
               <span>Copy</span>
             </>
           )}
-        </button>
+        </Button>
       </div>
 
       <div
         className="overflow-x-auto bg-surface-base"
-        style={{ maxHeight, overflowY: maxHeight !== "none" ? "auto" : undefined }}
+        style={{
+          maxHeight: maxHeight,
+          overflowY: maxHeight !== "none" ? "auto" : undefined,
+        }}
       >
         {highlightedHtml ? (
           <div

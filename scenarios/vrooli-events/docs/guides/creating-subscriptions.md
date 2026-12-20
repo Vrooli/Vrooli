@@ -27,13 +27,25 @@ Every time a `swarm-manager.backlog.item-completed.v1` event is ingested, vrooli
 POST /api/v1/hooks/events HTTP/1.1
 Host: localhost:15200
 Content-Type: application/json
-X-VrooliEvents-Subscription: sub_abc123
-X-VrooliEvents-Signature: sha256=abc123def456...
+X-Vrooli-Events-Event-ID: 0f3c…
+X-Vrooli-Events-Idempotency-Key: 0f3c…
+X-Vrooli-Events-Signature: sha256=abc123def456...
 
-{"eventId":"swarm-manager.backlog.item-completed.v1","sourceScenario":"swarm-manager",...}
+{"event_id":"0f3c…","event_type":"swarm-manager.backlog.item-completed.v1","source_scenario":"swarm-manager","payload":{…},"delivered_at":"2026-12-19T07:30:00Z","publisher_verified":true}
 ```
 
-The HMAC-SHA256 signature lets receivers verify the event came from vrooli-events.
+The HMAC-SHA256 signature over the body lets receivers verify the event came
+from vrooli-events.
+
+`source_scenario` is what the publisher claimed. `publisher_verified` is present,
+and `true`, only when vrooli-events proved that claim at ingest from the
+publisher's own `<source>-event-publisher` principal (see
+[Publisher proof](../reference/api-endpoints.md#publisher-proof-observation-only)).
+It is absent when the publisher presented no credential, a credential for a
+different source, an invalid one, or when the authenticator could not be reached.
+The signature covers it, so a subscriber that acts on a source's claim can
+refuse deliveries without it. A delivery filled later by
+`deliveries/reconcile` is rebuilt from the stored event and never carries it.
 
 ## Using Glob Patterns
 

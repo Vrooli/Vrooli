@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../test-utils";
 import { DocsPage } from "./DocsPage";
 import { DocsSidebar } from "./components/DocsSidebar";
-import { MarkdownViewer } from "./components/MarkdownViewer";
+import { DocumentViewer } from "./components/DocumentViewer";
 import type { DocsManifest } from "../../hooks/useDocs";
 
 const docsManifest: DocsManifest = {
@@ -128,14 +128,14 @@ describe("documentation surfaces", () => {
   it("renders loading and error states", () => {
     docsState.contentLoading = true;
     renderWithProviders(
-      <MarkdownViewer content="" path="" isLoading onBack={vi.fn()} />,
+      <DocumentViewer content="" path="" isLoading onBack={vi.fn()} />,
     );
     expect(screen.getByText("Loading document...")).toBeInTheDocument();
 
     docsState.contentLoading = false;
     docsState.contentError = new Error("unavailable");
     renderWithProviders(
-      <MarkdownViewer content="" path="guide.md" isLoading={false} error={docsState.contentError} onBack={vi.fn()} />,
+      <DocumentViewer content="" path="guide.md" isLoading={false} error={docsState.contentError} onBack={vi.fn()} />,
     );
     expect(screen.getByText(/failed to load document/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /go back/i }));
@@ -143,14 +143,20 @@ describe("documentation surfaces", () => {
 
   it("renders rich markdown and the page fallback", async () => {
     renderWithProviders(
-      <MarkdownViewer
-        content={'# Heading\n\n## Sub\n\n**bold** *italic* `code`\n\n- item\n\n1. ordered\n\n[link](https://example.com)\n\n|a|b|\n|---|---|\n\n```text\nhello\n```\n\n```mermaid\ngraph TD\nA-->B\n```'}
+      <DocumentViewer
+        content={['# Heading', '', '## Sub', '', '**bold** *italic* `code`', '', '- item', '', '1. ordered', '', '[link](https://example.com)', '', '|a|b|', '|---|---|', '', '```typescript', 'const ready = true;', '```', '', 'long health report '.repeat(300), '', '```mermaid', 'graph TD', 'A-->B', '```'].join('\n')}
         path="guide.md"
         isLoading={false}
         onBack={vi.fn()}
       />,
     );
     expect(screen.getByText("Heading")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "link" })).toHaveAttribute("href", "https://example.com");
+    expect(screen.getByTestId("data-display.code-block")).toBeInTheDocument();
+    expect(screen.getByTestId("data-display.code-block.copy")).toBeInTheDocument();
+    expect(screen.getByText("TYPESCRIPT")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("data-display.code-block")).toHaveAttribute("data-highlighted", "true"));
+    expect(document.body.textContent?.replace(/\s+/g, " ")).toContain("long health report ".repeat(300).trim());
     await waitFor(() => expect(screen.getByTestId("docs-copy-path")).toBeInTheDocument());
 
     docsState.manifestError = new Error("docs unavailable");

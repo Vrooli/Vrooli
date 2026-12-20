@@ -89,7 +89,7 @@ Findings store external facts. The `web-search-usage` Vrooli Memory scope stores
 
 ## Dependencies and limits
 
-SearXNG supplies candidates; Ollama supplies synthesis. L2 fetches HTTP content first and can use Browser Automation Studio for pages needing browser execution. Agent Manager owns L3. Search Hub owns federation, and Vrooli Memory owns outcome storage and learning measures. Each path reports unavailable dependencies or partial evidence instead of inventing answers.
+SearXNG supplies candidates; Ollama supplies synthesis. L2 fetches HTTP content first and can use Device Control for pages needing browser execution. Agent Manager owns L3. Search Hub owns federation, and Vrooli Memory owns outcome storage and learning measures. Each path reports unavailable dependencies or partial evidence instead of inventing answers.
 
 Findings remain authoritative in SQLite; the regenerable vector index resolves `storage.Collection("findings")` under the lifecycle instance namespace, so live and shadow do not share a collection.
 

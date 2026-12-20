@@ -180,12 +180,12 @@ func main() {
 
 	// L2/L3 deep research. L2 reuses the live-search service for candidate URLs,
 	// the HTTP-first fetch stack (with per-URL escalation to a
-	// browser-automation-studio capture for JS-shell pages) for full-page
+	// device-control capture for JS-shell pages) for full-page
 	// readable text, and an Ollama chat model for the single-pass cited
 	// synthesis. L3 hands the iterative research-and-reconcile loop to an
 	// agent-manager run. Every seam is constructed from env with graceful
 	// defaults; all are best-effort, so the API still serves when
-	// browser-automation-studio/agent-manager are down (L2 degrades to
+	// device-control/agent-manager are down (L2 degrades to
 	// HTTP-only fetch and abstains only if every page fails, L3 surfaces
 	// Unavailable). Capture (L3 always, L2 opt-in) writes to the same findings
 	// store, attributed to the "agent" actor.
@@ -344,15 +344,15 @@ func runGCLoop(ctx context.Context, gc *internalfindings.GCService, interval tim
 }
 
 // newL2Fetcher assembles the L2 fetch stack: a plain HTTP leg first, with
-// per-URL escalation to a browser-automation-studio capture (the greenfield
+// per-URL escalation to a device-control capture (the greenfield
 // replacement for the deleted browserless coupling — browser rendering goes
-// through the BAS scenario only). Escalation is default-ON and degrades
-// gracefully to HTTP-only when BAS is unreachable;
+// through the Device Control scenario only). Escalation is default-ON and degrades
+// gracefully to HTTP-only when Device Control is unreachable;
 // WEB_SEARCH_BROWSER_ESCALATION=off removes the browser leg entirely.
 func newL2Fetcher(tuning Tuning, logger *log.Logger) internalresearch.Fetcher {
 	var browserLeg researchfetch.Fetcher
 	if !tuning.BrowserEscalationOff {
-		browserLeg = researchfetch.NewBASFetcher()
+		browserLeg = researchfetch.NewBrowserFetcher()
 	}
 	return &researchfetch.EscalatingFetcher{
 		HTTP:             researchfetch.NewHTTPFetcher(tuning.FetchTimeout, int64(tuning.FetchMaxBytes)),

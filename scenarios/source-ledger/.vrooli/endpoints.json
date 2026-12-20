@@ -175,6 +175,14 @@
       "category": "files"
     },
     {
+      "id": "files_check_citations",
+      "path": "/vrooli.source_ledger.v1.files.FilesService/CheckCitations",
+      "method": "POST",
+      "summary": "Confirm current visibility and versions of cited files",
+      "description": "",
+      "category": "files"
+    },
+    {
       "id": "files_feeds",
       "path": "/vrooli.source_ledger.v1.files.FilesService/ListFeeds",
       "method": "POST",

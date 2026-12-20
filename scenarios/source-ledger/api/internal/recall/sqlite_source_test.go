@@ -2,8 +2,10 @@ package recall
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -92,6 +94,24 @@ VALUES('public-vector','public-text','',?,?), ('private-vector','private-text','
 	require.Equal(t, map[string][][]float64{"private": {{1, 1}}}, privateVectors)
 }
 
+// Commit a correction between projection and its revision check without
+// depending on scheduler timing or holding a SQLite cursor during the write.
+type correctingReader struct {
+	sqliteReader
+	checks  int
+	correct func()
+}
+
+func (r *correctingReader) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	if strings.Contains(query, "recall_projection_revision") {
+		r.checks++
+		if r.checks == 2 {
+			r.correct()
+		}
+	}
+	return r.sqliteReader.QueryRowContext(ctx, query, args...)
+}
+
 func TestTextSnapshotRefreshesCaseAndForestProjection(t *testing.T) {
 	ctx := t.Context()
 	db, err := apidb.Open(ctx, apidb.Config{Driver: apidb.DriverSQLite, DSN: "file:recall-text-version?mode=memory&cache=shared"})
@@ -135,9 +155,17 @@ func TestTextSnapshotRefreshesCaseAndForestProjection(t *testing.T) {
 	projected, err := reader.TextNodes(ctx)
 	require.NoError(t, err)
 	require.Len(t, projected, 2)
-	_, err = db.ExecContext(ctx, `INSERT INTO marks(id,entry_id,kind,created_at)
+	correcting := &correctingReader{sqliteReader: db.Reader(), correct: func() {
+		_, err := db.ExecContext(ctx, `INSERT INTO marks(id,entry_id,kind,created_at)
 VALUES ('obsolete', 'first', 'superseded', '2026-11-27T00:00:00Z')`)
+		require.NoError(t, err)
+	}}
+	concurrent := NewSQLiteSource(correcting).WithTextSnapshot()
+	corrected, stats, err := concurrent.TextNodesWithStats(ctx)
 	require.NoError(t, err)
+	require.Empty(t, corrected, "the caller that overlaps the correction must also lose the leaf and summary")
+	require.True(t, stats.VersionStable)
+	require.Equal(t, 4, correcting.checks)
 	projected, err = reader.TextNodes(ctx)
 	require.NoError(t, err)
 	require.Empty(t, projected, "a correction invalidates both the leaf and its stale summary")
@@ -154,10 +182,15 @@ VALUES ('obsolete', 'first', 'superseded', '2026-11-27T00:00:00Z')`)
 	_, err = db.ExecContext(ctx, `INSERT INTO pins(entry_id,review_at,pinned_at)
 VALUES ('recent', '2030-01-02T00:00:00Z', '2026-11-27T00:00:00Z')`)
 	require.NoError(t, err)
+	_, pinnedStats, err := reader.TextNodesWithStats(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "2030-01-02T00:00:00Z", pinnedStats.visibility.nextPinReview)
 	before, err := reader.readTextSnapshotVersion(ctx, "agent-memory", "2030-01-01T00:00:00Z")
 	require.NoError(t, err)
 	after, err := reader.readTextSnapshotVersion(ctx, "agent-memory", "2030-01-02T00:00:00Z")
 	require.NoError(t, err)
+	require.Equal(t, pinnedStats.visibility, before)
+	require.Empty(t, after.nextPinReview)
 	require.Equal(t, before.version, after.version)
 	require.NotEqual(t, before, after, "pin expiry changes the projection without a write")
 }

@@ -67,3 +67,16 @@ func TestListSiblingEventsUsesOnlyTheStoredRunCorrelation(t *testing.T) { // [RE
 	require.Len(t, resp.Msg.GetEntries(), 1)
 	require.Equal(t, sibling.ID, resp.Msg.GetEntries()[0].GetEntryId())
 }
+
+type changedProjection struct{ handlerSource }
+
+func (changedProjection) Nodes(context.Context) ([]internalrecall.Node, error) {
+	return nil, internalrecall.ErrSnapshotChanged
+}
+
+func TestRecallSignalsRetryWithoutReturningStaleHits(t *testing.T) {
+	svc := internalrecall.NewService(changedProjection{}, handlerEmbedder{}, internalrecall.Config{})
+	response, err := NewConnectHandler(svc, nil).Recall(t.Context(), connect.NewRequest(&recallv1.RecallRequest{Query: "certificate"}))
+	require.Nil(t, response)
+	require.Equal(t, connect.CodeAborted, connect.CodeOf(err))
+}

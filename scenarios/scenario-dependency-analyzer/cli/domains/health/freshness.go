@@ -101,7 +101,6 @@ type moduleExclusion struct {
 }
 
 var freshnessExclusions = []moduleExclusion{
-	{Path: "scenarios/browser-automation-studio/bas/seeds/go.mod", Reason: "synthetic BAS seed fixture"},
 	{Path: "scenarios/go-code-graph/bas/fixtures/go-cycles/go.mod", Reason: "synthetic BAS fixture"},
 	{Path: "scenarios/go-code-graph/bas/fixtures/go-usage-facts/go.mod", Reason: "synthetic BAS fixture"},
 	{Path: "scenarios/go-code-graph/bas/fixtures/go-tests/go.mod", Reason: "synthetic BAS fixture"},

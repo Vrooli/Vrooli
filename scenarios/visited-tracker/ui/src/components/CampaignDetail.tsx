@@ -4,9 +4,9 @@ import { useCallback } from "react";
 import { selectors } from "../consts/selectors";
 import { ArrowLeft, Clock, FileText, TrendingUp, RefreshCw, AlertCircle, CheckCircle, Target, Terminal } from "lucide-react";
 import { fetchCampaign, fetchLeastVisited, fetchMostStale } from "../lib/api";
-import { Button } from "./ui/button";
-import { Badge } from "./ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { HelpButton } from "./HelpButton";
 import { FilePathWithCopy } from "./FilePathWithCopy";
 import { CliCommand } from "./CliCommand";
@@ -72,8 +72,8 @@ export function CampaignDetail({ campaignId, onBack }: CampaignDetailProps) {
           <h2 className="mb-2 text-xl font-semibold text-slate-50">Failed to load campaign</h2>
           <p className="mb-6 text-sm text-slate-400">{(error as Error).message}</p>
           <div className="flex gap-3 justify-center">
-            <Button variant="outline" onClick={onBack}>
-              <ArrowLeft className="mr-2 h-4 w-4" />
+            <Button variant="outline" onClick={onBack}
+              ><ArrowLeft className="mr-2 h-4 w-4" />
               Back to List
             </Button>
             <Button onClick={refresh}>
@@ -114,14 +114,14 @@ export function CampaignDetail({ campaignId, onBack }: CampaignDetailProps) {
       <div className="mx-auto max-w-6xl">
         {/* Header */}
         <header className="mb-4 sm:mb-6 flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-2 sm:gap-3 md:gap-4">
-          <Button variant="outline" onClick={onBack} aria-label="Go back to campaign list" className="w-full sm:w-auto shrink-0">
-            <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
+          <Button variant="outline" onClick={onBack} aria-label="Go back to campaign list" className="w-full sm:w-auto shrink-0"
+            ><ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
             Back
           </Button>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
               <h1 className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-bold text-slate-50 break-words">{campaign.name}</h1>
-              <Badge variant={campaign.status} aria-label={`Campaign status: ${campaign.status}`} className="shrink-0">{campaign.status}</Badge>
+              <Badge tone={campaign.status === "active" ? "success" : campaign.status === "completed" ? "info" : "neutral"} aria-label={`Campaign status: ${campaign.status}`} className="shrink-0">{campaign.status}</Badge>
             </div>
             {campaign.description && (
               <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm md:text-base text-slate-400">{campaign.description}</p>
@@ -209,7 +209,9 @@ export function CampaignDetail({ campaignId, onBack }: CampaignDetailProps) {
             >
               <div
                 className="h-full rounded-full bg-gradient-to-r from-green-500 to-blue-500 transition-all duration-500"
-                style={{ width: `${coveragePercent}%` }}
+                style={{
+                  width: `${coveragePercent}%`,
+                }}
               />
             </div>
             <div className="mt-1.5 sm:mt-2 flex justify-between text-xs sm:text-sm text-slate-300">

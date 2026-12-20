@@ -2,7 +2,8 @@
 // [REQ:FAIL-SAFE-001] [REQ:UI-HEALTH-001]
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertCircle, RefreshCw, WifiOff, Database, Clock, Ban, Timer } from "lucide-react";
-import { Button } from "../ui/primitives";
+
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { APIError } from "../../lib/api";
 
 interface ErrorDisplayProps {
@@ -79,13 +80,13 @@ export function ErrorDisplay({ error, onRetry, compact = false, title }: ErrorDi
           <span className="text-sm text-text-muted">{message}</span>
         </div>
         {onRetry && (
-          <button
+          <Button
             onClick={onRetry}
             className="flex items-center gap-1 text-xs text-accent-primary hover:text-accent-primary/80"
           >
             <RefreshCw size={12} />
             Retry
-          </button>
+          </Button>
         )}
       </div>
     );
@@ -129,13 +130,13 @@ export function InlineError({
     <div className="flex items-center justify-between text-sm">
       <span className="text-accent-danger">{message}</span>
       {onRetry && (
-        <button
+        <Button
           onClick={onRetry}
           className="flex items-center gap-1 text-accent-primary hover:text-accent-primary/80"
         >
           <RefreshCw size={12} />
           <span>Retry</span>
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -180,12 +181,12 @@ export class ReactErrorBoundary extends Component<ReactErrorBoundaryProps, React
           <p className="mt-1 text-xs text-accent-danger/80">
             Try reloading this section. If it keeps failing, refresh the page.
           </p>
-          <button
+          <Button
             onClick={this.handleRetry}
             className="mt-3 rounded border border-accent-danger/30 px-3 py-1 text-xs text-accent-danger hover:bg-accent-danger/10"
           >
             Retry Section
-          </button>
+          </Button>
         </div>
       );
     }

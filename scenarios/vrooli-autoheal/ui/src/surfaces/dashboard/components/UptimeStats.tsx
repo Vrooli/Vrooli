@@ -155,7 +155,9 @@ export function UptimeStats({ onShowTrends }: UptimeStatsProps) {
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-overlay">
         <div
           className={`h-full transition-all duration-500 ${getUptimeProgressColor(data.uptimePercentage)}`}
-          style={{ width: `${Math.min(100, data.uptimePercentage)}%` }}
+          style={{
+            width: `${Math.min(100, data.uptimePercentage)}%`,
+          }}
         />
       </div>
 

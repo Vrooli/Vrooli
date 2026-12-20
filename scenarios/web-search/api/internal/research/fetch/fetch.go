@@ -6,14 +6,14 @@
 //   - HTTPFetcher is the default leg — a plain, browserless-free HTTP GET with
 //     readable-text extraction. Most result pages are server-rendered; paying
 //     a real browser's 2–10s per page for them is waste.
-//   - BASFetcher (bas.go) is the browser leg — it requests BAS's redaction-first
+//   - BrowserFetcher (browser.go) is the browser leg — it requests Device Control's redaction-first
 //     ux-capture.v1 public-page bundle, verifies the frozen-page artifact, and
-//     extracts readable text. Browser rendering goes through BAS only;
+//     extracts readable text. Browser rendering goes through Device Control only;
 //     web-search never talks to a raw browser resource.
 //   - EscalatingFetcher composes them: try HTTP, escalate per-URL to the
 //     browser leg when the HTTP leg fails outright or yields too little
 //     readable text (the JS-shell heuristic). With no browser leg configured
-//     (or BAS down) it degrades to HTTP-only.
+//     (or Device Control down) it degrades to HTTP-only.
 //
 // Every leg satisfies the research.Fetcher seam, so the L2 pipeline and its
 // contract tests are untouched by the substrate swap.

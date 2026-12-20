@@ -81,6 +81,51 @@ func TestResourceChecksShareFreshFleetSnapshotAndEscalateAnomaly(t *testing.T) {
 	}
 }
 
+func TestQdrantCheckRequiresDeclaredHealthProbeWhenFleetFastStatusIsHealthy(t *testing.T) {
+	executor := testutil.NewMockExecutor()
+	executor.Responses["vrooli resource status --health-only --json"] = testutil.MockResponse{Output: []byte(`{"success":true,"resources":[
+		{"resource":{"name":"qdrant"},"installed":true,"running":true,"healthy":true,"message":"healthy"}]}`)}
+	executor.Responses["vrooli resource status qdrant --health-only --json"] = testutil.MockResponse{Output: []byte(`{"success":true,"name":"qdrant","installed":true,"running":true,"healthy":true,"serving":true,"status":"healthy"}`)}
+	provider := integration.NewSnapshotProvider(integration.NewClient(executor), integration.WithSnapshotTTL(time.Minute))
+	if _, err := provider.Snapshot(context.Background(), []string{"qdrant"}); err != nil {
+		t.Fatalf("prime fleet snapshot: %v", err)
+	}
+	if _, err := provider.DeepStatus(context.Background(), "qdrant"); err != nil {
+		t.Fatalf("prime cached deep status: %v", err)
+	}
+	executor.Responses["vrooli resource status qdrant --health-only --json"] = testutil.MockResponse{Output: []byte(`{"success":true,"name":"qdrant","installed":true,"running":true,"healthy":false,"serving":false,"status":"unhealthy","resource":{"resource":{"name":"qdrant"},"installed":true,"running":true,"healthy":false,"serving":false,"message":"health checks failed","probe_error":"GET /collections timed out"}}`)}
+
+	result := NewResourceCheck("qdrant", WithResourceStatusProvider(provider)).Run(context.Background())
+	if result.Status != checks.StatusCritical {
+		t.Fatalf("qdrant status = %s, want critical; details=%#v", result.Status, result.Details)
+	}
+	if result.Details["snapshotProbeLevel"] != string(integration.ProbeLevelDeep) || result.Details["deepProbeAttempted"] != true {
+		t.Fatalf("qdrant check did not retain deep health evidence: %#v", result.Details)
+	}
+	if got := len(executor.Calls); got != 3 {
+		t.Fatalf("status calls = %d, want fleet, cached deep, and forced named health probe", got)
+	}
+	if got := provider.SnapshotMetrics().EscalationReasons["required_confirmation"]; got != 1 {
+		t.Fatalf("required confirmation metric = %d, want 1", got)
+	}
+}
+
+func TestQdrantCheckDoesNotReportHealthyWhenRequiredConfirmationTimesOut(t *testing.T) {
+	executor := testutil.NewMockExecutor()
+	executor.Responses["vrooli resource status --health-only --json"] = testutil.MockResponse{Output: []byte(`{"success":true,"resources":[
+		{"resource":{"name":"qdrant"},"installed":true,"running":true,"healthy":true,"message":"healthy"}]}`)}
+	executor.Responses["vrooli resource status qdrant --health-only --json"] = testutil.MockResponse{Error: errors.New("Qdrant API probe timed out")}
+	provider := integration.NewSnapshotProvider(integration.NewClient(executor), integration.WithSnapshotTTL(time.Minute))
+
+	result := NewResourceCheck("qdrant", WithResourceStatusProvider(provider)).Run(context.Background())
+	if result.Status != checks.StatusUndetermined {
+		t.Fatalf("qdrant status = %s, want undetermined after failed confirmation; details=%#v", result.Status, result.Details)
+	}
+	if result.Details["deepProbeAttempted"] != true || result.Details["deepProbeError"] == nil {
+		t.Fatalf("missing confirmation failure evidence: %#v", result.Details)
+	}
+}
+
 // [REQ:RES-MON-006] [REQ:RES-MON-007]
 func TestResourceCheckNeverTreatsFailedSnapshotFallbackAsHealthy(t *testing.T) {
 	now := time.Date(2026, 9, 10, 0, 0, 0, 0, time.UTC)

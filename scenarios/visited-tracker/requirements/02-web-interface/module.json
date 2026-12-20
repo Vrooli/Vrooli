@@ -29,11 +29,11 @@
           "notes": "Tests validate HTTP server functionality: TestCorsMiddleware, TestHealthHandler, TestOptionsHandler [REQ:VT-REQ-006]"
         },
         {
-          "type": "automation",
-          "ref": "bas/cases/01-campaign-tracking/api/campaign-lifecycle.json",
-          "phase": "integration",
-          "status": "failing",
-          "notes": "E2E workflow validates HTTP API CRUD operations end-to-end [REQ:VT-REQ-006]"
+          "type": "test",
+          "ref": "api/campaign_journey_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestCampaignFirstVisitJourney verifies discovery, first visit, prioritization, coverage and deletion through the real API router with isolated storage. [REQ:VT-REQ-006]"
         }
       ]
     },
@@ -55,18 +55,11 @@
           "notes": "Tests validate prioritization queries: TestLeastVisitedHandler, TestMostStaleHandler [REQ:VT-REQ-007]"
         },
         {
-          "type": "automation",
-          "ref": "bas/cases/01-campaign-tracking/api/staleness-scoring.json",
-          "phase": "integration",
-          "status": "failing",
-          "notes": "E2E workflow validates file prioritization through staleness scoring [REQ:VT-REQ-007]"
-        },
-        {
-          "type": "automation",
-          "ref": "bas/cases/02-web-interface/ui/campaign-dashboard.json",
-          "phase": "integration",
-          "status": "failing",
-          "notes": "E2E UI workflow validates dashboard visualization of prioritized files [REQ:VT-REQ-007]"
+          "type": "test",
+          "ref": "api/campaign_journey_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestCampaignFirstVisitJourney verifies discovery, first visit, prioritization, coverage and deletion through the real API router with isolated storage. [REQ:VT-REQ-007]"
         }
       ]
     },
@@ -125,7 +118,7 @@
           "ref": "bas/cases/02-web-interface/ui/campaign-dashboard.json",
           "phase": "integration",
           "status": "failing",
-          "notes": "E2E UI workflow validates dashboard page load, campaigns list, and accessibility [REQ:VT-REQ-009]"
+          "notes": "Verify the dashboard title and populated campaign list. [REQ:VT-REQ-009]"
         }
       ]
     },
@@ -148,10 +141,10 @@
         },
         {
           "type": "automation",
-          "ref": "bas/cases/02-web-interface/ui/campaign-dashboard.json",
+          "ref": "bas/flows/01-new-user/happy-path.json",
           "phase": "integration",
           "status": "implemented",
-          "notes": "E2E UI workflow validates campaign dashboard and detail view components [REQ:VT-REQ-010]"
+          "notes": "An isolated new-user campaign opens in the detail view and displays tracked files. [REQ:VT-REQ-010]"
         }
       ]
     }

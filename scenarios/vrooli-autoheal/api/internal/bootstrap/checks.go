@@ -61,7 +61,7 @@ func RegisterChecksFromConfig(registry *checks.Registry, caps *platform.Capabili
 	controller.SetResourceStatusProvider(factory.resourceStatusProvider)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if _, err := controller.Refresh(ctx); err != nil {
+	if _, err := controller.RefreshChecks(ctx); err != nil {
 		return nil, err
 	}
 	registry.Register(&supervisionSourceCheck{controller: controller})

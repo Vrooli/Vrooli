@@ -127,6 +127,56 @@ func TestRealExecutorLeavesVrooliArgumentsUntouched(t *testing.T) {
 	}
 }
 
+func TestRealExecutorMakesVrooliRefreshLatencyBound(t *testing.T) {
+	dir := t.TempDir()
+	fake := filepath.Join(dir, "fake-vrooli.sh")
+	script := "#!/bin/sh\nprintf '%s\\n' \"$VROOLI_CLI_LATENCY_BOUND\"\n"
+	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+		t.Fatalf("write fake binary: %v", err)
+	}
+	t.Setenv("VROOLI_CMD_PATH", fake)
+	t.Setenv("VROOLI_CLI_LATENCY_BOUND", "0")
+
+	out, err := (&RealExecutor{}).Output(context.Background(), "vrooli", "supervision-set", "--json")
+	if err != nil {
+		t.Fatalf("Output() error = %v", err)
+	}
+	if got := strings.TrimSpace(string(out)); got != "1" {
+		t.Fatalf("latency-bound mode = %q, want 1", got)
+	}
+}
+
+func TestRealExecutorSkipsRefreshOnlyForSupervisionSet(t *testing.T) {
+	dir := t.TempDir()
+	fake := filepath.Join(dir, "fake-vrooli.sh")
+	script := "#!/bin/sh\nprintf '%s\\n' \"$VROOLI_LOCAL_REFRESH\"\n"
+	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+		t.Fatalf("write fake binary: %v", err)
+	}
+	t.Setenv("VROOLI_CMD_PATH", fake)
+	t.Setenv("VROOLI_LOCAL_REFRESH", "")
+
+	exec := &RealExecutor{}
+	for _, test := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "supervision set", args: []string{"supervision-set", "--json"}, want: "0"},
+		{name: "lifecycle mutation", args: []string{"scenario", "restart", "agent-manager"}, want: ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			out, err := exec.Output(context.Background(), "vrooli", test.args...)
+			if err != nil {
+				t.Fatalf("Output() error = %v", err)
+			}
+			if got := strings.TrimSpace(string(out)); got != test.want {
+				t.Fatalf("VROOLI_LOCAL_REFRESH = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
 // TestRealExecutor_LeavesNonVrooliCommandsUntouched ensures the injection only
 // fires for the vrooli CLI; other commands (echo, etc.) see their args
 // verbatim.

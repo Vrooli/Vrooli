@@ -33,7 +33,7 @@ vrooli-events operates in a **trusted internal network** within the Vrooli ecosy
 | Control | Status | Notes |
 |---------|--------|-------|
 | API authentication | Not implemented | No auth on any endpoint. Relies on network-level isolation. |
-| Publisher source proof | Observation only (2026-11-14) | An event's `source.scenario` is taken from the envelope. A publisher can prove it with its `<source>-event-publisher` principal; every accepted event is classified and counted (`GET /api/v1/publisher-authentication`), and nothing is refused. A publisher that started before the operator ran `service-principals sync --apply` starts presenting its identity within a minute of it, with no restart. Enforcement is staged: per high-consequence family, then everywhere, on the operator's decision. |
+| Publisher source proof | Observation only (2026-11-14) | An event's `source.scenario` is taken from the envelope. A publisher can prove it with its `<source>-event-publisher` principal; every accepted event is classified and counted (`GET /api/v1/publisher-authentication`), and nothing is refused. A publisher that started before the operator ran `service-principals sync --apply` starts presenting its identity within a minute of it, with no restart. Each webhook delivery carries `publisher_verified: true` only for an authenticated source, so a subscriber can enforce for itself (Personal Planner does for machine activity). Bus-wide enforcement is staged: per high-consequence family, then everywhere, on the operator's decision. |
 | SSE authentication | Not implemented | `EventSource` API doesn't support custom headers. |
 | Policy enforcement | Not implemented | Policy engine is a P1 feature (OT-P1-004 through OT-P1-009). |
 

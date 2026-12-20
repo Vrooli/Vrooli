@@ -43,24 +43,12 @@ func listCampaignsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Calculate computed fields for each campaign
+	writeCampaignList(w, campaigns)
+}
+
+func writeCampaignList(w http.ResponseWriter, campaigns []Campaign) {
 	for i := range campaigns {
-		campaign := &campaigns[i]
-		updateStalenessScores(campaign)
-
-		totalFiles := len(campaign.TrackedFiles)
-		visitedFiles := 0
-		for _, file := range campaign.TrackedFiles {
-			if !file.Deleted && file.VisitCount > 0 {
-				visitedFiles++
-			}
-		}
-
-		campaign.TotalFiles = totalFiles
-		campaign.VisitedFiles = visitedFiles
-		if totalFiles > 0 {
-			campaign.CoveragePercent = float64(visitedFiles) / float64(totalFiles) * 100.0
-		}
+		populateCampaignSummary(&campaigns[i])
 	}
 
 	// Sort by created_at desc
@@ -213,7 +201,16 @@ func getCampaignHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Update computed fields
+	writeCampaignDetail(w, campaign)
+}
+
+func writeCampaignDetail(w http.ResponseWriter, campaign *Campaign) {
+	populateCampaignSummary(campaign)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(campaign)
+}
+
+func populateCampaignSummary(campaign *Campaign) {
 	updateStalenessScores(campaign)
 
 	totalFiles := len(campaign.TrackedFiles)
@@ -226,12 +223,10 @@ func getCampaignHandler(w http.ResponseWriter, r *http.Request) {
 
 	campaign.TotalFiles = totalFiles
 	campaign.VisitedFiles = visitedFiles
+	campaign.CoveragePercent = 0
 	if totalFiles > 0 {
 		campaign.CoveragePercent = float64(visitedFiles) / float64(totalFiles) * 100.0
 	}
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(campaign)
 }
 
 func deleteCampaignHandler(w http.ResponseWriter, r *http.Request) {

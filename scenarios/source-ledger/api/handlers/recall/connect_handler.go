@@ -14,6 +14,7 @@ import (
 	recallv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/recall"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/shared"
 
+	"source-ledger/internal/access"
 	internalfacets "source-ledger/internal/facets"
 	internaljournal "source-ledger/internal/journal"
 	"source-ledger/internal/policy"
@@ -44,6 +45,9 @@ func (h *connectHandler) Recall(ctx context.Context, req *connect.Request[recall
 	start := time.Now()
 	ctx = policy.WithScope(ctx, req.Msg.GetScope())
 	result, err := h.service.RecallCategory(ctx, req.Msg.GetQuery(), int(req.Msg.GetLimit()), req.Msg.GetCategory())
+	if errors.Is(err, internalrecall.ErrSnapshotChanged) {
+		return nil, connect.NewError(connect.CodeAborted, err)
+	}
 	if errors.Is(err, internalrecall.ErrUnknownCategory) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
@@ -94,6 +98,9 @@ func (h *connectHandler) Recall(ctx context.Context, req *connect.Request[recall
 		stats.SourceRevision, stats.VectorRevision, stats.AfterPointer, stats.AfterGeneration,
 		stats.AfterSources, stats.AfterVectors, stats.VersionStable, stats.VersionAfterRead)
 	textStats := result.TextSnapshot
+	if token := textStats.RecallRevision(); token != "" {
+		out.Header().Set(access.RecallRevisionHeader, token)
+	}
 	if textStats.Cache == "" {
 		textStats.Cache = "not_used"
 	}

@@ -11,39 +11,84 @@ type entryVectorReader interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }
 
-// EntryVectors loads every facet and summary vector of one scope in one
-// pass, keyed by entry or summary id: from the active generation when one is
-// serving, else from the legacy embedding columns. Recall and compaction both
-// read through it, so the two can never disagree about which vectors count.
-func EntryVectors(ctx context.Context, db entryVectorReader, generations *SQLiteGenerationServing, scope string) (map[string][][]float64, error) {
-	if generations != nil {
-		facets, err := generations.ReadActiveVectors(ctx, vectorDatasetFacets)
+// EntryVectors reads both datasets at one generation and scope. A nil ID
+// slice requests the complete scope. An empty non-nil slice requests no rows.
+func EntryVectors(ctx context.Context, db entryVectorReader, generations *SQLiteGenerationServing, scope string, ids ...string) (map[string][][]float64, error) {
+	if ids != nil && len(ids) == 0 {
+		return map[string][][]float64{}, nil
+	}
+	if generations == nil {
+		return readEntryVectors(ctx, db, scope, ids, servingGeneration{}, false)
+	}
+	vectors, _, err := generations.scopedVectors(ctx, scope, ids, false)
+	return vectors, err
+}
+
+// FrontierVectors returns only active root summaries. When there is no active
+// generation the forest reader already has the legacy blobs in its own rows.
+func (s *SQLiteGenerationServing) FrontierVectors(ctx context.Context, scope string) (map[string][][]float64, bool, error) {
+	return s.scopedVectors(ctx, scope, nil, true)
+}
+
+func (s *SQLiteGenerationServing) scopedVectors(ctx context.Context, scope string, ids []string, frontier bool) (map[string][][]float64, bool, error) {
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, false, err
+	}
+	defer tx.Rollback()
+	active, err := activeGeneration(ctx, tx)
+	if err != nil || (frontier && !active.Active) {
+		return nil, false, err
+	}
+	vectors, err := readEntryVectors(ctx, tx, scope, ids, active, frontier)
+	if err != nil {
+		return nil, false, err
+	}
+	return vectors, active.Active, tx.Commit()
+}
+
+// Match both the persisted scope and current owner row. A point whose source
+// changed after the generation watermark stays absent until catch-up. When
+// caught up, a single sequence lookup skips all per-point change probes.
+const currentPoint = `
+ AND p.generation_id=:generation AND p.scope=:scope
+ AND (NOT EXISTS (SELECT 1 FROM vector_generation_changes WHERE sequence>:watermark)
+ OR NOT EXISTS (SELECT 1 FROM vector_generation_changes c
+   WHERE c.dataset_id=p.dataset_id AND c.source_id=p.source_id
+     AND c.sequence>:watermark))`
+
+func readEntryVectors(ctx context.Context, db entryVectorReader, scope string, ids []string, active servingGeneration, frontier bool) (map[string][][]float64, error) {
+	facets := `SELECT ft.entry_id,em.vector_blob,em.vector_json
+ FROM facet_texts ft JOIN embeddings em ON em.facet_text_id=ft.id
+ JOIN entries e ON e.id=ft.entry_id WHERE e.scope=:scope`
+	summaries := `SELECT sm.id,sm.vector_blob,sm.vector_json FROM summaries sm WHERE sm.scope=:scope`
+	if active.Active {
+		facets = `SELECT ft.entry_id,p.vector_blob,'' FROM vector_generation_points p
+ JOIN facet_texts ft ON ft.id=p.source_id JOIN entries e ON e.id=ft.entry_id
+ WHERE p.dataset_id='journal.facets' AND e.scope=:scope` + currentPoint
+		summaries = `SELECT sm.id,p.vector_blob,'' FROM vector_generation_points p
+ JOIN summaries sm ON sm.id=p.source_id
+ WHERE p.dataset_id='forest.summaries' AND sm.scope=:scope` + currentPoint
+	}
+	args := []any{sql.Named("scope", scope)}
+	if active.Active {
+		args = append(args, sql.Named("generation", active.GenerationID), sql.Named("watermark", active.watermark))
+	}
+	if ids != nil {
+		raw, err := json.Marshal(ids)
 		if err != nil {
 			return nil, err
 		}
-		if facets.Active {
-			summaries, err := generations.ReadActiveVectors(ctx, vectorDatasetSummaries)
-			if err != nil {
-				return nil, err
-			}
-			if !summaries.Active || summaries.GenerationID != facets.GenerationID || summaries.RecipeID != facets.RecipeID {
-				return nil, fmt.Errorf("Source Ledger active generation changed while reading vectors")
-			}
-			return generationVectorsByEntry(ctx, db, scope, facets, summaries)
-		}
+		args = append(args, sql.Named("ids", string(raw)))
+		facets += " AND ft.entry_id IN (SELECT value FROM json_each(:ids))"
+		summaries += " AND sm.id IN (SELECT value FROM json_each(:ids))"
 	}
-	return legacyEntryVectors(ctx, db, scope)
-}
-
-func legacyEntryVectors(ctx context.Context, db entryVectorReader, scope string) (map[string][][]float64, error) {
-	// Group by entry in Go. Sorting the UNION would materialize both
-	// result sets with their vector blobs in SQLite's temporary B-tree.
-	rows, err := db.QueryContext(ctx, `
-SELECT ft.entry_id, em.vector_blob, em.vector_json
-FROM facet_texts ft JOIN embeddings em ON em.facet_text_id=ft.id JOIN entries e ON e.id=ft.entry_id
-WHERE e.scope=?
-UNION ALL
-SELECT sm.id, sm.vector_blob, sm.vector_json FROM summaries sm WHERE sm.scope=?`, scope, scope)
+	if frontier {
+		summaries += " AND NOT EXISTS (SELECT 1 FROM tree_edges edge WHERE edge.child_kind='summary' AND edge.child_id=sm.id)"
+	} else {
+		summaries = facets + " UNION ALL " + summaries
+	}
+	rows, err := db.QueryContext(ctx, summaries, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -57,6 +102,8 @@ SELECT sm.id, sm.vector_blob, sm.vector_json FROM summaries sm WHERE sm.scope=?`
 		}
 		var vector []float64
 		switch {
+		case active.Active:
+			vector, err = decodeGenerationVector(blob, active.Dimensions)
 		case len(blob) > 0:
 			vector, err = Decode(blob)
 		case raw != "" && raw != "[]":
@@ -70,29 +117,4 @@ SELECT sm.id, sm.vector_blob, sm.vector_json FROM summaries sm WHERE sm.scope=?`
 		out[id] = append(out[id], vector)
 	}
 	return out, rows.Err()
-}
-
-func generationVectorsByEntry(ctx context.Context, db entryVectorReader, scope string, facets, summaries ActiveGenerationVectors) (map[string][][]float64, error) {
-	rows, err := db.QueryContext(ctx, `SELECT ft.id,ft.entry_id FROM facet_texts ft JOIN entries e ON e.id=ft.entry_id WHERE e.scope=? ORDER BY ft.entry_id,ft.id`, scope)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string][][]float64{}
-	for rows.Next() {
-		var sourceID, entryID string
-		if err := rows.Scan(&sourceID, &entryID); err != nil {
-			return nil, err
-		}
-		if vector, ok := facets.Vectors[sourceID]; ok {
-			out[entryID] = append(out[entryID], vector)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	for id, vector := range summaries.Vectors {
-		out[id] = append(out[id], vector)
-	}
-	return out, nil
 }

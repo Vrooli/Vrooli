@@ -247,3 +247,13 @@ func (c *WatchdogCheck) Run(ctx context.Context) checks.Result {
 3. **Platform Abstraction**: Project setup uses platform-specific native schedulers
 4. **Minimal Privileges**: Only requests elevated access when needed
 5. **Visible Status**: Watchdog status shown in dashboard
+
+## Agent sessions stalled by memory reclaim
+
+On Linux, `system-agent-memory` runs from Autoheal outside the agent scope. It is eligible every 15 seconds and runs on the next Autoheal tick. With a 60-second tick, confirmation normally takes one to two minutes. The host can still have available RAM when a single scope reaches its own soft limit.
+
+The first observation warns when a scope reaches 95% of its finite `memory.high`, the kernel has recorded throttling and the ten-second average for full memory stalls reaches 20%. A rising throttle count on a second observation 10 to 90 seconds later makes the finding critical. The check reports the scope and largest process by resident plus swapped bytes. Missing evidence prevents automatic recovery.
+
+Automatic recovery is restricted to a leaf Node worker of a one-shot Vitest run under a live coding agent in that same scope. Across both observations the same worker must hold at least half the memory limit in RAM and the entire limit across RAM and swap. Autoheal verifies the process and parent start times, membership, worker entry point and current pressure again with a stable process handle open. It sends SIGTERM to that worker alone and checks for exit. The interrupted test run fails and needs a fresh run after correcting the cause. Autoheal records the action and checks the scope again. It never escalates to SIGKILL or restarts the chat.
+
+For monitoring only, set `checks.system-agent-memory.autoHeal` to `false` in the Autoheal configuration. Other processes and ambiguous worker identities always remain report-only. Inspect `stalledScopes` for attribution and `readError` for incomplete observations.

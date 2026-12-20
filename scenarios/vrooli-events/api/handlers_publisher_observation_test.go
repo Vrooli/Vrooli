@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/vrooli/api-core/eventpublisher"
 	apiidentity "github.com/vrooli/api-core/identity"
 	"github.com/vrooli/vrooli/scenarios/vrooli-events/api/internal/publisherauth"
+	"github.com/vrooli/vrooli/scenarios/vrooli-events/internal/subscription"
 )
 
 type publisherVerifier map[string]apiidentity.Principal
@@ -129,5 +131,58 @@ func TestWithoutAnObserverIngestIsUnchangedAndTheReportIsUnavailable(t *testing.
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("report: %d, want 503", resp.StatusCode)
+	}
+}
+
+// A webhook delivery says whether Vrooli Events proved the event's source, so a
+// subscriber can refuse what nobody proved. The field is present only when the
+// publisher's own event-publisher principal proved the claimed source.
+func TestWebhookDeliveriesCarryWhetherThePublisherProvedItsSource(t *testing.T) {
+	srv, _ := newTestServer(t)
+	if _, err := srv.db.ExecContext(context.Background(), publisherauth.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	srv.publishers = publisherauth.New(publisherVerifier{
+		"agent": publisherPrincipal("agent-manager"), "storage": publisherPrincipal("storage-manager"),
+	}, srv.db)
+	if _, err := srv.subStore.Create(context.Background(), subscription.Subscription{
+		Name: "activity", OwnerScenario: "personal-planner", EventPattern: "*.activity.v1",
+		DeliveryType: subscription.DeliveryWebhook, DeliveryTarget: "http://127.0.0.1/unused", Enabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(srv.routes())
+	t.Cleanup(ts.Close)
+
+	cases := []struct {
+		eventID, authorization, source string
+		verified                       bool
+	}{
+		{"evt-proved", "Bearer agent", "agent-manager", true},
+		{"evt-no-credential", "", "agent-manager", false},
+		{"evt-other-source", "Bearer storage", "agent-manager", false},
+		{"evt-invalid", "Bearer forged", "agent-manager", false},
+	}
+	for _, c := range cases {
+		if resp := ingestAs(t, ts, c.authorization, c.eventID, c.source, "agent_manager.activity.v1"); resp.StatusCode != http.StatusAccepted {
+			t.Fatalf("%s: status %d, want 202 whatever the proof", c.eventID, resp.StatusCode)
+		}
+	}
+	for _, c := range cases {
+		var body string
+		if err := srv.db.QueryRowContext(context.Background(), `SELECT payload_json FROM subscription_deliveries WHERE event_id=?`, c.eventID).Scan(&body); err != nil {
+			t.Fatalf("%s: %v", c.eventID, err)
+		}
+		var payload map[string]any
+		if err := json.Unmarshal([]byte(body), &payload); err != nil {
+			t.Fatal(err)
+		}
+		got, present := payload["publisher_verified"]
+		if c.verified && got != true {
+			t.Fatalf("%s: publisher_verified = %v, want true: %s", c.eventID, got, body)
+		}
+		if !c.verified && present {
+			t.Fatalf("%s: an unproven source must not carry publisher_verified: %s", c.eventID, body)
+		}
 	}
 }

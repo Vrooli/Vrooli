@@ -160,7 +160,27 @@ func sourceLedgerRecipeFromResolved(resolved ollamapolicy.ResolvedRole, requireR
 	if err := verifySourceLedgerNomicArtifact(resolved); err != nil {
 		return aisearch.EmbeddingRecipe{}, err
 	}
-	return aisearch.NewEmbeddingRecipe(aisearch.EmbeddingRecipeInput{
+	return aisearch.NewEmbeddingRecipe(nomicRecipeInput())
+}
+
+// ErrRecipeMismatch is a batch identity failure, never a refusal of an
+// individual text. Retrying each input would poison the refusal cache.
+var ErrRecipeMismatch = errors.New("embedding response does not match the file recipe")
+
+// FileRecipe reuses the owner's pinned model contract. Files use their own
+// chunker, excerpt and composition rules instead of journal row composition.
+func FileRecipe(queryPrefix, documentPrefix string, excerptRunes int) (aisearch.EmbeddingRecipe, error) {
+	input := nomicRecipeInput()
+	input.QueryInstruction = queryPrefix
+	input.DocumentInstruction = documentPrefix
+	input.Truncation = fmt.Sprintf("trim-space;head-tail-%d-runes-with-omission-marker/v1", excerptRunes)
+	input.ChunkerVersion = "source-ledger-file/v1"
+	input.ComposerVersion = "nomic-task-prefix/v1+source-ledger-file/v1"
+	return aisearch.NewEmbeddingRecipe(input)
+}
+
+func nomicRecipeInput() aisearch.EmbeddingRecipeInput {
+	return aisearch.EmbeddingRecipeInput{
 		SchemaVersion: "1", ModelID: sourceLedgerNomicModel,
 		ModelRevision:  sourceLedgerNomicRevision,
 		ArtifactSHA256: sourceLedgerNomicManifestSHA256, TokenizerRevision: "gguf-tokenizer-layer:sha256:" + sourceLedgerNomicModelLayerSHA,
@@ -169,7 +189,7 @@ func sourceLedgerRecipeFromResolved(resolved ollamapolicy.ResolvedRole, requireR
 		Pooling: "gguf-mean", Normalization: "l2", Dimensions: sourceLedgerNomicDimensions,
 		OutputDType: "float32", OutputQuantization: "none", Truncation: "reject-input-over-1800-runes;gguf-context-2048",
 		ChunkerVersion: "source-ledger-row/v1", ComposerVersion: "nomic-task-prefix/v1+source-ledger-document/v1",
-	})
+	}
 }
 
 // verifySourceLedgerNomicArtifact binds rights, license evidence and runtime

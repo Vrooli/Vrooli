@@ -314,7 +314,7 @@ func (p *SnapshotProvider) RecordEscalation(reason string) {
 
 func validEscalationReason(reason string) bool {
 	switch reason {
-	case "anomaly", "recovery", "mode_drift", "reacquire", "explicit_force", "missing_semantics", "operator_diagnostic":
+	case "anomaly", "recovery", "mode_drift", "reacquire", "explicit_force", "missing_semantics", "operator_diagnostic", "required_confirmation":
 		return true
 	default:
 		return false

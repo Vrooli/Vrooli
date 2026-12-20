@@ -116,6 +116,7 @@ func webhookPayload(event store.Event) (string, error) {
 	payload := subscription.WebhookPayload{
 		EventID: event.EventID, EventType: event.EventType, SourceScenario: event.SourceScenario,
 		Payload: payloadValue, DeliveredAt: time.Now().UTC().Format(time.RFC3339Nano),
+		PublisherVerified: event.PublisherVerified,
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {

@@ -9,7 +9,7 @@
       "status": "complete",
       "prd_ref": "OT-P1-001",
       "category": "api",
-      "description": "Fetch the top-N result page URLs from a prior L0 search via the L2 fetch stack (plain HTTP first, per-URL escalation to a browser-automation-studio capture for JS-shell pages), extract readable body text (stripping navigation, ads, boilerplate), and produce a single-pass cited synthesis using the LLM over the extracted content. Expose this capability as discrete API endpoints and as agent tool definitions consumable by the L3 agent. Fetched page content must not be stored as findings (auto-capture is opt-in for L2).",
+      "description": "Fetch the top-N result page URLs from a prior L0 search via the L2 fetch stack (plain HTTP first, per-URL escalation to a device-control capture for JS-shell pages), extract readable body text (stripping navigation, ads, boilerplate), and produce a single-pass cited synthesis using the LLM over the extracted content. Expose this capability as discrete API endpoints and as agent tool definitions consumable by the L3 agent. Fetched page content must not be stored as findings (auto-capture is opt-in for L2).",
       "validation": [
         {
           "type": "test",
@@ -48,7 +48,7 @@
         },
         {
           "type": "test",
-          "ref": "api/internal/research/fetch/bas_test.go::TestBASFetcherExtractsReadableTextFromCanonicalBundle",
+          "ref": "api/internal/research/fetch/browser_test.go::TestBrowserFetcherExtractsReadableTextFromCanonicalBundle",
           "phase": "unit",
           "status": "implemented",
           "notes": "Browser escalation leg requests the redacted ux-capture.v1 public-page bundle, verifies the frozen-page artifact size and digest, extracts readable text, and removes the ephemeral external bundle"

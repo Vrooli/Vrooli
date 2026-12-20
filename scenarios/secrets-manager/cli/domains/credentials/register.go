@@ -3,6 +3,8 @@ package credentials
 import (
 	"context"
 	"fmt"
+	"io"
+	"os"
 	"strings"
 
 	credentialclient "github.com/vrooli/vrooli/packages/credentialclient-go"
@@ -227,7 +229,7 @@ func runProvision(args []string) error {
 	if strings.TrimSpace(*identity) == "" || strings.TrimSpace(*field) == "" {
 		return fmt.Errorf("credentials provision requires --identity and --field")
 	}
-	value, err := credentials.ReadPassphrase()
+	value, err := readProvisionValue(os.Stdin)
 	if err != nil {
 		return err
 	}
@@ -269,4 +271,15 @@ func runDelete(args []string) error {
 		return err
 	}
 	return support.PrintMutation(jsonOutput, map[string]any{"identity": *identity, "field": *field, "status": "deleted"}, cliapp.MutationReport{Result: []string{"credential deleted"}})
+}
+
+// Reject truncated input before it can replace an active credential.
+// Preserve exact bytes for multiline credentials.
+func readProvisionValue(r io.Reader) (string, error) {
+	const limit = 64 << 10
+	raw, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil || len(raw) == 0 || len(raw) > limit {
+		return "", fmt.Errorf("expected 1 to 65536 credential bytes on stdin")
+	}
+	return string(raw), nil
 }

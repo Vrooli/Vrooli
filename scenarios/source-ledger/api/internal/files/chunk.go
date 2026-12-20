@@ -32,8 +32,12 @@ func readCapped(abs string, kind Kind, size, limit int64) ([]byte, int, error) {
 		return nil, 0, err
 	}
 	defer f.Close()
+	return readProjection(f, kind, size, limit, true)
+}
+
+func readProjection(f *os.File, kind Kind, size, limit int64, countOffset bool) ([]byte, int, error) {
 	if limit <= 0 || size <= limit {
-		b, err := io.ReadAll(f)
+		b, err := io.ReadAll(io.LimitReader(f, size))
 		return b, 1, err
 	}
 	if !kind.tail() {
@@ -44,12 +48,19 @@ func readCapped(abs string, kind Kind, size, limit int64) ([]byte, int, error) {
 		return b, 1, err
 	}
 	// Count the lines being skipped so the tail's citations are real line numbers.
-	skipped, err := countLines(f, size-limit)
+	var skipped int
+	var err error
+	if countOffset {
+		skipped, err = countLines(f, size-limit)
+	} else {
+		// Release checks need only the same indexed bytes, even on huge logs.
+		_, err = f.Seek(size-limit, io.SeekStart)
+	}
 	if err != nil {
 		return nil, 0, err
 	}
 	skipped++
-	b, err := io.ReadAll(f)
+	b, err := io.ReadAll(io.LimitReader(f, limit))
 	if err != nil {
 		return nil, 0, err
 	}

@@ -1,16 +1,9 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Info } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from "./ui/dialog";
-import { Input } from "./ui/input";
+import { Dialog } from "@vrooli/react-component-library/Dialog/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "./ui/label";
-import { Textarea } from "./ui/textarea";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { HelpButton } from "./HelpButton";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 
@@ -32,6 +25,7 @@ export function CreateCampaignDialog({
   onSubmit,
   isLoading
 }: CreateCampaignDialogProps) {
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [fromAgent, setFromAgent] = useState("manual");
   const [description, setDescription] = useState("");
@@ -107,14 +101,15 @@ export function CreateCampaignDialog({
   }, [open, isLoading, handleSubmit]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent onClose={handleClose}>
-        <DialogHeader>
-          <DialogTitle>Create New Campaign</DialogTitle>
-          <DialogDescription>
-            Set up a new file tracking campaign with custom patterns
-          </DialogDescription>
-        </DialogHeader>
+    <Dialog
+      open={open}
+      title="Create New Campaign"
+      description="Set up a new file tracking campaign with custom patterns"
+      closeLabel="Close dialog"
+      onClose={handleClose}
+      onOpenChange={onOpenChange}
+      initialFocusRef={nameInputRef}
+    >
 
         <div className="mb-3 sm:mb-4 rounded-lg border border-blue-500/20 bg-blue-500/5 p-3 sm:p-4">
           <div className="flex items-start gap-2 text-xs sm:text-sm text-slate-300">
@@ -136,6 +131,7 @@ export function CreateCampaignDialog({
             </div>
             <Input
               id="name"
+              ref={nameInputRef}
               placeholder="e.g., UX Improvements"
               value={name}
               onChange={(e) => {
@@ -238,8 +234,7 @@ export function CreateCampaignDialog({
           </div>
         </div>
 
-        <DialogFooter>
-          <div className="flex w-full items-center justify-between">
+        <div className="mt-6 flex w-full items-center justify-between">
             <p className="text-xs text-slate-600">
               <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">Ctrl+Enter</kbd> to submit
             </p>
@@ -247,9 +242,7 @@ export function CreateCampaignDialog({
               { id: "cancel", label: "Cancel", onSelect: handleClose, disabled: isLoading },
               { id: "create-campaign", label: isLoading ? "Creating..." : "Create Campaign", onSelect: handleSubmit, disabled: isLoading, primary: true },
             ]} />
-          </div>
-        </DialogFooter>
-      </DialogContent>
+        </div>
     </Dialog>
   );
 }

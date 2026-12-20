@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Clock, Filter, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import {
   fetchSystemEvents,
   refreshSystemEvents,
@@ -10,8 +11,9 @@ import {
 } from "../../lib/api";
 import { formatRelativeTime } from "../../lib/utils";
 import { ErrorDisplay } from "../../shared/components";
-import { Badge, Button, Card } from "../../shared/ui/primitives";
+import { Badge, Card } from "../../shared/ui/primitives";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 const WINDOWS = [
   { label: "24h", value: "24h" },
   { label: "3d", value: "72h" },
@@ -83,24 +85,26 @@ export function TimelineSurface() {
         <div className="flex flex-wrap items-center gap-2">
           <Filter className="h-4 w-4 text-text-muted" />
           <Segmented value={since} options={WINDOWS} onChange={setSince} />
-          <select
+          <Select
+            variant="compact"
             value={category}
             onChange={(event) => setCategory(event.target.value)}
-            className="h-9 rounded-md border border-border-default bg-surface-overlay px-2 text-sm text-text-primary"
             aria-label="Filter category"
-          >
-            <option value="">All categories</option>
-            {CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
-          </select>
-          <select
+            options={[
+              { value: "", label: "All categories" },
+              ...CATEGORIES.map((item) => ({ value: item, label: item })),
+            ]}
+          />
+          <Select
+            variant="compact"
             value={severity}
             onChange={(event) => setSeverity(event.target.value)}
-            className="h-9 rounded-md border border-border-default bg-surface-overlay px-2 text-sm text-text-primary"
             aria-label="Filter severity"
-          >
-            <option value="">All severities</option>
-            {SEVERITIES.map((item) => <option key={item} value={item}>{item}</option>)}
-          </select>
+            options={[
+              { value: "", label: "All severities" },
+              ...SEVERITIES.map((item) => ({ value: item, label: item })),
+            ]}
+          />
           <span className="ml-auto text-xs text-text-muted">{query.data?.count ?? 0} events</span>
         </div>
       </Card>
@@ -143,14 +147,14 @@ function Segmented({ value, options, onChange }: { value: string; options: Array
   return (
     <div className="flex rounded-md border border-border-default bg-surface-overlay p-0.5">
       {options.map((option) => (
-        <button
+        <Button
           key={option.value}
           type="button"
           onClick={() => onChange(option.value)}
           className={`h-8 px-2 text-xs transition-colors ${value === option.value ? "rounded bg-accent-primary/25 text-text-primary" : "text-text-muted hover:text-text-primary"}`}
         >
           {option.label}
-        </button>
+        </Button>
       ))}
     </div>
   );

@@ -33,10 +33,13 @@ const (
 
 // Suppression kinds. They are different answers with different horizons:
 // remind-later is time-only, while ignore is scoped to the boot it was given on
-// so the next boot asks again.
+// so the next boot asks again. unanswered_backoff is written automatically
+// when a raised ask expires/withdraws without an answer, so the next reminder
+// backs off instead of repeating immediately.
 const (
 	SuppressionRemindLater = "remind_later"
 	SuppressionIgnore      = "ignore"
+	SuppressionUnanswered  = "unanswered_backoff"
 )
 
 // ErrGrantNotUsable is returned by Grant.Validate when the world has moved

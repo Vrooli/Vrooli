@@ -147,7 +147,7 @@ cat > /tmp/requirements_context_web-search.md <<'EOF'
 Validation approach:
 - Unit:
 - Integration:
-- Business / BAS:
+- Business / Device Control:
 - Performance:
 
 Technical constraints:

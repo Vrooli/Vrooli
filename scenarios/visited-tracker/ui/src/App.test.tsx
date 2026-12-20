@@ -91,7 +91,7 @@ describe('App', () => {
 
       const { container } = render(<App />, { wrapper: createWrapper() });
 
-      // TooltipProvider wraps the app, so the app should render without errors
+      // The app renders its route tree without a tooltip context provider.
       await waitFor(() => {
         expect(container).toBeTruthy();
       });
@@ -265,7 +265,7 @@ describe('App', () => {
 
       // Should show success toast
       await waitFor(() => {
-        expect(screen.getByText(/created successfully/i)).toBeInTheDocument();
+        expect(screen.getByTestId('feedback.toast')).toHaveTextContent(/created successfully/i);
       });
     });
 
@@ -301,7 +301,7 @@ describe('App', () => {
 
       // Should show error toast
       await waitFor(() => {
-        expect(screen.getByText(/failed to create campaign/i)).toBeInTheDocument();
+        expect(screen.getByTestId('feedback.toast')).toHaveTextContent(/failed to create campaign/i);
       });
     });
 

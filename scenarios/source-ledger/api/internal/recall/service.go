@@ -205,6 +205,9 @@ func (s *Service) RecallCategory(ctx context.Context, query string, limit int, f
 		}()
 	}
 	var textSnapshot TextSnapshotStats
+	visibility, checksVisibility := s.source.(interface {
+		recallVisibility(context.Context) (textSnapshotVersion, error)
+	})
 	loadNodes := s.source.Nodes
 	vectorSource, separateVectors := s.source.(interface {
 		NodeVectors(context.Context) (map[string][][]float64, error)
@@ -229,6 +232,13 @@ func (s *Service) RecallCategory(ctx context.Context, query string, limit int, f
 		CategoryNodes(context.Context, map[string][]string) ([]Node, error)
 	}); ok && categoryOnly {
 		loadNodes = func(ctx context.Context) ([]Node, error) {
+			if checksVisibility {
+				version, err := visibility.recallVisibility(ctx)
+				if err != nil {
+					return nil, err
+				}
+				textSnapshot.visibility = version
+			}
 			return listingSource.CategoryNodes(ctx, matches)
 		}
 	}
@@ -416,6 +426,17 @@ func (s *Service) RecallCategory(ctx context.Context, query string, limit int, f
 		return a.Node.ID < b.Node.ID
 	})
 	result.Hits = collapseWithParents(hits, limit, parents)
+	// A quarantine or correction can commit while dense scoring waits.
+	// Validate the projection used for these hits before handing them off.
+	if checksVisibility && len(result.Hits) > 0 && textSnapshot.visibility.scope != "" {
+		current, err := visibility.recallVisibility(ctx)
+		if err != nil {
+			return Result{}, err
+		}
+		if current != textSnapshot.visibility {
+			return Result{}, ErrSnapshotChanged
+		}
+	}
 	result.RankingTime = time.Since(rankingStart)
 	return result, nil
 }

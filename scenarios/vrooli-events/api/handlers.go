@@ -21,6 +21,7 @@ import (
 	// protojson must know every payload type that the platform accepts.
 	_ "github.com/vrooli/vrooli/packages/proto/gen/go/program-runtime/v1/telemetry"
 	domain "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-events/v1/domain"
+	"github.com/vrooli/vrooli/scenarios/vrooli-events/api/internal/publisherauth"
 	"github.com/vrooli/vrooli/scenarios/vrooli-events/internal/broker"
 	"github.com/vrooli/vrooli/scenarios/vrooli-events/internal/convert"
 	"github.com/vrooli/vrooli/scenarios/vrooli-events/internal/store"
@@ -309,6 +310,13 @@ func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Classify the claimed source before admission so the result travels with
+	// the deliveries this admission enqueues. Classification never refuses,
+	// alters or fails an event; it is counted once the event is accepted.
+	claimed := env.GetSource().GetScenario()
+	class, authenticated := s.publishers.Classify(r.Context(), r.Header, claimed)
+	event.PublisherVerified = class == publisherauth.Authenticated
+
 	id, err := s.admitEvent(r.Context(), event)
 	if err != nil {
 		if errors.Is(err, store.ErrDuplicateEvent) {
@@ -322,9 +330,7 @@ func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {
 
 	event.ID = id
 
-	// Count how the claimed source fared against the publisher proof. Observation
-	// never refuses, alters or fails an accepted event.
-	s.publishers.Observe(r.Context(), r.Header, env.GetSource().GetScenario(), env.EventType, env.EventId)
+	s.publishers.Record(claimed, authenticated, env.EventType, env.EventId, class)
 
 	// Broadcast asynchronously so ingestion latency is not affected by slow subscribers.
 	go func() {

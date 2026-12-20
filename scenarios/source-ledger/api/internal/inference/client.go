@@ -192,7 +192,14 @@ func (c *GatewayClient) embedEach(ctx context.Context, task EmbeddingTask, texts
 // background batch first waits for foreground quiet (see EmbedWhenIdle) and
 // is not counted as foreground; a foreground batch (a query) is.
 func (c *GatewayClient) EmbedBatch(ctx context.Context, task EmbeddingTask, texts []string, background bool) ([][]float64, error) {
+	return c.embedBatch(ctx, task, texts, background, nil)
+}
+
+func (c *GatewayClient) embedBatch(ctx context.Context, task EmbeddingTask, texts []string, background bool, file *FileEmbedder) ([][]float64, error) {
 	if c == nil || c.batch == nil {
+		if file != nil {
+			return nil, errors.New("typed file embedding unavailable")
+		}
 		return c.embedEach(ctx, task, texts, background)
 	}
 	if background {
@@ -228,6 +235,9 @@ func (c *GatewayClient) EmbedBatch(ctx context.Context, task EmbeddingTask, text
 		PrivacyClass:      sharedv1.PrivacyClass_PRIVACY_CLASS_INTERNAL,
 		PrivacyProvenance: privacyProvenance,
 	})
+	if file != nil {
+		request.Msg.PrivacyProvenance = "source_ledger.research_files"
+	}
 	request.Header().Set("X-Vrooli-Request-ID", requestID)
 	resp, err := c.batch.Embed(ctx, request)
 	if err != nil {
@@ -239,6 +249,11 @@ func (c *GatewayClient) EmbedBatch(ctx context.Context, task EmbeddingTask, text
 		code := e.GetCode().String()
 		log.Printf("source_ledger_inference request_id=%s boundary=ai-gateway stage=response code=%s", requestID, code)
 		return nil, inferenceBoundaryError{requestID: requestID, boundary: "ai-gateway", stage: "response", code: code}
+	}
+	if file != nil {
+		if err := file.validate(resp.Msg); err != nil {
+			return nil, inferenceBoundaryError{requestID: requestID, boundary: "ai-gateway", stage: "response", code: "recipe_mismatch", cause: err}
+		}
 	}
 	if len(resp.Msg.GetVectors()) != len(texts) {
 		log.Printf("source_ledger_inference request_id=%s boundary=source-ledger stage=response code=vector_count_mismatch", requestID)
@@ -543,23 +558,6 @@ func (e Embedder) EmbedQueryFast(ctx context.Context, text string) ([]float64, e
 		return out[0], nil
 	}
 	return e.EmbedQuery(ctx, text)
-}
-
-// EmbedDocumentsWhenIdle embeds a background batch, stepping aside for
-// foreground inference first. Clients without a bulk path embed one by one.
-func (e Embedder) EmbedDocumentsWhenIdle(ctx context.Context, texts []string) ([][]float64, error) {
-	if b, ok := e.Client.(batchEmbedder); ok {
-		return b.EmbedBatch(ctx, EmbeddingDocument, texts, true)
-	}
-	out := make([][]float64, len(texts))
-	for i, text := range texts {
-		v, err := e.EmbedDocument(ctx, text)
-		if err != nil {
-			return nil, err
-		}
-		out[i] = v
-	}
-	return out, nil
 }
 
 func (e Embedder) Available(ctx context.Context) bool {

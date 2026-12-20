@@ -12,7 +12,7 @@
 //
 // Every external dependency sits behind an interface seam so the pipeline is
 // fully testable with no live network: Fetcher (the internal/research/fetch
-// package's HTTP-first + browser-automation-studio escalation stack in
+// package's HTTP-first + device-control escalation stack in
 // production), Searcher (live-search), Synthesizer (LLM), and the
 // agent-manager Client. main.go wires the production impls from env; tests
 // inject fakes.
@@ -26,7 +26,7 @@ import (
 
 // Fetcher is the L2 page-fetch seam: it returns the readable body text of a
 // URL. Production wires fetch.EscalatingFetcher (plain HTTP first, per-URL
-// escalation to a browser-automation-studio capture); tests inject a fake to
+// escalation to a device-control capture); tests inject a fake to
 // pin behavior with no live network.
 //
 // The seam deliberately stays one method: the 2026-06 live assessment showed

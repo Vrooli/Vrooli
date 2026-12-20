@@ -190,6 +190,7 @@ var KnownCheckDefaults = map[string]CheckDefaults{
 			Partitions:      []string{"/", "/home"},
 		},
 	},
+	"system-agent-memory": {Enabled: true, AutoHeal: true, AutoHealOn: "critical", IntervalSeconds: 15},
 	"system-emergency-watchdog-report": {
 		Enabled: true,
 		// The storm authority (plan decision D5): a sustained fork storm the

@@ -188,38 +188,93 @@ func (s *Service) Observe(ctx context.Context, in Input) (Verdict, error) {
 		if verdict.awaitingTrend(bars) {
 			return verdict, nil
 		}
-	}
-
-	if breaching {
-		suppression, suppressionErr := s.store.ActiveMaintenanceSuppression(ctx, Fingerprint, in.BootID, now)
-		if suppressionErr != nil {
-			return verdict, fmt.Errorf("read host maintenance suppression: %w", suppressionErr)
-		}
-		if suppression != nil {
-			verdict.SuppressedUntil = suppression.Until
-			verdict.SuppressionKind = suppression.Kind
+		// Hysteresis: a warning flicker around a threshold is not clearance.
+		// Withdrawing and re-raising on the next tick floods the operator with
+		// duplicate asks for one unchanged condition. Only a genuinely clear
+		// reading (below the observation bar) clears the episode.
+		if verdict.Level != LevelOK {
 			return verdict, nil
 		}
-		grant, grantErr := s.store.ActiveMaintenanceGrant(ctx, Fingerprint, in.BootID, verdict.Generation, now)
-		if grantErr != nil {
-			return verdict, fmt.Errorf("read host maintenance grant: %w", grantErr)
-		}
-		if grant != nil {
-			verdict.GrantID = grant.GrantID
-			return verdict, nil
-		}
-		generation, err := s.raise(ctx, verdict)
-		if err != nil {
+		if err := s.clearEpisode(ctx, in.BootID, verdict.Generation, verdict.Reason, true); err != nil {
 			return verdict, err
 		}
-		verdict.Generation = generation
 		return verdict, nil
 	}
 
-	if err := s.clearEpisode(ctx, in.BootID, verdict.Generation, verdict.Reason, true); err != nil {
+	suppression, suppressionErr := s.store.ActiveMaintenanceSuppression(ctx, Fingerprint, in.BootID, now)
+	if suppressionErr != nil {
+		return verdict, fmt.Errorf("read host maintenance suppression: %w", suppressionErr)
+	}
+	if suppression != nil {
+		verdict.SuppressedUntil = suppression.Until
+		verdict.SuppressionKind = suppression.Kind
+		return verdict, nil
+	}
+	grant, grantErr := s.store.ActiveMaintenanceGrant(ctx, Fingerprint, in.BootID, verdict.Generation, now)
+	if grantErr != nil {
+		return verdict, fmt.Errorf("read host maintenance grant: %w", grantErr)
+	}
+	if grant != nil {
+		verdict.GrantID = grant.GrantID
+		return verdict, nil
+	}
+	backedOff, err := s.backOffClosedAsk(ctx, in.BootID, &verdict, now)
+	if err != nil {
 		return verdict, err
 	}
+	if backedOff {
+		return verdict, nil
+	}
+	generation, err := s.raise(ctx, verdict)
+	if err != nil {
+		return verdict, err
+	}
+	verdict.Generation = generation
 	return verdict, nil
+}
+
+// backOffClosedAsk suppresses re-raising after an ask closed without an answer
+// (expired, ignored by timeout, or withdrawn during a noisy threshold flicker).
+// The wait escalates with the episode generation: 7, 14, 30, then 60 days.
+// It advances the generation before recording the suppression so the eventual
+// next ask has a fresh id and a stale answer can never replay against it.
+func (s *Service) backOffClosedAsk(ctx context.Context, bootID string, verdict *Verdict, now time.Time) (bool, error) {
+	if verdict.Generation < 1 {
+		return false, nil
+	}
+	ask, err := s.store.GetMaintenanceAsk(ctx, AskID(bootID, verdict.Generation))
+	if err != nil {
+		return false, fmt.Errorf("read host maintenance ask: %w", err)
+	}
+	if ask == nil {
+		return false, nil
+	}
+	if ask.State == operatordecision.PendingStatePending && now.Before(ask.ExpiresAt) {
+		return false, nil
+	}
+	delay := UnansweredBackoff(verdict.Generation)
+	until := now.Add(delay).UTC()
+	nextGeneration, err := s.store.AdvanceMaintenanceGeneration(ctx, bootID, verdict.Fingerprint)
+	if err != nil {
+		return false, fmt.Errorf("advance host maintenance generation: %w", err)
+	}
+	if nextGeneration > 0 {
+		verdict.Generation = nextGeneration
+	}
+	if err := s.store.RecordMaintenanceSuppression(ctx, Suppression{
+		Fingerprint: verdict.Fingerprint,
+		BootID:      bootID,
+		Kind:        SuppressionUnanswered,
+		Until:       until,
+		Reason:      fmt.Sprintf("previous ask closed (%s) without an answer; next reminder after %.0f days", ask.State, delay.Hours()/24),
+		DecisionID:  ask.ID,
+		CreatedAt:   now.UTC(),
+	}); err != nil {
+		return false, fmt.Errorf("record unanswered host maintenance backoff: %w", err)
+	}
+	verdict.SuppressedUntil = until
+	verdict.SuppressionKind = SuppressionUnanswered
+	return true, nil
 }
 
 // breachLevel reports whether a level needs an operator answer.
@@ -430,7 +485,7 @@ func (s *Service) HandleResolution(ctx context.Context, resolution operatordecis
 		outcome = ResolutionOutcome{State: "suppressed", SuppressionUntil: until}
 	case OptionIgnore:
 		// The boot id is stored with the horizon: the suppression ends at the
-		// earlier of the next boot and seven days.
+		// earlier of the next boot and thirty days.
 		until := now.Add(IgnoreHorizon).UTC()
 		if err := s.store.RecordMaintenanceSuppression(ctx, Suppression{
 			Fingerprint: snapshot.Fingerprint,

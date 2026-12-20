@@ -94,10 +94,37 @@ func resolveVrooliBinary() string {
 
 func isVrooli(name string) bool { return strings.TrimSpace(name) == "vrooli" }
 
+func controlPlaneEnv() []string {
+	return withEnvironmentValue(os.Environ(), "VROOLI_CLI_LATENCY_BOUND", "1")
+}
+
+func controlPlaneQueryEnv(args []string) []string {
+	env := controlPlaneEnv()
+	// The supervision set is a read-only manifest projection. Autoheal reads it
+	// during its own startup, so it must not trigger a source rebuild of the root
+	// CLI from inside a lifecycle-managed process with a bounded startup window.
+	if len(args) > 0 && strings.TrimSpace(args[0]) == "supervision-set" {
+		env = withEnvironmentValue(env, "VROOLI_LOCAL_REFRESH", "0")
+	}
+	return env
+}
+
+func withEnvironmentValue(env []string, key, value string) []string {
+	prefix := key + "="
+	setting := prefix + value
+	for i, entry := range env {
+		if strings.HasPrefix(entry, prefix) {
+			env[i] = setting
+			return env
+		}
+	}
+	return append(env, setting)
+}
+
 // Output runs the command and returns stdout.
 func (e *RealExecutor) Output(ctx context.Context, name string, args ...string) ([]byte, error) {
 	if isVrooli(name) {
-		res := cliinvoke.Run(ctx, cliinvoke.Invocation{Binary: resolveVrooliBinary(), Args: args})
+		res := cliinvoke.Run(ctx, cliinvoke.Invocation{Binary: resolveVrooliBinary(), Args: args, Env: controlPlaneQueryEnv(args)})
 		return res.Stdout, res.Error()
 	}
 	return exec.CommandContext(ctx, name, args...).Output()
@@ -107,7 +134,7 @@ func (e *RealExecutor) Output(ctx context.Context, name string, args ...string) 
 func (e *RealExecutor) CombinedOutput(ctx context.Context, name string, args ...string) ([]byte, error) {
 	if isVrooli(name) {
 		var combined bytes.Buffer
-		res := cliinvoke.Run(ctx, cliinvoke.Invocation{Binary: resolveVrooliBinary(), Args: args, Stdout: &combined, Stderr: &combined})
+		res := cliinvoke.Run(ctx, cliinvoke.Invocation{Binary: resolveVrooliBinary(), Args: args, Env: controlPlaneEnv(), Stdout: &combined, Stderr: &combined})
 		return combined.Bytes(), res.Error()
 	}
 	return exec.CommandContext(ctx, name, args...).CombinedOutput()
@@ -116,7 +143,7 @@ func (e *RealExecutor) CombinedOutput(ctx context.Context, name string, args ...
 // Run executes the command without capturing output.
 func (e *RealExecutor) Run(ctx context.Context, name string, args ...string) error {
 	if isVrooli(name) {
-		return cliinvoke.Run(ctx, cliinvoke.Invocation{Binary: resolveVrooliBinary(), Args: args}).Error()
+		return cliinvoke.Run(ctx, cliinvoke.Invocation{Binary: resolveVrooliBinary(), Args: args, Env: controlPlaneEnv()}).Error()
 	}
 	return exec.CommandContext(ctx, name, args...).Run()
 }

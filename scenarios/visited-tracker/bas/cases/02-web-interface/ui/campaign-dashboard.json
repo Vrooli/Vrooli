@@ -1,10 +1,10 @@
 {
   "metadata": {
     "name": "campaign-dashboard",
-    "description": "Test campaign dashboard UI workflow",
+    "description": "Verify the dashboard title and populated campaign list",
     "labels": {
       "reset": "none",
-      "requirements_json": "[\"VT-REQ-007\"]",
+      "requirements_json": "[\"VT-REQ-009\"]",
       "priority": "P1"
     },
     "execution_mode": "observer"
@@ -66,7 +66,7 @@
         "assert": {
           "selector": "h1",
           "mode": "ASSERTION_MODE_TEXT_CONTAINS",
-          "expected": "Visited Tracker",
+          "expected": { "string_value": "Visited Tracker" },
           "timeout_ms": 5000,
           "failure_message": "Page title should contain 'Visited Tracker'"
         },
